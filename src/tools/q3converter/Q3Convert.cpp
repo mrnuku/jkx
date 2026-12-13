@@ -746,7 +746,7 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 							const char *implicitImage = NULL, const bspShader_t *compiledShader = NULL,
 							bool actorFill = false, bool *opaqueOccluder = NULL, bool entityModeFrames = false,
 							bool vertexAlphaIsOpaque = false, bool boundWorldMirror = false, bool noSelfShadow = false,
-							bool vertexColorIsWhite = false ) {
+							bool vertexColorIsWhite = false, bool staticModel = false ) {
 	if ( opaqueOccluder != NULL ) {
 		*opaqueOccluder = false;
 	}
@@ -758,7 +758,7 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 	settings.vertexColorIsWhite			   = vertexColorIsWhite;
 	settings.boundWorldMirror			   = boundWorldMirror;
 	settings.limits.maximumReferences	   = remainingWork;
-	settings.assumeZeroEntityTextureOffset = compiledShader != NULL;
+	settings.assumeZeroEntityTextureOffset = compiledShader != NULL || staticModel;
 	const uint64_t	   globalBudget = settings.limits.memoryLimit;
 	if ( assets.MemoryBytes( ) + otherHeld + 262144 >= globalBudget ) {
 		common->Warning( "jkxQ3Convert: source archive metadata leaves no material working budget" );
@@ -11576,6 +11576,84 @@ static bool PublishArenaDecl( const idStr &path, const idStr &text, idStrList &o
 	return true;
 }
 
+// Outcast MP bg_itemlist. Keep the retail identity for bot goal association.
+static bool ExportArenaItems( const bspView_t &bsp, const char *base, idStr &output, idStrList &owned ) {
+	struct pickup_t {
+		const char *name;
+		const char *model;
+		int			respawn;
+	};
+
+	static const pickup_t pickups[] = { { "item_medpak_instant", "models/map_objects/mp/medpac.md3", 30 },
+										{ "item_shield_sm_instant", "models/map_objects/mp/psd_sm.md3", 20 },
+										{ "item_shield_lrg_instant", "models/map_objects/mp/psd.md3", 20 },
+										{ "item_medpac", "models/map_objects/mp/bacta.md3", 60 },
+										{ "item_force_boon", "models/map_objects/mp/force_boon.md3", 120 },
+										{ "item_seeker", "models/items/remote.md3", 60 },
+										{ "item_shield", "models/map_objects/mp/shield.md3", 60 },
+										{ "item_sentry_gun", "psgun", 60 },
+										{ "weapon_blaster", "e11_world_model", 5 },
+										{ "weapon_bowcaster", "models/jk2/bowcaster_world.md5mesh", 5 },
+										{ "weapon_repeater", "models/jk2/repeater_world.md5mesh", 5 },
+										{ "weapon_flechette", "models/jk2/flechette_world.md5mesh", 5 },
+										{ "ammo_blaster", "models/items/energy_cell.md3", 40 },
+										{ "ammo_powercell", "models/items/power_cell.md3", 40 },
+										{ "ammo_metallic_bolts", "models/items/metallic_bolts.md3", 40 } };
+	entityView_t		  entities;
+	if ( !entities.Open( bsp ) ) {
+		return false;
+	}
+	idStrList converted;
+	for ( int i = 1; i < entities.Count( ); i++ ) {
+		const entityString_t *type = entities.Find( i, "classname" );
+		if ( !type ) {
+			continue;
+		}
+		for ( const pickup_t &item : pickups ) {
+			if ( !entities.Equal( *type, item.name ) ) {
+				continue;
+			}
+			float origin[ 3 ];
+			bool  found;
+			if ( !entities.Vector( i, "origin", origin, found ) || !found ) {
+				return false;
+			}
+			idStr model = item.model;
+			if ( idStr::CheckExtension( item.model, ".md3" ) ) {
+				model = StaticModelPath( item.model, idVec3( 1, 1, 1 ) );
+				if ( converted.FindIndex( model ) < 0 ) {
+					if ( !ExportStaticMd3( base, item.model, NULL, &owned, NULL, NULL, true ) ) {
+						return false;
+					}
+					converted.Append( model );
+				}
+			}
+			float wait = 0;
+			if ( !entities.Scalar( i, "wait", wait, found ) ) {
+				return false;
+			}
+			output += va( "{\n\"classname\" \"arena_pickup\"\n\"name\" \"q3_pickup_%d\"\n"
+						  "\"q3_source_entity\" \"%d\"\n\"arena_item\" \"%s\"\n\"model\" \"%s\"\n"
+						  "\"origin\" \"%.9g %.9g %.9g\"\n\"respawn\" \"%g\"\n\"no_respawn\" \"%d\"\n",
+						  i, i, item.name, model.c_str( ), origin[ 0 ], origin[ 1 ], origin[ 2 ],
+						  wait > 0 ? wait : float( item.respawn ), wait == -1 );
+			static const char *const keys[] = { "count", "angle", "spawnflags", "notfree", "notteam" };
+			for ( const char *key : keys ) {
+				float value = 0;
+				if ( !entities.Scalar( i, key, value, found ) ) {
+					return false;
+				}
+				if ( found ) {
+					output += va( "\"%s\" \"%g\"\n", key, value );
+				}
+			}
+			output += "}\n";
+			break;
+		}
+	}
+	return true;
+}
+
 static bool PublishJK2Arena( const arena_t &arena, const char *stem, idStrList &owned ) {
 	const idStr prefix = idStr( "def/" ) + outputNamespace.maps + "_";
 	idStr		decl   = va( "mapDef %s/%s {\n\"name\" \"%s\"\n", outputNamespace.maps, stem, arena.longName.c_str( ) );
@@ -12730,7 +12808,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	}
 	const bool isArena = arena.deathmatch || arena.duel || arena.team;
 	if ( success && isArena ) {
-		success = PublishJK2Arena( arena, stem, owned );
+		success = PublishJK2Arena( arena, stem, owned ) && ExportArenaItems( bsp, retailBase, bakedEntities, owned );
 		bakedEntities += arena.entities;
 	}
 	if ( success ) {
@@ -13957,7 +14035,7 @@ static bool BindStaticMd3Materials( assetSet_t &assets, const idList<surfaceMesh
 							  definition != NULL ? definition->shader : -1, otherHeld, materialStem, names[ surface ],
 							  owned, work, outputBudget, imageWork, definition == NULL ? normalized : NULL, NULL, false,
 							  NULL, entityModeShader != NULL && sourceNames[ surface ].Icmp( entityModeShader ) == 0,
-							  false, false, viewWeapon ) ||
+							  false, false, viewWeapon, false, !viewWeapon ) ||
 			 names[ surface ].IsEmpty( ) ) {
 			common->Warning( "jkxQ3Convert: failed MD3 shader '%s' on surface %d", normalized, surface );
 			return false;
@@ -25124,6 +25202,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 	const bool extract	 = idStr::Icmp( args.Argv( 1 ), "extract" ) == 0;
 	const bool fogInfo	  = idStr::Icmp( args.Argv( 1 ), "fog-info" ) == 0;
 	const bool lightsInfo = idStr::Icmp( args.Argv( 1 ), "lights-info" ) == 0;
+	const bool arenaItems	   = idStr::Icmp( args.Argv( 1 ), "arena-items" ) == 0;
 	const bool waypoints	   = idStr::Icmp( args.Argv( 1 ), "waypoints" ) == 0;
 	const bool sightGrid	   = idStr::Icmp( args.Argv( 1 ), "sight-grid" ) == 0;
 	const bool gridInfo	   = idStr::Icmp( args.Argv( 1 ), "grid-info" ) == 0;
@@ -25218,7 +25297,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		( inspectionMesh || trimPoints || trimSpots ||
 		  ( ( modelOnly || collision || scene || extract || localAmbience ) && argc == 5 ) ||
 		  ( scene && ( sceneArgc == 6 || ( sceneArgc == 7 && emitSurfaces ) ) ) || ( lightsInfo && argc == 3 ) ||
-		  ( fogInfo && argc == 4 ) || ( sightGrid && argc == 4 ) || ( waypoints && argc == 5 ) ||
+		  ( fogInfo && argc == 4 ) || ( sightGrid && argc == 4 ) || ( ( waypoints || arenaItems ) && argc == 5 ) ||
 		  ( gridInfo && argc == 6 ) || ( gridWrite && argc == 5 ) || ( layoutCheck && argc == 4 ) ||
 		  ( recipeCheck && ( argc == 4 || argc == 5 ) ) ||
 		  ( ( layoutRefresh || recipeRefresh || fixtureRefresh ) && argc == 6 ) ||
@@ -25385,6 +25464,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert light-refresh <OS BSP path> <input stem> <output stem> "
 						"[trim-lights <spacing> <reference depth>] [group-points] [bake-only-points] "
 						"[trim-world-triangles <retail base directory>] [trim-static-models]\n" );
+		common->Printf( "jkxQ3Convert arena-items <OS BSP path> <output stem> <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert waypoints <OS BSP path> <output stem> <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert sight-grid <OS BSP path> <output stem>\n" );
 		common->Printf( "jkxQ3Convert grid-info <OS BSP path> <x> <y> <z>\n" );
@@ -25399,8 +25479,9 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 			"Writes converted assets under fs_savepath; source materials and gameplay require conversion.\n" );
 		return;
 	}
-	if ( !lightsInfo && !fogInfo && !sightGrid && !waypoints && !gridInfo && !gridWrite && !layoutCheck &&
-		 !recipeCheck && !layoutRefresh && !recipeRefresh && !idGameDirPolicy::IsPortableSegment( args.Argv( 4 ) ) ) {
+	if ( !lightsInfo && !fogInfo && !sightGrid && !waypoints && !arenaItems && !gridInfo && !gridWrite &&
+		 !layoutCheck && !recipeCheck && !layoutRefresh && !recipeRefresh &&
+		 !idGameDirPolicy::IsPortableSegment( args.Argv( 4 ) ) ) {
 		common->Warning( "jkxQ3Convert: output stem must be one portable filename segment" );
 		return;
 	}
@@ -25487,6 +25568,24 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 	if ( lightRefresh ) {
 		RefreshRetainedLighting( args, bsp, bytes, refreshGroup, refreshBake, refreshTrim, refreshStaticModels,
 								 refreshTriangles ? args.Argv( refreshTriangleEnd - 1 ) : NULL );
+		return;
+	}
+	if ( arenaItems ) {
+		const char *stem = args.Argv( 3 );
+		idStr		mapName;
+		idStr( args.Argv( 2 ) ).ExtractFileBase( mapName );
+		idStrList owned;
+		idStr	  items;
+		if ( !idGameDirPolicy::IsPortableSegment( stem ) || mapName.Icmp( stem ) ||
+			 !ExportArenaItems( bsp, args.Argv( 4 ), items, owned ) || items.IsEmpty( ) ||
+			 !PublishGeneratedFile( outputNamespace.Map( stem ) + ".items", items.c_str( ), items.Length( ) ) ) {
+			for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
+				fileSystem->RemoveFileChecked( owned[ i ] );
+			}
+			common->Warning( "jkxQ3Convert: failed arena item export for %s", stem );
+			return;
+		}
+		common->Printf( "jkxQ3Convert: wrote arena items for %s\n", stem );
 		return;
 	}
 	if ( waypoints ) {
@@ -25775,14 +25874,14 @@ void Convert_f( const idCmdArgs &args ) {
 	const bool	scene	= idStr::Cmp( command, "scene" ) == 0 || idStr::Cmp( command, "scene-captions" ) == 0 ||
 						  idStr::Cmp( command, "scene-script" ) == 0;
 	if ( !scene && idStr::Cmp( command, "icarus-translate" ) != 0 && idStr::Cmp( command, "waypoints" ) != 0 &&
-		 idStr::Cmp( command, "sight-grid" ) != 0 && idStr::Cmp( command, "model" ) != 0 &&
-		 idStr::Cmp( command, "collision" ) != 0 && idStr::Cmp( command, "material" ) != 0 &&
-		 idStr::Cmp( command, "md3-model" ) != 0 && idStr::Cmp( command, "roq" ) != 0 &&
-		 idStr::Cmp( command, "sound" ) != 0 && idStr::Cmp( command, "extract" ) != 0 &&
-		 idStr::Cmp( command, "skeletal-mesh" ) != 0 && idStr::Cmp( command, "skeletal-skin" ) != 0 &&
-		 idStr::Cmp( command, "skeletal-clip" ) != 0 && idStr::Cmp( command, "skeletal-anim" ) != 0 &&
-		 idStr::Cmp( command, "surface-refresh" ) != 0 && idStr::Cmp( command, "light-refresh" ) != 0 &&
-		 idStr::Cmp( command, "fixture-refresh" ) != 0 ) {
+		 idStr::Cmp( command, "arena-items" ) != 0 && idStr::Cmp( command, "sight-grid" ) != 0 &&
+		 idStr::Cmp( command, "model" ) != 0 && idStr::Cmp( command, "collision" ) != 0 &&
+		 idStr::Cmp( command, "material" ) != 0 && idStr::Cmp( command, "md3-model" ) != 0 &&
+		 idStr::Cmp( command, "roq" ) != 0 && idStr::Cmp( command, "sound" ) != 0 &&
+		 idStr::Cmp( command, "extract" ) != 0 && idStr::Cmp( command, "skeletal-mesh" ) != 0 &&
+		 idStr::Cmp( command, "skeletal-skin" ) != 0 && idStr::Cmp( command, "skeletal-clip" ) != 0 &&
+		 idStr::Cmp( command, "skeletal-anim" ) != 0 && idStr::Cmp( command, "surface-refresh" ) != 0 &&
+		 idStr::Cmp( command, "light-refresh" ) != 0 && idStr::Cmp( command, "fixture-refresh" ) != 0 ) {
 		common->Warning( "jkxQ3Convert: --namespace is not supported for '%s'", command );
 		return;
 	}

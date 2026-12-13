@@ -17,6 +17,9 @@
 #include "../jk2mp/SaberAttack.h"
 #include "../weapon/ArsenalPickupPolicy.h"
 
+static idCVar g_weaponDisable( "g_weaponDisable", "0", CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO,
+							   "JK2MP disabled weapon mask" );
+
 static idCVar d_predictionForceRank( "d_predictionForceRank", "0",
 									 CVAR_GAME | CVAR_INTEGER | CVAR_CHEAT | CVAR_SERVERINFO,
 									 "Override JK2MP Force ranks for loopback prediction checks", 0, 3 );
@@ -297,7 +300,34 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	predictedTurnTime		 = 0;
 	guardTime				 = 0;
 	guardMove				 = 0;
+	boonUntil				 = 0;
+	prePower				 = 0;
+	const bool ffa =
+		gameLocal.gameType == GAME_DM && gameLocal.world && !gameLocal.world->spawnArgs.GetBool( "predictionArsenal" );
+	if ( ffa ) {
+		const int  melee = ForceRank( "saber_offense" ) ? 2 : 12;
+		const bool bryar = !( gameLocal.serverInfo.GetInt( "g_weaponDisable" ) & ( 1 << 3 ) );
+		spawnArgs.SetInt( "weapon_bits", ( 1 << melee ) | int( bryar ) );
+		spawnArgs.SetInt( "current_weapon", bryar ? 0 : melee );
+		spawnArgs.Set( "weapon", "" );
+		spawnArgs.SetInt( "ammo_blaster", 100 );
+		spawnArgs.SetInt( "ammo_rocketlauncher", 0 );
+		for ( const char *key : reserves ) {
+			spawnArgs.SetInt( key, 0 );
+		}
+	}
 	idPlayer::SpawnToPoint( origin, angles );
+	if ( ffa && gameLocal.isServer && !spectating ) {
+		health			  = inventory.maxHealth * 5 / 4;
+		inventory.armor	  = inventory.maxHealth / 4;
+		inventory.weapons = spawnArgs.GetInt( "weapon_bits" );
+		SetWeaponReserve( 1, 100 );
+		SetWeaponReserve( 8, 0 );
+		if ( d_predictionLog.GetBool( ) ) {
+			gameLocal.Printf( "JKX_FFA_START slot=%d life=%d weapons=%d ammo=%d\n", entityNumber, predicted.life,
+							  inventory.weapons, WeaponReserve( 1 ) );
+		}
+	}
 }
 
 static int NetworkChargeStart( const rvWeapon *weapon ) {
@@ -1003,6 +1033,7 @@ void jkxMultiplayerPlayer::RejectFirstInput( const usercmd_t &cmd ) {
 }
 
 void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd ) {
+	prePower = boonUntil > gameLocal.time ? predicted.forcePower : 0;
 	if ( health <= 0 || spectating || noclip || gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ) {
 		predicted.flight		 = jkx::saberFlight_t( );
 		predicted.jumping		 = false;
@@ -1130,7 +1161,7 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 	if ( !predicted.levitating && predicted.trickUntil <= gameLocal.time && !predicted.speedUntil &&
 		 !predicted.flight.rank && predicted.gripUntil == 0 && predicted.lightningUntil == 0 &&
 		 predicted.forcePower < 100 && predicted.forceRegenTime < gameLocal.time ) {
-		predicted.forcePower++;
+		predicted.forcePower	 = Min( 100, predicted.forcePower + ( boonUntil > gameLocal.time ? 6 : 1 ) );
 		predicted.forceRegenTime = gameLocal.time + 200;
 	}
 	if ( !predicted.jumping || physics.OnLadder( ) || physics.GetWaterLevel( ) >= WATERLEVEL_WAIST ) {
@@ -1302,6 +1333,10 @@ void jkxMultiplayerPlayer::ReplayBladeContact( jkxMultiplayerPlayer &remote ) {
 }
 
 void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &origin ) {
+	if ( prePower > predicted.forcePower ) {
+		predicted.forcePower = prePower - Max( 1, ( prePower - predicted.forcePower ) / 2 );
+	}
+	prePower = 0;
 	if ( gameLocal.isClient && IsLocalClient( ) && d_predictionLog.GetBool( ) && gameLocal.usercmds &&
 		 cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
 		for ( int i = 0; i < gameLocal.numClients; ++i ) {
@@ -1891,6 +1926,68 @@ void jkxMultiplayerPlayer::TossClientWeapon( const idVec3 &velocity ) {
 						  slot, count, WeaponReserve( slot ), ( inventory.weapons >> slot ) & 1, item->entityNumber,
 						  gameLocal.time );
 	}
+}
+
+bool jkxMultiplayerPlayer::PickupArenaItem( const idDict &args ) {
+	if ( !gameLocal.isServer || health <= 0 || spectating ||
+		 ( gameLocal.gameType == GAME_DM && args.GetBool( "notfree" ) ) ||
+		 ( gameLocal.IsTeamGame( ) && args.GetBool( "notteam" ) ) ) {
+		return false;
+	}
+	const idStr item  = args.GetString( "arena_item" );
+	const int	count = idMath::ClampInt( 0, 10000, args.GetInt( "count" ) );
+	if ( item == "item_medpac" ) {
+		return PickupMedPack( );
+	}
+	if ( item == "item_sentry_gun" ) {
+		return PickupSentry( );
+	}
+	if ( item == "item_force_boon" ) {
+		boonUntil = Max( boonUntil, gameLocal.time ) + ( count ? count : 25 ) * 1000;
+	} else if ( item == "item_medpak_instant" ) {
+		if ( health >= inventory.maxHealth ) {
+			return false;
+		}
+		health = Min( inventory.maxHealth, health + ( count ? count : 25 ) );
+	} else if ( item == "item_shield_sm_instant" || item == "item_shield_lrg_instant" ) {
+		const bool large = item == "item_shield_lrg_instant";
+		const int  limit = inventory.maxHealth * ( large ? 2 : 1 );
+		if ( inventory.armor >= limit ) {
+			return false;
+		}
+		inventory.armor = Min( limit, inventory.armor + ( count ? count : ( large ? 100 : 25 ) ) );
+	} else {
+		int slot = 0;
+		if ( item == "weapon_blaster" || item == "ammo_blaster" ) {
+			slot = 1;
+		} else if ( item == "weapon_bowcaster" || item == "ammo_powercell" ) {
+			slot = 4;
+		} else if ( item == "weapon_repeater" || item == "ammo_metallic_bolts" ) {
+			slot = 5;
+		} else if ( item == "weapon_flechette" ) {
+			slot = 7;
+		} else {
+			return false;
+		}
+		const bool isWeapon = item[ 0 ] == 'w';
+		const int  maximum =
+			slot == 1 ? inventory.MaxAmmoForAmmoClass( this, "ammo_blaster" ) : ArsenalPickupPolicy( slot )->maximum;
+		const int current = WeaponReserve( slot );
+		if ( isWeapon ? ( inventory.weapons & ( 1 << slot ) ) != 0 : current >= maximum ) {
+			return false;
+		}
+		int quantity = count ? count : 100;
+		if ( isWeapon ) {
+			inventory.weapons |= 1 << slot;
+			quantity = current < quantity / 2 ? quantity - current : quantity / 2;
+		}
+		SetWeaponReserve( slot, Min( maximum, current + quantity ) );
+	}
+	if ( d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_PICKUP slot=%d item=%s weapons=%d health=%d armor=%d time=%d\n", entityNumber,
+						  item.c_str( ), inventory.weapons, health, inventory.armor, gameLocal.time );
+	}
+	return true;
 }
 
 bool jkxMultiplayerPlayer::PickupDroppedWeapon( const idDict &args ) {

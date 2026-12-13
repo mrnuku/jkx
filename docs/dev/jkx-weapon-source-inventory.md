@@ -115,7 +115,7 @@ These entries follow the [`weapon_t`](../../references/OpenJK/codeJK2/game/weapo
 - **WP_TURRET**. [`WP_TURRET`](../../references/OpenJK/codeJK2/game/weapons.h#L63). [`GetMuzzle`](../../src/game/jkx/ai/CeilingTurret.cpp#L218), [`Fire`](../../src/game/jkx/ai/CeilingTurret.cpp#L326) are actor operations. A turret enum alone cannot identify the mounted weapon or ceiling-turret implementation.
 - **WP_ATST_MAIN / WP_ATST_SIDE**. [`WP_ATSTMainFire`](../../references/OpenJK/codeJK2/game/wp_atst.cpp#L33), [`WP_ATSTSideFire`](../../references/OpenJK/codeJK2/game/wp_atst.cpp#L125), [`WP_ATSTSideAltFire`](../../references/OpenJK/codeJK2/game/wp_atst.cpp#L68). No paired AT-ST firing owner identified in the JKX weapon and vehicle paths.
 - **WP_TIE_FIGHTER / WP_RAPID_FIRE_CONC**. [`case WP_TIE_FIGHTER:`](../../references/OpenJK/codeJK2/game/g_weapon.cpp#L676). Retail dispatches TIE fire to the emplacement routine. Rapid-fire concussion selects emplacement or repeater alt. The shared projectile families do not demonstrate corresponding JKX vehicle dispatch.
-- **WP_BLASTER_PISTOL**. [`case WP_BLASTER_PISTOL:`](../../references/OpenJK/codeJK2/game/g_weapon.cpp#L697). Retail forces Bryar primary. The [`WP_BLASTER_PISTOL`](../../src/tools/q3converter/Q3Convert.cpp#L17308) converter recognizes the officer’s distinct world model. Model identity alone does not establish the firing mode.
+- **WP_BLASTER_PISTOL**. [`case WP_BLASTER_PISTOL:`](../../references/OpenJK/codeJK2/game/g_weapon.cpp#L697). Retail forces Bryar primary. The [`WP_BLASTER_PISTOL`](../../src/tools/q3converter/Q3Convert.cpp#L17386) converter recognizes the officer’s distinct world model. Model identity alone does not establish the firing mode.
 
 ## Variable crosswalk
 
@@ -236,6 +236,10 @@ Outcast [`FireWeapon`](../../references/OpenJK/codeJK2/game/g_weapon.cpp#L470) a
 ### Title-specific numeric grants · 2026-12-12
 
 The two SP wp_* tables expose different weapon numbers. SysCmds resolves give weaponnum through jkx::WeaponFromRetail using the effective player title. The shared jkx::weapon_t identifies supported behavior, independently of the public numbers. Outcast 2 and 13 are Bryar and baton. Academy uses these numbers for the blaster pistol and concussion rifle, which are unsupported here. Academy 17 and 18 give the baton and Bryar. Native policy checks cover both mappings. In the staged switch test, rejecting 2 and 13 preserved inventory 5. Granting 17 and 18 produced 4101. Pit and Pit2 returned to 5 with armor 0 and 100. No Academy-only weapon behavior is inferred from this check.
+
+### Outcast FFA floor weapons
+
+ClientSpawn, BG_CanItemBeGrabbed and Pickup_Weapon map to the multiplayer player's SpawnToPoint and PickupArenaItem. A static weapon grants its ownership bit once. Ammunition uses the existing blaster, bolt and power cell reserves. Dropped weapon reclamation stays separate. Verify equipment through the dedicated FFA fixture independently of prediction tests.
 
 <!-- variants -->
 ## Four-way source candidates
