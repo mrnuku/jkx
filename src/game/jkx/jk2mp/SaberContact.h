@@ -64,6 +64,12 @@ constexpr bool SaberClashWound( saberContact_t contact, int damage, int style, i
 	return contact == saberContact_t::CLASH && damage > 5 && defense <= style;
 }
 
+// A late predicted recovery can start after its authoritative snapshot.
+// Only the same overlapping return or transition can correct that clock.
+constexpr bool SaberRecoveryCorrection( int incoming, int end, saberMoveName_t current, int localStart ) {
+	return incoming == current && current >= LS_R_TL2BR && current <= LS_T1_BL__L && end > localStart;
+}
+
 // Poses are sampled on new frames only. Replay their timing without tracing
 // old world positions, applying damage or emitting a second reaction.
 struct saberTraceCommand_t {

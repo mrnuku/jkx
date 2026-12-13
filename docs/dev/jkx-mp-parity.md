@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Recoil reconciliation
+
+After the clock correction the two-client mutual guard check passed at zero added delay and at 50 ms with 10 ms jitter and 2% loss. At 100 ms with the same jitter and loss the authoritative and observed returns ran from 20112 to 20462, but local clients were in ordinary move 29 when the first move 26 snapshot arrived at 20480 and 20464. Both owner checks failed. Five native suite checks and the staged Classic SP input smoke passed, with 27 captures on Yavin1b, Pit2, Kejim Post and Pit. SP coverage here is limited to map loading and HUD input.
+
 ## Simultaneous medium cuts
 
 Before the correction two committed horizontal cuts intercepted at 20352 ms, emitted a clash and both continued. After separating the recoil decision from parry playback, the rank-two defense probe at zero added delay observed one clash and both BOTH_R2__R_S1 returns at 17616–17966. Both owners and observers converged. At 100 ms delay, 10 ms jitter and 2% loss the same server and remote checks passed at 20368–20718 but both owners missed their return. At 50 ms one run missed blade contact. Starting forward input before strike entry produced a clash at 19584–19934. Slot zero predicted move 26 at 19712 and rejected the earlier correction at presentation time 19888. Keep both owner assertions active. Held and released guards and paired tap locks passed at 100 ms with jitter and loss. Five native checks passed.

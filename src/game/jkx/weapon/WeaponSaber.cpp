@@ -1383,8 +1383,13 @@ void jkxWeaponSaber::ReadHeldMove( jkxWeaponSaber *saber, const idBitMsgDelta &m
 						  saber->owner->entityNumber, snapshotTime, Max( gameLocal.time, gameLocal.realClientTime ),
 						  index, start, end, saber->saberMoves.Current( ), saber->saberMoves.StartTime( ) );
 	}
-	if ( locked || !saber || !saber->owner || index >= jkx::LS_MOVE_MAX || style == 0 ||
-		 ( saber->owner->IsLocalClient( ) && snapshotTime < saber->saberMoves.StartTime( ) ) ) {
+	if ( locked || !saber || !saber->owner || index >= jkx::LS_MOVE_MAX || style == 0 ) {
+		return;
+	}
+	const bool recovery =
+		saber->owner->IsLocalClient( ) && saber->moveStyle == style &&
+		jkx::SaberRecoveryCorrection( index, end, saber->saberMoves.Current( ), saber->saberMoves.StartTime( ) );
+	if ( saber->owner->IsLocalClient( ) && snapshotTime < saber->saberMoves.StartTime( ) && !recovery ) {
 		return;
 	}
 	// Weapon animation advances only on new frames. During rollback the snapshot clock
@@ -1407,8 +1412,16 @@ void jkxWeaponSaber::ReadHeldMove( jkxWeaponSaber *saber, const idBitMsgDelta &m
 		return;
 	}
 	const jkx::saberMoveName_t move = static_cast<jkx::saberMoveName_t>( index );
-	if ( move != saber->saberMoves.Current( ) || saber->moveStyle != style ||
-		 start != saber->saberMoves.StartTime( ) ) {
+	if ( recovery && start != saber->saberMoves.StartTime( ) && saber->actorAttack ) {
+		const int channels[] = { ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS };
+		for ( int channel : channels ) {
+			idAnimBlend *pose = saber->owner->GetAnimator( )->CurrentAnim( channel );
+			if ( ( both || channel == ANIMCHANNEL_TORSO ) && pose->AnimNum( ) == saber->actorAttack ) {
+				pose->SetStartTime( start );
+			}
+		}
+	} else if ( move != saber->saberMoves.Current( ) || saber->moveStyle != style ||
+				start != saber->saberMoves.StartTime( ) ) {
 		const int anim = saber->owner->GetAnimator( )->GetAnim( jkxSaberMoveController::Clip( move, style ) );
 		if ( !anim || !saber->owner->StartSaberAttackPose( anim, jkx::saberMoveData[ move ].blendTime, both,
 														   saber->actorAttack ) ) {
