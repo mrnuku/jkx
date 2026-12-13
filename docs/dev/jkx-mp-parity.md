@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Lightning death and fresh life
+
+The two-client --shock-respawn fixture passed at 100 and 150 ms with 10 ms jitter and 2% packet loss. Both runs delivered 67 server hits. The victim reached 0 and -1 HP respectively. The 150 ms run initially failed because the evidence reader dropped the negative final health. Parsing signed HP recovered the terminal hit from the same logs. Server and victim resumed on life 5 with 100 HP, 100 Force and Speed off. Both clients cleared life 4 effects once and observed at least one second of life 5 without replaying the cast or shock. Q4 normally enforces 3,000 ms before respawn, longer than the 800 ms shock deadline. This covers ordinary respawn, leaving forced replacement during an active effect unverified.
+
 ## Wall flip impact qualification
 
 The earlier positive knockdown and impact cue gaps are closed. Two clients at 100 and 150 ms with 10 ms jitter and 2% loss each started the same server-selected sample once. At 21,456 ms punch2 accompanied a knockdown, 80 HP and vertical speed 200. At 22,512 ms punch1 accompanied a standing hit. The baseline peaked at 3,125 of 4,096 bits. Both tests checked displacement and landing. Lethal and already downed impacts remain source-only. Private challenges and environmental kill credit belong to later game mode work.

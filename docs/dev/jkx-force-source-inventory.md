@@ -1,5 +1,9 @@
 # Outcast and JKX Force power function and variable crosswalk
 
+## Lightning victim death
+
+Rank three started at 20,000 and 21,440 ms in the two impaired respawn cases. Both owners matched authority through 1,200 ms of casting with 24 Force left. At 100 ms delay the two clients cleared the overlay at 21,920 and 21,904 ms. At 150 ms they cleared it at 23,440 and 23,456 ms. Health can go negative on the final damage tick.
+
 ## Kick follow-through
 
 A successful Force wall flip against another player produces one authoritative impact cue. The live 100 ms fixture entered BOTH_KNOCKDOWN1 and the 150 ms fixture retained standing movement.
