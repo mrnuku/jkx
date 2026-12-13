@@ -150,8 +150,13 @@ def validate_estimator() -> None:
         "void idGameLocal::UpdateAdvertisedRemoteExtrapolation(",
         "advertised remote extrapolation update",
     )
-    require(update, "net_mpPredictMode.GetBool()", "advertised remote extrapolation update")
-    require(update, "net_mpPredictMaxFrames.GetInteger()", "advertised remote extrapolation update")
+    require(update, "RemotePredictionTics(", "advertised remote extrapolation update")
+    budget = function_body(game_local, "int idGameLocal::RemotePredictionTics(", "remote replay horizon")
+    require(budget, "net_mpPredictMode.GetBool(", "explicit remote replay mode")
+    require(budget, "net_mpPredictMaxFrames.GetInteger(", "explicit remote replay limit")
+    remote = function_body(read(GAME_LIBS_ROOT, "src/game/Player.cpp"),
+                           "bool idPlayer::AllowsFullRemotePrediction(", "remote replay")
+    require(remote, "gameLocal.RemotePredictionTics(", "simulated remote replay horizon")
     init = function_body(game_local, "void idGameLocal::Init( void )", "MP game init")
     require(init, "UpdateAdvertisedRemoteExtrapolation();", "MP game init advertises before connecting")
     network = read(GAME_LIBS_ROOT, "src/game/Game_network.cpp")
@@ -214,11 +219,11 @@ def validate_hit_is_resolved_in_the_present() -> None:
     require_before(hitscan, "const idVec3 traceCollisionPoint = collisionPoint;",
                    "ResolveMPLagCompensationHit(", "historical ray saved before impact translation")
     penetration = function_body(hitscan,
-        "if ( ent->IsType ( idActor::GetClassType() ) && penetrate > 0.0f && penetrations < maxPenetrations )",
+        "if ( ( ent->IsType( idActor::GetClassType( ) ) || ( penetrateDamageable && inflictedDamage ) ) &&",
         "rail penetration")
     # The next trace steps just past the hit along the shot (dir), so it stays on the
     # traced ray; starting from the impact moved to the present would bend the shot.
-    require(penetration, "start = traceCollisionPoint + dir * 0.5f;", "rail penetration stays on the traced ray")
+    require(penetration, "start = isMultiplayer ? traceCollisionPoint + dir * 0.5f", "rail penetration stays on the traced ray")
     reject(penetration, "start = collisionPoint", "rail penetration stays on the traced ray")
 
     gauntlet = function_body(read(GAME_LIBS_ROOT, "src/game/weapon/WeaponGauntlet.cpp"),

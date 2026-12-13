@@ -12234,6 +12234,15 @@ int idGameLocal::RemoteExtrapolationMS( int clientNum, int leadMS ) const {
 	return Min( leadMS, AdvertisedRemoteExtrapolationTics( clientNum ) * GetMSec() );
 }
 
+// A thrown saber tests moving opponents during command replay. Use the same
+// horizon for their native movement and the server's rewind adjustment.
+int idGameLocal::RemotePredictionTics( ) const {
+	if ( net_mpPredictMode.GetInteger( ) < 0 ) {
+		return GameVariant( ) == jkx::gameVariant_t::JK2MP ? 32 : 0;
+	}
+	return net_mpPredictMode.GetBool( ) ? idMath::ClampInt( 1, 64, net_mpPredictMaxFrames.GetInteger( ) ) : 0;
+}
+
 /*
 ================
 idGameLocal::UpdateAdvertisedRemoteExtrapolation
@@ -12244,7 +12253,7 @@ the user info, is corrected on the next frame, and the engine sends the user inf
 ================
 */
 void idGameLocal::UpdateAdvertisedRemoteExtrapolation( void ) {
-	const int advertised = net_mpPredictMode.GetBool() ? idMath::ClampInt( 1, 64, net_mpPredictMaxFrames.GetInteger() ) : 0;
+	const int advertised = RemotePredictionTics( );
 	if ( net_mpRemoteExtrapolation.GetInteger() != advertised ) {
 		net_mpRemoteExtrapolation.SetInteger( advertised );
 	}

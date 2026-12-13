@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Moving opponent replay
+
+Legacy replay left a crossing opponent behind the displayed throw. With 150 ms latency, 10 ms jitter and 2% loss the server turned after 176 ms and the owner after 512 ms even with blade reach prediction. Automatic JK2MP replay follows received movement commands through the native Q4 movement path. Pending direction changes remain unknowable until received. The lag compensation source contract and native fixture passed after updating their rail penetration extraction to follow the current multiplayer branch.
+
 ## Force-assisted and quick recovery
 
 Previously a rank-three Push at frame 1457 permitted a cut at frame 1548 without a get-up. Under 100 ms latency the Force-assisted fixture recovered from 24,880 to 25,696 ms, with launch speed 300. Under 150 ms latency the quick fixture recovered from 24,992 to 25,600 ms with launch speed 200. Both used 10 ms jitter and 2% loss. Server and victim agreed on both transitions and blocked input, then accepted a later strike. Both clients and server showed the selected get-up on legs and torso. Ordinary recovery has native branch coverage. Scope interruption and recovery audio still require live checks.

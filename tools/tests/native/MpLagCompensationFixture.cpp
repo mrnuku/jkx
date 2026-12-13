@@ -219,9 +219,17 @@ public:
 static idCommonMock commonMock;
 static idCommonMock *common = &commonMock;
 
+// GAME_VARIANTS
 class idGameLocal {
 public:
-// PRODUCTION_STRUCTS
+	jkx::gameVariant_t variant = jkx::gameVariant_t::NONE;
+
+	jkx::gameVariant_t GameVariant( ) const {
+		return variant;
+	}
+
+	int RemotePredictionTics( ) const;
+	// PRODUCTION_STRUCTS
 
 	bool isServer = true;
 	bool isMultiplayer = true;
@@ -259,7 +267,11 @@ public:
 		idEntity *ent = nullptr;
 		idEntity *actualHitEnt = nullptr;	// set only when the hit entity is bound to an actor
 		idEntity *hitResult = nullptr;
-		const float penetrate = 0.5f;
+		const bool	penetrateDamageable = false;
+		const bool	inflictedDamage		= true;
+		const int	maximumHits			= 0;
+		const int	damagedEntities		= 1;
+		const float penetrate			= 0.5f;
 		float damageScale = 1.0f;
 		idEntity *additionalIgnore = nullptr;
 		const int maxPenetrations = 16;
@@ -436,6 +448,16 @@ static void TestEstimate() {
 
 static void TestAdvertisement() {
 	idGameLocal game;
+	net_mpPredictMode.value = -1;
+	game.UpdateAdvertisedRemoteExtrapolation( );
+	ExpectInt( net_mpRemoteExtrapolation.GetInteger( ), 0, "automatic starts with no map" );
+	game.variant = jkx::gameVariant_t::JK2MP;
+	game.UpdateAdvertisedRemoteExtrapolation( );
+	ExpectInt( net_mpRemoteExtrapolation.GetInteger( ), 32, "Outcast tracks moving opponents" );
+	game.variant = jkx::gameVariant_t::JK3MP;
+	game.UpdateAdvertisedRemoteExtrapolation( );
+	ExpectInt( net_mpRemoteExtrapolation.GetInteger( ), 0, "leaving Outcast clears replay" );
+	game.variant					= jkx::gameVariant_t::JK2MP;
 	net_mpPredictMode.value = 0;
 	net_mpPredictMaxFrames.value = 16;
 	net_mpRemoteExtrapolation.value = 0;
