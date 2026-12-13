@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Personal sentry lifetime and presentation
+
+The server already applied blast damage but clients missed the explosion. Two staged Pit clients with 10 ms jitter and 2% loss each started one effect per destroyed sentry. At 100 ms one-way latency, --sentry exhaust fired 39 times and began shutdown after 10,080 ms. Earlier expiry setups allowed fire from below the walkway. With the divider reaching the lower floor, --sentry expiry at 150 ms fired zero times and began shutdown after 60,032 ms. Both runs destroyed the first instance 2,000 ms later. Both clients observed deletion before the new spawn in the reused slot. The server removed the replacement on owner disconnect. The traces establish eventual removal, not frame-exact client deletion. Direct lethal hits and audible sound remain unverified.
+
 ## Personal sentry deployment and reconciliation
 
 The baseline use_sentry produced no MP server request. An early test spawn fell 184 units below the opponent and a second placement had inconsistent pickup coverage. The maintained Pit fixture uses two upper walkway spawns. At 100 ms one-way latency, 10 ms jitter and 2% loss, --sentry clear delivered a single entity 46 on all peers. The replacement pickup was retained and a duplicate deployment was refused. Only the server fired. Target health reached 50 on server and victim. Both --sentry blocked requests left the pickup intact and health at 100. At 150 ms with the same jitter and loss, --sentry reject predicted success locally. The first server acknowledgement restored possession with no deployment on both clients. The retry produced one instance and seven server shots. Both health minima were 79. Both successful runs removed the entity when its owner disconnected. This supersedes the earlier unqualified placement finding. The cases exercise deathmatch inventory. Mode restrictions and complete sentry AI parity remain separate.

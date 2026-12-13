@@ -164,7 +164,7 @@ public:
 	bool PickupMedPack( );
 	bool PickupBinoculars( );
 	bool PickupSentry( );
-	void SentryRemoved( idEntity *sentry );
+	void SentryRemoved( idEntity *sentry, bool explode );
 	bool PickupDroppedWeapon( const idDict &args );
 	float ForceSpeedScale( );
 
@@ -232,9 +232,12 @@ private:
 	int										   saberIdleWound = 0;
 
 	enum {
-		EVENT_SABER_CLASH = idPlayer::EVENT_MAXEVENTS
+		EVENT_SABER_CLASH = idPlayer::EVENT_MAXEVENTS,
+		EVENT_SENTRY_EXPLOSION
 	};
 
+	void SentryExplosion( int spawnId, const idVec3 &origin );
+	int										   lastSentryExplosion = -1;
 	int										   lastClashTime	= -1;
 	qhandle_t								   lightningLight	  = -1;
 	int										   lightningFrame	  = -1;

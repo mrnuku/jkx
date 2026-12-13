@@ -24,6 +24,8 @@ entityDef pas_mp {
 	"count" "40"
 	"def_projectile" "pas_projectile_mp"
 	"def_damage" "pas_explode_mp"
+	"fx_explode" "effects/jk2/turret_explosion"
+	"snd_explode" "thermal_explode"
 }
 
 entityDef pas_projectile_mp {

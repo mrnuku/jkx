@@ -1,5 +1,9 @@
 # Outcast and JKX client presentation
 
+## Multiplayer sentry destruction
+
+Academy-independent JK2MP presentation follows EFFECT_EXPLOSION_PAS in cg_event.c. The owner event starts the existing turret explosion and thermal explosion sound at the last authoritative origin even after the deployable disappears. Both muted clients logged one successful effect for spawn 86064. Audibility remains unverified.
+
 ## Multiplayer electrobinoculars
 
 The local MP player drives the existing JK2 mask and the retail interface zoomstart and zoomend samples from changes in displayed state. Replay does not advance presentation. CG_CalcFov sets the 0.075 degree per millisecond approach and 100 ms release. The 150 ms pickup fixture observed each entry and exit once after stale-slot rejection. It does not measure the rendered field of view or audible sound.
