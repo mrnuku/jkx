@@ -365,6 +365,15 @@ def check_special_input(data, slot, move, start, end):
         raise RuntimeError(f"Bad special input {rows}")
 
 
+def check_lock_preview(client, outcome, start, end, event="PREVIEW"):
+    rows = re.findall(rf"JKX_BREAK_{event} slot=1 release=(\d+) start=(\d+) until=(\d+) torso=(\w+) legs=(\w+)", client)
+    clip = {"1": "BOTH_A3_T__B_", "2": "BOTH_K1_S1_T_", "3": "BOTH_CWCIRCLEBREAK",
+            "4": "BOTH_CCWCIRCLEBREAK"}[outcome]
+    if rows != [(outcome, str(start), end, clip, clip)]:
+        raise RuntimeError(f"{event} break {rows} vs {clip} {start}..{end}")
+    print("Lock break", event, rows)
+
+
 def check_clash_delivery(authority, peers, start, end):
     # The other blade can take an independent idle sample 16 ms after a
     # strike. Require a separate trace for every impact, including idle ones.
@@ -1326,6 +1335,11 @@ def run(args):
                 deadline = int(next(t for slot, _, t in releases if slot == "0"))
                 if not ticks or deadline != ticks[-1] + 1100:
                     raise RuntimeError(f"Wrong knockdown deadline {ticks[-1:]} -> {deadline}")
+                if args.lock in ("taps", "cw", "ccw"):
+                    until = next(t for slot, _, t in releases if slot == "1")
+                    check_lock_preview(path.read_text(errors="replace"), win, ticks[-1], until)
+                    remote = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
+                    check_lock_preview(remote, win, ticks[-1], until, "REMOTE")
                 # Both hand phases expire strictly after their deadline on a 16 ms tick.
                 start = (deadline // 16 + 1) * 16
                 end = ((start + 1000) // 16 + 1) * 16

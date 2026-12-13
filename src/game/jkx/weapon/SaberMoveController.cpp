@@ -2614,6 +2614,7 @@ void jkxSaberMoveController::BreakSaberLock( idActor &actor, saberLockResult_t r
 	lockPose				   = LOCK_NONE;
 	ClearBladeHistory( );
 	releaseEnd	= 0;
+	releaseDisplayOffset = 0;
 	releaseAnim = 0;
 	if ( !animate || actor.health <= 0 || actor.IsHidden( ) ) {
 		idAnimator &anim = *actor.GetAnimator( );
@@ -2672,6 +2673,52 @@ static const lockRelease_t duelReleases[] = { { "", LS_NONE },
 											  { "BOTH_KNOCKDOWN1", LS_H1_BR } };
 static_assert( sizeof( duelReleases ) / sizeof( duelReleases[ 0 ] ) == 8 );
 
+// Preview only our own break animation. The paired state, opposing frame,
+// displacements and ability to attack again are decided by the server.
+bool jkxSaberMoveController::PredictLockPose( idPlayer &player ) {
+	idActor *other = partner.GetEntity( );
+	if ( !other || !player.IsLocalClient( ) ) {
+		return false;
+	}
+	if ( !gameLocal.isNewFrame ) {
+		return predictedBreak != 0;
+	}
+	const bool attack = ( player.usercmd.buttons & BUTTON_ATTACK ) != 0;
+	if ( attack && !pressed ) {
+		pendingLockTaps.Append(
+			LockTapTime( gameLocal.time, gameLocal.msec, player.entityNumber, other->entityNumber ) );
+	}
+	pressed			   = attack;
+	idAnimator &anim   = *player.GetAnimator( );
+	const int	frames = anim.NumFrames( anim.GetAnim( LockClip( lockPose ) ) );
+	const int	start =
+		PredictLockBreak( lockPose, frames, lockFrame, saberLockHits, player.spawnArgs.GetInt( "saber_offense" ),
+						  pendingLockTaps.Ptr( ), pendingLockTaps.Num( ), gameLocal.time, saberLockTime );
+	if ( !start ) {
+		predictedBreak = 0;
+		return false;
+	}
+	const int clip = anim.GetAnim( duelReleases[ lockPose ].clip );
+	if ( !clip ) {
+		return false;
+	}
+	const int channels[] = { ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS };
+	for ( int channel : channels ) {
+		if ( anim.CurrentAnim( channel )->AnimNum( ) != clip || predictedBreak != start ) {
+			anim.PlayAnim( channel, clip, gameLocal.time, 0 );
+			anim.CurrentAnim( channel )->SetStartTime( start );
+		}
+	}
+	if ( predictedBreak != start && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_BREAK_PREVIEW slot=%d release=%d start=%d until=%d torso=%s legs=%s\n",
+						  player.entityNumber, int( lockPose ), start, start + LockReleaseDuration( anim, clip ),
+						  anim.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ),
+						  anim.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) );
+	}
+	predictedBreak = start;
+	return true;
+}
+
 void jkxSaberMoveController::WriteLock( idBitMsgDelta &msg ) const {
 	const int release = releaseEnd > gameLocal.time ? networkRelease : 0;
 	msg.WriteBits( lockPose, 3 );
@@ -2709,9 +2756,18 @@ bool jkxSaberMoveController::ReadLock( const idBitMsgDelta &msg, jkxSaberMoveCon
 								  deadline );
 			}
 		}
+		if ( entering ) {
+			controller->pendingLockTaps.Clear( );
+			controller->predictedBreak = 0;
+			controller->pressed		   = ( player->usercmd.buttons & BUTTON_ATTACK ) != 0;
+		}
+		while ( controller->pendingLockTaps.Num( ) && controller->pendingLockTaps[ 0 ] <= gameLocal.time ) {
+			controller->pendingLockTaps.RemoveIndex( 0 );
+		}
 		controller->Reset( );
 		controller->SetSaberMove( LS_NONE );
-		controller->releaseEnd	   = 0;
+		controller->releaseDisplayOffset = 0;
+		controller->releaseEnd			 = 0;
 		controller->networkRelease = 0;
 		controller->partner		   = NULL;
 		controller->partner.SetSpawnId( other );
@@ -2719,7 +2775,9 @@ bool jkxSaberMoveController::ReadLock( const idBitMsgDelta &msg, jkxSaberMoveCon
 		controller->lockFrame	  = frame;
 		controller->saberLockTime = deadline;
 		controller->saberLockHits = hits;
-		controller->ShowFrame( *player );
+		if ( !controller->predictedBreak ) {
+			controller->ShowFrame( *player );
+		}
 		return true;
 	}
 	const int release = msg.ReadBits( 3 );
@@ -2727,18 +2785,51 @@ bool jkxSaberMoveController::ReadLock( const idBitMsgDelta &msg, jkxSaberMoveCon
 	if ( !controller || !player ) {
 		return false;
 	}
+	const int  preview		   = controller->predictedBreak;
+	const bool confirmed	   = preview && release && release == controller->lockPose;
+	controller->predictedBreak = 0;
 	if ( controller->Paired( ) ) {
 		controller->BreakSaberLock( *player, LOCK_STALEMATE, false, false );
 		controller->Reset( );
 	}
 	// Snapshot decoding rewinds gameLocal.time. Never replay a break already
 	// finished on the presentation clock, or fall through to its held move.
-	if ( release && until <= gameLocal.realClientTime ) {
+	// Remote breaks follow the snapshot timeline. Only the owner has
+	// already simulated commands up to realClientTime.
+	const bool remoteBreak = release && release < duelKnockdown && !player->IsLocalClient( );
+	if ( release && !remoteBreak && until <= gameLocal.realClientTime ) {
+		if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+			gameLocal.Printf( "JKX_BREAK_LATE slot=%d release=%d until=%d snapshot=%d present=%d preview=%d\n",
+							  player->entityNumber, release, until, gameLocal.time, gameLocal.realClientTime, preview );
+			if ( confirmed ) {
+				gameLocal.Printf( "JKX_UNLOCK slot=%d release=%d until=%d\n", player->entityNumber, release, until );
+			}
+		}
 		return true;
 	}
 	if ( release && until > gameLocal.time ) {
 		if ( controller->releaseEnd != until || controller->networkRelease != release ) {
-			controller->PlayLockRelease( *player, duelReleases[ release ] );
+			controller->releaseDisplayOffset = remoteBreak ? Max( 0, gameLocal.realClientTime - gameLocal.time ) : 0;
+			if ( confirmed ) {
+				controller->releaseAnim = player->GetAnimator( )->GetAnim( duelReleases[ release ].clip );
+				controller->SetSaberMove( duelReleases[ release ].move );
+			} else {
+				controller->PlayLockRelease( *player, duelReleases[ release ] );
+			}
+			if ( controller->releaseAnim && release < duelKnockdown ) {
+				idAnimator &anim	   = *player->GetAnimator( );
+				const int	begin	   = until - LockReleaseDuration( anim, controller->releaseAnim );
+				controller->startTime  = begin;
+				const int displayStart = begin + controller->releaseDisplayOffset;
+				anim.CurrentAnim( ANIMCHANNEL_TORSO )->SetStartTime( displayStart );
+				anim.CurrentAnim( ANIMCHANNEL_LEGS )->SetStartTime( displayStart );
+				if ( remoteBreak && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+					gameLocal.Printf( "JKX_BREAK_REMOTE slot=%d release=%d start=%d until=%d torso=%s legs=%s\n",
+									  player->entityNumber, release, begin, until,
+									  anim.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ),
+									  anim.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) );
+				}
+			}
 			controller->networkRelease = release;
 			controller->releaseEnd	   = until;
 			controller->endTime		   = until;
@@ -2750,7 +2841,8 @@ bool jkxSaberMoveController::ReadLock( const idBitMsgDelta &msg, jkxSaberMoveCon
 	}
 	if ( controller->networkRelease ) {
 		controller->networkRelease = 0;
-		controller->releaseEnd	   = 0;
+		controller->releaseDisplayOffset = 0;
+		controller->releaseEnd			 = 0;
 		controller->Reset( );
 	}
 	return false;
@@ -2782,7 +2874,8 @@ bool jkxSaberMoveController::UpdateSaberLock( idActor &actor, bool interrupted )
 		if ( interrupted ) {
 			releaseEnd = 0;
 		}
-		if ( gameLocal.time >= releaseEnd || releaseAnim == 0 ) {
+		const int displayEnd = releaseEnd ? releaseEnd + releaseDisplayOffset : 0;
+		if ( gameLocal.time >= displayEnd || releaseAnim == 0 ) {
 			// PM_WeaponLightsaber starts a new attack from ready when the lock cleared saberMove.
 			if ( current == LS_NONE || networkRelease >= duelKnockdown ) {
 				networkRelease = 0;
@@ -2791,7 +2884,7 @@ bool jkxSaberMoveController::UpdateSaberLock( idActor &actor, bool interrupted )
 			return false;
 		}
 		idAnimator &anim  = *actor.GetAnimator( );
-		const int	begin = releaseEnd - LockReleaseDuration( anim, releaseAnim );
+		const int	begin = displayEnd - LockReleaseDuration( anim, releaseAnim );
 		for ( int i = 0; i < 2; ++i ) {
 			const int channel = i ? ANIMCHANNEL_TORSO : ANIMCHANNEL_LEGS;
 			if ( anim.CurrentAnim( channel )->AnimNum( ) != releaseAnim ) {
@@ -2806,7 +2899,9 @@ bool jkxSaberMoveController::UpdateSaberLock( idActor &actor, bool interrupted )
 			BreakSaberLock( actor, LOCK_STALEMATE, false, false );
 			return false;
 		}
-		ShowFrame( actor );
+		if ( !actor.IsType( jkxMultiplayerPlayer::Type ) || !PredictLockPose( static_cast<idPlayer &>( actor ) ) ) {
+			ShowFrame( actor );
+		}
 		return true;
 	}
 	idActor				   *other  = partner.GetEntity( );
