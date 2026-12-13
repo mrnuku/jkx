@@ -93,6 +93,10 @@ Outcast FFA no longer calls the discretionary Q4 strafe-jump launch on clear wal
 
 JK2MP FinishSpawningItem uses a floor-based 16-unit hull and spawn flag 1 for suspended items. CG_Item rotates placed weapons and powerups once per 2048 ms and leaves other pickups still, with class-dependent vertical offsets. The arena subclass uses the source entity number for phase and rendered bounds for weapon centering. This is source evidence. Exact pivot and floor gaps remain unmeasured.
 
+## Directed trail choices
+
+CheckForShorterRoutes resolves editable neighbor names after reconstructing the main chain, checks the required jump rank, compares the remaining trail with a 64-unit margin and applies the 3000 ms switch delay. A native route must exist to the intermediate goal. In the Luke and Chiss trial the server loaded 282 directed links. Chiss requested 24 to 141 toward 87 at 12912 ms and picked up the flechette at 20512 ms. Reconsideration runs at roam selection rather than every waypoint touch. Force launch timing remains open.
+
 <!-- variants -->
 ## Four-way source candidates
 
@@ -141,7 +145,7 @@ Exact leaf names from citations, entry points and four-way matches. Body compare
 | `BotGetFlagHome` | - | [ai_main.c L2563](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L2563) | - | [ai_main.c L2754](../../references/OpenJK/codemp/game/ai_main.c#L2754) | - | same tokens |
 | `BotGetWeaponRange` | - | [ai_main.c L2156](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L2156) | - | [ai_main.c L2288](../../references/OpenJK/codemp/game/ai_main.c#L2288) | - | different tokens |
 | `BotGuardFlagCarrier` | - | [ai_main.c L2499](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L2499) | - | [ai_main.c L2689](../../references/OpenJK/codemp/game/ai_main.c#L2689) | - | same tokens |
-| `BotHasAssociated` | - | [ai_main.c L3347](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3347) | - | [ai_main.c L3548](../../references/OpenJK/codemp/game/ai_main.c#L3548) | [BotRoute.cpp L77](../../src/game/jkx/jk2mp/BotRoute.cpp#L77) | same tokens |
+| `BotHasAssociated` | - | [ai_main.c L3347](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3347) | - | [ai_main.c L3548](../../references/OpenJK/codemp/game/ai_main.c#L3548) | [BotRoute.cpp L84](../../src/game/jkx/jk2mp/BotRoute.cpp#L84) | same tokens |
 | `BotInputToUserCommand` | - | [ai_main.c L512](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L512) | - | [ai_main.c L553](../../references/OpenJK/codemp/game/ai_main.c#L553) | - | different tokens |
 | `BotIsAChickenWuss` | - | [ai_main.c L2191](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L2191) | - | [ai_main.c L2325](../../references/OpenJK/codemp/game/ai_main.c#L2325) | - | different tokens |
 | `BotLibSetup` | - | [be_interface.cpp L103](../../.tmp/references/Jedi-Outcast/CODE-mp/botlib/be_interface.cpp#L103) | - | [be_interface.cpp L125](../../references/OpenJK/codemp/botlib/be_interface.cpp#L125) | - | same tokens |
@@ -181,7 +185,7 @@ Exact leaf names from citations, entry points and four-way matches. Body compare
 | `CanGetToVectorTravel` | - | [ai_wpnav.c L726](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L726) | - | [ai_wpnav.c L844](../../references/OpenJK/codemp/game/ai_wpnav.c#L844), [ai_wpnav.c L900](../../references/OpenJK/codemp/game/ai_wpnav.c#L900) | - | ambiguous |
 | `CheckForFriendInLOF` | - | [ai_main.c L5318](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L5318) | - | [ai_main.c L5573](../../references/OpenJK/codemp/game/ai_main.c#L5573) | - | different tokens |
 | `CheckForFunc` | - | [ai_main.c L1013](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1013) | - | [ai_main.c L1084](../../references/OpenJK/codemp/game/ai_main.c#L1084) | - | different tokens |
-| `CheckForShorterRoutes` | - | [ai_main.c L1179](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1179) | - | [ai_main.c L1294](../../references/OpenJK/codemp/game/ai_main.c#L1294) | - | same tokens |
+| `CheckForShorterRoutes` | - | [ai_main.c L1179](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1179) | - | [ai_main.c L1294](../../references/OpenJK/codemp/game/ai_main.c#L1294) | [BotRoute.cpp L123](../../src/game/jkx/jk2mp/BotRoute.cpp#L123) | same tokens |
 | `CombatBotAI` | - | [ai_main.c L4686](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4686) | - | [ai_main.c L4920](../../references/OpenJK/codemp/game/ai_main.c#L4920) | - | same tokens |
 | `CommanderBotAI` | - | [ai_main.c L4080](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4080) | - | [ai_main.c L4300](../../references/OpenJK/codemp/game/ai_main.c#L4300) | - | different tokens |
 | `CommanderBotCTFAI` | - | [ai_main.c L3743](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3743) | - | [ai_main.c L3959](../../references/OpenJK/codemp/game/ai_main.c#L3959) | - | same tokens |
@@ -217,7 +221,7 @@ Exact leaf names from citations, entry points and four-way matches. Body compare
 | `G_RemoveRandomBot` | - | [g_bot.c L442](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L442) | - | [g_bot.c L506](../../references/OpenJK/codemp/game/g_bot.c#L506) | - | different tokens |
 | `G_SpawnBots` | - | [g_bot.c L1001](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L1001) | - | [g_bot.c L1137](../../references/OpenJK/codemp/game/g_bot.c#L1137) | - | different tokens |
 | `G_TestLine` | - | [ai_wpnav.c L206](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L206) | - | [ai_wpnav.c L231](../../references/OpenJK/codemp/game/ai_wpnav.c#L231) | - | same tokens |
-| `GetBestIdleGoal` | - | [ai_main.c L3403](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3403) | - | [ai_main.c L3607](../../references/OpenJK/codemp/game/ai_main.c#L3607) | [BotRoute.cpp L114](../../src/game/jkx/jk2mp/BotRoute.cpp#L114) | same tokens |
+| `GetBestIdleGoal` | - | [ai_main.c L3403](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3403) | - | [ai_main.c L3607](../../references/OpenJK/codemp/game/ai_main.c#L3607) | [BotRoute.cpp L145](../../src/game/jkx/jk2mp/BotRoute.cpp#L145) | same tokens |
 | `GetClosestSpawn` | - | [ai_wpnav.c L2182](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L2182) | - | [ai_wpnav.c L3352](../../references/OpenJK/codemp/game/ai_wpnav.c#L3352) | - | different tokens |
 | `GetFlagStr` | - | [ai_wpnav.c L19](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L19) | - | [ai_wpnav.c L44](../../references/OpenJK/codemp/game/ai_wpnav.c#L44) | - | different tokens |
 | `GetIdealDestination` | - | [ai_main.c L3467](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3467) | - | [ai_main.c L3673](../../references/OpenJK/codemp/game/ai_main.c#L3673) | - | different tokens |
@@ -235,7 +239,7 @@ Exact leaf names from citations, entry points and four-way matches. Body compare
 | `JMTakesPriority` | - | [ai_main.c L3273](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L3273) | - | [ai_main.c L3472](../../references/OpenJK/codemp/game/ai_main.c#L3472) | - | different tokens |
 | `KeepAltFromFiring` | - | [ai_main.c L5301](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L5301) | - | [ai_main.c L5555](../../references/OpenJK/codemp/game/ai_main.c#L5555) | - | same tokens |
 | `KeepPrimFromFiring` | - | [ai_main.c L5267](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L5267) | - | [ai_main.c L5519](../../references/OpenJK/codemp/game/ai_main.c#L5519) | - | same tokens |
-| `LoadPathData` | - | [ai_wpnav.c L1638](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1638) | - | [ai_wpnav.c L2019](../../references/OpenJK/codemp/game/ai_wpnav.c#L2019) | [BotRoute.cpp L160](../../src/game/jkx/jk2mp/BotRoute.cpp#L160) | different tokens |
+| `LoadPathData` | - | [ai_wpnav.c L1638](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L1638) | - | [ai_wpnav.c L2019](../../references/OpenJK/codemp/game/ai_wpnav.c#L2019) | [BotRoute.cpp L191](../../src/game/jkx/jk2mp/BotRoute.cpp#L191) | different tokens |
 | `LoadPath_ThisLevel` | - | [ai_wpnav.c L2132](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L2132) | - | [ai_wpnav.c L3282](../../references/OpenJK/codemp/game/ai_wpnav.c#L3282) | - | different tokens |
 | `MeleeCombatHandling` | - | [ai_main.c L4096](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L4096) | - | [ai_main.c L4317](../../references/OpenJK/codemp/game/ai_main.c#L4317) | - | different tokens |
 | `MoveTowardIdealAngles` | - | [ai_main.c L1448](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1448) | - | [ai_main.c L1567](../../references/OpenJK/codemp/game/ai_main.c#L1567) | - | same tokens |
@@ -272,7 +276,7 @@ Exact leaf names from citations, entry points and four-way matches. Body compare
 | `Svcmd_AddBot_f` | - | [g_bot.c L907](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L907) | - | [g_bot.c L1043](../../references/OpenJK/codemp/game/g_bot.c#L1043) | - | different tokens |
 | `Svcmd_BotList_f` | - | [g_bot.c L966](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_bot.c#L966) | - | [g_bot.c L1102](../../references/OpenJK/codemp/game/g_bot.c#L1102) | - | different tokens |
 | `TeleportToWP` | - | [ai_wpnav.c L618](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L618) | - | [ai_wpnav.c L735](../../references/OpenJK/codemp/game/ai_wpnav.c#L735) | - | different tokens |
-| `TotalTrailDistance` | - | [ai_main.c L1115](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1115) | - | [ai_main.c L1224](../../references/OpenJK/codemp/game/ai_main.c#L1224) | [BotRoute.cpp L102](../../src/game/jkx/jk2mp/BotRoute.cpp#L102) | different tokens |
+| `TotalTrailDistance` | - | [ai_main.c L1115](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1115) | - | [ai_main.c L1224](../../references/OpenJK/codemp/game/ai_main.c#L1224) | [BotRoute.cpp L109](../../src/game/jkx/jk2mp/BotRoute.cpp#L109) | different tokens |
 | `TransferWPData` | - | [ai_wpnav.c L343](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_wpnav.c#L343) | - | [ai_wpnav.c L368](../../references/OpenJK/codemp/game/ai_wpnav.c#L368) | - | different tokens |
 | `UpdateEventTracker` | - | [ai_main.c L1909](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1909) | - | [ai_main.c L2037](../../references/OpenJK/codemp/game/ai_main.c#L2037) | - | same tokens |
 | `WPConstantRoutine` | - | [ai_main.c L1263](../../.tmp/references/Jedi-Outcast/CODE-mp/game/ai_main.c#L1263) | - | [ai_main.c L1384](../../references/OpenJK/codemp/game/ai_main.c#L1384) | - | different tokens |

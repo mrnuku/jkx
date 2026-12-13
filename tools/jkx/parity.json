@@ -11064,11 +11064,11 @@
         "jk2mp": {
           "source": ["game/ai_main.c:ScanForEnemies", "game/ai_main.c:BotMindTricked"],
           "classification": "specialized",
-          "notes": "Native perception supplies candidates. Mind Trick, relationships and squad exclusions remain unqualified.",
+          "notes": "Visibility and Mind Trick checks include attachment exclusions. Hearing remains partial.",
           "status": {"rule": "partial"},
           "reference": "jkx-bots-source-inventory.md",
           "reviewed": ["game/ai_main.c:ScanForEnemies"],
-          "owner": "src/game/bots/Bot.cpp:rvBot::UpdateEnemy"
+          "owner": "src/game/jkx/jk2mp/ai/BotCombat.cpp:jkxBotCombat::ScanForEnemies"
         },
         "jk3sp": {
           "excluded": "This outcome belongs to multiplayer sessions.",
@@ -11094,11 +11094,11 @@
         "jk2mp": {
           "source": ["game/ai_main.c:BotSelectIdealWeapon"],
           "classification": "specialized",
-          "notes": "The native selector does not supply the retail weights.",
-          "status": {"rule": "missing"},
+          "notes": "JKB weights apply to usable inventory, with situation-dependent overrides.",
+          "status": {"rule": "partial"},
           "reference": "jkx-bots-source-inventory.md",
           "reviewed": ["game/ai_main.c:BotSelectIdealWeapon"],
-          "owner": "src/game/bots/Bot.cpp:rvBot::UpdateWeapon"
+          "owner": "src/game/jkx/jk2mp/ai/BotCombat.cpp:jkxBotCombat::BotSelectIdealWeapon"
         },
         "jk3sp": {
           "excluded": "This outcome belongs to multiplayer sessions.",
@@ -11124,11 +11124,11 @@
         "jk2mp": {
           "source": ["game/ai_main.c:SaberCombatHandling"],
           "classification": "specialized",
-          "notes": "Human command execution does not supply Raven bot tactics.",
-          "status": {"rule": "missing"},
+          "notes": "Outcast distance and Force requests now reach player input. Detailed defense remains partial.",
+          "status": {"rule": "partial"},
           "reference": "jkx-bots-source-inventory.md",
           "reviewed": ["game/ai_main.c:SaberCombatHandling"],
-          "owner": "src/game/bots/Bot.cpp:rvBot::UpdateWeapon"
+          "owner": "src/game/jkx/jk2mp/ai/Bot.cpp:jkxOutcastBot::StandardBotAI"
         },
         "jk3sp": {
           "excluded": "This outcome belongs to multiplayer sessions.",
@@ -11154,10 +11154,11 @@
         "jk2mp": {
           "source": ["game/ai_main.c:CheckForShorterRoutes"],
           "classification": "specialized",
-          "notes": "The converter preserves links. Adjacent trail scoring does not choose shortcuts.",
-          "status": {"rule": "missing"},
+          "notes": "Directed neighbors use the 64-unit improvement gate and Force rank. Q4 validates the intermediate path.",
+          "status": {"rule": "partial"},
           "reference": "jkx-bots-source-inventory.md",
-          "reviewed": ["game/ai_main.c:CheckForShorterRoutes"]
+          "reviewed": ["game/ai_main.c:CheckForShorterRoutes"],
+          "owner": "src/game/jkx/jk2mp/BotRoute.cpp:CheckForShorterRoutes"
         },
         "jk3sp": {
           "excluded": "This outcome belongs to multiplayer sessions.",
