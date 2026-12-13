@@ -1146,7 +1146,7 @@ int main( ) {
 			 until != ( rank == 1 ? 600 : 1000 ) ) {
 			return 1;
 		}
-		const int stop = until + 1;
+		const int stop = rank == 1 ? until + 1 : 501;
 		if ( jkx::RunLightning( rank, false, false, stop, energy, until, ready ) || until ||
 			 ready != stop + ( rank == 1 ? 3000 : 1500 ) ||
 			 jkx::RunLightning( rank, true, false, ready - 1, energy, until, ready ) || energy != 97 ) {

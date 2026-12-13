@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Lightning button release correction
+
+The earlier 944 ms rank-two result included an erroneous 500 ms tail. WP_ForcePowersUpdate stops a released power before the next tick. With a shorter 320 ms wall-clock hold, both peers now report 256 ms of simulation, 16 authoritative hits, 83 Force and the same 1500 ms cooldown under 100 ms latency, 10 ms jitter and 2% loss. The target finished at 76 HP.
+
 ## Lightning activation, release and depletion
 
 Two .install clients at 100 ms latency, 10 ms jitter and 2% loss agreed on start and stop ticks, energy and cooldown for all three ranks. Rank one ran 512 ms to 67 Force with 32 server hits. Rank two released early at 944 ms with 40 Force and 59 hits. Sustained ranks two and three ran 1200 ms to 24 Force and killed the target in 67 hits. The receiving client observed the final HP and caster torso pose. Only the server logged hits. Baseline 2914/4096 bits. Five JKX tests passed. Multi-target and friendly-fire gameplay, sounds and arc presentation remain unverified.

@@ -16,7 +16,8 @@ inline bool RunLightning( int rank, bool held, bool busy, int now, int &energy, 
 	} else if ( held && rank > 1 ) {
 		until = now + 500;
 	}
-	if ( now > until || energy < 25 ) {
+	// WP_ForcePowersUpdate cancels a released button before WP_ForcePowerRun.
+	if ( !held || now > until || energy < 25 ) {
 		until = 0;
 		ready = now + ( rank < 2 ? 3000 : 1500 );
 		return false;

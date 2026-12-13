@@ -176,7 +176,7 @@ def run(args):
             if args.lightning:
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
                 if i == 2:
-                    hold = 450 if args.lightning == 2 else 1600
+                    hold = 320 if args.lightning == 2 else 1600
                     commands.extend(["set in_forceProbe 2", f"waitMsec {hold}", "set in_forceProbe 0", "waitMsec 3200"])
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.trick:
@@ -324,8 +324,9 @@ def run(args):
                     raise RuntimeError(f"Lightning activation or release mismatch {casts}")
                 duration = int(casts[1][0]) - int(casts[0][0])
                 cooldown = int(casts[1][3]) - int(casts[1][0])
-                if cooldown != (3000 if args.lightning == 1 else 1500) or (
-                        not 500 < duration <= 516 if args.lightning == 1 else duration <= 516):
+                windows = {1: (500, 516), 2: (0, 500), 3: (516, 1200)}
+                minimum, maximum = windows[args.lightning]
+                if cooldown != (3000 if args.lightning == 1 else 1500) or not minimum < duration <= maximum:
                     raise RuntimeError(f"Lightning timing {casts}")
                 decisions.append((duration, int(casts[1][2])))
                 print("Lightning", args.lightning, casts)

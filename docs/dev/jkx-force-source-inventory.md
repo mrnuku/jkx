@@ -1,5 +1,9 @@
 # Outcast and JKX Force power function and variable crosswalk
 
+## Lightning release ordering
+
+WP_ForcePowersUpdate checks the held button before WP_ForcePowerRun. Releasing immediately stops further drains and damage even with time remaining on the 500 ms deadline. Native tests cover release before expiry. The impaired rank-two fixture requires a burst shorter than 500 ms.
+
 ## JK2MP Lightning
 
 WP_ForcePowerStart and ForcePowerRun map to RunLightning. The one-point activation cost precedes the 25-point sustain check. Only ranks two and three extend the burst while held. ForceShootLightning uses a 2048-unit trace from the multiplayer body origin or a rank-three 300-unit bounds, cone, PVS and visibility query. ForceLightningDamage applies server damage through a separate armor-eligible definition. Grip and Lightning use the retail held torso gesture. The isolated fixture feeds native command buttons through the cheat-gated in_forceProbe.
