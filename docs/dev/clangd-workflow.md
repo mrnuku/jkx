@@ -1,22 +1,34 @@
 # Windows Clang build and analysis baseline
 
 The `jkx` rebuild uses Meson with Windows `clang-cl`, MSVC headers/libraries and
-the Microsoft linker. This is a compiler selection for this build directory,
-not a switch to MinGW. Main and the preserved staged JKX runtime are unchanged.
+the Microsoft linker. The compiler, language server and formatter
+use the same local LLVM release.
 
 ## Build
 
 Put the installed LLVM tools on PATH, then use the project wrapper. The local
-qualified installation is LLVM 22.1.3 under
-`C:\progs\vs2026\VC\Tools\Llvm\x64\bin`. Meson, Ninja and optional dependency
+installation is LLVM 23.1.7 under
+`C:\progs\llvm-23.1.7\bin`. Meson, Ninja and optional dependency
 overrides must also be available through the normal local build environment.
 
 ```powershell
+$llvm = 'C:\progs\llvm-23.1.7\bin'
+$env:Path = "$llvm;$env:Path"
+$env:CLANGD_PATH = "$llvm\clangd.exe"
+git config --local clangFormat.binary "$llvm\clang-format.exe"
+git config --local alias.clang-format '!python C:/progs/llvm-23.1.7/bin/git-clang-format'
+
+# Pin the absolute compiler path so later shells can rebuild without a PATH change.
+New-Item -ItemType Directory -Force .tmp | Out-Null
+$compiler = (Join-Path $llvm 'clang-cl.exe').Replace('\','/')
+(Get-Content tools/build/windows-clang-cl.ini -Raw).Replace("'clang-cl'", "'$compiler'") |
+    Set-Content -Encoding ascii .tmp/llvm23-cl.ini
+
 # First setup, or an intentional compiler change of an existing build directory:
 python tools/build/meson_setup.py setup --wipe builddir `
-    --native-file tools/build/windows-clang-cl.ini `
+    --native-file .tmp/llvm23-cl.ini `
     --prefix "$PWD/.install" --buildtype release `
-    -Dbuild_native_tests=true -Dbuild_renderer_vk=false -Dbuild_renderer_gles=disabled
+    -Dbuild_jkx_mod=true -Dbuild_native_tests=true -Dbuild_renderer_vk=false -Dbuild_renderer_gles=disabled
 
 # Subsequent incremental builds; no wipe needed:
 python tools/build/meson_setup.py compile -C builddir `
@@ -68,7 +80,7 @@ These analysis adjustments do not alter native compilation flags.
 
 ```powershell
 python -m clangd_rslvr --root "$PWD" --instance jkx start `
-    --database builddir --clangd-arg=-j=2
+    --database builddir --clangd "$env:CLANGD_PATH" --clangd-arg=-j=2
 python -m clangd_rslvr --root "$PWD" --instance jkx doctor
 python -m clangd_rslvr --root "$PWD" --instance jkx diagnostics src/game/Light.cpp
 python -m clangd_rslvr --root "$PWD" --instance jkx status
@@ -79,6 +91,20 @@ edits before relying on dependent navigation. Resolverator now requests a fresh,
 versioned publication; stale results and timeouts cannot become clean checks.
 Regenerate the database through the build wrapper when source lists or flags
 change. New worktrees need their own database and service identity.
+
+## Windows qualification, 13 December 2026
+
+LLVM 23.1.7 (6532c21545b7) built the Release client, dedicated server,
+updater, GL renderer, unified game module, JKX module and native test targets.
+The 2,101 compilation commands used clang-cl with /MT. All five JKX checks
+passed. The six staged binaries matched the build by SHA-256. A muted 720p
+Pit check exercised Classic HUD and datapad input through return to play.
+
+Resolverator reported no missing sources or compilers after the full build.
+Fresh diagnostics for JKX MP Player and WeaponSaber had no errors. Player
+retained an integer division warning. This run did not exercise a live server,
+Vulkan or GLES. Keep the local native file while the build uses it. Regenerate
+it with the setup snippet if the scratch directory is cleared.
 
 ## Qualified scope, 8 November 2026
 
