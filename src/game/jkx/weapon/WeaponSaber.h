@@ -64,6 +64,7 @@ private:
 	void RunThrownSaber( );
 	void PresentNetworkFlight( );
 	void PresentNetworkGuard( );
+	void AdvanceRemoteWindup( );
 	void ClearNetworkGuard( );
 	int					 guardPose	  = 0;
 	int					 guardEnd	  = 0;
@@ -126,6 +127,7 @@ private:
 	int					 lastStationaryTime = -1000;
 	jkxSaberMoveController saberMoves;
 	int					   recoveryStrikeStart	 = -1;
+	int					   remoteWindupStart	 = -1;
 	int					   attackCommandTime	 = -1;
 	int					 nextContactTime	   = 0;
 	int					 travelStart		= 0;

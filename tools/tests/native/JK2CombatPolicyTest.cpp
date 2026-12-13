@@ -1183,6 +1183,10 @@ static bool CheckSaberThrow( ) {
 	return true;
 }
 
+static_assert( jkx::SaberStrikeTick( 19984, 20096, 16 ) == 19984 );
+static_assert( jkx::SaberStrikeTick( 19985, 20096, 16 ) == 20000 );
+static_assert( jkx::SaberStrikeTick( 20097, 20096, 16 ) == 0 );
+static_assert( jkx::SaberStrikeTick( 20096, 20096, 16 ) == 20096 );
 static_assert( jkx::SaberAttackDenied( true, jkx::LS_READY, 22640, 22640 ) );
 static_assert( !jkx::SaberAttackDenied( true, jkx::LS_READY, 22624, 22640 ) );
 static_assert( !jkx::SaberAttackDenied( true, jkx::LS_R_L2R, 22880, 22640 ) );

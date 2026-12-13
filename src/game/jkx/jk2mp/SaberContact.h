@@ -7,6 +7,12 @@ constexpr bool SaberSweepFrame( int frame, int tickMS, int slot ) {
 	return frame % interval == slot % interval;
 }
 
+// A committed windup changes phase on the first simulation tick at
+// or after its animation deadline, even when the snapshot arrives late.
+constexpr int SaberStrikeTick( int end, int now, int tick ) {
+	return end > now || tick <= 0 ? 0 : now - ( now - end ) / tick * tick;
+}
+
 // CheckSaberDamage uses a strict deadline even on a missed idle trace.
 constexpr bool SaberIdleTraceDue( int time, int &idleWound ) {
 	if ( idleWound >= time ) {

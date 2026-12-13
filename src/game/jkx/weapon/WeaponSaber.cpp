@@ -558,6 +558,8 @@ void jkxWeaponSaber::Think( ) {
 		PresentNetworkFlight( );
 		if ( gameLocal.isClient && owner->IsLocalClient( ) ) {
 			PresentNetworkGuard( );
+		} else if ( gameLocal.isClient && flight == FLIGHT_HELD && !inactiveHeldBlade && !wsfl.lowerWeapon ) {
+			AdvanceRemoteWindup( );
 		}
 	}
 	rvWeapon::Think( );
@@ -1354,6 +1356,43 @@ void jkxWeaponSaber::InterruptMoveForForceThrow( ) {
 	SetState( "Idle", 0 );
 }
 
+// PM_WeaponLightsaber commits the ordinary cut at windup. No later button
+// state is needed for this step. Leave chaining and contact to server snapshots.
+void jkxWeaponSaber::AdvanceRemoteWindup( ) {
+	if ( saberMoves.Phase( ) != jkxSaberMoveController::PHASE_START || !actorAttack ||
+		 owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) != actorAttack ) {
+		return;
+	}
+	const int start = jkx::SaberStrikeTick( saberMoves.EndTime( ), gameLocal.time, gameLocal.GetMSec( ) );
+	if ( !start ) {
+		return;
+	}
+	const int				   windup = saberMoves.StartTime( );
+	const jkx::saberMoveName_t next	  = saberMoves.Successor( false, jkx::SABER_R, moveStyle );
+	if ( jkxSaberMoveController::Phase( next ) != jkxSaberMoveController::PHASE_STRIKE || !StartMove( next ) ) {
+		return;
+	}
+	remoteWindupStart  = windup;
+	const int duration = saberMoves.EndTime( ) - saberMoves.StartTime( );
+	saberMoves.RestoreMove( next, start, start + duration, saberMoves.ChainCount( ) );
+	const int channels[] = { ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS };
+	for ( int channel : channels ) {
+		idAnimBlend *pose = owner->GetAnimator( )->CurrentAnim( channel );
+		if ( pose->AnimNum( ) == actorAttack ) {
+			// SetStartTime seeks the clip but leaves the blend clock untouched.
+			if ( start < gameLocal.time ) {
+				pose->SetWeight( 1.0f, start, jkx::saberMoveData[ next ].blendTime );
+			}
+			pose->SetStartTime( start );
+		}
+	}
+	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_REMOTE_STRIKE slot=%d time=%d move=%d start=%d end=%d clip=%s\n", owner->entityNumber,
+						  gameLocal.time, int( next ), start, start + duration,
+						  owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
+	}
+}
+
 void jkxWeaponSaber::WriteHeldMove( idBitMsgDelta &msg ) const {
 	static_assert( jkx::LS_MOVE_MAX <= 256 );
 	saberMoves.WriteLock( msg );
@@ -1386,6 +1425,17 @@ void jkxWeaponSaber::ReadHeldMove( jkxWeaponSaber *saber, const idBitMsgDelta &m
 	if ( locked || !saber || !saber->owner || index >= jkx::LS_MOVE_MAX || style == 0 ) {
 		return;
 	}
+	if ( saber->remoteWindupStart >= 0 && start == saber->remoteWindupStart && style == saber->moveStyle &&
+		 jkxSaberMoveController::Phase( static_cast<jkx::saberMoveName_t>( index ) ) ==
+			 jkxSaberMoveController::PHASE_START &&
+		 jkx::saberMoveData[ index ].chainAttack == saber->saberMoves.Current( ) ) {
+		return;
+	}
+	const bool remoteChannels =
+		saber->remoteWindupStart >= 0 &&
+		both != ( saber->actorAttack &&
+				  saber->owner->GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimNum( ) == saber->actorAttack );
+	saber->remoteWindupStart = -1;
 	if ( jkx::SaberAttackDenied( rejected, index, snapshotTime, saber->attackCommandTime ) ) {
 		saber->StopSwing( );
 		return;
@@ -1432,7 +1482,7 @@ void jkxWeaponSaber::ReadHeldMove( jkxWeaponSaber *saber, const idBitMsgDelta &m
 				pose->SetStartTime( start );
 			}
 		}
-	} else if ( move != saber->saberMoves.Current( ) || saber->moveStyle != style ||
+	} else if ( remoteChannels || move != saber->saberMoves.Current( ) || saber->moveStyle != style ||
 				start != saber->saberMoves.StartTime( ) ) {
 		const int anim = saber->owner->GetAnimator( )->GetAnim( jkxSaberMoveController::Clip( move, style ) );
 		if ( !anim || !saber->owner->StartSaberAttackPose( anim, jkx::saberMoveData[ move ].blendTime, both,
@@ -1457,6 +1507,7 @@ void jkxWeaponSaber::ReadHeldMove( jkxWeaponSaber *saber, const idBitMsgDelta &m
 }
 
 void jkxWeaponSaber::StopSwing( ) {
+	remoteWindupStart	= -1;
 	attackCommandTime	= -1;
 	recoveryStrikeStart = -1;
 	if ( owner && owner->spawnArgs.GetInt( "saberPainPose" ) == actorAttack && actorAttack != 0 ) {
@@ -2220,7 +2271,10 @@ bool jkxWeaponSaber::StartMove( jkx::saberMoveName_t move, jkxSaberMoveControlle
 			? saberMoves.StartTime( )
 			: -1;
 	const bool started =
-		saberMoves.Play( *owner, move, moveStyle, stationary, false, event, CurrentBladeLength( ),
+		saberMoves.Play( *owner, move, moveStyle, stationary, false, event,
+						 gameLocal.isClient && !owner->IsLocalClient( ) && event == jkxSaberMoveController::ADVANCE
+							 ? 0.0f
+							 : CurrentBladeLength( ),
 						 [ this ]( int anim, int blend, bool fullBody ) {
 							 if ( !owner->StartSaberAttackPose( anim, blend, fullBody, actorAttack ) ) {
 								 return false;
