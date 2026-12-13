@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 
 import jk2mp_crosswalk as mp
+import ownership
 
 ROOT = mp.ROOT
 DOC = ROOT / "docs/dev"
@@ -166,6 +167,7 @@ def link(key):
 
 
 def evaluate(register, index, records, audit=None):
+    decisions = list(ownership.inventory(register))
     require(register["schema"] == 1 and set(register["retail"]) == set(ROOTS), "Invalid baseline")
     require(re.fullmatch("[a-f0-9]{7,40}", register["baseline"]), "Invalid revision")
     require(set(register["approvedScope"]) <= ROOTS.keys() and set(register["previous"]) <= ROOTS.keys(),
@@ -236,6 +238,7 @@ def evaluate(register, index, records, audit=None):
         if audit is not None:
             total = sum(scores[v].values(), Counter())
             audit[v] = {"scope": digest, "implemented": str(total["implemented"]),
+                        "ownership": [item for item in decisions if item["variant"] == v],
                         "budget": str(total["total"]), "definitions": [
                 {"file": path, "line": line, "name": name, "area": area, "reviewed": k in reviewed[v],
                  "inactive": state == "X", "assigned": mapped[v].get(k, [])}
