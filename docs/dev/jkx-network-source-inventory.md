@@ -1,5 +1,9 @@
 # Prediction and snapshots
 
+## Duel release presentation during rollback
+
+The first extended clockwise run exposed repeated unlocks after local playback ended. Client 1 decoded the same winner eight times and the loser five times as older snapshots arrived. ReadLock now consumes an expired release without starting it or its embedded held move again when the client presentation clock has passed the deadline. The staged harness checks every release and both full-body poses on both clients. It also checks the exact two hand transitions on the server and losing owner.
+
 ## Local held-blade response
 
 ClientPrediction collects current posed blades on the leading tick. ResolveContacts takes a client-only branch after actor updates and before event delivery. A deterministic local bounce can start immediately using the same body and guard geometry. Damage passes, effects, lock draws, unpredictable rank tests and decisions for the opponent remain authoritative. JKX_HELD_ACK distinguishes predicted motion from later snapshot correction. No new snapshot fields.

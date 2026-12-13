@@ -551,8 +551,14 @@ def run(args):
             if args.lock:
                 commands = ["waitMsec 2000", "echo PREDICT_START", "waitMsec 11000", "openq4_reportMPState"]
                 if i == 2:
-                    commands.extend(["set in_movementProbe _forward", "waitMsec 400",
-                                     "set in_presentationViewProbeAttack 1", "waitMsec 1200", 'set in_movementProbe ""'])
+                    commands.extend(["set in_movementProbe _forward", "waitMsec 400"])
+                    if args.lock in ("cw", "ccw"):
+                        side = "_moveRight" if args.lock == "cw" else "_moveLeft"
+                        commands.extend([f"set in_movementProbe _forward,{side}", "set in_presentationViewProbeAttack 1",
+                                         "waitMsec 64", "set in_movementProbe _forward", "waitMsec 1136"])
+                    else:
+                        commands.extend(["set in_presentationViewProbeAttack 1", "waitMsec 1200"])
+                    commands.append('set in_movementProbe ""')
                     if args.lock == "disconnect":
                         (game / "depart.cfg").write_text("waitMsec 100\nexec depart.cfg\n")
                         (game / "rejoined.cfg").write_text("waitMsec 2500\necho REJOINED\nopenq4_reportMPState\n")
@@ -864,6 +870,9 @@ def run(args):
             for slot in (0, 1):
                 for i in (1, 2):
                     wait(jobs[i], OUT / f"client{i}/jkx/logs/prediction.log", f"JKX_UNLOCK slot={slot} ", server=server)
+            if args.lock != "timeout":
+                wait(server, log, "until=0 rise=0", timeout=10)
+                wait(jobs[1], OUT / "client1/jkx/logs/prediction.log", "until=0 rise=0", timeout=10, server=server)
         else:
             wait(proc, path, "PREDICT_END", server=server)
         budgets = [(int(bits), int(cap)) for bits, cap in re.findall(
@@ -1134,8 +1143,32 @@ def run(args):
             if args.lock == "timeout":
                 if not ticks or not 10000 <= ticks[-1] - started < 10032 or releases[0][1] != releases[1][1]:
                     raise RuntimeError(f"Incorrect lock deadline or release: {started} {ticks[-1:]} {releases}")
-            elif not any(move == "5" for _, move, _ in releases):
-                raise RuntimeError("Taps failed to win the contest")
+            else:
+                # Taps and Push exercise pressure on whichever lock the first contact entered.
+                # The diagonal probes additionally require the requested direction.
+                entry = re.search(r"SABER_LOCK time=\d+ actors=([^ ]+) clips=([^ ]+)", data)
+                poses = dict(zip(entry[1].split(","), entry[2].split(","), strict=True))
+                win, loss = {"BOTH_BF2LOCK": ("1", "5"), "BOTH_BF1LOCK": ("2", "5"),
+                             "BOTH_CWCIRCLELOCK": ("3", "6"), "BOTH_CCWCIRCLELOCK": ("4", "7")}[poses["player2"]]
+                if args.lock in ("cw", "ccw") and win != {"cw": "3", "ccw": "4"}[args.lock]:
+                    raise RuntimeError(f"Wrong diagonal lock {poses}")
+                if sorted((slot, move) for slot, move, _ in releases) != [("0", loss), ("1", win)]:
+                    raise RuntimeError(f"Unexpected lock outcome {releases}")
+                deadline = int(next(t for slot, _, t in releases if slot == "0"))
+                if not ticks or deadline != ticks[-1] + 1100:
+                    raise RuntimeError(f"Wrong knockdown deadline {ticks[-1:]} -> {deadline}")
+                # Both hand phases expire strictly after their deadline on a 16 ms tick.
+                start = (deadline // 16 + 1) * 16
+                end = ((start + 1000) // 16 + 1) * 16
+                for role in ("server", "client1", "client2"):
+                    peer = (OUT / role / "jkx/logs/prediction.log").read_text(errors="replace")
+                    for pose in ("BOTH_KNOCKDOWN1", "BOTH_GETUP1"):
+                        if f"JKX_HAND slot=0 pose={pose} legs={pose}" not in peer:
+                            raise RuntimeError(f"{role} missing full-body {pose}")
+                    if role != "client2":
+                        recovery = re.findall(r"JKX_GETUP slot=0 time=(\d+) until=(\d+) rise=0", peer)
+                        if recovery != [(str(start), str(start + 1000)), (str(end), "0")]:
+                            raise RuntimeError(f"{role} recovery {recovery}, expected {start}..{end}")
             for role in ("client1", "client2"):
                 client = (OUT / role / "jkx/logs/prediction.log").read_text(errors="replace")
                 observed = re.findall(r"JKX_UNLOCK slot=(\d+) release=(\d+) until=(\d+)", client)
@@ -1579,7 +1612,7 @@ if __name__ == "__main__":
     for option in ("latency", "jitter", "drop"):
         parser.add_argument("--" + option, type=int, default=0)
     scenario = parser.add_mutually_exclusive_group()
-    scenario.add_argument("--lock", nargs="?", const="taps", choices=("taps", "timeout", "push", "disconnect"))
+    scenario.add_argument("--lock", nargs="?", const="taps", choices=("taps", "cw", "ccw", "timeout", "push", "disconnect"))
     scenario.add_argument("--guard", choices=("held", "release"))
     scenario.add_argument("--contact", action="store_true")
     scenario.add_argument("--disarm", action="store_true")

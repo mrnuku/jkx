@@ -2574,8 +2574,10 @@ static const lockRelease_t duelReleases[] = { { "", LS_NONE },
 											  { "BOTH_K1_S1_T_", LS_K1_T_ },
 											  { "BOTH_CWCIRCLEBREAK", LS_NONE },
 											  { "BOTH_CCWCIRCLEBREAK", LS_NONE },
-											  { "BOTH_KNOCKDOWN4", LS_NONE } };
-constexpr int			   duelKnockdown  = 5;
+											  { "BOTH_KNOCKDOWN1", LS_NONE },
+											  { "BOTH_KNOCKDOWN1", LS_H1_BL },
+											  { "BOTH_KNOCKDOWN1", LS_H1_BR } };
+static_assert( sizeof( duelReleases ) / sizeof( duelReleases[ 0 ] ) == 8 );
 
 void jkxSaberMoveController::WriteLock( idBitMsgDelta &msg ) const {
 	const int release = releaseEnd > gameLocal.time ? networkRelease : 0;
@@ -2636,7 +2638,12 @@ bool jkxSaberMoveController::ReadLock( const idBitMsgDelta &msg, jkxSaberMoveCon
 		controller->BreakSaberLock( *player, LOCK_STALEMATE, false, false );
 		controller->Reset( );
 	}
-	if ( release && release <= duelKnockdown && until > gameLocal.time ) {
+	// Snapshot decoding rewinds gameLocal.time. Never replay a break already
+	// finished on the presentation clock, or fall through to its held move.
+	if ( release && until <= gameLocal.realClientTime ) {
+		return true;
+	}
+	if ( release && until > gameLocal.time ) {
 		if ( controller->releaseEnd != until || controller->networkRelease != release ) {
 			controller->PlayLockRelease( *player, duelReleases[ release ] );
 			controller->networkRelease = release;
@@ -2660,9 +2667,10 @@ void jkxSaberMoveController::ReleaseDuel( idActor &actor, idActor &other, int re
 	BreakSaberLock( actor, LOCK_STALEMATE, false, false );
 	networkRelease = result;
 	PlayLockRelease( actor, duelReleases[ result ] );
-	const bool lost = result == duelKnockdown;
+	const bool lost = result >= duelKnockdown;
 	if ( lost ) {
-		releaseEnd = gameLocal.time + 1100;
+		releaseEnd = static_cast<jkxMultiplayerPlayer &>( actor ).KnockDown( );
+		endTime	   = releaseEnd;
 	}
 	if ( shove ) {
 		idVec3 away = actor.GetPhysics( )->GetOrigin( ) - other.GetPhysics( )->GetOrigin( );
@@ -2683,7 +2691,8 @@ bool jkxSaberMoveController::UpdateSaberLock( idActor &actor, bool interrupted )
 		}
 		if ( gameLocal.time >= releaseEnd || releaseAnim == 0 ) {
 			// PM_WeaponLightsaber starts a new attack from ready when the lock cleared saberMove.
-			if ( current == LS_NONE ) {
+			if ( current == LS_NONE || networkRelease >= duelKnockdown ) {
+				networkRelease = 0;
 				Reset( );
 			}
 			return false;
@@ -2808,9 +2817,9 @@ bool jkxSaberMoveController::UpdateSaberLock( idActor &actor, bool interrupted )
 		}
 		if ( won || expired || poseBroken ) {
 			if ( gameLocal.isMultiplayer ) {
-				const int release = winner ? lockPose : peer->lockPose;
-				peer->ReleaseDuel( *other, actor, won && winner ? duelKnockdown : release, !won || winner );
-				ReleaseDuel( actor, *other, won && !winner ? duelKnockdown : release, !won || !winner );
+				const saberLockPose_t release = winner ? lockPose : peer->lockPose;
+				peer->ReleaseDuel( *other, actor, won && winner ? DuelLoss( release ) : release, !won || winner );
+				ReleaseDuel( actor, *other, won && !winner ? DuelLoss( release ) : release, !won || !winner );
 				return true;
 			}
 			saberLockResult_t result = LOCK_VICTORY;

@@ -1,5 +1,9 @@
 # Lightsaber source inventory and function crosswalk
 
+## JK2MP circular lock defeat
+
+Raven CODE-mp/game/bg_saber.c PM_SaberLockBreak records LS_H1_BL when the winner used BOTH_CWCIRCLELOCK and LS_H1_BR for BOTH_CCWCIRCLELOCK. In bg_pmove.c HANDEXTEND_KNOCKDOWN takes both channels with BOTH_KNOCKDOWN1. ReleaseDuel preserves the broken move under that pose. The two circular losses use the remaining values 6 and 7 in the existing three-bit JKX release field. Both overhead losses keep value 5. The existing hand state owns the 1100 ms fall and UpdateKnockdown selects the recovery. The former BOTH_KNOCKDOWN4 release alone skipped this input restriction and get-up phase. SP lock execution and save data are unchanged.
+
 ## JK2MP held defense and recoil
 
 Raven CODE-mp/game/w_saber.c WP_SaberDamageTrace tests a body contact through WP_SaberCanBlock as well as handling explicit blade interceptions. CheckBodyParry chooses the first eligible body point ahead of a blade, and SaberBlockMove shares the thrown and held facing and eligibility checks. Only the server consumes defense draws. Ordinary JK2MP blocks skip SP knockaway, disarm and parry knockdown. AttackBounce follows bg_saber.c BLOCKED_ATK_BOUNCE for held directional transitions and released returns. Circular lock losses assign BLOCKED_PARRY_BROKEN in PM_SaberLockBreak and require separate qualification. The MP sweep interval is anchored to the command frame and slot. Non-striking samples respect the strict 200 ms idle deadline. Retail attack wound gating and full damage values remain separate from this reaction check.

@@ -443,6 +443,12 @@ static trace_t WallTrace( idPlayer &actor, const idVec3 &feet, const idVec3 &del
 	return trace;
 }
 
+int jkxMultiplayerPlayer::KnockDown( ) {
+	predicted.hand		= jkx::handExtend_t::Knockdown;
+	predicted.handUntil = gameLocal.time + 1100;
+	return predicted.handUntil;
+}
+
 // PM_CheckJump predicts the flip. Only ClientThink_real applies the contact.
 void jkxMultiplayerPlayer::ForceKickFlip( jkxMultiplayerPlayer &target, const idVec3 &velocity ) {
 	if ( &target == this || !target.fl.takedamage || target.health <= 0 || target.spectating ||
@@ -459,8 +465,7 @@ void jkxMultiplayerPlayer::ForceKickFlip( jkxMultiplayerPlayer &target, const id
 	}
 	const bool knockdown = jkx::KickFlipKnockdown( 1 + gameLocal.random.RandomInt( 10 ) );
 	if ( knockdown ) {
-		target.predicted.hand			= jkx::handExtend_t::Knockdown;
-		target.predicted.handUntil		= gameLocal.time + 1100;
+		target.KnockDown( );
 	}
 	idVec3 push = oppDir * ( strength * 40 );
 	push.z		= 200;

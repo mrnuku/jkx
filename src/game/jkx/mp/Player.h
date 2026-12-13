@@ -71,6 +71,7 @@ public:
 	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
 	bool DoSlowFall( );
+	int KnockDown( );
 	const char *ForceHandPose( ) const;
 	const char *JumpPose( int &start, bool &legsOnly, int &blend );
 	void BeginMove( idPhysics_Player &physics, usercmd_t &cmd );
