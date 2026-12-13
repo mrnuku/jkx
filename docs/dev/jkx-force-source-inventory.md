@@ -1,5 +1,9 @@
 # Outcast and JKX Force power function and variable crosswalk
 
+## JK2MP Push during a saber lock
+
+PushSaberLock supplies two pressure hits per rank. Client replay keeps pending pressure separate from authoritative hits and uses the existing impulse acknowledgement for rejection. The staged rank-three duel observed two 20-point costs, a 1500 ms cooldown each and one predicted break. Native checks exercise the intermediate snapshot with three hits remaining.
+
 ## JK2MP knockdown recovery
 
 CODE-mp/game/w_force.c:4378–4418 resets zoom and advances expired knockdowns. A rank above one and nonzero vertical input take precedence over ForceThrow’s quickerGetup. UpdateKnockdown returns a single vertical launch of 300 for Force recovery or 200 for quick recovery. Ordinary recovery adds no velocity. JK2CombatPolicyTest checks equality at both deadlines, negative vertical input, rank-one denial and all three recovery durations.

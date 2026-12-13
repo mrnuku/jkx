@@ -2544,8 +2544,12 @@ bool jkxSaberMoveController::PushSaberLock( int rank ) {
 		 rank > 3 ) {
 		return false;
 	}
-	// Only the server advances paired frames. The client predicts the Force cost.
-	if ( !gameLocal.isClient ) {
+	// The impulse replay supplies unacknowledged pressure after every snapshot.
+	// The 1500 ms cooldown exceeds the command replay window.
+	if ( gameLocal.isClient ) {
+		lockPushTime = gameLocal.time;
+		lockPushHits = rank * 2;
+	} else {
 		saberLockHits += rank * 2;
 	}
 	return true;
@@ -2691,30 +2695,42 @@ bool jkxSaberMoveController::PredictLockPose( idPlayer &player ) {
 	pressed			   = attack;
 	idAnimator &anim   = *player.GetAnimator( );
 	const int	frames = anim.NumFrames( anim.GetAnim( LockClip( lockPose ) ) );
-	const int	start =
+	int			start =
 		PredictLockBreak( lockPose, frames, lockFrame, saberLockHits, player.spawnArgs.GetInt( "saber_offense" ),
-						  pendingLockTaps.Ptr( ), pendingLockTaps.Num( ), gameLocal.time, saberLockTime );
+						  pendingLockTaps.Ptr( ), pendingLockTaps.Num( ), gameLocal.time, saberLockTime,
+						  lockSnapshotTime, gameLocal.msec, lockPushTime, lockPushHits );
+	// Expiry uses the resolving actor's orientation on both participants.
+	saberLockPose_t release = lockPose;
+	if ( !start && gameLocal.time >= saberLockTime ) {
+		start = saberLockTime;
+		if ( player.entityNumber > other->entityNumber ) {
+			release = LockPair( lockPose );
+		}
+	}
 	if ( !start ) {
 		predictedBreak = 0;
 		return false;
 	}
-	const int clip = anim.GetAnim( duelReleases[ lockPose ].clip );
+	const int clip = anim.GetAnim( duelReleases[ release ].clip );
 	if ( !clip ) {
 		return false;
 	}
 	const int channels[] = { ANIMCHANNEL_TORSO, ANIMCHANNEL_LEGS };
 	for ( int channel : channels ) {
-		if ( anim.CurrentAnim( channel )->AnimNum( ) != clip || predictedBreak != start ) {
+		if ( anim.CurrentAnim( channel )->AnimNum( ) != clip ) {
 			anim.PlayAnim( channel, clip, gameLocal.time, 0 );
-			anim.CurrentAnim( channel )->SetStartTime( start );
 		}
+		anim.CurrentAnim( channel )->SetStartTime( start );
 	}
 	if ( predictedBreak != start && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
-		gameLocal.Printf( "JKX_BREAK_PREVIEW slot=%d release=%d start=%d until=%d torso=%s legs=%s\n",
-						  player.entityNumber, int( lockPose ), start, start + LockReleaseDuration( anim, clip ),
+		const bool seek = predictedBreak && predictedRelease == release;
+		gameLocal.Printf( "JKX_BREAK_%s slot=%d release=%d start=%d until=%d torso=%s legs=%s\n",
+						  seek ? "SEEK" : "PREVIEW", player.entityNumber, int( release ), start,
+						  start + LockReleaseDuration( anim, clip ),
 						  anim.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ),
 						  anim.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) );
 	}
+	predictedRelease = release;
 	predictedBreak = start;
 	return true;
 }
@@ -2775,6 +2791,8 @@ bool jkxSaberMoveController::ReadLock( const idBitMsgDelta &msg, jkxSaberMoveCon
 		controller->lockFrame	  = frame;
 		controller->saberLockTime = deadline;
 		controller->saberLockHits = hits;
+		controller->lockSnapshotTime = gameLocal.time;
+		controller->lockPushHits	 = 0;
 		if ( !controller->predictedBreak ) {
 			controller->ShowFrame( *player );
 		}
@@ -2786,7 +2804,7 @@ bool jkxSaberMoveController::ReadLock( const idBitMsgDelta &msg, jkxSaberMoveCon
 		return false;
 	}
 	const int  preview		   = controller->predictedBreak;
-	const bool confirmed	   = preview && release && release == controller->lockPose;
+	const bool confirmed	   = preview && release && release == controller->predictedRelease;
 	controller->predictedBreak = 0;
 	if ( controller->Paired( ) ) {
 		controller->BreakSaberLock( *player, LOCK_STALEMATE, false, false );

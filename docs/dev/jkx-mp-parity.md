@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Force Push and deadline releases
+
+At 150 ms one-way latency, 10 ms jitter and 2% loss, the owner previously received release three at 36816 after its deadline of 36772. The first pressure replay counted Push one tick late and started the animation twice. After correcting impulse order the server and caster both recorded 20 energy per cast, with 80 then 60 remaining. The server and remote used 41920–42260 for the clockwise break. The owner predicted 41936–42276, matching the 16 ms offset in its reliable impulse. The losing player recovered from release six. A separate lock entered at 36112 and expired at 46112. Both clients bound BOTH_K1_S1_T_ for both fighters through 46762. The counterclockwise tap regression matched on both clients from 37280 through 37620. The largest observed baseline was 3136 of 4096 bits. Five automated checks passed.
+
 ## Tap-driven lock release under delay
 
 The first slot-one release snapshot could arrive after its entire 340 ms animation had expired locally. A 150 ms one-way counterclockwise test then reproduced the same omission on the remote peer. With tap prediction and separate remote presentation timing, both peers selected BOTH_CCWCIRCLEBREAK once on both channels for server time 38416–38756. Confirmation reached the owner at 38816. The losing player entered knockdown through 39516 and recovered. This staged run used 10 ms jitter and 2% loss and peaked at 3128/4096 baseline bits. All five automated checks passed. This result covers tap-driven release. Simultaneous-cut recoil timing remains open.

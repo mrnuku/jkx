@@ -1412,12 +1412,20 @@ int main( ) {
 	}
 	static_assert( jkx::LockTapTime( 37296, 16, 1, 0 ) == 37312 );
 	static_assert( jkx::LockTapTime( 37296, 16, 0, 1 ) == 37296 );
-	const int taps[] = { 37000, 37152, 37312 };
-	if ( jkx::PredictLockBreak( jkx::LOCK_CCW, 30, 3, 0, 3, taps, 3, 37312, 42656 ) != 37312 ||
-		 jkx::PredictLockBreak( jkx::LOCK_CCW, 30, 3, 2, 3, taps + 2, 1, 37311, 42656 ) ||
-		 jkx::PredictLockBreak( jkx::LOCK_CW, 30, 27, 2, 3, taps + 2, 1, 37312, 42656 ) != 37312 ||
-		 jkx::PredictLockBreak( jkx::LOCK_CCW, 30, 3, 2, 3, taps + 2, 1, 37312, 37312 ) ||
-		 jkx::PredictLockBreak( jkx::LOCK_CCW, 30, 7, 2, 3, taps + 2, 1, 37312, 42656 ) ) {
+	const int taps[] = { 36992, 37152, 37312 };
+	if ( jkx::PredictLockBreak( jkx::LOCK_CCW, 30, 3, 0, 3, taps, 3, 37312, 42656, 36976, 16, 0, 0 ) != 37312 ||
+		 jkx::PredictLockBreak( jkx::LOCK_CCW, 30, 3, 2, 3, taps + 2, 1, 37311, 42656, 36976, 16, 0, 0 ) ||
+		 jkx::PredictLockBreak( jkx::LOCK_CW, 30, 27, 2, 3, taps + 2, 1, 37312, 42656, 36976, 16, 0, 0 ) != 37312 ||
+		 jkx::PredictLockBreak( jkx::LOCK_CCW, 30, 3, 2, 3, taps + 2, 1, 37312, 37312, 36976, 16, 0, 0 ) ||
+		 jkx::PredictLockBreak( jkx::LOCK_CCW, 30, 7, 2, 3, taps + 2, 1, 37312, 42656, 36976, 16, 0, 0 ) ) {
+		return 1;
+	}
+	// Push pressure is consumed on consecutive ticks. A snapshot taken
+	// between advances already contains the outstanding three hits.
+	if ( jkx::PredictLockBreak( jkx::LOCK_CCW, 30, 8, 0, 3, NULL, 0, 37312, 42656, 37280, 16, 37296, 6 ) != 37312 ||
+		 jkx::PredictLockBreak( jkx::LOCK_CW, 30, 26, 3, 3, NULL, 0, 37312, 42656, 37296, 16, 0, 0 ) != 37312 ||
+		 jkx::PredictLockBreak( jkx::LOCK_CCW, 30, 8, 0, 3, NULL, 0, 37296, 42656, 37280, 16, 37296, 6 ) ||
+		 jkx::PredictLockBreak( jkx::LOCK_CCW, 30, 8, 0, 3, NULL, 0, 37312, 42656, 37296, 16, 37296, 6 ) ) {
 		return 1;
 	}
 	// Six rank-three Push hits consume two advances without another attack edge.
