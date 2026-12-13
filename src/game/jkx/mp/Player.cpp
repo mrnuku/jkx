@@ -263,6 +263,23 @@ void jkxMultiplayerPlayer::Present( ) {
 	}
 }
 
+// The network entity definition identifies the same character on peers.
+void jkxMultiplayerPlayer::Spawn( ) {
+	const char *name = GetEntityDefName( );
+	if ( !name || idStr::Icmpn( name, "player_bot_", 11 ) ) {
+		return;
+	}
+	const idDict *voice = gameLocal.FindEntityDefDict( va( "voice_%s", name ), false );
+	if ( !voice ) {
+		gameLocal.Warning( "No multiplayer voice for %s", name );
+		return;
+	}
+	const idKeyValue *cue = NULL;
+	while ( ( cue = voice->MatchPrefix( "snd_", cue ) ) != NULL ) {
+		spawnArgs.Set( cue->GetKey( ), cue->GetValue( ) );
+	}
+}
+
 void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &angles ) {
 	if ( shockDeadline ) {
 		shockDeadline = gameLocal.time;

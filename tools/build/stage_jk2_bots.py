@@ -46,7 +46,17 @@ def main():
     stems = re.findall(r"^mesh models/jk2/(mpbot_\w+)\.md5mesh$", bodies, re.M)
     if len(set(stems)) != 28:
         raise ValueError("Incomplete multiplayer model set")
-    files = {models, output}
+    voices = Path("jkx/def/jk2mp_voices.def")
+    sounds = Path("jkx/sound/jk2mp_voices.sndshd")
+    definitions = generated(voices).read_text(encoding="ascii")
+    if set(re.findall(r'entityDef "voice_player_bot_([^"]+)"', definitions)) != set(names):
+        raise ValueError("Missing voice profile")
+    shaders = generated(sounds).read_text(encoding="ascii")
+    waves = set(re.findall(r"^sound/jk2/mpbot/[\w/.-]+\.wav$", shaders, re.M))
+    if not waves or any(".." in Path(wave).parts for wave in waves):
+        raise ValueError("Invalid voice inventory")
+    print(f"Verified {len(waves)} distinct voice samples")
+    files = {models, output, voices, sounds, *(Path("jkx") / wave for wave in waves)}
     bank = generated("jkx/models/jk2/kyle_gameplay.q3anims").read_bytes()
     for stem in stems:
         mesh = Path(f"jkx/models/jk2/{stem}.md5mesh")

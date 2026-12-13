@@ -75,6 +75,7 @@ class jkxMultiplayerPlayer : public idPlayer {
 public:
 	CLASS_PROTOTYPE( jkxMultiplayerPlayer );
 	~jkxMultiplayerPlayer( ) override;
+	void Spawn( );
 	void Present( ) override;
 	void SpawnToPoint( const idVec3 &origin, const idAngles &angles ) override;
 	void SaberClash( const idVec3 &point );
