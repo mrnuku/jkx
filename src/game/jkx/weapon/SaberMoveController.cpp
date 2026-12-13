@@ -2339,6 +2339,18 @@ bool jkxSaberMoveController::BeginSaberLock( idActor &a, idActor &b, saberMoveNa
 	return true;
 }
 
+bool jkxSaberMoveController::PushSaberLock( int rank ) {
+	if ( !gameLocal.isMultiplayer || !Paired( ) || !lockFrame || saberLockTime <= gameLocal.time || rank < 1 ||
+		 rank > 3 ) {
+		return false;
+	}
+	// Only the server advances paired frames. The client predicts the Force cost.
+	if ( !gameLocal.isClient ) {
+		saberLockHits += rank * 2;
+	}
+	return true;
+}
+
 int jkxSaberMoveController::Pressure( idActor &actor, bool &push ) {
 	bool attack;
 	if ( actor.IsType( idPlayer::Type ) ) {
@@ -2465,7 +2477,7 @@ void jkxSaberMoveController::WriteLock( idBitMsgDelta &msg ) const {
 		msg.WriteLong( partner.GetSpawnId( ) );
 		msg.WriteLong( saberLockTime );
 		msg.WriteShort( lockFrame );
-		msg.WriteBits( saberLockHits, 2 );
+		msg.WriteBits( saberLockHits, 4 );
 	} else {
 		msg.WriteBits( release, 3 );
 		if ( release ) {
@@ -2481,7 +2493,7 @@ bool jkxSaberMoveController::ReadLock( const idBitMsgDelta &msg, jkxSaberMoveCon
 		const int other	   = msg.ReadLong( );
 		const int deadline = msg.ReadLong( );
 		const int frame	   = msg.ReadShort( );
-		const int hits	   = msg.ReadBits( 2 );
+		const int hits	   = msg.ReadBits( 4 );
 		if ( !controller || !player || pose > LOCK_CCW || frame < 0 ||
 			 !player->GetAnimator( )->GetAnim( LockClip( static_cast<saberLockPose_t>( pose ) ) ) ) {
 			return false;

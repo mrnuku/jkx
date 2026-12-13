@@ -880,8 +880,24 @@ bool jkxMultiplayerPlayer::SaberBusy( ) const {
 }
 
 void jkxMultiplayerPlayer::ApplyImpulseCommand( int impulse ) {
+	if ( d_predictionLog.GetBool( ) && gameLocal.isNewFrame ) {
+		gameLocal.Printf( "JKX_IMPULSE slot=%d time=%d impulse=%d energy=%d canThrow=%d ready=%d\n", entityNumber,
+						  gameLocal.time, impulse, predicted.forcePower, CanThrow( ), predicted.throwReady );
+	}
 	if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) &&
 		 static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( ).Paired( ) ) {
+		if ( impulse == 54 && health > 0 && !spectating && !noclip && !gameLocal.mpGame.ArenaCampaignLocksPlayers( ) &&
+			 CanThrow( ) ) {
+			const int rank = ForceRank( "force_push_level" );
+			if ( static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( ).PushSaberLock( rank ) ) {
+				predicted.forcePower -= 20;
+				predicted.throwReady = gameLocal.time + 1500;
+				if ( d_predictionLog.GetBool( ) && gameLocal.isNewFrame ) {
+					gameLocal.Printf( "JKX_LOCK_PUSH slot=%d time=%d hits=%d energy=%d ready=%d\n", entityNumber,
+									  gameLocal.time, rank * 2, predicted.forcePower, predicted.throwReady );
+				}
+			}
+		}
 		return;
 	}
 	if ( impulse != jkx::saberAttackCycleImpulse ) {

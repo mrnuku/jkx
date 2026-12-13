@@ -72,6 +72,11 @@ public:
 	const char *JumpPose( int &start, bool &legsOnly, int &blend );
 	void BeginMove( idPhysics_Player &physics, usercmd_t &cmd );
 	void EndMove( idPhysics_Player &physics, const idVec3 &origin );
+
+	bool ConsumeImpulse( ) {
+		return jkx::ConsumeImpulseEdge( gameLocal.isNewFrame, ( usercmd.flags & UCF_IMPULSE_SEQUENCE ) != 0,
+										lastImpulseBit );
+	}
 	void PredictImpulse( int impulse );
 	void AcknowledgeSaberSelection( );
 
@@ -126,6 +131,7 @@ private:
 		int sequence = 0;
 	};
 
+	bool	  lastImpulseBit = false;
 	impulse_t impulses[ 256 ];
 	int		  localSequence = 0;
 	void CheckGroundJump( idPhysics_Player &physics, const idVec3 &origin );

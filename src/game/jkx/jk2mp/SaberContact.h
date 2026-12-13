@@ -36,7 +36,10 @@ inline bool DuelLockOpponent( saberMoveName_t lead, saberMoveName_t other, bool 
 inline int SaberLockPressure( bool attack, bool &pressed, int &hits, int offense ) {
 	const bool tap = attack && !pressed;
 	pressed		   = attack;
-	if ( !tap || ++hits < 3 ) {
+	if ( tap ) {
+		++hits;
+	}
+	if ( hits < 3 ) {
 		return -1;
 	}
 	hits -= 3;

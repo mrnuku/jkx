@@ -2,6 +2,16 @@
 #include "../gamesys/Jump.h"
 
 namespace jkx {
+// Replay can overwrite idPlayer::usercmd before the next newly simulated
+// frame. Reliable impulses must compare consecutive fresh command edges.
+inline bool ConsumeImpulseEdge( bool fresh, bool current, bool &previous ) {
+	if ( !fresh || current == previous ) {
+		return false;
+	}
+	previous = current;
+	return true;
+}
+
 // Raven JK2MP bg_pmove.c, PM_CheckJump. The caller integrates velocity with Q4 physics.
 constexpr float normalJumpVelocity = 225.0f;
 

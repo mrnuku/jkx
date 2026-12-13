@@ -1134,6 +1134,14 @@ int main( ) {
 		 !jkx::DuelLockOpponent( jkx::LS_A_L2R, jkx::LS_READY, true ) ) {
 		return 1;
 	}
+	bool lastImpulseBit = false;
+	if ( jkx::ConsumeImpulseEdge( false, true, lastImpulseBit ) ||
+		 !jkx::ConsumeImpulseEdge( true, true, lastImpulseBit ) ||
+		 jkx::ConsumeImpulseEdge( false, false, lastImpulseBit ) ||
+		 jkx::ConsumeImpulseEdge( true, true, lastImpulseBit ) ||
+		 !jkx::ConsumeImpulseEdge( true, false, lastImpulseBit ) ) {
+		return 1;
+	}
 	bool held = true;
 	int	 hits = 0;
 	for ( int i = 1; i <= 3; ++i ) {
@@ -1142,6 +1150,12 @@ int main( ) {
 			 jkx::SaberLockPressure( true, held, hits, 3 ) != ( i == 3 ? 4 : -1 ) || hits != i % 3 ) {
 			return 1;
 		}
+	}
+	// Six rank-three Push hits consume two advances without another attack edge.
+	hits = 6;
+	if ( jkx::SaberLockPressure( true, held, hits, 3 ) != 4 || jkx::SaberLockPressure( true, held, hits, 3 ) != 4 ||
+		 jkx::SaberLockPressure( true, held, hits, 3 ) != -1 || hits != 0 ) {
+		return 1;
 	}
 	static_assert( jkx::SaberLockDistance( 64 ) && jkx::SaberLockDistance( 6400 ) && !jkx::SaberLockDistance( 63 ) &&
 				   !jkx::SaberLockDistance( 6401 ) );
