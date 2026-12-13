@@ -652,7 +652,10 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 	} else if ( actor == "jaden" ) {
 		out += "entityDef player_jaden\n"
 			   "{\n"
-			   "\"inherit\" \"player_kyle_saber\"\n"
+			   "\"inherit\" \"player_humanoid\"\n"
+			   "\"weapon_joint\" \"rhang_tag_bone\"\n"
+			   "\"weapon_angles\" \"0 -90 0\"\n"
+			   "\"def_weapon2\" \"weapon_saber\"\n"
 			   "\"weapon_bits\" \"4\"\n"
 			   "\"current_weapon\" \"2\"\n"
 			   "\"force_jump_level\" \"0\"\n"

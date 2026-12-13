@@ -22811,14 +22811,8 @@ static void ExportJK2KylePresentation( const char *base, bool refresh = false ) 
 					 hand.joint.c_str( ), double( hand.offset.x ), double( hand.offset.y ), double( hand.offset.z ),
 					 double( hand.angles.pitch ), double( hand.angles.yaw ), double( hand.angles.roll ) );
 	definition += handBinding;
-	definition +=
-		"entityDef player_kyle\n{\n\"inherit_presentation\" \"kyle_presentation\"\n"
-		"\"inherit\" \"player_bryar_e11\"\n\"player_body\" \"1\"\n\"snd_footstep\" \"footstep_boot\"\n"
-		"\"def_head\" \"\"\n\"override_head\" \"\"\n\"skin\" \"\"\n\"spawn_skin\" \"\"\n"
-		"\"ragdoll\" \"\"\n\"terrain_foot_placement\" \"1\"\n\"offsetModel\" \"0 0 24\"\n"
-		"\"joint_hips\" \"pelvis\"\n\"joint_chest\" \"thoracic\"\n\"joint_head\" \"cranium\"\n"
-		"\"joint_chestOffset\" \"thoracic\"\n\"joint_look_neck\" \"cervical\"\n\"joint_look_head\" \"cranium\"\n"
-		"\"joint_leftEye\" \"leye\"\n\"joint_rightEye\" \"reye\"\n\"sound_bone\" \"cranium\"\n}\n";
+	definition += "entityDef player_kyle\n{\n\"inherit_presentation\" \"kyle_presentation\"\n"
+				  "\"inherit\" \"player_humanoid\"\n\"terrain_foot_placement\" \"1\"\n}\n";
 	if ( PublishWalkIKDefinition( output, definition ) ) {
 		common->Printf( "jkxQ3Convert: exported Kyle gameplay animation channels and retail right-hand tag\n" );
 		return;

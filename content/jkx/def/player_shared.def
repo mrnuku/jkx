@@ -1,0 +1,21 @@
+entityDef player_humanoid
+{
+"inherit" "player_bryar_e11"
+"player_body" "1"
+"snd_footstep" "footstep_boot"
+"def_head" ""
+"override_head" ""
+"skin" ""
+"spawn_skin" ""
+"ragdoll" ""
+"offsetModel" "0 0 24"
+"joint_hips" "pelvis"
+"joint_chest" "thoracic"
+"joint_head" "cranium"
+"joint_chestOffset" "thoracic"
+"joint_look_neck" "cervical"
+"joint_look_head" "cranium"
+"joint_leftEye" "leye"
+"joint_rightEye" "reye"
+"sound_bone" "cranium"
+}
