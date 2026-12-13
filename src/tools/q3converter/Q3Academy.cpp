@@ -1,6 +1,7 @@
 // Academy campaign imports. Keep generated files out of the mounted asset paths
 // until staging has checked ownership of the complete batch.
 #include "Q3Academy.h"
+#include "../../idlib/LangDict.h"
 
 namespace q3converter {
 namespace {
@@ -231,10 +232,242 @@ bool Environment( assetSet_t &assets ) {
 	return WriteText( "materials/jk3/env.mtr", materials );
 }
 
+struct caption_t {
+	const char *table;
+	const char *ref;
+};
+
+#define YAVIN_CAPTION( table, ref ) { table, ref },
+const caption_t captions[] = {
+#include "Q3AcademyCaptions.inc"
+};
+#undef YAVIN_CAPTION
+const char *languages[] = { "english", "french", "german", "spanish" };
+
+bool NextLine( const char *&cursor, idStr &line ) {
+	if ( !*cursor ) {
+		return false;
+	}
+	const char *start = cursor;
+	while ( *cursor && *cursor != '\n' && *cursor != '\r' ) {
+		++cursor;
+	}
+	line.Clear( );
+	line.Append( start, int( cursor - start ) );
+	while ( *cursor == '\r' || *cursor == '\n' ) {
+		++cursor;
+	}
+	return true;
+}
+
+// The retail .str files contain literal embedded quotes. Preserve everything
+// between the first and last quote of each LANG line.
+bool StringTable( assetSet_t &assets, const char *language, const char *table, idDict &values ) {
+	idList<byte> bytes;
+	if ( !Source( assets, va( "strings/%s/%s.str", language, table ), bytes ) ) {
+		return false;
+	}
+	idStr		converted;
+	const char *cursor = ( const char * )bytes.Ptr( );
+	// Keep the exact punctuation of the source strings. LangDict's runtime
+	// legacy font conversion folds typographic characters to ASCII.
+	if ( !LangDict_IsUtf8( cursor, bytes.Num( ) - 1 ) ) {
+		const unsigned short punctuation[] = { 0x20AC, 0x0000, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021,
+											   0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x0000, 0x017D, 0x0000,
+											   0x0000, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
+											   0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x0000, 0x017E, 0x0178 };
+		for ( int i = 0; i < bytes.Num( ) - 1; ++i ) {
+			const byte		   b  = bytes[ i ];
+			const unsigned int cp = b >= 128 && b < 160 ? punctuation[ b - 128 ] : b;
+			if ( !cp ) {
+				return false;
+			}
+			char encoded[ UTF8_MAX_BYTES ];
+			converted.Append( encoded, LangDict_EncodeUtf8( cp, encoded ) );
+		}
+		cursor = converted.c_str( );
+	}
+	idStr		line;
+	idStr		ref;
+	idStr		english;
+	const idStr want = va( "LANG_%s", language );
+	values.Clear( );
+	while ( NextLine( cursor, line ) ) {
+		const int split = line.Find( ' ' );
+		const int tab	= line.Find( '\t' );
+		const int n		= split < 0 || ( tab >= 0 && tab < split ) ? tab : split;
+		if ( n <= 0 ) {
+			continue;
+		}
+		const idStr key = line.Left( n );
+		if ( key == "REFERENCE" ) {
+			idLexer lex( line.c_str( ), line.Length( ), table, lexerFlags | LEXFL_ONLYSTRINGS );
+			idToken token;
+			if ( !lex.ReadToken( &token ) || !lex.ReadToken( &token ) ) {
+				return false;
+			}
+			ref = token;
+			english.Clear( );
+		} else if ( !ref.IsEmpty( ) && ( key == "LANG_ENGLISH" || !key.Icmp( want ) ) ) {
+			const int first = line.Find( '"' );
+			const int last	= line.Last( '"' );
+			if ( first < 0 || last <= first ) {
+				return false;
+			}
+			idStr value = line.Mid( first + 1, last - first - 1 );
+			if ( key == "LANG_ENGLISH" ) {
+				english = value;
+			}
+			if ( !key.Icmp( want ) ) {
+				if ( values.FindKey( ref ) ) {
+					return false;
+				}
+				values.Set( ref, !value.Icmp( "#same" ) ? english.c_str( ) : value.c_str( ) );
+			}
+		}
+	}
+	return values.GetNumKeyVals( ) != 0;
+}
+
+bool AddString( idStr &output, int slot, idStr value ) {
+	idStr check = value;
+	check.StripTrailingWhitespace( );
+	if ( check.IsEmpty( ) ) {
+		return false;
+	}
+	value.Replace( "\\", "\\\\" );
+	value.Replace( "\"", "\\\"" );
+	value.Replace( "\t", "\\t" );
+	output += va( "\"#str_%d\" \"%s\"\n", slot, value.c_str( ) );
+	return true;
+}
+
+bool Presentation( assetSet_t &assets ) {
+	for ( const char *language : languages ) {
+		idDict values;
+		idStr  text = "{\n";
+		int	   slot = 91100000;
+		idStr  table;
+		for ( const caption_t &entry : captions ) {
+			if ( table != entry.table ) {
+				if ( values.GetNumKeyVals( ) ) {
+					return false;
+				}
+				table = entry.table;
+				if ( !StringTable( assets, language, table, values ) ) {
+					return false;
+				}
+			}
+			idStr value = values.GetString( entry.ref );
+			if ( !values.FindKey( entry.ref ) ) {
+				return false;
+			}
+			values.Delete( entry.ref );
+			if ( !AddString( text, slot, value ) ) {
+				// German Yavin reuses this Academy2 line with a blank translation.
+				idDict fallback;
+				if ( idStr::Cmp( entry.ref, "09ROP004_Y1" ) || !StringTable( assets, language, "academy2", fallback ) ||
+					 !AddString( text, slot, fallback.GetString( "09ROP004" ) ) ) {
+					return false;
+				}
+			}
+			++slot;
+		}
+		if ( values.GetNumKeyVals( ) || !WriteText( va( "strings/%s_jk3_captions.lang", language ), text + "}\n" ) ) {
+			return false;
+		}
+		text = "{\n";
+		if ( !StringTable( assets, language, "objectives", values ) ||
+			 !AddString( text, 91000001, values.GetString( "YAVIN1_OBJ1" ) ) ||
+			 !AddString( text, 91000002, values.GetString( "YAVIN1_OBJ2" ) ) ||
+			 !StringTable( assets, language, "sp_ingame", values ) ||
+			 !AddString( text, 91000003, values.GetString( "MISSIONFAILED_ROSH" ) ) ||
+			 !WriteText( va( "strings/%s_jk3_objectives.lang", language ), text + "}\n" ) ) {
+			return false;
+		}
+	}
+	return WriteText(
+		"def/jk3_presentation.def",
+		"entityDef jk3_presentation\n{\n\"objective_YAVIN1_OBJ1\" \"#str_91000001\"\n"
+		"\"objective_YAVIN1_OBJ2\" \"#str_91000002\"\n\"failure_MISSIONFAILED_ROSH\" \"#str_91000003\"\n}\n" );
+}
+
+bool ReadGenerated( const idStr &path, idStr &text ) {
+	void	 *buffer = NULL;
+	const int length = fileSystem->ReadFile( path, &buffer );
+	if ( !buffer ) {
+		return false;
+	}
+	text = ( const char * )buffer;
+	fileSystem->FreeFile( buffer );
+	text.Replace( "\r\n", "\n" );
+	return length > 0;
+}
+
+bool Script( const idCmdArgs &args, bool link ) {
+	const idStr stem = args.Argv( 4 );
+	idStr		script;
+	if ( ( stem != "yavin1" && stem != "yavin1b" ) || !ReadGenerated( "maps/jk3/" + stem + ".script", script ) ) {
+		return false;
+	}
+	if ( link ) {
+		idDict seen;
+		for ( int i = 5; i < args.Argc( ); ++i ) {
+			idStr		part;
+			const idStr name = args.Argv( i );
+			if ( name.Find( stem + "_" ) != 0 || name.Find( ".." ) >= 0 || name.Find( '/' ) >= 0 ||
+				 name.Find( '\\' ) >= 0 || seen.FindKey( name ) ||
+				 !ReadGenerated( "script/jk3/" + name + ".script", part ) ||
+				 part.Find( "void icarus_" + name + "( entity owner )" ) < 0 ) {
+				return false;
+			}
+			seen.Set( name, "1" );
+			script += "\n" + part;
+		}
+		return seen.GetNumKeyVals( ) && WriteText( "maps/jk3/" + stem + ".linked", script + "\nvoid main() {}\n" );
+	}
+	const char *cursor = script.c_str( );
+	idStr		line;
+	idStr		output;
+	idDict		seen;
+	const idStr prefix = "sound/jk3/" + stem + "_cue_";
+	while ( NextLine( cursor, line ) ) {
+		if ( line.Find( "// ICARUS sample " ) != 0 ) {
+			continue;
+		}
+		line			= line.Mid( 17, line.Length( ) - 17 );
+		const int split = line.Find( ' ' );
+		if ( split <= prefix.Length( ) || line.Find( prefix ) != 0 ) {
+			return false;
+		}
+		const idStr shader = line.Left( split );
+		const idStr ref	   = line.Mid( split + 1, line.Length( ) - split - 1 );
+		int			slot   = 91100000;
+		for ( const caption_t &entry : captions ) {
+			if ( !ref.Icmp( entry.ref ) ) {
+				if ( seen.FindKey( shader ) ) {
+					return false;
+				}
+				seen.Set( shader, "1" );
+				output += va( "lipSync %s\n{\ntext \"#str_%d\"\n}\n", shader.c_str( ), slot );
+				break;
+			}
+			++slot;
+		}
+	}
+	return !output.IsEmpty( ) && WriteText( "lipsync/jk3_" + stem + "_captions.lipsync", output );
+}
+
 } // namespace
 
 bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 	const idStr task = args.Argv( 3 );
+	if ( task == "presentation" ) {
+		return Presentation( assets );
+	}
+	if ( task == "link" || task == "captions" ) {
+		return Script( args, task == "link" );
+	}
 	return task == "environment" && Environment( assets );
 }
 } // namespace q3converter

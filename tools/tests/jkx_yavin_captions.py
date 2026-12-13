@@ -8,7 +8,9 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools/build"))
-from convert_yavin import CAPTION_KEYS
+slots = (ROOT / "src/tools/q3converter/Q3AcademyCaptions.inc").read_text()
+CAPTION_KEYS = {ref: f"#str_{91100000 + i}" for i, ref in enumerate(
+    re.findall(r'YAVIN_CAPTION\( "\w+", "(\w+)" \)', slots))}
 
 
 def check():
