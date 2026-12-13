@@ -1,5 +1,9 @@
 # Outcast and JKX Force power function and variable crosswalk
 
+## Three-player DM rematch
+
+After adding the three-spawn map declaration, --fanout at 150 ms, 10 ms jitter and 2% loss reached both targets for the first 50 ticks. The second player died on tick 50. The first received all 75 hits and finished at 12 HP. The caster and authority matched at 32,544–33,744 ms and 24 Force. All three peers released both shock overlays.
+
 ## Lightning victim death
 
 Rank three started at 20,000 and 21,440 ms in the two impaired respawn cases. Both owners matched authority through 1,200 ms of casting with 24 Force left. At 100 ms delay the two clients cleared the overlay at 21,920 and 21,904 ms. At 150 ms they cleared it at 23,440 and 23,456 ms. Health can go negative on the final damage tick.

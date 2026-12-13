@@ -915,15 +915,16 @@ def run(args):
     try:
         rear = bool(args.rear and args.rear != "empty")
         walls = "front" if args.charge_guard or args.sentry == "blocked" else args.acrobatics
-        arena_name = MAP + ("_sentry_" + ("clear" if args.sentry == "reject" else args.sentry) if args.sentry else "_optics" if args.binoculars == "pickup" else "_bacta" if args.bacta else "_fanout" if args.fanout else "_rear" if rear else "_front" if walls == "front" else "_walls" if walls else "")
-        if args.lock:
+        three_spawns = args.fanout or args.reconnect
+        arena_name = MAP + ("_sentry_" + ("clear" if args.sentry == "reject" else args.sentry) if args.sentry else "_optics" if args.binoculars == "pickup" else "_bacta" if args.bacta else "_fanout" if three_spawns else "_rear" if rear else "_front" if walls == "front" else "_walls" if walls else "")
+        if args.lock or three_spawns:
             declarations = RUNTIME / "jkx/def"
             declarations.mkdir(exist_ok=True)
-            (declarations / "pit_mp.def").write_text(
+            (declarations / f"{Path(arena_name).name}.def").write_text(
                 f'mapDef {arena_name} {{\n"name" "Pit MP"\n"DM" "1"\n"Duel" "1"\n"Tourney" "1"\n}}\n')
         if args.compile:
             directory = RUNTIME / "jkx/maps/jk2"
-            (RUNTIME / f"jkx/maps/{arena_name}.map").write_text(arena((directory / "pit.map").read_text(), walls, rear, args.fanout, args.bacta, args.binoculars == "pickup", args.sentry))
+            (RUNTIME / f"jkx/maps/{arena_name}.map").write_text(arena((directory / "pit.map").read_text(), walls, rear, three_spawns, args.bacta, args.binoculars == "pickup", args.sentry))
             started = time.time()
             proc, log = launch(args, "compile", dict(com_gameMode="SP", si_gameType="singleplayer", ui_autoJoin=0),
                                ["+dmap", "savePath", "noAAS", "shadowOpt", "1", arena_name, "+quit"])
@@ -1324,7 +1325,9 @@ def run(args):
                     "waitMsec 2000\necho PREDICT_START\n_impulse56\nwaitMsec 600\nkill\nwaitMsec 4500\n"
                     "set in_presentationViewProbeAttack 1\nwaitMsec 350\nset in_presentationViewProbeAttack 0\n"
                     "waitMsec 2500\necho PREDICT_END\n")
-            if args.reconnect:
+            if args.reconnect and i != args.clients:
+                (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\n")
+            if args.reconnect and i == args.clients:
                 (game / "actions.cfg").write_text(
                     "waitMsec 2000\necho PREDICT_START\n_impulse56\nwaitMsec 900\n"
                     "set ui_spectate Spectate\nwaitMsec 9500\nopenq4_reportMPState\n"
@@ -2331,11 +2334,28 @@ def run(args):
             print("Charge checks passed. Closing loopback.")
             return
         if args.reconnect:
-            states = re.findall(r"MP_PLAYER slot=0 .*?spectating=(\d+)", path.read_text(errors="replace"))
-            joins = log.read_text(errors="replace").split("client 0 connected.")
-            if len(joins) != 3 or states[-3:] != ["1", "0", "0"] or not re.search(
-                    r"JKX_MOVE client=0 .*?energy=100 speed=0 .*?hp=100", joins[-1]):
-                raise RuntimeError(f"Spectator/reconnect failed {states}, joins {len(joins)-1}")
+            local = path.read_text(errors="replace")
+            server_data = log.read_text(errors="replace")
+            states = re.findall(r"MP_PLAYER slot=2 .*?spectating=(\d+) wantSpectate=(\d+)", local)
+            phases = re.findall(r"MP_STATE time=\d+ gametype=\d+ phase=(\d+)", local)
+            joins = server_data.split("client 2 connected.")
+            if (len(joins) != 3 or states[-3:] != [("1", "1"), ("0", "0"), ("0", "0")]
+                    or phases[-3:] != ["3"] * 3):
+                raise RuntimeError(f"Spectator/reconnect failed {states}, phases {phases}, joins {len(joins)-1}")
+            for trace in (server_data, local):
+                rows = [tuple(map(int, row)) for row in re.findall(
+                    r"JKX_MOVE client=2 life=(\d+) frame=(\d+) replay=0 .*?energy=(\d+) speed=(\d+) .*?hp=(-?\d+)", trace)]
+                active = [i for i, row in enumerate(rows) if row[3]]
+                if not active or active[-1] + 1 >= len(rows):
+                    raise RuntimeError("Missing Speed activation or release")
+                life, _, _, deadline, _ = rows[active[-1]]
+                released = rows[active[-1] + 1]
+                returned = [row for row in rows if row[0] > life]
+                if (released[0] != life or released[1] * 16 >= deadline or not returned
+                        or returned[0][2:] != (100, 0, 100) or rows[-1][2:] != (100, 0, 100)
+                        or rows[-1][0] >= returned[0][0]):
+                    raise RuntimeError(f"Stale player state {deadline} {released} {returned[:1]} {rows[-1:]}")
+                print("Speed cleared", released[1] * 16, "before", deadline, "play", returned[0], "rejoin", rows[-1])
             print("Spectate, play and reconnect passed. Closing loopback.")
             return
         if args.respawn:
@@ -2508,6 +2528,9 @@ if __name__ == "__main__":
         if args.clients != 1:
             parser.error("--charge-guard requires one player")
         args.lightning = 3
+    if args.reconnect:
+        # Keep two active peers in DM while the third watches and reconnects.
+        args.clients = 3
     if args.shock_respawn:
         args.lightning = 3
         args.clients = 2

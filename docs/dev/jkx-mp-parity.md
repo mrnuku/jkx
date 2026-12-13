@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Spectate and rejoin during gameplay
+
+At 150 ms latency, 10 ms jitter and 2% loss, the three-client --reconnect check kept the match active throughout. Speed on slot 2 cleared on the server at 33,392 ms and on the client at 33,776 ms, ahead of the scheduled 47,496 ms expiry. Return to play started life 3 with 100 HP, 100 Force and no Speed. Reconnection started a new lifetime sequence with the same clean state. This supersedes the older one-client test for active-match coverage.
+
 ## Lightning death and fresh life
 
 The two-client --shock-respawn fixture passed at 100 and 150 ms with 10 ms jitter and 2% packet loss. Both runs delivered 67 server hits. The victim reached 0 and -1 HP respectively. The 150 ms run initially failed because the evidence reader dropped the negative final health. Parsing signed HP recovered the terminal hit from the same logs. Server and victim resumed on life 5 with 100 HP, 100 Force and Speed off. Both clients cleared life 4 effects once and observed at least one second of life 5 without replaying the cast or shock. Q4 normally enforces 3,000 ms before respawn, longer than the 800 ms shock deadline. This covers ordinary respawn, leaving forced replacement during an active effect unverified.
