@@ -1218,6 +1218,12 @@ static bool LitSaberInFlight( const idPlayer &player ) {
 
 static void Cmd_AdjustOptics_f( const idCmdArgs &args ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( player && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+		if ( !idStr::Icmp( args.Argv( 0 ), "use_electrobinoculars" ) ) {
+			cmdSystem->BufferCommandText( CMD_EXEC_INSERT, va( "_impulse%d\n", jkx::useBinocularsImpulse ) );
+		}
+		return;
+	}
 	if ( player == NULL || !idPlayer::UsesJediMovementBounds( ) || player->health <= 0 || gameLocal.inCinematic ||
 		 gameLocal.GetCamera( ) != NULL || player->GetPrivateCameraView( ) != NULL || player->IsInVehicle( ) ) {
 		return;

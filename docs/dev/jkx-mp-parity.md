@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Electrobinoculars and weapon changes
+
+The original use_electrobinoculars command produced no server request. With --binoculars pickup at 150 ms one-way latency, 10 ms jitter and 2% loss, the first implementation made six local presentation changes for four transitions. A snapshot from the E-11 arrived after the local Disruptor selection. Rejecting optics from a different weapon slot prevented three stale snapshots from reopening the view on the repeat. Both client and server rejected saber use, agreed on three E-11 toggles and kept Disruptor zoom locked on the final request. Both entries reached 40 degrees. The empty run at 100 ms rejected all five requests. The separate --scope run at 100 ms matched frame 790 and cost six on both peers. Sound dispatch was tested muted. Other holdables, including personal sentry placement, need their own qualification.
+
 ## Medpac possession and consumption
 
 Before the change the two-client Pit fixture ended at 80 HP after three use_bacta commands. Initial integration queued use behind the test waits and disconnected on an implicit sound declaration. The command now inserts the impulse immediately and the server broadcasts an explicit retail sound shader. With 100 and 150 ms one-way latency, 10 ms jitter and 2% loss, both clients acknowledged all three requests. Full health retained the pickup, rank-two Lightning left 81 or 80 HP, one use restored exactly 19 or 20 HP and the empty request changed nothing. No client granted a pickup or healed locally. Muted runs establish network delivery only, not audibility.

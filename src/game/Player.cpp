@@ -12391,7 +12391,7 @@ void idPlayer::PerformImpulse( int impulse ) {
 		}
 	}
 	if ( IsType( jkxMultiplayerPlayer::GetClassType( ) ) && impulse >= JK2_FORCE_PUSH_IMPULSE &&
-		 impulse <= jkx::useBactaImpulse ) {
+		 impulse <= jkx::useBinocularsImpulse ) {
 		static_cast<jkxMultiplayerPlayer *>( this )->PredictImpulse( impulse );
 		return;
 	}
@@ -14128,7 +14128,7 @@ void idPlayer::Think( void ) {
 	// Disruptor zoom is toggled independently of its primary charge button.
 	const bool disruptorZoom = IsJK2ForceWorld( ) && weapon != NULL && weapon->spawnArgs.GetBool( "disruptor" );
 	const bool binoculars	 = spawnArgs.GetBool( "binoculars_active" );
-	if ( binoculars ) {
+	if ( binoculars && !gameLocal.isMultiplayer ) {
 		const int input = usercmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM );
 		if ( input != 0 && spawnArgs.GetInt( "battery_charge", "2500" ) > 0 ) {
 			const float delta = MS2SEC( gameLocal.msec ) * ( input == BUTTON_ATTACK ? -50.0f : 50.0f );
@@ -14155,8 +14155,8 @@ void idPlayer::Think( void ) {
 		disruptorZoom ? spawnArgs.GetBool( "disruptor_zoom" ) : ( usercmd.buttons & BUTTON_ZOOM ) != 0;
 	bool zoom = requestedZoom && CanZoom( );
 	if ( IsType( jkxMultiplayerPlayer::GetClassType( ) ) ) {
-		zoom = static_cast<jkxMultiplayerPlayer *>( this )->ScopeZoom( usercmd,
-																	   currentWeapon == idealWeapon && CanZoom( ) );
+		zoom = static_cast<jkxMultiplayerPlayer *>( this )->ScopeZoom(
+			usercmd, currentWeapon == idealWeapon && CanZoom( ), zoomFov );
 	}
 	if ( zoom != zoomed ) {
 		if ( zoom ) {
@@ -20244,8 +20244,8 @@ void idPlayer::LocalClientPredictionThink( void ) {
 	// zooming
 	bool zoom = (usercmd.buttons & BUTTON_ZOOM) && CanZoom();
 	if ( IsType( jkxMultiplayerPlayer::GetClassType( ) ) ) {
-		zoom = static_cast<jkxMultiplayerPlayer *>( this )->ScopeZoom( usercmd,
-																	   currentWeapon == idealWeapon && CanZoom( ) );
+		zoom = static_cast<jkxMultiplayerPlayer *>( this )->ScopeZoom(
+			usercmd, currentWeapon == idealWeapon && CanZoom( ), zoomFov );
 	}
 	if ( zoom != zoomed ) {
 		if ( zoom ) {
@@ -20497,8 +20497,8 @@ void idPlayer::NonLocalClientPredictionThink( void ) {
 	// zooming
 	bool zoom = (usercmd.buttons & BUTTON_ZOOM) && CanZoom();
 	if ( IsType( jkxMultiplayerPlayer::GetClassType( ) ) ) {
-		zoom = static_cast<jkxMultiplayerPlayer *>( this )->ScopeZoom( usercmd,
-																	   currentWeapon == idealWeapon && CanZoom( ) );
+		zoom = static_cast<jkxMultiplayerPlayer *>( this )->ScopeZoom(
+			usercmd, currentWeapon == idealWeapon && CanZoom( ), zoomFov );
 	}
 	if ( zoom != zoomed ) {
 		if ( zoom ) {

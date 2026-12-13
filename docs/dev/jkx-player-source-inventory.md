@@ -1,5 +1,9 @@
 # Outcast and JKX player movement and pose
 
+## JK2MP electrobinocular dispatch
+
+g_client.c clears the holdable inventory at spawn despite the equipment comment in bg_misc.c. item_binoculars uses the retail binoculars.md3 already exported under the SP model name light_amp_goggles. GENCMD_USE_ELECTROBINOCULARS maps to impulse 61. ItemUse_Binoculars rejects a busy weapon, a saber and existing scope zoom. PM_BeginWeaponChange drops zoom. The item survives use. The JKX MP player owns these decisions. Its presentation uses Q4 interpolation for the 40 degree target and 100 ms zoom out. The SP battery and adjustable zoom remain separate. Native assertions cover eligibility. The impaired fixture covers both inventory states, switching and scope exclusion.
+
 ## JK2MP medpac
 
 GENCMD_USE_BACTA in g_active.c and G_ItemUsable in bg_pmove.c separate possession from eligibility. The MP player starts empty. PickupMedPack grants one on the server. UseMedPack rejects dead, spectator, mounted, full and empty cases. The native tests cover unavailable, dead, full, missing health and the 100 HP cap from g_items.c. Live --bacta verified full, injured and depleted states. The Outcast SP command retains its own heal amount.

@@ -901,6 +901,9 @@ bool idItem::GiveToPlayer( idPlayer *player, bool updateHud ) {
 		return false;
 	}
 
+	if ( spawnArgs.GetBool( "inv_binoculars" ) && player->IsType( jkxMultiplayerPlayer::Type ) ) {
+		return static_cast<jkxMultiplayerPlayer *>( player )->PickupBinoculars( );
+	}
 	if ( spawnArgs.GetBool( "inv_bacta" ) && player->IsType( jkxMultiplayerPlayer::Type ) ) {
 		return static_cast<jkxMultiplayerPlayer *>( player )->PickupMedPack( );
 	}

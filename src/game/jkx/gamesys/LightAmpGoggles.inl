@@ -1,6 +1,6 @@
 // Outcast keeps the mask selected on an empty battery. Only its powered optics go dark.
 void idPlayerView::UpdateGogglesBattery( ) {
-	if ( player == NULL ||
+	if ( gameLocal.isMultiplayer || player == NULL ||
 		 ( !player->spawnArgs.GetBool( "goggles_active" ) && !player->spawnArgs.GetBool( "binoculars_active" ) ) ) {
 		return;
 	}

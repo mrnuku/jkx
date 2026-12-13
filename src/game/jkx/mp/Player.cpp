@@ -100,6 +100,8 @@ void jkx::predictionState_t::Write( idBitMsgDelta &msg ) const {
 	msg.WriteLong( trickUntil );
 	msg.WriteLong( impulseSequence );
 	msg.WriteBits( medpac, 1 );
+	msg.WriteBits( binoculars, 1 );
+	msg.WriteBits( usingBinoculars, 1 );
 	msg.WriteBits( style.saberAnimLevel, 2 );
 	msg.WriteBits( style.saberCycleQueue, 2 );
 	msg.WriteBits( scope.active, 1 );
@@ -171,6 +173,8 @@ void jkx::predictionState_t::Read( const idBitMsgDelta &msg ) {
 	trickUntil		= msg.ReadLong( );
 	impulseSequence		  = msg.ReadLong( );
 	medpac				  = msg.ReadBits( 1 ) != 0;
+	binoculars			  = msg.ReadBits( 1 ) != 0;
+	usingBinoculars		  = msg.ReadBits( 1 ) != 0;
 	style.saberAnimLevel  = msg.ReadBits( 2 );
 	style.saberCycleQueue = msg.ReadBits( 2 );
 	scope.active	= msg.ReadBits( 1 ) != 0;
@@ -262,6 +266,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	const int nextLife		  = predicted.life + 1;
 	predicted				  = jkx::predictionState_t( );
 	predicted.life			  = nextLife;
+	spawnArgs.SetBool( "binoculars_active", false );
 	localSequence			  = 0;
 	dangerTime				  = 0;
 	wasHidden				  = false;
@@ -383,8 +388,9 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	const int previousSequence = predicted.impulseSequence;
 	predicted.Read( msg );
 	if ( d_predictionLog.GetBool( ) && predicted.impulseSequence != previousSequence ) {
-		gameLocal.Printf( "JKX_ITEM_ACK slot=%d life=%d seq=%d medpac=%d hp=%d\n", entityNumber, predicted.life,
-						  predicted.impulseSequence, int( predicted.medpac ), health );
+		gameLocal.Printf( "JKX_ITEM_ACK slot=%d life=%d seq=%d medpac=%d hp=%d binoculars=%d active=%d\n", entityNumber,
+						  predicted.life, predicted.impulseSequence, int( predicted.medpac ), health,
+						  int( predicted.binoculars ), int( predicted.usingBinoculars ) );
 	}
 	if ( d_predictionLog.GetBool( ) && ( predicted.rejected.jump || predicted.rejected.attack ) ) {
 		gameLocal.Printf( "JKX_VETO slot=%d life=%d frame=%d jump=%d attack=%d\n", entityNumber, predicted.life,
@@ -406,6 +412,7 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		}
 	}
 	if ( life != predicted.life || health <= 0 || spectating || !IsLocalClient( ) ) {
+		spawnArgs.SetBool( "binoculars_active", false );
 		saberLaunchTime = -1;
 		pendingTraces.Clear( );
 	}
@@ -435,6 +442,15 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		}
 	}
 	const int slot	   = msg.ReadBits( 6 ) - 1;
+	// PM_BeginWeaponChange drops zoom. The weapon thread advances outside replay, so
+	// an older snapshot for the outgoing weapon cannot reopen its optics.
+	if ( IsLocalClient( ) && predicted.usingBinoculars && slot != GetCurrentWeapon( ) ) {
+		if ( d_predictionLog.GetBool( ) ) {
+			gameLocal.Printf( "JKX_OPTICS_SWITCH slot=%d snapshotWeapon=%d localWeapon=%d\n", entityNumber, slot,
+							  GetCurrentWeapon( ) );
+		}
+		predicted.usingBinoculars = false;
+	}
 	const int deadline = msg.ReadLong( );
 	const bool planted	= msg.ReadBits( 1 ) != 0;
 	if ( life != predicted.life ) {
@@ -500,14 +516,18 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	}
 }
 
-bool jkxMultiplayerPlayer::ScopeZoom( const usercmd_t &cmd, bool enabled ) {
+bool jkxMultiplayerPlayer::ScopeZoom( const usercmd_t &cmd, bool enabled, idInterpolate<float> &viewFov ) {
 	jkx::disruptorScope_t &scope = predicted.scope;
 	if ( !gameLocal.isClient || IsLocalClient( ) ) {
+		if ( GetCurrentWeapon( ) != GetIdealWeapon( ) || !weapon || weapon->IsType( jkxWeaponSaber::Type ) ||
+			 health <= 0 || spectating || IsInVehicle( ) ) {
+			predicted.usingBinoculars = false;
+		}
 		const bool active = scope.active;
 		const bool locked = scope.locked;
 		scope.Update( gameLocal.time,
-					  enabled && !jkx::KnockedDown( predicted.hand ) && health > 0 && !spectating && weapon &&
-						  weapon->spawnArgs.GetBool( "disruptor" ),
+					  enabled && !predicted.usingBinoculars && !jkx::KnockedDown( predicted.hand ) && health > 0 &&
+						  !spectating && weapon && weapon->spawnArgs.GetBool( "disruptor" ),
 					  weapon && gameLocal.time >= weapon->GetNextAttackTime( ) && NetworkChargeStart( weapon ) < 0,
 					  ( cmd.buttons & BUTTON_ZOOM ) != 0, cmd.forwardmove || cmd.rightmove || cmd.upmove > 0 );
 		if ( d_predictionLog.GetBool( ) && ( active != scope.active || locked != scope.locked ) &&
@@ -519,6 +539,9 @@ bool jkxMultiplayerPlayer::ScopeZoom( const usercmd_t &cmd, bool enabled ) {
 	// Replay the decision on every command but change the native zoom GUI only on presentation frames.
 	if ( gameLocal.isClient && !gameLocal.isNewFrame ) {
 		return IsZoomed( );
+	}
+	if ( IsLocalClient( ) ) {
+		PresentBinoculars( viewFov );
 	}
 	if ( IsLocalClient( ) && scope.active != IsZoomed( ) && weapon && weaponViewModel &&
 		 weapon->spawnArgs.GetBool( "disruptor" ) && !weapon->GetZoomGui( ) ) {
@@ -1287,6 +1310,52 @@ bool jkxMultiplayerPlayer::SaberBusy( ) const {
 		   static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( ).Phase( ) != jkxSaberMoveController::PHASE_NONE;
 }
 
+bool jkxMultiplayerPlayer::PickupBinoculars( ) {
+	if ( gameLocal.isClient || predicted.binoculars || spectating || health <= 0 ) {
+		return false;
+	}
+	predicted.binoculars = true;
+	return true;
+}
+
+void jkxMultiplayerPlayer::UseBinoculars( ) {
+	const bool ready = health > 0 && !spectating && !IsInVehicle( ) && weapon && weapon->IsReady( ) &&
+					   GetCurrentWeapon( ) == GetIdealWeapon( ) && gameLocal.time >= weapon->GetNextAttackTime( ) &&
+					   NetworkChargeStart( weapon ) < 0;
+	if ( jkx::CanUseBinoculars( predicted.binoculars, ready, weapon && weapon->IsType( jkxWeaponSaber::Type ),
+								predicted.scope.active ) ) {
+		predicted.usingBinoculars = !predicted.usingBinoculars;
+	}
+	if ( d_predictionLog.GetBool( ) && gameLocal.isNewFrame ) {
+		gameLocal.Printf( "JKX_BINOCULARS slot=%d weapon=%d carried=%d active=%d\n", entityNumber, GetCurrentWeapon( ),
+						  int( predicted.binoculars ), int( predicted.usingBinoculars ) );
+	}
+}
+
+void jkxMultiplayerPlayer::PresentBinoculars( idInterpolate<float> &viewFov ) {
+	const bool active = predicted.usingBinoculars;
+	if ( active != spawnArgs.GetBool( "binoculars_active" ) ) {
+		if ( active ) {
+			const float start = idMath::ClampFloat( 40.0f, 80.0f, DefaultFov( ) );
+			viewFov.Init( gameLocal.time, ( start - 40.0f ) / 0.075f, start, 40.0f );
+		} else {
+			viewFov.Init( gameLocal.time, 100.0f, 40.0f, DefaultFov( ) );
+		}
+		spawnArgs.SetBool( "binoculars_active", active );
+		StartSound( active ? "snd_binoculars_start" : "snd_binoculars_end", SND_CHANNEL_ITEM, 0, false, NULL );
+		if ( d_predictionLog.GetBool( ) ) {
+			gameLocal.Printf( "JKX_OPTICS slot=%d active=%d\n", entityNumber, int( active ) );
+		}
+	}
+	if ( active ) {
+		const float fov = viewFov.GetCurrentValue( gameLocal.time );
+		if ( d_predictionLog.GetBool( ) && fov == 40.0f && spawnArgs.GetFloat( "optics_fov" ) != fov ) {
+			gameLocal.Printf( "JKX_OPTICS_FOV slot=%d fov=%.1f\n", entityNumber, fov );
+		}
+		spawnArgs.SetFloat( "optics_fov", fov );
+	}
+}
+
 bool jkxMultiplayerPlayer::PickupMedPack( ) {
 	if ( gameLocal.isClient || predicted.medpac || spectating || health <= 0 ) {
 		return false;
@@ -1315,6 +1384,10 @@ void jkxMultiplayerPlayer::UseMedPack( ) {
 }
 
 void jkxMultiplayerPlayer::ApplyImpulseCommand( int impulse ) {
+	if ( impulse == jkx::useBinocularsImpulse ) {
+		UseBinoculars( );
+		return;
+	}
 	if ( impulse == jkx::useBactaImpulse ) {
 		UseMedPack( );
 		return;
