@@ -15,6 +15,7 @@
 #include "Player.h"
 #include "../jk2mp/Charge.h"
 #include "../jk2mp/SeekerDrone.h"
+#include "../jk2mp/PortableShield.h"
 #include "../jk2mp/ai/BotPersonality.h"
 #include "../jk2mp/SaberAttack.h"
 #include "../weapon/ArsenalPickupPolicy.h"
@@ -303,6 +304,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	guardTime				 = 0;
 	guardMove				 = 0;
 	seeker					 = false;
+	portableShield			 = false;
 	droneUntil				 = 0;
 	boonUntil				 = 0;
 	prePower				 = 0;
@@ -1689,6 +1691,16 @@ void jkxMultiplayerPlayer::UseMedPack( ) {
 }
 
 void jkxMultiplayerPlayer::ApplyImpulseCommand( int impulse ) {
+	if ( impulse == jkx::useShieldImpulse ) {
+		if ( gameLocal.isServer && portableShield && !spectating && health > 0 && !IsInVehicle( ) &&
+			 jkxPortableShield::Place( *this ) ) {
+			portableShield = false;
+			if ( d_predictionLog.GetBool( ) ) {
+				gameLocal.Printf( "JKX_SHIELD_USE slot=%d time=%d\n", entityNumber, gameLocal.time );
+			}
+		}
+		return;
+	}
 	if ( impulse == jkx::useSeekerImpulse ) {
 		if ( gameLocal.isServer && seeker && droneUntil <= gameLocal.time && !spectating && health > 0 &&
 			 !IsInVehicle( ) && jkxSeekerDrone::Deploy( *this ) ) {
@@ -1971,7 +1983,12 @@ bool jkxMultiplayerPlayer::PickupArenaItem( const idDict &args ) {
 	if ( item == "item_sentry_gun" ) {
 		return PickupSentry( );
 	}
-	if ( item == "item_seeker" ) {
+	if ( item == "item_shield" ) {
+		if ( portableShield ) {
+			return false;
+		}
+		portableShield = true;
+	} else if ( item == "item_seeker" ) {
 		if ( seeker || droneUntil > gameLocal.time ) {
 			return false;
 		}

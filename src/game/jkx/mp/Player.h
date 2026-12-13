@@ -176,6 +176,10 @@ public:
 	bool PickupBinoculars( );
 	bool PickupSentry( );
 
+	bool HasPortableShield( ) const {
+		return portableShield;
+	}
+
 	bool HasSeeker( ) const {
 		return seeker;
 	}
@@ -303,7 +307,8 @@ private:
 	int	   guardMove			 = 0;
 	bool CanThrow( ) const;
 	void TossClientWeapon( const idVec3 &velocity );
-	bool seeker		= false;
+	bool portableShield = false;
+	bool seeker			= false;
 	int	 droneUntil = 0;
 	int	 boonUntil	= 0;
 	int prePower  = 0;
