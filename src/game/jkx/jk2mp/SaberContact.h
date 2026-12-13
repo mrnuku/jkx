@@ -1,5 +1,5 @@
 #pragma once
-#include "../weapon/SaberMoveData.h"
+#include "../weapon/SaberLock.h"
 
 namespace jkx {
 constexpr bool SaberSweepFrame( int frame, int tickMS, int slot ) {
@@ -72,6 +72,14 @@ inline bool DuelLockOpponent( saberMoveName_t lead, saberMoveName_t other, bool 
 		default:
 			return false;
 	}
+}
+
+// PM_SaberLockBreak records the losing guard from the winner's orientation.
+// The remaining three-bit release codes distinguish these from the four breaks.
+constexpr int duelKnockdown = 5;
+
+constexpr int DuelLoss( saberLockPose_t winner ) {
+	return winner == LOCK_CW ? 6 : winner == LOCK_CCW ? 7 : duelKnockdown;
 }
 
 // ClientThink_real accumulates three rising edges per PM_SaberLocked advance.

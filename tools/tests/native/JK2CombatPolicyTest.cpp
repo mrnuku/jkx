@@ -1210,6 +1210,10 @@ int main( ) {
 			}
 		}
 	}
+	if ( jkx::DuelLoss( jkx::LOCK_BF1 ) != 5 || jkx::DuelLoss( jkx::LOCK_BF2 ) != 5 ||
+		 jkx::DuelLoss( jkx::LOCK_CW ) != 6 || jkx::DuelLoss( jkx::LOCK_CCW ) != 7 ) {
+		return 1;
+	}
 	if ( jkx::DuelLockLead( jkx::LS_A_R2L, jkx::LS_A_T2B ) != jkx::LS_A_T2B ||
 		 jkx::DuelLockOpponent( jkx::LS_A_R2L, jkx::LS_READY, false ) ||
 		 !jkx::DuelLockOpponent( jkx::LS_A_R2L, jkx::LS_PARRY_UL, false ) ||
