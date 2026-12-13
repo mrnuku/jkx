@@ -2,6 +2,18 @@
 #include "../gamesys/Jump.h"
 
 namespace jkx {
+// A server veto lasts for this press. Replaying a release must clear
+// only that input, so a later command can immediately request it again.
+struct rejectedInput_t {
+	bool jump	= false;
+	bool attack = false;
+
+	void Update( bool up, bool fire ) {
+		jump   = jump && up;
+		attack = attack && fire;
+	}
+};
+
 // Replay can overwrite idPlayer::usercmd before the next newly simulated
 // frame. Reliable impulses must compare consecutive fresh command edges.
 inline bool ConsumeImpulseEdge( bool fresh, bool current, bool &previous ) {

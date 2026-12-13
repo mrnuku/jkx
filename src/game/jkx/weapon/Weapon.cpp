@@ -38,6 +38,10 @@ void jkxWeapon::FireShot( bool altFire, const fireProfile_t &profile, float powe
 	nextAttackTime = gameLocal.time + ( charged ? rule.fireTime : profile.fireTime );
 	PlayAnim( ANIMCHANNEL_ALL, altFire ? "altfire" : "fire", 0 );
 	shotAnimating = true;
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_FIRE_POSE slot=%d frame=%d weapon=%d alt=%d replay=%d\n", owner->entityNumber,
+						  gameLocal.framenum, owner->GetCurrentWeapon( ), altFire, !gameLocal.isNewFrame );
+	}
 	if ( AmmoAvailable( ) == 0 ) {
 		const jkx::weapon_t fired = jkxWeaponFire::FromClass( GetClassname( ) );
 		if ( fired == jkx::weapon_t::WP_THERMAL || fired == jkx::weapon_t::WP_TRIP_MINE ) {

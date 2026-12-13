@@ -1166,6 +1166,21 @@ int main( ) {
 			return 1;
 		}
 	}
+	jkx::rejectedInput_t veto = { true, true };
+	veto.Update( true, true );
+	if ( !veto.jump || !veto.attack ) {
+		return 1;
+	}
+	veto.Update( true, false );
+	veto.Update( true, true );
+	if ( !veto.jump || veto.attack ) {
+		return 1;
+	}
+	veto.Update( false, true );
+	veto.Update( true, true );
+	if ( veto.jump || veto.attack ) {
+		return 1;
+	}
 	bool lastImpulseBit = false;
 	if ( jkx::ConsumeImpulseEdge( false, true, lastImpulseBit ) ||
 		 !jkx::ConsumeImpulseEdge( true, true, lastImpulseBit ) ||

@@ -117,6 +117,54 @@ def wait(proc, log, token, timeout=60, server=None):
     raise RuntimeError(f"Missing {token} in {log}")
 
 
+def check_input_rejection(authority, local):
+    rejected = re.findall(r"JKX_DENY slot=0 life=(\d+) frame=(\d+) action=(\w+)", authority)
+    if len(rejected) != 2 or {row[2] for row in rejected} != {"jump", "attack"} or "JKX_DENY" in local:
+        raise RuntimeError(f"Missing server rejections {rejected}")
+    life, frame, _ = rejected[0]
+    movement = rf"JKX_MOVE client=0 life={life} frame=(\d+) replay=0 up=(-?\d+) z=([\d.]+) jump=(\d) force=(\d) energy=(\d+)"
+    reserve = rf"JKX_RESERVE slot=0 life={life} frame=(\d+) ammo=(\d+) deadline=(\d+)"
+    shots = r"JKX_SHOT slot=0 frame=(\d+) weapon=1 alt=0 cost=(\d+) remaining=(\d+) projectiles=1"
+    poses = r"JKX_FIRE_POSE slot=0 frame=(\d+) weapon=1 alt=0 replay=(\d)"
+    denied, retry = local.split("INPUT_DENIED", 1)[1].split("INPUT_RETRY", 1)
+    first = re.findall(shots, denied)
+    second = re.findall(shots, retry)
+    accepted = re.findall(shots, authority)
+    _, veto, after = denied.partition(f"JKX_VETO slot=0 life={life} ")
+    # A full round trip can exceed the E-11's 350 ms refire interval.
+    # Only new shots before receipt are legal. Never replay a pose.
+    if not veto or not first or re.findall(shots, after) or len(second) != 1 or len(accepted) != 1 or (
+            first[0][1:] != second[0][1:] or first[0][1:] != accepted[0][1:]):
+        raise RuntimeError(f"Charge or duplicate shot {first}, {second}, {accepted}")
+    for data, fired in ((denied, first), (retry, second), (authority, accepted)):
+        if re.findall(poses, data) != [(row[0], "0") for row in fired]:
+            raise RuntimeError(f"Unexpected playback {re.findall(poses, data)}")
+    launches = r"JKX_LAUNCH slot=0 weapon=1 spawn=(\d+)"
+    if re.search(launches, local) or len(re.findall(launches, authority)) != 1:
+        raise RuntimeError("Only the accepted server shot should launch a projectile")
+    ammo = int(first[0][2]) + int(first[0][1])
+    for i, (tick, cost, remaining) in enumerate(first):
+        if int(cost) != 1 or int(remaining) != ammo - i - 1 or (i and int(tick) - int(first[i-1][0]) < 21):
+            raise RuntimeError(f"Incorrect pre-veto refire {first}")
+    held = denied.split("RELEASE_DENIED", 1)[0]
+    reserves = re.findall(reserve, held)
+    moves = re.findall(movement, held)
+    if not moves or not reserves or not any(m[3] == "1" for m in moves):
+        raise RuntimeError("Client never predicted the rejected jump")
+    floor = next(float(m[2]) for m in re.findall(movement, authority) if m[0] == frame)
+    if not any(int(a) < ammo for _, a, _ in reserves) or int(reserves[-1][1]) != ammo or int(reserves[-1][2]):
+        raise RuntimeError(f"Shot recovery failed {reserves[-2:]}")
+    if any(abs(float(m[2]) - floor) > 0.1 or m[3:] != ("0", "0", "100") for m in moves[-10:]):
+        raise RuntimeError(f"Rejected movement survived correction {moves[-1]}")
+    for data in (authority, retry):
+        rows = re.findall(movement, data)
+        if not any(m[4] == "1" for m in rows) or rows[-1][3:5] != ("0", "0"):
+            raise RuntimeError("Retry did not complete a Force jump")
+    if any(m[3] != "0" for m in re.findall(movement, authority) if int(frame) <= int(m[0]) < int(accepted[0][0])):
+        raise RuntimeError("Rejected jump ran on authority")
+    print("Denied", rejected, "predicted", first, "restored", reserves[-1], "retry", second, "server", accepted)
+
+
 def check_jump(log, slot):
     states = [dict(re.findall(r"(\w+)=([-\d.]+)", line))
               for line in log.read_text(errors="replace").splitlines()
@@ -183,7 +231,7 @@ def run(args):
                 shutil.move(file, directory / file.name)
         rank = (2 if args.escape else 0) or args.grip or args.lightning or args.trick or args.push or args.pull or (3 if args.lock == "push" else 0)
         server, log = launch(args, "server", dict(net_port=28990, d_predictionForceRank=rank,
-                                          d_rejectFirstForceImpulse=int(args.reject),
+                                          d_rejectFirstForceImpulse=int(args.reject), d_rejectFirstInput=int(args.reject_input),
                              d_saberBattleLog=int(args.contact or bool(args.lock)), net_serverDedicated=1, si_pure=0,
                              si_maxPlayers=4, si_countDown=4, si_warmup=int(bool(args.lock)), bot_minPlayers=0), ["+spawnServer", arena_name])
         jobs.append(server)
@@ -285,6 +333,16 @@ def run(args):
                             commands.append("_impulse59")
                         # Strong start, cut and return take 2.27 seconds of simulation time.
                         commands += ["waitMsec 440", "set in_presentationViewProbeAttack 0", "waitMsec 3500"]
+                (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
+            if args.reject_input:
+                commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse1", "waitMsec 1500"]
+                for attempt in ("DENIED", "RETRY"):
+                    commands += [f"echo INPUT_{attempt}", "set in_movementProbe _moveUp",
+                                 "set in_presentationViewProbeAttack 1",
+                                 "waitMsec 950" if attempt == "DENIED" else "waitMsec 130",
+                                 f"echo RELEASE_{attempt}",
+                                 "set in_presentationViewProbeAttack 0", "waitMsec 420",
+                                 'set in_movementProbe ""', "waitMsec 2200"]
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.reject:
                 (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\n_impulse56\nwaitMsec 1800\n"
@@ -623,6 +681,9 @@ def run(args):
                         not clip.startswith(f"BOTH_A{style}_") for style, clip in moves):
                     raise RuntimeError(f"Incorrect attack styles on {trace}")
             return
+        if args.reject_input:
+            check_input_rejection(log.read_text(errors="replace"), path.read_text(errors="replace"))
+            return
         if args.reject:
             authority = log.read_text(errors="replace")
             local = path.read_text(errors="replace")
@@ -789,6 +850,7 @@ if __name__ == "__main__":
     scenario.add_argument("--trick", type=int, choices=(1, 2, 3))
     for power in ("--push", "--pull"):
         scenario.add_argument(power, nargs="?", const=1, type=int, choices=(1, 2, 3))
+    scenario.add_argument("--reject-input", action="store_true")
     scenario.add_argument("--reject", action="store_true")
     scenario.add_argument("--acrobatics", choices=("back", "front", "left", "right", "runleft", "runright"))
     scenario.add_argument("--flips", action="store_true")

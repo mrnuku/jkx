@@ -24,6 +24,7 @@ struct saberFlight_t : saberThrow_t {
 };
 
 struct predictionState_t {
+	rejectedInput_t	 rejected;
 	saberFlight_t	 flight;
 	saberStyle_t	 style;
 	bool			 jumpHeld	  = false;
@@ -118,6 +119,9 @@ public:
 
 private:
 	jkx::predictionState_t predicted;
+	bool				   rejectedJump = false;
+	bool				   rejectedShot = false;
+	void RejectFirstInput( const usercmd_t &cmd );
 	int					   weaponChargeSubtractTime = 0;
 	int					   bladeCommandTime			= 0;
 	int					   bladeImpulseSequence		= 0;

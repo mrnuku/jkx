@@ -18,6 +18,9 @@ static idCVar
 	d_rejectFirstForceImpulse( "d_rejectFirstForceImpulse", "0", CVAR_GAME | CVAR_BOOL | CVAR_CHEAT,
 							   "Reject the first reliable Force request per life on a prediction test server" );
 
+static idCVar d_rejectFirstInput( "d_rejectFirstInput", "0", CVAR_GAME | CVAR_BOOL | CVAR_CHEAT,
+								  "Reject the first jump and attack holds per life on the JKX prediction test server" );
+
 // Q4 already transmits the blaster and rocket inventory slots.
 static const char *const reserves[] = { "ammo_powercell", "ammo_metal_bolts", "ammo_thermal", "ammo_tripmine",
 										"ammo_detpack" };
@@ -60,6 +63,8 @@ void jkx::predictionState_t::Write( idBitMsgDelta &msg ) const {
 	msg.WriteFloat( jumpStart );
 	msg.WriteBits( jumping, 1 );
 	msg.WriteBits( levitating, 1 );
+	msg.WriteBits( rejected.jump, 1 );
+	msg.WriteBits( rejected.attack, 1 );
 	msg.WriteBits( jumpHeld, 1 );
 	msg.WriteBits( int( jumpMove ), 5 );
 	if ( jumpMove != jumpMove_t::None ) {
@@ -127,6 +132,8 @@ void jkx::predictionState_t::Read( const idBitMsgDelta &msg ) {
 	jumpStart		= msg.ReadFloat( );
 	jumping			= msg.ReadBits( 1 ) != 0;
 	levitating		= msg.ReadBits( 1 ) != 0;
+	rejected.jump	= msg.ReadBits( 1 ) != 0;
+	rejected.attack = msg.ReadBits( 1 ) != 0;
 	jumpHeld		= msg.ReadBits( 1 ) != 0;
 	jumpMove		= static_cast<jumpMove_t>( msg.ReadBits( 5 ) );
 	if ( jumpMove != jumpMove_t::None ) {
@@ -162,6 +169,8 @@ void jkx::predictionState_t::Read( const idBitMsgDelta &msg ) {
 }
 
 void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &angles ) {
+	rejectedJump			  = false;
+	rejectedShot			  = false;
 	gripOwner				  = NULL;
 	gripMoveTime			  = 0;
 	gripSqueezed			  = false;
@@ -224,6 +233,10 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	idPlayer::ReadFromSnapshot( msg );
 	const int life = predicted.life;
 	predicted.Read( msg );
+	if ( d_predictionLog.GetBool( ) && ( predicted.rejected.jump || predicted.rejected.attack ) ) {
+		gameLocal.Printf( "JKX_VETO slot=%d life=%d frame=%d jump=%d attack=%d\n", entityNumber, predicted.life,
+						  gameLocal.framenum, predicted.rejected.jump, predicted.rejected.attack );
+	}
 	const int previousGuard = guardTime;
 	guardTime				= msg.ReadLong( );
 	guardMove				= guardTime ? msg.ReadBits( 8 ) : 0;
@@ -648,6 +661,21 @@ void jkxMultiplayerPlayer::CheckThrownSaberDamage( int touched, float distance )
 	}
 }
 
+void jkxMultiplayerPlayer::RejectFirstInput( const usercmd_t &cmd ) {
+	if ( cmd.upmove >= 10 && !rejectedJump ) {
+		rejectedJump			= true;
+		predicted.rejected.jump = true;
+		gameLocal.Printf( "JKX_DENY slot=%d life=%d frame=%d action=jump\n", entityNumber, predicted.life,
+						  gameLocal.framenum );
+	}
+	if ( ( cmd.buttons & BUTTON_ATTACK ) && !rejectedShot ) {
+		rejectedShot			  = true;
+		predicted.rejected.attack = true;
+		gameLocal.Printf( "JKX_DENY slot=%d life=%d frame=%d action=attack\n", entityNumber, predicted.life,
+						  gameLocal.framenum );
+	}
+}
+
 void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd ) {
 	if ( health <= 0 || spectating || noclip || gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ) {
 		predicted.flight		 = jkx::saberFlight_t( );
@@ -675,6 +703,19 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 	}
 	physics.SetMaxJumpHeight( jkx::normalJumpVelocity * jkx::normalJumpVelocity / ( 2 * gravity ) );
 	physics.SetMaxStepHeight( 18.0f );
+	if ( !gameLocal.isClient && d_rejectFirstInput.GetBool( ) && d_predictionLog.GetBool( ) &&
+		 cvarSystem->GetCVarBool( "net_allowCheats" ) ) {
+		RejectFirstInput( cmd );
+	}
+	predicted.rejected.Update( cmd.upmove >= 10, ( cmd.buttons & BUTTON_ATTACK ) != 0 );
+	if ( predicted.rejected.jump ) {
+		cmd.upmove	   = 0;
+		usercmd.upmove = 0;
+	}
+	if ( predicted.rejected.attack ) {
+		cmd.buttons &= ~BUTTON_ATTACK;
+		usercmd.buttons &= ~BUTTON_ATTACK;
+	}
 	if ( gameLocal.isClient && !IsLocalClient( ) ) {
 		return;
 	}
@@ -794,6 +835,11 @@ void jkxMultiplayerPlayer::EndMove( idPhysics_Player &physics, const idVec3 &ori
 								  static_cast<jkxWeaponSaber *>( weapon )->MoveStyle( ),
 								  GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
 			}
+		}
+		if ( weapon && gameLocal.isNewFrame && GetCurrentWeapon( ) == 1 ) {
+			gameLocal.Printf( "JKX_RESERVE slot=%d life=%d frame=%d ammo=%d deadline=%d\n", entityNumber,
+							  predicted.life, gameLocal.framenum, weapon->AmmoAvailable( ),
+							  weapon->GetNextAttackTime( ) );
 		}
 		if ( weapon && gameLocal.isNewFrame && ( usercmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) ) {
 			gameLocal.Printf( "JKX_TRIGGER slot=%d frame=%d weapon=%d ammo=%d deadline=%d charge=%d\n", entityNumber,

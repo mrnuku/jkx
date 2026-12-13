@@ -1,5 +1,9 @@
 # Outcast and JKX player movement and pose
 
+## Independent jump and trigger release
+
+BeginMove masks each rejected input until that input is released. The native policy fixture checks that releasing and pressing fire cannot clear a simultaneous jump veto. The test server injects these vetoes only with cheats, prediction tracing and d_rejectFirstInput enabled.
+
 ## JK2MP wall maneuvers
 
 PM_CheckJump and PM_AdjustAngleForWallRun use a 15-unit half-width wall probe. The wider player bounds initially stopped a right run after 96 ms. With retail probe dimensions and native Q4 slow fall, left and right runs each reached Z 384.16 and 75 energy. Front and side flips reached Z 290.89 and 80. The grounded backflip reached Z 273.61 and 85. These are client and server results on the derived Pit fixtures, not a trajectory comparison against Raven. Wall kicks against players and knockdowns still require server-side handling.
