@@ -21623,6 +21623,9 @@ static void ExportClassicHud( const char *base ) {
 		"gfx/hud/f_icon_telepathy.tga",
 		"gfx/hud/f_icon_grip.tga",
 		"gfx/hud/f_icon_l1.tga",
+		"gfx/hud/i_icon_bacta.tga",
+		"gfx/hud/i_icon_zoom.tga",
+		"gfx/hud/i_icon_sentrygun.tga",
 	};
 	for ( const char *source : sources ) {
 		idStr output = "textures/jk2/classic/";

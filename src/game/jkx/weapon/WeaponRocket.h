@@ -8,6 +8,10 @@ public:
 
 	void Think( ) override;
 
+	int LockTime( ) const {
+		return lockTarget.GetEntity( ) ? lockMsec : 0;
+	}
+
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
 

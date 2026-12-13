@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../../Weapon.h"
 #include "ClassicHud.h"
+#include "../jk2mp/hud/ClassicHud.h"
 #include "../mp/Player.h"
 #include "../mp/hud/HudState.h"
 #include "../../vehicle/Vehicle.h"
@@ -92,6 +93,30 @@ static void ClassicSelection( idPlayer &player, int selected, bool selectingForc
 			}
 		}
 	}
+	if ( gameLocal.isMultiplayer ) {
+		const idDict		  *strings = gameLocal.FindEntityDefDict( "classic_datapad_text", false );
+		const idDeclEntityDef *def	   = selectingForce ? NULL : player.GetWeaponDef( selected );
+		if ( strings && selectingForce ) {
+			static const char *const labels[] = { "HEAL2",		"SPEED2", "PUSH2",	   "PULL2",
+												  "MINDTRICK2", "GRIP2",  "LIGHTNING2" };
+			for ( int i = 0; i < JK2_SELECTABLE_FORCE_COUNT; i++ ) {
+				if ( !idStr::Icmp( cvarSystem->GetCVarString( "selectedForcePower" ), JK2_FORCE_BINDINGS[ i ].name ) ) {
+					jkxClassicMatchHud::Text( common->GetLocalizedString( strings->GetString( labels[ i ] ) ), 320,
+											  480 - 94 * cvarSystem->GetCVarFloat( "ui_hudScale" ), 260, colorWhite );
+					break;
+				}
+			}
+		}
+		if ( strings && def ) {
+			for ( const classicWeaponEntry_t &entry : classicWeapons ) {
+				if ( !idStr::Icmp( def->GetName( ), entry.weapon ) ) {
+					jkxClassicMatchHud::Text( common->GetLocalizedString( strings->GetString( entry.title ) ), 320,
+											  480 - 94 * cvarSystem->GetCVarFloat( "ui_hudScale" ), 260, colorWhite );
+					break;
+				}
+			}
+		}
+	}
 	const int visible = Min( 6, icons.Num( ) - 1 );
 	const int left	  = visible / 2;
 	for ( int offset = -left; offset <= visible - left; ++offset ) {
@@ -145,7 +170,7 @@ static void DrawClassicSelector( idPlayer &player, int selected, int switchTime 
 	}
 	jkxClassicHud::ClassicPic( 67 + offset, 400, 40, 80, prong );
 	jkxClassicHud::ClassicPic( 574 - offset, 400, -40, 80, prong );
-	if ( open ) {
+	if ( open && ( !gameLocal.isMultiplayer || player.classicSelector.itemEndTime < end ) ) {
 		ClassicSelection( player, selected, force );
 	}
 }
@@ -262,6 +287,7 @@ void jkxClassicHud::DrawHUDJK2( idPlayer &player, int selected, int switchTime, 
 		DrawClassicSelector( player, selected, switchTime );
 	}
 	if ( mp ) {
+		jkxClassicMatchHud::DrawPlayer( player );
 		renderSystem->SetColor( colorWhite );
 		renderSystem->SetUseUIViewportFor2D( viewport );
 		return;

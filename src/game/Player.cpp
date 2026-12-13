@@ -10,6 +10,8 @@
 #include "jkx/mp/Player.h"
 #include "jkx/gamesys/ForceBindings.h"
 #include "jkx/hud/ClassicHud.h"
+#include "jkx/mp/hud/HudState.h"
+#include "jkx/jk2mp/hud/ClassicHud.h"
 #include "jkx/sp/hud/Datapad.h"
 #include "jkx/weapon/Blaster.h"
 #include "jkx/weapon/DeployedCharge.h"

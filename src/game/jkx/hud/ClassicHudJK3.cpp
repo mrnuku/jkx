@@ -2,6 +2,7 @@
 #include "../../Weapon.h"
 #include "../gamesys/ForceBindings.h"
 #include "ClassicHud.h"
+#include "../jk2mp/hud/ClassicHud.h"
 #include "../weapon/ArsenalPickupPolicy.h"
 
 // Academy SP cg_draw.cpp consumes the signed rectangles from ui/hud.menu.
@@ -122,6 +123,10 @@ static bool HasItem( idPlayer &player, int index ) {
 }
 
 void jkxClassicHud::InventoryCommand( const idCmdArgs &args ) {
+	if ( MultiplayerActive( ) && gameLocal.GetLocalPlayer( ) ) {
+		jkxClassicMatchHud::InventoryCommand( *gameLocal.GetLocalPlayer( ), args.Argv( 0 ) );
+		return;
+	}
 	idPlayer *player = gameLocal.GetLocalPlayer( );
 	if ( !player || player->health <= 0 || gameLocal.CampaignTitle( ) != jkx::GAME_JK3 || !ClassicHudActive( ) ||
 		 gameLocal.inCinematic || player->objectiveSystemOpen ) {

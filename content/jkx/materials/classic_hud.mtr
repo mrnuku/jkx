@@ -592,3 +592,33 @@ jk2/datapad/force
 		scroll time * -1, 0
 	}
 }
+
+jk2/classic/holdable0
+{
+	noShadows
+	{
+		blend blend
+		map textures/jk2/classic/i_icon_bacta.tga
+		colored
+	}
+}
+
+jk2/classic/holdable1
+{
+	noShadows
+	{
+		blend blend
+		map textures/jk2/classic/i_icon_zoom.tga
+		colored
+	}
+}
+
+jk2/classic/holdable2
+{
+	noShadows
+	{
+		blend blend
+		map textures/jk2/classic/i_icon_sentrygun.tga
+		colored
+	}
+}

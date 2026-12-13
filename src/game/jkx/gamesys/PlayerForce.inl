@@ -1,5 +1,5 @@
 void idPlayer::CycleJK2ForceSelection( bool reverse ) {
-	if ( !IsJK2ForceWorld( ) ) {
+	if ( !IsJK2ForceWorld( ) && !( jkxClassicHud::MultiplayerActive( ) && !spectating && health > 0 ) ) {
 		return;
 	}
 	const int current	= FindJK2ForceBinding( selectedForcePower.GetString( ) );
