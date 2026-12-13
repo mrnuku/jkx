@@ -2,6 +2,48 @@
 #include "../weapon/SaberMoveData.h"
 
 namespace jkx {
+constexpr bool SaberSweepFrame( int frame, int tickMS, int slot ) {
+	const int interval = ( 50 + tickMS - 1 ) / tickMS;
+	return frame % interval == slot % interval;
+}
+
+// WP_SaberDamageTrace uses a strict deadline even on a missed idle trace.
+constexpr bool SaberIdleTraceDue( int time, int &idleWound ) {
+	if ( idleWound >= time ) {
+		return false;
+	}
+	idleWound = time + 200;
+	return true;
+}
+
+constexpr bool UnblockableCut( saberMoveName_t move ) {
+	return move == LS_A_BACK || move == LS_A_BACK_CR || move == LS_A_BACKSTAB || move == LS_A_JUMP_T__B_;
+}
+
+// WP_SaberCanBlock uses inclusive, one-based draws. A second draw is
+// consumed only for a medium attack against rank two on the low branch.
+template<class Draw> bool SaberDefenseCheck( int strength, int defense, Draw draw ) {
+	if ( strength == 3 ) {
+		return defense >= 3 && draw( 10 ) >= 3;
+	}
+	if ( strength == 2 && draw( 10 ) < 3 ) {
+		return defense >= 3 || ( defense == 2 && draw( 10 ) >= 5 );
+	}
+	return defense > 0;
+}
+
+// JK2MP PM_WeaponLightsaber, BLOCKED_ATK_BOUNCE. Releasing attack
+// returns from the incoming quadrant, including the special overhead case.
+constexpr saberMoveName_t SaberBounceReturn( saberQuadrant_t start ) {
+	if ( start == SABER_T ) {
+		return LS_R_BL2TR;
+	}
+	if ( start < SABER_T ) {
+		return static_cast<saberMoveName_t>( LS_R_TL2BR + start - SABER_BR );
+	}
+	return static_cast<saberMoveName_t>( LS_R_BR2TL + start - SABER_TL );
+}
+
 // WP_SabersCheckLock tests each attack direction on both actors in order.
 // A recognized cut against the wrong quadrant stops the search.
 inline saberMoveName_t DuelLockLead( saberMoveName_t a, saberMoveName_t b ) {

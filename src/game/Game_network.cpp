@@ -2,6 +2,7 @@
 #pragma hdrstop
 
 #include "Game_local.h"
+#include "jkx/weapon/SaberMoveController.h"
 #include "physics/PhysicsTelemetry.h"
 // RAVEN BEGIN
 // bdube: client entities
@@ -3886,6 +3887,9 @@ gameReturn_t idGameLocal::ClientPrediction( int clientNum, const usercmd_t *clie
 			}
 		}
 
+		if ( isNewFrame && GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+			jkxSaberMoveController::ResolveContacts( );
+		}
 		// service any pending events
 		idEvent::ServiceEvents();
 

@@ -1,5 +1,9 @@
 # Prediction and snapshots
 
+## Local held-blade response
+
+ClientPrediction collects current posed blades on the leading tick. ResolveContacts takes a client-only branch after actor updates and before event delivery. A deterministic local bounce can start immediately using the same body and guard geometry. Damage passes, effects, lock draws, unpredictable rank tests and decisions for the opponent remain authoritative. JKX_HELD_ACK distinguishes predicted motion from later snapshot correction. No new snapshot fields.
+
 ## Outcast moving opponents during replay
 
 The local player uses the native Q4 remote movement replay while tracing a thrown blade. Automatic net_mpPredictMode (-1) permits 32 extra ticks for JK2MP, covering 512 ms at 16 ms ticks. Other variants retain zero extra ticks. Explicit 0 and 1 retain legacy and configured-budget behavior. RemotePredictionTics supplies both movement and the server rewind advertisement. No snapshot field changed. The native lag compensation fixture exercises entry, exit, legacy and manual selection alongside 14 negative controls.

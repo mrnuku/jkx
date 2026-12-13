@@ -67,6 +67,13 @@ static_assert( !jkx::MindTrickBit( -1 ) && !jkx::MindTrickBit( 32 ) );
 static_assert( !jkx::SaberLockMode( false, false ) );
 static_assert( jkx::SaberLockMode( true, false ) );
 static_assert( jkx::SaberLockMode( false, true ) );
+static_assert( jkx::SaberSweepFrame( 101, 16, 1 ) && jkx::SaberSweepFrame( 105, 16, 1 ) &&
+			   !jkx::SaberSweepFrame( 104, 16, 1 ) && jkx::SaberSweepFrame( 105, 10, 5 ) );
+static_assert( jkx::UnblockableCut( jkx::LS_A_JUMP_T__B_ ) && jkx::UnblockableCut( jkx::LS_A_BACKSTAB ) &&
+			   !jkx::UnblockableCut( jkx::LS_A_T2B ) );
+static_assert( jkx::SaberBounceReturn( jkx::SABER_T ) == jkx::LS_R_BL2TR );
+static_assert( jkx::SaberBounceReturn( jkx::SABER_BR ) == jkx::LS_R_TL2BR );
+static_assert( jkx::SaberBounceReturn( jkx::SABER_BL ) == jkx::LS_R_TR2BL );
 static_assert( !jkx::CanDropHeldSaber( true ) );
 static_assert( jkx::CanDropHeldSaber( false ) );
 #include "src/game/jkx/jk2mp/SaberThrow.h"
@@ -1176,6 +1183,33 @@ static bool CheckSaberThrow( ) {
 }
 
 int main( ) {
+	int idleWound = 0;
+	if ( !jkx::SaberIdleTraceDue( 16, idleWound ) || jkx::SaberIdleTraceDue( 216, idleWound ) ||
+		 !jkx::SaberIdleTraceDue( 217, idleWound ) || idleWound != 417 ) {
+		return 1;
+	}
+	for ( int strength = 1; strength <= 3; ++strength ) {
+		for ( int defense = 1; defense <= 3; ++defense ) {
+			int accepted = 0;
+			int draws	 = 0;
+			for ( int first = 1; first <= 10; ++first ) {
+				for ( int second = 1; second <= 10; ++second ) {
+					int calls = 0;
+					if ( jkx::SaberDefenseCheck( strength, defense, [ & ]( int ) {
+							 ++draws;
+							 return ++calls == 1 ? first : second;
+						 } ) ) {
+						++accepted;
+					}
+				}
+			}
+			const int blocks[ 3 ][ 3 ] = { { 100, 100, 100 }, { 80, 92, 100 }, { 0, 0, 80 } };
+			const int rolls[ 3 ][ 3 ]  = { { 0, 0, 0 }, { 100, 120, 100 }, { 0, 0, 100 } };
+			if ( accepted != blocks[ strength - 1 ][ defense - 1 ] || draws != rolls[ strength - 1 ][ defense - 1 ] ) {
+				return 1;
+			}
+		}
+	}
 	if ( jkx::DuelLockLead( jkx::LS_A_R2L, jkx::LS_A_T2B ) != jkx::LS_A_T2B ||
 		 jkx::DuelLockOpponent( jkx::LS_A_R2L, jkx::LS_READY, false ) ||
 		 !jkx::DuelLockOpponent( jkx::LS_A_R2L, jkx::LS_PARRY_UL, false ) ||
