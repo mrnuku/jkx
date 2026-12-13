@@ -14,6 +14,7 @@
 #include "../entity/Maglock.h"
 #include "../OutcastRandom.h"
 #include "../jk2mp/SaberContact.h"
+#include "../jk2mp/SaberAttack.h"
 #include "../mp/Player.h"
 
 // Decision and playback rules adapted from Outcast SP PM_SetSaberMove,
@@ -1653,10 +1654,14 @@ static saberMoveName_t AttackBounce( const idPlayer &player, saberMoveName_t mov
 	saberQuadrant_t to = SaberStrikeDirection( cmd.forwardmove, cmd.rightmove, SABER_R );
 	// PM_irand_timesync uses the command clock and Q_random's low 16 bits.
 	// idRandom advances the same seed but RandomInt returns only 15 bits.
-	idRandom random( gameLocal.time );
+	if ( d_saberBattleLog.GetBool( ) ) {
+		gameLocal.Printf( "SABER_BOUNCE_INPUT slot=%d time=%d command=%d forward=%d right=%d\n", player.entityNumber,
+						  gameLocal.time, cmd.gameTime, int( cmd.forwardmove ), int( cmd.rightmove ) );
+	}
+	idRandom random( cmd.gameTime );
 	while ( to == from ) {
 		random.RandomInt( );
-		to = static_cast<saberQuadrant_t>( ( ( random.GetSeed( ) & 0xffff ) * SABER_BL ) >> 16 );
+		to = static_cast<saberQuadrant_t>( SaberCommandIndex( random.GetSeed( ), SABER_BL ) );
 	}
 	return transitionMove[ from ][ to ];
 }

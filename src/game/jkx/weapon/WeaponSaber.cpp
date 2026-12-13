@@ -10,6 +10,7 @@
 #include "WeaponSaber.h"
 #include "LooseSaber.h"
 #include "../mp/Player.h"
+#include "../jk2mp/SaberAttack.h"
 
 static idCVar saberStyle( "saberStyle", "2", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
 						  "JK2 saber stance: 1 fast, 2 medium, 3 strong", 1, 3 );
@@ -162,6 +163,19 @@ static bool DownForSaberAttack( idActor &actor ) {
 }
 
 static jkx::saberMoveName_t AimedPlayerCut( idPlayer &player, int style, bool advancing ) {
+	if ( player.IsType( jkxMultiplayerPlayer::Type ) ) {
+		if ( advancing ) {
+			return jkx::LS_NONE;
+		}
+		idRandom random( player.usercmd.gameTime );
+		random.RandomInt( );
+		const jkx::saberMoveName_t move = jkx::NeutralSaberAttack( random.GetSeed( ) );
+		if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+			gameLocal.Printf( "JKX_NEUTRAL slot=%d time=%d command=%d move=%d\n", player.entityNumber, gameLocal.time,
+							  player.usercmd.gameTime, int( move ) );
+		}
+		return move;
+	}
 	if ( !g_saberAutoAim.GetBool( ) ) {
 		if ( advancing ) {
 			return jkx::LS_NONE;

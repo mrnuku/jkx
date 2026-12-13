@@ -363,7 +363,10 @@ def check_guard(authority, attacker, defender, mode):
     expected = "BOTH_R2_TR_S1"
     if mode == "held":
         # Raven PM_irand_timesync(Q_BR, Q_BL) rejects a repeated top cut.
-        seed = int(start)
+        request = re.search(rf"SABER_BOUNCE_INPUT slot=1 time={start} command=(\d+) forward=([1-9]\d*) right=0", authority)
+        if not request:
+            raise RuntimeError(f"Missing forward attack command at {start}")
+        seed = int(request[1])
         quadrant = 3
         while quadrant == 3:
             seed = (69069 * seed + 1) & 0xffff
@@ -1377,13 +1380,25 @@ def run(args):
                 if trace in (path, log) and requests != [("2", "3"), ("3", "1")]:
                     raise RuntimeError(f"Incorrect busy style queue on {trace}")
                 if trace in (path, log):
-                    windups = re.findall(rf"JKX_CUT slot={slot} .*?start=(\d+) end=\d+ phase=1 style=(\d+)", data)
+                    choices = re.findall(rf"JKX_NEUTRAL slot={slot} time=(\d+) command=(\d+) move=(\d+)", data)
+                    windups = re.findall(rf"JKX_CUT slot={slot} .*?move=(\d+) start=(\d+) end=\d+ phase=1 style=(\d+)", data)
                     starts = list(dict.fromkeys(windups))
-                    if [style for _, style in starts] != ["2", "3", "1"]:
-                        raise RuntimeError(f"Missing or restarted saber windup on {trace}: {starts}")
-                    cuts = re.findall(rf"JKX_CUT slot={slot} .*?move=8 start=(\d+) end=(\d+) phase=2 style=(\d+)", data)
-                    if [style for _, _, style in dict.fromkeys(cuts)] != ["2", "3", "1"]:
-                        raise RuntimeError(f"Missing or restarted primary strike on {trace}: {list(dict.fromkeys(cuts))}")
+                    if [style for _, _, style in starts] != ["2", "3", "1"] or len(choices) != 3:
+                        raise RuntimeError(f"Missing or restarted saber windup on {trace}: {starts}, {choices}")
+                    cuts = re.findall(rf"JKX_CUT slot={slot} .*?move=(\d+) start=(\d+) end=(\d+) phase=2 style=(\d+) clip=(\w+)", data)
+                    strikes = list(dict.fromkeys(cuts))
+                    for (time, command, cut), (windup, start, style) in zip(choices, starts, strict=True):
+                        index = (((69069 * int(command) + 1) & 0xffff) * 6) >> 16
+                        direction = ("TL_BR", "_L__R", "BL_TR", "BR_TL", "_R__L", "TR_BL")[index]
+                        first = next((row for row in strikes if row[3] == style), None)
+                        if (time != start or not int(command) or int(cut) != 4 + index or int(windup) != 18 + index
+                                or not first or first[0] != cut or first[4] != f"BOTH_A{style}_{direction}"):
+                            raise RuntimeError(f"Wrong neutral decision on {trace}: {choices}, {starts}, {strikes}")
+                    if trace == path:
+                        local_choices, local_strikes = choices, strikes
+                    elif (choices, strikes) != (local_choices, local_strikes):
+                        raise RuntimeError(f"Neutral prediction mismatch: {local_choices} {local_strikes} vs {choices} {strikes}")
+                    print("Neutral requests", choices, "strikes", strikes)
                     blade = re.findall(rf"JKX_BLADE slot={slot} time=\d+ active=(\d)", data)
                     if blade != ["1", "0", "1"] or "JKX_CUT_LOST " in data:
                         raise RuntimeError(f"Unexpected blade transitions on {trace}: {blade}")
@@ -1392,6 +1407,10 @@ def run(args):
                         applied = re.findall(rf"JKX_STYLE_APPLY slot={slot} time=(\d+) style={new}\b", data)
                         if not ends or not applied or min(map(int, applied)) < max(map(int, ends)):
                             raise RuntimeError(f"Incorrect style handoff on {trace}: {ends[-1:]}, {applied}")
+                else:
+                    for move, _, end, style, clip in local_strikes:
+                        if f"JKX_REMOTE slot={slot} move={move} end={end} style={style} clip={clip}\n" not in data:
+                            raise RuntimeError(f"Missing remote strike {move} {end} {clip}")
                 if list(dict.fromkeys(style for style, _ in moves)) != ["2", "3", "1"] or any(
                         not clip.startswith(f"BOTH_A{style}_") for style, clip in moves):
                     raise RuntimeError(f"Incorrect attack styles on {trace}")

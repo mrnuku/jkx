@@ -26,6 +26,7 @@ static_assert( jkx::EffectiveTitle( jkx::TITLE_UNSET, jkx::GAME_JK3 ) == jkx::TI
 #include "src/game/jkx/jk2mp/Scope.h"
 #include "src/game/jkx/jk2mp/SaberStyle.h"
 #include "src/game/jkx/jk2mp/SaberContact.h"
+#include "src/game/jkx/jk2mp/SaberAttack.h"
 #include "src/game/jkx/jk2mp/ForcePowers.h"
 
 static_assert( jkx::ShotCost( jkx::weapon_t::WP_ROCKET_LAUNCHER, true ) == 2 );
@@ -1181,6 +1182,11 @@ static bool CheckSaberThrow( ) {
 	}
 	return true;
 }
+
+static_assert( jkx::NeutralSaberAttack( 0 ) == jkx::LS_A_TL2BR );
+static_assert( jkx::NeutralSaberAttack( 32768 ) == jkx::LS_A_BR2TL );
+static_assert( jkx::NeutralSaberAttack( -1 ) == jkx::LS_A_TR2BL );
+static_assert( jkx::NeutralSaberAttack( 65536 ) == jkx::LS_A_TL2BR );
 
 int main( ) {
 	int							   replayIdle = 0;
