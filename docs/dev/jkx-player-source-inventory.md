@@ -1,5 +1,9 @@
 # Outcast and JKX player movement and pose
 
+## JK2MP ranked jump input
+
+GroundJump, held ascent, the levitation drain and saber throw now use the same server-selected test rank as other Force decisions. Ordinary loadouts still read their actor keys. The --mobility fixture measures height relative to the frame before the jump press after spawn settling. All three ranks landed with matching owner and server apex and expenditure. The retail 96/192/384 limits end powered ascent. Q4 integrates the remaining upward velocity.
+
 ## JK2MP smoothed eye position
 
 PredictionErrorDecay stores the smoothed visual origin including the converted model offset. GetEyePosition now removes that oriented offset before adding the physics-relative eye height in JK2MP. The dedicated rocket test initially traced from Z 260.25 on authority and 284.25 locally, missing the opponent. Both traced from 260.25 after correction. The SP and native marine paths retain their existing calculation.

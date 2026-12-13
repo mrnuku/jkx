@@ -1135,14 +1135,17 @@ static bool CheckSaberThrow( ) {
 		if ( !flight.Launch( 100, rank, power ) || flight.Launch( 200, rank, power ) || power != 80 ||
 			 flight.ShouldReturn( 600, 50, false ) || !flight.ShouldReturn( 601, 50, false ) ||
 			 !flight.ShouldReturn( 350, 700 * rank, true ) || !flight.ShouldReturn( 6101, 50, true ) ||
-			 flight.SteeringSpeed( 150, false ) != ( rank == 1 ? 0 : 500 ) ||
-			 flight.SteeringSpeed( 260, false ) != ( rank == 3 ? 500 : 0 ) ) {
+			 flight.SteeringSpeed( 199, false ) || flight.SteeringSpeed( 200, false ) != ( rank == 1 ? 0 : 500 ) ||
+			 flight.SteeringSpeed( 300, false ) || flight.SteeringSpeed( 301, false ) != ( rank == 3 ? 500 : 0 ) ||
+			 ( rank == 2 && ( flight.SteeringSpeed( 600, false ) || flight.SteeringSpeed( 601, false ) != 500 ) ) ) {
 			return false;
 		}
 		flight.Return( );
-		if ( flight.SteeringSpeed( 601, true ) != ( rank == 3 ? 1200 : 700 ) || flight.Catch( 800, 33 ) ||
-			 !flight.Catch( 801, 32 ) || flight.Launch( 1101, rank, power ) || !flight.Launch( 1102, rank, power ) ||
-			 power != 60 ) {
+		if ( flight.SteeringSpeed( 601, true ) != ( rank == 3 ? 1200 : 700 ) ||
+			 flight.SteeringSpeed( rank == 3 ? 651 : 801, true ) ||
+			 flight.SteeringSpeed( rank == 3 ? 652 : 802, true ) != ( rank == 3 ? 1200 : 700 ) ||
+			 flight.Catch( 803, 33 ) || !flight.Catch( 804, 32 ) || flight.Launch( 1104, rank, power ) ||
+			 !flight.Launch( 1105, rank, power ) || power != 60 ) {
 			return false;
 		}
 	}
