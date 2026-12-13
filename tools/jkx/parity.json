@@ -12183,11 +12183,12 @@
           "source": [
             "game/ai_main.c:BotUseInventoryItem"
           ],
-          "classification": "unresolved",
+          "classification": "specialized",
+          "owner": "src/game/jkx/jk2mp/ai/Bot.cpp:UseInventoryItem",
           "status": {
-            "decision": "open"
+            "decision": "partial"
           },
-          "notes": "Compare the server decision independently of player execution."
+          "notes": "Bacta at or below 50 HP and sentry on sight. Portable shield and seeker still unavailable."
         },
         "jk3sp": {
           "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",

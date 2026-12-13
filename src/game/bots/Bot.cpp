@@ -10339,6 +10339,16 @@ void rvBot::Think( usercmd_t &cmd ) {
 			UpdateAim( self, cmd );
 		}
 		UpdateMovement( self, cmd );
+		if ( tracking && state.strafe && self->pfl.onGround && cmd.upmove == 0 ) {
+			const idVec3 right = aimAngles.ToMat3( )[ 1 ] * ( state.strafe > 0 ? -1.0f : 1.0f );
+			const idVec3 step  = origin + right * 40.0f;
+			trace_t		 support;
+			gameLocal.TracePoint( self, support, step, step - idVec3( 0, 0, 48 ), MASK_PLAYERSOLID, self );
+			if ( support.fraction < 1 && support.c.normal.z >= 0.7f ) {
+				cmd.rightmove = state.strafe;
+			}
+		}
+
 		return;
 	}
 	UpdateEnemy( self );
