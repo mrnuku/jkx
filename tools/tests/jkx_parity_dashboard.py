@@ -43,6 +43,36 @@ class DashboardTest(unittest.TestCase):
         self.evaluate(audit)
         self.data["approvedScope"]["jk2sp"] = audit["jk2sp"]["scope"]
 
+    def test_forecast_does_not_change_coverage(self):
+        row = self.parent["variants"]["jk3mp"]
+        row.pop("owner")
+        row["status"] = {"a": "missing", "b": "open"}
+        before, after = {}, {}
+        original = self.evaluate(before)[:4]
+        row["ownershipPlan"] = {"owner": "JKX", "confidence": "Expected", "basis": "Separate input rule."}
+        self.assertEqual(original, self.evaluate(after)[:4])
+        self.assertEqual(before["jk3mp"]["ownership"][0]["forecast"]["confidence"], "Undecided")
+        item = after["jk3mp"].pop("ownership")[0]
+        before["jk3mp"].pop("ownership")
+        self.assertEqual(before, after)
+        self.assertEqual(item["actual"], {"a": "Missing", "b": "Unresolved"})
+        row["ownershipPlan"]["confidence"] = "Confirmed"
+        with self.assertRaises(ValueError):
+            self.evaluate()
+
+    def test_ownership_boundaries(self):
+        self.row["decisionOwner"] = "Q4+JKX"
+        with self.assertRaises(ValueError):
+            self.evaluate()
+        self.row["boundary"] = {"intent": "extract", "reason": "Q4 fallback overrides route choice."}
+        self.row["status"]["b"] = "missing"
+        audit = {}
+        self.evaluate(audit)
+        self.assertEqual(audit["jk2sp"]["ownership"][0]["actual"], {"a": "Q4+JKX", "b": "Missing"})
+        self.row["ownershipPlan"] = {"owner": "JKX", "confidence": "Expected", "basis": "Input"}
+        with self.assertRaises(ValueError):
+            self.evaluate()
+
     def test_split_merge_and_scope(self):
         other = deepcopy(self.parent)
         other["id"] = "player.land"
