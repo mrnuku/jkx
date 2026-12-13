@@ -483,7 +483,7 @@ and a packed source-grid writer remain open.
   Windows Release selected the JKX DLL and reached player spawn on both Kejim
   structural scenes. Normal gameplay and mod-content packaging remain open.
   See [mod evidence](jkx-mod-separation.md).
-- [ ] **JKX-R05 - P1, incremental port rebuild.** Reintroduce converter,
+- [ ] **JKX-R05 - P1, incremental port rebuild.** Establish system coverage, follow the [Academy port order and parity dashboard plan](roadmap/jkx.md), then review architecture at 60% per variant.
   Naming/class-layout follow-up completed: `docs/dev/jkx-naming.json` records
   the 39 class extractions/renames and retail-first runtime mappings. Kejim
   Post/Pit Release checks passed with existing numerical lighting and grids.
