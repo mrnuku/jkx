@@ -540,3 +540,9 @@ The first sentry fixture put both bots beyond half range before the initial 4000
 The isolated server fixture placed a native unowned field across the 6 to 7 leg. The non-owner branch dropped 7 at 1040 ms and moved 6 to 5 at 1056 ms with no item destination. The first subsequent search was at 7376 ms, beyond the 6040 ms gate. This qualifies interception and reversal. A player-owned field with a second obstruction behind it remains source-reviewed only.
 
 On the ordinary staged arena, Desann, Tavion, Reelo and Chiss ran for 2511 measured frames with a connected 720p client at 100 ms latency, 15 ms jitter and 2 percent loss. The harness counted 121 ordered legs, eight shortcuts, 106 resumed routes and six bot deaths. No field was deployed during that run. No map or lighting change was needed.
+
+### Join-Multi input ownership
+
+The launcher applies the newest Pit or Kejim SP keyboard and controller bindings after the normal JKX configs, without importing unbindall or profile settings. Direct Force actions and style changes use MP impulses 54 through 59. Selected Force taps use the local impulse path and held powers use the player's selection with the held Force button. The JKX module allows the gameplay camera toggle in MP.
+
+A staged client on Imperial Labs connected to a local server with cheats disabled. Binding queries resolved Q, L, F, X, Ctrl, F6 and both lightning keys. The camera switched to third person and Force selection changed from push to pull. These observations verify binding resolution and toggles. Physical key presses, held-power timing under latency and style transitions need separate checks.

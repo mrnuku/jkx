@@ -968,6 +968,8 @@ void idGameLocal::Init( void ) {
 		Printf( "gamename: %s\n", GAME_VERSION );
 	}
 	if ( idStr::Icmp( cvarSystem->GetCVarString( "fs_game" ), "jkx" ) == 0 ) {
+		// In JKX the player switches between first and third person during play.
+		cvarSystem->SetCVarBool( "pm_thirdPerson", pm_thirdPerson.GetBool( ), CVAR_NOCHEAT );
 		idModInfo modInfo;
 		if ( fileSystem->GetModInfo( "jkx", modInfo ) ) {
 			Printf( "JKX %s | %s\n", modInfo.version.c_str( ), cvarSystem->GetCVarString( "si_version" ) );
