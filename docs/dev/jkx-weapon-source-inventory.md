@@ -244,3 +244,7 @@ ClientSpawn, BG_CanItemBeGrabbed and Pickup_Weapon map to the multiplayer player
 ## Four-way source candidates
 
 Generate the [local source and ownership tables](jkx-parity.md#reproduction) for this subsystem. Name matches require semantic review.
+
+### Academy character bindings
+
+The character fixture checks the common 54-joint layout including the right and left hand tags across all 25 staged humanoid meshes. The existing single saber keeps its binding. Animated dual and staff attachment behavior is outside this check.

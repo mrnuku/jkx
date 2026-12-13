@@ -685,8 +685,8 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 			   "\"saber_defense\" \"1\"\n"
 			   "\"force_jump_level\" \"1\"\n";
 	}
-	out += "\"model\" \"" + actor +
-		   "_model\"\n\"title\" \"jk3\"\n\"terrain_foot_placement\" \"0\"\n\"ik_numLegs\" \"0\"\n\"ragdoll\" \"\"\n}\n";
+	out += "\"model\" \"" + actor + "_model\"\n\"title\" \"jk3\"\n\"terrain_foot_placement\" \"" +
+		   ( companion || actor == "academy_reborn" ? "1" : "0" ) + "\"\n\"ik_numLegs\" \"0\"\n\"ragdoll\" \"\"\n}\n";
 	return true;
 }
 
@@ -1129,7 +1129,18 @@ bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 	}
 	if ( task == "jaden" || task == "rosh_penin" || task == "academy_reborn" ) {
 		idStr definition;
-		return Actor( task, task, definition ) && WriteText( "def/jk3_" + task + ".def", definition );
+		const idStr path = "def/jk3_" + task + ".def";
+		if ( !Actor( task, task, definition ) ) {
+			return false;
+		}
+		if ( task == "jaden" ) {
+			return WriteText( path, definition );
+		}
+		if ( !PublishWalkIKDefinition( "q3campaign/" + path, definition ) ) {
+			return false;
+		}
+		common->Printf( "jkxQ3Convert: campaign output %s\n", path.c_str( ) );
+		return true;
 	}
 	if ( task == "cast" || task == "students" || task == "cast-plan" || task == "students-plan" ) {
 		return Cast( assets, task.Find( "students" ) == 0, task.Find( "-plan" ) > 0 );
