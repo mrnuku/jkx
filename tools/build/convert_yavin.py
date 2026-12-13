@@ -194,81 +194,6 @@ def inventory(stem, members, maps):
             "sharedSignals": {"46": "SIGNAL", "47": "WAITSIGNAL"}}
 
 
-def actor_channels(mesh, clips):
-    joints = set(re.findall(r'^"([^"]+)" -?\d+ ', mesh.read_text(), re.M))
-    if not {"face", "jaw"} <= joints:
-        raise ValueError(f"{mesh} lacks the Academy facial hierarchy")
-    lines = ["channel torso ( *lower_lumbar *Motion -*face )",
-             "channel legs ( *origin -*lower_lumbar -*Motion -*face )", "channel head ( *face )"]
-    for pose in ("FACE_TALK1", "FACE_TALK2", "FACE_TALK3", "FACE_TALK4", "FACE_DEAD"):
-        path = clips[pose]
-        require_file(RUNTIME / "jkx" / path)
-        lines.append(f'anim {pose} "{path}"')
-    return lines
-
-
-def bind_actor(game, actor):
-    """The animation table uses names, never the Outcast integer animation IDs."""
-    binding = Path(f"models/jk3/{actor}.q3anims")
-    index = ((game if (game / binding).is_file() else RUNTIME / "jkx") / binding).read_text().strip().strip('"')
-    if not index.startswith("models/jk3/anims/") or ".." in index:
-        raise ValueError(index)
-    def asset(key):
-        path = game / key
-        if not path.exists():
-            path = RUNTIME / "jkx" / key
-        require_file(path)
-        return path
-
-    clips = dict(re.findall(r'^clip "(\w+)" "([^"]+)"', asset(index).read_text(), re.M))
-    aliases = {"ik_pose": "BOTH_STAND1", "idle": "BOTH_STAND1", "walk": "BOTH_WALK1",
-               "run": "BOTH_RUN1", "pain": "BOTH_PAIN1", "death": "BOTH_DEATH1"}
-    lines = [f"model {actor}_model", "{", f"mesh models/jk3/{actor}.md5mesh"]
-    if actor != "jaden":
-        lines.append("offset ( 0 0 24 )")
-    if actor == "rosh_penin":
-        lines += actor_channels(asset(f"models/jk3/{actor}.md5mesh"), clips)
-    else:
-        lines += ["channel torso ( *lower_lumbar *Motion )", "channel legs ( *origin -*lower_lumbar -*Motion )"]
-    for alias, name in aliases.items():
-        path = clips[name]
-        if actor == "rosh_penin" and alias in ("walk", "run"):
-            path = f"models/jk3/rosh_penin_{alias}.md5anim"
-        asset(path)
-        lines.append(f'anim {alias} "{path}"')
-    if actor == "rosh_penin":
-        asset(clips["BOTH_ATTACK2"])
-        lines += [f'anim ranged_attack "{clips["BOTH_ATTACK2"]}"', "{", "frame 2 ai_attack weapon rhand", "}"]
-        lines.append('anim BOTH_CIN_46 "models/jk3/yavin1b_cin_46.md5anim"')
-    lines.append("}")
-    if actor == "jaden":
-        # scripts/yavin1/player_setup.ibi initializes the three saber skills at one and Force powers at zero.
-        lines += ["entityDef player_jaden", "{", '"inherit" "player_kyle_saber"', '"weapon_bits" "4"',
-                  '"current_weapon" "2"', '"force_jump_level" "0"', '"saber_throw" "1"', '"saber_offense" "1"',
-                  '"saber_defense" "1"', '"force_energy" "100"']
-    elif actor == "rosh_penin":
-        lines += ["model academy_pistol_model", "{", "mesh models/jk3/academy_pistol.md5mesh", "}",
-                  "entityDef academy_pistol_held", "{", '"spawnclass" "idAnimatedEntity"',
-                  '"model" "academy_pistol_model"', '"weapon_attachment" "1"', '"noclipmodel" "1"',
-                  '"remove" "1"', '"joint" "rhang_tag_bone"', '"angles" "0 -90 0"', '"muzzle_attack" "bryar"', "}",
-                  "entityDef rosh_penin_noforce", "{", '"inherit" "humanoid_death"', '"spawnclass" "jkxNPC"',
-                  '"npc_class" "rebel"', '"voice_profile" "rosh"', '"aim" "1"', '"team" "0"', '"health" "100"',
-                  '"force_pull_level" "1"', '"use_aas" "aas32"', '"mins" "-16 -16 0"', '"maxs" "16 16 64"',
-                  '"weapon_none" "1"', '"pistol_attachment" "academy_pistol_held"',
-                  '"action_rangedAttack" "1"', '"action_rangedAttack_anim" "ranged_attack"',
-                  '"action_rangedAttack_overrideLegs" "0"', '"def_attack_bryar" "bryar_player_projectile"',
-                  '"snd_footstep" "footstep_boot"']
-        lines.extend(f'"dismemberProb{part}" "0"' for part in ("Head", "Arms", "Hands", "Waist", "Legs"))
-    else:
-        lines += ["entityDef academy_reborn", "{", '"inherit" "reborn"', '"force_speed_level" "1"',
-                  '"saber_offense" "1"', '"saber_defense" "1"', '"force_jump_level" "1"']
-    lines += [f'"model" "{actor}_model"', '"title" "jk3"', '"terrain_foot_placement" "0"',
-              '"ik_numLegs" "0"', '"ragdoll" ""', "}", ""]
-    path = game / f"def/jk3_{actor}.def"
-    with path.open("w", encoding="ascii") as stream:
-        stream.write("\n".join(lines))
-
-
 PUBLICATION = ROOT / ".tmp/jkx/yavin1-published.json"
 PENDING = ROOT / ".tmp/jkx/yavin1-pending.json"
 SCRIPT_KEY = "maps/jk3/yavin1.script"
@@ -589,104 +514,24 @@ def publish_cast(base, members, run, *, students_only=False):
         if sha256((installed / key).read_bytes()).hexdigest() != digest:
             raise ValueError(f"Changed cast asset {key}")
     assets = installed if previous else game
-    npc_text = "\n".join(read_member(source).decode("cp1252", errors="replace")
-                         for key, source in members.items() if key.endswith(".npc"))
-    roles = {"cin_luke": "luke", "cin_tavion": "tavion_scepter", "cin_alora": "alora", "cin_rebel": "rebel"}
-    students = [f"jedi_{race}{n}" for race in ("hf", "hm", "kdm", "rm", "tf", "zf") for n in (1, 2)]
-    if students_only:
-        roles = {f"cin_student_{n}": role for n, role in enumerate(students, 1)}
-    humanoid = "models/players/_humanoid/_humanoid.gla"
-    bank = "models/players/_humanoid_yavin1/_humanoid_yavin1.gla"
+    task = "students" if students_only else "cast"
+    plan, = campaign_assets(base, run, task + "-plan")
     steplog = []
-    for actor, role in roles.items():
-        match = re.search(rf"(?im)^{role}\s*\{{([^}}]+)\}}", npc_text)
-        if not match:
-            raise ValueError(role)
-        directory = "models/players/" + re.search(r"(?im)^\s*playerModel\s+(\w+)", match[1])[1].lower()
-        custom = re.search(r"(?im)^\s*customSkin\s+([\w|]+)", match[1])
-        skins = custom[1].lower().split("|") if custom else ["model_default"]
-        skin = "|".join(f"{directory}/{name}.skin" for name in skins)
-        if not (assets / f"models/jk3/{actor}.md5mesh").exists():
-            steplog.append(CONVERT + ["skeletal-skin", str(base), directory + "/model.glm", humanoid, skin, actor, "actor-fill"])
-    clips = set()
-    standard = set()
-    programs = ("jedi_stud_leaning", "jedi_stud_sitting1", "jedi_stud_sitting2", "jedi_stud_standing") if students_only else (
-        "opening", "intro", "intro2", "intro_skip", "intro_skip_b", "intro2_skip")
-    for program in programs:
-        for edge in program_edges(read_member(members[f"scripts/yavin1/{program}.ibi"])):
-            if re.fullmatch(r"BOTH_CIN_\d+", edge["value"], re.I):
-                clips.add(edge["value"].upper())
-            elif re.fullmatch(r"BOTH_\w+", edge["value"], re.I):
-                standard.add(edge["value"].upper())
-    if not (standard or clips):
-        raise ValueError("Missing cinematic dependencies")
-    meshes = steplog
-    steplog = []
-    for clip in sorted(clips):
-        if not (assets / f"models/jk3/cin_{clip.lower()}.md5anim").exists():
-            steplog.append(CONVERT + ["skeletal-clip", str(base), "models/players/rosh_penin/model.glm",
-                                       bank, "cin_" + clip.lower(), clip, "anatomical"])
-    if previous and (steplog or meshes):
-        raise ValueError("Incomplete published cinematic asset set")
-    # Academy selects g_saber single_1 until the player customizes their hilt.
-    props = {"cin_datapad": "models/items/datapad.glm",
-             "cin_hilt_single_1": "models/weapons2/saber_1/saber_1.glm",
-             "cin_scepter": "models/weapons2/sith_scepter/sith_scepter_w.glm"}
-    if not students_only:
-        saber = read_member(members["ext_data/sabers/single_1.sab"]).decode("cp1252")
-        match = re.search(r'(?im)^\s*saberModel\s+"([^"]+)"', saber)
-        if not match or match[1].lower() != props["cin_hilt_single_1"]:
-            raise ValueError("Unexpected Academy default player hilt")
-        for name, source in props.items():
-            if not (assets / f"models/jk3/{name}.md5mesh").exists():
-                meshes.append(CONVERT + ["skeletal-skin", str(base), source, "*default", "-", name])
-    steplog.extend(meshes)
+    props = set()
+    for command in read_jobs(game / plan, {"skeletal-skin", "skeletal-clip"}):
+        clip = command[0] == "skeletal-clip"
+        name = command[3 if clip else 4]
+        prop = not clip and command[2] == "*default"
+        if prop:
+            props.add(name)
+        key = f"models/jk3/{name}." + ("md5anim" if clip else "md5mesh")
+        if not (assets / key).exists():
+            if previous and not prop:
+                raise ValueError(f"Incomplete published cinematic asset set {key}")
+            steplog.append(CONVERT + [command[0], str(base), *command[1:]])
     for i in range(0, len(steplog), 6):
         run(f"academy-cast-{i}", [arg for cmd in steplog[i:i+6] for arg in cmd] + ["+quit"])
-    models = {k: k for k in roles}
-    if students_only:
-        lines = ["entityDef cin_student", "{", f'"spawn_variants" "{len(students)}"', "}"]
-    else:
-        lines = []
-        for name in props:
-            mesh = f"models/jk3/{name}.md5mesh"
-            require_file((installed if (installed / mesh).exists() else game) / mesh)
-            binding = "cin_hilt" if name == "cin_hilt_single_1" else name
-            lines += [f"model {binding}_model", "{", "mesh " + mesh, "}"]
-        lines += ["entityDef cin_tavion_scepter", "{", '"inherit" "cinematic_hand_prop"',
-                  '"model" "cin_scepter_model"', '"joint" "lhang_tag_bone"', '"angles" "0 -90 0"', "}"]
-        # Cinematic doubles share meshes, not actor state or player gameplay.
-        models.update(cin_jaden="jaden", cin_rosh="rosh_penin")
-    for role, actor in models.items():
-        root = assets if actor in roles else installed
-        mesh = f"models/jk3/{actor}.md5mesh"
-        require_file(root / mesh)
-        index = (root / f"models/jk3/{actor}.q3anims").read_text().strip().strip('"')
-        if not index.startswith("models/jk3/anims/") or ".." in index:
-            raise ValueError(index)
-        library = dict(re.findall(r'^clip "(\w+)" "([^"]+)"', (installed / index).read_text(), re.M))
-        lines += [f"model {role}_model", "{", "mesh " + mesh, "offset ( 0 0 24 )"]
-        lines += actor_channels(root / mesh, library)
-        for alias, name in (("ik_pose", "BOTH_STAND1"), ("idle", "BOTH_STAND1"),
-                            ("walk", "BOTH_WALK1"), ("run", "BOTH_RUN1"), ("death", "BOTH_DEATH1")):
-            lines.append(f'anim {alias} "{library[name]}"')
-        for name in sorted(standard):
-            require_file(installed / library[name])
-            lines.append(f'anim {name} "{library[name]}"')
-        for clip in sorted(clips):
-            path = f"models/jk3/cin_{clip.lower()}.md5anim"
-            require_file(assets / path)
-            lines.append(f'anim {clip} "{path}"')
-        lines += ["}", f"entityDef {role}", "{", '"spawnclass" "jkxNPC"', '"title" "jk3"',
-                  f'"model" "{role}_model"', '"health" "100"', '"team" "0"', '"cinematic" "1"', '"actor_fill_material" "1"',
-                  '"passive" "1"', '"ignore_enemies" "1"', '"behavior" "bs_cinematic"', '"neverDormant" "1"', '"weapon_none" "1"',
-                  '"mins" "-16 -16 0"', '"maxs" "16 16 64"', '"ik_numLegs" "0"',
-                  '"cinematic_hand_props" "1"', '"cinematic_datapad_model" "cin_datapad_model"', '"cinematic_hand_left_joint" "lhang_tag_bone"',
-                  '"cinematic_hand_left_offset" "0 0 0"', '"cinematic_hand_left_angles" "0 -90 0"', "}"]
-        if role == "cin_tavion":
-            lines.insert(-1, '"def_attach_scepter" "cin_tavion_scepter"')
-    definition = "def/jk3_students.def" if students_only else "def/jk3_intro.def"
-    (game / definition).write_bytes(("\n".join(lines) + "\n").encode("ascii"))
+    definition, = campaign_assets(base, run, task)
     if previous:
         if definition not in previous:
             raise ValueError(f"Unowned cast declaration {definition}")
@@ -732,42 +577,21 @@ def publish_rosh_voice(base, members, run):
             if sha256((RUNTIME / "jkx" / key).read_bytes()).hexdigest() != digest:
                 raise ValueError(f"Changed voice asset {key}")
         return
-    groups = collections.defaultdict(list)
-    for path in sorted(members):
-        if not path.startswith("sound/chars/rosh/misc/") or not path.endswith(".mp3"):
-            continue
-        name = Path(path).stem
-        cue = name if name.startswith("pain") else name.rstrip("0123456789")
-        cue = {"jchase": "chase", "jlost": "lost", "jdetected": "battle"}.get(cue, cue)
-        groups[cue].append((path, "rosh_" + name))
-    if not {"death", "anger", "pain100", "ffwarn", "combat"} <= groups.keys():
-        raise ValueError("Incomplete Rosh voice profile")
-    definitions = ["entityDef voice_rosh", "{"]
-    sounds = []
+    keys = campaign_assets(base, run, "voice")
+    keys.remove("jobs/voice.txt")
     commands = []
-    keys = []
-    for cue, samples in sorted(groups.items()):
-        shader = "jk3/npc/rosh/" + cue
-        definitions.append(f'"{cue}" "{shader}"')
-        sounds += [shader, "{", "minDistance 80", "maxDistance 1200"]
-        for path, stem in samples:
-            key = f"sound/jk3/{stem}.wav"
-            keys.append(key)
-            sounds.append(key)
-            commands.append(CONVERT + ["sound", str(base), path, stem])
-        sounds.append("}")
-    outputs = {"def/jk3_rosh_voice.def": definitions + ["}"], "sound/jk3_rosh.sndshd": sounds}
-    keys.extend(outputs)
+    for _, path, stem in read_jobs(game / "jobs/voice.txt", {"sound"}):
+        keys.append(f"sound/jk3/{stem}.wav")
+        commands.append(CONVERT + ["sound", str(base), path, stem])
     for key in keys:
-        for root in (game, RUNTIME / "jkx"):
-            path = root / key
-            if path.exists() or path.resolve() != path:
-                raise FileExistsError(path)
+        installed = RUNTIME / "jkx" / key
+        path = game / key
+        if installed.exists() or installed.resolve() != installed or path.resolve() != path or (
+                key.endswith(".wav") and path.exists()):
+            raise FileExistsError(key)
     try:
         for i in range(0, len(commands), 12):
             run(f"rosh-voice-{i}", [arg for cmd in commands[i:i+12] for arg in cmd] + ["+quit"])
-        for key, lines in outputs.items():
-            (game / key).write_bytes(("\n".join(lines) + "\n").encode("ascii"))
         for key in keys:
             require_file(game / key)
         promote_scene(game, RUNTIME / "jkx", keys, {}, receipt)
@@ -852,6 +676,19 @@ def publish_movies(base, members, run):
         require_file(PROFILE / "jkx" / key)
     promote_scene(PROFILE / "jkx", RUNTIME / "jkx", keys, previous, receipt)
     share(game, "jk3", original, receipt)
+
+
+def read_jobs(path, allowed):
+    jobs = []
+    for line in path.read_text(encoding="ascii").splitlines():
+        fields = line.split()
+        if (not fields or fields[0] not in allowed or len(fields) not in (
+                {"sound": (3,), "skeletal-clip": (6,), "skeletal-skin": (5, 6)}[fields[0]])
+                or any(not re.fullmatch(r"[a-zA-Z0-9_./|*-]+", arg) or ".." in arg for arg in fields)):
+            raise ValueError(f"Invalid converter job {line}")
+        jobs.append(fields)
+    path.unlink()
+    return jobs
 
 
 def campaign_assets(base, run, task, *options):
@@ -1046,7 +883,7 @@ def main():
             require_file(game / key)
             if not hierarchy(game / key) or hierarchy(game / key) != hierarchy(mesh_path):
                 raise ValueError(f"Converted hierarchy mismatch {key}")
-        bind_actor(game, "rosh_penin")
+        campaign_assets(base, run, "rosh_penin")
         if args.step == "companion-clips":
             promote_scene(game, RUNTIME / "jkx", [*fresh, definition], previous, receipt)
             return
@@ -1082,7 +919,7 @@ def main():
                                   "models/players/_humanoid/_humanoid.gla", f"{directory}/model_default.skin",
                                   actor, "actor-fill"])
             require_file(PROFILE / f"jkx/models/jk3/{actor}.q3anims")
-            bind_actor(PROFILE / "jkx", actor)
+            campaign_assets(base, run, actor)
         return
 
     stem = args.map
