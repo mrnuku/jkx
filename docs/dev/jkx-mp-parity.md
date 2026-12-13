@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Force-assisted and quick recovery
+
+Previously a rank-three Push at frame 1457 permitted a cut at frame 1548 without a get-up. Under 100 ms latency the Force-assisted fixture recovered from 24,880 to 25,696 ms, with launch speed 300. Under 150 ms latency the quick fixture recovered from 24,992 to 25,600 ms with launch speed 200. Both used 10 ms jitter and 2% loss. Server and victim agreed on both transitions and blocked input, then accepted a later strike. Both clients and server showed the selected get-up on legs and torso. Ordinary recovery has native branch coverage. Scope interruption and recovery audio still require live checks.
+
 ## Player-assisted flip correction
 
 The pre-fix flip at 22,384 ms left the other player standing at 100 HP. With --kick at 100 and 150 ms latency, 10 ms jitter and 2% loss, both clients and server agreed on BOTH_WALL_FLIP_BACK1 at 21,104 and 21,680 ms respectively. Each server recorded one 20-point impact, victim HP 80 and upward speed 200. No client applied a kick. Target and authority agreed on landing after displacement. The 100 ms run landed below the platform at Z 8.25 with 75 HP after falling. Both live rolls had no knockdown. Native tests cover the roll boundary and strength truncation. An earlier 50 ms run had unsolicited jumps before the approach and did not qualify. A live positive roll, punch sound, private challenges and environmental kill credit remain open.

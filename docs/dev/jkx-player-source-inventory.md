@@ -1,5 +1,9 @@
 # Outcast and JKX player movement and pose
 
+## JK2MP full-body get-up
+
+bg_pmove.c:3257 selects BOTH_GETUP1, BOTH_FORCE_GETUP_B1 or BOTH_FORCE_GETUP_B3. BeginMove owns the transition, native physics integrates the rise and the JKX full-body pose binds both channels. The staged --getup checks compare real leg and torso names on all three peers, require a blocked early attack and a subsequent legal strike.
+
 ## JK2MP wall flip off a player
 
 PM_CheckJump in CODE-mp/game/bg_pmove.c:1074 records a client hit on traced flips, excluding wall runs. ClientThink_real in g_active.c:1545 consumes the kick. CheckGroundJump retains the native trace result through launch. ForceKickFlip applies damage without armor, sets opposing horizontal velocity and vertical speed 200, and requests 1100 ms knockdown on rolls 1–3 of 10. Only authority changes the victim. Private-duel eligibility, delayed kill attribution and the punch sound remain separate dependencies.
