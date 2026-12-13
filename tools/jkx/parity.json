@@ -5202,7 +5202,7 @@
             "cgame/fx_bryarpistol.c:FX_BryarProjectileThink"
           ],
           "classification": "specialized",
-          "notes": "Q4 snapshots and local prediction feed the shared SP presentation. Test muzzle, first snapshot and close hits separately. Remote Bryar charge magnitude is missing.",
+          "notes": "Q4 snapshots and local prediction feed the shared SP presentation. Test muzzle, first snapshot and close hits separately. Full Bryar charge matches on both clients through the replicated projectile definition. Intermediate levels remain unverified.",
           "status": {
             "flight": "partial",
             "charge": "partial"
