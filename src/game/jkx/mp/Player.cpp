@@ -369,7 +369,8 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	if ( msg.ReadBits( 1 ) ) {
 		jkxWeaponSaber *saber =
 			weapon && weapon->IsType( jkxWeaponSaber::Type ) ? static_cast<jkxWeaponSaber *>( weapon ) : NULL;
-		jkxWeaponSaber::ReadHeldMove( saber, msg, IsLocalClient( ) ? processedCommandTime : snapshotTime );
+		jkxWeaponSaber::ReadHeldMove( saber, msg, IsLocalClient( ) ? processedCommandTime : snapshotTime,
+									  IsLocalClient( ) && predicted.rejected.attack );
 		if ( saber && IsLocalClient( ) && life == predicted.life && guardTime > previousGuard &&
 			 snapshotTime - guardTime < 500 && guardMove >= jkx::LS_PARRY_UP && guardMove <= jkx::LS_PARRY_LL ) {
 			saber->QueueNetworkGuard( static_cast<jkx::saberMoveName_t>( guardMove ), guardTime );
