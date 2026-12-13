@@ -10,7 +10,7 @@ In parallel with this sequence, establish the dashboard baseline. Use the [four-
 
 ## Dashboard implementation plan
 
-The [generated dashboard](../jkx-parity.md) now covers the fourteen source areas. Its first [register](../../../tools/jkx/parity.json) entries cover bot idle selection, held Force jump, saber damage and guard collision. Registration of the remaining responsibilities and approval of the four denominators are still open.
+The [generated dashboard](../jkx-parity.md) now covers the fourteen source areas. The first [register](../../../tools/jkx/parity.json) pass spans all fourteen, including Academy objectives, dials and datapad pages. The audit preserves numbered Outcast SP row IDs and MP semantic links separately from scored outcomes. Review adjacent or partial mappings before assigning credit. Registration of the remaining responsibilities and approval of the four denominators are still open.
 
 Run the [reproduction commands](../jkx-parity.md#reproduction) after updating a crosswalk. Run `python tools/tests/jkx_parity_dashboard.py` for the scoring checks. The local `--audit` export lists assignments, including unmapped functions. Treat file-level subsystem labels as review suggestions. A Force decision in a saber file can have a different primary owner.
 
