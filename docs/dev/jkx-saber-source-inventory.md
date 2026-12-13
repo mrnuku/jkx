@@ -2484,6 +2484,14 @@ SaberDamageForTrace consumes named surfaces from the trace mesh. In [Model_md5.c
 
 Outcast [`PM_WeaponLightsaber`](../../references/OpenJK/codeJK2/game/bg_pmove.cpp#L6704) and Academy [`PM_WeaponLightsaber`](../../references/OpenJK/code/game/bg_pmove.cpp#L11916). Specialized. Academy supports staff and dual styles. Do not equate style indexes with the held move. Source review only.
 
+### Forward leap selection across titles
+
+M008 covers the Outcast SP launch. The Academy SP equivalent is `PM_SaberJumpForwardAttackMove` in `code/game/bg_panimate.cpp`. The table generated from matching names misses this pairing. See the [four source definitions and JKX owners](jkx-parity.md#saberstrong-leap).
+
+Both campaigns give the ordinary forward leap 200 units per second along view yaw and 180 upward. Both multiplayer selectors use 300 forward and 280 upward. JKX uses `StrongJumpAttack` in SP and the JK2MP branch of `SelectSpecial` for the networked attack. The impaired Outcast MP fixture covers launch and movement. Academy equivalence here is limited to the SP launch values.
+
+Academy reads per-hilt `jumpAtkFwdMove` before applying these defaults. Cancellation returns `LS_NONE` in SP and `LS_A_T2B` in MP. The SP selector also chooses the dual attack or one of two staff directions. JKX still needs these decisions. Keep them separate from moving-target damage qualification and from the disabled Academy MP dispatch.
+
 ### Deferred Academy Moves page
 
 With Academy saber support, restore the Moves tab for Acrobatics, Fast, Medium, Strong, Dual and Staff. Check learned-style availability, localized instructions, preview model and animation, hilt and blade attachments, and jump, roll and saber sounds. Until then neither mouse nor keyboard selects that page.
