@@ -438,4 +438,8 @@ The supported subset of StandardBotAI submits melee within 128, steers saber thr
 
 ## Outcast bot social state
 
-FFA clients keep attachments, a revenge target and pending dialogue independently of per-life movement. Level-two attachments exclude bot targets. Native kill and death notifications select JKB lines with frequency gating, victim and killer substitution and a 45 ms per character typing delay plus 1300–1500 ms. Visible combat interrupts pending lines. Two auto-filled slots traversed Imperial Labs in the staged smoke. Chat delivery and repeated revenge events require separate evidence.
+FFA clients keep attachments, a revenge target and pending dialogue independently of per-life movement. Level-two attachments exclude bot targets. Native kill and death notifications select JKB lines with frequency gating, victim and killer substitution and a 45 ms per character typing delay plus 1300-1500 ms. Visible combat interrupts pending lines. Two auto-filled slots traversed Imperial Labs in the staged smoke. Chat delivery and repeated revenge events require separate evidence.
+
+## Roster bodies and delayed speech
+
+Native conversion resolved 28 distinct humanoid meshes and skin bindings against the same animation library. The generated player definitions inherit multiplayer controls and specify each body and blade color. The impaired client loaded Desann and Reelo via replicated entity definitions. Rodian fins retain the single premultiplied pass as an ambient approximation. Native material fixtures passed, including scroll preservation. The preceding 100 ms run delivered delayed chat on the client after a kill and a respawn. Per-model voices and visual verification across all skins remain open.

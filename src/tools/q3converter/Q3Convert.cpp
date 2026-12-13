@@ -24656,6 +24656,53 @@ static bool BotPersonality( assetSet_t &assets, const char *path, idStr &decl ) 
 	return !lexer.HadError( );
 }
 
+// Each selectable profile gets its own network entity definition. All JK2
+// roster GLMs use the humanoid animation bank and the existing player clips.
+static bool ExportBotBody( const char *base, const idDict &entry, idStr &definitions ) {
+	idStr model = entry.GetString( "model" );
+	model.ToLower( );
+	const int	slash = model.Find( '/' );
+	const idStr skin  = slash < 0 ? idStr( "default" ) : model.Mid( slash + 1, model.Length( ) - slash - 1 );
+	if ( slash >= 0 ) {
+		model.CapLength( slash );
+	}
+	if ( !idGameDirPolicy::IsPortableSegment( model ) || !idGameDirPolicy::IsPortableSegment( skin ) ) {
+		return false;
+	}
+	const idStr stem	= idStr( "mpbot_" ) + model + "_" + skin;
+	const idStr folder	= idStr( "models/players/" ) + model + "/";
+	const idStr mesh	= idStr( "models/jk2/" ) + stem + ".md5mesh";
+	const idStr binding = idStr( "models/jk2/" ) + stem + ".q3anims";
+	if ( fileSystem->ReadFile( mesh, NULL ) <= 0 ) {
+		idStrList	owned;
+		const idStr glm		 = folder + "model.glm";
+		const idStr material = folder + "model_" + skin + ".skin";
+		ExportSkeletal( base, glm.c_str( ), "models/players/_humanoid/_humanoid.gla", stem.c_str( ), NULL, NULL,
+						material.c_str( ), 0.0f, false, &owned, NULL, NULL, NULL, 1, false, NULL, true );
+		if ( owned.FindIndex( mesh ) < 0 ) {
+			common->Warning( "jkxQ3Convert: could not bind bot %s with %s", glm.c_str( ), material.c_str( ) );
+			return false;
+		}
+	}
+	if ( fileSystem->ReadFile( binding, NULL ) <= 0 ) {
+		common->Warning( "jkxQ3Convert: missing bot animation binding %s", binding.c_str( ) );
+		return false;
+	}
+	const char				*name	  = entry.GetString( "name" );
+	static const char *const colors[] = { "red", "orange", "yellow", "green", "blue", "purple" };
+	const int				 color	  = entry.GetInt( "color1", "4" );
+	if ( color < 0 || color >= 6 ) {
+		return false;
+	}
+	definitions += va( "model %s_model\n{\ninherit kyle_saber_style_model\nmesh %s\nchannel torso ( *lower_lumbar "
+					   "*Motion )\nchannel legs ( *origin -*lower_lumbar -*Motion )\n}\n",
+					   stem.c_str( ), mesh.c_str( ) );
+	definitions += va( "entityDef \"player_bot_%s\" {\n\"inherit\" \"player_outcast_mp\"\n\"model\" "
+					   "\"%s_model\"\n\"saber_color\" \"%s\"\n}\n",
+					   name, stem.c_str( ), colors[ color ] );
+	return true;
+}
+
 static bool ExportBotRoster( const char *base ) {
 	assetSet_t	 assets;
 	idList<byte> bytes;
@@ -24666,6 +24713,7 @@ static bool ExportBotRoster( const char *base ) {
 	idStr	  roster = "entityDef jk2mp_roster {\n";
 	idStr	  definitions;
 	idStrList names;
+	idStr	  bodies;
 	while ( lexer.CheckTokenString( "{" ) ) {
 		idDict entry;
 		while ( !lexer.CheckTokenString( "}" ) ) {
@@ -24688,6 +24736,9 @@ static bool ExportBotRoster( const char *base ) {
 		}
 		roster += va( "\"bot%d\" \"%s\"\n", names.Num( ), name.c_str( ) );
 		names.Append( name );
+		if ( !ExportBotBody( base, entry, bodies ) ) {
+			return false;
+		}
 		definitions += va( "entityDef \"jk2mp_bot_%s\" {\n", name.c_str( ) );
 		if ( !BotField( definitions, "bot_name", name ) ||
 			 !BotField( definitions, "bot_model", entry.GetString( "model" ) ) ||
@@ -24701,7 +24752,8 @@ static bool ExportBotRoster( const char *base ) {
 	roster += va( "\"count\" \"%d\"\n}\n", names.Num( ) );
 	roster += definitions;
 	idStrList owned;
-	if ( !names.Num( ) || lexer.HadError( ) || !PublishArenaDecl( "def/jk2mp_roster.def", roster, owned ) ) {
+	if ( !names.Num( ) || lexer.HadError( ) || !PublishArenaDecl( "def/jk2mp_models.def", bodies, owned ) ||
+		 !PublishArenaDecl( "def/jk2mp_roster.def", roster, owned ) ) {
 		return false;
 	}
 	common->Printf( "jkxQ3Convert: exported %d Outcast bot personalities\n", names.Num( ) );
