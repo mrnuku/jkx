@@ -8,7 +8,7 @@ public:
 	void Start( idPlayer &player, const idDict &projectile, const idVec3 &muzzle, const idMat3 &aim, int count,
 				int power );
 	void Update( idPlayer &player );
-	int Confirm( const char *profile, int launchTime, const idVec3 &direction );
+	void Confirm( const char *profile, int launchTime, const idVec3 &direction );
 
 private:
 	struct shot_t {

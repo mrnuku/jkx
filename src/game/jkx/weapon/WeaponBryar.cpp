@@ -47,9 +47,14 @@ void jkxWeaponBryar::Restore( idRestoreGame *savefile ) {
 
 void jkxWeaponBryar::FireBryarPistol( bool altFire, int charge, float impactCharge ) {
 	// The projectile carries visual charge separately from its stepped damage.
-	const int cost = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP
-						 ? jkx::ChargeRule( jkx::weapon_t::WP_BRYAR_PISTOL ).energyPerShot
-						 : charge;
+	const bool mp = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP;
+	if ( mp && altFire && !gameLocal.isClient ) {
+		const char *base = spawnArgs.GetString( "def_altprojectile" );
+		if ( !idStr::Icmp( base, "bryar_player_projectile_alt" ) ) {
+			attackAltDict.Set( "classname", charge > 1 ? va( "%s_%d", base, charge ) : base );
+		}
+	}
+	const int cost = mp ? jkx::ChargeRule( jkx::weapon_t::WP_BRYAR_PISTOL ).energyPerShot : charge;
 	if ( !AttackWithAmmoCost( altFire, 1, 0.0f, 0.0f, float( charge ), cost, true, impactCharge ) ) {
 		return;
 	}
