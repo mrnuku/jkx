@@ -90,6 +90,20 @@ class DashboardTest(unittest.TestCase):
         self.assertIn("0.0% | N/A | 0.0%", self.report())
         self.assertEqual(self.evaluate()[2]["jk2sp"]["player"]["failed"], Fraction(3, 2))
 
+    def test_later_evidence_only_applies_to_the_named_outcome(self):
+        self.row.update(revision="abc1234", evidence="jkx-sp-parity.md",
+                        gameplay={"a": "recorded", "b": "failed"},
+                        outcomeEvidence={"b": "jkx-mp-parity.md"})
+        report = self.report()
+        self.assertIn("[a recorded · abc1234](jkx-sp-parity.md)", report)
+        self.assertIn("[b failed · abc1234](jkx-mp-parity.md)", report)
+        self.row["outcomeEvidence"]["a"] = "missing.md"
+        with self.assertRaisesRegex(ValueError, "Invalid evidence link"):
+            self.evaluate()
+        del self.row["gameplay"]["a"]
+        with self.assertRaisesRegex(ValueError, "Evidence without"):
+            self.evaluate()
+
     def test_bad_inputs(self):
         for field, value in (("status", {"a": "done"}), ("reference", "jkx-sp-parity.md#missing-section"),
                              ("excluded", ""), ("classification", "unresolved")):
