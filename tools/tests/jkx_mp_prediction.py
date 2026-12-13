@@ -376,6 +376,16 @@ def check_mutual_guard(authority, peers):
         raise RuntimeError(f"Expected one impact at {start}, saw {impacts}")
     missing = []
     for slot, owner in enumerate(peers):
+        corrected = re.findall(rf"JKX_RECOVERY slot={slot} strike=(\d+) local=(\d+) move=26 "
+                               rf"start={start} end={end} present=(\d+)", owner)
+        if len(corrected) > 1:
+            raise RuntimeError(f"Repeated correction for {slot}: {corrected}")
+        for strike, previous, present in corrected:
+            print("Reconciled", slot, strike, previous, start, end, present)
+            if int(present) >= end:
+                frames = re.findall(rf"JKX_CUT slot={slot} frame=(\d+) move={previous} start=(\d+)", owner)
+                if any(int(frame) * 16 > int(present) and int(t) < int(present) for frame, t in frames):
+                    raise RuntimeError(f"Expired recovery kept running on {slot}")
         binds = re.findall(rf"SABER_BIND actor=player{slot+1} move=26 clip=BOTH_R2__R_S1 .*"
                            rf"start={start} end={end} event=blade_contact", authority)
         if len(binds) != 1:
@@ -623,8 +633,9 @@ def run(args):
                     commands.extend(["exec mutual.cfg", "set in_movementProbe _moveLeft",
                                      "set in_presentationViewProbeAttack 1", "waitMsec 32",
                                      'set in_movementProbe ""', "waitMsec 176",
+                                     "set in_presentationViewProbeAttack 0",
                                      "set in_movementProbe _forward", "waitMsec 80",
-                                     'set in_movementProbe ""', "set in_presentationViewProbeAttack 0"])
+                                     'set in_movementProbe ""'])
                 elif i == 2:
                     # Contact during approach can put the cut on cooldown before its strike.
                     # Keep that input separately and start the bounce probes out of reach.
@@ -872,6 +883,7 @@ def run(args):
                 (game / "rejoined.cfg").write_text(
                     "waitMsec 2500\nopenq4_reportMPState\necho PREDICT_END\n")
             proc, path = launch(args, role, dict(net_port=28990+i, ui_name=role, ui_spectate="Play",
+                                d_saberBattleLog=int(args.guard == "mutual"),
                                 net_forceLatency=args.latency, net_forceJitter=args.jitter,
                                 net_forceDrop=args.drop, net_forceSeed=40708,
                                 g_autoExecAfterMapLoad="actions.cfg", g_autoExecAfterMapLoadDelayMs=500),

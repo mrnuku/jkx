@@ -1,5 +1,9 @@
 # Multiplayer parity
 
+## Clash return ownership
+
+At 100 ms one-way delay, 10 ms jitter and 2% loss the 22272–22622 return corrected both local move 29 poses to move 26 at 22608 and 22592. This passed the owner and observer checks with very little visible recovery. At 150 ms the 21136–21486 return reached the clients at 21536 and 21552. Both stopped the speculative return but neither could show the expired recoil. A 75 ms run also missed both owner poses. Separate probes logged another contact 336 or 16 ms after the first. Its trace type needs checking. Five native checks passed. The owner assertions remain active.
+
 ## Recoil reconciliation
 
 After the clock correction the two-client mutual guard check passed at zero added delay and at 50 ms with 10 ms jitter and 2% loss. At 100 ms with the same jitter and loss the authoritative and observed returns ran from 20112 to 20462, but local clients were in ordinary move 29 when the first move 26 snapshot arrived at 20480 and 20464. Both owner checks failed. Five native suite checks and the staged Classic SP input smoke passed, with 27 captures on Yavin1b, Pit2, Kejim Post and Pit. SP coverage here is limited to map loading and HUD input.

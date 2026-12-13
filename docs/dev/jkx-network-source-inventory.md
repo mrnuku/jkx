@@ -1,5 +1,9 @@
 # Prediction and snapshots
 
+## Corrections across return quadrants
+
+A normal return already started on the owner can belong to a strike the server intercepted. The owner tracks that predecessor locally and accepts returns or transitions beginning within the same cut. A different quadrant can then replace the speculative pose. An expired correction stops that recovery and cannot restart the old animation. Save and snapshot layouts are unchanged. The diagnostics retain the source strike, prior move, incoming start and presentation clock.
+
 ## Matching recovery clocks
 
 ReadHeldMove accepts an earlier snapshot of the same style and overlapping return or transition. It retimes the matching animation channels in place. Non-overlapping windows and newer strikes retain the stale-command guard. The native policy checks use the rejected 19712 versus 19934 case. At 50 ms a new contact at 21056 corrected both owners from starts 21184 and 21136 to 21056 before the 21406 deadline. This does not address an unknown strike until after the entire recovery has elapsed.

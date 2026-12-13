@@ -1389,7 +1389,10 @@ void jkxWeaponSaber::ReadHeldMove( jkxWeaponSaber *saber, const idBitMsgDelta &m
 	const bool recovery =
 		saber->owner->IsLocalClient( ) && saber->moveStyle == style &&
 		jkx::SaberRecoveryCorrection( index, end, saber->saberMoves.Current( ), saber->saberMoves.StartTime( ) );
-	if ( saber->owner->IsLocalClient( ) && snapshotTime < saber->saberMoves.StartTime( ) && !recovery ) {
+	const bool correction = saber->owner->IsLocalClient( ) && saber->moveStyle == style &&
+							jkx::SaberStrikeCorrection( index, start, saber->saberMoves.Current( ),
+														saber->saberMoves.StartTime( ), saber->recoveryStrikeStart );
+	if ( saber->owner->IsLocalClient( ) && snapshotTime < saber->saberMoves.StartTime( ) && !recovery && !correction ) {
 		return;
 	}
 	// Weapon animation advances only on new frames. During rollback the snapshot clock
@@ -1404,6 +1407,11 @@ void jkxWeaponSaber::ReadHeldMove( jkxWeaponSaber *saber, const idBitMsgDelta &m
 	}
 	if ( saber->flight != FLIGHT_HELD ) {
 		return;
+	}
+	if ( correction && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_RECOVERY slot=%d strike=%d local=%d move=%d start=%d end=%d present=%d\n",
+						  saber->owner->entityNumber, saber->recoveryStrikeStart, saber->saberMoves.Current( ), index,
+						  start, end, presentationTime );
 	}
 	if ( index <= jkx::LS_READY || end <= presentationTime ) {
 		if ( saber->actorAttack ) {
@@ -1438,10 +1446,14 @@ void jkxWeaponSaber::ReadHeldMove( jkxWeaponSaber *saber, const idBitMsgDelta &m
 			}
 		}
 	}
+	if ( move != saber->saberMoves.Current( ) || start != saber->saberMoves.StartTime( ) ) {
+		saber->recoveryStrikeStart = -1;
+	}
 	saber->saberMoves.RestoreMove( move, start, end, chain );
 }
 
 void jkxWeaponSaber::StopSwing( ) {
+	recoveryStrikeStart = -1;
 	if ( owner && owner->spawnArgs.GetInt( "saberPainPose" ) == actorAttack && actorAttack != 0 ) {
 		owner->spawnArgs.Delete( "saberPainPose" );
 	}
@@ -2195,14 +2207,23 @@ bool jkxWeaponSaber::StartMove( jkx::saberMoveName_t move, jkxSaberMoveControlle
 								  gameLocal.time >= owner->spawnArgs.GetInt( "roll_until" ) &&
 								  gameLocal.time >= owner->spawnArgs.GetInt( "takeoff_until" ) &&
 								  gameLocal.time >= owner->spawnArgs.GetInt( "landing_until" );
-	return saberMoves.Play( *owner, move, moveStyle, stationary, false, event, CurrentBladeLength( ),
-							[ this ]( int anim, int blend, bool fullBody ) {
-								if ( !owner->StartSaberAttackPose( anim, blend, fullBody, actorAttack ) ) {
-									return false;
-								}
-								actorAttack = anim;
-								return true;
-							} );
+	const int strikeStart =
+		gameLocal.isClient && owner->IsLocalClient( ) && saberMoves.Phase( ) == jkxSaberMoveController::PHASE_STRIKE
+			? saberMoves.StartTime( )
+			: -1;
+	const bool started =
+		saberMoves.Play( *owner, move, moveStyle, stationary, false, event, CurrentBladeLength( ),
+						 [ this ]( int anim, int blend, bool fullBody ) {
+							 if ( !owner->StartSaberAttackPose( anim, blend, fullBody, actorAttack ) ) {
+								 return false;
+							 }
+							 actorAttack = anim;
+							 return true;
+						 } );
+	if ( started ) {
+		recoveryStrikeStart = strikeStart;
+	}
+	return started;
 }
 
 stateResult_t jkxWeaponSaber::AdvanceSaberAttack( ) {
