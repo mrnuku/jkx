@@ -260,3 +260,5 @@ G_TouchTriggersLerped runs even with stationary Academy actors. Passive cinemati
 ## Four-way source candidates
 
 Generate the [local source and ownership tables](jkx-parity.md#reproduction) for this subsystem. Name matches require semantic review.
+
+Academy humanoids terminate at ltalus and rtalus. The native walk solver samples those joints on rigs without toe joints after validating hip, knee and ankle ancestry. Cinematic roles keep authored leg motion.

@@ -153,3 +153,5 @@ The JKX package supplies language-specific lowpixel faces for Chinese, Japanese 
 ## Four-way source candidates
 
 Generate the [local source and ownership tables](jkx-parity.md#reproduction) for this subsystem. Name matches require semantic review.
+
+Academy modular skin conversion uses one MD5 mesh per family with per-surface slots. Native skin declarations enumerate head, torso and leg combinations. The final wildcard hides every unused slot. Detached body meshes and low-LOD traces need their own surface visibility review.

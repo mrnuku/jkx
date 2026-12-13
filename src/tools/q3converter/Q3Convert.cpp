@@ -13180,7 +13180,7 @@ static bool PublishGeneratedFile( const idStr &output, const void *data, int len
 }
 
 // Only gameplay model exporters call this. Cinematic variants can share their mesh.
-static bool PublishWalkIKDefinition( const idStr &output, idStr definition ) {
+bool PublishWalkIKDefinition( const idStr &output, idStr definition ) {
 	idLexer decl( LEXFL_ALLOWPATHNAMES | LEXFL_NOFATALERRORS );
 	decl.LoadMemory( definition, definition.Length( ), output );
 	idToken mesh;
@@ -13223,6 +13223,13 @@ static bool PublishWalkIKDefinition( const idStr &output, idStr definition ) {
 	idStr			  bindings;
 	for ( int i = 0; i < 9; ++i ) {
 		joints[ i ] = names.FindIndex( bones[ i ] );
+		// On Academy's humanoid the boot is weighted to the terminal talus.
+		// idIK_Walk samples the floor independently of the two-bone solve.
+		if ( outputNamespace.academy && ( i == 4 || i == 8 ) && joints[ i ] < 0 ) {
+			joints[ i ] = joints[ i - 1 ];
+			bindings += va( "\"ik_%s\" \"%s\"\n", keys[ i ], bones[ i - 1 ] );
+			continue;
+		}
 		int parent	= joints[ i ];
 		if ( i && parent >= 0 ) {
 			parent = parents[ parent ];
@@ -13244,7 +13251,9 @@ static bool PublishWalkIKDefinition( const idStr &output, idStr definition ) {
 	if ( idle < 0 ) {
 		return false;
 	}
-	definition.Insert( va( "anim ik_pose \"%s\"\n", pose.c_str( ) ), idle );
+	if ( definition.Find( "anim ik_pose " ) < 0 ) {
+		definition.Insert( va( "anim ik_pose \"%s\"\n", pose.c_str( ) ), idle );
+	}
 	definition += va( "\nentityDef walk_ik/%s\n{\n", mesh.c_str( ) );
 	definition += bindings;
 	definition += "\"ik_numLegs\" \"2\"\n\"ik_dir1\" \"\"\n\"ik_dir2\" \"\"\n"
@@ -14449,6 +14458,138 @@ static bool ReadSkeletalSkin( assetSet_t &assets, const char *member, idList<rav
 	return ReadRavenSkin( bytes.Ptr( ), bytes.Num( ), skin );
 }
 
+// Academy composes three Raven skin files before applying the surface switches.
+// Native skins remap distinct slots on one mesh per family, even if two slots
+// happen to use the same material for the initial appearance.
+struct characterPart_t {
+	idStr					 name;
+	idList<ravenSkinEntry_t> entries;
+};
+
+static bool BindCharacterMaterials( assetSet_t &assets, const glmView_t &mesh, const char *stem, uint64_t held,
+									idList<idStr> &native, idList<const char *> &materials, idStrList &owned ) {
+	const idStr				 dir = idStr( "models/players/" ) + stem;
+	idList<assetReference_t> files;
+	idList<characterPart_t>	 parts[ 4 ];
+	if ( !assets.List( dir, ".skin", files ) ) {
+		return false;
+	}
+	for ( int i = 0; i < files.Num( ); ++i ) {
+		idStr name = files[ i ].name;
+		name.StripPath( );
+		name.StripFileExtension( );
+		name.ToLower( );
+		const int group = name.Find( "head_" ) == 0	   ? 0
+						  : name.Find( "torso_" ) == 0 ? 1
+						  : name.Find( "lower_" ) == 0 ? 2
+						  : name == "model_default"	   ? 3
+													   : -1;
+		if ( group < 0 ) {
+			continue;
+		}
+		characterPart_t &part = parts[ group ].Alloc( );
+		part.name			  = name;
+		if ( !idGameDirPolicy::IsPortableSegment( name ) ||
+			 !ReadSkeletalSkin( assets, files[ i ].name, part.entries ) ) {
+			common->Warning( "jkxQ3Convert: invalid character part %s", files[ i ].name );
+			return false;
+		}
+	}
+	shaderLibrary_t library;
+	if ( !library.Open( assets ) || parts[ 3 ].Num( ) != 1 || parts[ 0 ].Num( ) > 64 || parts[ 1 ].Num( ) > 64 ||
+		 parts[ 2 ].Num( ) > 64 ) {
+		return false;
+	}
+	const int count = parts[ 0 ].Num( ) * parts[ 1 ].Num( ) * parts[ 2 ].Num( );
+	if ( count <= 0 || count > 4096 ) {
+		return false;
+	}
+	idDict		converted;
+	idStr		skins;
+	const idStr prefix = idStr( "jk3/" ) + stem + "/";
+	idStr		slots  = prefix + "hidden\n{\nnodraw\nnoshadows\n}\n";
+	native.SetNum( mesh.SurfaceCount( ) );
+	materials.SetNum( mesh.SurfaceCount( ) );
+	for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
+		materials[ i ] = NULL;
+	}
+	uint64_t					work	  = bspSettings_t( ).maximumReferences;
+	uint64_t					output	  = 512u * 1024u * 1024u;
+	uint64_t					imageWork = output;
+	const shaderView_t			implicit;
+	const idList<unsigned char> empty;
+	for ( int variant = 0; variant <= count; ++variant ) {
+		idList<ravenSkinEntry_t> entries;
+		idStr					 name = "model_default_model_default_model_default";
+		if ( variant == count ) {
+			entries = parts[ 3 ][ 0 ].entries;
+		} else {
+			name.Clear( );
+			int index = variant;
+			for ( int group = 0; group < 3; ++group ) {
+				const characterPart_t &part = parts[ group ][ index % parts[ group ].Num( ) ];
+				index /= parts[ group ].Num( );
+				if ( group ) {
+					name += "_";
+				}
+				name += part.name;
+				for ( int j = 0; j < part.entries.Num( ); ++j ) {
+					entries.Append( part.entries[ j ] );
+				}
+			}
+		}
+		skins += "skin " + prefix + name + "\n{\n";
+		for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
+			glmSurface_t surface;
+			if ( !mesh.ReadSurface( i, surface ) ) {
+				return false;
+			}
+			const char *shader = RavenSurfaceShader( surface, entries );
+			if ( !shader ) {
+				continue;
+			}
+			char normalized[ 512 ];
+			if ( !archiveView_t::Normalize( shader, normalized ) ) {
+				return false;
+			}
+			if ( !converted.FindKey( normalized ) ) {
+				const libraryDefinition_t *def	= library.Definition( library.FindModelShader( normalized ) );
+				const libraryFile_t		  *file = def ? library.File( def->file ) : NULL;
+				const idStr				   key	= va( "%s_part_%d", stem, converted.GetNumKeyVals( ) );
+				idStr					   material;
+				if ( !ExportMaterial( assets, file ? file->view : implicit, file ? file->bytes : empty,
+									  def ? def->shader : -1, held + library.MemoryBytes( ), key, material, owned, work,
+									  output, imageWork, file ? NULL : normalized, NULL, true ) ) {
+					common->Warning( "jkxQ3Convert: %s %s surface %s material %s", stem, name.c_str( ), surface.name,
+									 normalized );
+					return false;
+				}
+				converted.Set( normalized, material );
+			}
+			if ( !materials[ i ] ) {
+				native[ i ]	   = prefix + va( "surface_%d", i );
+				materials[ i ] = native[ i ].c_str( );
+				slots += native[ i ] + "\n{\ndiffusemap _white\n}\n";
+			}
+			skins += native[ i ] + " " + converted.GetString( normalized ) + "\n";
+		}
+		skins += "* " + prefix + "hidden\n}\n";
+	}
+	const idStr path	 = idStr( "skins/jk3/" ) + stem + ".skin";
+	const idStr slotPath = idStr( "materials/jk3/" ) + stem + "_slots.mtr";
+	if ( !PublishGeneratedFile( path, skins, skins.Length( ) ) ) {
+		return false;
+	}
+	owned.Append( path );
+	if ( !PublishGeneratedFile( slotPath, slots, slots.Length( ) ) ) {
+		return false;
+	}
+	owned.Append( slotPath );
+	common->Printf( "jkxQ3Convert: %s %d appearances plus default, %d materials\n", stem, count,
+					converted.GetNumKeyVals( ) );
+	return true;
+}
+
 static bool BindSkeletalMaterials( assetSet_t &assets, const glmView_t &mesh, const char *skinMember, const char *stem,
 								   uint64_t held, idList<idStr> &native, idList<const char *> &materials,
 								   idList<idStr> &owned, bool actorFill, const char *hiddenSurface,
@@ -15159,9 +15300,14 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 	idList<const char *> materials;
 	const uint64_t		 held = uint64_t( meshBytes.NumAllocated( ) ) + skeletonBytes.NumAllocated( );
 	idList<ravenSkinEntry_t> skin;
-	const bool bound   = skinMember == NULL ||
-						 BindSkeletalMaterials( assets, mesh, skinMember, stem, held, nativeMaterials, materials, owned,
-												actorFill, hiddenSurface, entityModeShader, refreshMesh, skin );
+	const bool character = outputNamespace.academy && skinMember && !idStr::Cmp( skinMember, "playerchoice" ) &&
+						   actorLibrary && anatomicalHumanoid &&
+						   idStr( meshMember ) == idStr( "models/players/" ) + stem + "/model.glm";
+	const bool bound =
+		character ? BindCharacterMaterials( assets, mesh, stem, held, nativeMaterials, materials, owned )
+				  : skinMember == NULL ||
+						BindSkeletalMaterials( assets, mesh, skinMember, stem, held, nativeMaterials, materials, owned,
+											   actorFill, hiddenSurface, entityModeShader, refreshMesh, skin );
 	bool	   written = false;
 	if ( bound ) {
 		idFileLocal file( fileSystem->OpenFileWrite( pending ) );
@@ -15177,7 +15323,7 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 			written = written && file->Sync( );
 		}
 	}
-	if ( written && actorLibrary && anatomicalHumanoid && materials.Num( ) ) {
+	if ( written && actorLibrary && anatomicalHumanoid && materials.Num( ) && !character ) {
 		written = ExportLimbMeshes( assets, mesh, skeleton, stem, materials, held, actorFill, owned, skin );
 		if ( !written ) {
 			common->Warning( "jkxQ3Convert: could not export limb meshes for %s", stem );
@@ -15189,7 +15335,7 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 		written = ExportNpcAnimationLibrary( assets, mesh, skeleton, skeletonBytes, skeletonReference.name, stem,
 											 anatomicalHumanoid );
 	}
-	if ( written && actorLibrary && anatomicalHumanoid && materials.Num( ) ) {
+	if ( written && actorLibrary && anatomicalHumanoid && materials.Num( ) && !character ) {
 		// WP_SaberDamageForTrace requests Ghoul2 LOD 10. Keep the display and attachment meshes at LOD 0.
 		const idStr tracePath	 = outputNamespace.Assets( "models" ) + stem + "_saber_trace.md5mesh";
 		const idStr tracePending = tracePath + ".pending";
