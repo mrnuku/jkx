@@ -718,8 +718,8 @@ def main():
         publish_movies(base, run)
         return
     if args.step in ("hud", "presentation"):
-        from academy_hud import publish
-        publish(base, members, run, read_member, PROFILE, RUNTIME, ROOT / ".tmp/jkx/jk3-hud.json", promote_scene)
+        from academy_hud import publish as publish_hud
+        publish_hud(base, members, run, read_member, PROFILE, RUNTIME, ROOT / ".tmp/jkx/jk3-hud.json", promote_scene)
         if args.step == "presentation":
             publish_campaign(base, run, "presentation", "jk3-presentation.json")
         return
