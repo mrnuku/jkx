@@ -1,5 +1,7 @@
 # openQ4 release completion and evidence record
 
+JKX candidate. Classic now displays Outcast meters, chat, standings and a Tab scoreboard in JK2 multiplayer tests. Stock remains available. Match feedback and spectator coverage are partial.
+
 **Release status, November 2026:** 0.15.0, the Multiplayer Edition, is the
 latest available release, replacing 0.14.1, which replaced 0.13.2. 0.14.0 (`v0.14.000`) was published and then withdrawn because
 it was broken. Entries below dated up to 11 November 2026 shipped in 0.14.1, and

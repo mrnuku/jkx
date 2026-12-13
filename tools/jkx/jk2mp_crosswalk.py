@@ -12,6 +12,7 @@ REPORT = ROOT / "docs/dev/jkx-jk2mp-crosswalk.md"
 RULES = Path(__file__).with_suffix(".txt")
 STATES = dict(D="Decision", P="Partial", N="Native", M="Missing", U="Open", X="Inactive")
 OWNERS = {
+    "hud": "jkx/jk2mp/hud/ClassicHud.cpp", "dial": "jkx/hud/ClassicHudJK2.cpp",
     "p": "physics/Physics_Player.cpp", "q": "Player.cpp",
     "m": "jkx/mp/Player.cpp", "v": "jkx/mp/Player.h",
     "a": "jkx/jk2mp/SaberAttack.h", "t": "jkx/jk2mp/SaberContact.h",

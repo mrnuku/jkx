@@ -1,18 +1,18 @@
 # Jedi Outcast multiplayer function crosswalk
 
-**117 of 360 definitions in the focused files have a JKX gameplay counterpart (32.5%).** 8 match the bounded decision described below. 109 have some implementation with open branches or verification. Another 34 delegate work to Q4. Counts are by retail definition, so several rows can share one JKX owner.
+**141 of 360 definitions in the focused files have a JKX gameplay counterpart (39.2%).** 8 match the bounded decision described below. 133 have some implementation with open branches or verification. Another 34 delegate work to Q4. Counts are by retail definition, so several rows can share one JKX owner.
 
-Across the entire index, 3218 of 3384 remain open. A whole-game completion percentage would depend on unresolved code, including UI, bots, system calls and gameplay outside the reviewed files. No weighting by lines or matching symbol names.
+Across the entire index, 3194 of 3384 remain open. A whole-game completion percentage would depend on unresolved code, including UI, bots, system calls and gameplay outside the reviewed files. No weighting by lines or matching symbol names.
 
 | Scope | Indexed | Decision | Partial | Native | Missing | Open | Inactive |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Four prediction files | 127 | 8 | 54 | 31 | 13 | 21 | 0 |
-| Gameplay and presentation files | 360 | 8 | 109 | 34 | 13 | 194 | 2 |
+| Gameplay and presentation files | 360 | 8 | 133 | 34 | 13 | 170 | 2 |
 | game | 1369 | 8 | 108 | 28 | 13 | 1210 | 2 |
-| cgame | 704 | 0 | 1 | 6 | 0 | 697 | 0 |
+| cgame | 704 | 0 | 25 | 6 | 0 | 673 | 0 |
 | ui | 586 | 0 | 0 | 0 | 0 | 586 | 0 |
 | botlib | 725 | 0 | 0 | 0 | 0 | 725 | 0 |
-| All JK2MP | 3384 | 8 | 109 | 34 | 13 | 3218 | 2 |
+| All JK2MP | 3384 | 8 | 133 | 34 | 13 | 3194 | 2 |
 
 The first two scopes overlap. The four are bg_pmove, bg_saber, w_force and cg_predict. The expanded scope adds bg_slidemove, w_saber, g_weapon, cg_draw, cg_newDraw, cg_scoreboard, cg_event and cg_weapons. The directory rows partition the entire index.
 
@@ -51,7 +51,7 @@ Source baseline is Jedi-Outcast `85f5846`. The [four-way inventory](jkx-gameplay
 | [`game/w_force.c`](#w_force) | 48 | 1 | 25 | 0 | 13 | 9 | 0 |
 | [`game/w_saber.c`](#w_saber) | 26 | 0 | 13 | 1 | 0 | 10 | 2 |
 | [`game/g_weapon.c`](#g_weapon) | 66 | 0 | 42 | 0 | 0 | 24 | 0 |
-| [`cgame/cg_draw.c`](#cg_draw) | 63 | 0 | 0 | 0 | 0 | 63 | 0 |
+| [`cgame/cg_draw.c`](#cg_draw) | 63 | 0 | 24 | 0 | 0 | 39 | 0 |
 | [`cgame/cg_newDraw.c`](#cg_newDraw) | 30 | 0 | 0 | 0 | 0 | 30 | 0 |
 | [`cgame/cg_scoreboard.c`](#cg_scoreboard) | 4 | 0 | 0 | 0 | 0 | 4 | 0 |
 | [`cgame/cg_event.c`](#cg_event) | 15 | 0 | 0 | 0 | 0 | 15 | 0 |
@@ -73,7 +73,7 @@ Source baseline is Jedi-Outcast `85f5846`. The [four-way inventory](jkx-gameplay
 | [`PM_SetMovementDir`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L404) | Open | — | Compare backward diagonal leg orientation before crediting movementDir. |
 | [`PM_ForceJumpingUp`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L437) | Partial | [`ForceJumpVelocity`](../../src/game/jkx/jk2mp/Movement.h#L131) | Positive ascent, height and held input covered. Multiplayer power restrictions incomplete. |
 | [`PM_JumpForDir`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L479) | Open | [`jkxMultiplayerPlayer::JumpPose`](../../src/game/jkx/mp/Player.cpp#L650) | Normal jump direction and backward flag need a separate check from Force flips. |
-| [`PM_SetPMViewAngle`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L513) | Native | [`idPlayer::SetViewAngles`](../../src/game/Player.cpp#L11028) | Native command delta and view update. |
+| [`PM_SetPMViewAngle`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L513) | Native | [`idPlayer::SetViewAngles`](../../src/game/Player.cpp#L11034) | Native command delta and view update. |
 | [`PM_AdjustAngleForWallRun`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L528) | Partial | [`jkxMultiplayerPlayer::AdjustAngleForWallRun`](../../src/game/jkx/mp/Player.cpp#L751) | Side probes and facing implemented. Both wall runs exercised, angle edge cases open. |
 | [`PM_CheckJump`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L630) | Partial | [`jkxMultiplayerPlayer::CheckGroundJump`](../../src/game/jkx/mp/Player.cpp#L714) | Ground launch, wall moves and ranked ascent split across movement hooks. Check mode restrictions and exceptions. |
 | [`PM_CheckWaterJump`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L1295) | Native | [`idPhysics_Player::CheckWaterJump`](../../src/game/physics/Physics_Player.cpp#L1525) | Native clearance and water exit test. |
@@ -86,7 +86,7 @@ Source baseline is Jedi-Outcast `85f5846`. The [four-way inventory](jkx-gameplay
 | [`PM_NoclipMove`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L1740) | Native | [`idPhysics_Player::NoclipMove`](../../src/game/physics/Physics_Player.cpp#L926) | Q4 noclip. |
 | [`PM_FootstepForSurface`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L1810) | Open | — | Surface sound selection needs an MP material comparison. |
 | [`PM_TryRoll`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L1820) | Open | — | Check grounded roll eligibility and locked input separately from flipping. |
-| [`PM_CrashLand`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L1896) | Partial | [`idPlayer::CrashLand`](../../src/game/Player.cpp#L10650) | Native landing handles impact. JK2 roll and event thresholds remain unverified. |
+| [`PM_CrashLand`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L1896) | Partial | [`idPlayer::CrashLand`](../../src/game/Player.cpp#L10656) | Native landing handles impact. JK2 roll and event thresholds remain unverified. |
 | [`PM_CorrectAllSolid`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L2124) | Native | [`idPhysics_Player::CorrectAllSolid`](../../src/game/physics/Physics_Player.cpp#L1098) | Native overlap recovery. |
 | [`PM_GroundTraceMissed`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L2168) | Native | [`idPhysics_Player::CheckGround`](../../src/game/physics/Physics_Player.cpp#L1126) | Native support loss detection. Jump poses tracked separately. |
 | [`PM_GroundTrace`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L2236) | Native | [`idPhysics_Player::CheckGround`](../../src/game/physics/Physics_Player.cpp#L1126) | Native ground contact and walkability. |
@@ -96,14 +96,14 @@ Source baseline is Jedi-Outcast `85f5846`. The [four-way inventory](jkx-gameplay
 | [`PM_RunningAnim`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L2510) | Open | — | Check locomotion classification on remote actors. |
 | [`PM_Footsteps`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L2530) | Open | — | MP cadence, roll and water audio need direct comparison. |
 | [`PM_WaterEvents`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L2693) | Open | — | Check enter, leave, submerge and resurface events. |
-| [`PM_BeginWeaponChange`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L2729) | Partial | [`idPlayer::ScheduleWeaponSwitch`](../../src/game/Player.cpp#L8095) | Selection enters Q4 weapon lowering. JK2 timers and restrictions need matching. |
-| [`PM_FinishWeaponChange`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L2761) | Partial | [`idPlayer::UpdateWeapon`](../../src/game/Player.cpp#L9127) | Q4 raise and ready plus JKX selection acknowledgement. Exact switch windows open. |
+| [`PM_BeginWeaponChange`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L2729) | Partial | [`idPlayer::ScheduleWeaponSwitch`](../../src/game/Player.cpp#L8101) | Selection enters Q4 weapon lowering. JK2 timers and restrictions need matching. |
+| [`PM_FinishWeaponChange`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L2761) | Partial | [`idPlayer::UpdateWeapon`](../../src/game/Player.cpp#L9133) | Q4 raise and ready plus JKX selection acknowledgement. Exact switch windows open. |
 | [`PM_DoChargedWeapons`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L2789) | Partial | [`jkxMultiplayerPlayer::HoldCharge`](../../src/game/jkx/mp/Player.cpp#L606) | Charge steps and release costs implemented. All cancellation paths unproven. |
 | [`PM_ItemUsable`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L3034) | Partial | [`jkxMultiplayerPlayer::UseSentry`](../../src/game/jkx/mp/Player.cpp#L1554) | Sentry clearance, medpack and binocular gates exist. Seeker and shield checks outstanding. |
-| [`PM_Weapon`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L3149) | Partial | [`idPlayer::Weapon_Combat`](../../src/game/Player.cpp#L8800) | Shared player input drives weapon execution. Remaining holdables and mode gates incomplete. |
+| [`PM_Weapon`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L3149) | Partial | [`idPlayer::Weapon_Combat`](../../src/game/Player.cpp#L8806) | Shared player input drives weapon execution. Remaining holdables and mode gates incomplete. |
 | [`PM_Animate`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L3690) | Open | — | Compare gestures, torso timers and action suppression. |
 | [`PM_DropTimers`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L3754) | Native | [`idPhysics_Player::DropTimers`](../../src/game/physics/Physics_Player.cpp#L1623) | Physics timers handled natively. Weapon and pose deadlines have separate owners. |
-| [`PM_UpdateViewAngles`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L3789) | Native | [`idPlayer::UpdateViewAngles`](../../src/game/Player.cpp#L11148) | Native input and view constraints. |
+| [`PM_UpdateViewAngles`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L3789) | Native | [`idPlayer::UpdateViewAngles`](../../src/game/Player.cpp#L11154) | Native input and view constraints. |
 | [`PM_AdjustAttackStates`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L3820) | Partial | [`jkxMultiplayerPlayer::ScopeZoom`](../../src/game/jkx/mp/Player.cpp#L562) | Scope and charge state adapted. Check all alternate input transformations. |
 | [`BG_CmdForRoll`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L4001) | Open | — | Check forced directional command windows. |
 | [`BG_AdjustClientSpeed`](../../.tmp/references/Jedi-Outcast/CODE-mp/game/bg_pmove.c#L4025) | Partial | [`jkxMultiplayerPlayer::ForceSpeedScale`](../../src/game/jkx/mp/Player.cpp#L1455) | Speed multiplier implemented. Carry, roll and class modifiers require review. |
@@ -121,11 +121,11 @@ Source baseline is Jedi-Outcast `85f5846`. The [four-way inventory](jkx-gameplay
 
 | Retail definition | Status | JKX entry or comparison point | Evidence and limits |
 |---|---|---|---|
-| [`CG_BuildSolidList`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_predict.c#L26) | Native | [`idPlayer::LocalClientPredictionThink`](../../src/game/Player.cpp#L20198) | Q4 uses linked clip models in the predicted world. |
+| [`CG_BuildSolidList`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_predict.c#L26) | Native | [`idPlayer::LocalClientPredictionThink`](../../src/game/Player.cpp#L20204) | Q4 uses linked clip models in the predicted world. |
 | [`CG_ClipMoveToEntities`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_predict.c#L65) | Native | [`idPhysics_Player::SlideMove`](../../src/game/physics/Physics_Player.cpp#L232) | Clip world queries include linked entities. |
 | [`CG_Trace`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_predict.c#L130) | Native | [`idPhysics_Player::SlideMove`](../../src/game/physics/Physics_Player.cpp#L232) | Native swept collision query. |
 | [`CG_PointContents`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_predict.c#L147) | Native | [`idPhysics_Player::SetWaterLevel`](../../src/game/physics/Physics_Player.cpp#L1580) | Q4 contents queries replace snapshot iteration. |
-| [`CG_InterpolatePlayerState`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_predict.c#L189) | Native | [`idPlayer::NonLocalClientPredictionThink`](../../src/game/Player.cpp#L20452) | Native remote smoothing and prediction. |
+| [`CG_InterpolatePlayerState`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_predict.c#L189) | Native | [`idPlayer::NonLocalClientPredictionThink`](../../src/game/Player.cpp#L20458) | Native remote smoothing and prediction. |
 | [`CG_TouchItem`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_predict.c#L246) | Open | [`jkxMultiplayerPlayer::PickupMedPack`](../../src/game/jkx/mp/Player.cpp#L1624) | A pickup handler alone does not establish speculative item touch. |
 | [`CG_TouchTriggerPrediction`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_predict.c#L367) | Open | — | Verify predicted teleport and push triggers against server acceptance. |
 | [`CG_EntityStateToPlayerState`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_predict.c#L425) | Native | [`jkxMultiplayerPlayer::ReadFromSnapshot`](../../src/game/jkx/mp/Player.cpp#L405) | Q4 player payload plus JKX state replace entityState reconstruction. |
@@ -326,34 +326,34 @@ Source baseline is Jedi-Outcast `85f5846`. The [four-way inventory](jkx-gameplay
 | [`CG_DrawHead`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L446) | Open | — | Compare visibility, state source and timing in Classic MP. |
 | [`CG_DrawFlagModel`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L468) | Open | — | Compare visibility, state source and timing in Classic MP. |
 | [`DrawAmmo`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L527) | Open | — | Compare visibility, state source and timing in Classic MP. |
-| [`CG_DrawHUDLeftFrame1`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L541) | Open | — | Compare visibility, state source and timing in Classic MP. |
-| [`CG_DrawHUDLeftFrame2`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L553) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawHUDLeftFrame1`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L541) | Partial | [`jkxClassicHud::DrawHUDJK2`](../../src/game/jkx/hud/ClassicHudJK2.cpp#L187) | Outcast dials shared with SP. MP-specific animation timing unverified. |
+| [`CG_DrawHUDLeftFrame2`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L553) | Partial | [`jkxClassicHud::DrawHUDJK2`](../../src/game/jkx/hud/ClassicHudJK2.cpp#L187) | Outcast dials shared with SP. MP-specific animation timing unverified. |
 | [`DrawHealthArmor`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L565) | Open | — | Compare visibility, state source and timing in Classic MP. |
 | [`CG_DrawHealth`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L721) | Open | — | Compare visibility, state source and timing in Classic MP. |
 | [`CG_DrawArmor`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L763) | Open | — | Compare visibility, state source and timing in Classic MP. |
-| [`CG_DrawHUDRightFrame1`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L855) | Open | — | Compare visibility, state source and timing in Classic MP. |
-| [`CG_DrawHUDRightFrame2`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L867) | Open | — | Compare visibility, state source and timing in Classic MP. |
-| [`CG_DrawAmmo`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L878) | Open | — | Compare visibility, state source and timing in Classic MP. |
-| [`CG_DrawForcePower`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L1010) | Open | — | Compare visibility, state source and timing in Classic MP. |
-| [`CG_DrawHUD`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L1055) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawHUDRightFrame1`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L855) | Partial | [`jkxClassicHud::DrawHUDJK2`](../../src/game/jkx/hud/ClassicHudJK2.cpp#L187) | Outcast dials shared with SP. MP-specific animation timing unverified. |
+| [`CG_DrawHUDRightFrame2`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L867) | Partial | [`jkxClassicHud::DrawHUDJK2`](../../src/game/jkx/hud/ClassicHudJK2.cpp#L187) | Outcast dials shared with SP. MP-specific animation timing unverified. |
+| [`CG_DrawAmmo`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L878) | Partial | [`jkxClassicHud::DrawHUDJK2`](../../src/game/jkx/hud/ClassicHudJK2.cpp#L187) | Outcast dials shared with SP. MP-specific animation timing unverified. |
+| [`CG_DrawForcePower`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L1010) | Partial | [`jkxClassicHud::DrawHUDJK2`](../../src/game/jkx/hud/ClassicHudJK2.cpp#L187) | Outcast dials shared with SP. MP-specific animation timing unverified. |
+| [`CG_DrawHUD`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L1055) | Partial | [`jkxClassicHud::DrawHUDJK2`](../../src/game/jkx/hud/ClassicHudJK2.cpp#L187) | Outcast dials shared with SP. MP-specific animation timing unverified. |
 | [`ForcePower_Valid`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L1191) | Open | — | Compare visibility, state source and timing in Classic MP. |
 | [`CG_DrawForceSelect`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L1214) | Open | — | Compare visibility, state source and timing in Classic MP. |
-| [`CG_DrawInvenSelect`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L1370) | Open | — | Compare visibility, state source and timing in Classic MP. |
-| [`CG_DrawStats`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L1563) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawInvenSelect`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L1370) | Partial | [`jkxClassicMatchHud::DrawPlayer`](../../src/game/jkx/jk2mp/hud/ClassicHud.cpp#L87) | Available player and held item state only. Retail timing unverified. |
+| [`CG_DrawStats`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L1563) | Partial | [`jkxClassicHud::DrawHUDJK2`](../../src/game/jkx/hud/ClassicHudJK2.cpp#L187) | Outcast dials shared with SP. MP-specific animation timing unverified. |
 | [`CG_DrawTeamBackground`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L1602) | Open | — | Compare visibility, state source and timing in Classic MP. |
-| [`CG_DrawMiniScoreboard`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L1639) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawMiniScoreboard`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L1639) | Partial | [`jkxClassicMatchHud::DrawMatch`](../../src/game/jkx/jk2mp/hud/ClassicHud.cpp#L152) | Native match publications. Partial layout and lifecycle coverage. |
 | [`CG_DrawEnemyInfo`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L1682) | Open | — | Compare visibility, state source and timing in Classic MP. |
 | [`CG_DrawSnapshot`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L1813) | Open | — | Compare visibility, state source and timing in Classic MP. |
 | [`CG_DrawFPS`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L1832) | Open | — | Compare visibility, state source and timing in Classic MP. |
-| [`CG_DrawTimer`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L1875) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawTimer`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L1875) | Partial | [`jkxClassicMatchHud::DrawMatch`](../../src/game/jkx/jk2mp/hud/ClassicHud.cpp#L152) | Native match publications. Partial layout and lifecycle coverage. |
 | [`CG_DrawTeamOverlay`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L1904) | Open | — | Compare visibility, state source and timing in Classic MP. |
 | [`CG_DrawPowerupIcons`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2072) | Open | — | Compare visibility, state source and timing in Classic MP. |
-| [`CG_DrawUpperRight`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2135) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawUpperRight`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2135) | Partial | [`jkxClassicMatchHud::DrawMatch`](../../src/game/jkx/jk2mp/hud/ClassicHud.cpp#L152) | Native match publications. Partial layout and lifecycle coverage. |
 | [`CG_DrawReward`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2166) | Open | — | Compare visibility, state source and timing in Classic MP. |
 | [`CG_AddLagometerFrameInfo`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2263) | Open | — | Compare visibility, state source and timing in Classic MP. |
 | [`CG_AddLagometerSnapshotInfo`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2281) | Open | — | Compare visibility, state source and timing in Classic MP. |
-| [`CG_DrawDisconnect`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2302) | Open | — | Compare visibility, state source and timing in Classic MP. |
-| [`CG_DrawLagometer`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2354) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawDisconnect`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2302) | Partial | [`jkxClassicMatchHud::DrawMatch`](../../src/game/jkx/jk2mp/hud/ClassicHud.cpp#L152) | Native match publications. Partial layout and lifecycle coverage. |
+| [`CG_DrawLagometer`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2354) | Partial | [`jkxClassicMatchHud::DrawMatch`](../../src/game/jkx/jk2mp/hud/ClassicHud.cpp#L152) | Native match publications. Partial layout and lifecycle coverage. |
 | [`CG_CenterPrint`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2474) | Open | — | Compare visibility, state source and timing in Classic MP. |
 | [`CG_DrawCenterString`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2499) | Open | — | Compare visibility, state source and timing in Classic MP. |
 | [`CG_DrawCrosshair`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2567) | Open | — | Compare visibility, state source and timing in Classic MP. |
@@ -362,21 +362,21 @@ Source baseline is Jedi-Outcast `85f5846`. The [four-way inventory](jkx-gameplay
 | [`CG_SaberClashFlare`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2764) | Open | — | Compare visibility, state source and timing in Classic MP. |
 | [`CG_DrawHolocronIcons`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2816) | Open | — | Compare visibility, state source and timing in Classic MP. |
 | [`CG_IsDurationPower`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2854) | Open | — | Compare visibility, state source and timing in Classic MP. |
-| [`CG_DrawActivePowers`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2871) | Open | — | Compare visibility, state source and timing in Classic MP. |
-| [`CG_DrawRocketLocking`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2917) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawActivePowers`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2871) | Partial | [`jkxClassicMatchHud::DrawPlayer`](../../src/game/jkx/jk2mp/hud/ClassicHud.cpp#L87) | Available player and held item state only. Retail timing unverified. |
+| [`CG_DrawRocketLocking`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L2917) | Partial | [`jkxClassicMatchHud::DrawPlayer`](../../src/game/jkx/jk2mp/hud/ClassicHud.cpp#L87) | Available player and held item state only. Retail timing unverified. |
 | [`CG_ScanForCrosshairEntity`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3042) | Open | — | Compare visibility, state source and timing in Classic MP. |
 | [`CG_DrawCrosshairNames`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3174) | Open | — | Compare visibility, state source and timing in Classic MP. |
-| [`CG_DrawSpectator`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3266) | Open | — | Compare visibility, state source and timing in Classic MP. |
-| [`CG_DrawVote`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3312) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawSpectator`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3266) | Partial | [`jkxClassicMatchHud::DrawMatch`](../../src/game/jkx/jk2mp/hud/ClassicHud.cpp#L152) | Native match publications. Partial layout and lifecycle coverage. |
+| [`CG_DrawVote`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3312) | Partial | [`jkxClassicMatchHud::DrawMatch`](../../src/game/jkx/jk2mp/hud/ClassicHud.cpp#L152) | Native match publications. Partial layout and lifecycle coverage. |
 | [`CG_DrawTeamVote`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3347) | Open | — | Compare visibility, state source and timing in Classic MP. |
-| [`CG_DrawScoreboard`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3415) | Open | — | Compare visibility, state source and timing in Classic MP. |
-| [`CG_DrawIntermission`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3488) | Open | — | Compare visibility, state source and timing in Classic MP. |
-| [`CG_DrawFollow`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3503) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawScoreboard`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3415) | Partial | [`jkxClassicMatchHud::DrawScoreboard`](../../src/game/jkx/jk2mp/hud/ClassicHud.cpp#L270) | Native ranking and spectator rows. No retail tournament awards. |
+| [`CG_DrawIntermission`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3488) | Partial | [`jkxClassicMatchHud::DrawScoreboard`](../../src/game/jkx/jk2mp/hud/ClassicHud.cpp#L270) | Native ranking and spectator rows. No retail tournament awards. |
+| [`CG_DrawFollow`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3503) | Partial | [`jkxClassicMatchHud::DrawMatch`](../../src/game/jkx/jk2mp/hud/ClassicHud.cpp#L152) | Native match publications. Partial layout and lifecycle coverage. |
 | [`CG_DrawTemporaryStats`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3522) | Open | — | Compare visibility, state source and timing in Classic MP. |
-| [`CG_DrawAmmoWarning`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3554) | Open | — | Compare visibility, state source and timing in Classic MP. |
-| [`CG_DrawWarmup`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3589) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawAmmoWarning`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3554) | Partial | [`jkxClassicMatchHud::DrawPlayer`](../../src/game/jkx/jk2mp/hud/ClassicHud.cpp#L87) | Available player and held item state only. Retail timing unverified. |
+| [`CG_DrawWarmup`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3589) | Partial | [`jkxClassicMatchHud::DrawMatch`](../../src/game/jkx/jk2mp/hud/ClassicHud.cpp#L152) | Native match publications. Partial layout and lifecycle coverage. |
 | [`CG_DrawTimedMenus`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3704) | Open | — | Compare visibility, state source and timing in Classic MP. |
-| [`CG_DrawFlagStatus`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3715) | Open | — | Compare visibility, state source and timing in Classic MP. |
+| [`CG_DrawFlagStatus`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3715) | Partial | [`jkxClassicMatchHud::DrawMatch`](../../src/game/jkx/jk2mp/hud/ClassicHud.cpp#L152) | Native match publications. Partial layout and lifecycle coverage. |
 | [`CG_Draw2D`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L3802) | Open | — | Compare visibility, state source and timing in Classic MP. |
 | [`CG_DrawTourneyScoreboard`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L4388) | Open | — | Compare visibility, state source and timing in Classic MP. |
 | [`CG_DrawActive`](../../.tmp/references/Jedi-Outcast/CODE-mp/cgame/cg_draw.c#L4398) | Open | — | Compare visibility, state source and timing in Classic MP. |

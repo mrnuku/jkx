@@ -91,13 +91,17 @@ def launch(args, role, options, commands):
                     logFileName="logs/prediction.log", s_noSound=1, s_volume=0, s_musicVolume=0,
                     in_mouse=0, in_joystick=0, com_skipLoadingContinue=1, com_skipModVideos=1,
                     win_allowMultipleInstances=1, net_ip="127.0.0.1", net_enableIPv6=0,
-                    net_LANServer=1, net_allowCheats=1, net_clientDownload=0, ui_autoJoin=1, si_gameType="Duel" if args.lock else "DM",
+                    net_LANServer=1, net_allowCheats=1, net_clientDownload=0, ui_autoJoin=1, si_gameType="Duel" if args.lock or args.hud == "duel" else "DM",
                     com_gameMode="MP", r_renderApi="gl", r_fullscreen=0, r_fullscreenDesktop=0,
                     r_borderless=0, r_borderlessDefaultMigrated=1, r_mode=-1, r_screen=1,
                     r_customWidth=1280, r_customHeight=720, r_windowWidth=1280, r_windowHeight=720,
                     win_xpos=args.x + (1320 if role in ('client2', 'client3') else 0),
                     win_ypos=845 if role == 'client3' else 80,
                     d_predictionLog=1, r_swapInterval=0, com_maxfps=60)
+    if args.hud:
+        # Windows can stall both clients for over 40 seconds during cold asset verification.
+        settings.update(net_clientServerTimeout=240, net_serverClientTimeout=240, win_noActivate=1,
+                        com_showFPS=0, con_notifyTime=0)
     if args.deploy or args.packs or args.empty or args.charge_guard:
         settings["developer"] = 1
         settings["g_debugWeapon"] = 1
@@ -910,6 +914,31 @@ def check_sentry_lifetime(mode):
         print(role, "sentry", actions, placed)
 
 
+def check_hud(data, slot, clients, mode):
+    """Match the idle HUD to the last local movement sample and the held board."""
+    frame = None
+    samples = 0
+    captures = []
+    for line in data.splitlines():
+        if line.startswith(f"JKX_MOVE client={slot} "):
+            frame = dict(re.findall(r"(\w+)=(-?\d+)", line))
+        elif line.startswith(f"JKX_MP_HUD local={slot} view={slot} ") and frame:
+            hud = dict(re.findall(r"(\w+)=(-?\d+)", line))
+            if (hud["hp"], hud["force"]) != (frame["hp"], frame["energy"]):
+                raise AssertionError((line, frame))
+            samples += 1
+        elif line.startswith(f"Wrote screenshots/mp-{mode}-"):
+            captures.append(line.strip().split("-")[-1])
+    if not samples or f"JKX_MP_BOARD rows={clients} local={slot} " not in data:
+        raise AssertionError(f"Missing live player or board samples for slot {slot}")
+    if captures != ["hud.png", "board.png", "scale.png", "stock.png"]:
+        raise AssertionError(captures)
+    after_stock = data.split(f"Wrote screenshots/mp-{mode}-stock.png")[-1]
+    if f"JKX_MP_HUD local={slot} " not in after_stock:
+        raise AssertionError("Classic did not resume after Stock")
+    print(mode, slot, samples, "HUD samples matched", captures)
+
+
 def run(args):
     jobs = []
     try:
@@ -917,7 +946,7 @@ def run(args):
         walls = "front" if args.charge_guard or args.sentry == "blocked" else args.acrobatics
         three_spawns = args.fanout or args.reconnect
         arena_name = MAP + ("_sentry_" + ("clear" if args.sentry == "reject" else args.sentry) if args.sentry else "_optics" if args.binoculars == "pickup" else "_bacta" if args.bacta else "_fanout" if three_spawns else "_rear" if rear else "_front" if walls == "front" else "_walls" if walls else "")
-        if args.lock or three_spawns:
+        if args.lock or args.hud or three_spawns:
             declarations = RUNTIME / "jkx/def"
             declarations.mkdir(exist_ok=True)
             (declarations / f"{Path(arena_name).name}.def").write_text(
@@ -941,10 +970,10 @@ def run(args):
                                           d_rejectFirstForceImpulse=int(args.reject), d_rejectFirstInput=int(args.reject_input or args.reject_saber or args.sentry == "reject"),
                              d_saberBattleLog=int(args.contact or args.idle_blade or bool(args.guard) or bool(args.lock)), net_serverDedicated=1, si_pure=0,
                              si_maxPlayers=4, si_countDown=4, si_mapCycle=arena_name, g_mapRotation=0, g_mapQueue=0, g_mapPick=0,
-                             g_gameReviewPause=8 if args.lock == "disconnect" else 30, si_warmup=int(bool(args.lock)), bot_minPlayers=0), ["+spawnServer", arena_name])
+                             g_gameReviewPause=8 if args.lock == "disconnect" else 30, si_warmup=int(bool(args.lock) or args.hud == "duel"), bot_minPlayers=0), ["+spawnServer", arena_name])
         jobs.append(server)
         position_server_console(server, args.x)
-        wait(server, log, "Server spawned on port 28990")
+        wait(server, log, "Server spawned on port 28990", timeout=420 if args.hud else 60)
         for i in range(1, args.clients + 1):
             role = f"client{i}"
             game = OUT / role / "jkx"
@@ -1337,6 +1366,18 @@ def run(args):
                     "set g_autoExecAfterMapLoad rejoined.cfg\nreconnect\n")
                 (game / "rejoined.cfg").write_text(
                     "waitMsec 2500\nopenq4_reportMPState\necho PREDICT_END\n")
+            if args.hud:
+                prefix = f"mp-{args.hud}"
+                commands = ["set cg_hudStyle classic", "waitMsec 2000", "echo PREDICT_START",
+                            "waitMsec 8500", "say JKX", "waitMsec 600", f'screenshot "screenshots/{prefix}-hud.png"',
+                            "testScoreboard 3000", "waitMsec 1200", f'screenshot "screenshots/{prefix}-board.png"',
+                            "waitMsec 2300", "set ui_hudScale 1.25", "waitMsec 600", f'screenshot "screenshots/{prefix}-scale.png"',
+                            "set ui_hudScale 1", "set cg_hudStyle stock", "waitMsec 700",
+                            f'screenshot "screenshots/{prefix}-stock.png"', "set cg_hudStyle classic", "waitMsec 1200",
+                            "echo PREDICT_END", ""]
+                (game / "hud_gate.cfg").write_text("waitMsec 500\nexec hud_gate.cfg\n")
+                (game / "hud_gate.ready").write_text("\n".join(commands[3:]))
+                (game / "actions.cfg").write_text("\n".join(commands[:3] + ["exec hud_gate.cfg", ""]))
             proc, path = launch(args, role, dict(net_port=28990+i, ui_name=role, ui_spectate="Play",
                                 d_saberBattleLog=int(args.guard == "mutual" or args.shock_respawn),
                                 net_forceLatency=args.latency, net_forceJitter=args.jitter,
@@ -1344,7 +1385,18 @@ def run(args):
                                 g_autoExecAfterMapLoad="actions.cfg", g_autoExecAfterMapLoadDelayMs=500),
                                 ["+connect", "127.0.0.1:28990"])
             jobs.append(proc)
-            wait(proc, path, "PREDICT_START", server=server)
+            wait(proc, path, "PREDICT_START", timeout=420 if args.hud else 60, server=server)
+        if args.hud:
+            for i in range(1, args.clients+1):
+                gate = OUT / f"client{i}/jkx/hud_gate.cfg"
+                gate.with_suffix(".ready").replace(gate)
+            for i in range(1, args.clients+1):
+                wait(jobs[i], OUT / f"client{i}/jkx/logs/prediction.log", "PREDICT_END", server=server)
+            for i in range(1, args.clients+1):
+                log = OUT / f"client{i}/jkx/logs/prediction.log"
+                data = log.read_text(errors="replace")
+                check_hud(data, i-1, args.clients, args.hud)
+            return
         if args.sentry:
             game = OUT / "client1/jkx"
             pending = game / "pending.cfg"
@@ -2468,6 +2520,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--compile", action="store_true")
+    parser.add_argument("--hud", choices=("ffa","duel"))
     parser.add_argument("--clients", type=int, choices=[1, 2], default=1)
     parser.add_argument("--x", type=int, required=True, help="Secondary display window X")
     for option in ("latency", "jitter", "drop"):
