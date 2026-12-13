@@ -41,8 +41,7 @@ struct predictionState_t {
 	bool  levitating	  = false;
 	int	  speedUntil	  = 0;
 	int	  speedCancelTime = 0;
-	float speedScale	  = 1.0f;
-	bool			 counterGesture	 = false;
+	float			 speedScale		 = 1.0f;
 	handExtend_t	 hand			 = handExtend_t::None;
 	int				 throwReady		 = 0;
 	int	  handUntil		  = 0;

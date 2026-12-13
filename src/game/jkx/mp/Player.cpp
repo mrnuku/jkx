@@ -77,8 +77,9 @@ void jkx::predictionState_t::Write( idBitMsgDelta &msg ) const {
 	msg.WriteLong( speedCancelTime );
 	msg.WriteFloat( speedScale );
 	msg.WriteLong( handUntil );
-	msg.WriteBits( int( hand ), 3 );
-	msg.WriteBits( counterGesture, 1 );
+	// Retain the two existing delta fields, including their separate change bits.
+	msg.WriteBits( int( hand ) & 7, 3 );
+	msg.WriteBits( int( hand ) >> 3, 1 );
 	msg.WriteLong( throwReady );
 	msg.WriteLong( lightningUntil );
 	msg.WriteLong( lightningReady );
@@ -146,8 +147,8 @@ void jkx::predictionState_t::Read( const idBitMsgDelta &msg ) {
 	speedCancelTime = msg.ReadLong( );
 	speedScale		= msg.ReadFloat( );
 	handUntil			  = msg.ReadLong( );
-	hand				  = static_cast<handExtend_t>( msg.ReadBits( 3 ) );
-	counterGesture		  = msg.ReadBits( 1 ) != 0;
+	const int gesture	  = msg.ReadBits( 3 );
+	hand				  = static_cast<handExtend_t>( gesture | ( msg.ReadBits( 1 ) << 3 ) );
 	throwReady			  = msg.ReadLong( );
 	lightningUntil	= msg.ReadLong( );
 	lightningReady	= msg.ReadLong( );
@@ -342,7 +343,8 @@ bool jkxMultiplayerPlayer::ScopeZoom( const usercmd_t &cmd, bool enabled ) {
 		const bool active = scope.active;
 		const bool locked = scope.locked;
 		scope.Update( gameLocal.time,
-					  enabled && health > 0 && !spectating && weapon && weapon->spawnArgs.GetBool( "disruptor" ),
+					  enabled && !jkx::KnockedDown( predicted.hand ) && health > 0 && !spectating && weapon &&
+						  weapon->spawnArgs.GetBool( "disruptor" ),
 					  weapon && gameLocal.time >= weapon->GetNextAttackTime( ) && NetworkChargeStart( weapon ) < 0,
 					  ( cmd.buttons & BUTTON_ZOOM ) != 0, cmd.forwardmove || cmd.rightmove || cmd.upmove > 0 );
 		if ( d_predictionLog.GetBool( ) && ( active != scope.active || locked != scope.locked ) &&
@@ -451,12 +453,11 @@ void jkxMultiplayerPlayer::ForceKickFlip( jkxMultiplayerPlayer &target, const id
 	const int strength = jkx::KickFlipDamage( oppDir.Normalize( ) );
 	target.Damage( this, this, oppDir, "damage_kick_flip_mp", strength, INVALID_JOINT );
 	if ( target.health <= 0 ||
-		 ( target.predicted.hand == jkx::handExtend_t::Knockdown && target.predicted.handUntil > gameLocal.time ) ) {
+		 ( jkx::KnockedDown( target.predicted.hand ) && target.predicted.handUntil > gameLocal.time ) ) {
 		return;
 	}
 	const bool knockdown = jkx::KickFlipKnockdown( 1 + gameLocal.random.RandomInt( 10 ) );
 	if ( knockdown ) {
-		target.predicted.counterGesture = true;
 		target.predicted.hand			= jkx::handExtend_t::Knockdown;
 		target.predicted.handUntil		= gameLocal.time + 1100;
 	}
@@ -793,7 +794,27 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 	if ( predicted.style.saberCycleQueue && !SaberBusy( ) ) {
 		predicted.style.Update( false );
 	}
-	if ( predicted.hand == jkx::handExtend_t::Knockdown && predicted.handUntil > gameLocal.time ) {
+	if ( jkx::KnockedDown( predicted.hand ) ) {
+		const jkx::handExtend_t previous = predicted.hand;
+		const int rise = jkx::UpdateKnockdown( predicted.hand, predicted.handUntil, gameLocal.time, cmd.upmove,
+											   ForceRank( "force_jump_level" ) );
+		if ( rise ) {
+			idVec3 velocity = physics.GetLinearVelocity( );
+			velocity.z		= rise;
+			physics.SetLinearVelocity( velocity );
+		}
+		if ( jkx::KnockedDown( predicted.hand ) && ( cmd.buttons & BUTTON_ATTACK ) && d_predictionLog.GetBool( ) &&
+			 gameLocal.isNewFrame ) {
+			gameLocal.Printf( "JKX_GETUP_BLOCK slot=%d time=%d\n", entityNumber, gameLocal.time );
+		}
+		if ( previous != predicted.hand && d_predictionLog.GetBool( ) && gameLocal.isNewFrame ) {
+			gameLocal.Printf( "JKX_GETUP slot=%d time=%d until=%d rise=%d\n", entityNumber, gameLocal.time,
+							  predicted.handUntil, rise );
+		}
+	}
+	if ( jkx::KnockedDown( predicted.hand ) ) {
+		usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
+		cmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
 		cmd.forwardmove = 0;
 		cmd.rightmove	= 0;
 		cmd.upmove		= 0;
@@ -1103,22 +1124,31 @@ void jkxMultiplayerPlayer::ApplyForceImpulse( int impulse ) {
 const char *jkxMultiplayerPlayer::ForceHandPose( ) const {
 	// Incoming gestures first become visible at snapshot delivery. Follow the
 	// observed actor clock for presentation only, including a local counter.
-	const int now = gameLocal.isClient && ( predicted.counterGesture || !IsLocalClient( ) )
+	const int now = gameLocal.isClient && ( int( predicted.hand ) >= 8 || !IsLocalClient( ) )
 						? gestureSnapshotTime + Max( 0, gameLocal.realClientTime - gestureReceivedTime )
 						: gameLocal.time;
 	if ( predicted.lightningUntil > now || predicted.gripUntil > now ) {
 		return "BOTH_FORCEGRIP_HOLD";
 	}
-	if ( predicted.handUntil <= now ) {
+	if ( predicted.handUntil < now || ( predicted.handUntil == now && !jkx::KnockedDown( predicted.hand ) ) ) {
 		return NULL;
 	}
 	switch ( predicted.hand ) {
+		case jkx::handExtend_t::CounterPull:
 		case jkx::handExtend_t::Pull:
 			return "BOTH_FORCEPULL";
+		case jkx::handExtend_t::CounterPush:
 		case jkx::handExtend_t::Push:
 			return "BOTH_FORCEPUSH";
 		case jkx::handExtend_t::Choke:
 			return "BOTH_CHOKE3";
+		case jkx::handExtend_t::Getup:
+			return "BOTH_GETUP1";
+		case jkx::handExtend_t::QuickGetup:
+			return "BOTH_FORCE_GETUP_B3";
+		case jkx::handExtend_t::ForceGetup:
+			return "BOTH_FORCE_GETUP_B1";
+		case jkx::handExtend_t::QuickKnockdown:
 		case jkx::handExtend_t::Knockdown:
 			return "BOTH_KNOCKDOWN1";
 		default:
@@ -1141,7 +1171,6 @@ void jkxMultiplayerPlayer::StartThrowGesture( bool pull ) {
 void jkxMultiplayerPlayer::ForceThrow( int rank, bool pull ) {
 	predicted.forcePower -= 20;
 	StartThrowGesture( pull );
-	predicted.counterGesture = false;
 	if ( gameLocal.isClient ) {
 		return;
 	}
@@ -1265,7 +1294,7 @@ void jkxMultiplayerPlayer::ApplyThrow( jkxMultiplayerPlayer &target, int rank, b
 	const int counter = target.CanThrow( ) && target.GetPhysics( )->HasGroundContacts( ) ? defense : 0;
 	if ( counter ) {
 		target.StartThrowGesture( pull );
-		target.predicted.counterGesture = true;
+		target.predicted.hand = pull ? jkx::handExtend_t::CounterPull : jkx::handExtend_t::CounterPush;
 	}
 	idVec3		dir		 = target.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( );
 	const float distance = dir.Normalize( );
@@ -1276,9 +1305,8 @@ void jkxMultiplayerPlayer::ApplyThrow( jkxMultiplayerPlayer &target, int rank, b
 		target.TossClientWeapon( direction * 500.0f );
 	}
 	if ( jkx::ThrowKnockdown( rank, defense, distance ) &&
-		 ( target.predicted.hand != jkx::handExtend_t::Knockdown || target.predicted.handUntil <= gameLocal.time ) ) {
-		target.predicted.counterGesture = true;
-		target.predicted.hand			= jkx::handExtend_t::Knockdown;
+		 ( !jkx::KnockedDown( target.predicted.hand ) || target.predicted.handUntil <= gameLocal.time ) ) {
+		target.predicted.hand			= jkx::handExtend_t::QuickKnockdown;
 		target.predicted.handUntil		= gameLocal.time + 1100;
 	}
 	if ( target.predicted.gripUntil && target.predicted.gripTarget == gameLocal.GetSpawnId( this ) &&
@@ -1354,7 +1382,6 @@ void jkxMultiplayerPlayer::ForceTelepathy( int rank ) {
 	predicted.trickTargets	  = targets;
 	predicted.trickUntil	  = now + jkx::MindTrickDuration( rank );
 	predicted.trickCancelTime = now + ( rank == 1 ? 0 : 1500 );
-	predicted.counterGesture  = false;
 	predicted.hand			  = jkx::handExtend_t::Push;
 	predicted.handUntil		  = now + 1000;
 	predicted.forcePower -= 20;
@@ -1531,7 +1558,6 @@ void jkxMultiplayerPlayer::DoGripAction( jkxMultiplayerPlayer &target, int rank 
 		}
 		target.predicted.hand			= jkx::handExtend_t::Choke;
 		target.predicted.handUntil		= now + 2000;
-		target.predicted.counterGesture = true;
 		if ( d_predictionLog.GetBool( ) ) {
 			gameLocal.Printf( "JKX_SQUEEZE target=%d time=%d damage=%d hp=%d\n", target.entityNumber, now, squeeze,
 							  target.health );
@@ -1544,7 +1570,7 @@ void jkxMultiplayerPlayer::RunHeldPowers( const usercmd_t &cmd ) {
 	UpdateMindTrickEnts( );
 	const bool grip		 = ( cmd.buttons & BUTTON_FORCE_GRIP ) != 0;
 	const bool lightning = ( cmd.buttons & BUTTON_FORCE_LIGHTNING ) != 0;
-	if ( predicted.handUntil > now ) {
+	if ( predicted.handUntil > now || jkx::KnockedDown( predicted.hand ) ) {
 		usercmd.buttons &= ~BUTTON_ATTACK;
 		return;
 	}

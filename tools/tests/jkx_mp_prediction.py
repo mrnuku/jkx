@@ -402,7 +402,7 @@ def run(args):
                 if file.stat().st_mtime < started:
                     raise RuntimeError(file)
                 shutil.move(file, directory / file.name)
-        rank = (3 if args.disarm else 0) or (2 if args.escape or args.reciprocal else 0) or args.grip or args.lightning or args.expiry or args.recovery or args.mobility or args.trick or args.push or args.pull or (3 if args.lock == "push" else 0)
+        rank = (3 if args.disarm or args.getup else 0) or (2 if args.escape or args.reciprocal else 0) or args.grip or args.lightning or args.expiry or args.recovery or args.mobility or args.trick or args.push or args.pull or (3 if args.lock == "push" else 0)
         server, log = launch(args, "server", dict(net_port=28990, d_predictionForceRank=rank,
                                           d_rejectFirstForceImpulse=int(args.reject), d_rejectFirstInput=int(args.reject_input),
                              d_saberBattleLog=int(args.contact or bool(args.lock)), net_serverDedicated=1, si_pure=0,
@@ -430,6 +430,14 @@ def run(args):
                 if (args.push or args.pull) and i == 2:
                     actions = f"_impulse{55 if args.pull else 54}\nwaitMsec 2000\n"
                 (game / "actions.cfg").write_text("waitMsec 2000\necho PREDICT_START\n" + actions + "echo PREDICT_END\n")
+            if args.getup:
+                commands = ["waitMsec 2000", "echo PREDICT_START"]
+                if i == 1:
+                    (game / "approach.cfg").write_text("waitMsec 50\nexec approach.cfg\n")
+                    commands.append("exec approach.cfg")
+                else:
+                    commands.extend(["waitMsec 2300", "_impulse54", "waitMsec 5300"])
+                (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.disarm:
                 commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse1"]
                 if i == 1:
@@ -671,6 +679,16 @@ def run(args):
                                 ["+connect", "127.0.0.1:28990"])
             jobs.append(proc)
             wait(proc, path, "PREDICT_START", server=server)
+        if args.getup:
+            victim = OUT / "client1/jkx"
+            pending = victim / "pending.cfg"
+            recover = "_moveUp" if args.getup == "force" else '""'
+            pending.write_text('waitMsec 1750\nset in_movementProbe _forward\nwaitMsec 1050\n'
+                               f'set in_movementProbe {recover}\nwaitMsec 850\nset in_movementProbe ""\n'
+                               'set in_presentationViewProbeAttack 1\nwaitMsec 120\nset in_presentationViewProbeAttack 0\n'
+                               'waitMsec 1800\nset in_presentationViewProbeAttack 1\nwaitMsec 300\n'
+                               'set in_presentationViewProbeAttack 0\nwaitMsec 1200\n')
+            pending.replace(victim / "approach.cfg")
         if args.disarm:
             victim = OUT / "client1/jkx"
             pending = victim / "pending.cfg"
@@ -767,6 +785,30 @@ def run(args):
         if not budgets or any(bits <= 0 or bits > cap for bits, cap in budgets):
             raise RuntimeError("Missing or oversized player state")
         print("Largest player baseline in bits (used, available)", max(budgets))
+        if args.getup:
+            authority = log.read_text(errors="replace")
+            defender = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
+            caster = path.read_text(errors="replace")
+            shoves = re.findall(r"JKX_SHOVE slot=1 target=0 pull=0 rank=3 counter=2 .* hand=1100 .* frame=(\d+)", authority)
+            if len(shoves) != 1:
+                raise RuntimeError(f"Expected a single knockdown {shoves}")
+            start = int(shoves[0]) * 16 + 1104
+            duration, rise, clip = (800, 300, "BOTH_FORCE_GETUP_B1") if args.getup == "force" else (600, 200, "BOTH_FORCE_GETUP_B3")
+            end = start + (duration // 16 + 1) * 16
+            for data in (authority, defender, caster):
+                for pose in ("BOTH_KNOCKDOWN1", clip):
+                    if f"JKX_HAND slot=0 pose={pose} legs={pose}" not in data:
+                        raise RuntimeError(f"Missing full-body {pose}")
+            for data in (authority, defender):
+                transitions = re.findall(r"JKX_GETUP slot=0 time=(\d+) until=(\d+) rise=(\d+)", data)
+                if transitions != [(str(start), str(start + duration), str(rise)), (str(end), "0", "0")]:
+                    raise RuntimeError(f"Wrong recovery timing {transitions}, expected {start}..{end}")
+                blocked = re.findall(r"JKX_GETUP_BLOCK slot=0 time=(\d+)", data)
+                cuts = re.findall(r"JKX_CUT slot=0 frame=(\d+) .* phase=2 ", data)
+                if not any(start <= int(t) < end for t in blocked) or not cuts or int(cuts[0]) * 16 < end:
+                    raise RuntimeError(f"Attack arbitration {blocked} {cuts[:1]}")
+            print(clip, start, end, "rise", rise)
+            return
         if args.disarm:
             authority = log.read_text(errors="replace")
             defender = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
@@ -1448,6 +1490,7 @@ if __name__ == "__main__":
     scenario.add_argument("--disarm", action="store_true")
     scenario.add_argument("--escape", action="store_true")
     scenario.add_argument("--recovery", type=int, choices=(1, 2, 3))
+    scenario.add_argument("--getup", choices=("quick", "force"))
     scenario.add_argument("--kick", action="store_true")
     scenario.add_argument("--reciprocal", type=int, choices=(1, 2), help="Client that initiates reciprocal Grip")
     scenario.add_argument("--grip", type=int, choices=(1, 2, 3))
@@ -1479,6 +1522,6 @@ if __name__ == "__main__":
         parser.error("--expiry and --mobility measure a single local player")
     if args.last_alt and args.empty != 8:
         parser.error("--last-alt requires --empty 8")
-    if args.kick or args.rocket or args.disarm or args.escape or args.reciprocal or args.grip or args.lightning or args.recovery or args.trick or args.lock or args.contact or args.push or args.pull or args.throw_guard:
+    if args.getup or args.kick or args.rocket or args.disarm or args.escape or args.reciprocal or args.grip or args.lightning or args.recovery or args.trick or args.lock or args.contact or args.push or args.pull or args.throw_guard:
         args.clients = 2
     run(args)

@@ -1290,6 +1290,25 @@ int main( ) {
 		return 1;
 	}
 	using jkx::jumpMove_t;
+	for ( int i = 0; i < 3; ++i ) {
+		using jkx::handExtend_t;
+		handExtend_t	   hand		   = i == 0 ? handExtend_t::Knockdown : handExtend_t::QuickKnockdown;
+		const int		   durations[] = { 1000, 600, 800 };
+		const int		   speeds[]	   = { 0, 200, 300 };
+		const handExtend_t poses[]	   = { handExtend_t::Getup, handExtend_t::QuickGetup, handExtend_t::ForceGetup };
+		int				   until	   = 1100;
+		if ( jkx::UpdateKnockdown( hand, until, 1100, 127, 2 ) || until != 1100 ||
+			 jkx::UpdateKnockdown( hand, until, 1104,
+								   i == 0	? 127
+								   : i == 1 ? 0
+											: -127,
+								   i ? 2 : 1 ) != speeds[ i ] ||
+			 hand != poses[ i ] || until != 1104 + durations[ i ] ||
+			 jkx::UpdateKnockdown( hand, until, until, 127, 2 ) || hand != poses[ i ] ||
+			 jkx::UpdateKnockdown( hand, until, until + 1, 127, 2 ) || until || hand != handExtend_t::None ) {
+			return 1;
+		}
+	}
 	if ( jkx::KickFlipDamage( 419.99f ) != 20 || jkx::KickFlipDamage( 420.0f ) != 21 || !jkx::KickFlipKnockdown( 3 ) ||
 		 jkx::KickFlipKnockdown( 4 ) ) {
 		return 1;

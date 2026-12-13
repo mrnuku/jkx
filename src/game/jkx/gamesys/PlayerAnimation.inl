@@ -275,7 +275,8 @@ void idPlayer::UpdateAnimState( ) {
 	const char		 *handPose	   = networkPlayer ? networkPlayer->ForceHandPose( ) : NULL;
 	if ( handPose ) {
 		torso = handPose;
-		if ( !idStr::Cmp( handPose, "BOTH_KNOCKDOWN1" ) ) {
+		if ( !idStr::Cmp( handPose, "BOTH_KNOCKDOWN1" ) || !idStr::Cmp( handPose, "BOTH_GETUP1" ) ||
+			 !idStr::Cmpn( handPose, "BOTH_FORCE_GETUP_", 17 ) ) {
 			legs = handPose;
 		}
 	}
@@ -335,8 +336,9 @@ void idPlayer::UpdateAnimState( ) {
 		}
 	}
 	if ( handPose && gameLocal.isNewFrame && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
-		gameLocal.Printf( "JKX_HAND slot=%d pose=%s\n", entityNumber,
-						  animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
+		gameLocal.Printf( "JKX_HAND slot=%d pose=%s legs=%s\n", entityNumber,
+						  animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ),
+						  animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) );
 	}
 	if ( airClip && gameLocal.isNewFrame && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 		gameLocal.Printf( "JKX_AIR slot=%d time=%d start=%d request=%s legs=%s torso=%s\n", entityNumber, gameLocal.time, jumpStart, airClip,

@@ -92,9 +92,46 @@ enum class handExtend_t {
 	None,
 	Push,
 	Pull,
-	Knockdown,
-	Choke
+	// Preserve the JKX snapshot's high bit for incoming gestures.
+	CounterPush	   = 9,
+	CounterPull	   = 10,
+	Knockdown	   = 11,
+	Choke		   = 12,
+	QuickKnockdown = 13,
+	Getup		   = 14,
+	QuickGetup	   = 15,
+	ForceGetup	   = 5
 };
+
+constexpr bool KnockedDown( handExtend_t hand ) {
+	return hand == handExtend_t::Knockdown || hand == handExtend_t::QuickKnockdown || hand == handExtend_t::Getup ||
+		   hand == handExtend_t::QuickGetup || hand == handExtend_t::ForceGetup;
+}
+
+// WP_ForcePowersUpdate keeps the recovery in HANDEXTEND_KNOCKDOWN through its deadline.
+inline int UpdateKnockdown( handExtend_t &hand, int &until, int now, int upmove, int rank ) {
+	if ( !KnockedDown( hand ) || now <= until ) {
+		return 0;
+	}
+	if ( hand == handExtend_t::Knockdown || hand == handExtend_t::QuickKnockdown ) {
+		if ( upmove && rank > 1 ) {
+			hand  = handExtend_t::ForceGetup;
+			until = now + 800;
+			return 300;
+		}
+		if ( hand == handExtend_t::QuickKnockdown ) {
+			hand  = handExtend_t::QuickGetup;
+			until = now + 600;
+			return 200;
+		}
+		hand  = handExtend_t::Getup;
+		until = now + 1000;
+	} else {
+		hand  = handExtend_t::None;
+		until = 0;
+	}
+	return 0;
+}
 
 constexpr int GripDuration( int rank ) {
 	return rank == 1 ? 5000 : 4000;
