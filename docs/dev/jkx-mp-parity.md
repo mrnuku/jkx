@@ -451,3 +451,7 @@ Outcast FFA no longer calls the discretionary Q4 strafe-jump launch on clear wal
 ## Arena pickup placement and display
 
 JK2MP FinishSpawningItem uses a floor-based 16-unit hull and spawn flag 1 for suspended items. CG_Item rotates placed weapons and powerups once per 2048 ms and leaves other pickups still, with class-dependent vertical offsets. The arena subclass uses the source entity number for phase and rendered bounds for weapon centering. This is source evidence. Exact pivot and floor gaps remain unmeasured.
+
+## Directed trail choices
+
+CheckForShorterRoutes resolves editable neighbor names after reconstructing the main chain, checks the required jump rank, compares the remaining trail with a 64-unit margin and applies the 3000 ms switch delay. A native route must exist to the intermediate goal. In the Luke and Chiss trial the server loaded 282 directed links. Chiss requested 24 to 141 toward 87 at 12912 ms and picked up the flechette at 20512 ms. Reconsideration runs at roam selection rather than every waypoint touch. Force launch timing remains open.
