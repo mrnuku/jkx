@@ -6,6 +6,8 @@ This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-u
 
 Begin with JK2MP bots on FFA Raven. Trace spawn, waypoint selection, navigation, pickups, opponent selection, combat and respawn through a live match. Record which decisions come from bot AI and which run through the same command path as human players. Continue with match rules, team objectives and multiplayer loadouts. Carry gaps into the inventory even when they require Academy content to exercise.
 
+The [Imperial Labs qualification](../jkx-mp-parity.md#imperial-labs-ffa-trials-2026-12-13) records six FFA runs. Outstanding work includes recovery after repeated item goals, sustained equipment use, reaction and aim differences, and remote presentation.
+
 In parallel with this sequence, establish the dashboard baseline. Use the [four-reference inventory](../jkx-gameplay-inventory.md), its fourteen subsystem crosswalks, the [JK2MP semantic review](../jkx-jk2mp-crosswalk.md) and the [SP](../jkx-sp-parity.md) and [MP](../jkx-mp-parity.md) evidence. Include vehicles, customization and loadouts explicitly even where no dedicated report exists. Give each responsibility one primary owner and link secondary consumers.
 
 ## Dashboard implementation plan
