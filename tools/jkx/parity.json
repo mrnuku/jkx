@@ -6,6 +6,52 @@
   "previous": {},
   "responsibilities": [
     {
+      "id": "player.academy-appearance",
+      "weight": 2,
+      "area": "player",
+      "outcomes": {
+        "parts": "Resolve modular character surfaces and tint",
+        "voice": "Bind voice and cinematic identity",
+        "restore": "Restore selection across save and transition"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-player-source-inventory.md#academy-character-selection",
+          "excluded": "Kyle uses authored presentation."
+        },
+        "jk2mp": {
+          "reference": "jkx-player-source-inventory.md#academy-character-selection",
+          "excluded": "Model selection uses client userinfo."
+        },
+        "jk3sp": {
+          "reference": "jkx-player-source-inventory.md#academy-character-selection",
+          "source": [
+            "game/g_client.cpp:G_InitPlayerFromCvars",
+            "game/g_client.cpp:G_ChangePlayerModel",
+            "game/g_client.cpp:G_SetG2PlayerModel",
+            "game/g_client.cpp:G_SetG2PlayerModelInfo"
+          ],
+          "classification": "specialized",
+          "status": {
+            "parts": "missing",
+            "voice": "missing",
+            "restore": "missing"
+          },
+          "notes": "Fixed human male conversion currently supplies both Jaden roles.",
+          "reviewed": [
+            "game/g_client.cpp:G_InitPlayerFromCvars",
+            "game/g_client.cpp:G_ChangePlayerModel",
+            "game/g_client.cpp:G_SetG2PlayerModel",
+            "game/g_client.cpp:G_SetG2PlayerModelInfo"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-player-source-inventory.md#academy-character-selection",
+          "excluded": "Network appearance uses userinfo and replicated colors, outside the campaign selection."
+        }
+      }
+    },
+    {
       "id": "bots.idle", "weight": 2, "area": "bots",
       "outcomes": {"goal":"Select the reachable weighted idle destination", "items":"Honor possession and camper eligibility"},
       "variants": {
