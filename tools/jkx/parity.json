@@ -3505,7 +3505,7 @@
         "jk3sp": {
           "source": ["game/wp_saber.cpp:ForceSeeing"],
           "classification": "specialized",
-          "notes": "Timed activation measured. Native tests cover rank, range and cone. Reveal occlusion across closed portals still requires visual qualification.",
+          "notes": "Rank, range and cone have native tests. jkx_force_portal.py measured the closed-portal actor projection before and after reload. Item visuals remain unmeasured.",
           "status": {"activate": "partial"},
           "reference": "jkx-force-source-inventory.md",
           "owner": "src/game/jkx/jk3sp/force/Powers.inl:ForcePowerStartJK3",
