@@ -303,8 +303,13 @@ void jkxNPC::ApplyScriptMoveSpeed( idVec3 &delta ) const {
 		return;
 	}
 	idAI::ApplyScriptMoveSpeed( delta );
-	if ( combat.tacticalCurrent == AITACTICAL_MOVE_FOLLOW && move.moveCommand == MOVE_OUT_OF_RANGE && leader &&
-		 move.goalEntity == leader && !aifl.scripted ) {
+	// STEER::Evade moves independently of view yaw. Turning a running clip
+	// toward the goal first can take the actor directly into the threat.
+	const bool backing = combat.tacticalCurrent == AITACTICAL_MOVE_FOLLOW && leader && move.goalEntity == leader;
+	const bool evading = move.moveCommand == MOVE_OUT_OF_RANGE && AcademyBehavior( ) && enemy.ent &&
+						 move.goalEntity == enemy.ent.GetEntity( ) &&
+						 !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_flee" );
+	if ( move.moveCommand == MOVE_OUT_OF_RANGE && !aifl.scripted && ( backing || evading ) ) {
 		const idVec3 &gravity  = physicsObj.GetGravityNormal( );
 		const idVec3  vertical = gravity * ( delta * gravity );
 		idVec3		  away	   = move.moveDest - physicsObj.GetOrigin( );
@@ -790,6 +795,10 @@ void jkxNPC::UpdateFleeOrder( ) {
 		return;
 	}
 	spawnArgs.SetInt( "nextFleeThink", gameLocal.time + 100 );
+	if ( AcademyBehavior( ) ) {
+		UpdateFleeJK3( );
+		return;
+	}
 	if ( DebugActions( ) && spawnArgs.GetBool( "fleeReverseYaw" ) ) {
 		gameLocal.Printf( "NPC_FLEE_FACING actor=%s path=%.1f desired=%.1f actual=%.1f\n", GetName( ),
 						  ( move.seekPos - physicsObj.GetOrigin( ) ).ToYaw( ), move.ideal_yaw, move.current_yaw );
@@ -944,6 +953,21 @@ stateResult_t jkxNPC::State_WaitOrder( const stateParms_t &parms ) {
 	return SRESULT_WAIT;
 }
 
+void jkxNPC::PlayGuardPose( const char *clip ) {
+	// Retail still waits if this skeleton lacks the randomly selected clip.
+	move.fl.allowAnimMove	  = false;
+	move.fl.allowPrevAnimMove = false;
+	if ( HasAnim( ANIMCHANNEL_LEGS, clip ) && HasAnim( ANIMCHANNEL_TORSO, clip ) ) {
+		SetAnimState( ANIMCHANNEL_LEGS, "GuardPose", 4 );
+		SetAnimState( ANIMCHANNEL_TORSO, "GuardPose", 4 );
+		PlayAnim( ANIMCHANNEL_LEGS, clip, 4 );
+		PlayAnim( ANIMCHANNEL_TORSO, clip, 4 );
+	} else {
+		SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 4 );
+		SetAnimState( ANIMCHANNEL_TORSO, "Torso_Idle", 4 );
+	}
+}
+
 void jkxNPC::ReleaseGuardPose( ) {
 	if ( legsAnim.GetStateThread( ).CurrentStateIs( "GuardPose" ) ) {
 		SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 4 );
@@ -961,6 +985,58 @@ void jkxNPC::EndSearch( const char *next ) {
 	ForceTacticalUpdate( );
 }
 
+// Academy NPC_behavior.cpp uses NAV nodes and STEER. Keep the actor's
+// deadlines and choices, using native walk areas and reachabilities.
+int jkxNPC::SearchNode( int previous ) {
+	if ( !AcademyBehavior( ) ) {
+		return jk2::NearestWaypoint( *this, previous );
+	}
+	const int area = aas ? PointReachableAreaNum( physicsObj.GetOrigin( ) ) : 0;
+	return area > 0 ? area : -1;
+}
+
+bool jkxNPC::SearchPosition( int node, idVec3 &position ) const {
+	if ( !AcademyBehavior( ) ) {
+		return jk2::WaypointPosition( node, position );
+	}
+	if ( !aas || !aas->GetFile( ) || node <= 0 || node >= aas->GetFile( )->GetNumAreas( ) ) {
+		return false;
+	}
+	position = aas->AreaCenter( node );
+	return true;
+}
+
+int jkxNPC::SearchNeighbor( int node, const idVec3 *danger ) {
+	if ( !AcademyBehavior( ) ) {
+		return jk2::RandomWaypointEdge( node );
+	}
+	idVec3 origin;
+	if ( !SearchPosition( node, origin ) ) {
+		return -1;
+	}
+	idList<int>		 choices;
+	int				 farthest = -1;
+	float			 best	  = -1.0f;
+	const aasArea_t &area	  = aas->GetFile( )->GetArea( node );
+	for ( const idReachability *reach = area.reach; reach; reach = reach->next ) {
+		const int next = reach->toAreaNum;
+		idVec3	  point;
+		if ( next == node || ( reach->travelType & TFL_INVALID ) || !( reach->travelType & GetTravelFlags( ) ) ||
+			 !SearchPosition( next, point ) || ( aas->AreaTravelFlags( next ) & TFL_INVALID ) ) {
+			continue;
+		}
+		if ( !danger ) {
+			choices.AddUnique( next );
+		} else if ( ( point - *danger ).LengthSqr( ) > best ) {
+			best	 = ( point - *danger ).LengthSqr( );
+			farthest = next;
+		}
+	}
+	return choices.Num( ) ? choices[ DecisionDelay( 0, choices.Num( ) - 1 ) ] : farthest;
+}
+
+#include "../jk3sp/ai/Navigation.inl"
+
 void jkxNPC::UpdateWaypointOrder( ) {
 	if ( gameLocal.time < spawnArgs.GetInt( "nextSearchThink" ) ) {
 		return;
@@ -968,14 +1044,20 @@ void jkxNPC::UpdateWaypointOrder( ) {
 	spawnArgs.SetInt( "nextSearchThink", gameLocal.time + 100 );
 	const bool temporary = spawnArgs.GetBool( "temporarySearch" );
 	const bool search	 = temporary || !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_search" );
-	if ( search && ( enemy.ent || CheckForEnemy( true, false ) ) ) {
-		EndSearch( "bs_hunt_and_kill" );
+	const bool academy	 = AcademyBehavior( );
+	const bool scan		 = academy ? spawnArgs.GetBool( "look_for_enemies", "1" ) : search;
+	if ( scan && ( enemy.ent || CheckForEnemy( true, false ) ) ) {
+		EndSearch( academy ? "bs_default" : "bs_hunt_and_kill" );
+		return;
+	}
+	if ( academy && !search ) {
+		UpdateWanderJK3( );
 		return;
 	}
 	const int home = spawnArgs.GetInt( "searchHome", "-1" );
 	const int goal = spawnArgs.GetInt( "searchGoal", "-1" );
 	idVec3	  position;
-	if ( !jk2::WaypointPosition( goal, position ) ) {
+	if ( !SearchPosition( goal, position ) ) {
 		EndSearch( "bs_stand_guard" );
 		return;
 	}
@@ -999,7 +1081,7 @@ void jkxNPC::UpdateWaypointOrder( ) {
 			return;
 		}
 		StopMove( MOVE_STATUS_DONE );
-		const int current = jk2::NearestWaypoint( *this, goal );
+		const int current = SearchNode( goal );
 		if ( search && current < 0 ) {
 			EndSearch( "bs_stand_guard" );
 			return;
@@ -1011,18 +1093,7 @@ void jkxNPC::UpdateWaypointOrder( ) {
 			}
 		}
 		const char *clip = jk2::RandomInteger( gameLocal.random, 2 ) ? "BOTH_GUARD_IDLE1" : "BOTH_GUARD_LOOKAROUND1";
-		// Retail still waits if this skeleton lacks the randomly selected clip.
-		move.fl.allowAnimMove	  = false;
-		move.fl.allowPrevAnimMove = false;
-		if ( HasAnim( ANIMCHANNEL_LEGS, clip ) && HasAnim( ANIMCHANNEL_TORSO, clip ) ) {
-			SetAnimState( ANIMCHANNEL_LEGS, "GuardPose", 4 );
-			SetAnimState( ANIMCHANNEL_TORSO, "GuardPose", 4 );
-			PlayAnim( ANIMCHANNEL_LEGS, clip, 4 );
-			PlayAnim( ANIMCHANNEL_TORSO, clip, 4 );
-		} else {
-			SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 4 );
-			SetAnimState( ANIMCHANNEL_TORSO, "Torso_Idle", 4 );
-		}
+		PlayGuardPose( clip );
 		const int hold = 3000 + jk2::RandomInteger( gameLocal.random, 7001 );
 		spawnArgs.SetInt( "searchUntil", gameLocal.time + hold );
 		if ( DebugActions( ) ) {
@@ -1033,18 +1104,18 @@ void jkxNPC::UpdateWaypointOrder( ) {
 	if ( gameLocal.time < deadline ) {
 		if ( !jk2::RandomInteger( gameLocal.random, 31 ) ) {
 			idVec3 branch;
-			if ( jk2::WaypointPosition( jk2::RandomWaypointEdge( goal ), branch ) ) {
+			if ( SearchPosition( SearchNeighbor( goal ), branch ) ) {
 				TurnToward( ( branch - position ).ToYaw( ) +
 							jk2::RandomInteger( gameLocal.random, 32768 ) * ( 90.0f / 32768.0f ) - 45.0f );
 			}
 		}
 		return;
 	}
-	const int current = jk2::NearestWaypoint( *this, goal );
+	const int current = SearchNode( goal );
 	if ( current < 0 ) {
 		return;
 	}
-	const int next = search && current != home ? home : jk2::RandomWaypointEdge( current );
+	const int next = search && current != home ? home : SearchNeighbor( current );
 	spawnArgs.SetInt( "searchGoal", next >= 0 ? next : goal );
 	spawnArgs.Delete( "searchUntil" );
 	ReleaseGuardPose( );
@@ -1449,8 +1520,13 @@ bool jkxNPC::ProbeGroundMove( const idVec3 &probe, const idEntity *goal, const i
 }
 
 bool jkxNPC::BackAwayFromLeader( float followDistance ) {
+	return leader && Evade( *leader );
+}
+
+// Academy STEER::Evade requests local separation from either a leader or a threat.
+bool jkxNPC::Evade( idEntity &other ) {
 	const idVec3 origin = physicsObj.GetOrigin( );
-	idVec3		 away	= origin - leader->GetPhysics( )->GetOrigin( );
+	idVec3		 away	= origin - other.GetPhysics( )->GetOrigin( );
 	away.z				= 0.0f;
 	if ( away.Normalize( ) == 0.0f ) {
 		return false;
@@ -1463,7 +1539,7 @@ bool jkxNPC::BackAwayFromLeader( float followDistance ) {
 		return false;
 	}
 	const int area = PointReachableAreaNum( destination );
-	return area && StartMove( MOVE_OUT_OF_RANGE, destination, area, leader, NULL, 1.0f );
+	return area && StartMove( MOVE_OUT_OF_RANGE, destination, area, &other, NULL, 1.0f );
 }
 
 bool jkxNPC::SharesPVS( idEntity &other ) {
@@ -2199,6 +2275,11 @@ void jkxNPC::ClearWaypointOrder( ) {
 	ReleaseGuardPose( );
 	spawnArgs.Delete( "temporarySearch" );
 	spawnArgs.Delete( "searchHome" );
+	if ( spawnArgs.FindKey( "wanderWalk" ) ) {
+		move.fl.noRun = spawnArgs.GetBool( "wanderPreviousNoRun" );
+		spawnArgs.Delete( "wanderWalk" );
+		spawnArgs.Delete( "wanderPreviousNoRun" );
+	}
 	spawnArgs.Delete( "searchGoal" );
 	spawnArgs.Delete( "searchUntil" );
 	spawnArgs.Delete( "searchHomePending" );
@@ -2219,6 +2300,10 @@ void jkxNPC::SetBehaviorOrder( int order ) {
 		spawnArgs.Delete( "fleeGoalEntity" );
 		spawnArgs.Delete( "fleeGoal" );
 		spawnArgs.Delete( "fleeReverseYaw" );
+		if ( AcademyBehavior( ) ) {
+			ReleaseCombatPoint( );
+			spawnArgs.Delete( "findNewEscapePointDebounce" );
+		}
 	}
 	if ( order == 11 ) {
 		idEntityPtr<idEntity> capture;
@@ -2232,7 +2317,7 @@ void jkxNPC::SetBehaviorOrder( int order ) {
 	const bool waypointOrder = order == 9 || order == 10;
 	int		   home			 = -1;
 	if ( waypointOrder ) {
-		home = jk2::NearestWaypoint( *this, spawnArgs.GetInt( "searchGoal", "-1" ) );
+		home = SearchNode( spawnArgs.GetInt( "searchGoal", "-1" ) );
 		if ( home < 0 ) {
 			gameLocal.Warning( "%s could not find a reachable waypoint for %s", GetName( ), behaviorOrders[ order ] );
 			return;

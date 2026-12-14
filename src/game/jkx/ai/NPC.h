@@ -94,6 +94,7 @@ protected:
 	bool RunToLeader( float followDistance ) override;
 	bool FollowLeaderBlocked( );
 	bool BackAwayFromLeader( float followDistance ) override;
+	bool Evade( idEntity &other );
 	bool ProbeGroundMove( const idVec3 &probe, const idEntity *goal, const idEntity *contactGoal, idVec3 &destination,
 						  float &travel, const char *&result );
 	bool SharesPVS( idEntity &other );
@@ -176,6 +177,12 @@ private:
 	void EndSearch( const char *next );
 	void ClearWaypointOrder( );
 	void UpdateWaypointOrder( );
+	int SearchNode( int previous );
+	bool SearchPosition( int node, idVec3 &position ) const;
+	int SearchNeighbor( int node, const idVec3 *danger = NULL );
+	void UpdateWanderJK3( );
+	void UpdateFleeJK3( );
+	void PlayGuardPose( const char *clip );
 	void UpdateJumpOrder( );
 	void ClearJumpOrder( );
 	void JumpClip( const char *clip, bool both );

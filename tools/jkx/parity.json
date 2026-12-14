@@ -3875,9 +3875,12 @@
         },
         "jk3sp": {
           "source": ["game/NPC_behavior.cpp:NPC_BSSearchStart", "game/NPC_behavior.cpp:NPC_BSSearch"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"travel": "open", "resume": "open"},
+          "classification": "specialized",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::UpdateWaypointOrder",
+          "reviewed": ["game/NPC_behavior.cpp:NPC_BSSearchStart", "game/NPC_behavior.cpp:NPC_BSSearch"],
+          "notes": "N06 Home and branch search uses native AAS reachabilities. Kejim Academy orders restored the guard deadline and resumed the branch and return.",
+          "status": {"travel": "implemented", "resume": "implemented"},
           "reference": "jkx-npc-source-inventory.md"
         },
         "jk3mp": {
@@ -3909,9 +3912,12 @@
         },
         "jk3sp": {
           "source": ["game/NPC_behavior.cpp:NPC_BSWander"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"edge": "open"},
+          "classification": "specialized",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::SearchNeighbor",
+          "reviewed": ["game/NPC_behavior.cpp:NPC_BSWander"],
+          "notes": "N06 Random accessible AAS neighbors replace the Outcast waypoint reader.",
+          "status": {"edge": "implemented"},
           "reference": "jkx-npc-source-inventory.md"
         },
         "jk3mp": {
@@ -3977,9 +3983,12 @@
         },
         "jk3sp": {
           "source": ["game/NPC_behavior.cpp:NPC_StartFlee"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"order": "open"},
+          "classification": "specialized",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::UpdateFleeOrder",
+          "reviewed": ["game/NPC_behavior.cpp:NPC_StartFlee"],
+          "notes": "N08 Academy threat recency, evasion and retreat point decisions. Safe pickup paths and exact neighbor weighting remain open.",
+          "status": {"order": "partial"},
           "reference": "jkx-npc-source-inventory.md"
         },
         "jk3mp": {
