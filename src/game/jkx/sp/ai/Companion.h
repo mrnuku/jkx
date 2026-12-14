@@ -62,6 +62,14 @@ constexpr bool ReleaseLeaderJK3( bool following, bool assigned, int health ) {
 	return following && ( !assigned || health <= 0 );
 }
 
+constexpr bool SurrenderEnabled( bool enabled, bool academy, bool fearfulCivilian ) {
+	return enabled || ( academy && fearfulCivilian );
+}
+
+constexpr bool SurrenderRoleJK3( bool saber, bool boss, bool subboss, bool roshDark, bool healer ) {
+	return !saber && !boss && !subboss && !roshDark && !healer;
+}
+
 constexpr bool WanderPathJK3( int draw ) {
 	return draw < 9;
 }

@@ -7,6 +7,13 @@ static_assert( jkx::FollowLeaderAttackJK3( true, true, true, false ) == jkx::fol
 static_assert( jkx::FollowLeaderAttackJK3( false, false, false, false ) == jkx::followerCombat_t::WATCH );
 static_assert( jkx::FollowLeaderAttackJK3( true, true, false, true ) == jkx::followerCombat_t::SHOOT );
 
+static_assert( !jkx::SurrenderEnabled( false, false, true ) && jkx::SurrenderEnabled( false, true, true ) );
+static_assert( jkx::SurrenderRoleJK3( false, false, false, false, false ) );
+static_assert( !jkx::SurrenderRoleJK3( true, false, false, false, false ) );
+static_assert( !jkx::SurrenderRoleJK3( false, true, false, false, false ) );
+static_assert( !jkx::SurrenderRoleJK3( false, false, true, false, false ) );
+static_assert( !jkx::SurrenderRoleJK3( false, false, false, true, false ) );
+static_assert( !jkx::SurrenderRoleJK3( false, false, false, false, true ) );
 static_assert( jkx::WanderPathJK3( 8 ) && !jkx::WanderPathJK3( 9 ) && !jkx::WanderPathJK3( 10 ) );
 static_assert( jkx::FleeThreatRecentJK3( 3099, 100 ) && !jkx::FleeThreatRecentJK3( 3100, 100 ) );
 
