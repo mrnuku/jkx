@@ -2,17 +2,22 @@ void idPlayer::CycleJK2ForceSelection( bool reverse ) {
 	if ( !IsJK2ForceWorld( ) && !( jkxClassicHud::MultiplayerActive( ) && !spectating && health > 0 ) ) {
 		return;
 	}
-	const int current	= FindJK2ForceBinding( selectedForcePower.GetString( ) );
-	int		  candidate = current;
-	if ( candidate < 0 || candidate >= JK2_SELECTABLE_FORCE_COUNT ) {
-		candidate = reverse ? 0 : JK2_SELECTABLE_FORCE_COUNT - 1;
+	const int count =
+		JK2_SELECTABLE_FORCE_COUNT + ( jkx::AcademyForce( *this ) ? int( jkx::campaignPower_t::Count ) : 0 );
+	int candidate = CampaignBinding( *this, selectedForcePower.GetString( ) );
+	if ( candidate >= firstAcademyBinding ) {
+		--candidate;
+	} else if ( candidate < 0 || candidate == JK2_SELECTABLE_FORCE_COUNT ) {
+		candidate = reverse ? 0 : count - 1;
 	}
-	const int step = reverse ? JK2_SELECTABLE_FORCE_COUNT - 1 : 1;
-	for ( int i = 0; i < JK2_SELECTABLE_FORCE_COUNT; ++i ) {
-		candidate						 = ( candidate + step ) % JK2_SELECTABLE_FORCE_COUNT;
-		const jk2ForceBinding_t &binding = JK2_FORCE_BINDINGS[ candidate ];
-		if ( spawnArgs.GetInt( binding.powerLevelKey ) > 0 ) {
-			selectedForcePower.SetString( binding.name );
+	for ( int i = 0; i < count; ++i ) {
+		candidate		  = ( candidate + ( reverse ? count - 1 : 1 ) ) % count;
+		const int	extra = candidate - JK2_SELECTABLE_FORCE_COUNT;
+		const char *level =
+			extra < 0 ? JK2_FORCE_BINDINGS[ candidate ].powerLevelKey : jkx::campaignPowers[ extra ].level;
+		if ( spawnArgs.GetInt( level ) > 0 ) {
+			selectedForcePower.SetString( extra < 0 ? JK2_FORCE_BINDINGS[ candidate ].name
+													: jkx::campaignPowers[ extra ].name );
 			if ( GetHud( ) != NULL ) {
 				classicSelector.forceEndTime = gameLocal.time + CLASSIC_SELECTOR_HOLD_TIME;
 			}
@@ -22,6 +27,12 @@ void idPlayer::CycleJK2ForceSelection( bool reverse ) {
 }
 
 void idPlayer::TriggerJK2ForceBinding( int selected ) {
+	if ( selected >= firstAcademyBinding ) {
+		if ( CanUseJK2Force( this ) ) {
+			jkx::ForcePowerStartJK3( *this, jkx::campaignPower_t( selected - firstAcademyBinding ) );
+		}
+		return;
+	}
 	const jk2ForceBinding_t &binding = JK2_FORCE_BINDINGS[ selected ];
 	if ( binding.impulse == JK2_MIND_TRICK_IMPULSE && privateCameraView &&
 		 privateCameraView->spawnArgs.FindKey( "controlledTime" ) ) {
@@ -42,9 +53,13 @@ void idPlayer::UseJK2ForceBinding( const char *name ) {
 	if ( !IsJK2ForceWorld( ) ) {
 		return;
 	}
-	const int selected = FindJK2ForceBinding( *name ? name : selectedForcePower.GetString( ) );
+	const int selected = CampaignBinding( *this, *name ? name : selectedForcePower.GetString( ) );
 	if ( selected < 0 ) {
 		gameLocal.Warning( "JKX: unknown Force power '%s'", *name ? name : selectedForcePower.GetString( ) );
+		return;
+	}
+	if ( selected >= firstAcademyBinding ) {
+		TriggerJK2ForceBinding( selected );
 		return;
 	}
 	const jk2ForceBinding_t &binding = JK2_FORCE_BINDINGS[ selected ];
@@ -74,7 +89,7 @@ void idPlayer::UpdateJK2ForceBinding( ) {
 		forceHeldBinding = -1;
 	} else if ( ( oldButtons & BUTTON_FORCE ) == 0 ) {
 		forceConsoleBinding = -1;
-		forceHeldBinding	= FindJK2ForceBinding( selectedForcePower.GetString( ) );
+		forceHeldBinding	= CampaignBinding( *this, selectedForcePower.GetString( ) );
 		if ( !direct && forceHeldBinding >= 0 ) {
 			TriggerJK2ForceBinding( forceHeldBinding );
 		}
@@ -83,7 +98,8 @@ void idPlayer::UpdateJK2ForceBinding( ) {
 		forceConsoleBinding = -1;
 	} else {
 		const int selected = down ? forceHeldBinding : forceConsoleBinding;
-		if ( selected >= 0 && spawnArgs.GetInt( JK2_FORCE_BINDINGS[ selected ].powerLevelKey ) > 0 ) {
+		if ( selected >= 0 && selected < firstAcademyBinding &&
+			 spawnArgs.GetInt( JK2_FORCE_BINDINGS[ selected ].powerLevelKey ) > 0 ) {
 			usercmd.buttons |= JK2_FORCE_BINDINGS[ selected ].heldButton;
 		}
 	}
@@ -122,6 +138,11 @@ void idPlayer::ForceSpeed( ) {
 		return;
 	}
 	const int energy = GetForcePower( spawnArgs );
+	if ( jkx::AcademyForce( *this ) && spawnArgs.GetInt( "force_speed_until" ) > gameLocal.time &&
+		 spawnArgs.GetInt( "force_deactivate" ) < gameLocal.time ) {
+		spawnArgs.SetInt( "force_speed_until", 0 );
+		return;
+	}
 	if ( spawnArgs.GetInt( "force_speed_level" ) > 0 && gameLocal.time >= spawnArgs.GetInt( "force_speed_until" ) &&
 		 energy >= JK2_FORCE_SPEED_COST ) {
 		spawnArgs.SetInt( "forcePower", energy - JK2_FORCE_SPEED_COST );
@@ -129,6 +150,7 @@ void idPlayer::ForceSpeed( ) {
 		const float scale = jkx::ForceSpeedScale( spawnArgs.GetInt( "force_speed_level" ) );
 		if ( GetGameTitle( ) == jkx::GAME_JK3 && !gameLocal.isMultiplayer ) {
 			spawnArgs.SetInt( "force_speed_started", gameLocal.time );
+			spawnArgs.SetInt( "force_deactivate", gameLocal.time + ( jkx::UsingCampaignPower( *this ) ? 500 : 1500 ) );
 		}
 		spawnArgs.SetInt( "force_speed_until", gameLocal.time + idMath::FtoiFast( JK2_FORCE_SPEED_DURATION * scale ) );
 		jkx::PlayForceCue( *this, "snd_speed" );

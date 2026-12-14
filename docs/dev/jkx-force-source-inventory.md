@@ -232,3 +232,7 @@ JK2MP and JK3MP have their own w_force.c implementations and predicted commands.
 F07 structural extraction keeps the original player call from PerformImpulse. ForceThrowable and ApplyForceThrow still run in the same order with the same target queries and resource writes.
 
 Academy policy fixtures isolate internal IDs, costs, durations, integer Protect rounding, Absorb conversion, Rage drain intervals and early cancellation, and close versus ranged Drain. The common spend operation exempts NPCs. Existing network IDs and SP dictionaries retain ownership.
+
+The campaign rank adapter accepts 0–3 from Academy ICARUS and stores ranks in the existing player dictionary. RegenerateForce retains Outcast cadence and honors active Academy powers and Rage exhaustion. No new MP state.
+
+Yavin1b, tools/tests/jkx_academy_force.py, controlled rank 3. Protect, Absorb and Sight overlapped at 70, 40 and 20 energy. Rage refused at 20, cancelled both defenses at 100 and left 50. Early stop at 18000 with scheduled end 21752 set recovery to 24248 and prevented immediate reuse. This qualifies activation only.

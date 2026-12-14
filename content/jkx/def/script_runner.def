@@ -111,6 +111,7 @@ entityDef damage_force_grip {
 }
 
 entityDef damage_force_lightning {
+	"force_hostile" "1"
 	"electrocute" "1"
 	"damage" "1"
 	"scaleEntityDamage" "1"
