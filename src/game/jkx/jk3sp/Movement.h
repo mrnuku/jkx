@@ -2,6 +2,10 @@
 
 // Academy SP PM_CheckJump, PM_SaberAttackForMovement and G_TryingCartwheel.
 namespace jkx {
+inline bool WallRunSurfaceJK3( float normalZ ) {
+	return normalZ >= 0.0f && normalZ <= 0.4f;
+}
+
 inline bool CanLongLeapJK3( int rank, int power, int speedAge, int forward, int right ) {
 	return rank >= 3 && power >= 20 && speedAge >= 0 && speedAge <= 250 && forward > 0 && right == 0;
 }

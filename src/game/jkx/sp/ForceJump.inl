@@ -168,8 +168,8 @@ static void UpdateAcrobatics( idPlayer &player, idPhysics_Player &physics, const
 	const bool	 rightSide = wallRun ? runRight : input.rightmove > 0;
 	const idVec3 side	   = rightSide ? right : -right;
 	idBounds	 hull	   = physics.GetBounds( );
-	hull[ 0 ].z			   = 0;
-	hull[ 1 ].z			   = 24;
+	hull[ 0 ].z			   = state.Academy( ) ? 24 : 0;
+	hull[ 1 ].z			   = hull[ 0 ].z + 24;
 	idVec3		velocity   = physics.GetLinearVelocity( );
 	const char *next	   = NULL;
 	bool		charge	   = true;
@@ -182,9 +182,18 @@ static void UpdateAcrobatics( idPlayer &player, idPhysics_Player &physics, const
 			next	 = rightSide ? "BOTH_WALL_RUN_RIGHT_FLIP" : "BOTH_WALL_RUN_LEFT_FLIP";
 		} else if ( remaining > 500 ) {
 			const trace_t wall = JumpTrace( player, hull, from, side * 128, MASK_PLAYERSOLID );
-			if ( wall.fraction < 1 && wall.c.normal.z == 0 ) {
+			if ( wall.fraction < 1 &&
+				 ( state.Academy( ) ? WallRunSurfaceJK3( wall.c.normal.z ) : wall.c.normal.z == 0 ) ) {
 				idAngles facing = angles;
 				facing.yaw		= wall.c.normal.ToYaw( ) + ( rightSide ? -90 : 90 );
+				if ( state.Academy( ) ) {
+					const idVec3  along = idAngles( 0, facing.yaw, 0 ).ToForward( );
+					const trace_t block = JumpTrace( player, hull, from, along * 32, MASK_PLAYERSOLID );
+					if ( block.fraction < 1 && block.c.normal * along <= -0.999f ) {
+						SetJumpPose( player, rightSide ? "BOTH_WALL_RUN_RIGHT_STOP" : "BOTH_WALL_RUN_LEFT_STOP" );
+						return;
+					}
+				}
 				player.SetViewAngles( facing );
 				const float speed = input.forwardmove < 0 ? 100.0f : input.forwardmove > 0 ? 250.0f : 175.0f;
 				const float z	  = Min( velocity.z, 295.0f );
@@ -204,7 +213,7 @@ static void UpdateAcrobatics( idPlayer &player, idPhysics_Player &physics, const
 		if ( wall.fraction >= 1 || wall.c.normal * -side <= 0.7f ) {
 			return;
 		}
-		if ( input.forwardmove > 0 && wall.c.normal.z == 0 ) {
+		if ( input.forwardmove > 0 && ( state.Academy( ) || wall.c.normal.z == 0 ) ) {
 			next	   = rightSide ? "BOTH_WALL_RUN_RIGHT" : "BOTH_WALL_RUN_LEFT";
 			velocity.z = JK2_JUMP_STRENGTHS[ 2 ] / 2;
 		} else if ( !input.forwardmove ) {
