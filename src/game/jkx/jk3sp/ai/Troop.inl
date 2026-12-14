@@ -65,12 +65,23 @@ bool jkxStormtrooper::TrooperThinkJK3( ) {
 	const bool kneeling	  = spawnArgs.GetBool( "troopKneel" );
 	if ( !atPosition && kneeling ) {
 		spawnArgs.Delete( "troopKneel" );
+		spawnArgs.Delete( "troopPostureTime" );
 		spawnArgs.SetInt( "kneelTime", now + DecisionDelay( 3000, 6000 ) );
 		SetCombatPointCrouch( false );
 	}
 	if ( !jkx::TroopCanFire( atPosition, now - head->enemy.lastVisibleTime ) ||
 		 !GetEnemy( )->IsType( idActor::Type ) ) {
 		return true;
+	}
+	const int posture = spawnArgs.GetInt( "troopPostureTime" );
+	if ( posture ) {
+		const int clip = animator.GetAnim( kneeling ? "BOTH_STAND_TO_KNEEL" : "BOTH_KNEEL_TO_STAND" );
+		if ( clip && now - posture < animator.GetAnim( clip )->Length( ) ) {
+			return true;
+		}
+		if ( !kneeling ) {
+			spawnArgs.Delete( "troopPostureTime" );
+		}
 	}
 	const idVec3 muzzle = InfantryMuzzle( spawnArgs.GetString( "weapon_attack" ) );
 	idEntity	*hit	= NULL;
@@ -79,6 +90,7 @@ bool jkxStormtrooper::TrooperThinkJK3( ) {
 	} else if ( kneeling ) {
 		if ( now > spawnArgs.GetInt( "kneelTime" ) ) {
 			spawnArgs.Delete( "troopKneel" );
+			spawnArgs.SetInt( "troopPostureTime", now );
 			spawnArgs.SetInt( "kneelTime", now + DecisionDelay( 3000, 6000 ) );
 			SetCombatPointCrouch( false );
 		}
@@ -93,6 +105,12 @@ bool jkxStormtrooper::TrooperThinkJK3( ) {
 			buddy->spawnArgs.SetBool( "troopKneel", true );
 			buddy->spawnArgs.SetInt( "kneelTime", now + DecisionDelay( 3000, 6000 ) );
 			buddy->SetCombatPointCrouch( true );
+			if ( buddy->animator.GetAnim( "BOTH_STAND_TO_KNEEL" ) ) {
+				buddy->spawnArgs.SetInt( "troopPostureTime", now );
+				if ( !buddy->aifl.action ) {
+					buddy->SetAnimState( ANIMCHANNEL_TORSO, "Torso_Idle", 0 );
+				}
+			}
 			if ( DebugActions( ) ) {
 				gameLocal.Printf( "JK3_KNEEL actor=%s blocker=%s height=%.1f\n", GetName( ), buddy->GetName( ),
 								  buddy->GetPhysics( )->GetBounds( )[ 1 ].z );
