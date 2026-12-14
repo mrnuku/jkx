@@ -476,3 +476,7 @@ Academy NPC_Jedi_RateNewEnemy at 689 matches the shared weapon and health rating
 M101 and M102 now dispatch by actor variant. The Academy fixture checks fast-class ordinary parry on hard at 50 ms, medium duck parry at 350 ms, easy jump at 600 ms and dodge before flight. Recalculation and hold deadlines remain distinct. The movement choice itself remains open.
 
 Academy CombatDistance checks spin attacks 6 and 7 before Grip and ordinary Force selection. The rank roll can deliberately decline retreat. AttackDecide uses boss precedence for the lock draw and class identity for counter eligibility. Fixture coverage stops at request selection.
+
+Academy style changes use the authored mask and rank. Staff socket 2 submits history 1 and left socket 1 submits history 8. Active style validation accepts 6 and 7 only on Academy SP actors. Bound hilt entity identities use native saved spawn IDs.
+
+Yavin1b medium, 9.5 seconds per pair against Academy Luke. Dual Reborn and dual Alora played BOTH_A6 cuts and submitted 552 and 568 secondary samples at index 8. Staff Reborn played BOTH_A7_BR_TL and submitted 551 samples at index 1. The earlier single Reborn played BOTH_A2 cuts. Samples establish pose and submission, not which blade caused damage.
