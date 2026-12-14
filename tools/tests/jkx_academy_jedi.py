@@ -72,7 +72,14 @@ def roster():
         actors[name] = fields
     assert infantry_models.keys() == infantry.keys()
     assert infantry_models["tusken"] == infantry_models["tuskensniper"] != infantry_models["noghri"]
-    print("3 Academy infantry profiles, 2 meshes")
+    for speaker, count in (("tusken", 31), ("noghri1", 29), ("kothos", 50), ("rosh_boss", 52)):
+        profile = (defs / f"jk3_{speaker}_voice.def").read_text()
+        assert f"entityDef voice_{speaker}" in profile
+        shaders = (game / f"sound/jk3_{speaker}.sndshd").read_text()
+        paths = re.findall(r"^sound/jk3/[^\s]+\.wav$", shaders, re.M)
+        assert len(paths) == len(set(paths)) == count, (speaker, len(paths))
+        assert all((game / path).stat().st_size > 44 for path in paths)
+    print("3 Academy infantry profiles, 2 meshes, 162 specialist voice samples")
     assert len(actors) == 42 and len(models) == 19
     assert actors["rosh_dark"]["darkRosh"] == "1"
     for twin in ("dkothos", "vkothos"):
@@ -205,6 +212,8 @@ def exchange(q4, role, skill, reload, matrix, mixed, twins):
     finally:
         cfg.unlink(missing_ok=True)
     if twins:
+        assert "unknown NPC voice profile 'kothos'" not in log
+        assert "unknown NPC voice profile 'rosh_boss'" not in log
         if reload:
             prefix, suffix = re.split(r"loading a v\d+ savegame", log)
             prefix = prefix.split("Saved 'jedi_twins'")[0]

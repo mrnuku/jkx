@@ -1098,6 +1098,17 @@ bool Voice( assetSet_t &assets, const idStr &speaker ) {
 	if ( !assets.List( "sound/chars/" + speaker + "/misc", ".mp3", files ) ) {
 		return false;
 	}
+	if ( speaker != "rosh" && speaker != "jaden_male" && speaker != "jaden_fmle" ) {
+		idList<assetReference_t> waves;
+		if ( !assets.List( "sound/chars/" + speaker + "/misc", ".wav", waves ) ) {
+			return false;
+		}
+		files.Append( waves );
+	}
+	if ( !files.Num( ) ) {
+		common->Warning( "jkxQ3Convert: missing voice assets for %s", speaker.c_str( ) );
+		return false;
+	}
 	idStrList cues;
 	idDict	  groups;
 	idStr	  jobs;
@@ -1412,7 +1423,7 @@ bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 	}
 	if ( task == "voice" ) {
 		const idStr speaker = args.Argc( ) == 4 ? "rosh" : args.Argv( 4 );
-		return ( speaker == "rosh" || speaker == "jaden_male" || speaker == "jaden_fmle" ) && Voice( assets, speaker );
+		return idGameDirPolicy::IsPortableSegment( speaker ) && Voice( assets, speaker );
 	}
 	if ( task == "movies" ) {
 		return Movies( assets );
