@@ -337,3 +337,5 @@ NPC_RunBehavior (Academy game/NPC.cpp) resolves cinematic and emplaced roles fir
 The dashboard separates these decisions from existing weapon contact, Jedi and droid entries. Outcast uses its own NPC dispatch. Academy MP has separate NPC_AI implementations for a subset of the roster. A corresponding symbol is a comparison candidate only. Outcast MP uses server bots. No campaign controller is credited from a model binding or gun test.
 
 Class and profile survive a behavior switch. Equipment, enemy, flight and script flags are tick inputs. Combat timers use game milliseconds, actor positions use world units and temporary animation ownership ends with the requesting action. Creature captures and twin links require restorable actor references and interruption checks.
+
+Academy linked Jedi use [Kothos healing](jkx-jedi-source-inventory.md#academy-linked-healing). Rosh and the two helpers retain individual AI state. Linked support preempts ordinary duel decisions when a partner resolves. Existing single-actor profiles remain available for independent combat.

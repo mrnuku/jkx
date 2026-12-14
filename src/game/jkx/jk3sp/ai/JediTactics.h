@@ -3,6 +3,26 @@
 
 // Raven Academy AI_Jedi.cpp, Jedi_CombatDistance, Jedi_Aggression and Jedi_ReCalcParryTime.
 namespace jkx {
+// Academy AI_Jedi.cpp, Jedi_InSpecialMove. Check healing before nearby enemies.
+enum class twinOrder_t {
+	HEAL,
+	FOLLOW,
+	RETREAT,
+	HOLD
+};
+
+inline twinOrder_t KothosOrder( int skill, bool needsHeal, bool ready, float distanceSquared, bool clear,
+								float threatSquared ) {
+	if ( needsHeal && ready ) {
+		return clear && distanceSquared <= 256 * 256 ? twinOrder_t::HEAL : twinOrder_t::FOLLOW;
+	}
+	const int danger = 128 + skill * 64;
+	if ( threatSquared < danger * danger ) {
+		return twinOrder_t::RETREAT;
+	}
+	return !clear || distanceSquared > 512 * 512 ? twinOrder_t::FOLLOW : twinOrder_t::HOLD;
+}
+
 inline bool KyleGrabRange( float distanceSquared, float height, float handDistance ) {
 	return height >= -8 && height <= 8 && distanceSquared <= 10000 && handDistance <= 72;
 }

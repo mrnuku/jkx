@@ -114,7 +114,7 @@ def check_matrix(log):
     assert re.search(r"SABER_POSE .*actor=player1 .*torso=BOTH_A\d_", log)
 
 
-def exchange(q4, role, skill, reload, matrix, mixed):
+def exchange(q4, role, skill, reload, matrix, mixed, twins):
     from jkx_academy_force import PROFILE, ROOT, RUNTIME, native_run
 
     name = f"academy-combat-{role}-{skill}"
@@ -122,6 +122,8 @@ def exchange(q4, role, skill, reload, matrix, mixed):
         name = f"academy-exchanges-{skill}"
     if mixed:
         name = f"academy-pit2-mixed-{skill}"
+    if twins:
+        name = f"academy-twins-{skill}"
     cfg = PROFILE / "jkx/configs" / (name + ".cfg")
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1",
                 "com_skipLoadingContinue 1", "d_saberBattleLog 1", "ai_debugActions *",
@@ -129,7 +131,7 @@ def exchange(q4, role, skill, reload, matrix, mixed):
                 'spawn academy_luke name teacher team 0 origin "304 -4770 475" angle 270 neverDormant 1',
                 f'spawn academy_{role} name pupil team 1 origin "304 -4910 475" angle 90 neverDormant 1',
                 "waitMsec 19000" if role == "cultist_destroyer" else "waitMsec 9500", "quit"]
-    if not mixed and not matrix:
+    if not mixed and not matrix and not twins:
         commands[-4:-4] = ["god", "noclip", "setviewpos 363 -4660 678 0 0 0"]
         if role == "kyle_boss":
             # Multiple independent close starts. Leave the retail 1-in-31 choice untouched.
@@ -161,6 +163,18 @@ def exchange(q4, role, skill, reload, matrix, mixed):
                                    "setviewpos 806 -1370 4 0 90 0",
                                    'spawn academy_luke name teacher team 0 origin "795 -1092 -10" angle 0 neverDormant 1',
                                    "waitMsec 10000", "quit"]
+    if twins:
+        maximum = 240 if reload else 60
+        commands = commands[:10] + [
+            "god", "noclip", "setviewpos 363 -4660 678 0 0 0",
+            f'spawn academy_rosh_dark name dark team 1 origin "304 -4800 475" angle 270 neverDormant 1 map_health {maximum}',
+            'spawn academy_dkothos name dk team 1 origin "304 -4860 475" angle 90 neverDormant 1',
+            'spawn academy_vkothos name vk team 1 origin "304 -4730 475" angle 270 neverDormant 1',
+            "waitMsec 1000", "damage dark 1000 damage_tower_crush"]
+        if reload:
+            commands += ["waitMsec 1600", "saveGame jedi_twins", "wait 15", "loadGame jedi_twins"]
+        commands += ["waitMsec 8000", "remove dk", "remove vk", "wait 10",
+                     "damage dark 1000 damage_tower_crush", "wait 3", "testMission dark", "waitMsec 1500", "quit"]
     with cfg.open("x", encoding="ascii") as output:
         output.write("\n".join(commands) + "\n")
     try:
@@ -170,6 +184,23 @@ def exchange(q4, role, skill, reload, matrix, mixed):
                          300 if matrix else 180, visible=True)
     finally:
         cfg.unlink(missing_ok=True)
+    if twins:
+        if reload:
+            prefix, suffix = re.split(r"loading a v\d+ savegame", log)
+            prefix = prefix.split("Saved 'jedi_twins'")[0]
+            assert "JEDI_TWIN " in prefix and "JEDI_TWIN " in suffix
+            log = prefix + suffix
+        assert log.count("actor=dark clip=BOTH_FORCEHEAL_STOP") == 1
+        pulses = re.findall(r"JEDI_TWIN .*actor=(dk|vk) partner=dark health=(\d+)->(\d+)", log)
+        assert {row[0] for row in pulses} == {"dk", "vk"}, pulses
+        health = 1
+        for actor, before, after in pulses:
+            assert int(before) == health and min(maximum, health + 1 + 2 * skill) <= int(after) <= min(maximum, health + 4 + 3 * skill)
+            health = int(after)
+        assert health == maximum
+        assert int(re.search(r"testMission: name=dark health=(-?\d+)", log)[1]) <= 0
+        print("Kothos pulses", len(pulses), "final health", health)
+        return
     if mixed:
         for actor, target in (("tavion", "teacher"), ("teacher", "tavion")):
             assert f"actor={actor} target={target} " in log
@@ -210,16 +241,19 @@ if __name__ == "__main__":
     parser.add_argument("--role", choices=("reborn_new", "reborn_dual", "reborn_staff", "alora_dual",
                                           "kyle_boss", "tavion_scepter", "tavion_sith_sword", "cultist_destroyer"), default="reborn_new")
     parser.add_argument("--skill", type=int, choices=range(3), default=1)
-    parser.add_argument("--reload", action="store_true", help="restore the committed Destroyer before detonation")
+    parser.add_argument("--reload", action="store_true", help="restore during twin healing or Destroyer commitment")
     parser.add_argument("--matrix", action="store_true", help="two Jedi opponents and one player trial per style")
+    parser.add_argument("--twins", action="store_true")
     parser.add_argument("--mixed", action="store_true", help="Academy Luke against Outcast Tavion on Pit2")
     args = parser.parse_args()
+    if args.twins and (args.mixed or args.matrix or args.role != "reborn_new"):
+        parser.error("--twins selects its own actors")
     if args.mixed and (args.matrix or args.reload or args.role != "reborn_new"):
         parser.error("--mixed selects its own actors")
     if args.matrix and (args.reload or args.role != "reborn_new"):
         parser.error("--matrix selects its own actors")
-    if args.reload and args.role != "cultist_destroyer":
-        parser.error("--reload requires --role cultist_destroyer")
+    if args.reload and not args.twins and args.role != "cultist_destroyer":
+        parser.error("--reload requires --twins or --role cultist_destroyer")
     roster()
     if args.q4:
-        exchange(args.q4, args.role, args.skill, args.reload, args.matrix, args.mixed)
+        exchange(args.q4, args.role, args.skill, args.reload, args.matrix, args.mixed, args.twins)
