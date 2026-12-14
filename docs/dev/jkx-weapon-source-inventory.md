@@ -287,3 +287,11 @@ The native tagged MD3 exporter now imports both Academy pistol and concussion vi
 Academy g_weapon.cpp sends WP_BLASTER_PISTOL and WP_BRYAR_PISTOL to WP_FireBryarPistol. The equipped definition chooses timing and cost while the implementation class shares the Bryar presentation and recoil. The new player definition binds Academy's tagged view and the companion conversion's pistol world model. Convert both weapon-views and companion before use. The original Bryar assets still supply sound, effects and projectile definitions. Independent Academy installation and distinct missile identity remain open.
 
 On staged Yavin1b, grant 2 and impulse 0 selected slot 13. Primary and 700 ms secondary produced distinct weapon_blaster_pistol cues and consumed 300 → 299 → 296 blaster rounds. The E-11 control on Yavin1b and Pit consumed 300 → 299 → 297. This verifies selection and ammo, without establishing visual or impact equivalence.
+
+### Academy specialist requests
+
+Academy FireWeapon routes the Jawa to primary even on alternate input. Tusken rifle primary calls WP_Melee, alternate calls WP_FireTuskenRifle. Noghri only shoots on primary. Tusken staff damage belongs to AI_Tusken.cpp animation windows. The Scepter calls WP_FireScepter, using the ordinary disruptor tracer with one point of base damage. Boss powers are separate.
+
+A controlled Yavin1b run with tools/tests/jkx_academy_npc_fire.py sent attack events through the existing companion. The log recorded exactly one Jawa primary, Tusken secondary, Scepter hitscan and Noghri primary. The gas event ran 27 times from 112 to 3024 ms with the last nonzero radius request at 2464 ms. This observes dispatch and expiry, not actual damage to a victim. Native Q4 events quantize the 100 ms delay to the simulation tick.
+
+Specialist media, Force Sight accuracy, staff and stick contacts, gas visuals, hit reactions, and individual damage on live targets remain unqualified or missing. Ranged traces used existing projectile presentation. No species AI was added. None of the five NPC identities is a player grant.

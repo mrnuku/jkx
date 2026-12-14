@@ -13,7 +13,7 @@ static idCVar cg_autoswitch( "cg_autoswitch", "1", CVAR_GAME | CVAR_ARCHIVE | CV
 
 // Shared player and NPC firing. Keep definition identities separate from inventory order.
 namespace {
-constexpr int WEAPON_COUNT = int( jkx::weapon_t::WP_MELEE ) + 1;
+constexpr int WEAPON_COUNT = int( jkx::weapon_t::WP_NOGHRI_STICK ) + 1;
 
 struct weaponIdentity_t {
 	const char *attack;
@@ -36,12 +36,17 @@ const weaponIdentity_t weapons[ WEAPON_COUNT ] = { { "", "" },
 												   { "baton", "jkxWeaponBaton" },
 												   { "blaster_pistol", "jkxWeaponBryar" },
 												   { "concussion", "jkxWeaponConcussion" },
-												   { "melee", "jkxWeaponMelee" } };
+												   { "melee", "jkxWeaponMelee" },
+												   { "jawa", NULL },
+												   { "tusken_rifle", NULL },
+												   { "tusken_staff", NULL },
+												   { "scepter", NULL },
+												   { "noghri_stick", NULL } };
 }
 
 jkx::weapon_t jkxWeaponFire::FromClass( const char *name ) {
 	for ( int i = 1; i < WEAPON_COUNT; ++i ) {
-		if ( idStr::Icmp( name, weapons[ i ].weaponClass ) == 0 ) {
+		if ( weapons[ i ].weaponClass && idStr::Icmp( name, weapons[ i ].weaponClass ) == 0 ) {
 			return static_cast<jkx::weapon_t>( i );
 		}
 	}
@@ -70,7 +75,7 @@ jkx::weapon_t jkxWeaponFire::Equipped( const idEntity &target ) {
 
 jkx::weapon_t jkxWeaponFire::FromDefinition( const char *name ) {
 	for ( int i = 1; i < WEAPON_COUNT; ++i ) {
-		if ( idStr::Icmp( name, jkx::GiveWeaponName( i ) ) == 0 ) {
+		if ( jkx::GiveWeaponName( i ) && idStr::Icmp( name, jkx::GiveWeaponName( i ) ) == 0 ) {
 			return static_cast<jkx::weapon_t>( i );
 		}
 	}
@@ -92,6 +97,10 @@ jkx::weapon_t jkxWeaponFire::FromAttack( const char *name ) {
 }
 
 const char *jkxWeaponFire::DefinitionName( jkx::weapon_t weapon ) {
+	// Attack definitions are distinct from grantable player inventory.
+	if ( weapon >= jkx::weapon_t::WP_JAWA && weapon <= jkx::weapon_t::WP_NOGHRI_STICK ) {
+		return va( "npc_weapon_%s", AttackName( weapon ) );
+	}
 	const char *name = jkx::GiveWeaponName( int( weapon ) );
 	return name != NULL ? name : "";
 }
@@ -264,6 +273,12 @@ void jkxWeaponFire::PrepareProjectile( idProjectile &projectile, jkx::weapon_t w
 	if ( shooter != NULL && !shooter->IsType( idPlayer::Type ) ) {
 		const char *base = NULL;
 		switch ( weapon ) {
+			case jkx::weapon_t::WP_TUSKEN_RIFLE:
+				base = "tusken_damage";
+				break;
+			case jkx::weapon_t::WP_NOGHRI_STICK:
+				base = "noghri_damage";
+				break;
 			case jkx::weapon_t::WP_BOWCASTER:
 				base = "bowcaster_damage";
 				break;

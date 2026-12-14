@@ -103,6 +103,7 @@ static_assert( jkx::EffectiveTitle( jkx::TITLE_UNSET, jkx::GAME_JK3 ) == jkx::TI
 #include "src/idlib/math/RandomInteger.h"
 #include "../../../src/game/jkx/weapon/JK2CombatPolicy.h"
 #include "../../../src/game/jkx/jk3sp/weapon/Selection.h"
+#include "../../../src/game/jkx/jk3sp/weapon/Combat.h"
 #include "src/game/jkx/jk2mp/Charge.h"
 #include "src/game/jkx/jk2mp/Scope.h"
 #include "src/game/jkx/jk2mp/SaberStyle.h"
@@ -572,6 +573,15 @@ static bool CheckIdleDecisions( ) {
 }
 
 static bool CheckWeaponNumbers( ) {
+	using namespace jkx;
+	static_assert( NpcAttackJK3( weapon_t::WP_JAWA, true ) == npcAttack_t::Primary );
+	static_assert( NpcAttackJK3( weapon_t::WP_BLASTER_PISTOL, true ) == npcAttack_t::Secondary );
+	static_assert( NpcAttackJK3( weapon_t::WP_SCEPTER, true ) == npcAttack_t::Primary );
+	static_assert( NpcAttackJK3( weapon_t::WP_TUSKEN_RIFLE, false ) == npcAttack_t::Melee );
+	static_assert( NpcAttackJK3( weapon_t::WP_TUSKEN_RIFLE, true ) == npcAttack_t::Secondary );
+	static_assert( NpcAttackJK3( weapon_t::WP_TUSKEN_STAFF, false ) == npcAttack_t::Animation );
+	static_assert( NpcAttackJK3( weapon_t::WP_NOGHRI_STICK, false ) == npcAttack_t::Primary );
+	static_assert( NpcAttackJK3( weapon_t::WP_NOGHRI_STICK, true ) == npcAttack_t::Animation );
 	const char *const expected[] = { "weapon_saber",	 "weapon_bryar",	"weapon_e11",	   "weapon_disruptor",
 									 "weapon_bowcaster", "weapon_repeater", "weapon_demp2",	   "weapon_flechette",
 									 "weapon_rocket",	 "weapon_thermal",	"weapon_tripmine", "weapon_detpack",
