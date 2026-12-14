@@ -197,6 +197,8 @@ private:
 	void FaceDuelOpponent( const idEntity &target );
 	void CheckEnemyMovement( idEntity &opponent );
 	bool QuickReactions( ) const;
+	bool FastParryJK3( ) const;
+	int ReCalcParryTime( jk2::jediDefense_t defense, int torsoRemaining ) const;
 	stateResult_t State_Legs_SaberDuck( const stateParms_t &parms );
 	bool LateralEvasionActive( );
 	stateResult_t State_Legs_JediJump( const stateParms_t &parms );

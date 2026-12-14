@@ -38,3 +38,5 @@ Both SP CheckArmor implementations use full protection over half maximum health 
 Generate the [local source and ownership tables](jkx-parity.md#reproduction) for this subsystem. Name matches require semantic review.
 
 [Academy arsenal baseline](jkx-weapon-source-inventory.md#academy-arsenal-baseline). Concussion alternate damage, Tusken strike windows and Noghri gas ticks need independent hit and interruption checks.
+
+Academy SetDefenseTimers uses class and evasion to compute duration before setting defense debounce, parry expiry and rethink time. Actual blade contact remains with the shared resolver.
