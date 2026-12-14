@@ -8,9 +8,11 @@
 #include "../ai/AlertEvents.h"
 #include "../OutcastRandom.h"
 
+static const idEventDef EV_NoghriGasCloud( "<noghriGasCloud>", "vd" );
 static const idEventDef EV_DempAltRadiusDamage( "<dempAltRadiusDamage>", "vdf" );
 
 CLASS_DECLARATION( idProjectile, jkxBoltProjectile )
+EVENT( EV_NoghriGasCloud, jkxBoltProjectile::NoghriGasCloudThink )
 EVENT( EV_DempAltRadiusDamage, jkxBoltProjectile::AltRadiusDamage )
 END_CLASS
 
@@ -57,10 +59,39 @@ void jkxBoltProjectile::Explode( const trace_t *collision, bool showExplodeFX, i
 		// The expanding shell owns all impact damage, including a direct hit.
 		spawnArgs.Set( "def_splash_damage", "" );
 	}
+	const bool gas = state == LAUNCHED && collision && !gameLocal.isMultiplayer && spawnArgs.GetBool( "noghri_gas" );
 	idProjectile::Explode( collision, showExplodeFX, ignore, sndExplode );
+	if ( gas ) {
+		CancelEvents( &EV_Remove );
+		PostEventMS( &EV_NoghriGasCloud, 100, origin, gameLocal.time );
+	}
 	if ( pulse ) {
 		CancelEvents( &EV_Remove );
 		PostEventMS( &EV_DempAltRadiusDamage, 50, origin, gameLocal.time, 0.0f );
+	}
+}
+
+// Academy g_missile.cpp schedules gas independently of the direct hit.
+void jkxBoltProjectile::NoghriGasCloudThink( const idVec3 &origin, int startTime ) {
+	const int age	   = gameLocal.time - startTime;
+	idEntity *attacker = GetOwner( );
+	if ( attacker ) {
+		jkx::AddAlertEvent( *attacker, origin, 200.0f, jkx::alertLevel_t::DANGER, jkx::alertType_t::SIGHT, false,
+							50.0f );
+	}
+	const int chance = 4 - idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
+	int		  damage = 0;
+	if ( age <= 2500 && gameLocal.random.RandomInt( chance ) == 0 ) {
+		damage = 1 + gameLocal.random.RandomInt( 4 );
+		gameLocal.RadiusDamage( origin, this, attacker, attacker, attacker, "noghri_gas_damage", float( damage ) );
+	}
+	if ( g_debugWeapon.GetBool( ) ) {
+		gameLocal.Printf( "NOGHRI_GAS age=%d damage=%d\n", age, damage );
+	}
+	if ( age > 3000 ) {
+		PostEventMS( &EV_Remove, 0 );
+	} else {
+		PostEventMS( &EV_NoghriGasCloud, 100, origin, startTime );
 	}
 }
 

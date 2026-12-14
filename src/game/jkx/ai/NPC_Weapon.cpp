@@ -4,6 +4,7 @@
 #include "../../ai/AI_Manager.h"
 #include "../weapon/DeployedCharge.h"
 #include "NPC.h"
+#include "../jk3sp/weapon/Combat.h"
 #include "../OutcastRandom.h"
 #include "Squad.h"
 #include "SquadTactics.h"
@@ -151,12 +152,43 @@ bool jkxNPC::Attack( const char *attackName, jointHandle_t joint, idEntity *targ
 
 	const bool			jk2	   = gameLocal.world != NULL && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET;
 	const jkx::weapon_t weapon = jk2 ? jkxWeaponFire::FromAttack( attackName ) : jkx::weapon_t::WP_NONE;
-	const idDict	   *attackDict =
+	if ( weapon >= jkx::weapon_t::WP_JAWA ) {
+		if ( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::gameVariant_t::JK3SP ) {
+			return false;
+		}
+		const jkx::npcAttack_t request = jkx::NpcAttackJK3( weapon, UsesAlternateFire( attackName ) );
+		if ( request == jkx::npcAttack_t::Animation ) {
+			return false;
+		}
+		if ( request == jkx::npcAttack_t::Melee ) {
+			if ( gameLocal.time < spawnArgs.GetInt( "weapon_next_tusken_rifle" ) ) {
+				return false;
+			}
+			const idVec3 start = InfantryMuzzle( attackName );
+			trace_t		 trace;
+			gameLocal.TraceBounds( this, trace, start, start + 64.0f * viewAxis[ 0 ],
+								   idBounds( vec3_origin ).Expand( 6.0f ),
+								   CONTENTS_SOLID | CONTENTS_BODY | CONTENTS_PROJECTILECLIP, this );
+			spawnArgs.SetInt( "weapon_next_tusken_rifle",
+							  gameLocal.time + jkxWeaponFire::Profile( *this, weapon, false ).fireTime );
+			idEntity *hit = trace.fraction < 1.0f ? gameLocal.GetTraceEntity( trace ) : NULL;
+			if ( !hit || !hit->fl.takedamage ) {
+				return false;
+			}
+			const int damage = ( 2 * g_skill.GetInteger( ) + 1 ) * ( 2 + gameLocal.random.RandomInt( 2 ) );
+			hit->Damage( this, this, viewAxis[ 0 ], "academy_melee_damage", float( damage ), INVALID_JOINT );
+			return true;
+		}
+	}
+	const idDict *attackDict =
 		gameLocal.FindEntityDefDict( spawnArgs.GetString( va( "def_attack_%s", attackName ) ), false );
 	if ( attackDict == NULL && weapon != jkx::weapon_t::WP_NONE ) {
 		const idDict *definition = jkxWeaponFire::Definition( weapon );
 		if ( definition != NULL ) {
-			const bool	alternate = UsesAlternateFire( attackName );
+			const bool alternate =
+				weapon >= jkx::weapon_t::WP_JAWA
+					? jkx::NpcAttackJK3( weapon, UsesAlternateFire( attackName ) ) == jkx::npcAttack_t::Secondary
+					: UsesAlternateFire( attackName );
 			const char *key		  = definition->GetString( alternate ? "def_altprojectile" : "def_projectile" );
 			if ( key[ 0 ] == '\0' ) {
 				key = definition->GetString( alternate ? "def_althitscan" : "def_hitscan" );
@@ -210,7 +242,15 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 	}
 	const bool					   jk2 = gameLocal.world != NULL && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET;
 	const jkx::weapon_t sharedWeapon = jk2 ? jkxWeaponFire::FromAttack( attackName ) : jkx::weapon_t::WP_NONE;
-	const bool					   alternate	= UsesAlternateFire( attackName );
+	bool						   alternate	= UsesAlternateFire( attackName );
+	if ( sharedWeapon >= jkx::weapon_t::WP_JAWA ) {
+		const jkx::npcAttack_t request = jkx::NpcAttackJK3( sharedWeapon, alternate );
+		if ( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::gameVariant_t::JK3SP ||
+			 request == jkx::npcAttack_t::Animation || request == jkx::npcAttack_t::Melee ) {
+			return NULL;
+		}
+		alternate = request == jkx::npcAttack_t::Secondary;
+	}
 	const int  held		 = spawnArgs.GetInt( va( "attack_%s_charge_time", attackName ) );
 	jkx::weaponFireProfile_t	   profile		= jkxWeaponFire::Profile( *this, sharedWeapon, alternate, held );
 	if ( sharedWeapon == jkx::weapon_t::WP_DISRUPTOR ) {
@@ -275,7 +315,8 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 	if ( spawnArgs.FindKey( "attack_accuracy" ) != NULL ) {
 		attack_accuracy = spawnArgs.GetFloat( "attack_accuracy" );
 	}
-	if ( sharedWeapon == jkx::weapon_t::WP_BLASTER || sharedWeapon == jkx::weapon_t::WP_BRYAR_PISTOL ||
+	if ( sharedWeapon == jkx::weapon_t::WP_BLASTER || jkx::PistolAim( sharedWeapon ) ||
+		 sharedWeapon == jkx::weapon_t::WP_NOGHRI_STICK || sharedWeapon == jkx::weapon_t::WP_SCEPTER ||
 		 sharedWeapon == jkx::weapon_t::WP_BOWCASTER ) {
 		// Outcast applies its pitch and yaw errors once, after aiming.
 		attack_accuracy = 0.0f;
@@ -373,7 +414,11 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 				spread += ( 6 - spawnArgs.GetInt( "currentAim" ) ) * 0.25f;
 			}
 			dir = jk2::BlasterDirection( axis, spread );
-		} else if ( sharedWeapon == jkx::weapon_t::WP_BRYAR_PISTOL ) {
+		} else if ( sharedWeapon == jkx::weapon_t::WP_SCEPTER ) {
+			dir = axis[ 0 ];
+		} else if ( sharedWeapon == jkx::weapon_t::WP_NOGHRI_STICK ) {
+			dir = jk2::BlasterDirection( axis, 0.5f + ( 6 - spawnArgs.GetInt( "currentAim" ) ) * 0.25f );
+		} else if ( jkx::PistolAim( sharedWeapon ) ) {
 			const int aim = spawnArgs.GetInt( "currentAim" );
 			dir			  = axis[ 0 ];
 			if ( aim < 5 ) {

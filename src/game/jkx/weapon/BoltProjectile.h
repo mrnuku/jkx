@@ -39,6 +39,7 @@ public:
 private:
 	int			   impactQuarters = -1;
 	presentation_t visual;
+	void NoghriGasCloudThink( const idVec3 &origin, int startTime );
 	void AltRadiusDamage( const idVec3 &origin, int startTime, float lastRadius );
 	void FlightAlerts( const idVec3 &position );
 };
