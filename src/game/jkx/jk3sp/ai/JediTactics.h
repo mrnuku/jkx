@@ -3,6 +3,18 @@
 
 // Raven Academy AI_Jedi.cpp, Jedi_Aggression and Jedi_ReCalcParryTime.
 namespace jkx {
+// AI_Jedi.cpp Jedi_SaberBlockGo checks occupation after the first draw.
+template<class Random>
+inline const char *JediButterflyJK3( Random &random, bool fastClass, bool alora, int jumpCharge, bool occupied ) {
+	if ( jumpCharge != 225 || !fastClass || random( 3 ) != 0 || occupied ) {
+		return nullptr;
+	}
+	if ( alora && random( 3 ) == 0 ) {
+		return "BOTH_ALORA_SPIN";
+	}
+	return random( 2 ) ? "BOTH_BUTTERFLY_LEFT" : "BOTH_BUTTERFLY_RIGHT";
+}
+
 inline bool DestroyerCommitJK3( float distance, int now, int allyDelay ) {
 	return now >= allyDelay && static_cast<int>( distance ) <= 32;
 }

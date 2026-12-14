@@ -498,3 +498,5 @@ The previous aliases pointed at stationary player clips. Raven NPC_stats.cpp set
 The separate mid-Rage save trial committed at 16,496 ms, loaded the v1834 save and detonated once at the original 19,296 ms deadline. Opponent health fell from 250 to -651.
 
 Jedi_SaberBusy in both SP trees uses a strict 300 ms cutoff, the level-three strong style and the same move categories. The shared JKX predicate receives the quick-reaction exemption from SaberBlockGo. Extra Academy animation categories need individual review. Native checks exercise 300 and 301 ms.
+
+Academy Jedi_SaberBlockGo selects the low-threat butterfly after a normal jump draw for Tavion, Alora and Shadowtroopers. Alora then rolls for BOTH_ALORA_SPIN before the left/right draw. Script restrictions, active Rage and Rage recovery preclude those acrobatics. Native fixtures check draw bounds, sequence and busy rejection. In-game selection of the spin remains unverified.

@@ -2455,8 +2455,9 @@ static bool SpecialAttackPose( const char *name ) {
 			return true;
 		}
 	}
-	return !idStr::Icmp( name, "BOTH_BUTTERFLY_LEFT" ) || !idStr::Icmp( name, "BOTH_BUTTERFLY_RIGHT" ) ||
-		   !idStr::Icmp( name, "BOTH_FJSS_TR_BL" ) || !idStr::Icmp( name, "BOTH_FJSS_TL_BR" );
+	return !idStr::Icmp( name, "BOTH_ALORA_SPIN" ) || !idStr::Icmp( name, "BOTH_BUTTERFLY_LEFT" ) ||
+		   !idStr::Icmp( name, "BOTH_BUTTERFLY_RIGHT" ) || !idStr::Icmp( name, "BOTH_FJSS_TR_BL" ) ||
+		   !idStr::Icmp( name, "BOTH_FJSS_TL_BR" );
 }
 
 // Jedi_SaberBlock tests the predicted blade first, before Jedi_EvasionSaber
@@ -2591,7 +2592,10 @@ bool jkxJedi::SaberBlockAt( const idVec3 &incoming, const idVec3 &motion, float 
 	// Jedi_CheckFlipEvasions: clear the low obstacle hull on the side away
 	// from the incoming blade before committing to a lateral aerial.
 	const bool lowJumpDecision = lowEvasion && grounded;
-	const bool acrobatics	   = !spawnArgs.GetBool( "no_acrobatics" );
+	const bool academy		   = AcademyBehavior( );
+	const bool rage			   = academy && ( gameLocal.time < spawnArgs.GetInt( "force_rage_until" ) ||
+											  gameLocal.time <= spawnArgs.GetInt( "force_rage_recovery" ) );
+	const bool acrobatics	   = !rage && !spawnArgs.GetBool( "no_acrobatics" );
 	const bool tryLowJump	   = lowJumpDecision && acrobatics;
 	const bool moveRequested = spawnArgs.GetInt( "duel_forwardmove" ) != 0 || spawnArgs.GetInt( "duel_rightmove" ) != 0;
 	const int  selectedJump	 = lowJumpDecision ? jk2::JediLowJump( JediRandomInt, Rank( ), moveRequested ) : 0;
@@ -2601,9 +2605,16 @@ bool jkxJedi::SaberBlockAt( const idVec3 &incoming, const idVec3 &motion, float 
 	// This response is to a held blade. The retail butterfly keeps horizontal velocity.
 	const bool	aerialOccupied = legsOccupied || SpecialAttackPose( torsoClip );
 	const bool	occupied	   = aerialOccupied || attacking || starting;
-	const char *butterfly =
-		missile ? NULL
-				: jk2::JediButterfly( JediRandomInt, spawnArgs.GetBool( "saber_butterfly" ), selectedJump, occupied );
+	const char *butterfly	   = NULL;
+	if ( !missile ) {
+		if ( academy ) {
+			butterfly = jkx::JediButterflyJK3( JediRandomInt, FastParryJK3( ), jkx::ForceClass( *this, "alora" ),
+											   jumpCharge, occupied );
+		} else {
+			butterfly =
+				jk2::JediButterfly( JediRandomInt, spawnArgs.GetBool( "saber_butterfly" ), selectedJump, occupied );
+		}
+	}
 	const bool startedButterfly = butterfly && StartPhase( BUTTERFLY, butterfly );
 	if ( startedButterfly ) {
 		idVec3 velocity = GetPhysics( )->GetLinearVelocity( );
