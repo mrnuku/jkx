@@ -8,6 +8,9 @@ void setupSight() {
     $player1.setKey("force_protect_level", "3");
     $player1.setKey("forcePower","100");
 }
+void firstRank() {
+    $player1.setKey("force_sight_level","1");
+}
 void setupDrain() {
     $player1.setKey("force_drain_level", "3");
     $player1.setKey("forcePower","100");
@@ -25,13 +28,25 @@ def check_projection():
 
     # Ignore the aiming reticle. Count the body in the lower half of the aperture.
     counts = {}
-    for case in ("closed", "active", "restored", "off"):
+    hints = {}
+    pickups = {}
+    for case in ("closed", "first", "active", "restored", "off"):
         path = PROFILE / "jkx/screenshots" / f"sight-{case}.png"
         with Image.open(path) as frame:
             w, h = frame.size
             body = frame.convert("RGB").crop((w * 46 // 100, h * 54 // 100, w * 54 // 100, h * 65 // 100))
             counts[case] = sum(r > 18 and r > 2 * max(b, g) for r, g, b in (body.get_flattened_data() if hasattr(body, "get_flattened_data") else body.getdata()))
-    print("Sight pixels", counts)
+            # Distinct regions exclude the player's blue blade and the red witness.
+            hint = frame.convert("RGB").crop((w * 56 // 100, h // 2, w * 61 // 100, h * 66 // 100))
+            pickup = frame.convert("RGB").crop((w * 37 // 100, h * 60 // 100, w * 43 // 100, h * 68 // 100))
+            hints[case] = sum(b > 30 and b > 2 * max(r, g) for r, g, b in
+                              (hint.get_flattened_data() if hasattr(hint, "get_flattened_data") else hint.getdata()))
+            pickups[case] = sum(min(r, g) > 30 and min(r, g) > 2 * b for r, g, b in
+                                (pickup.get_flattened_data() if hasattr(pickup, "get_flattened_data") else pickup.getdata()))
+    print("Sight pixels", counts, "hints", hints, "pickups", pickups)
+    assert max(hints["closed"], hints["off"], pickups["closed"], pickups["off"], pickups["first"]) < 20
+    assert min(hints["first"], hints["active"], hints["restored"]) > 500
+    assert min(pickups["active"], pickups["restored"]) > 80
     assert max(counts["closed"], counts["off"]) < 20
     assert min(counts["active"], counts["restored"]) > 300
 
@@ -44,9 +59,13 @@ def run(q4):
                 "com_skipLoadingContinue 1", "devmap jk2/saber_return_portal", "wait 90",
                 "notarget", "testMission call setupSight configs/" + unit.name, "wait 5",
                 'spawn rosh_penin_noforce name witness title jk3 team 1 ignore_enemies 1 origin "146 0 4" angle 180 passive 1 neverDormant 1',
+                'spawn item_e11 name pickup origin "120 65 16" angle 90',
+                'spawn func_static name hint model models/jk2/floor_station_shield.lwo forcevisible 1 origin "120 -65 4"',
                 "setviewpos -160 0 72 5 0 0", "wait 60", "testMission witness",
                 'screenshot "screenshots/sight-open.png"', "trigger gate", "wait 35",
-                'screenshot "screenshots/sight-closed.png"', "force_protect", "wait 4", "force_sight", "wait 35",
+                'screenshot "screenshots/sight-closed.png"', "testMission call firstRank", "waitMsec 120",
+                "force_sight", "wait 35", 'screenshot "screenshots/sight-first.png"', "waitMsec 1900",
+                "force_sight", "wait 10", "testMission call setupSight", "waitMsec 120", "force_protect", "waitMsec 64", "force_sight", "wait 35",
                 "testMission call inspectSight", "wait 24", 'screenshot "screenshots/sight-active.png"',
                 "saveGame academy_sight", "wait 30", "waitMsec 1800", "force_sight", "wait 15",
                 "echo BEFORE_RELOAD", "loadGame academy_sight", "wait 65", "echo AFTER_RELOAD",

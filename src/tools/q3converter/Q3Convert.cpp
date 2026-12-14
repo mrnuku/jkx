@@ -10526,6 +10526,14 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		mapScriptRunner_t runner = { };
 		runner.sourceEntity		 = i;
 		bool found;
+		if ( usable || breakable || placed ) {
+			float forceVisible = 0;
+			if ( !entities.Scalar( i, "forcevisible", forceVisible, found ) ) {
+				common->Warning( "jkxQ3Convert: invalid forcevisible on Academy entity %d", i );
+				return false;
+			}
+			runner.forceVisible = found && forceVisible != 0;
+		}
 		if ( campaign.entries.Num( ) >= 4096 || !entities.Vector( i, "origin", runner.origin, found ) ||
 			 ( !brush && !found ) ||
 			 !RunnerText( entities, i, "targetname", runner.targetName, sizeof( runner.targetName ) ) ||

@@ -2563,6 +2563,7 @@ static void TestPlacedModelMap( ) {
 	Check( bsp.Open( bytes.Ptr( ), bytes.Num( ) ), "placed model fixture source rejected" );
 	mapScriptRunner_t props[ 2 ] = { };
 	props[ 0 ].sourceEntity		 = 42;
+	props[ 0 ].forceVisible		 = true;
 	props[ 0 ].origin[ 0 ]		 = 96;
 	props[ 0 ].origin[ 1 ]		 = -20;
 	props[ 0 ].origin[ 2 ]		 = 7;
@@ -2574,6 +2575,7 @@ static void TestPlacedModelMap( ) {
 	memcpy( props[ 0 ].placedModel, "models/jk2/placed_crate.lwo", sizeof( "models/jk2/placed_crate.lwo" ) );
 	props[ 1 ]				= props[ 0 ];
 	props[ 1 ].sourceEntity = 43;
+	props[ 1 ].forceVisible = false;
 	props[ 1 ].placedSolid	= false;
 	mapSettings_t settings;
 	settings.jk2Campaign	   = true;
@@ -2586,6 +2588,8 @@ static void TestPlacedModelMap( ) {
 	const char *text	= reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	const char *solid	= strstr( text, "\"name\" \"q3_placed_model_42\"" );
 	const char *scenery = strstr( text, "\"name\" \"q3_placed_model_43\"" );
+	Check( solid && scenery && strstr( solid, "\"forcevisible\" \"1\"" ) && !strstr( scenery, "\"forcevisible\"" ),
+		   "placed model lost its individual Sight hint" );
 	const char *mins	= solid != NULL ? strstr( solid, "\"mins\" \"-8 -17 0\"" ) : NULL;
 	const char *maxs	= solid != NULL ? strstr( solid, "\"maxs\" \"10 18 32\"" ) : NULL;
 	Check( solid != NULL && scenery != NULL && mins != NULL && maxs != NULL && mins < scenery && maxs < scenery &&
