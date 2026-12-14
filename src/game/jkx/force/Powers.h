@@ -14,6 +14,10 @@ inline int ActiveRank( const idEntity &actor, campaignPower_t power ) {
 			   : 0;
 }
 
+inline bool RageRecoveryActive( const idEntity &actor ) {
+	return actor.spawnArgs.GetInt( "force_rage_recovery" ) > gameLocal.time && AcademyForce( actor );
+}
+
 inline bool UsingCampaignPower( const idActor &actor ) {
 	for ( const campaignPowerDef_t &def : campaignPowers ) {
 		if ( actor.spawnArgs.GetInt( def.until ) > 0 ) {

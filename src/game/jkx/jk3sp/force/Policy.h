@@ -46,6 +46,19 @@ constexpr int AbsorbGain( int spent, int rank ) {
 	return spent <= 0 || !rank ? 0 : spent < 3 ? 1 : ( spent / 3 ) * rank;
 }
 
+// Academy SP WP_SaberDamageTrace and PM_Weapon. Leave idle and returning blades alone.
+constexpr int RageAttackPower( int power, int rank, bool tired ) {
+	return power == 0 ? 0 : tired ? 1 : power + rank;
+}
+
+constexpr float RageDamage( float damage, int rank, bool tired ) {
+	return damage <= 0.1f ? damage : rank ? damage + rank * 5.0f : tired ? damage * 0.5f : damage;
+}
+
+constexpr int RageFireTime( int delay, int rank, bool tired ) {
+	return rank ? delay * 3 / 4 : tired ? delay * 3 / 2 : delay;
+}
+
 constexpr int RageInterval( int rank ) {
 	return rank == 1 ? 100 : rank == 2 ? 250 : 500;
 }
