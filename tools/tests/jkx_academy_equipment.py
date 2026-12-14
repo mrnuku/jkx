@@ -46,7 +46,8 @@ def run(q4):
                  'spawn academy_reborn name resident navgoal_radius 64 navgoal_name resident source_script_targetname resident origin "368 -4656 470" angle 180',
                  "waitMsec 500", "invnext", "wait 10", "echo SELECT_DRONE", "invuse", "waitMsec 200", "echo REPEAT_DRONE", "use_seeker",
                  "waitMsec 500", "saveGame academy_drone", "wait 20", "loadGame academy_drone", "wait 60",
-                 "waitMsec 3800", "quit"]
+                 "waitMsec 3800", "remove resident", "waitMsec 250", "echo FOLLOW_BEGIN",
+                 "setviewpos 1182 -3648 315 47 180 0", "waitMsec 6500", "getviewpos", "quit"]
     if unit.exists() or cfg.exists():
         raise FileExistsError(unit)
     try:
@@ -67,6 +68,11 @@ def run(q4):
     shots = re.findall(r"ACADEMY_SEEKER target=\d+ ammo=(\d+)", log)
     saved = re.findall(r"SEEKER_SAVE (.*)", log)
     restored = re.findall(r"SEEKER_RESTORE (.*)", log)
+    follow = log.partition("FOLLOW_BEGIN")[2]
+    distances = [float(d) for d in re.findall(r"SEEKER_FOLLOW distance=([\d.]+)", follow)]
+    print("Follow route samples", follow.count("SEEKER_ROUTE"), distances)
+    if not distances or max(distances) < 1000 or min(distances) > 80:
+        raise AssertionError("Seeker did not regain orbit range after relocation")
     print(drones, shots, saved, restored)
     if len(saved) != 1 or restored != saved:
         raise AssertionError("Seeker restore changed controller state")

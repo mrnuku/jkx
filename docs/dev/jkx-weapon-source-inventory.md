@@ -341,3 +341,9 @@ On medium, a Tusken lunge changed 500 to 486. Noghri contacts dealt 16, 17, 15 a
 The campaign seeker uses the original 80-unit horizontal orbit threshold. Farther away it pursues the owner, asking Q4 FlyPathToGoal for an intermediate goal if the swept path is blocked. Native hull sweeps and plane sliding constrain the next step. No routes are serialized. A blocked AAS route was not observed in the initial open clearing.
 
 The Yavin1b save after the first shot retained both actor handles, 29 shots, attack and scan deadlines and the orbit phase (4.290161). The restored seeker fired with 28 remaining and continued to 25. This qualifies live reload with a hostile target.
+
+### Academy specialist effects and follow qualification
+
+The Jawa shares Bryar presentation. WP_FireScepter selects the disruptor beam. Tusken and Noghri shots use separate bolt definitions, muzzle cues and impacts. NoghriGasCloudThink requests another cloud after the strict 250 ms deadline independently of damage. The native converter imports the cloud image and audio. Q4 BSE approximates the retail effect layers.
+
+Yavin1b recorded nine follow-up cloud requests from 336 through 3024 ms. This checks scheduling, not pixel or audio equivalence. After the equipment fixture restored the seeker, removing its target and relocating the owner exercised native flight routing. The final run logged 16 route samples and closed from 1423.2 to 56 units in three seconds. The fixture checks distance because the orbital phase can permit direct pursuit. This covers one obstruction. General obstacle recovery and gas damage to a stationary victim remain unqualified.

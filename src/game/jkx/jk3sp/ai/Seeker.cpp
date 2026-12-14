@@ -181,6 +181,9 @@ void jkxSeeker::Think( ) {
 		}
 	} else {
 		goal = player->GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 64 );
+		if ( g_debugWeapon.GetBool( ) && gameLocal.time / 500 != ( gameLocal.time - gameLocal.msec ) / 500 ) {
+			gameLocal.Printf( "SEEKER_FOLLOW distance=%.1f\n", ( goal - origin ).Length( ) );
+		}
 		if ( origin.Dist2XY( goal ) < Square( 80.0f ) ) {
 			const float angle = MS2SEC( gameLocal.time ) + phase;
 			goal += idVec3( 56 * idMath::Cos( angle ), 56 * idMath::Sin( angle ), 0 );

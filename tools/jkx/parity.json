@@ -2255,7 +2255,7 @@
             "game/g_missile.cpp:NoghriGasCloudThink"
           ],
           "classification": "exclusive",
-          "notes": "Projectile and gas lifetime observed. Victim damage, gas rendering and stick contact remain open.",
+          "notes": "Stick health loss and gas pulse timing verified on Yavin1b. Cloud appearance and gas victim damage remain unverified.",
           "status": {
             "rule": "partial"
           },
