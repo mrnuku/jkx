@@ -27,7 +27,7 @@ static int JK2MoveDirectionIndex( const idDict &args, const char *key ) {
 	return idMath::ClampInt( JK2_MOVE_FORWARD, JK2_MOVE_RIGHT, args.GetInt( key ) );
 }
 
-#include "ForceJump.inl"
+#include "../sp/ForceJump.inl"
 
 const char *idPlayer::BodyLegClip( ) const {
 	const bool moving  = physicsObj.GetLinearVelocity( ).ToVec2( ).LengthSqr( ) > 25.0f;

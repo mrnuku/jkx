@@ -10,7 +10,7 @@ static void TryRoll( idPlayer &player, idPhysics_Player &physics, idAnimator &an
 	const char *torso = animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimName( );
 	const char *legs  = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimName( );
 	if ( !jkx::PlayerCanRoll( move, jkx::SaberInSpecialAttack( torso ), jkx::SpinningSaberAnim( legs ),
-							  jk2::JumpCameraAllowsFlip( player ) ) ) {
+							  jkx::JumpCameraAllowsFlip( player ) ) ) {
 		return;
 	}
 	const int direction = JK2MoveDirection( input );
