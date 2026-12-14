@@ -634,9 +634,26 @@ def publish_duelists(base, run):
         if sha256((installed / key).read_bytes()).hexdigest() != digest:
             raise ValueError(f"Changed duelist asset {key}")
     plan, = campaign_assets(base, run, "duelists-plan")
-    jobs = read_jobs(game / plan, {"skeletal-skin"})
+    jobs = []
+    sounds = []
+    for command in read_jobs(game / plan, {"skeletal-skin", "sound"}):
+        if command[0] == "sound":
+            sounds.append(command)
+        else:
+            jobs.append(command)
     keys = []
     failures = []
+    commands = []
+    for _, source, stem in sounds:
+        key = f"sound/jk3/{stem}.wav"
+        if key not in previous:
+            if not (game / key).exists():
+                commands.extend(CONVERT + ["sound", str(base), source, stem])
+            keys.append(key)
+    if commands:
+        run("duelist-audio", commands + ["+quit"])
+    for key in keys:
+        require_file(game / key)
     for command in jobs:
         name = command[4]
         if not re.fullmatch(r"duelist_\w+", name):

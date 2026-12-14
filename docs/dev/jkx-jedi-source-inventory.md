@@ -480,3 +480,7 @@ Academy CombatDistance checks spin attacks 6 and 7 before Grip and ordinary Forc
 Academy style changes use the authored mask and rank. Staff socket 2 submits history 1 and left socket 1 submits history 8. Active style validation accepts 6 and 7 only on Academy SP actors. Bound hilt entity identities use native saved spawn IDs.
 
 Yavin1b medium, 9.5 seconds per pair against Academy Luke. Dual Reborn and dual Alora played BOTH_A6 cuts and submitted 552 and 568 secondary samples at index 8. Staff Reborn played BOTH_A7_BR_TL and submitted 551 samples at index 1. The earlier single Reborn played BOTH_A2 cuts. Samples establish pose and submission, not which blade caused damage.
+
+Academy named moves now include the Alora spin-throw animation on an eligible throw request, scepter warmup, hold, recovery and slam, and limited Sith sword recharges. Native tag traces sample the current pose only. Paired Kyle grab locks, simultaneous Alora hilt flight, scepter effects, non-actor breakables and linked boss scripting remain open.
+
+Yavin1b medium, Academy Luke against Tavion with scepter. Both Tavion channels entered BOTH_TAVION_SCEPTERGROUND at 20800 ms, end 23500. Luke entered knockdown at 22304 ms, the first 16 ms tick inside the final 1200 ms. Beam damage and recharge are still unverified.

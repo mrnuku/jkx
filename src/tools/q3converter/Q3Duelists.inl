@@ -206,10 +206,26 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 		}
 	}
 	if ( plan ) {
+		out += "sound sound/movers/objects/green_beam_lp2.wav duelist_rage\n"
+			   "sound sound/weapons/scepter/beam_warmup.mp3 duelist_beam\n"
+			   "sound sound/weapons/scepter/loop.wav duelist_loop\n"
+			   "sound sound/weapons/scepter/slam_warmup.mp3 duelist_slam_warmup\n"
+			   "sound sound/weapons/scepter/slam.mp3 duelist_slam\n"
+			   "sound sound/weapons/scepter/recharge.mp3 duelist_recharge\n";
 		return WriteText( "jobs/duelists.txt", out );
 	}
 	if ( !base ) {
-		return WriteText( "def/jk3_duelists.def", out );
+		out +=
+			"entityDef academy_scepter_held\n{\n\"spawnclass\" \"idAnimatedEntity\"\n\"model\" \"cin_scepter_model\"\n";
+		if ( !AcademyScepterTags( assets, out ) ) {
+			return false;
+		}
+		out += "}\nentityDef damage_cultist_destroyer\n{\n\"damage\" \"1000\"\n\"radius\" "
+			   "\"384\"\n\"noDifficultyScale\" \"1\"\n}\n";
+		return WriteText( "sound/jk3_duelists.sndshd",
+						  "duelist_rage\n{\nlooping\nsound/jk3/duelist_rage.wav\n}\n"
+						  "duelist_beam_loop\n{\nlooping\nsound/jk3/duelist_loop.wav\n}\n" ) &&
+			   WriteText( "def/jk3_duelists.def", out );
 	}
 	out += "entityDef damage_academy_saber\n{\n\"damage\" \"30\"\n\"saber_melee\" \"1\"\n}\n";
 	const idStr path = "def/jk3_academy_reborn.def";
