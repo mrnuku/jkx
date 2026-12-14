@@ -2503,3 +2503,5 @@ Generate the [local source and ownership tables](jkx-parity.md#reproduction) for
 ### Academy lateral attack and Speed leap
 
 Academy bg_panimate.cpp selects CART_LEFT and CART_RIGHT under legacy attack controls. The alternative aerial returns are commented out for the human player. The three Academy rows follow the Outcast table without shifting its identities. The MP snapshot reader continues to cap legal values at LS_REFLECT_LL. The existing controller owns full-body playback. Staff, dual overrides and alternate Force Focus controls remain separate.
+
+JK3SP movement asks jkxWeaponSaber::RestrictsMovement for per-actor and equipped saber restrictions on rolls, flips, wall moves and cartwheels. Full .sab binding and aggregation across two sabers remain open. The existing torso/legs controller and ground-gait IK gate continue to own playback and placement.

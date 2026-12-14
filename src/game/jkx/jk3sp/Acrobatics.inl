@@ -108,7 +108,8 @@ static bool CheckJumpJK3( idPlayer &player, idPhysics_Player &physics, const use
 	}
 	if ( !takeoff && pose.Find( "BOTH_FORCELONGLEAP_" ) == 0 ) {
 		const trace_t impact = JumpTrace( player, probe, from, forward * 16, CONTENTS_SOLID );
-		if ( impact.fraction < 1 && impact.c.normal.z == 0 && !args.GetBool( "no_wall_grab" ) &&
+		if ( impact.fraction < 1 && impact.c.normal.z == 0 &&
+			 !jkxWeaponSaber::RestrictsMovement( player, "no_wall_grab" ) &&
 			 incoming * impact.c.normal <= -0.65f * incoming.Length( ) ) {
 			return AdjustAngleForWallJump( player, physics, probe, from, angles, JK2_MOVE_FORWARD, false, remaining );
 		}
@@ -139,11 +140,11 @@ static bool CheckJumpJK3( idPlayer &player, idPhysics_Player &physics, const use
 	}
 	if ( takeoff && input.rightmove ) {
 		return ( input.buttons & BUTTON_ATTACK ) ||
-			   args.GetBool( input.forwardmove ? "no_wall_runs" : "no_wall_flips" );
+			   jkxWeaponSaber::RestrictsMovement( player, input.forwardmove ? "no_wall_runs" : "no_wall_flips" );
 	}
 	if ( takeoff && pressed && input.forwardmove > 0 && rank > 1 && energy >= 10 && incoming.LengthSqr( ) > 40000 ) {
 		const bool run = rank >= 3;
-		if ( args.GetBool( run ? "no_wall_runs" : "no_wall_flips" ) ) {
+		if ( jkxWeaponSaber::RestrictsMovement( player, run ? "no_wall_runs" : "no_wall_flips" ) ) {
 			return true;
 		}
 		const trace_t wall = JumpTrace( player, hull, from, forward * 32, CONTENTS_SOLID );
@@ -165,7 +166,8 @@ static bool CheckJumpJK3( idPlayer &player, idPhysics_Player &physics, const use
 		}
 		return true;
 	}
-	if ( !takeoff && pressed && ( input.forwardmove || input.rightmove ) && !args.GetBool( "no_wall_grab" ) &&
+	if ( !takeoff && pressed && ( input.forwardmove || input.rightmove ) &&
+		 !jkxWeaponSaber::RestrictsMovement( player, "no_wall_grab" ) &&
 		 CanReboundJK3( rank, energy, gameLocal.time - state.lastGround,
 						args.FindKey( "jump_start_height" ) ? from.z - args.GetFloat( "jump_start_height" ) : 0.0f,
 						incoming.z ) &&
