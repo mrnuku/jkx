@@ -1,6 +1,15 @@
 #include "src/game/jkx/jk2mp/ai/BotTactics.h"
 #include "src/game/jkx/sp/ai/Companion.h"
 
+static_assert( !jkx::DefaultScanDue( 199, 100, false, false ) );
+static_assert( jkx::DefaultScanDue( 200, 100, false, false ) );
+static_assert( !jkx::DefaultScanDue( 200, 100, true, false ) );
+static_assert( !jkx::DefaultScanDue( 200, 100, false, true ) );
+static_assert( !jkx::ReleaseLeaderJK3( false, false, 0 ) );
+static_assert( !jkx::ReleaseLeaderJK3( true, true, 1 ) );
+static_assert( jkx::ReleaseLeaderJK3( true, true, 0 ) );
+static_assert( jkx::ReleaseLeaderJK3( true, false, 0 ) );
+
 static_assert( jkx::LeaderDistance( false, 0 ) == 96 && jkx::LeaderDistance( true, 0 ) == 110 );
 static_assert( jkx::LeaderDistance( true, 180 ) == 180 && jkx::LeaderDistance( false, 180 ) == 180 );
 static_assert( jkx::FollowBackupJK3( true, false ) == 65 && jkx::FollowBackupJK3( false, false ) == 0 );
