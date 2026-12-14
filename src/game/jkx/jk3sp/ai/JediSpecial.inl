@@ -1,0 +1,164 @@
+// Raven Academy AI_Jedi.cpp. Native actor animation owns the length of each phase.
+bool jkxJedi::StartSpecialJK3( const char *clip, const char *sound, int extra ) {
+	if ( !StartPhase( RECOVER, clip, false, false ) ) {
+		return false;
+	}
+	StopMove( MOVE_STATUS_DONE );
+	physicsObj.SetLinearVelocity( vec3_zero );
+	spawnArgs.Set( "jediSpecial", clip );
+	spawnArgs.SetInt( "jediSpecialEnd", phaseEnd + extra );
+	nextAttack = phaseEnd + extra;
+	if ( sound ) {
+		StartSoundShader( declManager->FindSound( sound ), SND_CHANNEL_ITEM, 0, false, NULL );
+	}
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "JEDI_SPECIAL t=%d actor=%s clip=%s end=%d\n", gameLocal.time, GetName( ), clip, nextAttack );
+	}
+	return true;
+}
+
+void jkxJedi::EndSpecialJK3( ) {
+	if ( !spawnArgs.FindKey( "jediSpecial" ) ) {
+		return;
+	}
+	StopSound( SND_CHANNEL_ITEM, false );
+	spawnArgs.Delete( "jediSpecial" );
+	spawnArgs.Delete( "jediSpecialEnd" );
+	spawnArgs.Delete( "scepterSlamDone" );
+}
+
+bool jkxJedi::TrySpecialJK3( idEntity &opponent ) {
+	if ( aifl.scripted || cinematic || saberMoves.Committed( ) || CombatPhase( ) != READY || SaberInFlight( ) ||
+		 !GetPhysics( )->HasGroundContacts( ) ) {
+		return false;
+	}
+	const float reach = EnemyDistance( opponent );
+	if ( spawnArgs.GetBool( "scepter" ) && OffhandHilt( ) ) {
+		const bool slam = reach <= -16 || ( reach <= 0 && spawnArgs.GetInt( "aggression" ) < 4 );
+		if ( ( slam || ( reach > 50 && reach <= 256 ) ) && JediRandomInt( 21 ) == 0 ) {
+			return slam ? StartSpecialJK3( "BOTH_TAVION_SCEPTERGROUND", "sound/jk3/duelist_slam_warmup.wav", 0 )
+						: StartSpecialJK3( "BOTH_SCEPTER_START", "sound/jk3/duelist_beam.wav", 200 );
+		}
+	}
+	const int charges = spawnArgs.GetInt( "swordCharges" );
+	if ( charges > 0 && hilt.GetEntity( ) && reach > 256 && gameLocal.time >= spawnArgs.GetInt( "rechargeDebounce" ) &&
+		 spawnArgs.GetInt( "aggression" ) < JediRandomInt( 21 ) && health < spawnArgs.GetInt( "max_health" ) * 0.75f &&
+		 !JediRandomInt( 3 ) &&
+		 ( !opponent.IsType( idPlayer::Type ) ||
+		   !JediRandomInt( 4 - idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ) ) ) &&
+		 StartSpecialJK3( "BOTH_TAVION_SWORDPOWER", "sound/jk3/duelist_recharge.wav", 0 ) ) {
+		spawnArgs.SetInt( "swordCharges", charges - 1 );
+		spawnArgs.SetInt( "swordInvincibleUntil", phaseEnd + 10000 );
+		spawnArgs.SetInt( "rechargeDebounce", phaseEnd + 20000 + JediRandomInt( 10001 ) );
+		return true;
+	}
+	return false;
+}
+
+void jkxJedi::ScepterDamageJK3( bool slam ) {
+	idAnimatedEntity *staff = OffhandHilt( );
+	if ( !staff ) {
+		return;
+	}
+	const idDict *def = jkx::SaberHiltDefinition( *staff );
+	if ( !def ) {
+		return;
+	}
+	const jointHandle_t joint =
+		staff->GetAnimator( )->GetJointHandle( def->GetString( slam ? "weapon_joint" : "flash_joint" ) );
+	idVec3 base;
+	idMat3 axis;
+	if ( joint == INVALID_JOINT || !staff->GetJointWorldTransform( joint, gameLocal.time, base, axis ) ) {
+		return;
+	}
+	base += def->GetVector( slam ? "weapon_origin" : "flash_origin" ) * axis;
+	const idMat3 socket = def->GetMatrix( slam ? "weapon_axis" : "flash_axis" ) * axis;
+	const idVec3 end	= slam ? base - idVec3( 0, 0, 128 ) : base - socket[ 0 ] * 512.0f;
+	trace_t		 trace;
+	gameLocal.TracePoint( this, trace, base, end, MASK_SHOT_RENDERMODEL, this );
+	const int skill = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
+	if ( !slam ) {
+		if ( trace.fraction >= 1.0f ) {
+			return;
+		}
+		idEntity *victim = gameLocal.entities[ trace.c.entityNum ];
+		if ( !victim || !victim->fl.takedamage ||
+			 ( victim != GetEnemy( ) && victim->IsType( idActor::Type ) &&
+			   jkx::ForceClass( *victim, spawnArgs.GetString( "npc_class" ) ) ) ) {
+			return;
+		}
+		const int damage = ( 10 + JediRandomInt( 11 ) ) * ( skill + 1 );
+		victim->Damage( this, this, -socket[ 0 ], "academy_melee_damage", damage, INVALID_JOINT );
+		if ( victim->IsType( idActor::Type ) && victim->health > 0 ) {
+			victim->GetPhysics( )->SetLinearVelocity( -socket[ 0 ] *
+													  ( 50.0f + gameLocal.random.RandomFloat( ) * 30.0f ) );
+			if ( !JediRandomInt( 3 ) ) {
+				StaffKnockdown( *static_cast<idActor *>( victim ), -socket[ 0 ] );
+			}
+		}
+		return;
+	}
+	StartSoundShader( declManager->FindSound( "sound/jk3/duelist_slam.wav" ), SND_CHANNEL_ITEM, 0, false, NULL );
+	idEntity *targets[ 128 ];
+	const int count =
+		gameLocal.EntitiesTouchingBounds( this, idBounds( trace.endpos ).Expand( 300.0f ), MASK_ALL, targets, 128 );
+	for ( int i = 0; i < count; ++i ) {
+		idEntity *victim = targets[ i ];
+		if ( victim == this || !victim->IsType( idActor::Type ) || victim->health <= 0 || !victim->fl.takedamage ) {
+			continue;
+		}
+		idVec3		dir		 = victim->GetPhysics( )->GetOrigin( ) - trace.endpos;
+		const float distance = dir.Normalize( );
+		if ( distance > 300 ) {
+			continue;
+		}
+		if ( distance < 150 ) {
+			victim->Damage( this, this, dir, "academy_melee_damage", 20 + JediRandomInt( 11 ), INVALID_JOINT );
+		}
+		dir.z += 0.1f;
+		dir.Normalize( );
+		const float strength =
+			skill > 1 ? Min( 150.0f, 10.0f + ( 300 - distance ) / 2 ) : Min( 85.0f, 10.0f + ( 300 - distance ) / 4 );
+		const bool knock = distance < 150 || victim->GetPhysics( )->HasGroundContacts( );
+		victim->GetPhysics( )->SetLinearVelocity( dir * strength );
+		if ( knock && victim->health > 0 ) {
+			StaffKnockdown( *static_cast<idActor *>( victim ), dir );
+		}
+	}
+}
+
+bool jkxJedi::InSpecialMoveJK3( ) {
+	const idStr clip	  = spawnArgs.GetString( "jediSpecial" );
+	const int	remaining = spawnArgs.GetInt( "jediSpecialEnd" ) - gameLocal.time;
+	if ( health <= 0 || gameLocal.inCinematic || cinematic || !AcademyBehavior( ) ||
+		 ( remaining > 0 && gameLocal.time < phaseEnd &&
+		   clip.Icmp( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) ) ) ) {
+		EndSpecialJK3( );
+		return false;
+	}
+	if ( GetEnemy( ) && clip.Find( "BOTH_SCEPTER_" ) == 0 ) {
+		FaceDuelOpponent( *GetEnemy( ) );
+	}
+	if ( clip == "BOTH_TAVION_SCEPTERGROUND" && remaining <= 1200 && !spawnArgs.GetBool( "scepterSlamDone" ) ) {
+		spawnArgs.SetBool( "scepterSlamDone", true );
+		ScepterDamageJK3( true );
+	}
+	if ( remaining <= 100 && ( clip == "BOTH_SCEPTER_START" || clip == "BOTH_SCEPTER_HOLD" ) ) {
+		EndSpecialJK3( );
+		if ( aifl.scripted ) {
+			ScriptedStop( );
+		}
+		return clip == "BOTH_SCEPTER_START" ? StartSpecialJK3( "BOTH_SCEPTER_HOLD", "duelist_beam_loop", 200 )
+											: StartSpecialJK3( "BOTH_SCEPTER_STOP", NULL, 0 );
+	}
+	if ( remaining <= 0 ) {
+		EndSpecialJK3( );
+		return false;
+	}
+	if ( clip == "BOTH_SCEPTER_HOLD" && gameLocal.isNewFrame &&
+		 gameLocal.time >= spawnArgs.GetInt( "scepterTraceTime" ) ) {
+		spawnArgs.SetInt( "scepterTraceTime", gameLocal.time + BehaviorInterval( ) );
+		ScepterDamageJK3( false );
+	}
+	return true;
+}

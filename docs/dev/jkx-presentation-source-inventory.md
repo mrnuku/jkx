@@ -181,3 +181,5 @@ In the two-area saber_return_portal fixture the player uses a JK3 override and a
 The closed-portal fixture checks the same red opponent, yellow pickup and blue forcevisible prop before and after reload. Ordinary allies use green. See the [Force inventory](jkx-force-source-inventory.md#sight-objects-and-world-hints) for the measured rank behavior. Stations and active explosives have source checks only.
 
 The Reborn boss torso uses lightingSpecular over an opaque skin. Native conversion now binds its highlight as a Q4 specular map. The original alpha blend is approximated by the lighting interaction.
+
+Cinematic scepter geometry is reused by Academy combat. Conversion now exports both original equipment tags and six Academy sound dependencies. The retail particle scripts are not converted by this change.

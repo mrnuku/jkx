@@ -12,6 +12,8 @@ def roster():
     models = set()
     for name, body in re.findall(r"entityDef academy_(\w+)\s*\{([^}]*)\}", profiles):
         fields = dict(re.findall(r'"([^"]+)" "([^"]*)"', body))
+        if name == "scepter_held":
+            continue
         assert name not in actors and fields["npc_type"] == name
         assert fields["inherit"] == "humanoid_death" and fields["title"] == "jk3"
         assert fields["spawnclass"] == "jkxJedi"
@@ -27,6 +29,13 @@ def roster():
         models.add(model)
         actors[name] = fields
     assert len(actors) == 40 and len(models) == 18
+    assert actors["tavion_scepter"]["scepter"] == "1"
+    for joint in ("flash", "weapon"):
+        assert f'"{joint}_joint"' in profiles
+    for cue in ("beam", "slam", "loop", "recharge", "slam_warmup", "rage"):
+        assert (game / f"sound/jk3/duelist_{cue}.wav").stat().st_size > 44
+    assert all(f"anim BOTH_{anim} " in (defs / "jk3_duelist_tavion_new.def").read_text()
+               for anim in ("SCEPTER_START", "SCEPTER_HOLD", "SCEPTER_STOP", "TAVION_SCEPTERGROUND"))
     assert actors["alora"]["npc_class"] == "reborn" and actors["alora_dual"]["npc_class"] == "alora"
     assert actors["reborn_dual"]["saber2"] == "reborn"
     assert actors["reborn_staff"]["saber_style"] == "7"
@@ -67,7 +76,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--q4", type=Path)
     parser.add_argument("--role", choices=("reborn_new", "reborn_dual", "reborn_staff", "alora_dual",
-                                          "cultist_destroyer"), default="reborn_new")
+                                          "tavion_scepter", "tavion_sith_sword", "cultist_destroyer"), default="reborn_new")
     parser.add_argument("--skill", type=int, choices=range(3), default=1)
     args = parser.parse_args()
     roster()

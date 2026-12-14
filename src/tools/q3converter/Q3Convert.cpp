@@ -22385,6 +22385,19 @@ static void AppendJK2SaberTag( idStr &declaration, const char *prefix, const idS
 			tag.axis[ 1 ][ 2 ], tag.axis[ 2 ][ 0 ], tag.axis[ 2 ][ 1 ], tag.axis[ 2 ][ 2 ] );
 }
 
+bool AcademyScepterTags( assetSet_t &assets, idStr &output ) {
+	const char *names[] = { "*flash", "*weapon" };
+	for ( const char *name : names ) {
+		ravenRigidTag_t tag;
+		idStr			joint;
+		if ( !ReadJK2SaberTag( assets, "models/weapons2/sith_scepter/sith_scepter_w.glm", name, joint, tag, true ) ) {
+			return false;
+		}
+		AppendJK2SaberTag( output, name + 1, joint, tag );
+	}
+	return true;
+}
+
 bool AcademyBladeTag( assetSet_t &assets, const char *path, int blade, idStr &output ) {
 	ravenRigidTag_t tag;
 	idStr			joint;
