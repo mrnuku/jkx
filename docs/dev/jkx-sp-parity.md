@@ -4511,3 +4511,9 @@ Still open for qualification are chained walls, exact camera timing, glass and d
 The [Academy movement fixture](../../tools/tests/jkx_academy_movement.py) validated 30 distinct scenarios across the initial and focused follow-up runs. Exact case markers distinguish rebound from rebound_back. The four rank probes sampled 31.6, 92.8, 189.5 and 380.0 units above takeoff with minimum energy 100, 85, 70 and 35. With no_rolls set, running into crouch selected BOTH_CROUCH1WALK instead of a roll. The fixture checks actual clip samples, ground recovery and saved state. It does not evaluate every rendered frame.
 
 P04 trace diagnosis. On Pit and Yavin1b, locked and no-touch test doors both admitted BOTH_ROLL_F at a4146a08c. testMission showed contents 256 on those bounds-only movers and 1 on the static barrier. The original solid and player-clip trace missed the movers. The shared probe now includes their collision models without broadening the actor obstacle mask.
+
+## Shared campaign roll verification
+
+The [campaign roll fixture](../../tools/tests/jkx_campaign_roll.py) passed nine cases each on Pit and Yavin1b with the gameplay code in d0ff3fe93. The isolated session uses temporary obstacles and ordinary movement commands. Both channels went from BOTH_RUN2 to BOTH_ROLL_F for a clear path, glass-marked solid, automatic door and solid with a live Reborn selected. A solid alone, locked door, no-touch door and the solid after removing the opponent produced BOTH_CROUCH1WALK on the legs. A crouched landing changed BOTH_JUMP1 to BOTH_ROLL_F. Both channels recovered to saber stance in all 18 cases.
+
+Native fixtures separately check unsupported ground and impact severity (80 to 40 for accepted landings, otherwise 80). This verifies admission and recovery. Glass destruction, actual damage totals, authored multi-leaf triggers and Academy's staff-specific SoulCal roll remain outside this live evidence.
