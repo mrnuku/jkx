@@ -339,3 +339,5 @@ The dashboard separates these decisions from existing weapon contact, Jedi and d
 Class and profile survive a behavior switch. Equipment, enemy, flight and script flags are tick inputs. Combat timers use game milliseconds, actor positions use world units and temporary animation ownership ends with the requesting action. Creature captures and twin links require restorable actor references and interruption checks.
 
 Academy linked Jedi use [Kothos healing](jkx-jedi-source-inventory.md#academy-linked-healing). Rosh and the two helpers retain individual AI state. Linked support preempts ordinary duel decisions when a partner resolves. Existing single-actor profiles remain available for independent combat.
+
+The native Academy combat conversion now includes `academy_tusken`, `academy_tuskensniper` and `academy_noghri`. The two Tusken profiles share a skin and retain distinct weapons, alt-fire settings and retail team metadata. The SDK hostile team still lacks the complete TEAM_FREE relationship policy. The staged roster check resolves two meshes, the attack frame command and four staff clips per profile. No combat credit follows from converted assets alone.

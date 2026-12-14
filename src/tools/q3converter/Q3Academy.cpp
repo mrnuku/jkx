@@ -518,7 +518,7 @@ bool BindClip( idStr &output, const char *name, const idStr &path ) {
 }
 
 bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *extras = NULL,
-			const idDict *gaits = NULL ) {
+			const idDict *gaits = NULL, bool infantry = false ) {
 	const bool	cinematic = extras != NULL;
 	const bool	family	  = actor.Find( "jedi_" ) == 0;
 	const bool	companion = !cinematic && actor == "rosh_penin";
@@ -748,11 +748,13 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 			}
 		}
 	}
-	if ( companion ) {
+	if ( companion || infantry ) {
 		if ( !BindClip( out, "ranged_attack", library.GetString( "BOTH_ATTACK2" ) ) ) {
 			return false;
 		}
 		out += "{\nframe 2 ai_attack weapon rhand\n}\n";
+	}
+	if ( companion ) {
 		if ( !BindClip( out, "BOTH_CIN_46", "models/jk3/yavin1b_cin_46.md5anim" ) ) {
 			return false;
 		}
