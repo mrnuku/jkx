@@ -18,7 +18,7 @@ void jkxWeaponDEMP2::Restore( idRestoreGame *savefile ) {
 }
 
 jkxWeapon::fireProfile_t jkxWeaponDEMP2::FireProfile( bool altFire ) const {
-	return jkxWeaponFire::Profile( jkx::weapon_t::WP_DEMP2, altFire );
+	return jkxWeaponFire::Profile( *owner, jkx::weapon_t::WP_DEMP2, altFire );
 }
 
 void jkxWeaponDEMP2::ProcessTrigger( bool altFire ) {
@@ -28,7 +28,7 @@ void jkxWeaponDEMP2::ProcessTrigger( bool altFire ) {
 		}
 		const bool	  mp	  = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP;
 		const int	  held	  = gameLocal.time - weaponChargeTime;
-		fireProfile_t profile = jkxWeaponFire::Profile( jkx::weapon_t::WP_DEMP2, true, held, AmmoAvailable( ) );
+		fireProfile_t profile = jkxWeaponFire::Profile( *owner, jkx::weapon_t::WP_DEMP2, true, held, AmmoAvailable( ) );
 		if ( mp ) {
 			// WP_DEMP2_AltFire uses a 700 ms charge unit independently of ammo drain.
 			profile.charge = idMath::ClampInt( 1, 3, held / 700 );

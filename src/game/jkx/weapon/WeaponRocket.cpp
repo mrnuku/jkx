@@ -10,7 +10,7 @@ CLASS_DECLARATION( jkxWeapon, jkxWeaponRocket )
 END_CLASS
 
 jkxWeapon::fireProfile_t jkxWeaponRocket::FireProfile( bool altFire ) const {
-	return jkxWeaponFire::Profile( jkx::weapon_t::WP_ROCKET_LAUNCHER, altFire );
+	return jkxWeaponFire::Profile( *owner, jkx::weapon_t::WP_ROCKET_LAUNCHER, altFire );
 }
 
 void jkxWeaponRocket::Save( idSaveGame *savefile ) const {

@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../../Projectile.h"
 #include "WeaponFire.h"
+#include "../jk3sp/weapon/WeaponData.h"
 #include "DeployedCharge.h"
 #include "../mp/Player.h"
 #include "../jk2mp/Charge.h"
@@ -9,7 +10,7 @@
 static idCVar cg_autoswitch( "cg_autoswitch", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER,
 							 "Outcast empty-weapon selection. 1 skips explosives." );
 
-// Outcast weapons.dat/g_weapon.cpp policies, shared by player and NPC firing.
+// Shared player and NPC firing. Keep definition identities separate from inventory order.
 namespace {
 constexpr int WEAPON_COUNT = int( jkx::weapon_t::WP_MELEE ) + 1;
 
@@ -110,10 +111,17 @@ bool jkxWeaponFire::Charges( jkx::weapon_t weapon, bool altFire ) {
 		   ( !altFire && weapon == jkx::weapon_t::WP_BOWCASTER ) || weapon == jkx::weapon_t::WP_THERMAL;
 }
 
-jkx::weaponFireProfile_t jkxWeaponFire::Profile( jkx::weapon_t weapon, bool altFire, int heldMsec, int availableAmmo ) {
+jkx::weaponFireProfile_t jkxWeaponFire::Profile( const idActor &wielder, jkx::weapon_t weapon, bool altFire,
+												 int heldMsec, int availableAmmo ) {
 	using namespace jkx;
 	weaponFireProfile_t result = { 0.0f, 400, 1 };
 	const int			held   = Max( 0, heldMsec );
+	const gameVariant_t variant	  = GameVariant( wielder.GetGameTitle( ), gameLocal.isMultiplayer );
+	const idDict	   *data	  = variant == gameVariant_t::JK3SP ? WeaponDataJK3( weapon ) : NULL;
+	const char		   *energyKey = altFire ? "source_altenergypershot" : "source_energypershot";
+	const char		   *timeKey	  = altFire ? "source_altfiretime" : "source_firetime";
+	const int			cost	  = data ? data->GetInt( energyKey, "-1" ) : -1;
+	const int			delay	  = data ? data->GetInt( timeKey ) : 0;
 	switch ( weapon ) {
 		case jkx::weapon_t::WP_BLASTER:
 			result = altFire ? weaponFireProfile_t{ 1.5f, 150, 2 } : weaponFireProfile_t{ 0.5f, 350, 1 };
@@ -141,23 +149,30 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( jkx::weapon_t weapon, bool altF
 		case jkx::weapon_t::WP_BLASTER_PISTOL:
 		case jkx::weapon_t::WP_BRYAR_PISTOL:
 			result.charge		 = altFire ? idMath::ClampInt( 1, 5, held / 200 ) : 1;
-			result.energyPerShot = result.charge;
+			result.energyPerShot = ( cost >= 0 ? cost : 1 ) * result.charge;
 			result.power		= float( result.charge );
 			result.impactCharge	 = altFire ? idMath::ClampFloat( 0.0f, 1.0f, held / 1000.0f ) : 0.0f;
 			break;
 		case jkx::weapon_t::WP_BOWCASTER: {
-			int count = altFire ? 1 : idMath::ClampInt( 1, 5, held / 200 );
+			const int unit	= cost > 0 ? cost : 5;
+			int		  count = altFire ? 1 : idMath::ClampInt( 1, 5, held / 200 );
 			count -= ( count + 1 ) % 2;
 			if ( availableAmmo >= 0 ) {
-				count = Min( count, Max( 1, availableAmmo / 5 ) );
+				count = Min( count, Max( 1, availableAmmo / unit ) );
 			}
 			result.numProjectiles = count - ( count + 1 ) % 2;
-			result.energyPerShot  = 5 * count;
-			result.fireTime		  = altFire ? 400 : ( count < 3 ? 262 : 750 );
+			result.energyPerShot  = unit * count;
+			result.fireTime		  = delay > 0 ? delay : ( altFire ? 400 : 750 );
+			if ( !altFire && count < 3 ) {
+				result.fireTime = result.fireTime * 35 / 100;
+			}
 			break;
 		}
 		case jkx::weapon_t::WP_DEMP2:
 			result		  = altFire ? weaponFireProfile_t{ 0.0f, 1200, 10 } : weaponFireProfile_t{ 0.0f, 450, 8 };
+			if ( cost > 0 ) {
+				result.energyPerShot = cost;
+			}
 			result.charge = altFire ? idMath::ClampInt( 1, 3, held / 500 ) : 1;
 			if ( availableAmmo >= 0 && altFire ) {
 				result.charge = Min( result.charge, Max( 1, availableAmmo / result.energyPerShot ) );
@@ -168,13 +183,14 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( jkx::weapon_t weapon, bool altF
 		case jkx::weapon_t::WP_DISRUPTOR: {
 			result = { 0.0f, altFire ? 1300 : 600, 3 };
 			if ( altFire ) {
-				int count	   = idMath::ClampInt( 1, 10, held / 150 );
+				const int unit		 = cost > 0 ? cost : 3;
+				int		  count		 = idMath::ClampInt( 1, 10, held / 150 );
 				int chargeTime = held;
-				if ( availableAmmo >= 0 && availableAmmo < count * 3 ) {
-					count	   = Max( 1, availableAmmo / 3 );
+				if ( availableAmmo >= 0 && availableAmmo < count * unit ) {
+					count	   = Max( 1, availableAmmo / unit );
 					chargeTime = count * 150;
 				}
-				result.energyPerShot = availableAmmo < 0 ? count * 3 : Min( availableAmmo, count * 3 );
+				result.energyPerShot = availableAmmo < 0 ? count * unit : Min( availableAmmo, count * unit );
 				result.charge		 = idMath::ClampInt( 1, 10, ( chargeTime - 50 ) / 150 );
 				result.power		 = ( 12 * result.charge + 7 ) / 12.0f;
 			}
@@ -186,7 +202,17 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( jkx::weapon_t weapon, bool altF
 		default:
 			break;
 	}
-	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+	if ( variant == gameVariant_t::JK3SP ) {
+		if ( delay > 0 && weapon != weapon_t::WP_BOWCASTER ) {
+			result.fireTime = delay;
+		}
+		if ( cost >= 0 && weapon != weapon_t::WP_BOWCASTER && weapon != weapon_t::WP_DEMP2 &&
+			 weapon != weapon_t::WP_BLASTER_PISTOL && weapon != weapon_t::WP_BRYAR_PISTOL &&
+			 !( weapon == weapon_t::WP_DISRUPTOR && altFire ) ) {
+			result.energyPerShot = cost;
+		}
+	}
+	if ( variant == gameVariant_t::JK2MP ) {
 		const jkx::fireRule_t rule = jkx::FireRule( weapon, altFire );
 		if ( rule.fireTime ) {
 			result.energyPerShot  = rule.energyPerShot;
@@ -464,8 +490,8 @@ static bool SelectReplacement( idPlayer &player, int index ) {
 	}
 	if ( reserve && !idStr::Icmp( name, reserve->weapon ) && reserve->ammoKey[ 0 ] ) {
 		const jkx::weapon_t weapon = static_cast<jkx::weapon_t>( index );
-		const int			cost   = Min( jkxWeaponFire::Profile( weapon, false ).energyPerShot,
-										  jkxWeaponFire::Profile( weapon, true ).energyPerShot );
+		const int			cost   = Min( jkxWeaponFire::Profile( player, weapon, false ).energyPerShot,
+										  jkxWeaponFire::Profile( player, weapon, true ).energyPerShot );
 		if ( player.spawnArgs.GetInt( reserve->ammoKey ) < cost ) {
 			return false;
 		}

@@ -192,5 +192,5 @@ void jkxWeapon::ProcessTrigger( bool altFire ) {
 }
 
 jkxWeapon::fireProfile_t jkxWeapon::FireProfile( bool altFire ) const {
-	return jkxWeaponFire::Profile( jkxWeaponFire::FromClass( GetClassname( ) ), altFire );
+	return jkxWeaponFire::Profile( *owner, jkxWeaponFire::FromClass( GetClassname( ) ), altFire );
 }
