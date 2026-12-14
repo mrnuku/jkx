@@ -42,7 +42,8 @@ void jkxWeaponDetPack::ProcessTrigger( bool altFire ) {
 	if ( altFire ) {
 		if ( gameLocal.time >= nextAttackTime ) {
 			const int count = gameLocal.isClient ? 0 : jkxDeployedCharge::DetonateDetPacks( owner );
-			nextAttackTime	= gameLocal.time + jkxWeaponFire::Profile( jkx::weapon_t::WP_DET_PACK, true ).fireTime;
+			nextAttackTime =
+				gameLocal.time + jkxWeaponFire::Profile( *owner, jkx::weapon_t::WP_DET_PACK, true ).fireTime;
 			PresentRemoteShot( true );
 			if ( gameLocal.isClient && owner->IsType( jkxMultiplayerPlayer::Type ) ) {
 				static_cast<jkxMultiplayerPlayer *>( owner )->PredictDetPack( false );

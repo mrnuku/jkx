@@ -270,3 +270,5 @@ Rosh and Academy Reborn request native terrain placement through the same valida
 [Academy movement](jkx-player-source-inventory.md#academy-movement) is scoped to human player commands. NPC rank, script flags, and live-enemy exceptions in PM_TryRoll remain separate decisions. The title-switch regression exercised an Academy resident and an Outcast visitor in one Yavin1b session. This does not qualify Jan’s entire route.
 
 [Academy arsenal baseline](jkx-weapon-source-inventory.md#academy-arsenal-baseline). Academy attack selection and execution are separate. A scripted attack can exercise the weapon without establishing species AI parity.
+
+NPC_Weapon passes the firing actor to Profile, including the baton cooldown. Runtime NPC shot and equipment qualification remains open.

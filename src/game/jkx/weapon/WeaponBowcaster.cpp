@@ -38,7 +38,7 @@ void jkxWeaponBowcaster::ProcessTrigger( bool altFire ) {
 	if ( altFire ) {
 		CancelTrigger( );
 		if ( gameLocal.time >= nextAttackTime && AmmoAvailable( ) >= 5 ) {
-			FireShot( true, jkxWeaponFire::Profile( jkx::weapon_t::WP_BOWCASTER, true ) );
+			FireShot( true, jkxWeaponFire::Profile( *owner, jkx::weapon_t::WP_BOWCASTER, true ) );
 		}
 		return;
 	}
@@ -48,7 +48,7 @@ void jkxWeaponBowcaster::ProcessTrigger( bool altFire ) {
 		}
 		const int			elapsed = Max( 0, gameLocal.time - weaponChargeTime );
 		const fireProfile_t profile =
-			jkxWeaponFire::Profile( jkx::weapon_t::WP_BOWCASTER, false, elapsed,
+			jkxWeaponFire::Profile( *owner, jkx::weapon_t::WP_BOWCASTER, false, elapsed,
 									gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ? -1 : AmmoAvailable( ) );
 		CancelTrigger( );
 		const int cost = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ? 5 : profile.energyPerShot;
