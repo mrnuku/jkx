@@ -25,7 +25,13 @@ def run(q4):
                          "give weaponnum 12", "give ammo"]
             for impulse in (15, 14, 9, 9, 9, 14):
                 commands += [f"openq4_testInput 50 impulse {impulse}", "waitMsec 1350", "testMission player1"]
-            commands.append("echo END_selection")
+            commands += ["echo END_selection", "give weaponnum 2", "give ammo", "openq4_testInput 50 impulse 0",
+                         "waitMsec 1600"]
+            for mode, duration, cost in (("attack", 75, 1), ("zoom", 700, 3)):
+                case = "pistol_" + mode
+                cases[case] = cost
+                commands += ["echo BEGIN_" + case, "testMission player1", f"openq4_testInput {duration} {mode}",
+                             "waitMsec 1450", "testMission player1", "echo END_" + case]
     commands.append("quit")
     cfg = PROFILE / "jkx/configs" / (label + ".cfg")
     with cfg.open("x", encoding="ascii") as output:
@@ -42,7 +48,8 @@ def run(q4):
         slots = re.findall(r"testMissionPlayer: name=player1 .*? weapon=(-?\d+) ", segment)
         ammo = [int(x) for x in re.findall(r"testMissionAmmo: type=ammo_blaster amount=(\d+)", segment)]
         print(case, slots, ammo)
-        if slots != ["1", "1"] or len(ammo) != 2 or ammo[0] - ammo[1] != cost:
+        slot = "13" if case.startswith("pistol_") else "1"
+        if slots != [slot, slot] or len(ammo) != 2 or ammo[0] - ammo[1] != cost:
             failed.append(case)
     selection = log.partition("BEGIN_selection")[2].partition("END_selection")[0]
     slots = re.findall(r"testMissionPlayer: name=player1 .*? weapon=(-?\d+) ", selection)

@@ -34,7 +34,7 @@ const weaponIdentity_t weapons[ WEAPON_COUNT ] = { { "", "" },
 												   { "tripmine", "jkxWeaponTripMine" },
 												   { "detpack", "jkxWeaponDetPack" },
 												   { "baton", "jkxWeaponBaton" },
-												   { "blaster_pistol", "jkxWeaponBlasterPistol" },
+												   { "blaster_pistol", "jkxWeaponBryar" },
 												   { "concussion", "jkxWeaponConcussion" },
 												   { "melee", "jkxWeaponMelee" } };
 }

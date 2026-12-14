@@ -281,3 +281,9 @@ The shared Profile takes the wielder explicitly. Academy SP resolves data by sem
 ### Academy first-person model conversion
 
 The native tagged MD3 exporter now imports both Academy pistol and concussion views. The latter binds an independent barrel. One-sided lit alpha stages with depth writes use native perforated coverage, retaining culling and sacrificing fractional edge alpha. The staged arsenal fixture checks the muzzle, barrel and five bindings per model. These are asset checks only.
+
+### Academy campaign pistol
+
+Academy g_weapon.cpp sends WP_BLASTER_PISTOL and WP_BRYAR_PISTOL to WP_FireBryarPistol. The equipped definition chooses timing and cost while the implementation class shares the Bryar presentation and recoil. The new player definition binds Academy's tagged view and the companion conversion's pistol world model. Convert both weapon-views and companion before use. The original Bryar assets still supply sound, effects and projectile definitions. Independent Academy installation and distinct missile identity remain open.
+
+On staged Yavin1b, grant 2 and impulse 0 selected slot 13. Primary and 700 ms secondary produced distinct weapon_blaster_pistol cues and consumed 300 → 299 → 296 blaster rounds. The E-11 control on Yavin1b and Pit consumed 300 → 299 → 297. This verifies selection and ammo, without establishing visual or impact equivalence.

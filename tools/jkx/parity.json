@@ -2072,11 +2072,13 @@
             "game/wp_blaster_pistol.cpp:WP_FireBryarPistol"
           ],
           "classification": "exclusive",
-          "notes": "Distinguish standard pistol, legacy pistol and charge presentation. Runtime execution is unverified.",
-          "status": {
-            "rule": "open"
-          },
-          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+          "notes": "Separate definition and first-person model with shared pistol execution. Cue and ammo checks passed. Impact identity and appearance need review.",
+          "status": {"rule": "partial"},
+          "reference": "jkx-weapon-source-inventory.md#academy-campaign-pistol",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/WeaponBryar.cpp:jkxWeaponBryar::FireBryarPistol",
+          "fixture": "tools/tests/jkx_campaign_fire.py",
+          "reviewed": ["game/wp_blaster_pistol.cpp:WP_FireBryarPistol"]
         },
         "jk3mp": {
           "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
