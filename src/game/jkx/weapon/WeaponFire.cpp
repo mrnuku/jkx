@@ -11,7 +11,7 @@ static idCVar cg_autoswitch( "cg_autoswitch", "1", CVAR_GAME | CVAR_ARCHIVE | CV
 
 // Outcast weapons.dat/g_weapon.cpp policies, shared by player and NPC firing.
 namespace {
-constexpr int WEAPON_COUNT = int( jkx::weapon_t::WP_STUN_BATON ) + 1;
+constexpr int WEAPON_COUNT = int( jkx::weapon_t::WP_MELEE ) + 1;
 
 struct weaponIdentity_t {
 	const char *attack;
@@ -31,7 +31,10 @@ const weaponIdentity_t weapons[ WEAPON_COUNT ] = { { "", "" },
 												   { "thermal", "jkxWeaponThermal" },
 												   { "tripmine", "jkxWeaponTripMine" },
 												   { "detpack", "jkxWeaponDetPack" },
-												   { "baton", "jkxWeaponBaton" } };
+												   { "baton", "jkxWeaponBaton" },
+												   { "blaster_pistol", "jkxWeaponBlasterPistol" },
+												   { "concussion", "jkxWeaponConcussion" },
+												   { "melee", "jkxWeaponMelee" } };
 }
 
 jkx::weapon_t jkxWeaponFire::FromClass( const char *name ) {
@@ -102,8 +105,8 @@ bool jkxWeaponFire::HoldCharge( idPlayer &player, int start ) {
 }
 
 bool jkxWeaponFire::Charges( jkx::weapon_t weapon, bool altFire ) {
-	return ( altFire && ( weapon == jkx::weapon_t::WP_BRYAR_PISTOL || weapon == jkx::weapon_t::WP_DEMP2 ||
-						  weapon == jkx::weapon_t::WP_DISRUPTOR ) ) ||
+	return ( altFire && ( weapon == jkx::weapon_t::WP_BLASTER_PISTOL || weapon == jkx::weapon_t::WP_BRYAR_PISTOL ||
+						  weapon == jkx::weapon_t::WP_DEMP2 || weapon == jkx::weapon_t::WP_DISRUPTOR ) ) ||
 		   ( !altFire && weapon == jkx::weapon_t::WP_BOWCASTER ) || weapon == jkx::weapon_t::WP_THERMAL;
 }
 
@@ -132,6 +135,10 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( jkx::weapon_t weapon, bool altF
 		case jkx::weapon_t::WP_DET_PACK:
 			result = { 0.0f, altFire ? 400 : 800, 1 };
 			break;
+		case jkx::weapon_t::WP_CONCUSSION:
+			result = altFire ? weaponFireProfile_t{ 0.0f, 1200, 50 } : weaponFireProfile_t{ 0.0f, 800, 40 };
+			break;
+		case jkx::weapon_t::WP_BLASTER_PISTOL:
 		case jkx::weapon_t::WP_BRYAR_PISTOL:
 			result.charge		 = altFire ? idMath::ClampInt( 1, 5, held / 200 ) : 1;
 			result.energyPerShot = result.charge;
