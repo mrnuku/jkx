@@ -22,9 +22,25 @@ void jkxJedi::EndSpecialJK3( ) {
 		return;
 	}
 	StopSound( SND_CHANNEL_ITEM, false );
+	if ( spawnArgs.FindKey( "grabTarget" ) ) {
+		spawnArgs.Delete( "grabTarget" );
+		if ( health > 0 ) {
+			spawnArgs.SetBool( "saber_active", true );
+		}
+	}
 	spawnArgs.Delete( "jediSpecial" );
 	spawnArgs.Delete( "jediSpecialEnd" );
 	spawnArgs.Delete( "scepterSlamDone" );
+}
+
+static bool KyleCanDoGrab( jkxJedi &self, idEntity &enemy, float handDistance ) {
+	const idVec3 delta = enemy.GetPhysics( )->GetOrigin( ) - self.GetPhysics( )->GetOrigin( );
+	return jkx::ForceClass( self, "kyle" ) && ( self.spawnArgs.GetInt( "spawnflags" ) & 1 ) &&
+		   self.spawnArgs.GetInt( "grabEnemyDebounce" ) <= gameLocal.time && enemy.health > 0 &&
+		   enemy.IsType( idActor::Type ) && self.GetPhysics( )->HasGroundContacts( ) &&
+		   enemy.GetPhysics( )->HasGroundContacts( ) && !jkxSaberMoveController::IsPaired( &enemy ) &&
+		   !jk2::InKnockdown( *enemy.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS ), gameLocal.time ) &&
+		   jkx::KyleGrabRange( delta.LengthSqr( ), delta.z, handDistance );
 }
 
 bool jkxJedi::TrySpecialJK3( idEntity &opponent ) {
@@ -33,6 +49,13 @@ bool jkxJedi::TrySpecialJK3( idEntity &opponent ) {
 		return false;
 	}
 	const float reach = EnemyDistance( opponent );
+	if ( reach <= 50 && ( reach <= -16 || reach > 0 || spawnArgs.GetInt( "aggression" ) < 4 ) &&
+		 nextAttack <= gameLocal.time + 200 && KyleCanDoGrab( *this, opponent, 0 ) && !JediRandomInt( 31 ) &&
+		 StartSpecialJK3( "BOTH_KYLE_GRAB", NULL, 200 ) ) {
+		spawnArgs.SetInt( "grabTarget", gameLocal.GetSpawnId( &opponent ) );
+		spawnArgs.SetBool( "saber_active", false );
+		return true;
+	}
 	if ( spawnArgs.GetBool( "scepter" ) && OffhandHilt( ) ) {
 		const bool slam = reach <= -16 || ( reach <= 0 && spawnArgs.GetInt( "aggression" ) < 4 );
 		if ( ( slam || ( reach > 50 && reach <= 256 ) ) && JediRandomInt( 21 ) == 0 ) {
@@ -192,6 +215,27 @@ bool jkxJedi::InSpecialMoveJK3( ) {
 		   clip.Icmp( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) ) ) ) {
 		EndSpecialJK3( );
 		return false;
+	}
+	if ( clip == "BOTH_KYLE_GRAB" && remaining <= 200 ) {
+		idEntity		   *enemy = GetEnemy( );
+		idVec3				hand;
+		idMat3				axis;
+		const jointHandle_t joint = animator.GetJointHandle( "rhand" );
+		const bool			caught =
+			enemy && gameLocal.GetSpawnId( enemy ) == spawnArgs.GetInt( "grabTarget" ) && !SaberInFlight( ) &&
+			joint != INVALID_JOINT && GetJointWorldTransform( joint, gameLocal.time, hand, axis ) &&
+			KyleCanDoGrab( *this, *enemy, ( hand - enemy->GetPhysics( )->GetAbsBounds( ).GetCenter( ) ).Length( ) );
+		EndSpecialJK3( );
+		if ( aifl.scripted ) {
+			ScriptedStop( );
+		}
+		if ( caught && jkxSaberMoveController::BeginKyleGrab( *this, *static_cast<idActor *>( enemy ),
+															  JediRandomInt( 2 ) != 0 ) ) {
+			spawnArgs.SetInt( "grabEnemyDebounce", animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( ) + 4000 +
+													   JediRandomInt( 16001 ) );
+			return true;
+		}
+		return StartSpecialJK3( "BOTH_KYLE_MISS", NULL, 0 );
 	}
 	if ( GetEnemy( ) && clip.Find( "BOTH_SCEPTER_" ) == 0 ) {
 		FaceDuelOpponent( *GetEnemy( ) );

@@ -519,7 +519,7 @@ Of 47 attacks and 30 starts with another recorded bind, the following ended earl
 
 Easy and hard Alora dual samples showed style-six attacks and five parry records each. Neither sample proves reaction timing or spin selection. Pit2 Academy Luke and Outcast Tavion opened in styles 2 and 5, targeted each other and exchanged damage. Tavion reached negative health at 5776 ms. The Pit bridge test observed an 80-unit separation at 704 ms and a hit at 2304 ms. Both actors survived the 30-second limit. The walkway fight ended with Luke dead without the required paired ledge sample. Jan rounded the shuttle crates on Kejim Post and finished 165.5 units away.
 
-Remaining work includes the full force and saber arbitration matrix, wall-assisted evasion, equipment changes, paired Kyle grabs and counters, both-hilt flight, Sith sword recharge qualification, full speech sets, saber and special-action restoration beyond the Destroyer, and the linked encounters deferred by design. The isolated actor tests do not establish mission spawning, broader MP behavior or campaign completion.
+At this checkpoint the open list included the full Force and saber arbitration matrix, wall-assisted evasion, equipment changes, paired Kyle grabs and counters, both-hilt flight, Sith sword recharge qualification, full speech sets, saber and special-action restoration beyond the Destroyer, and the linked encounters deferred by design. The isolated actor tests do not establish mission spawning, broader MP behavior or campaign completion.
 
 ### Academy wall evasion
 
@@ -529,4 +529,14 @@ Jedi_CheckFlipEvasions raises the lateral hull floor by STEPSIZE. Academy checks
 
 Academy Jedi_Combat, PM_WeaponLightsaber, cg_players.cpp and wp_saber.cpp agree that only saber zero flies. A lit bound offhand keeps its own index-eight history and action channels while the primary guides and returns. A staff rear blade belongs to the thrown hilt. The previous request for two independently airborne sabers is superseded by this source comparison. Alora retains her dedicated launch animation.
 
+### Force and saber arbitration
+
 Academy Jedi_CombatDistance now uses rank and class chances, power knowledge, Pull, Lightning, ranged Drain, Grip and throw order. Active casts and ally delays suppress new attacks. Native tests cover scale precedence and inclusive Grip angles. Live draw order remains unqualified.
+
+### Kyle grabs
+
+Academy NPC_spawn sets spawnflag 1 for kyle_boss. Kyle_TryGrab tests rank-independent range and ground support, then tests the hand at the last 200 ms. The two paired branches require an active held controller on each side. Unarmed and holstered victims remain open. The native range fixture covers distance, height and hand boundaries.
+
+Staged tests verified 40 profiles across 18 model and skin bindings, including Force and wall clips. All six Jaden family declarations have the paired victim clips. Academy Luke and Outcast Tavion targeted each other on Pit2. The trace showed style 2 on Luke and styles 1 and 5 on Tavion. These observations establish dispatch, without qualifying a particular rare move.
+
+Five fresh medium Yavin1b close starts each spawned boss Kyle at captain rank and style 3 against Academy Luke. No grab request or pair occurred. At 53328 ms Luke accepted a throw at predicted reach 177.7. Live Kyle pairing, offhand strikes during flight and wall releases remain unverified.

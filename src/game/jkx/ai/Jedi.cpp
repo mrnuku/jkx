@@ -935,7 +935,9 @@ void jkxJedi::DamageFrom( idEntity *inflictor, idEntity *attacker, const idVec3 
 
 // G_FriendlyFireReaction only counts deliberate direct hits outside combat.
 bool jkxJedi::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &direction, int location ) {
-	if ( CultistDestroyer( ) ) {
+	if ( CultistDestroyer( ) || spawnArgs.FindKey( "grabTarget" ) ||
+		 ( saberMoves.Paired( ) &&
+		   !idStr::Icmpn( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ), "BOTH_KYLE_PA_", 13 ) ) ) {
 		return false;
 	}
 	const idPlayer *player = gameLocal.GetLocalPlayer( );

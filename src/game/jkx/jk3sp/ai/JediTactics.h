@@ -3,6 +3,10 @@
 
 // Raven Academy AI_Jedi.cpp, Jedi_CombatDistance, Jedi_Aggression and Jedi_ReCalcParryTime.
 namespace jkx {
+inline bool KyleGrabRange( float distanceSquared, float height, float handDistance ) {
+	return height >= -8 && height <= 8 && distanceSquared <= 10000 && handDistance <= 72;
+}
+
 inline int JediPowerScaleJK3( jk2::jediRank_t rank, int skill, bool kyleBoss, bool bossVsPlayer, bool master ) {
 	if ( kyleBoss ) {
 		return 4;

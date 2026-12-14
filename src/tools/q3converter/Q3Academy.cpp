@@ -681,6 +681,14 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 			return false;
 		}
 	}
+	if ( !cinematic ) {
+		const char *victimMoves[] = { "BOTH_PLAYER_PA_1", "BOTH_PLAYER_PA_3", "BOTH_PLAYER_PA_3_FLY" };
+		for ( const char *clip : victimMoves ) {
+			if ( !BindClip( out, clip, library.GetString( clip ) ) ) {
+				return false;
+			}
+		}
+	}
 	if ( !cinematic && !family && role != "jaden" ) {
 		if ( actor == "academy_reborn" || actor.Find( "duelist_" ) == 0 ) {
 			const char *combatMoves[] = { "BOTH_FORCEPUSH",
@@ -708,10 +716,20 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 			}
 		}
 		if ( actor.Find( "duelist_" ) == 0 ) {
-			const char *specials[] = { "BOTH_ALORA_SPIN",	"BOTH_ALORA_SPIN_THROW",	 "BOTH_ALORA_FLIP_1",
-									   "BOTH_ALORA_FLIP_2", "BOTH_ALORA_FLIP_3",		 "BOTH_KYLE_GRAB",
-									   "BOTH_KYLE_MISS",	"BOTH_SCEPTER_START",		 "BOTH_SCEPTER_HOLD",
-									   "BOTH_SCEPTER_STOP", "BOTH_TAVION_SCEPTERGROUND", "BOTH_TAVION_SWORDPOWER",
+			const char *specials[] = { "BOTH_ALORA_SPIN",
+									   "BOTH_ALORA_SPIN_THROW",
+									   "BOTH_ALORA_FLIP_1",
+									   "BOTH_ALORA_FLIP_2",
+									   "BOTH_ALORA_FLIP_3",
+									   "BOTH_KYLE_GRAB",
+									   "BOTH_KYLE_PA_1",
+									   "BOTH_KYLE_PA_3",
+									   "BOTH_KYLE_MISS",
+									   "BOTH_SCEPTER_START",
+									   "BOTH_SCEPTER_HOLD",
+									   "BOTH_SCEPTER_STOP",
+									   "BOTH_TAVION_SCEPTERGROUND",
+									   "BOTH_TAVION_SWORDPOWER",
 									   "BOTH_RUN_DUAL" };
 			for ( const char *clip : specials ) {
 				if ( !BindClip( out, clip, library.GetString( clip ) ) ) {
