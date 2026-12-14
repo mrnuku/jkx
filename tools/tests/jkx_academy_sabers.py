@@ -43,8 +43,10 @@ def run(q4):
                 "com_skipLoadingContinue 1", "d_saberBattleLog 1", "devmap jk3/yavin1b", "waitMsec 10000", "notarget",
                 "give all", "pm_thirdPerson 1", "testWeaponScope weapon_saber", "waitMsec 1800",
                 "saber single_2 single_3", "saberColor 1 green", "saberColor 2 purple", "waitMsec 1400",
-                "screenshot sabpair", "openq4_testInput 1280 attack", "waitMsec 2200", "openq4_testInput 0", "saberAttackCycle", "waitMsec 400", "saber dual_1",
+                "screenshot sabpair", "openq4_testInput 1280 attack", "waitMsec 2200", "openq4_testInput 0",
+                "openq4_testInput 250 attack zoom", "waitMsec 4500", "openq4_testInput 0", "saberAttackCycle", "waitMsec 400", "saber dual_1",
                 "saberColor 1 blue orange", "waitMsec 1200", "screenshot sabstaff", "openq4_testInput 1280 attack", "waitMsec 2200", "openq4_testInput 0",
+                "openq4_testInput 250 attack zoom", "waitMsec 4500", "openq4_testInput 0",
                 "saberBlade 1 2 0", "waitMsec 400", "saberAttackCycle", "saber yoda",
                 "saber dual_1 single_2", "saber", "waitMsec 500", "saveGame sab_config_probe",
                 "waitMsec 1200", "saber single_1", "waitMsec 400", "loadGame sab_config_probe",
@@ -63,6 +65,9 @@ def run(q4):
         cfg.unlink(missing_ok=True)
     rows = [line for line in log.splitlines() if "Academy saber [" in line]
     print("\n".join(rows))
+    for clip in ("BOTH_A6_SABERPROTECT", "BOTH_A7_SOULCAL"):
+        costs = re.findall(rf"SABER_KATA clip={clip} power=(\d+) remaining=(\d+)", log)
+        assert len(costs) == 1 and int(costs[0][0]) - int(costs[0][1]) == 50, (clip, costs)
     for style in (6, 7):
         assert re.search(rf"SABER_BIND actor=player1 .*clip=BOTH_A{style}_", log, re.I), style
     for style, blade in [(6, 0), (6, 8), (7, 0), (7, 1)]:
