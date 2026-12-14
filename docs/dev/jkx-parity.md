@@ -12,7 +12,7 @@ Pending means the responsibility register is incomplete. Only reviewed scope unl
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | JK2SP | 1,607 | 496 | 254 / 3,487 | 531 | 2,956 | Pending | Pending | Pending | — | Pending |
 | JK2MP | 838 | 255 | 277 / 3,382 | 343 | 3,039 | Pending | Pending | Pending | — | Pending |
-| JK3SP | 1,598 | — | 97 / 4,649 | 553 | 4,096 | Pending | Pending | Pending | — | Pending |
+| JK3SP | 1,598 | — | 98 / 4,649 | 553 | 4,096 | Pending | Pending | Pending | — | Pending |
 | JK3MP | 1,558 | — | 4 / 6,006 | 547 | 5,459 | Pending | Pending | Pending | — | Pending |
 
 ¹ Cross-linked counts distinct Outcast definitions listed with JKX functions in numbered SP rows or MP decision, partial and native mappings. This includes adjacent responsibilities and partial ports. Each definition counts once even when several reports cite it. Academy lacks this structured pairing import. Cited includes name candidates. Assigned counts distinct source definitions attached to registered responsibilities, including unresolved candidates. Reviewed counts semantic dispositions imported from the JK2MP crosswalk plus explicit definition reviews, counted once. Other prose findings await indexing. An unassigned definition may already have working code.
@@ -30,7 +30,7 @@ Each cell shows raw citations · reviewed / eligible definitions by primary sour
 | [World](jkx-world-source-inventory.md) | 19 | 136 · 18/291 · 16.33/27 | 124 · 0/160 · 0/17 | 151 · 3/385 · 4.5/30 | 131 · 0/316 · 0/19 |
 | [Presentation](jkx-presentation-source-inventory.md) | 27 | 271 · 18/817 · 11/19 | 232 · 35/687 · 3/28 | 271 · 7/896 · 2/19 | 234 · 0/875 · 0/28 |
 | [Systems](jkx-systems-source-inventory.md) | 7 | 81 · 7/214 · 6.5/10 | 50 · 0/1060 · 0/5 | 118 · 1/776 · 1.5/10 | 63 · 0/1288 · 0/6 |
-| [Npc](jkx-npc-source-inventory.md) | 65 | 613 · 64/713 · 39.5/61 | 0 · N/A · 0/1 | 549 · 23/908 · 11.5/71 | 609 · 0/726 · 0/64 |
+| [Npc](jkx-npc-source-inventory.md) | 65 | 613 · 64/713 · 39.5/61 | 0 · N/A · 0/1 | 549 · 24/908 · 11.5/71 | 609 · 0/726 · 0/64 |
 | [Jedi](jkx-jedi-source-inventory.md) | 38 | 56 · 39/56 · 39/41 | 0 · N/A · 0/1 | 52 · 26/84 · 5/41 | 0 · N/A · 0/41 |
 | [Saber](jkx-saber-source-inventory.md) | 58 | 65 · 30/65 · 34.5/62 | 23 · 36/46 · 24.5/73 | 86 · 7/307 · 4/64 | 51 · 1/326 · 0/75 |
 | [Weapon](jkx-weapon-source-inventory.md) | 36 | 94 · 25/174 · 27/36 | 76 · 45/120 · 18/45 | 90 · 6/194 · 0/44 | 77 · 0/164 · 0/45 |
@@ -69,7 +69,7 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 358 | 225.83 | 29.5 | 0 | 1.5 | 101.17 | 55 | 0 | 0 | 0 |
 | JK2MP | 285 | 90.5 | 63.5 | 15 | 0 | 116 | 55.5 | 0 | 0 | 0 |
-| JK3SP | 391 | 42.63 | 47.87 | 2 | 1 | 297.5 | 24.6 | 0 | 0 | 0 |
+| JK3SP | 391 | 42.63 | 48.87 | 2 | 1 | 296.5 | 24.6 | 0 | 0 | 0 |
 | JK3MP | 427 | 0 | 0 | 12 | 0 | 415 | 0 | 0 | 0 | 0 |
 
 ## Decision ownership
@@ -80,7 +80,7 @@ Count each registered outcome once, including partial work. Q4 owns inherited de
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 11 | 11 | 238 | 0 | 104 | 11 | 0 | 8.5% |
 | JK2MP | 25 | 6 | 126 | 14 | 117 | 3 | 3 | 19.7% |
-| JK3SP | 1 | 8 | 88 | 2 | 302 | 8 | 0 | 9.3% |
+| JK3SP | 1 | 8 | 89 | 2 | 301 | 8 | 0 | 9.2% |
 | JK3MP | 0 | 0 | 0 | 10 | 420 | 0 | 0 | — |
 
 Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+JKX / JKX counts. A dash means no attributed outcomes.
@@ -94,7 +94,7 @@ Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+
 | [Mission](jkx-mission-source-inventory.md) | 1 / 5 / 29 | — | 0 / 3 / 8 | — |
 | [Modes](jkx-modes-source-inventory.md) | — | 0 / 0 / 1 | — | — |
 | [Network](jkx-network-source-inventory.md) | — | 4 / 2 / 4 | — | — |
-| [Npc](jkx-npc-source-inventory.md) | 0 / 1 / 43 | — | 0 / 0 / 21 | — |
+| [Npc](jkx-npc-source-inventory.md) | 0 / 1 / 43 | — | 0 / 0 / 22 | — |
 | [Player](jkx-player-source-inventory.md) | 3 / 2 / 7 | 18 / 0 / 6 | 1 / 0 / 14 | — |
 | [Presentation](jkx-presentation-source-inventory.md) | 0 / 0 / 12 | 0 / 0 / 15 | 0 / 0 / 2 | — |
 | [Saber](jkx-saber-source-inventory.md) | 0 / 0 / 41 | 0 / 0 / 39 | 0 / 0 / 7 | — |

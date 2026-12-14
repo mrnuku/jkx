@@ -8,6 +8,7 @@ from jkx_academy_force import PROFILE, ROOT, RUNTIME, native_run
 
 GROUPS = {
     "staff": (("tusken", 47), ("noghri", 43), ("tuskensniper", 320)),
+    "bounty": (("boba_fett", 420), ("boba_fett", 100)),
     "rocket": (("rockettrooper2officer", 420), ("rockettrooper2", 420)),
     "heavy": (("hazardtrooper", 420), ("hazardtrooperconcussion", 420)),
     "ranged": (("saboteursniper", 420), ("gran2", 53), ("gran", 380)),
@@ -24,7 +25,7 @@ def run(q4, skill, group):
                 "setviewpos 294 -4843 978 3 0 0"]
     for role, gap in GROUPS[group]:
         flags = "no_groups 1" if group == "heavy" else ""
-        commands += [f"echo BEGIN_{role}",
+        commands += [f"echo BEGIN_{role}_{gap}",
                      'spawn rosh_penin_noforce name victim team 0 ignore_enemies 1 health 500 origin "600 -4643 905" angle 180 passive 1 neverDormant 1',
                      "waitMsec 500", "testMission victim",
                      f'spawn academy_{role} name hunter {flags} team 1 origin "{600-gap} -4643 905" angle 0 neverDormant 1',
@@ -51,11 +52,21 @@ def run(q4, skill, group):
         assert "JK3_TROOP actor=wing head=captain slot=1" in log
         assert "JK3_TROOP actor=wing head=wing slot=0" in log.split("head=captain slot=1")[-1]
     for role, gap in GROUPS[group]:
-        section = re.split(rf"BEGIN_{role}\s+", log)[1].split("BEGIN_")[0]
+        section = re.split(rf"BEGIN_{role}_{gap}\s+", log)[1].split("BEGIN_")[0]
         before, after = map(int, re.findall(r"testMission: name=victim health=(-?\d+)", section))
         print(role, "victim health", before, "to", after)
         assert after < before
-        if group == "rocket":
+        if group == "bounty":
+            assert "JK3_BOBA actor=hunter count=0 weapon=e11" in section
+            if gap < 128:
+                hits = list(map(int, re.findall(r"JK3_FLAME actor=hunter hit=victim damage=[1-5] t=(\d+)", section)))
+                assert "pose=BOTH_FORCELIGHTNING_HOLD" in section
+                assert hits and hits[-1] - hits[0] < 3000
+                assert all(b - a >= 100 for a, b in zip(hits, hits[1:]))
+                print("flame hits", len(hits), "over", hits[-1] - hits[0], "ms")
+            else:
+                assert "hunter: attack e11 " in section and "JK3_FLAME" not in section
+        elif group == "rocket":
             officer = role.endswith("officer")
             assert ("JK3_JET actor=hunter" in section) == officer
             if officer:

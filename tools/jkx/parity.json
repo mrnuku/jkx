@@ -325,15 +325,20 @@
           "excluded": "Outcast bot dispatch has no campaign NPC controller."
         },
         "jk3sp": {
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::State_Trooper",
+          "reviewed": [
+            "game/AI_BobaFett.cpp:Boba_Update"
+          ],
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "source": [
             "game/AI_BobaFett.cpp:Boba_Update"
           ],
-          "classification": "unresolved",
+          "classification": "exclusive",
           "status": {
-            "decision": "open"
+            "decision": "partial"
           },
-          "notes": "Update jetpack, flee, re-enter and choose ground or airborne fallback. Entry point indexed, execution requires independent evidence."
+          "notes": "BobaUpdate owns Academy flame, blaster, timed flight, weapon choices and routed escape attempts. Ranged and close damage verified. Re-entry, jet pursuit, sniper positions and interruption need encounter tests."
         },
         "jk3mp": {
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
