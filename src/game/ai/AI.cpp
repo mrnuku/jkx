@@ -1686,7 +1686,11 @@ void idAI::Think( void ) {
 		spawnArgs.Delete( "gripRecoveryUntil" );
 		spawnArgs.Delete( "gripTorsoUntil" );
 	}
-	if ( !aifl.dead && GetPhysics( ) == &physicsObj && gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ) {
+	if ( !aifl.dead && !aifl.scripted && GetPhysics( ) == &physicsObj &&
+		 gameLocal.time < spawnArgs.GetInt( "force_drain_grabbed" ) ) {
+		RunPhysics( );
+	} else if ( !aifl.dead && GetPhysics( ) == &physicsObj &&
+				gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ) {
 		if ( !aifl.scripted && jkx::TurnGrippedNPC( *this, move.turnRate, move.current_yaw, lookAng.pitch ) ) {
 			move.ideal_yaw = move.current_yaw;
 			move.turnVel   = 0.0f;

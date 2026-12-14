@@ -27,6 +27,17 @@ constexpr campaignPowerDef_t campaignPowers[] = {
 	{ "sight", "force_sight_level", "force_sight_until", 20, { 5000, 10000, 20000 } } };
 static_assert( sizeof( campaignPowers ) / sizeof( campaignPowers[ 0 ] ) == int( campaignPower_t::Count ) );
 
+constexpr int HealAmountJK3( int skill ) {
+	return skill == 0 ? 3 : skill == 1 ? 2 : 1;
+}
+
+constexpr bool SightVisible( int rank, bool actor, bool hint, float distance, float dot ) {
+	const float range = rank == 1 ? 1024.0f : rank == 2 ? 2048.0f : 4096.0f;
+	return rank > 0 &&
+		   ( hint || ( ( actor || rank >= 2 ) &&
+					   ( distance < 128.0f || ( distance <= range && dot >= 0.25f + 0.74f * distance / range ) ) ) );
+}
+
 constexpr int ProtectDamage( int damage, int rank ) {
 	return rank <= 0 ? damage : damage <= 1 ? 0 : ( damage * ( 4 - rank ) + 3 ) / 4;
 }

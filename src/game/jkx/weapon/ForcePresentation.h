@@ -1,4 +1,5 @@
 #pragma once
+#include "../force/Powers.h"
 
 namespace jkx {
 
@@ -79,6 +80,44 @@ inline void DrawForceGlow( idActor &actor, idList<qhandle_t> &handles, int &slot
 	}
 }
 
+// Render the live pose only in the sensing player's view. Never change the target's materials.
+inline void PresentSight( idActor &viewer, const renderView_t &view, int rank, idList<qhandle_t> &handles, int &slot ) {
+	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent; ent = ent->spawnNode.Next( ) ) {
+		if ( ent == &viewer || ent->IsHidden( ) || !ent->GetRenderEntity( )->hModel ) {
+			continue;
+		}
+		const bool actor = ent->IsType( idActor::Type );
+		const bool hint	 = ent->spawnArgs.GetBool( "force_visible" );
+		if ( !hint && !( actor ? ent->health > 0 : ent->IsType( idItem::Type ) ) ) {
+			continue;
+		}
+		idVec3		dir		 = ent->GetPhysics( )->GetOrigin( ) - view.vieworg;
+		const float distance = dir.Normalize( );
+		if ( !SightVisible( rank, actor, hint, distance, dir * view.viewaxis[ 0 ] ) ) {
+			continue;
+		}
+		renderEntity_t image				  = *ent->GetRenderEntity( );
+		image.callback						  = NULL;
+		image.callbackData					  = NULL;
+		image.noShadow						  = true;
+		image.suppressSurfaceInViewID		  = 0;
+		image.allowSurfaceInViewID			  = viewer.entityNumber + 1;
+		image.weaponDepthHackInViewID		  = image.allowSurfaceInViewID;
+		image.customShader					  = declManager->FindMaterial( "jk3/force/sight" );
+		const bool enemy					  = actor && static_cast<idActor *>( ent )->team != viewer.team;
+		image.shaderParms[ SHADERPARM_RED ]	  = enemy ? 0.21f : 0.02f;
+		image.shaderParms[ SHADERPARM_GREEN ] = actor ? 0.025f : 0.2f;
+		image.shaderParms[ SHADERPARM_BLUE ]  = actor && !enemy ? 0.21f : 0.025f;
+		image.shaderParms[ SHADERPARM_ALPHA ] = 1.0f;
+		if ( slot == handles.Num( ) ) {
+			handles.Append( gameRenderWorld->AddEntityDef( &image ) );
+		} else {
+			gameRenderWorld->UpdateEntityDef( handles[ slot ], &image );
+		}
+		++slot;
+	}
+}
+
 inline void PresentForceGlow( idActor &actor, idList<qhandle_t> &handles ) {
 	const int			  now	  = gameLocal.time;
 	const bool			  thrown  = actor.spawnArgs.GetInt( "forcePushTime" ) > now;
@@ -90,8 +129,11 @@ inline void PresentForceGlow( idActor &actor, idList<qhandle_t> &handles ) {
 	const idEntity *victim	 = target.GetEntity( );
 	const bool		gripping = victim != NULL && victim->spawnArgs.GetInt( "force_grip_until" ) > now &&
 							   victim->spawnArgs.GetInt( "force_grip_owner" ) == gameLocal.GetSpawnId( &actor );
-	if ( !( thrown || gripped || pushing || gripping ) || actor.IsHidden( ) || gameLocal.inCinematic ||
-		 g_perfTest_weaponNoFX.GetBool( ) ) {
+	const int  sight	= &actor == gameLocal.GetLocalPlayer( ) ? ActiveRank( actor, campaignPower_t::Sight ) : 0;
+	const bool draining = ActiveRank( actor, campaignPower_t::Drain ) != 0;
+	const bool drained	= actor.spawnArgs.GetInt( "force_drained_until" ) > now;
+	if ( !( sight || draining || drained || thrown || gripped || pushing || gripping ) || actor.IsHidden( ) ||
+		 gameLocal.inCinematic || g_perfTest_weaponNoFX.GetBool( ) ) {
 		ClearForceGlows( handles );
 		return;
 	}
@@ -103,15 +145,19 @@ inline void PresentForceGlow( idActor &actor, idList<qhandle_t> &handles ) {
 	}
 	const bool firstPerson = FirstPersonForceView( actor );
 	int		   count	   = 0;
-	if ( actor.health > 0 && ( pushing || gripping ) ) {
+	if ( sight ) {
+		PresentSight( actor, *view, sight, handles, count );
+	}
+	if ( actor.health > 0 && ( draining || pushing || gripping ) ) {
 		idVec3 point;
 		if ( ForceHandOrigin( actor, point ) ) {
-			DrawForceGlow( actor, handles, count, point, gripping, *view, firstPerson ? actor.entityNumber + 1 : 0 );
+			DrawForceGlow( actor, handles, count, point, draining || gripping, *view,
+						   firstPerson ? actor.entityNumber + 1 : 0 );
 		}
 	}
-	if ( !firstPerson && ( thrown || gripped ) ) {
+	if ( !firstPerson && ( drained || thrown || gripped ) ) {
 		// Outcast puts Grip at the head and spreads a throw across the posed body.
-		DrawForceGlow( actor, handles, count, actor.GetEyePosition( ), gripped, *view, 0 );
+		DrawForceGlow( actor, handles, count, actor.GetEyePosition( ), drained || gripped, *view, 0 );
 		if ( thrown ) {
 			static const char *const joints[] = { "thoracic", "lhand",	 "rhand",  "ltibia",
 												  "rtibia",	  "lradius", "rradius" };

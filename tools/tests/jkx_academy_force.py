@@ -17,6 +17,21 @@ void unlockPowers() {
     $player1.setKey("forcePower", "100");
     $player1.setHealth(100);
 }
+void prepareHeal() {
+    $player1.setHealth(25);
+    $player1.setKey("forcePower", "100");
+    $player1.jkxSetActor("SET_FORCE_HEAL_LEVEL", 3);
+}
+void prepareGrab() {
+    $player1.setKey("saber_active", "0");
+    $player1.setKey("forcePower", "100");
+    $player1.jkxSetActor("SET_FORCE_DRAIN_LEVEL", 1);
+}
+void duelSetup() {
+    entity hunter = sys.getEntity("hunter");
+    hunter.setHealth(200);
+    hunter.setEnemy($player1);
+}
 void drainSetup() {
     $player1.setHealth(60);
     $player1.setKey("forcePower", "100");
@@ -32,7 +47,7 @@ def run(q4):
     label = "academy-force"
     unit = PROFILE / "jkx/configs/academy_force.script"
     cfg = unit.with_suffix(".cfg")
-    commands = ["developer 1", "g_debugWeapon 1", "com_showFPS 1", "com_showLightCount 1",
+    commands = ["developer 1", "g_skill 1", "g_debugWeapon 1", "com_showFPS 1", "com_showLightCount 1",
                 "com_skipLoadingContinue 1", "devmap jk3/yavin1b", "waitMsec 10000", "notarget",
                 "echo BEGIN_FORCE", "testMission call unlockPowers configs/" + unit.name, "wait 5",
                 "force_protect", "wait 2", "force_absorb", "wait 2", "force_sight", "wait 2",
@@ -42,8 +57,18 @@ def run(q4):
                 "testMission call forceSample", "wait 4", "echo BEGIN_DRAIN",
                 'spawn func_static name floor_probe angle 0 origin "294 -4843 900" mins "-1200 -1200 -10" maxs "1200 1700 0" solid 1',
                 'spawn rosh_penin_noforce name victim team 1 ignore_enemies 1 health 500 origin "485 -4843 905" angle 180 passive 1 neverDormant 1 forcePower 8',
+                'spawn rosh_penin_noforce name guard title jk3 team 1 ignore_enemies 1 health 500 origin "485 -4143 905" angle 180 passive 1 neverDormant 1 force_protect_level 3 force_protect_until 60000 force_absorb_level 3 force_absorb_until 60000 forcePower 30',
+                "wait 5", "damage guard 20 damage_tower_crush", "wait 3", "testMission guard",
+                "damage guard 10 damage_force_lightning", "wait 3", "testMission guard", "remove guard",
                 "setviewpos 294 -4843 978 3 0 0", "wait 45", "testMission call drainSetup", "wait 4",
-                "force_drain", "wait 90", "forceStop", "waitMsec 1600", "testMission victim", "quit"]
+                "force_drain", "wait 90", "forceStop", "waitMsec 1600", "testMission victim", "echo BEGIN_GRAB", "waitMsec 1300",
+                "setviewpos 437 -4843 978 15 0 0", "waitMsec 800", "testMission call prepareGrab", "wait 4",
+                "force_drain", "waitMsec 1200", "forceStop", "waitMsec 5100", "echo BEGIN_HEAL",
+                "testMission call prepareHeal", "wait 4", "force heal", "waitMsec 2400", "testMission call forceSample",
+                "wait 5", "echo BEGIN_HUNTER",
+                "notarget", "god", "setviewpos 294 -4450 978 0 0 0",
+                'spawn academy_reborn name hunter team 1 health 500 origin "780 -4450 905" angle 180 locked_enemy 1 neverDormant 1 force_protect_level 3 force_absorb_level 3 force_rage_level 3 force_drain_level 3',
+                "wait 5", "testMission call duelSetup", "waitMsec 6000", "testMission hunter", "quit"]
     if unit.exists() or cfg.exists():
         raise FileExistsError(unit)
     try:
@@ -67,12 +92,22 @@ def run(q4):
     assert len(samples) == 3 and samples[0][:2] == ("100", "20")
     assert int(samples[1][0]) < 100 and int(samples[2][2]) > int(starts[-1][1])
 
-
+    drain, _, hunter = drain.partition("BEGIN_HUNTER")
+    drain, _, grab = drain.partition("BEGIN_GRAB")
     ticks = re.findall(r"FORCE_DRAIN actor=player1 target=victim grab=0 energy=(\d+) damage=(\d+) hp=(\d+)", drain)
     print("drain", ticks)
     assert ticks[:3] == [("4", "0", "64"), ("4", "0", "68"), ("0", "4", "72")]
     assert "FORCE_STOP actor=player1 power=drain" in drain
     assert "FORCE_DRAIN actor=" not in drain.partition("FORCE_STOP actor=player1 power=drain")[2]
+    decisions = re.findall(r"FORCE_(?:START|DRAIN) actor=hunter .*", hunter)
+    print("AI", decisions[:4])
+    assert "FORCE_DRAIN actor=player1 target=victim grab=1" in grab
+    assert "FORCE_STOP actor=player1 power=drain" in grab
+    assert "FORCE_SAMPLE hp=75 " in grab.partition("BEGIN_HEAL")[2]
+    protected = re.findall(r"testMission: name=guard health=(\d+)", drain)
+    print("protected", protected)
+    assert protected == ["495", "495"]
+    assert decisions, "no autonomous Academy cast"
 
 
 if __name__ == "__main__":

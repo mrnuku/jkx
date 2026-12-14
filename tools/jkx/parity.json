@@ -295,15 +295,14 @@
           ]
         },
         "jk3sp": {
-          "source": [
-            "game/wp_saber.cpp:ForceHeal"
-          ],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {
-            "restore": "open",
-            "limits": "open"
-          },
+          "source": ["game/wp_saber.cpp:ForceHeal", "game/wp_saber.cpp:FP_MaxForceHeal"],
+          "classification": "parameterized",
+          "notes": "Four energy per tick. Medium Heal restored 25 to 75 in Yavin1b. Easy and hard amounts have native checks. NPC healing is separately scheduled.",
+          "status": {"restore": "partial", "limits": "partial"},
+          "owner": "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::UpdateJK2ForceHeal",
+          "decisionOwner": "JKX",
+          "fixture": "tools/tests/jkx_academy_force.py",
+          "reviewed": ["game/wp_saber.cpp:ForceHeal", "game/wp_saber.cpp:FP_MaxForceHeal"],
           "reference": "jkx-force-source-inventory.md"
         },
         "jk3mp": {
@@ -3506,7 +3505,7 @@
         "jk3sp": {
           "source": ["game/wp_saber.cpp:ForceSeeing"],
           "classification": "specialized",
-          "notes": "Timed activation measured. Reveal eligibility and occlusion require review.",
+          "notes": "Timed activation measured. Native tests cover rank, range and cone. Reveal occlusion across closed portals still requires visual qualification.",
           "status": {"activate": "partial"},
           "reference": "jkx-force-source-inventory.md",
           "owner": "src/game/jkx/jk3sp/force/Powers.inl:ForcePowerStartJK3",
@@ -3542,7 +3541,7 @@
         "jk3sp": {
           "source": ["game/wp_saber.cpp:ForceProtect"],
           "classification": "specialized",
-          "notes": "Activation and exclusion measured. Damage-type exceptions need qualification.",
+          "notes": "Rank three reduced 20 damage to 5 on a Yavin1b actor. Damage-type exceptions remain open.",
           "status": {"activate": "partial"},
           "reference": "jkx-force-source-inventory.md",
           "owner": "src/game/jkx/jk3sp/force/Powers.inl:ForcePowerStartJK3",
@@ -3578,7 +3577,7 @@
         "jk3sp": {
           "source": ["game/wp_saber.cpp:ForceAbsorb"],
           "classification": "specialized",
-          "notes": "Activation measured. Partial incoming power conversion. NPC interactions require qualification.",
+          "notes": "Rank three prevented 10 lightning damage in the actor damage fixture. Live aimed casts and counters remain partial.",
           "status": {"activate": "partial"},
           "reference": "jkx-force-source-inventory.md",
           "owner": "src/game/jkx/jk3sp/force/Powers.inl:ForcePowerStartJK3",
@@ -3650,7 +3649,7 @@
         "jk3sp": {
           "source": ["game/wp_saber.cpp:ForceDrain"],
           "classification": "specialized",
-          "notes": "Ranged resource transfer and release exercised. Grab counters and counters by other Jedi remain partial.",
+          "notes": "Ranged resource transfer and release, grounded rank-one grab and exhaustion exercised. Jedi counter decisions remain partial.",
           "status": {"activate": "partial"},
           "reference": "jkx-force-source-inventory.md",
           "owner": "src/game/jkx/jk3sp/force/Drain.inl:ForceDrainJK3",

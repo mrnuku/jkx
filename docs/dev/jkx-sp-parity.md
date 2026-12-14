@@ -4537,3 +4537,7 @@ The Yavin1b equipment fixture retained the campaign seeker through a live reload
 Academy specialist follow-up on Yavin1b confirmed staff and stick health deltas, three concussion penetrations, gas scheduling and seeker pursuit after restore. See [the weapon measurements](jkx-weapon-source-inventory.md#academy-specialist-effects-and-follow-qualification). Secondary knockdowns and visual matching remain open.
 
 [Secondary staff and stick reactions](jkx-weapon-source-inventory.md#secondary-melee-knockdown) now follow Academy contact thresholds. Controlled Yavin1b checks cover ordinary NPC and player recovery. The species-specific AI remains separate.
+
+### Academy campaign Force qualification
+
+The native Release policy fixture and tools/tests/jkx_academy_force.py exercise the Academy SP role. The staged Yavin1b run granted test ranks without changing campaign progression. Ranged Drain removed energy before HP and the grounded rank-one grab dealt 5 per contact until energy ran out. Medium Heal restored 25 to 75 for 100 energy. A wounded Reborn selected powers autonomously. The campaign fire regression exercised selection and firing in Yavin1b and Pit. See the Force and Jedi inventories for partial immunity, decision and presentation cases. This pass did not qualify MP, save restoration or complete story encounters.

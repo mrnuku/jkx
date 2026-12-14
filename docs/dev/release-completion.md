@@ -18443,3 +18443,7 @@ Jaden and Rosh now speak during the transport scene, and the opening cast moves 
 Read objectives, inventory entries, weapon descriptions and Force ranks in all 15 supported languages. The new translations use shorter descriptions. Chinese, Japanese and Korean text now has dedicated fonts.
 
 Classic automatically selects the campaign's gauges. Refresh Academy content to install its graphics and text. Press Tab to review objectives, weapons and Force powers. Outcast keeps its Inventory page. Stock remains available through `cg_hudStyle stock`.
+
+### JKX campaign gameplay
+
+- Academy characters with the corresponding ranks can use Protect, Absorb, Rage, Sight and Drain. Academy healing now scales with difficulty. The new powers are available through campaign Force commands. HUD and datapad selection artwork remains pending.

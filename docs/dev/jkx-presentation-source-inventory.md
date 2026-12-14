@@ -167,3 +167,7 @@ Q3 material planning identifies a lightingDiffuseEntity base with a same-image l
 [Academy arsenal baseline](jkx-weapon-source-inventory.md#academy-arsenal-baseline). Academy standard and legacy pistols retain separate projectile and selector identities despite common firing code.
 
 Academy equipment — the native HUD import includes the portable sentry icon. The weapon selector and weapons page now share the Academy pistol entry with its distinct retail title and description. Existing string numbers remain stable. Staged conversion produced 86 images and 98 labels. See the [inventory fixture](jkx-weapon-source-inventory.md#academy-inventory-command-order) for input evidence.
+
+### Academy SP Sight
+
+The eligibility test in jk3sp/force/Policy.h follows cg_players.cpp. Hints bypass range, rank one excludes ordinary items, and the forward cone narrows to 0.99 at 1024/2048/4096 units. PresentSight uses the local view, existing render models and a translucent overlay. Native checks exercise the cone and rank boundaries. Yavin1b loaded the material during Sight. Closed portal visibility and exact silhouette appearance are unverified. HUD and datapad changes are deferred.

@@ -1,6 +1,6 @@
 namespace jkx {
 static void ForceSoundJK3( idEntity &actor, const char *name ) {
-	const idSoundShader *sound = declManager->FindSound( va( "sound/jk3/force_%s.wav", name ), false );
+	const idSoundShader *sound = declManager->FindSound( va( "sound/jk3/force_%s.wav", name ) );
 	if ( sound ) {
 		actor.StartSoundShader( sound, SND_CHANNEL_BODY3, 0, false, NULL );
 	}
@@ -22,6 +22,9 @@ void ForcePowerStopJK3( idActor &actor, campaignPower_t power ) {
 		args.SetInt( "force_rage_recovery", RageRecovery( gameLocal.time, end ) );
 	}
 	args.Delete( def.until );
+	if ( power == campaignPower_t::Drain && actor.IsType( idPlayer::Type ) && actor.health <= 0 ) {
+		args.Delete( "force_stand_until" );
+	}
 	if ( g_debugWeapon.GetBool( ) ) {
 		gameLocal.Printf( "FORCE_STOP actor=%s power=%s t=%d energy=%d\n", actor.GetName( ), def.name, gameLocal.time,
 						  GetForcePower( args ) );
