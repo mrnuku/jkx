@@ -78,10 +78,10 @@ Count each registered outcome once, including partial work. Q4 owns inherited de
 
 | Variant | Q4 | Q4+JKX | JKX | Missing | Unresolved | Retain | Extract | SDK share |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 11 | 11 | 236 | 0 | 94 | 11 | 0 | 8.5% |
+| JK2SP | 11 | 11 | 237 | 0 | 94 | 11 | 0 | 8.5% |
 | JK2MP | 25 | 6 | 126 | 14 | 117 | 3 | 3 | 19.7% |
-| JK3SP | 1 | 8 | 52 | 2 | 313 | 8 | 0 | 14.8% |
-| JK3MP | 0 | 0 | 0 | 10 | 405 | 0 | 0 | — |
+| JK3SP | 1 | 8 | 52 | 2 | 314 | 8 | 0 | 14.8% |
+| JK3MP | 0 | 0 | 0 | 10 | 406 | 0 | 0 | — |
 
 Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+JKX / JKX counts. A dash means no attributed outcomes.
 
@@ -94,7 +94,7 @@ Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+
 | [Mission](jkx-mission-source-inventory.md) | 1 / 5 / 29 | — | 0 / 3 / 8 | — |
 | [Modes](jkx-modes-source-inventory.md) | — | 0 / 0 / 1 | — | — |
 | [Network](jkx-network-source-inventory.md) | — | 4 / 2 / 4 | — | — |
-| [Npc](jkx-npc-source-inventory.md) | 0 / 1 / 41 | — | 0 / 0 / 2 | — |
+| [Npc](jkx-npc-source-inventory.md) | 0 / 1 / 42 | — | 0 / 0 / 2 | — |
 | [Player](jkx-player-source-inventory.md) | 3 / 2 / 7 | 18 / 0 / 6 | 1 / 0 / 14 | — |
 | [Presentation](jkx-presentation-source-inventory.md) | 0 / 0 / 12 | 0 / 0 / 15 | 0 / 0 / 2 | — |
 | [Saber](jkx-saber-source-inventory.md) | 0 / 0 / 41 | 0 / 0 / 39 | 0 / 0 / 7 | — |
