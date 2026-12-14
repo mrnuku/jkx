@@ -65,7 +65,7 @@ def run(q4):
                 "force_drain", "wait 90", "forceStop", "waitMsec 1600", "testMission victim", "echo BEGIN_GRAB", "waitMsec 1300",
                 "setviewpos 437 -4843 978 15 0 0", "waitMsec 800", "testMission call prepareGrab", "wait 4",
                 "force_drain", "waitMsec 1200", "forceStop", "waitMsec 5100", "echo BEGIN_HEAL",
-                "testMission call prepareHeal", "wait 4", "force heal", "waitMsec 2400", "testMission call forceSample",
+                "testMission call prepareHeal", "waitMsec 120", "force heal", "waitMsec 2400", "testMission call forceSample",
                 "wait 5", "echo BEGIN_COUNTER",
                 "setviewpos 294 -3950 978 3 0 0", "testMission call unlockPowers",
                 'spawn academy_reborn name counter title jk3 team 1 health 500 origin "485 -3950 905" angle 180 neverDormant 1 force_push_level 3 evasion 10',

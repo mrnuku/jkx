@@ -3505,7 +3505,7 @@
         "jk3sp": {
           "source": ["game/wp_saber.cpp:ForceSeeing"],
           "classification": "specialized",
-          "notes": "Rank, range and cone have native tests. jkx_force_portal.py measured the closed-portal actor projection before and after reload. Item visuals remain unmeasured.",
+          "notes": "Closed portal test verifies a blue authored hint at rank one, a yellow pickup at rank three, hidden pickup at rank one and restored projections after reload. Live charge and station coverage remains open.",
           "status": {"activate": "partial"},
           "reference": "jkx-force-source-inventory.md",
           "owner": "src/game/jkx/jk3sp/force/Powers.inl:ForcePowerStartJK3",

@@ -2398,6 +2398,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( runner.placedModel );
 			out.Text( runner.placedSolid ? "\"\n\"solid\" \"1\"\n" : "\"\n\"solid\" \"0\"\n\"noclipmodel\" \"1\"\n" );
 			out.VectorKey( "origin", runner.origin );
+			if ( runner.forceVisible ) {
+				out.Text( "\"forcevisible\" \"1\"\n" );
+			}
 			if ( runner.scriptedMover ) {
 				out.Text( "\"scripted_mover\" \"1\"\n\"cinematic\" \"1\"\n\"source_targetname\" \"" );
 				out.Text( runner.targetName );
@@ -2868,6 +2871,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.Text( "\"\n\"source_targetname\" \"" );
 				out.Text( runner.targetName );
 			}
+			if ( runner.forceVisible ) {
+				out.Text( "\"\n\"forcevisible\" \"1" );
+			}
 			out.Text( "\"\n\"solid\" \"1\"\n\"breakable\" \"1\"\n\"health\" \"" );
 			out.Integer( runner.breakableHealth );
 			out.Text( "\"\n\"breakable_splash\" \"" );
@@ -3190,6 +3196,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( "\"\n\"q3_source_entity\" \"" );
 			out.Integer( runner.sourceEntity );
 			out.Text( "\"\n" );
+			if ( runner.forceVisible ) {
+				out.Text( "\"forcevisible\" \"1\"\n" );
+			}
 			out.Text( "\"bmodel\" \"1\"\n" );
 			if ( runner.aimUse ) {
 				out.Text( "\"aim_use\" \"1\"\n" );
