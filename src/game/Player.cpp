@@ -10733,7 +10733,14 @@ void idPlayer::CrashLand( const idVec3 &oldOrigin, const idVec3 &oldVelocity ) {
 		// Raven JK2 PM_CrashLand/PM_DamageForDelta. Measure from departure
 		// when known and use the impact speed only for an untracked fall.
 		float severity = tracked ? Max( 1.0f, ( drop - allowance ) * 0.5f ) : oldVelocity * gravityNormal * 0.1f;
-		if ( waterLevel == WATERLEVEL_WAIST ) {
+		if ( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP ) {
+			if ( gameLocal.time < spawnArgs.GetInt( "roll_until" ) ) {
+				severity *= 0.5f;
+			}
+			if ( waterLevel >= WATERLEVEL_WAIST ) {
+				severity *= 0.4f;
+			}
+		} else if ( waterLevel == WATERLEVEL_WAIST ) {
 			severity *= 0.25f;
 		} else if ( waterLevel == WATERLEVEL_FEET ) {
 			severity *= 0.5f;
@@ -13282,7 +13289,8 @@ void idPlayer::Move( void ) {
 	if ( networkPlayer ) {
 		networkPlayer->BeginMove( physicsObj, moveInput );
 	}
-	const bool rollAllowed = campaign && pm_thirdPerson.GetBool( ) && !zoomed && !noclip && !spectating && health > 0 &&
+	const bool rollAllowed = campaign && !( movement.Academy( ) && spawnArgs.GetBool( "no_rolls" ) ) &&
+							 pm_thirdPerson.GetBool( ) && !zoomed && !noclip && !spectating && health > 0 &&
 							 !IsInVehicle( ) && !gameLocal.inCinematic && gameLocal.GetCamera( ) == NULL &&
 							 privateCameraView == NULL && !pfl.objectiveFailed && influenceActive != INFLUENCE_LEVEL2 &&
 							 !spawnArgs.GetBool( "script_player_locked" ) && !torsoAnim.Disabled( );
@@ -13290,12 +13298,16 @@ void idPlayer::Move( void ) {
 		const bool crouch		 = usercmd.upmove < 0;
 		const bool crouchPressed = crouch && !spawnArgs.GetBool( "roll_crouch_held" );
 		spawnArgs.SetBool( "roll_crouch_held", crouch );
+		const char *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
+		const bool	running =
+			movement.Academy( )
+				? ( !idStr::Icmpn( legs, "BOTH_RUN", 8 ) || !idStr::Icmp( legs, "BOTH_FORCEHEAL_START" ) )
+				: ( usercmd.buttons & BUTTON_RUN ) != 0 && oldVelocity.ToVec2( ).LengthSqr( ) > Square( 40.0f );
 		if ( !rollAllowed ) {
 			spawnArgs.Delete( "roll_until" );
-		} else if ( wasGrounded && crouchPressed && !physicsObj.IsCrouching( ) &&
-					( usercmd.buttons & BUTTON_RUN ) != 0 && oldVelocity.ToVec2( ).LengthSqr( ) > Square( 40.0f ) &&
+		} else if ( wasGrounded && crouchPressed && !physicsObj.IsCrouching( ) && running &&
 					gameLocal.time >= spawnArgs.GetInt( "roll_until" ) ) {
-			TryRoll( *this, physicsObj, animator, usercmd, viewAngles, spawnArgs );
+			TryRoll( *this, physicsObj, animator, usercmd, viewAngles, spawnArgs, movement.Academy( ) );
 		}
 		if ( gameLocal.time < spawnArgs.GetInt( "roll_until" ) ) {
 			// Raven sets ps.speed to 400 for a roll and caps crouched ground movement at half speed.
@@ -13401,8 +13413,9 @@ void idPlayer::Move( void ) {
 		} else if ( grounded ) {
 			const int direction = JK2MoveDirectionIndex( spawnArgs, "air_direction" );
 			jkx::LandFromJump( *this, direction );
-			if ( rollAllowed && usercmd.upmove < 0 && gameLocal.time - spawnArgs.GetInt( "last_ground" ) > 500 ) {
-				TryRoll( *this, physicsObj, animator, usercmd, viewAngles, spawnArgs );
+			if ( rollAllowed && ( !movement.Academy( ) || physicsObj.IsCrouching( ) ) && usercmd.upmove < 0 &&
+				 gameLocal.time - spawnArgs.GetInt( "last_ground" ) > 500 ) {
+				TryRoll( *this, physicsObj, animator, usercmd, viewAngles, spawnArgs, movement.Academy( ) );
 			}
 		}
 	}
