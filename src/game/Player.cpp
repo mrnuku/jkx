@@ -13331,6 +13331,11 @@ void idPlayer::Move( void ) {
 								   acrobaticsAllowed, oldOrigin, movement, oldVelocity );
 		}
 	}
+	if ( movement.Academy( ) && spawnArgs.FindKey( "wall_direction" ) ) {
+		moveInput.forwardmove = 0;
+		moveInput.rightmove	  = 0;
+		moveInput.upmove	  = 0;
+	}
 	const bool	 saberJump = campaign && spawnArgs.GetBool( "slowMoFall" );
 	const idVec3 gravity   = physicsObj.GetGravity( );
 	const bool	 slowFall  = ( saberJump || wallRun ) && health > 0 && !noclip && !spectating && !IsInVehicle( );
