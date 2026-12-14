@@ -58,7 +58,7 @@ Build on existing Yavin and Classic HUD work. Start each row by identifying what
 | 4 | Force | Check selection, targeting, energy, sustained powers, cancellation and recovery. |
 | 5 | Saber configuration | Yavin1b verifies paired hilts, staff sockets, toggles, reload and Reborn. Check campaign style unlocks and cinematic equipment. [Evidence](../jkx-sp-parity.md#academy-saber-configuration-qualification) |
 | 6 | Saber combat | Drive single, dual and staff attacks, defense, contacts, locks and recovery before tuning Jedi decisions. Revisit the Classic Moves page here. |
-| 7 | Common NPC behavior | Check dispatch, perception, movement goals and Rosh's follow behavior alongside Jan's escort. |
+| 7 | Common NPC behavior | Actor-specific alerts, escort spacing, protected targets and native Academy search are integrated. Complete follower combat, flight and squad goal scoring. See [NPC evidence](../jkx-npc-source-inventory.md). |
 | 8 | Jedi AI | Trace requested tactics separately from accepted moves and completed attacks for Academy duelists. |
 | 9 | Specialized actors | Exercise Cultist, Reborn, bounty hunter, creature, droid and boss overrides where applicable. |
 | 10 | Vehicles | Verify mounting, control, combat and dismount with native collision. Record prediction requirements. |
