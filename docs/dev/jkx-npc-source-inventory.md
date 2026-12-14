@@ -410,3 +410,7 @@ NPC_spawn and AI_Sniper select initial cloak on bit 16 and hide after firing. Th
 ### Sniper and grenade pursuit
 
 Sniper_ResolveBlockedShot and Grenadier_Move use a clear routed combat point on failed pursuit. In Yavin1b both actors stalled at x432.25 with slide=barrier, blocked=0. Native slide contact plus a 500 ms progress check now detects that failure. Both rejected two invalid points and reached area 19444. With a 56-unit barrier both reacquired and attacked. With the original 80-unit barrier the Gran recovered sight but the actual muzzle stayed blocked, correctly withholding fire. Choosing another position when only the muzzle is blocked remains unqualified.
+
+### Trooper_Think and kneeling
+
+Academy checks position and troop sight freshness (under 1500 ms) before firing. SufficientCoverNearby returns false in retail. Yavin1b recorded a stationary front ally lowering its collision height from 80 to 56, rear fire withheld while blocked and resumed after removal. Leader reassignment passed, repeater and concussion left the 500-health target at 460 and 470. The converted heavy rig has no dedicated stand-to-kneel clip. Flank orders and close shove are still partial.

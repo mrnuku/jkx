@@ -448,6 +448,12 @@ bool jkxStormtrooper::CheckSurrender( ) {
 #include "../jk3sp/ai/BobaFett.inl"
 
 void jkxStormtrooper::ThinkNPC( ) {
+	if ( spawnArgs.GetBool( "troopKneel" ) &&
+		 ( !enemy.ent || enemy.ent->health <= 0 || aifl.scripted || leader || ForcedMarch( ) ||
+		   CinematicOwnsBehavior( ) || !spawnArgs.GetBool( "no_groups" ) || spawnArgs.GetBool( "weapon_none" ) ) ) {
+		spawnArgs.Delete( "troopKneel" );
+		SetCombatPointCrouch( false );
+	}
 	const int end = spawnArgs.GetInt( "jetPackTime" );
 	if ( end &&
 		 ( health <= 0 || !enemy.ent || enemy.ent->health <= 0 || leader || aifl.scripted || CinematicOwnsBehavior( ) ||
