@@ -343,3 +343,24 @@ Academy linked Jedi use [Kothos healing](jkx-jedi-source-inventory.md#academy-li
 The native Academy combat conversion now includes `academy_tusken`, `academy_tuskensniper` and `academy_noghri`. The two Tusken profiles share a skin and retain distinct weapons, alt-fire settings and retail team metadata. The SDK hostile team still lacks the complete TEAM_FREE relationship policy. The staged roster check resolves two meshes, the attack frame command and four staff clips per profile. No combat credit follows from converted assets alone.
 
 Staged Yavin1b, medium, tools/tests/jkx_academy_infantry.py. The stationary target finished at 392, 404 and 410 from 500 against the staff, Noghri stick and sniper. The Noghri previously did zero damage because repeated ranged frame commands replaced the staff clip every 128 ms. Academy now lets StaffTrace finish its clip. The native policy checks strike and lunge boundaries, 3000 ms memory and the 48-unit Noghri threshold. Sniper relocation, voice bindings, taunts and moving target qualification remain open.
+
+### Academy specialist rig dependencies
+
+Read-only inspection of installed Academy .npc entries, GLM header animation paths and archive members. Availability here is independent of conversion and behavioral coverage.
+
+| Source family | Dependency and disposition |
+|---|---|
+| Tusken, Noghri, Boba Fett | _humanoid GLA. Staff, rifle and stick actors staged. Boba remains open. |
+| Hazard and rocket troopers | Separate hazardtrooper and rockettrooper libraries. The name rockettrooper resolves to a stormtrooper officer. The flying class is authored on rockettrooper2 and rockettrooper2officer. |
+| R2, R5 | R5 uses R2's GLA and animation.cfg, including Imperial skins. |
+| Rancor and mutant | The mutant GLM references the regular Rancor library. Respective width and height fields are 60/160 and 120/350. Player AAS qualification cannot establish clearance. |
+| Howler, Wampa, Sand Creature | Individual model directories supply GLM, GLA and animation.cfg. |
+| Assassin and saber droids | Each uses its own model.gla, despite identical basenames. |
+| Gonk, Probe, Interrogator, Sentry | Dedicated GLA and animation.cfg. Sentry has no model_default.skin in Academy, so inspect embedded materials. |
+| Mouse and Remote SP | Head and torso disabled. Lower MD3 exists in each named directory. |
+| Galak Mech, Mark I, Mark II, Mine Monster | The requested model.glm files were absent in Academy and present in Outcast. A cross-title dependency needs an explicit resolution rule. |
+| Remote and Seeker | Academy remote refers to a missing player GLM, seeker requests the remote legs. Outcast provides remote/lower.md3. Academy models/items/remote.md3 is a distinct asset. |
+
+No cross-title substitution or humanoid fallback was applied to the unresolved actors.
+
+The three infantry profiles each hit an actor in three medium runs. Total damage per five-second window was 108/108/108 for the staff, 96/96/73 for the stick and 90/90/90 for the rifle. These are execution observations, not balance targets. The native voice dependency pass resolved four profiles, including the shared Kothos voice and Dark Rosh's distinct rosh_boss set. The reloaded encounter completed in 50 pulses in the post-conversion run. See [specialist voices](jkx-presentation-source-inventory.md#academy-specialist-voices).

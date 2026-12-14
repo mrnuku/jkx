@@ -17,6 +17,7 @@ def run(q4, skill):
     for role, gap in (("tusken", 47), ("noghri", 43), ("tuskensniper", 320)):
         commands += [f"echo BEGIN_{role}",
                      'spawn rosh_penin_noforce name victim team 0 ignore_enemies 1 health 500 origin "600 -4643 905" angle 180 passive 1 neverDormant 1',
+                     "waitMsec 500", "testMission victim",
                      f'spawn academy_{role} name hunter team 1 origin "{600-gap} -4643 905" angle 0 neverDormant 1',
                      "waitMsec 5000", "testMission hunter", "testMission victim", "remove hunter", "remove victim", "wait 10"]
     commands += ["quit"]
@@ -29,11 +30,13 @@ def run(q4, skill):
                          180, visible=True)
     finally:
         cfg.unlink(missing_ok=True)
+    assert "unknown NPC voice profile 'tusken'" not in log
+    assert "unknown NPC voice profile 'noghri1'" not in log
     for role in ("tusken", "noghri", "tuskensniper"):
         section = re.split(rf"BEGIN_{role}\s+", log)[1].split("BEGIN_")[0]
-        health = int(re.search(r"testMission: name=victim health=(-?\d+)", section)[1])
-        print(role, "victim health", health)
-        assert health < 500
+        before, after = map(int, re.findall(r"testMission: name=victim health=(-?\d+)", section))
+        print(role, "victim health", before, "to", after)
+        assert after < before
         if role == "tuskensniper":
             assert "WEAPON_SHOT actor=hunter weapon=npc_weapon_tusken_rifle alt=1" in section
         else:

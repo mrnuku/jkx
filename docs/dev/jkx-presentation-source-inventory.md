@@ -185,3 +185,7 @@ The Reborn boss torso uses lightingSpecular over an opaque skin. Native conversi
 Cinematic scepter geometry is reused by Academy combat. Conversion now exports both original equipment tags and six Academy sound dependencies. The retail particle scripts are not converted by this change.
 
 Academy NPC speech selection uses the same three-second failed-push and deflection deadlines in both SP sources. The profile importer records voice names. Missing voice sets prevent full playback qualification. See [Jedi evidence](jkx-jedi-source-inventory.md#jedi-qualification-on-the-staged-academy-profiles).
+
+### Academy specialist voices
+
+The native combat plan deduplicates NPC snd profiles. The existing voice importer resolves misc MP3 and WAV cues for these profiles and writes voice entity definitions plus native sound shaders. The staged roster check verified 31 Tusken, 29 Noghri, 50 Kothos and 52 Dark Rosh samples. Both twins use the same profile. This checks asset resolution, leaving audible playback and contextual line choices unverified.
