@@ -82,6 +82,7 @@ inline void DrawForceGlow( idActor &actor, idList<qhandle_t> &handles, int &slot
 
 // Render the live pose only in the sensing player's view. Never change the target's materials.
 inline void PresentSight( idActor &viewer, const renderView_t &view, int rank, idList<qhandle_t> &handles, int &slot ) {
+	const int viewArea = gameRenderWorld->PointInArea( view.vieworg );
 	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent; ent = ent->spawnNode.Next( ) ) {
 		if ( ent == &viewer || ent->IsHidden( ) || !ent->GetRenderEntity( )->hModel ) {
 			continue;
@@ -97,8 +98,17 @@ inline void PresentSight( idActor &viewer, const renderView_t &view, int rank, i
 			continue;
 		}
 		renderEntity_t image				  = *ent->GetRenderEntity( );
-		image.callback						  = NULL;
-		image.callbackData					  = NULL;
+		// A Sight projection spans the sensed object and the viewer. Q4 links deferred
+		// render entities by their supplied local bounds, independently of the source.
+		image.entityNum	   = ent->entityNumber;
+		image.callbackData = NULL;
+		image.callback	   = NULL;
+		const int area	   = gameRenderWorld->PointInArea( image.origin );
+		if ( viewArea >= 0 && area != viewArea ) {
+			image.bounds = image.hModel->Bounds( &image );
+			image.bounds.AddPoint( ( view.vieworg - image.origin ) * image.axis.Transpose( ) );
+			image.callback = idEntity::ModelCallback;
+		}
 		image.noShadow						  = true;
 		image.suppressSurfaceInViewID		  = 0;
 		image.allowSurfaceInViewID			  = viewer.entityNumber + 1;
