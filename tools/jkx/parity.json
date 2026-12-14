@@ -6764,9 +6764,12 @@
         },
         "jk3sp": {
           "source": ["game/AI_Jedi.cpp:Jedi_SaberBusy"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"decision": "open"},
+          "classification": "common",
+          "notes": "Both SP guards use the 300 ms torso window, strong cut, broken parry and acrobatic pose checks. Extended Academy special-pose coverage remains incomplete.",
+          "status": {"decision": "partial"},
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::SaberBlockGo",
+          "reviewed": ["game/AI_Jedi.cpp:Jedi_SaberBusy"],
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3mp": {

@@ -2523,7 +2523,7 @@ bool jkxJedi::SaberBlockAt( const idVec3 &incoming, const idVec3 &motion, float 
 										   !jkx::SpinningSaberAnim( torsoClip ) && !SpecialOnlySaberPose( torsoClip );
 	const bool strongCut = saberAnimLevel == 3 && attacking;
 	const bool busy =
-		!missile && ( SaberInFlight( ) || jk2::JediSaberBusy( QuickReactions( ), torso.GetEndTime( ) - gameLocal.time,
+		!missile && ( SaberInFlight( ) || jkx::JediSaberBusy( QuickReactions( ), torso.GetEndTime( ) - gameLocal.time,
 															  strongCut, special, broken ) );
 	if ( busy && DebugActions( ) ) {
 		gameLocal.Printf( "JEDI_BUSY_GUARD t=%d actor=%s clip=%s move=%d torsoEnd=%d moveEnd=%d\n", gameLocal.time,
