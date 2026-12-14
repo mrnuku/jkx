@@ -69,15 +69,20 @@
           "excluded": "Outcast bot dispatch has no campaign NPC controller."
         },
         "jk3sp": {
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::TuskenAttackJK3",
+          "reviewed": [
+            "game/AI_Tusken.cpp:NPC_BSTusken_Default"
+          ],
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "source": [
             "game/AI_Tusken.cpp:NPC_BSTusken_Default"
           ],
-          "classification": "unresolved",
+          "classification": "exclusive",
           "status": {
-            "decision": "open"
+            "decision": "partial"
           },
-          "notes": "Switch staff, close rifle and scoped fire. Entry point indexed, execution requires independent evidence."
+          "notes": "Staff and rifle distance selection, charge eligibility and actor target damage. Taunts and sniper relocation open."
         },
         "jk3mp": {
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
@@ -102,15 +107,20 @@
           "excluded": "Outcast bot dispatch has no campaign NPC controller."
         },
         "jk3sp": {
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::State_Trooper",
+          "reviewed": [
+            "game/NPC.cpp:NPC_RunBehavior"
+          ],
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "source": [
             "game/NPC.cpp:NPC_RunBehavior"
           ],
-          "classification": "unresolved",
+          "classification": "exclusive",
           "status": {
-            "decision": "open"
+            "decision": "partial"
           },
-          "notes": "Route the stick to infantry and retain charm checks. Entry point indexed, execution requires independent evidence."
+          "notes": "Infantry controller retains stick, close alternate contact at less than 48 units. Charm and fire delay unqualified."
         },
         "jk3mp": {
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",

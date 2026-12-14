@@ -6,6 +6,8 @@
 #include "SightGrid.h"
 #include "Waypoints.h"
 #include "../OutcastRandom.h"
+#include "../weapon/WeaponFire.h"
+#include "../jk3sp/ai/Infantry.h"
 
 CLASS_DECLARATION( jkxNPC, jkxStormtrooper )
 END_CLASS
@@ -110,6 +112,11 @@ bool jkxStormtrooper::CheckActions( ) {
 	}
 	if ( CheckPainActions( ) ) {
 		return true;
+	}
+	// A staff strike starts from the ranged frame command. Keep that command
+	// from replacing its own melee clip before StaffTrace reaches contact.
+	if ( AcademyBehavior( ) && spawnArgs.FindKey( "staff_move" ) ) {
+		return false;
 	}
 	return PerformAction( &actionRangedAttack, static_cast<checkAction_t>( &jkxStormtrooper::CheckAction_RangedAttack ),
 						  &actionTimerRangedAttack );
@@ -410,6 +417,40 @@ bool jkxStormtrooper::CheckSurrender( ) {
 	return TrySurrender( );
 }
 
+// AI_Tusken.cpp selects a staff strike or rifle butt at close range. The
+// command's alternate button is transient, unlike the script's sniper flag.
+bool jkxStormtrooper::TuskenAttackJK3( ) {
+	const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
+	const bool			rifle  = weapon == jkx::weapon_t::WP_TUSKEN_RIFLE;
+	if ( !rifle && weapon != jkx::weapon_t::WP_TUSKEN_STAFF ) {
+		return false;
+	}
+	const idPhysics			   *other	  = enemy.ent->GetPhysics( );
+	const float					boundsMin = physicsObj.GetBounds( )[ 1 ].x + other->GetBounds( )[ 1 ].x;
+	const float					enemyDist = ( other->GetOrigin( ) - physicsObj.GetOrigin( ) ).Length( );
+	const int					unseen	  = gameLocal.time - enemy.lastVisibleTime;
+	const jkx::infantryAttack_t request =
+		jkx::TuskenAttack( rifle, spawnArgs.GetBool( "alt_fire" ), enemyDist, boundsMin, unseen );
+	if ( enemy.fl.visible || unseen < 3000 ) {
+		TurnToward( enemy.lastKnownPosition );
+	}
+	if ( spawnArgs.FindKey( "staff_move" ) || spawnArgs.GetInt( "taunting" ) > gameLocal.time ) {
+		return true;
+	}
+	if ( request == jkx::infantryAttack_t::Chase ||
+		 ( request == jkx::infantryAttack_t::Sniper && !enemy.fl.visible ) ) {
+		if ( RangedChaseEnabled( ) && !IsHoldingPosition( ) && move.moveCommand != MOVE_TO_ENEMY ) {
+			MoveToEnemy( );
+		}
+		return true;
+	}
+	if ( move.moveCommand == MOVE_TO_ENEMY ) {
+		StopMove( MOVE_STATUS_DONE );
+	}
+	UpdateAction( );
+	return true;
+}
+
 // The SDK schedules this state after wake-up and after releasing an ICARUS
 // action. Scripted navigation has its own state and retains its move goal.
 stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
@@ -431,6 +472,9 @@ stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
 			UpdateAction( );
 			return SRESULT_WAIT;
 		}
+	}
+	if ( AcademyBehavior( ) && !ForcedMarch( ) && TuskenAttackJK3( ) ) {
+		return SRESULT_WAIT;
 	}
 	if ( CheckSurrender( ) || UpdateWeaponGoal( ) ) {
 		return SRESULT_WAIT;
