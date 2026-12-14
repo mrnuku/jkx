@@ -79,6 +79,7 @@ static_assert( jkx::BotIsAChickenWuss( 100, 2, false, false, 256 ) );
 static_assert( !jkx::BotIsAChickenWuss( 100, 1, false, true, 512 ) );
 static_assert( jkx::BotWeaponCanLead( 3 ) == 0 );
 #include "src/game/jkx/GameVariant.h"
+#include "src/game/jkx/jk3sp/force/Policy.h"
 #include "src/game/jkx/jk2mp/Movement.h"
 using jkx::gameVariant_t;
 static_assert( jkx::GameVariant( jkx::GAME_JK2, false ) == gameVariant_t::JK2SP );
@@ -589,6 +590,13 @@ static bool CheckWeaponNumbers( ) {
 	static_assert( StaffFall( true, 1.0f ) == 4 && StaffFall( false, 0.2f ) == 2 && StaffFall( false, 0.21f ) == 3 );
 	static_assert( StaffGetUpLead( 0 ) == 0 && StaffGetUpLead( 1 ) == 100 );
 	static_assert( StaffGetUpLead( 2 ) == 200 && StaffGetUpLead( 3 ) == 400 );
+	static_assert( jkx::ProtectDamage( 1, 1 ) == 0 && jkx::ProtectDamage( 7, 1 ) == 6 );
+	static_assert( jkx::ProtectDamage( 7, 2 ) == 4 && jkx::ProtectDamage( 7, 3 ) == 2 );
+	static_assert( jkx::AbsorbGain( 1, 3 ) == 1 && jkx::AbsorbGain( 15, 2 ) == 10 && jkx::AbsorbGain( 0, 1 ) == 0 );
+	static_assert( jkx::RageInterval( 1 ) == 100 && jkx::RageInterval( 2 ) == 250 && jkx::RageInterval( 3 ) == 500 );
+	static_assert( jkx::RageRecovery( 2000, 7000 ) == 7000 && jkx::RageRecovery( 3000, 2900 ) == 13000 );
+	static_assert( jkx::DrainAmount( 3, true, 0 ) == 7 && jkx::DrainAmount( 2, false, 1 ) == 1 );
+	static_assert( jkx::DrainAmount( 1, true, 2 ) == 0 && jkx::DrainAmount( 3, false, 0 ) == 4 );
 	static_assert( StaffDamage( true, 0, 0 ) == 12 && StaffDamage( true, 2, 8 ) == 20 );
 	static_assert( StaffDamage( false, 0, 0 ) == 5 && StaffDamage( false, 2, 5 ) == 30 );
 	static_assert( NpcAttackJK3( weapon_t::WP_JAWA, true ) == npcAttack_t::Primary );
