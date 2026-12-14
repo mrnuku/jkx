@@ -9,6 +9,7 @@
 #include "SaberBlade.h"
 #include "ForcePresentation.h"
 #include "WeaponSaber.h"
+#include "../jk3sp/weapon/SaberCombat.h"
 #include "../jk3sp/Movement.h"
 #include "../sp/LookEnemy.h"
 #include "LooseSaber.h"
@@ -817,9 +818,9 @@ static void SpendSaberThrowForce( idPlayer &player, int energy, int rank ) {
 
 bool jkxWeaponSaber::LaunchSaber( ) {
 	if ( owner == NULL || !( owner->usercmd.buttons & BUTTON_ZOOM ) || altHeld || flight != FLIGHT_HELD ||
-		 owner->health <= 0 || gameLocal.isMultiplayer || gameLocal.world == NULL ||
-		 owner->GetGameTitle( ) == jkx::TITLE_UNSET || !handMountReady || !IsReady( ) || wfl.disabled || IsHidden( ) ||
-		 !jkx::CanThrowSaber( *owner ) || PlayerBlocksSaberLaunch( *owner ) ||
+		 jkx::TryingKataAttackJK3( *owner ) || owner->health <= 0 || gameLocal.isMultiplayer ||
+		 gameLocal.world == NULL || owner->GetGameTitle( ) == jkx::TITLE_UNSET || !handMountReady || !IsReady( ) ||
+		 wfl.disabled || IsHidden( ) || !jkx::CanThrowSaber( *owner ) || PlayerBlocksSaberLaunch( *owner ) ||
 		 owner->spawnArgs.GetBool( "script_unarmed" ) || owner->spawnArgs.GetBool( "script_player_locked" ) ) {
 		return false;
 	}
@@ -2514,6 +2515,13 @@ const char *jkxWeaponSaber::SelectSpecial( int style, idVec3 &velocity ) const {
 	if ( jkx::GameVariant( owner->GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP ) {
 		const idDict	&args = owner->spawnArgs;
 		const usercmd_t &cmd  = owner->usercmd;
+		if ( !saberMoves.Committed( ) && flight == FLIGHT_HELD && pm_thirdPerson.GetBool( ) &&
+			 !PlayerSaberOpticsActive( *owner ) ) {
+			const jkx::saberMoveName_t special = jkx::SpecialAttackJK3( *owner, style );
+			if ( special != jkx::LS_NONE ) {
+				return jkx::saberMoveData[ special ].anim;
+			}
+		}
 		if ( !idStr::Cmp( args.GetString( "jump_pose" ), "BOTH_FORCELONGLEAP_START" ) &&
 			 args.GetInt( "jump_pose_end" ) - gameLocal.time >= 200 ) {
 			return "BOTH_FORCELONGLEAP_ATTACK";
@@ -2600,6 +2608,13 @@ bool jkxWeaponSaber::StartSpecial( const char *clip, const idVec3 &velocity, int
 		return false;
 	}
 	swing.Cancel( );
+	if ( move >= jkx::LS_DUAL_SPIN_PROTECT && move <= jkx::LS_A3_SPECIAL ) {
+		const int power = owner->spawnArgs.GetInt( "forcePower", "100" );
+		owner->spawnArgs.SetInt( "forcePower", power - jkx::SABER_KATA_COST );
+		if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+			gameLocal.Printf( "SABER_KATA clip=%s power=%d remaining=%d\n", clip, power, power - jkx::SABER_KATA_COST );
+		}
+	}
 	if ( move >= jkx::LS_JUMPATTACK_CART_LEFT && move <= jkx::LS_LEAP_ATTACK ) {
 		owner->spawnArgs.Set( "jump_pose", clip );
 		owner->spawnArgs.SetInt( "jump_pose_end", saberMoves.EndTime( ) );

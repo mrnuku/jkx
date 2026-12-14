@@ -2551,3 +2551,8 @@ The common controller now resolves dual and staff attack groups directly. The ta
 JK3SP selects SaberPowerJK3 for the equipped attack and animation time. JK2 keeps PowerLevelForSaberAnim. SubmitBlade associates the rendered segment, guard clip and saved sweep with the hilt and blade index. ResetBladeSample invalidates one segment without discarding its siblings. The expanded SP history changes the save layout. MP snapshots are unchanged.
 
 Yavin1b real attack commands produced power 2 and base damage 5 on indices 0/8 and 0/1. This checks inputs to contact resolution, not final victim damage or independent clash outcomes. The sweep fixture checks timed special windows.
+
+
+### Academy special requests
+
+PM_CanDoKata and G_TryingKataAttack map to the JK3SP two-button request before throw, grounded direction and energy tests, then controller acceptance before payment. Crouch plus forward selects the dual or staff spin. Single-saber lunges retain the shared path. Authored kata overrides, full airborne special sequencing and target-conditioned finishers remain unqualified.

@@ -4561,3 +4561,5 @@ The staged Yavin1b check restored the two active staff blades, printed the origi
 Dual S6 → A6 → R6 and staff S7 → A7 → R7 clips played in the staged player fixture. The staff save initially failed because weapon ownership was read before Init. RestoreEquipped now uses the restoring player and the reload verified both colors and active blades. Pit retained its original player path. The pre-damage run recorded zero attack power on both new groups.
 
 Academy Yavin1b dual and staff attack passes now carry both active segments. The staged configuration fixture restored the two-ended staff after changing to single. Multi-hit damage and paired contacts still require separate qualification.
+
+On Yavin1b, holding attack and alt for 250 ms selected BOTH_A6_SABERPROTECT (4000 ms) and BOTH_A7_SOULCAL (3950 ms). Each logged one payment from 100 to 50. The fixture also replayed Pit configuration isolation.

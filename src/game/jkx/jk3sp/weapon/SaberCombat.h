@@ -79,6 +79,12 @@ inline int SaberPowerJK3( saberMoveName_t move, int style, int elapsed, int rema
 	}
 }
 
+constexpr int SABER_KATA_COST = 50;
+
+inline bool CanDoKataJK3( bool grounded, bool secondary, int forward, int right, int up, int power ) {
+	return grounded && !secondary && forward >= 0 && !right && up <= 0 && power >= SABER_KATA_COST;
+}
+
 inline saberMoveName_t KataJK3( int style ) {
 	switch ( style ) {
 		case 1:

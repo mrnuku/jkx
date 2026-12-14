@@ -85,6 +85,34 @@ static int SaberStyleJK3( const idPlayer &actor ) {
 	return idMath::ClampInt( 1, 3, args.GetInt( "sab_singleStyle", "2" ) );
 }
 
+static bool TryingKataAttackJK3( const idPlayer &actor ) {
+	const int both = BUTTON_ATTACK | BUTTON_ZOOM;
+	return GameVariant( actor.GetGameTitle( ), gameLocal.isMultiplayer ) == gameVariant_t::JK3SP &&
+		   ( actor.usercmd.buttons & both ) == both;
+}
+
+static saberMoveName_t SpecialAttackJK3( idPlayer &actor, int style ) {
+	const usercmd_t &cmd	   = actor.usercmd;
+	const idDict	&args	   = actor.spawnArgs;
+	const bool		 grounded  = actor.GetPhysics( )->HasGroundContacts( );
+	const idDict	*primary   = EquippedSaber( &actor );
+	const bool		 secondary = ( *args.GetString( "sab_secondary" ) && !args.GetInt( "sab_mask2" ) ) ||
+								 ( primary && primary->GetInt( "numBlades" ) > 1 && args.GetInt( "sab_mask1" ) == 1 );
+	if ( TryingKataAttackJK3( actor ) && CanDoKataJK3( grounded, secondary, cmd.forwardmove, cmd.rightmove, cmd.upmove,
+													   args.GetInt( "forcePower", "100" ) ) ) {
+		return KataJK3( style );
+	}
+	if ( grounded && cmd.forwardmove > 0 && !cmd.rightmove && ( actor.IsCrouching( ) || cmd.upmove < 0 ) ) {
+		if ( style == 6 ) {
+			return LS_SPINATTACK_DUAL;
+		}
+		if ( style == 7 ) {
+			return LS_SPINATTACK;
+		}
+	}
+	return LS_NONE;
+}
+
 static void CopySaberState( const idDict &from, idDict &to ) {
 	if ( &from == &to ) {
 		return;
