@@ -2052,6 +2052,270 @@
       }
     },
     {
+      "id": "weapon.academy-pistol",
+      "weight": 1,
+      "area": "weapon",
+      "outcomes": {
+        "rule": "Distinguish standard pistol, legacy pistol and charge presentation"
+      },
+      "variants": {
+        "jk2sp": {
+          "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+        },
+        "jk2mp": {
+          "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+        },
+        "jk3sp": {
+          "source": [
+            "game/wp_blaster_pistol.cpp:WP_FireBryarPistol"
+          ],
+          "classification": "exclusive",
+          "notes": "Distinguish standard pistol, legacy pistol and charge presentation. Runtime execution is unverified.",
+          "status": {
+            "rule": "open"
+          },
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+        },
+        "jk3mp": {
+          "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+        }
+      }
+    },
+    {
+      "id": "weapon.concussion-sp",
+      "weight": 1,
+      "area": "weapon",
+      "outcomes": {
+        "rule": "Resolve missile and alternate penetrating attack"
+      },
+      "variants": {
+        "jk2sp": {
+          "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+        },
+        "jk2mp": {
+          "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+        },
+        "jk3sp": {
+          "source": [
+            "game/wp_concussion.cpp:WP_Concussion"
+          ],
+          "classification": "exclusive",
+          "notes": "Resolve missile and alternate penetrating attack. Runtime execution is unverified.",
+          "status": {
+            "rule": "open"
+          },
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+        },
+        "jk3mp": {
+          "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+        }
+      }
+    },
+    {
+      "id": "weapon.jawa",
+      "weight": 1,
+      "area": "weapon",
+      "outcomes": {
+        "rule": "Force primary pistol fire with Jawa identity"
+      },
+      "variants": {
+        "jk2sp": {
+          "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+        },
+        "jk2mp": {
+          "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+        },
+        "jk3sp": {
+          "source": [
+            "game/g_weapon.cpp:FireWeapon"
+          ],
+          "classification": "exclusive",
+          "notes": "Force primary pistol fire with Jawa identity. Runtime execution is unverified.",
+          "status": {
+            "rule": "open"
+          },
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+        },
+        "jk3mp": {
+          "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+        }
+      }
+    },
+    {
+      "id": "weapon.tusken-rifle",
+      "weight": 1,
+      "area": "weapon",
+      "outcomes": {
+        "rule": "Separate rifle melee and ranged attacks"
+      },
+      "variants": {
+        "jk2sp": {
+          "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+        },
+        "jk2mp": {
+          "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+        },
+        "jk3sp": {
+          "source": [
+            "game/wp_tusken.cpp:WP_FireTuskenRifle"
+          ],
+          "classification": "exclusive",
+          "notes": "Separate rifle melee and ranged attacks. Runtime execution is unverified.",
+          "status": {
+            "rule": "open"
+          },
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+        },
+        "jk3mp": {
+          "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+        }
+      }
+    },
+    {
+      "id": "weapon.tusken-staff",
+      "weight": 1,
+      "area": "weapon",
+      "outcomes": {
+        "rule": "Resolve staff contact in the attack window"
+      },
+      "variants": {
+        "jk2sp": {
+          "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+        },
+        "jk2mp": {
+          "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+        },
+        "jk3sp": {
+          "source": [
+            "game/AI_Tusken.cpp:G_TuskenAttackAnimDamage"
+          ],
+          "classification": "exclusive",
+          "notes": "Resolve staff contact in the attack window. Runtime execution is unverified.",
+          "status": {
+            "rule": "open"
+          },
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+        },
+        "jk3mp": {
+          "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+        }
+      }
+    },
+    {
+      "id": "weapon.noghri",
+      "weight": 1,
+      "area": "weapon",
+      "outcomes": {
+        "rule": "Apply the projectile gas cloud and stick contact"
+      },
+      "variants": {
+        "jk2sp": {
+          "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+        },
+        "jk2mp": {
+          "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+        },
+        "jk3sp": {
+          "source": [
+            "game/g_missile.cpp:NoghriGasCloudThink"
+          ],
+          "classification": "exclusive",
+          "notes": "Apply the projectile gas cloud and stick contact. Runtime execution is unverified.",
+          "status": {
+            "rule": "open"
+          },
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+        },
+        "jk3mp": {
+          "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+        }
+      }
+    },
+    {
+      "id": "weapon.scepter",
+      "weight": 1,
+      "area": "weapon",
+      "outcomes": {
+        "rule": "Resolve the direct beam independently of the boss beam and slam"
+      },
+      "variants": {
+        "jk2sp": {
+          "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+        },
+        "jk2mp": {
+          "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+        },
+        "jk3sp": {
+          "source": [
+            "game/g_weapon.cpp:WP_FireScepter"
+          ],
+          "classification": "exclusive",
+          "notes": "Resolve the direct beam independently of the boss beam and slam. Runtime execution is unverified.",
+          "status": {
+            "rule": "open"
+          },
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+        },
+        "jk3mp": {
+          "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+        }
+      }
+    },
+    {
+      "id": "weapon.seeker-sp",
+      "weight": 1,
+      "area": "weapon",
+      "outcomes": {
+        "rule": "Deploy and retain the Academy campaign seeker"
+      },
+      "variants": {
+        "jk2sp": {
+          "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+        },
+        "jk2mp": {
+          "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+        },
+        "jk3sp": {
+          "source": [
+            "game/g_cmds.cpp:Cmd_UseSeeker_f"
+          ],
+          "classification": "exclusive",
+          "notes": "Deploy and retain the Academy campaign seeker. Runtime execution is unverified.",
+          "status": {
+            "rule": "open"
+          },
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+        },
+        "jk3mp": {
+          "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+        }
+      }
+    },
+    {
       "id": "weapon.bryar", "weight": 2, "area": "weapon",
       "outcomes": {"release": "Release a charged alternate shot", "remote": "Present the released shot to an observer"},
       "variants": {

@@ -187,3 +187,5 @@ P04 door detail. G_EntIsUnlockedDoor follows the master leaf and accepts an auto
 P04 native trace mapping. TraceRollPath tests the nearest solid or player clip and includes bounds-only doors and breakable glass in CONTENTS_BODY through native model sweeps. Other bodies cannot mask architecture. The campaign roll fixture exercises both clip representations.
 
 P04 runtime evidence. [Pit and Yavin1b](jkx-sp-parity.md#shared-campaign-roll-verification) passed all 18 admission and recovery scenarios. The live combat exception applies only to path preflight. The normal physics hull still owns traversal.
+
+[Academy arsenal baseline](jkx-weapon-source-inventory.md#academy-arsenal-baseline). Native inventory slot, selected weapon and retail command number have distinct meanings. Check acquisition and restoration separately.

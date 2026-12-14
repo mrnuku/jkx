@@ -248,3 +248,20 @@ Generate the [local source and ownership tables](jkx-parity.md#reproduction) for
 ### Academy character bindings
 
 The character fixture checks the common 54-joint layout including the right and left hand tags across all 25 staged humanoid meshes. The existing single saber keeps its binding. Animated dual and staff attachment behavior is outside this check.
+
+## Academy arsenal baseline
+
+The four retail enums assign different meanings even to a valid integer. At 260a5df78 the SP command path rejected Academy 2 and 13, and the JKX weapon table ended at the baton. The table below records source observations. No additional gameplay credit follows from matching an enum.
+
+| Responsibility | JK2SP | JK3SP | JK2MP | JK3MP |
+|---|---|---|---|---|
+| Saber, standard pistol, baton | 1, 2, 13 | 1, 2, 17 | 2, 3, 1 | 3, 4, 1 |
+| Weapon 13 | Baton | Concussion | Det pack | Trip mine |
+| Old pistol | Bryar 2 | Bryar 18 | Bryar 3 | Bryar old 16 |
+| Melee | 14 | 14 | No separate ID | 2 |
+| Concussion | Absent | 13 | Absent | 15 |
+| Species attacks | No matching IDs | 24 through 28 | Absent | No matching IDs |
+
+Academy FireWeapon sends both pistols to WP_FireBryarPistol. The projectile carries its own weapon identity. Jawa forces primary. Tusken rifle primary calls WP_Melee, alternate calls WP_FireTuskenRifle. Tusken staff damage runs from attack animation windows. Noghri primary leaves a gas cloud and its melee trace belongs to the animation. WP_FireScepter is distinct from Tavion_ScepterDamage and Tavion_ScepterSlam. These branches require independent execution evidence.
+
+The SP equipment commands select binoculars, bacta, seeker, goggles and sentry. A deployed seeker needs independent ownership and lifetime checks. The MP SeekerDroneUpdate pairing concerns a different implementation.
