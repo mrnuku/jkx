@@ -194,7 +194,7 @@ def main():
     cfg = PROFILE / "jkx/configs/academy_check.cfg"
     fixture = PROFILE / "jkx/configs/academy_check.script"
     label = "title-switch" if args.switch else "title-mixed"
-    commands = ["com_skipLoadingContinue 1", "developer 1", "set g_char_model jedi_tf",
+    commands = ["com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1", "developer 1", "set g_char_model jedi_tf",
                 "set g_char_skin_head head_a1", "set g_char_skin_torso torso_a1", "set g_char_skin_legs lower_a1"]
     if args.switch:
         commands += ["devmap jk2/kejim_post", "wait 200", "r_useLightGrid", "testMission player1"]

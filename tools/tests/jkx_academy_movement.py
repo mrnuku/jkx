@@ -1,0 +1,175 @@
+"""Probe JK3SP movement with real commands and temporary collision fixtures on Yavin1b."""
+import argparse
+from pathlib import Path
+import re
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
+from convert_yavin import PROFILE, ROOT, RUNTIME, native_run
+from jkx_characters import inventory
+
+
+def run(q4, selected):
+    label = "academy-movement"
+    game = PROFILE / "jkx"
+    commands = ["com_showFPS 1", "com_showLightCount 1", "developer 1", "com_skipLoadingContinue 1",
+                "devmap jk3/yavin1b", "waitMsec 9500", "god", "notarget", "pm_thirdPerson 1",
+                'spawn func_static name floor_probe angle 0 origin "294 -4843 900" mins "-1200 -1200 -10" maxs "1200 1700 0" solid 1']
+    setup = """void prepareMove() {
+    $player1.setOrigin('294 -4843 902');
+    $player1.setLinearVelocity('0 0 0');
+    $player1.setViewAngles('0 90 0');
+    $player1.setKey("force_jump_level", "3");
+    $player1.setKey("force_speed_level", "3");
+    $player1.setKey("force_speed_until", "0");
+    $player1.setKey("forcePower", "100");
+    $player1.setKey("force_regen_at", "9999999");
+}
+"""
+    cases = {}
+
+    for rank in range(4):
+        setup += f'void rank{rank}() {{ $player1.setKey("force_jump_level", "{rank}"); }}\n'
+    setup += 'void blockRoll() { $player1.setKey("no_rolls", "1"); }\n'
+    setup += 'void allowRoll() { $player1.setKey("no_rolls", "0"); }\n'
+
+    def case(name, steps, clip, wall=None):
+        if selected and name not in selected:
+            return
+        cases[name] = clip
+        commands.extend([f"echo START_{name}", "openq4_testInput 0", "testMission call prepareMove"])
+        if wall == "edge":
+            commands.append('spawn func_static name probe_wall angle 0 origin "294 -4732 980" mins "-300 -8 -300" maxs "300 300 40" solid 1')
+        elif wall == "front":
+            commands.append('spawn func_static name probe_wall angle 0 origin "294 -4732 980" mins "-300 -8 -300" maxs "300 8 500" solid 1')
+        elif wall:
+            origin = {"left": "262 -4843", "right": "326 -4843", "forward": "294 -4811", "back": "294 -4875"}[wall]
+            x, y = (8, 300) if wall in ("left", "right") else (300, 8)
+            commands.append(f'spawn func_static name probe_wall angle 0 origin "{origin} 980" '
+                            f'mins "-{x} -{y} -300" maxs "{x} {y} 500" solid 1')
+        commands.extend(["waitMsec 500", "testMission player1"])
+        if name.startswith("rank"):
+            commands.extend([f"testMission call {name}", "wait 3", "testMission player1"])
+        if name == "no_roll":
+            commands.extend(["testMission call blockRoll", "wait 3"])
+        for duration, buttons in steps:
+            commands.extend([f"openq4_testInput {duration + 25} {buttons}", f"waitMsec {duration}", "testMission player1"])
+        if name == "lost":
+            commands.extend(["remove probe_wall", "waitMsec 90", "echo CONTACT_LOST", "testMission player1"])
+            wall = None
+        if name == "duck":
+            commands.extend(['spawn func_static name ceiling_probe angle 0 origin "294 -4843 950" mins "-120 -120 0" maxs "120 120 12" solid 1',
+                             "openq4_testInput 0", "waitMsec 320", "echo DUCK_CLEARANCE", "testMission player1", "remove ceiling_probe"])
+        commands.append("openq4_testInput 0")
+        if name == "reload":
+            commands.extend(["saveGame academy_rebound", "waitMsec 1600", "loadGame academy_rebound",
+                             "wait 1", "echo RESUME_REBOUND", "testMission player1"])
+        for _ in range(32 if name in ("speed", "leap_attack") else 19):
+            commands.extend(["waitMsec 125", "testMission player1"])
+        if name == "no_roll":
+            commands.extend(["testMission call allowRoll", "wait 3"])
+        if wall:
+            commands.append("remove probe_wall")
+        commands.append(f"echo DONE_{name}")
+
+    for rank in range(4):
+        case(f"rank{rank}", [(90, "jump")] * 18, "BOTH_JUMP1")
+    case("no_roll", [(350, "run forward 127"), (150, "run forward 127 crouch")], "BOTH_CROUCH1WALK")
+    case("late", [(60, "jump"), (300, "jump left 127")], "BOTH_FLIP_L")
+    case("run", [(350, "run forward 127"), (150, "run forward 127 crouch")], "BOTH_ROLL_F")
+    case("duck", [(180, "crouch")], "BOTH_CROUCH1IDLE")
+    case("cart", [(160, "jump attack left 127")], "BOTH_CARTWHEEL_LEFT")
+    case("aerial", [(160, "jump attack right 127")], "BOTH_ARIAL_RIGHT")
+    case("back", [(160, "jump back 127")], "BOTH_FLIP_BACK")
+    case("side", [(200, "jump right 127 forward 127")], "BOTH_WALL_RUN_RIGHT", "right")
+    case("vertical", [(350, "run forward 127"), (180, "jump forward 127 run")], "BOTH_FORCEWALLRUNFLIP_START", "front")
+    case("edge", [(350, "run forward 127"), (180, "jump forward 127 run"), (330, "forward 127 run")],
+         "BOTH_FORCEWALLRUNFLIP_ALT", "edge")
+    case("lost", [(185, "jump"), (110, ""), (110, "jump right 127")], "BOTH_FORCEWALLREBOUND_RIGHT", "right")
+    case("rebound", [(185, "jump"), (110, ""), (145, "jump right 127")], "BOTH_FORCEWALLREBOUND_RIGHT", "right")
+    for direction in ("left", "forward", "back"):
+        case("rebound_" + direction, [(185, "jump"), (110, ""), (145, "jump " + direction + " 127")],
+             "BOTH_FORCEWALLREBOUND_" + direction.upper(), direction)
+    case("dismount", [(150, "jump forward 127 left 127"), (320, "forward 127"), (130, "jump")],
+         "BOTH_WALL_RUN_LEFT_FLIP", "left")
+    case("landing_roll", [(245, "jump"), (110, ""), (950, "crouch forward 127")], "BOTH_ROLL_F")
+    case("leap_attack", [(50, "impulse 56"), (145, "jump forward 127"), (140, "attack forward 127")], "BOTH_FORCELONGLEAP_ATTACK")
+    case("speed", [(50, "impulse 56"), (190, "jump forward 127")], "BOTH_FORCELONGLEAP_START")
+    for model, parts in inventory():
+        if selected and model not in selected:
+            continue
+        commands.extend(["playerModel " + " ".join((model, *parts)), "wait 15"])
+        case(model, [(60, "jump"), (255, "jump right 127")], "BOTH_FLIP_R")
+    case("reload", [(185, "jump"), (110, ""), (110, "jump right 127")], "BOTH_FORCEWALLREBOUND_RIGHT", "right")
+    if selected and set(selected) != set(cases):
+        raise ValueError(f"Unknown cases {set(selected) - set(cases)}")
+    commands.append("quit")
+    cfg = game / "configs" / (label + ".cfg")
+    script = game / "configs/academy_movement.script"
+    script.parent.mkdir(exist_ok=True, parents=True)
+    commands[commands.index("testMission call prepareMove")] += " configs/academy_movement.script"
+    with script.open("xb") as output:
+        output.write(setup.encode("ascii"))
+    try:
+        with cfg.open("x", encoding="ascii") as config:
+            config.write("\n".join(commands) + "\n")
+        try:
+            (PROFILE / (label + "-process.log")).unlink(missing_ok=True)
+            log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(), PROFILE,
+                             ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name], 360, visible=True)
+        finally:
+            cfg.unlink()
+    finally:
+        script.unlink()
+    failed = []
+    for name, clip in cases.items():
+        match = re.search(rf"^START_{name}\s+(.*?)^DONE_{name}\s", log, re.M | re.S)
+        if not match:
+            raise RuntimeError(f"Missing test output for {name}")
+        segment = match[1]
+        poses = re.findall(r"legsClip=(\w+) torsoClip=(\w+)", segment)
+        samples = re.findall(r"testMissionJump: rank=(\d+) energy=(\d+) vz=([-\d.]+) walkable=(\d+)", segment)
+        if name == "duck" and "legsClip=BOTH_CROUCH1IDLE" not in segment.partition("DUCK_CLEARANCE")[2].split("testMissionObjective:")[0]:
+            failed.append("ceiling")
+        if name.startswith("rank"):
+            rank = int(name[-1])
+            cap = (32, 96, 192, 384)[rank]
+            if (len(samples) < 3 or samples[1][0] != str(rank)
+                    or (min(int(row[1]) for row in samples) < 100) != (rank > 0)):
+                failed.append(name + "_energy")
+        if name == "no_roll" and "BOTH_ROLL_" in segment:
+            failed.append("forbidden_roll")
+        if name == "lost":
+            release = re.search(r"testMissionJump: .*?vz=([-\d.]+)", segment.partition("CONTACT_LOST")[2])
+            if not release or float(release[1]) <= 0:
+                failed.append("lost_contact_impulse")
+        if name.startswith("jedi_") and f"effective=jk3 model={name}_model" not in segment:
+            failed.append(name + "_model")
+        if name == "reload":
+            restored = segment.partition("RESUME_REBOUND")[2]
+            before = re.findall(r"energy=(\d+) .*?move=(\w+) end=(\d+)", segment.partition("RESUME_REBOUND")[0])
+            after = re.findall(r"energy=(\d+) .*?move=(\w+) end=(\d+)", restored)
+            if not before or not after or before[-1] != after[0] or after[0][1] != clip:
+                failed.append("restored_state")
+        heights = [float(z) for z in re.findall(r"name=player1 health=.*?origin=\([^ ]+ [^ ]+ ([-.\d]+)\)", segment)]
+        if name.startswith("rank") and heights and abs(max(heights) - heights[0] - cap) > 10:
+            failed.append(name + "_height")
+        if not samples or not heights or not poses:
+            raise RuntimeError(f"No movement trace for {name}")
+        print(name, list(dict.fromkeys(l for l, t in poses)), "rise", round(max(heights) - heights[0], 1),
+              "min energy", min(int(row[1]) for row in samples), "last", samples[-1:])
+        requested = any(legs.startswith(clip) and (name in ("duck", "no_roll") or legs == torso) for legs, torso in poses)
+        released = all(not channel.startswith(clip) for channel in poses[-1])
+        if (samples[0][0] != "3" or samples[-1][3] != "1"
+                or not requested or not released):
+            failed.append(name)
+    if failed:
+        raise AssertionError(failed)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--q4", type=Path, required=True)
+    parser.add_argument("--case", action="append", help="Run only this scenario (repeatable)")
+    args = parser.parse_args()
+    run(args.q4, args.case)

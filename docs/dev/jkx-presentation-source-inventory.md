@@ -161,3 +161,5 @@ Live Yavin1b accepted six non-default combinations and rejected an invalid head.
 ### Academy SP customizable tint
 
 Q3 material planning identifies a lightingDiffuseEntity base with a same-image lightingDiffuse alpha overlay. For modular character materials the native converter separates fixed and tintable RGB contributions. The original image remains available for actor fill. The staged --pixels fixture verified the complete alpha-weighted split of all 95 pairs and exact reconstruction at white in texture space. This does not measure renderer output after compression or lighting.
+
+[Academy movement](jkx-sp-parity.md#academy-movement-qualification) uses the equipped model’s clip names. BodyLegClip requests air and landing clips. The saber controller owns the lateral attack and Speed leap strike. idActor::UpdateAnimationControllers already clears IK outside grounded gait. Mid-roll headroom remains a physics query.
