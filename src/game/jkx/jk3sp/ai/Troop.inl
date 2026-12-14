@@ -60,6 +60,44 @@ bool jkxStormtrooper::TrooperThinkJK3( ) {
 			}
 		}
 	}
-	UpdateAction( );
+	const int  now		  = gameLocal.time;
+	const bool atPosition = ( order - origin ).LengthSqr( ) <= 100 || IsHoldingPosition( );
+	const bool kneeling	  = spawnArgs.GetBool( "troopKneel" );
+	if ( !atPosition && kneeling ) {
+		spawnArgs.Delete( "troopKneel" );
+		spawnArgs.SetInt( "kneelTime", now + DecisionDelay( 3000, 6000 ) );
+		SetCombatPointCrouch( false );
+	}
+	if ( !jkx::TroopCanFire( atPosition, now - head->enemy.lastVisibleTime ) ||
+		 !GetEnemy( )->IsType( idActor::Type ) ) {
+		return true;
+	}
+	const idVec3 muzzle = InfantryMuzzle( spawnArgs.GetString( "weapon_attack" ) );
+	idEntity	*hit	= NULL;
+	if ( HasRifleShot( *static_cast<idActor *>( GetEnemy( ) ), muzzle, &hit ) ) {
+		UpdateAction( );
+	} else if ( kneeling ) {
+		if ( now > spawnArgs.GetInt( "kneelTime" ) ) {
+			spawnArgs.Delete( "troopKneel" );
+			spawnArgs.SetInt( "kneelTime", now + DecisionDelay( 3000, 6000 ) );
+			SetCombatPointCrouch( false );
+		}
+	} else if ( hit && hit->IsType( jkxStormtrooper::Type ) ) {
+		jkxStormtrooper *buddy = static_cast<jkxStormtrooper *>( hit );
+		if ( buddy->team == team && buddy->health > 0 && buddy->AcademyBehavior( ) && !buddy->aifl.scripted &&
+			 !buddy->ForcedMarch( ) && !buddy->leader && !buddy->spawnArgs.GetBool( "weapon_none" ) &&
+			 jkx::TroopEligible( jkxWeaponFire::Equipped( *buddy ), buddy->spawnArgs.GetBool( "no_groups" ) ) &&
+			 jkx::TroopCanKneel( buddy->GetPhysics( )->GetLinearVelocity( ).Length( ),
+								 buddy->spawnArgs.GetBool( "troopKneel" ), now,
+								 buddy->spawnArgs.GetInt( "kneelTime" ) ) ) {
+			buddy->spawnArgs.SetBool( "troopKneel", true );
+			buddy->spawnArgs.SetInt( "kneelTime", now + DecisionDelay( 3000, 6000 ) );
+			buddy->SetCombatPointCrouch( true );
+			if ( DebugActions( ) ) {
+				gameLocal.Printf( "JK3_KNEEL actor=%s blocker=%s height=%.1f\n", GetName( ), buddy->GetName( ),
+								  buddy->GetPhysics( )->GetBounds( )[ 1 ].z );
+			}
+		}
+	}
 	return true;
 }

@@ -13,6 +13,7 @@ GROUPS = {
     "restore": (),
     "bounty": (("boba_fett", 420), ("boba_fett", 100)),
     "rocket": (("rockettrooper2officer", 420), ("rockettrooper2", 420)),
+    "lane": (),
     "heavy": (("hazardtrooper", 420), ("hazardtrooperconcussion", 420)),
     "cloak": (("saboteursniper", 420),),
     "ranged": (("saboteursniper", 420), ("gran2", 53), ("gran", 380)),
@@ -71,6 +72,12 @@ def run(q4, skill, group):
                          "waitMsec 2200", "testMission scout",
                          'spawn func_static name barrier angle 0 origin "406 -4656 320" mins "-10 -28 -40" maxs "10 28 150" solid 1', "testMission barrier",
                          "waitMsec 6000", "testMission scout", "remove barrier", "remove mark", "remove scout", "waitMsec 1000"]
+    if group == "lane":
+        commands += [
+            'spawn rosh_penin_noforce name mark team 0 follow_distance 1000 ignore_enemies 1 health 5000 origin "600 -4643 905" angle 180 passive 1 neverDormant 1',
+            'spawn academy_hazardtrooper name front no_groups 1 origin "380 -4643 905" angle 0 neverDormant 1',
+            'spawn academy_hazardtrooper name rear no_groups 1 hold_disable_enemy_proximity 1 origin "180 -4643 905" angle 0 neverDormant 1',
+            "waitMsec 4500", "testMission front", "testMission rear", "remove front", "waitMsec 4000"]
     commands += ["quit"]
     with cfg.open("x", encoding="ascii") as output:
         output.write("\n".join(commands) + "\n")
@@ -87,6 +94,9 @@ def run(q4, skill, group):
             after_move = log.split(f"JK3_RELOCATE actor=scout goal=perch3 sniper={sniper}", 1)[1].split("ROUTE_")[0]
             assert re.search(r"JK3_RANGED actor=scout t=\d+ los=1", after_move)
             assert "scout: attack " in after_move
+    if group == "lane":
+        assert "JK3_KNEEL actor=rear blocker=front" in log
+        assert "WEAPON_SHOT actor=rear" in log
     assert "unknown NPC voice profile 'tusken'" not in log
     assert "unknown NPC voice profile 'noghri1'" not in log
     if group in ("pursuit", "restore"):
