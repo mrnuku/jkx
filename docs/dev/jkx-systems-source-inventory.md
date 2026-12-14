@@ -63,3 +63,5 @@ Academy SP character configuration is a validated selection of model, three part
 JK3SP stores char_model, char_head, char_torso, char_legs and char_color in existing spawn and campaign dictionaries. Save restoration keeps the actor identity. The Yavin intro_skip fixture changes the family default before the transition and checks both newly spawned roles. No added save fields or MP wire payload.
 
 Movement samples the effective actor variant and native walkable support in idPlayer::Move. Only JK2SP and JK3SP enter the campaign branch. MP continues through its own simulation. The transient sample is reconstructed each tick and adds no save or wire fields.
+
+Academy acrobatic state persists via idEntity::Save and Restore (spawnArgs) with Q4 physics and animator records. ResetMovementJK3 clears transient poses and contact on Init, death, cinematic takeover, teleport and live model replacement. No new save fields or MP payload. Mid-flight continuity requires a live reload check.
