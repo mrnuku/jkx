@@ -20,4 +20,22 @@ constexpr alertResponse_t CompanionAlert( gameVariant_t variant, bool following,
 	}
 	return repeated ? alertResponse_t::SKIP_REPEAT : alertResponse_t::INSPECT;
 }
+
+constexpr float LeaderDistance( bool academy, float authored ) {
+	return authored > 0.0f ? authored : ( academy ? 110.0f : 96.0f );
+}
+
+// Academy tests the evade radius before the authored steering radius.
+// A suspended follower must neither pursue nor back away.
+constexpr float FollowBackupJK3( bool grounded, bool blocked ) {
+	return grounded && !blocked ? 65.0f : 0.0f;
+}
+
+constexpr bool CloseOnLeaderJK3( float distance, float followDist, bool grounded, bool blocked ) {
+	return grounded && !blocked && distance >= 65.0f && distance >= followDist;
+}
+
+constexpr bool WithinBackupRangeJK2( float horizontalSquared, float followDist ) {
+	return horizontalSquared <= followDist * 0.5f * ( followDist * 0.5f );
+}
 } // namespace jkx

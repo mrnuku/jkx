@@ -1348,8 +1348,43 @@ idEntity *jkxNPC::HostileEnemy( idEntity *candidate, bool actorsOnly ) const {
 }
 
 float jkxNPC::FollowDistance( ) const {
-	const float distance = spawnArgs.GetFloat( "follow_distance" );
-	return distance > 0.0f ? distance : 96.0f;
+	return jkx::LeaderDistance( AcademyBehavior( ), spawnArgs.GetFloat( "follow_distance" ) );
+}
+
+bool jkxNPC::FollowLeaderBlocked( ) {
+	if ( aifl.scripted || CinematicOwnsBehavior( ) || ForcedMarch( ) || !physicsObj.HasGroundContacts( ) ) {
+		return true;
+	}
+	const char *legs = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
+	return !idStr::Icmp( legs, "BOTH_ATTACK1" ) || !idStr::Icmp( legs, "BOTH_ATTACK2" ) ||
+		   !idStr::Icmp( legs, "BOTH_ATTACK3" ) || !idStr::Icmp( legs, "BOTH_MELEE1" ) ||
+		   !idStr::Icmp( legs, "BOTH_MELEE2" );
+}
+
+float jkxNPC::FollowBackupDistance( float followDistance ) {
+	if ( !AcademyBehavior( ) ) {
+		return idAI::FollowBackupDistance( followDistance );
+	}
+	return jkx::FollowBackupJK3( leader && leader->GetPhysics( )->HasGroundContacts( ), FollowLeaderBlocked( ) );
+}
+
+bool jkxNPC::RunToLeader( float followDistance ) {
+	if ( !AcademyBehavior( ) ) {
+		return idAI::RunToLeader( followDistance );
+	}
+	// STEER::Persue projects the moving leader and slows inside four follow radii.
+	// Use that desired speed for the Q4 gait choice. AAS retains the actual goal.
+	if ( move.moveCommand == MOVE_OUT_OF_RANGE ) {
+		return false;
+	}
+	idVec3 offset	 = leader->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( );
+	idVec3 direction = leader->GetPhysics( )->GetLinearVelocity( );
+	if ( direction.Normalize( ) > 0.0f ) {
+		offset += direction * ( offset.Length( ) + 5.0f );
+	}
+	const float desired =
+		spawnArgs.GetFloat( "runSpeed", "300" ) * Min( 1.0f, offset.Length( ) / ( followDistance * 4.0f ) );
+	return desired >= spawnArgs.GetFloat( "walkSpeed", "90" ) + 5.0f;
 }
 
 bool jkxNPC::ProbeGroundMove( const idVec3 &probe, const idEntity *goal, const idEntity *contactGoal,
@@ -1588,9 +1623,25 @@ bool jkxNPC::LeaderVisibleForFollow( ) {
 }
 
 bool jkxNPC::ShouldCloseOnLeader( float distance, float followDistance ) {
+	if ( AcademyBehavior( ) ) {
+		const bool grounded = leader->GetPhysics( )->HasGroundContacts( );
+		const bool blocked	= FollowLeaderBlocked( );
+		const bool close	= jkx::CloseOnLeaderJK3( distance, followDistance, grounded, blocked );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "NPC_FOLLOW t=%d actor=%s leader=%s distance=%.1f radius=%.1f grounded=%d blocked=%d "
+							  "close=%d goal=%s speed=%.1f\n",
+							  gameLocal.time, GetName( ), leader->GetName( ), distance, followDistance, int( grounded ),
+							  int( blocked ), int( close ), move.goalEntity ? move.goalEntity->GetName( ) : "none",
+							  physicsObj.GetLinearVelocity( ).Length( ) );
+		}
+		return close;
+	}
 	const idVec3 separation = leader->GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( );
-	return separation.ToVec2( ).LengthSqr( ) > Square( followDistance * 0.5f ) &&
-		   ( distance > followDistance * 0.83f || !LeaderVisibleForFollow( ) );
+	const float	 horizontalSquared = separation.ToVec2( ).LengthSqr( );
+	if ( jkx::WithinBackupRangeJK2( horizontalSquared, followDistance ) ) {
+		return false;
+	}
+	return distance > followDistance * 0.83f || !LeaderVisibleForFollow( );
 }
 
 bool jkxNPC::FollowingLeader( ) const {
@@ -2370,7 +2421,7 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 			idThread::ReturnInt( 0 );
 			return;
 		}
-		spawnArgs.SetFloat( "follow_distance", value > 0.0f ? value : 96.0f );
+		spawnArgs.SetFloat( "follow_distance", jkx::LeaderDistance( AcademyBehavior( ), value ) );
 		ForceTacticalUpdate( );
 	} else if ( idStr::Icmp( field, "SET_BEHAVIOR_STATE" ) == 0 ) {
 		if ( !( value >= 1 && value < NumBehaviorOrders && value == int( value ) ) ) {

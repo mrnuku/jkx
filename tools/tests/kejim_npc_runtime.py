@@ -274,6 +274,7 @@ def main() -> None:
     parser.add_argument("--escort-alert", action="store_true", help="compare default and follower memory of friendly blaster alerts")
     parser.add_argument("--escort", action="store_true", help="test Jan following a distant leader and holding below a nearby elevated leader")
     parser.add_argument("--escort-attack", action="store_true", help="compare follower movement during torso and leg attack clips")
+    parser.add_argument("--mixed-escort", action="store_true", help="compare Outcast and Academy spacing in one scene")
     parser.add_argument("--escort-backup", action="store_true", help="check Jan backing away from a stationary nearby leader")
     parser.add_argument("--escort-sight", action="store_true", help="check follow spacing when a friendly blocks the muzzle lane")
     parser.add_argument("--escort-shot", action="store_true", help="check an armed follower's fire with the target's head covered")
@@ -1038,6 +1039,15 @@ def main() -> None:
                     'spawn jan name other_team team 1 origin "282 -1796 -62" angle 180 behavior bs_wait',
                     "waitMsec 1200", "testMission escort", """script '$other_team.remove()'""",
                     "setviewpos 100 -1796 8 0", "waitMsec 500", "testMission escort"]
+    if args.mixed_escort:
+        label = "kejim-mixed-escort"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = ["developer 1", "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters",
+                    "setviewpos 150 -1796 8 0", "waitMsec 600", "ai_debugActions academy",
+                    'spawn jan name outcast origin "206 -1796 -62" angle 180',
+                    'spawn rosh_penin_noforce name academy origin "94 -1796 -62" angle 0',
+                    "waitMsec 200", "testMission player1", "testMission outcast", "testMission academy",
+                    "waitMsec 3000", "testMission outcast", "testMission academy"]
     if args.escort_backup:
         label = "kejim-follow-backup"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -1611,9 +1621,25 @@ void startRaisedJump() {
 ''')
         log = native_run(client, runtime, args.q4.resolve(), profile,
                          ROOT / ".tmp/jkx/runtime-cache", label,
-                         ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
+                         ["+set", "com_showFPS", "1", "+set", "com_showLightCount", "1",
+                          "+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                           "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                           "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180, visible=True)
+    if args.mixed_escort:
+        def origin(name):
+            samples = re.findall(rf"testMission: name={name} .*? origin=\(([^)]+)\)", log)
+            if not samples:
+                raise RuntimeError(f"No origin for {name}")
+            return tuple(map(float, samples[-1].split()))
+        for name, title in (("outcast", "jk2"), ("academy", "jk3")):
+            if f"testMissionTitle: name={name} mission=jk2 effective={title}" not in log:
+                raise RuntimeError(f"Incorrect effective title for {name}")
+        jan = math.dist(origin("player1"), origin("outcast"))
+        rosh = math.dist(origin("player1"), origin("academy"))
+        print(f"Mixed escort spacing from 56 units, Jan {jan:.1f}, Rosh {rosh:.1f}")
+        if not (48 <= jan < 65 <= rosh <= 110):
+            raise RuntimeError("Followers did not settle in their separate retail ranges")
+        return
     if args.shuttle_escort:
         def final_origin(actor):
             matches = re.findall(rf"testMission: name={actor} health=(-?\d+) .*?origin=\(([^)]+)\)", log)
