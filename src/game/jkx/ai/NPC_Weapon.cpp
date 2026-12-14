@@ -41,8 +41,10 @@ void jkxNPC::OnEnemyChange( idEntity *oldEnemy ) {
 void jkxNPC::UpdateFollowerAim( ) {
 	idEntity *target = enemy.ent.GetEntity( );
 	const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
-	if ( !FollowingLeader( ) || !target || !target->IsType( idActor::Type ) || target->health <= 0 || aifl.dead ||
-		 aifl.scripted || CinematicOwnsBehavior( ) || IsFrozenSolid( ) || spawnArgs.GetBool( "force_fire" ) ||
+	if ( !FollowingLeader( ) ||
+		 ( AcademyBehavior( ) && ( FollowLeaderBlocked( ) || spawnArgs.GetBool( "heal_rosh" ) ) ) || !target ||
+		 !target->IsType( idActor::Type ) || target->health <= 0 || aifl.dead || aifl.scripted ||
+		 CinematicOwnsBehavior( ) || IsFrozenSolid( ) || spawnArgs.GetBool( "force_fire" ) ||
 		 spawnArgs.GetBool( "force_fire_action" ) || weapon == jkx::weapon_t::WP_NONE ||
 		 weapon == jkx::weapon_t::WP_SABER || weapon == jkx::weapon_t::WP_STUN_BATON ) {
 		if ( spawnArgs.FindKey( "followAimEnemy" ) ) {
@@ -355,7 +357,7 @@ bool jkxNPC::ProtectedOpponent( const idEntity *target ) const {
 	if ( !target ) {
 		return false;
 	}
-	if ( target->spawnArgs.GetBool( "no_npc_shots" ) ) {
+	if ( FollowerHoldsFire( ) || target->spawnArgs.GetBool( "no_npc_shots" ) ) {
 		return true;
 	}
 	return team == AITEAM_MARINE && target->IsType( jkxNPC::Type ) &&
