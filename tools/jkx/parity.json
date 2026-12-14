@@ -1578,17 +1578,17 @@
     },
     {
       "id": "npc.orders", "weight": 1, "area": "npc",
-      "outcomes": {"request": "Keep an authored order distinct from the current SDK action"},
+      "outcomes": {"request": "Keep an authored order distinct from the current SDK action", "protected": "Withhold allied attacks against surrendering or forced-march NPCs"},
       "variants": {
         "jk2sp": {
           "decisionOwner": "JKX",
           "source": ["game/NPC.cpp:NPC_BehaviorSet_Default", "game/NPC.cpp:NPC_RunBehavior", "game/NPC.cpp:NPC_ExecuteBState", "game/AI_Default.cpp:NPC_BSDefault"],
           "classification": "specialized",
           "notes": "N02 separates authored orders from the active movement and animation states.",
-          "status": {"request": "implemented"},
+          "status": {"request": "implemented", "protected": "implemented"},
           "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::SetBehaviorOrder",
           "reference": "jkx-npc-source-inventory.md",
-          "reviewed": ["game/NPC.cpp:NPC_BehaviorSet_Default"]
+          "reviewed": ["game/NPC.cpp:NPC_BehaviorSet_Default", "game/NPC.cpp:NPC_ExecuteBState"]
         },
         "jk2mp": {
           "excluded": "Outcast MP bots do not use campaign NPC behavior dispatch.",
@@ -1596,16 +1596,19 @@
         },
         "jk3sp": {
           "source": ["game/NPC.cpp:NPC_BehaviorSet_Default", "game/NPC.cpp:NPC_RunBehavior", "game/NPC.cpp:NPC_ExecuteBState", "game/AI_Default.cpp:NPC_BSDefault"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"request": "open"},
+          "classification": "specialized",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::ProtectedOpponent",
+          "reviewed": ["game/NPC.cpp:NPC_ExecuteBState", "game/NPC.cpp:NPC_BehaviorSet_Default"],
+          "notes": "Common allied protection rule. Academy free-team and Tusken branches remain separate.",
+          "status": {"request": "open", "protected": "implemented"},
           "reference": "jkx-npc-source-inventory.md"
         },
         "jk3mp": {
           "source": ["game/NPC.c:NPC_BehaviorSet_Default", "game/NPC.c:NPC_RunBehavior", "game/NPC.c:NPC_ExecuteBState", "game/NPC_AI_Default.c:NPC_BSDefault"],
           "classification": "unresolved",
           "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"request": "open"},
+          "status": {"request": "open", "protected": "open"},
           "reference": "jkx-npc-source-inventory.md"
         }
       }
