@@ -65,3 +65,5 @@ JK3SP stores char_model, char_head, char_torso, char_legs and char_color in exis
 Movement samples the effective actor variant and native walkable support in idPlayer::Move. Only JK2SP and JK3SP enter the campaign branch. MP continues through its own simulation. The transient sample is reconstructed each tick and adds no save or wire fields.
 
 Academy acrobatic state persists via idEntity::Save and Restore (spawnArgs) with Q4 physics and animator records. ResetMovementJK3 clears transient poses and contact on Init, death, cinematic takeover, teleport and live model replacement. No new save fields or MP payload. Mid-flight continuity requires a live reload check.
+
+[Academy arsenal baseline](jkx-weapon-source-inventory.md#academy-arsenal-baseline). Map transitions must retain campaign equipment and ammo only within the same campaign. MP snapshot indices remain independent.

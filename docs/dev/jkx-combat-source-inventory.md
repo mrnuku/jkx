@@ -36,3 +36,5 @@ Both SP CheckArmor implementations use full protection over half maximum health 
 ## Four-way source candidates
 
 Generate the [local source and ownership tables](jkx-parity.md#reproduction) for this subsystem. Name matches require semantic review.
+
+[Academy arsenal baseline](jkx-weapon-source-inventory.md#academy-arsenal-baseline). Concussion alternate damage, Tusken strike windows and Noghri gas ticks need independent hit and interruption checks.
