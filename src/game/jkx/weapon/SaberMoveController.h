@@ -82,6 +82,7 @@ public:
 	bool UpdateSaberLock( idActor &actor, bool interrupted );
 	void WriteLock( idBitMsgDelta &msg ) const;
 	static bool ReadLock( const idBitMsgDelta &msg, jkxSaberMoveController *controller, idPlayer *player );
+	static bool BeginKyleGrab( idActor &attacker, idActor &victim, bool throwGrab );
 	static bool BeginSaberLock( idActor &a, idActor &b, jkx::saberMoveName_t cut );
 
 	static void ResolveContacts( );
