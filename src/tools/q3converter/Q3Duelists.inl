@@ -1,0 +1,221 @@
+// Raven Academy NPC_stats.cpp. Keep repeated saberStyle and weapon entries.
+static bool ReadDuelist( assetSet_t &assets, const idList<assetReference_t> &sources, const char *role,
+						 idDict &profile ) {
+	for ( int i = 0; i < sources.Num( ); ++i ) {
+		idList<byte> bytes;
+		if ( !Source( assets, sources[ i ].name, bytes ) ) {
+			return false;
+		}
+		idLexer lex( ( const char * )bytes.Ptr( ), bytes.Num( ) - 1, sources[ i ].name,
+					 lexerFlags | LEXFL_ONLYSTRINGS );
+		idToken token;
+		while ( lex.ReadToken( &token ) ) {
+			if ( token.Icmp( role ) || !lex.CheckTokenString( "{" ) ) {
+				continue;
+			}
+			while ( lex.ReadToken( &token ) && token != "}" ) {
+				idToken value;
+				if ( !lex.ReadTokenOnLine( &value ) || value == "}" ) {
+					return false;
+				}
+				value.ToLower( );
+				if ( !token.Icmp( "saberStyle" ) ) {
+					const int style = idMath::ClampInt( 1, 7, atoi( value ) );
+					profile.SetInt( "saberStylesKnown", profile.GetInt( "saberStylesKnown" ) | ( 1 << style ) );
+				} else if ( !token.Icmp( "weapon" ) && value == "wp_scepter" ) {
+					profile.SetBool( "scepter", true );
+				}
+				profile.Set( token, value );
+				lex.SkipRestOfLine( );
+			}
+			return token == "}" && profile.FindKey( "playerModel" ) && profile.FindKey( "class" );
+		}
+	}
+	return false;
+}
+
+static void DuelistDefinition( const char *role, const idStr &mesh, const idDict &profile, idStr &out ) {
+	out += va( "entityDef academy_%s\n{\n", role );
+	out += R"def("inherit" "humanoid_death"
+"spawnclass" "jkxJedi"
+"title" "jk3"
+"use_aas" "aas32"
+"mins" "-16 -16 0"
+"maxs" "16 16 64"
+"melee_range" "76"
+"attackRange" "0 76"
+"tactical_rush" "1"
+"eye_height" "54"
+"terrain_foot_placement" "1"
+"ik_numLegs" "0"
+"ragdoll" ""
+"snd_swing" "saber_swing"
+"snd_saber_block" "saber_block"
+"snd_saber_on" "saber_on"
+"saber_hand" "rhang_tag_bone"
+"saber_hand_axis" "1 0 0 0 1 0 0 0 1"
+"def_saber_damage" "damage_academy_saber"
+)def";
+	idStr npcClass = profile.GetString( "class" );
+	npcClass.StripLeading( "class_" );
+	out += va( "\"npc_class\" \"%s\"\n\"npc_type\" \"%s\"\n\"model\" \"%s_model\"\n", npcClass.c_str( ), role,
+			   mesh.c_str( ) );
+	if ( !idStr::Icmp( role, "alora_dual" ) || !idStr::Icmp( role, "tavion_scepter" ) ) {
+		out += "\"boss_character\" \"1\"\n";
+	} else if ( !idStr::Icmp( role, "alora" ) || !idStr::Icmp( role, "rosh_dark" ) ) {
+		out += "\"subboss_character\" \"1\"\n";
+	}
+	const bool hostile = !idStr::Icmp( profile.GetString( "playerTeam" ), "team_enemy" );
+	out += va( "\"team\" \"%d\"\n\"saber_tint\" \"%s\"\n", hostile, hostile ? "1 0.25 0.2" : "0.2 0.4 1" );
+	out += va( "\"saber_equipped\" \"%d\"\n", profile.FindKey( "saber" ) != NULL );
+	const char *fields[][ 2 ] = { { "rank", "npc_rank" },
+								  { "health", "health" },
+								  { "aim", "aim" },
+								  { "aggression", "aggression" },
+								  { "evasion", "evasion" },
+								  { "hfov", "fov" },
+								  { "yawSpeed", "turn_rate" },
+								  { "snd", "voice_profile" },
+								  { "weapon", "npc_weapon" },
+								  { "scepter", "scepter" },
+								  { "saber", "saber" },
+								  { "saber2", "saber2" },
+								  { "saberStyle", "saber_style" },
+								  { "saberStylesKnown", "saberStylesKnown" },
+								  { "FP_LEVITATION", "force_jump_level" },
+								  { "FP_SPEED", "force_speed_level" },
+								  { "FP_HEAL", "force_heal_level" },
+								  { "FP_PUSH", "force_push_level" },
+								  { "FP_PULL", "force_pull_level" },
+								  { "FP_GRIP", "force_grip_level" },
+								  { "FP_LIGHTNING", "force_lightning_level" },
+								  { "FP_RAGE", "force_rage_level" },
+								  { "FP_DRAIN", "force_drain_level" },
+								  { "FP_PROTECT", "force_protect_level" },
+								  { "FP_ABSORB", "force_absorb_level" },
+								  { "FP_SEE", "force_see_level" },
+								  { "FP_TELEPATHY", "force_telepathy_level" },
+								  { "FP_SABERTHROW", "force_saber_throw_level" },
+								  { "FP_SABER_DEFENSE", "saber_defense" },
+								  { "FP_SABER_OFFENSE", "saber_offense" },
+								  { "dismemberProbHead", "dismemberProbHead" },
+								  { "dismemberProbArms", "dismemberProbArms" },
+								  { "dismemberProbHands", "dismemberProbHands" },
+								  { "dismemberProbWaist", "dismemberProbWaist" },
+								  { "dismemberProbLegs", "dismemberProbLegs" } };
+	for ( const char *const( &field )[ 2 ] : fields ) {
+		if ( profile.FindKey( field[ 0 ] ) ) {
+			const char *value = profile.GetString( field[ 0 ] );
+			out += va( "\"%s\" \"%s\"\n", field[ 1 ], value );
+		}
+	}
+	out += "}\n";
+}
+
+static bool Duelists( assetSet_t &assets, const idStr &task ) {
+	const bool				 plan	 = task == "duelists-plan";
+	const bool				 base	 = task == "academy_reborn";
+	const char				*roles[] = { "reborn",
+										 "reborn_new",
+										 "reborn_new2",
+										 "reborn_dual",
+										 "reborn_dual2",
+										 "reborn_staff",
+										 "reborn_staff2",
+
+										 "rebornboss",
+										 "cultist_saber",
+										 "cultist_saber_med",
+										 "cultist_saber_strong",
+										 "cultist_saber_all",
+										 "cultist_saber_throw",
+										 "cultist_saber_med_throw",
+										 "cultist_saber_strong_throw",
+										 "cultist_saber_all_throw",
+										 "cultist_saber2",
+										 "cultist_saber_med2",
+										 "cultist_saber_strong2",
+										 "cultist_saber_all2",
+										 "cultist_saber_throw2",
+										 "cultist_saber_med_throw2",
+										 "cultist_saber_strong_throw2",
+										 "cultist_saber_all_throw2",
+										 "cultist_destroyer",
+										 "cultist_drain",
+										 "cultist_grip",
+										 "cultist_lightning",
+										 "jedi",
+										 "alora",
+										 "alora_dual",
+										 "tavion",
+										 "tavion_new",
+										 "tavion_scepter",
+										 "tavion_sith_sword",
+										 "kyle",
+										 "kyle_boss",
+										 "luke",
+										 "desann",
+										 "rosh_dark" };
+	idList<assetReference_t> sources;
+	if ( !assets.List( "ext_data/npcs", ".npc", sources, bspSettings_t( ), true ) ) {
+		return false;
+	}
+	idDict models;
+	idStr  out;
+	for ( const char *role : roles ) {
+		if ( base != ( idStr::Icmp( role, "reborn" ) == 0 ) ) {
+			continue;
+		}
+		idDict profile;
+		if ( !ReadDuelist( assets, sources, role, profile ) ) {
+			common->Warning( "jkxQ3Convert: missing Academy combat profile %s", role );
+			return false;
+		}
+		const idStr model = profile.GetString( "playerModel" );
+		const idStr skin  = idStr( "model_" ) + profile.GetString( "customSkin", "default" );
+		if ( !idGameDirPolicy::IsPortableSegment( model ) || !idGameDirPolicy::IsPortableSegment( skin ) ) {
+			return false;
+		}
+		const idStr key	 = model + "/" + skin;
+		idStr		mesh = models.GetString( key );
+		if ( mesh.IsEmpty( ) ) {
+			mesh = base ? "academy_reborn" : va( "duelist_%s", role );
+			models.Set( key, mesh );
+			if ( plan ) {
+				out += va( "skeletal-skin models/players/%s/model.glm models/players/_humanoid/_humanoid.gla "
+						   "models/players/%s/%s.skin %s actor-fill\n",
+						   model.c_str( ), model.c_str( ), skin.c_str( ), mesh.c_str( ) );
+			} else {
+				idStr bindings;
+				if ( !Actor( mesh, mesh, bindings ) ) {
+					return false;
+				}
+				if ( base ) {
+					out += bindings;
+				} else {
+					const idStr path = "def/jk3_" + mesh + ".def";
+					if ( !PublishWalkIKDefinition( "q3campaign/" + path, bindings ) ) {
+						return false;
+					}
+					common->Printf( "jkxQ3Convert: campaign output %s\n", path.c_str( ) );
+				}
+			}
+		}
+		if ( !plan ) {
+			DuelistDefinition( role, mesh, profile, out );
+		}
+	}
+	if ( plan ) {
+		return WriteText( "jobs/duelists.txt", out );
+	}
+	if ( !base ) {
+		return WriteText( "def/jk3_duelists.def", out );
+	}
+	out += "entityDef damage_academy_saber\n{\n\"damage\" \"30\"\n\"saber_melee\" \"1\"\n}\n";
+	const idStr path = "def/jk3_academy_reborn.def";
+	if ( !PublishWalkIKDefinition( "q3campaign/" + path, out ) ) {
+		return false;
+	}
+	common->Printf( "jkxQ3Convert: campaign output %s\n", path.c_str( ) );
+	return true;
+}

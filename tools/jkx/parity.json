@@ -11761,8 +11761,8 @@
         },
         "jk3sp": {
           "source": ["game/NPC_spawn.cpp:SP_NPC_Luke", "game/NPC_spawn.cpp:SP_NPC_Desann", "game/NPC_spawn.cpp:SP_NPC_Tavion", "game/NPC_spawn.cpp:SP_NPC_Reborn", "game/NPC_spawn.cpp:SP_NPC_ShadowTrooper", "game/NPC_spawn.cpp:SP_NPC_Jedi"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
+          "classification": "specialized",
+          "notes": "Native Academy profile import covers 40 direct spawn definitions. Retail map spawner selection and remaining legacy skins are open.",
           "status": {"rule": "open"},
           "reference": "jkx-saber-source-inventory.md"
         },

@@ -466,3 +466,7 @@ M101 covers the delay calculation separately from the deadlines consumed by Sabe
 JK2MP uses bot decisions outside this SP call chain. JK3MP game/NPC_AI_Jedi.c at 2278 uses torsoTimer and different base times. Neither MP path inherits the SP change. Existing Force selection is covered by the Force inventory and does not qualify saber arbitration. The pre-extraction native JK2 combat-policy suite passed. No Academy runtime credit follows from these comparisons.
 
 Shared rank gates now live in jkx::JediRankStyle and jkx::JediRankParryTime. Outcast retains its early exits, random draw order and evasion additions.
+
+## Academy combat roster
+
+Run tools/build/convert_yavin.py with the duelists step after installing the Academy player and saber libraries. Q3Duelists.inl reads NPC_stats fields, accumulates repeated saberStyle bits and emits direct academy_ definitions independent of Outcast Reborn. The native job plan shares 17 additional model and skin combinations among 39 actors. The existing academy_reborn brings the totals to 18 and 40. Character identities and classes are independent. Legacy acrobat, fencer and forceuser model skins are absent in the installed Academy reborn folder. No replacement skins were generated. Voice IDs alone do not establish speech playback. The roster fixture checks declarations, not combat.
