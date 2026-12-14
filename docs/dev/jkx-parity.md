@@ -25,7 +25,7 @@ Each cell shows raw citations · reviewed / eligible definitions by primary sour
 
 | Subsystem | Responsibilities | JK2SP | JK2MP | JK3SP | JK3MP |
 |---|---:|---:|---:|---:|---:|
-| [Player](jkx-player-source-inventory.md) | 32 | 161 · 23/243 · 9.33/32 | 82 · 41/203 · 21/33 | 155 · 16/387 · 4.47/37 | 90 · 0/367 · 0/33 |
+| [Player](jkx-player-source-inventory.md) | 32 | 161 · 23/243 · 10/32 | 82 · 41/203 · 21/33 | 155 · 16/387 · 5.13/37 | 90 · 0/367 · 0/33 |
 | [Combat](jkx-combat-source-inventory.md) | 6 | 25 · 4/42 · 4/7 | 14 · 1/28 · 0/7 | 25 · 0/46 · 0/7 | 17 · 0/43 · 0/7 |
 | [World](jkx-world-source-inventory.md) | 19 | 136 · 18/291 · 16.33/27 | 124 · 0/160 · 0/17 | 151 · 3/385 · 4.5/30 | 131 · 0/316 · 0/19 |
 | [Presentation](jkx-presentation-source-inventory.md) | 27 | 271 · 18/817 · 11/19 | 232 · 35/687 · 3/28 | 271 · 4/896 · 2/19 | 234 · 0/875 · 0/28 |
@@ -67,9 +67,9 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 
 | Variant | Budget | Implemented | Partial | Missing | Blocked | Open | Recorded | Verified | Failed | Stale |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 348 | 225.17 | 29.5 | 0 | 1.5 | 91.83 | 53 | 0 | 0 | 0 |
+| JK2SP | 348 | 225.83 | 29.5 | 0 | 1.5 | 91.17 | 53 | 0 | 0 | 0 |
 | JK2MP | 285 | 90.5 | 63.5 | 15 | 0 | 116 | 55.5 | 0 | 0 | 0 |
-| JK3SP | 360 | 24.47 | 6.87 | 2 | 1 | 325.67 | 23.27 | 0 | 0 | 0 |
+| JK3SP | 360 | 25.13 | 6.87 | 2 | 1 | 325 | 23.27 | 0 | 0 | 0 |
 | JK3MP | 414 | 0 | 0 | 12 | 0 | 402 | 0 | 0 | 0 | 0 |
 
 ## Decision ownership
@@ -78,9 +78,9 @@ Count each registered outcome once, including partial work. Q4 owns inherited de
 
 | Variant | Q4 | Q4+JKX | JKX | Missing | Unresolved | Retain | Extract | SDK share |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 11 | 11 | 235 | 0 | 95 | 11 | 0 | 8.6% |
+| JK2SP | 11 | 11 | 236 | 0 | 94 | 11 | 0 | 8.5% |
 | JK2MP | 25 | 6 | 126 | 14 | 117 | 3 | 3 | 19.7% |
-| JK3SP | 1 | 8 | 27 | 2 | 330 | 8 | 0 | 25.0% |
+| JK3SP | 1 | 8 | 28 | 2 | 329 | 8 | 0 | 24.3% |
 | JK3MP | 0 | 0 | 0 | 10 | 405 | 0 | 0 | — |
 
 Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+JKX / JKX counts. A dash means no attributed outcomes.
@@ -95,7 +95,7 @@ Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+
 | [Modes](jkx-modes-source-inventory.md) | — | 0 / 0 / 1 | — | — |
 | [Network](jkx-network-source-inventory.md) | — | 4 / 2 / 4 | — | — |
 | [Npc](jkx-npc-source-inventory.md) | 0 / 1 / 41 | — | 0 / 0 / 2 | — |
-| [Player](jkx-player-source-inventory.md) | 3 / 2 / 6 | 18 / 0 / 6 | 1 / 0 / 13 | — |
+| [Player](jkx-player-source-inventory.md) | 3 / 2 / 7 | 18 / 0 / 6 | 1 / 0 / 14 | — |
 | [Presentation](jkx-presentation-source-inventory.md) | 0 / 0 / 12 | 0 / 0 / 15 | 0 / 0 / 2 | — |
 | [Saber](jkx-saber-source-inventory.md) | 0 / 0 / 41 | 0 / 0 / 39 | 0 / 0 / 1 | — |
 | [Systems](jkx-systems-source-inventory.md) | 3 / 2 / 1 | — | 0 / 1 / 0 | — |

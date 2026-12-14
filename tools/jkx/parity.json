@@ -1108,8 +1108,8 @@
           "decisionOwner": "JKX",
           "source": ["game/bg_pmove.cpp:PM_TryRoll"],
           "classification": "specialized",
-          "notes": "P04 shares a 192-unit sweep and 256-unit drop check across running and landing. The enemy bypass is open.",
-          "status": {"admit": "implemented", "clear": "implemented", "enemy": "open"},
+          "notes": "P04 uses selected living enemies, glass and unlocked doors. Only a successful landing roll halves impact severity.",
+          "status": {"admit": "implemented", "clear": "implemented", "enemy": "implemented"},
           "reference": "jkx-sp-parity.md#roll-admission-p04",
           "owner": "src/game/jkx/sp/Roll.inl:TryRoll",
           "reviewed": ["game/bg_pmove.cpp:PM_TryRoll"]
@@ -1126,11 +1126,11 @@
             "game/bg_pmove.cpp:PM_TryRoll"
           ],
           "classification": "specialized",
-          "notes": "Running roll, landing roll and no_rolls observed. Native clearance and retail door and glass decisions. NPC enemy exception stays outside human qualification.",
+          "notes": "Running roll, landing roll and no_rolls observed. The living-enemy bypass belongs to the player. Glass, unlocked doors and landing severity are shared.",
           "status": {
             "admit": "partial",
             "clear": "implemented",
-            "enemy": "open"
+            "enemy": "implemented"
           },
           "reference": "jkx-player-source-inventory.md#academy-movement",
           "owner": "src/game/jkx/sp/Roll.inl:TryRoll",

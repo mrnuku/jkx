@@ -238,6 +238,9 @@ int main( ) {
 		 jkx::ClientAlterSpeedJK3( 1, false, false, false, true, true, false ) != 250 ) {
 		return 1;
 	}
+	if ( jkx::RollLandingSeverity( 80.0f, true ) != 40.0f || jkx::RollLandingSeverity( 80.0f, false ) != 80.0f ) {
+		return 1;
+	}
 	if ( jkx::RollPathClear( false, false, false, false ) || !jkx::RollPathClear( false, false, false, true ) ||
 		 jkx::RollPathClear( true, false, false, true ) || !jkx::RollPathClear( true, false, true, false ) ||
 		 !jkx::RollPathClear( true, true, false, false ) ) {

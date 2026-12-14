@@ -91,7 +91,7 @@ Source comparison against OpenJK 260c59c2. Read each row from the retail decisio
 
 ## Limits and verification
 
-Baseline Move gated rolls on ordinary zoom but did not check all three optics flags or the saber startup move. Retail also bypasses the clearance trace for a live player enemy. JKX has no direct equivalent of that selected enemy for free player movement. Keep native clearance until that relationship is defined. Test both start paths, diagonal input and ledges.
+Baseline Move gated rolls on ordinary zoom but did not check all three optics flags or the saber startup move. Retail also bypasses the clearance trace for a live player enemy. The original audit missed the existing spawn-ID handle maintained by UpdatePlayerLookEnemy. See the shared correction below. Test both start paths, diagonal input and ledges.
 
 P04 correction. Both entry paths now reject a new roll during a cut, startup, special torso animation, spinning legs or an active optic. The seven starts, all cuts, ready, recovery and independent vetoes are covered by SaberSweepTest. This tests the decision, not live clip timing.
 
@@ -174,8 +174,10 @@ Academy wall running uses the Raven waist probe translated to the Q4 foot origin
 
 PM_GrabWallForJump records one of four view-relative directions. The normal player branch stays attached while more than 100 ms remain and releases at 200 horizontal and 336 vertical units/s, draining ten points on release. The separate HOLD and RELEASE clips belong to the debug melee branch. Q4 supplies knockback and contact tests.
 
-Academy PM_TryRoll and PM_CrashLand use sp/Roll.inl and idPlayer::CrashLand. JK3SP uses running legs, unlocked doors and glass exceptions, and scales landing severity for rolls and immersion. Q4 owns duck clearance. The staff SoulCal cancellation depends on staff execution.
+Both SP versions use the current running legs, unlocked doors and glass exceptions, and halve impact severity on a successful landing roll. Water scaling remains specialized. Q4 owns duck clearance. The staff SoulCal cancellation depends on staff execution.
 
 ClientAlterSpeed in Academy g_active.cpp selects 250 units/s before modifiers. This matters because the 160 Q4 default cannot reach the vertical wall approach requirement using ordinary run input. JK3SP applies single-saber backward attacks, spin slowdown, held attack, grounded backward running and a half-speed duck cap. Q4 retains walk input, integration, swimming, ladder control and the standing clearance test. Rage recovery, held victims, dual sabers, staff and custom moveSpeedScale remain dependencies.
 
 P03 and P04 ownership. The 500 ms airborne forward tap now explicitly requires JK2SP. Academy retains its takeoff and rebound decisions. Both campaigns can resolve the selected actor through sp/LookEnemy.h with spawn ID validation. Selection and debounce remain with UpdatePlayerLookEnemy (M066). RollPathClear is a common trace result policy.
+
+P04 shared correction. Both retail PM_TryRoll implementations bypass the path check for the human player with a selected living enemy. CanRollTo resolves the same saved lookEnemy ID as saber targeting. Missing, stale or dead targets take the normal path. Collision remains native. RunningForRoll distinguishes title-specific clips. The landing request requires crouched support after more than 500 ms airborne. Only its return value grants impact reduction, never a lingering roll timer.
