@@ -1886,7 +1886,7 @@
           "classification": "specialized",
           "notes": "F07 and F08 split caster intent, target resistance and native impulse.",
           "status": {"impulse": "implemented", "loose": "implemented", "counters": "partial"},
-          "owner": "src/game/Player.cpp:ApplyJK2ForceThrow",
+          "owner": "src/game/jkx/sp/force/Throw.inl:ApplyForceThrow",
           "reference": "jkx-force-source-inventory.md",
           "reviewed": ["game/wp_saber.cpp:ForceThrow"]
         },
@@ -9157,7 +9157,7 @@
           "status": {"rule": "partial"},
           "reference": "jkx-force-source-inventory.md",
           "reviewed": ["game/wp_saber.cpp:WP_ForcePowerAvailable"],
-          "owner": "src/game/Player.cpp:CanUseJK2Force"
+          "owner": "src/game/jkx/sp/force/Throw.inl:CanUseJK2Force"
         },
         "jk2mp": {
           "decisionOwner": "JKX",

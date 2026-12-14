@@ -336,7 +336,7 @@ Each ID links back from either definition index. Within the NPC rows, a function
 | ID | Outcast definition(s) | JKX implementation(s) |
 |---|---|---|
 | <a id="m118"></a>M118 | [`WP_ResistForcePush`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L5431), [`WP_ForceKnockdown`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L5491) | [`jkxJedi::ResistJediThrow`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ResistJediThrow"), [`jkxJedi::PlayThrowResistance`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::PlayThrowResistance"), [`jkxJedi::ReceiveForceThrow`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ReceiveForceThrow") |
-| <a id="m119"></a>M119 | [`G_Throw`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L308), [`ForceThrow`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L5605) | [`ForceThrow`](../../src/game/Player.cpp "ForceThrow"), [`jkxJedi::ApplyThrowVelocity`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ApplyThrowVelocity"), [`jkxJedi::ReceiveForceThrow`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ReceiveForceThrow") |
+| <a id="m119"></a>M119 | [`G_Throw`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L308), [`ForceThrow`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L5605) | [`ForceThrow`](../../src/game/jkx/sp/force/Throw.inl "ForceThrow"), [`jkxJedi::ApplyThrowVelocity`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ApplyThrowVelocity"), [`jkxJedi::ReceiveForceThrow`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ReceiveForceThrow") |
 | <a id="m120"></a>M120 | [`ForceSpeed`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L6557) | [`ForceSpeedScale`](../../src/game/jkx/weapon/ForceSpeed.h "ForceSpeedScale"), [`PlayerForceTimeScale`](../../src/game/jkx/weapon/ForceSpeed.h "PlayerForceTimeScale") |
 | <a id="m121"></a>M121 | [`ForceHeal`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L6583) | [`idPlayer::UpdateJK2ForceHeal`](../../src/game/jkx/gamesys/PlayerForce.inl "idPlayer::UpdateJK2ForceHeal"), [`idPlayer::ForceHeal`](../../src/game/jkx/gamesys/PlayerForce.inl "idPlayer::ForceHeal") |
 | <a id="m122"></a>M122 | [`ForceTelepathy`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L6710), [`WP_CheckBreakControl`](../../references/OpenJK/codeJK2/game/wp_saber.cpp#L6669) | [`idPlayer::ForceTelepathy`](../../src/game/jkx/gamesys/PlayerForce.inl "idPlayer::ForceTelepathy"), [`jkxJedi::ResistMindTrick`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ResistMindTrick") |
@@ -1259,11 +1259,11 @@ Declaration, data table or other file-level reference.
 | — | [`FindJK2ForceBinding`](../../src/game/Player.cpp "FindJK2ForceBinding") | — |
 | — | [`GetForcePower`](../../src/game/jkx/gamesys/ForceBindings.h "GetForcePower") | — |
 | — | [`GetForcePowerRegenDebounceTime`](../../src/game/Player.cpp "GetForcePowerRegenDebounceTime") | — |
-| — | [`IsJK2ForceThrowTarget`](../../src/game/Player.cpp "IsJK2ForceThrowTarget") | — |
-| — | [`ApplyJK2ForceThrow`](../../src/game/Player.cpp "ApplyJK2ForceThrow") | Calls [`jkxJedi::ReceiveForceThrow`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ReceiveForceThrow") |
-| — | [`CanUseJK2Force`](../../src/game/Player.cpp "CanUseJK2Force") | — |
-| — | [`StartJK2ForceGesture`](../../src/game/Player.cpp "StartJK2ForceGesture") | — |
-| — | [`ForceThrow`](../../src/game/Player.cpp "ForceThrow") | [M119](#m119) · Retained · SDK integration |
+| — | [`ForceThrowable`](../../src/game/jkx/sp/force/Throw.inl "ForceThrowable") | — |
+| — | [`ApplyForceThrow`](../../src/game/jkx/sp/force/Throw.inl "ApplyForceThrow") | Calls [`jkxJedi::ReceiveForceThrow`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ReceiveForceThrow") |
+| — | [`CanUseJK2Force`](../../src/game/jkx/sp/force/Throw.inl "CanUseJK2Force") | — |
+| — | [`StartJK2ForceGesture`](../../src/game/jkx/sp/force/Throw.inl "StartJK2ForceGesture") | — |
+| — | [`ForceThrow`](../../src/game/jkx/sp/force/Throw.inl "ForceThrow") | [M119](#m119) · Retained · SDK integration |
 | — | [`idPlayer::SetWeapon`](../../src/game/Player.cpp "idPlayer::SetWeapon") | — |
 | — | [`idPlayer::Save`](../../src/game/Player.cpp "idPlayer::Save") | — |
 | — | [`idPlayer::Restore`](../../src/game/Player.cpp "idPlayer::Restore") | — |
@@ -1271,7 +1271,7 @@ Declaration, data table or other file-level reference.
 | — | [`idPlayer::RestorePersistantInfo`](../../src/game/Player.cpp "idPlayer::RestorePersistantInfo") | Calls [`jkxWeaponSaber::RestorePlayerStyle`](../../src/game/jkx/weapon/WeaponSaber.cpp "jkxWeaponSaber::RestorePlayerStyle") |
 | — | [`WeaponHudIcon`](../../src/game/jkx/hud/ClassicHud.cpp "jkxClassicHud::WeaponHudIcon") | — |
 | — | [`idPlayer::Reload`](../../src/game/Player.cpp "idPlayer::Reload") | — |
-| — | [`idPlayer::PerformImpulse`](../../src/game/Player.cpp "idPlayer::PerformImpulse") | Calls [`idPlayer::ForceHeal`](../../src/game/jkx/gamesys/PlayerForce.inl "idPlayer::ForceHeal"), [`ForceThrow`](../../src/game/Player.cpp "ForceThrow"), [`idPlayer::ForceTelepathy`](../../src/game/jkx/gamesys/PlayerForce.inl "idPlayer::ForceTelepathy") |
+| — | [`idPlayer::PerformImpulse`](../../src/game/Player.cpp "idPlayer::PerformImpulse") | Calls [`idPlayer::ForceHeal`](../../src/game/jkx/gamesys/PlayerForce.inl "idPlayer::ForceHeal"), [`ForceThrow`](../../src/game/jkx/sp/force/Throw.inl "ForceThrow"), [`idPlayer::ForceTelepathy`](../../src/game/jkx/gamesys/PlayerForce.inl "idPlayer::ForceTelepathy") |
 | — | [`idPlayer::BodyLegClip`](../../src/game/jkx/gamesys/PlayerAnimation.inl "idPlayer::BodyLegClip") | — |
 | — | [`idPlayer::UpdateAnimState`](../../src/game/jkx/gamesys/PlayerAnimation.inl "idPlayer::UpdateAnimState") | — |
 | — | [`idPlayer::Move`](../../src/game/Player.cpp "idPlayer::Move") | [M131](#m131) · Retained · SDK dispatch |
