@@ -24,6 +24,7 @@ private:
 	stateResult_t State_PatrolLegs( const stateParms_t &parms );
 	bool OfficerPatrolPose( ) const;
 	bool TuskenAttackJK3( );
+	bool RangedAttackJK3( );
 	bool CheckSurrender( ) override;
 	void Investigate( );
 	void UpdatePatrolLook( );

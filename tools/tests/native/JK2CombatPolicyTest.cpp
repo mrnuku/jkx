@@ -2,6 +2,29 @@
 #include "src/game/jkx/sp/ai/Companion.h"
 #include "src/game/jkx/jk3sp/ai/Infantry.h"
 
+namespace {
+using jkx::infantryOrder_t;
+using jkx::weapon_t;
+
+constexpr infantryOrder_t OrderAt( weapon_t weapon, int range, bool alt = false, bool clear = true,
+								   bool saber = false ) {
+	return jkx::RangedOrderJK3( weapon, alt, range * range, clear, saber, true, true, true, range * range );
+}
+
+static_assert( OrderAt( weapon_t::WP_DISRUPTOR, 127, true ) == infantryOrder_t::Close );
+static_assert( OrderAt( weapon_t::WP_DISRUPTOR, 128, true ) == infantryOrder_t::Aim );
+static_assert( OrderAt( weapon_t::WP_TUSKEN_RIFLE, 70, true, false ) == infantryOrder_t::Aim );
+static_assert( OrderAt( weapon_t::WP_DISRUPTOR, 256 ) == infantryOrder_t::Ordinary );
+static_assert( OrderAt( weapon_t::WP_DISRUPTOR, 257 ) == infantryOrder_t::Scope );
+static_assert( jkx::SniperLagSteps( 5, 0 ) == 0 && jkx::SniperLagSteps( 1, 1 ) == 2 );
+static_assert( OrderAt( weapon_t::WP_THERMAL, 127 ) == infantryOrder_t::Punch );
+static_assert( OrderAt( weapon_t::WP_THERMAL, 127, false, false ) == infantryOrder_t::Hold );
+static_assert( OrderAt( weapon_t::WP_MELEE, 60, false, true, true ) == infantryOrder_t::Throw );
+static_assert( OrderAt( weapon_t::WP_MELEE, 64 ) == infantryOrder_t::Hold );
+static_assert( OrderAt( weapon_t::WP_MELEE, 65 ) == infantryOrder_t::Pursue );
+static_assert( OrderAt( weapon_t::WP_THERMAL, 1024 ) == infantryOrder_t::Pursue );
+}
+
 static_assert( jkx::TuskenAttack( false, false, 72, 32, 0 ) == jkx::infantryAttack_t::Strike );
 static_assert( jkx::TuskenAttack( false, false, 96, 32, 0 ) == jkx::infantryAttack_t::Alternate );
 static_assert( jkx::TuskenAttack( false, false, 97, 32, 0 ) == jkx::infantryAttack_t::Chase );
