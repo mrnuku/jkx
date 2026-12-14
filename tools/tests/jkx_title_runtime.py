@@ -281,8 +281,8 @@ def main():
                 raise RuntimeError(f"Missing restored identity for {actor}")
         grants = restored.split("ACADEMY_WEAPONS")[-1]
         for number in (2, 13):
-            if f"retail weapon number {number} is unsupported" not in grants:
-                raise RuntimeError(f"Academy weapon {number} was misidentified")
+            if f"retail weapon number {number} is unavailable in this loadout" not in grants:
+                raise RuntimeError(f"Expected an unavailable definition for Academy weapon {number}")
         inventory = r"testMissionPlayer: name=player1 armor=(\d+) time=\d+ weapon=-?\d+ weapons=(\d+)"
         initial = re.findall(inventory, scene[1])[0]
         before, after = re.findall(inventory, grants)

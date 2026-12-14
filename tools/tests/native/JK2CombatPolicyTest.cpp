@@ -582,17 +582,31 @@ static bool CheckWeaponNumbers( ) {
 			return false;
 		}
 	}
+	const int academyNumbers[] = { 18, 3, 1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 17, 2, 13, 14 };
+	for ( int slot = 0; slot < 16; ++slot ) {
+		const jkx::weapon_t weapon = jkx::CampaignWeapon( slot, true );
+		if ( weapon != jkx::WeaponFromRetail( academyNumbers[ slot ], true ) || !jkx::GiveWeaponName( int( weapon ) ) ||
+			 jkx::CampaignWeapon( slot, false ) != ( slot < 13 ? weapon : jkx::weapon_t::WP_NONE ) ) {
+			return false;
+		}
+	}
+	for ( int number = 24; number <= 28; ++number ) {
+		const jkx::weapon_t weapon = jkx::WeaponFromRetail( number, true );
+		if ( weapon == jkx::weapon_t::WP_NONE || jkx::GiveWeaponName( int( weapon ) ) ) {
+			return false;
+		}
+	}
 	if ( jkx::WeaponFromRetail( 2, false ) != jkx::weapon_t::WP_BRYAR_PISTOL ||
-		 jkx::WeaponFromRetail( 2, true ) != jkx::weapon_t::WP_NONE ||
+		 jkx::WeaponFromRetail( 2, true ) != jkx::weapon_t::WP_BLASTER_PISTOL ||
 		 jkx::WeaponFromRetail( 13, false ) != jkx::weapon_t::WP_STUN_BATON ||
-		 jkx::WeaponFromRetail( 13, true ) != jkx::weapon_t::WP_NONE ||
+		 jkx::WeaponFromRetail( 13, true ) != jkx::weapon_t::WP_CONCUSSION ||
 		 jkx::WeaponFromRetail( 17, true ) != jkx::weapon_t::WP_STUN_BATON ||
 		 jkx::WeaponFromRetail( 18, true ) != jkx::weapon_t::WP_BRYAR_PISTOL ||
 		 jkx::WeaponFromRetail( 18, false ) != jkx::weapon_t::WP_NONE ) {
 		return false;
 	}
 	if ( jkx::GiveWeaponName( -1 ) != nullptr || jkx::GiveWeaponName( 0 ) != nullptr ||
-		 jkx::GiveWeaponName( 14 ) != nullptr ) {
+		 jkx::GiveWeaponName( 17 ) != nullptr ) {
 		std::fprintf( stderr, "JK2 give accepted an unsupported weapon number\n" );
 		return false;
 	}

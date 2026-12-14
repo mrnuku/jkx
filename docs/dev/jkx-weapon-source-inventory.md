@@ -267,3 +267,5 @@ Academy FireWeapon sends both pistols to WP_FireBryarPistol. The projectile carr
 The SP equipment commands select binoculars, bacta, seeker, goggles and sentry. A deployed seeker needs independent ownership and lifetime checks. The MP SeekerDroneUpdate pairing concerns a different implementation.
 
 Structural extraction. [WeaponIdentity.h](../../src/game/jkx/weapon/WeaponIdentity.h) owns the semantic enum, SP number adapter and definition lookup. Existing ordinals and unsupported results are unchanged. The native policy fixture passed before extraction.
+
+Campaign identities. Slots 0 through 12 keep Outcast ordering. Academy slots 13, 14 and 15 hold the blaster pistol, concussion rifle and melee respectively. Retail IDs 24 through 28 resolve only to actor weapons. The native policy fixture checks all sixteen mappings. A recognized ID does not imply installed assets or a runnable attack. Missing definitions leave ownership unchanged.
