@@ -4571,3 +4571,7 @@ Yavin1b now exercises held attack, dual and staff katas, forward jump attacks, s
 Academy mirrored dual attack. A controlled pair of opponents to either side triggered BOTH_A6_LR, with powered left and right blade samples. No claim of two confirmed body hits. Rage and hilt chain arbitration are native-fixture evidence.
 
 A second Yavin1b approach with the player facing along X missed the dual takeoff when vertical speed was required to be nonpositive. Repeating the same commands with the Academy grounded-only condition launched at 400 ms. Staff kata and butterfly each launched once on that route.
+
+### Academy companion movement - 2026-12-14
+
+Yavin1b saber fixture observed Rosh's help pose on both channels during speech. The previous 12.7-second sample already showed idle. Both tree rotations survived reload and Rosh remained at (1262.05, -3586.33, 273.81) after crossing and restoration. This does not prove a second autonomous crossing. See N03 for the runtime separation of follow distance and alert memory.

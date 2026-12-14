@@ -88,6 +88,9 @@ protected:
 	void OnEnemyChange( idEntity *oldEnemy ) override;
 	bool GetFollowerAim( idVec3 &direction ) const override;
 	float FollowDistance( ) const override;
+	float FollowBackupDistance( float followDistance ) override;
+	bool RunToLeader( float followDistance ) override;
+	bool FollowLeaderBlocked( );
 	bool BackAwayFromLeader( float followDistance ) override;
 	bool ProbeGroundMove( const idVec3 &probe, const idEntity *goal, const idEntity *contactGoal, idVec3 &destination,
 						  float &travel, const char *&result );

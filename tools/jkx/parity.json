@@ -551,11 +551,11 @@
           ],
           "classification": "specialized",
           "decisionOwner": "JKX",
-          "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::AlertOpponent",
+          "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::ShouldCloseOnLeader",
           "reviewed": ["game/NPC_behavior.cpp:NPC_BSFollowLeader"],
-          "notes": "N03 Academy inspects repeated alerts without overwriting lastAlertID. Native decision fixture only.",
+          "notes": "N03 Academy inspects repeated alerts without overwriting lastAlertID. Mixed Kejim fixture measured 65.7 units for Rosh versus 56 for Jan. Airborne and full-body holds have decision fixtures.",
           "status": {
-            "distance": "open",
+            "distance": "implemented",
             "alert": "implemented",
             "combat": "open"
           },
