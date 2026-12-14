@@ -429,6 +429,14 @@ bool jkxNPC::Attack( const char *attackName, jointHandle_t joint, idEntity *targ
 			attackDict = gameLocal.FindEntityDefDict( key, false );
 		}
 	}
+	if ( weapon == jkx::weapon_t::WP_MELEE && AcademyBehavior( ) ) {
+		if ( gameLocal.time < spawnArgs.GetInt( "weapon_next_melee" ) ) {
+			return false;
+		}
+		spawnArgs.SetInt( "weapon_next_melee",
+						  gameLocal.time + jkxWeaponFire::Profile( *this, weapon, false ).fireTime );
+		return jkxWeaponMelee::Melee( *this, GetEyePosition( ), viewAxis[ 0 ], false );
+	}
 	if ( weapon == jkx::weapon_t::WP_STUN_BATON ) {
 		if ( gameLocal.time < spawnArgs.GetInt( "weapon_next_baton" ) ) {
 			return false;
@@ -458,7 +466,17 @@ bool jkxNPC::Attack( const char *attackName, jointHandle_t joint, idEntity *targ
 
 	const int	  previousShots = spawnArgs.GetInt( "weapon_shots" );
 	idProjectile *result		= AttackRanged( attackName, attackDict, joint, target, pushVelocity );
-	return weapon != jkx::weapon_t::WP_NONE ? spawnArgs.GetInt( "weapon_shots" ) > previousShots : result != NULL;
+	const bool	  fired =
+		weapon != jkx::weapon_t::WP_NONE ? spawnArgs.GetInt( "weapon_shots" ) > previousShots : result != NULL;
+	if ( fired && AcademyBehavior( ) && !aifl.scripted && !spawnArgs.GetBool( "force_fire" ) &&
+		 ( weapon == jkx::weapon_t::WP_DISRUPTOR || weapon == jkx::weapon_t::WP_TUSKEN_RIFLE ) &&
+		 spawnArgs.GetBool( "alt_fire" ) && !( spawnArgs.GetInt( "spawnflags" ) & 2 ) && DecisionDelay( 0, 1 ) == 0 ) {
+		const int duckUntil = gameLocal.time + DecisionDelay( 2000, 5000 );
+		spawnArgs.SetInt( "duck", duckUntil );
+		spawnArgs.SetInt( "watch", gameLocal.time + 500 );
+		spawnArgs.SetInt( "attackDelay", duckUntil + DecisionDelay( 500, 2000 ) );
+	}
+	return fired;
 }
 
 idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attackDict, jointHandle_t joint,
@@ -638,6 +656,12 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 			 spawnArgs.GetInt( "followAimChanged" ) == gameLocal.time ) {
 			dir = spawnArgs.GetAngles( "previousFollowAim" ).ToForward( );
 		}
+		axis = dir.ToMat3( );
+	} else if ( !authoredFire && !coverFire && target && AcademyBehavior( ) && alternate &&
+				( sharedWeapon == jkx::weapon_t::WP_DISRUPTOR || sharedWeapon == jkx::weapon_t::WP_TUSKEN_RIFLE ) &&
+				spawnArgs.GetInt( "sniperTarget", "-1" ) == gameLocal.GetSpawnId( target ) ) {
+		dir = spawnArgs.GetVector( "sniperAim" ) - muzzleOrigin;
+		dir.Normalize( );
 		axis = dir.ToMat3( );
 	} else {
 		axis = RangedAttackAxis( attackName, attackDict, joint, target, muzzleOrigin, muzzleAxis, attack_accuracy,

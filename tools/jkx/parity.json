@@ -152,15 +152,20 @@
           "excluded": "Outcast bot dispatch has no campaign NPC controller."
         },
         "jk3sp": {
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::RangedAttackJK3",
+          "reviewed": [
+            "game/AI_Sniper.cpp:NPC_BSSniper_Default"
+          ],
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "source": [
             "game/AI_Sniper.cpp:NPC_BSSniper_Default"
           ],
-          "classification": "unresolved",
+          "classification": "specialized",
           "status": {
-            "decision": "open"
+            "decision": "partial"
           },
-          "notes": "Select firing position and delay aimed shots. Entry point indexed, execution requires independent evidence."
+          "notes": "Scoped aim history, approach hull, close switch and hide deadlines. Saboteur hit in Yavin1b. Cloak, intentional misses and tactical relocation open."
         },
         "jk3mp": {
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
@@ -199,15 +204,20 @@
           "excluded": "Outcast bot dispatch has no campaign NPC controller."
         },
         "jk3sp": {
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::RangedAttackJK3",
+          "reviewed": [
+            "game/AI_Grenadier.cpp:NPC_BSGrenadier_Default"
+          ],
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "source": [
             "game/AI_Grenadier.cpp:NPC_BSGrenadier_Default"
           ],
-          "classification": "unresolved",
+          "classification": "specialized",
           "status": {
-            "decision": "open"
+            "decision": "partial"
           },
-          "notes": "Reposition when splash is unsafe. Entry point indexed, execution requires independent evidence."
+          "notes": "Thermal to melee and back, approach sweep, saber exception and chase thresholds. Both attack modes damaged a stationary target. Movement and obstruction coverage partial."
         },
         "jk3mp": {
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
