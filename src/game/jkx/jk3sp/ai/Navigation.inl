@@ -1,3 +1,43 @@
+// NAV::SafePathExists compares squared distance along the selected route.
+// Q4 supplies each transition, including the native travel restrictions.
+bool jkxNPC::SafePathExistsJK3( int destinationArea, const idVec3 &destination, const idVec3 &danger,
+								float dangerDistanceSquared ) {
+	if ( !aas || !aas->GetFile( ) || destinationArea <= 0 ) {
+		return false;
+	}
+	idVec3 start = physicsObj.GetOrigin( );
+	int	   area	 = PointReachableAreaNum( start );
+	if ( area == destinationArea ) {
+		return true;
+	}
+	for ( int remaining = aas->GetFile( )->GetNumAreas( ); area > 0 && remaining > 0; --remaining ) {
+		idReachability *reach = NULL;
+		int				time;
+		if ( !aas->RouteToGoalArea( area, start, destinationArea, move.travelFlags, time, &reach ) || !reach ||
+			 reach->toAreaNum == area ) {
+			return false;
+		}
+		const idVec3 points[]  = { reach->start, reach->end, destination };
+		const bool	 finalArea = reach->toAreaNum == destinationArea;
+		for ( int i = 0; i < ( finalArea ? 3 : 2 ); ++i ) {
+			idVec3 closest = danger;
+			if ( start == points[ i ] ) {
+				continue;
+			}
+			closest.ProjectToLineSeg( start, points[ i ] );
+			if ( ( closest - danger ).LengthSqr( ) < dangerDistanceSquared ) {
+				return false;
+			}
+			start = points[ i ];
+		}
+		if ( finalArea ) {
+			return true;
+		}
+		area = reach->toAreaNum;
+	}
+	return false;
+}
+
 void jkxNPC::UpdateWanderJK3( ) {
 	const int  now	   = gameLocal.time;
 	const bool blocked = move.fl.blocked && now - move.lastMoveTime > 1000;

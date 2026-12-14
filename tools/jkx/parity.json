@@ -4066,11 +4066,23 @@
           "reference": "jkx-npc-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/NPC_combat.cpp:NPC_SearchForWeapons", "game/NPC_combat.cpp:NPC_CheckGetNewWeapon"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"find": "open", "travel": "open"},
-          "reference": "jkx-npc-source-inventory.md"
+          "source": [
+            "game/NPC_combat.cpp:NPC_SearchForWeapons",
+            "game/NPC_combat.cpp:NPC_CheckGetNewWeapon"
+          ],
+          "classification": "specialized",
+          "notes": "N08 Academy eligible drops, native reachable areas, timed safe-path selection during flight. Specialist pickup bindings need qualification.",
+          "status": {
+            "find": "implemented",
+            "travel": "partial"
+          },
+          "reference": "jkx-npc-source-inventory.md",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::UpdateWeaponGoal",
+          "reviewed": [
+            "game/NPC_combat.cpp:NPC_SearchForWeapons",
+            "game/NPC_combat.cpp:NPC_CheckGetNewWeapon"
+          ]
         },
         "jk3mp": {
           "source": ["game/NPC_combat.c:NPC_SearchForWeapons", "game/NPC_combat.c:NPC_CheckGetNewWeapon"],
