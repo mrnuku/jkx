@@ -1282,9 +1282,26 @@ bool jkxNPC::CinematicOwnsBehavior( ) const {
 	return gameLocal.inCinematic || CinematicOrder( ) || ( cinematic && spawnArgs.GetBool( "passive" ) );
 }
 
+bool jkxNPC::FollowerHuntsEnemy( ) const {
+	if ( !AcademyBehavior( ) || !FollowingLeader( ) || aifl.scripted || !enemy.ent || enemy.ent->health <= 0 ||
+		 ForcedMarch( ) || CinematicOwnsBehavior( ) ) {
+		return false;
+	}
+	const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
+	return jkx::FollowLeaderAttackJK3( weapon != jkx::weapon_t::WP_NONE, weapon == jkx::weapon_t::WP_SABER,
+									   spawnArgs.GetBool( "heal_rosh" ),
+									   spawnArgs.GetBool( "temporaryFollow" ) ) == jkx::followerCombat_t::HUNT;
+}
+
+bool jkxNPC::FollowerHoldsFire( ) const {
+	return AcademyBehavior( ) && FollowingLeader( ) && !aifl.scripted && !spawnArgs.GetBool( "force_fire" ) &&
+		   ( spawnArgs.GetBool( "heal_rosh" ) || gameLocal.time < spawnArgs.GetInt( "attackDelay" ) );
+}
+
 bool jkxNPC::LeaderOwnsMovement( ) const {
-	return leader && !( team == AITEAM_MARINE && UsesDefaultBehavior( ) && enemy.ent && enemy.ent->health > 0 &&
-						!ForcedMarch( ) );
+	return leader && !FollowerHuntsEnemy( ) &&
+		   !( team == AITEAM_MARINE && UsesDefaultBehavior( ) && enemy.ent && enemy.ent->health > 0 &&
+			  !ForcedMarch( ) );
 }
 
 static idVec3 WatchHeadPoint( jkxNPC &observer, idEntity &target ) {
@@ -1776,7 +1793,7 @@ bool jkxNPC::DefaultLeaderIdle( ) const {
 int jkxNPC::FilterTactical( int availableTactical ) {
 	// BS_DEFAULT yields to infantry combat on contact. Explicit BS_FOLLOW_LEADER
 	// keeps moving relative to the leader while engaging the opponent.
-	if ( enemy.ent && leader && !FollowingLeader( ) && !aifl.scripted ) {
+	if ( enemy.ent && leader && ( !FollowingLeader( ) || FollowerHuntsEnemy( ) ) && !aifl.scripted ) {
 		availableTactical &= ~AITACTICAL_MOVE_FOLLOW_BIT;
 	}
 	return idAI::FilterTactical( availableTactical );
@@ -1939,7 +1956,8 @@ bool jkxNPC::CheckForEnemy( bool useFov, bool force ) {
 		return true;
 	}
 	idEntity *opponent = NULL;
-	if ( following || spawnArgs.GetBool( "look_for_enemies", "1" ) ) {
+	if ( ( following || spawnArgs.GetBool( "look_for_enemies", "1" ) ) &&
+		 !( following && AcademyBehavior( ) && spawnArgs.GetInt( "mind_trick_until" ) > gameLocal.time ) ) {
 		opponent = NearestVisibleEnemy( );
 	}
 	bool fromAlert = false;
@@ -1967,6 +1985,9 @@ bool jkxNPC::CheckForEnemy( bool useFov, bool force ) {
 	if ( following ) {
 		spawnArgs.SetInt( "enemyCheckDebounceTime",
 						  gameLocal.time + 3000 + jk2::RandomInteger( gameLocal.random, 7001 ) );
+		if ( AcademyBehavior( ) ) {
+			enemy.lastVisibleTime = gameLocal.time;
+		}
 		if ( fromAlert ) {
 			spawnArgs.SetInt( "attackDelay", gameLocal.time + 500 + jk2::RandomInteger( gameLocal.random, 501 ) );
 		}

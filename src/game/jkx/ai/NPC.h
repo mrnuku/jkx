@@ -93,6 +93,8 @@ protected:
 	float FollowBackupDistance( float followDistance ) override;
 	bool RunToLeader( float followDistance ) override;
 	bool FollowLeaderBlocked( );
+	bool FollowerHuntsEnemy( ) const;
+	bool FollowerHoldsFire( ) const;
 	bool BackAwayFromLeader( float followDistance ) override;
 	bool Evade( idEntity &other );
 	bool ProbeGroundMove( const idVec3 &probe, const idEntity *goal, const idEntity *contactGoal, idVec3 &destination,

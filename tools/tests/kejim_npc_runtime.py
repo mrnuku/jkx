@@ -274,6 +274,7 @@ def main() -> None:
     parser.add_argument("--escort-alert", action="store_true", help="compare default and follower memory of friendly blaster alerts")
     parser.add_argument("--escort", action="store_true", help="test Jan following a distant leader and holding below a nearby elevated leader")
     parser.add_argument("--escort-attack", action="store_true", help="compare follower movement during torso and leg attack clips")
+    parser.add_argument("--academy-escort", action="store_true", help="check the Academy healing follower fire gate")
     parser.add_argument("--escort-protection", action="store_true", help="check a follower respecting surrender and forced march")
     parser.add_argument("--academy-orders", action="store_true", help="exercise Academy search, wander and flight on native AAS")
     parser.add_argument("--mixed-escort", action="store_true", help="compare Outcast and Academy spacing in one scene")
@@ -926,6 +927,8 @@ def main() -> None:
             "waitMsec 350", "openq4_testInput 1450 forward 127", "waitMsec 20200",
             """script 'sys.println("LANDING_REACHED " + $q3_jan_347.jkxNavGoalStatus("leave_lift"))'""",
         ]
+    if args.academy_escort:
+        args.escort_protection = True
     if args.follow_target or args.escort_protection:
         label = "kejim-escort-protection" if args.escort_protection else "kejim-follow-target"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -1051,6 +1054,14 @@ def main() -> None:
             """script '$subject.setKey("surrenderTime", "0")'""", "waitMsec 2600",
             """script 'sys.println("PROTECTED_TARGET " + ($escort.getEnemy() == $subject))'""",
             "echo RELEASED", """script '$subject.setKey("forced_march", "0")'""", "waitMsec 5500"]
+    if args.academy_escort:
+        label = "kejim-academy-escort"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = [cmd.replace("spawn jan name escort", "spawn jan name escort title jk3 heal_rosh 1")
+                    for cmd in commands]
+        commands[-3:] = ["testMission escort", """script '$subject.setKey("forced_march", "0")'""",
+                         "waitMsec 2500", "echo RELEASED", """script '$escort.setKey("heal_rosh", "0")'""",
+                         "waitMsec 5500"]
     if args.academy_orders:
         label = "kejim-academy-orders"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -1660,6 +1671,8 @@ void startRaisedJump() {
                           "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180, visible=True)
     if args.escort_protection:
         protected, marker, released = log.partition("\nRELEASED")
+        if args.academy_escort and "name=escort mission=jk2 effective=jk3" not in protected:
+            raise RuntimeError("Missing Academy follower")
         shots = "WEAPON_SHOT actor=escort "
         print("Escort shots during protection and after release", protected.count(shots), released.count(shots))
         if not marker or "PROTECTED_TARGET 1" not in protected or shots in protected or shots not in released:
