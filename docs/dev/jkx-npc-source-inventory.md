@@ -364,3 +364,9 @@ Read-only inspection of installed Academy .npc entries, GLM header animation pat
 No cross-title substitution or humanoid fallback was applied to the unresolved actors.
 
 The three infantry profiles each hit an actor in three medium runs. Total damage per five-second window was 108/108/108 for the staff, 96/96/73 for the stick and 90/90/90 for the rifle. These are execution observations, not balance targets. The native voice dependency pass resolved four profiles, including the shared Kothos voice and Dark Rosh's distinct rosh_boss set. The reloaded encounter completed in 50 pulses in the post-conversion run. See [specialist voices](jkx-presentation-source-inventory.md#academy-specialist-voices).
+
+### Specialist regression checks
+
+The staged Release game and matching converter passed the native combat policy and 1,229-file source inventory checks. On hard, the Yavin1b actor target started at 600 after spawn processing. After five seconds the staff, stick and rifle targets had 501, 549 and 450 health respectively. No missing voice-profile warnings for these actors or the linked twins and Dark Rosh on the final runs. Muted sessions do not qualify audible playback.
+
+Outcast Pit bridge with a 30-second limit recorded Luke 80 units below Tavion at 704 ms and damaging her at 2,304 ms. Both survived to the limit. Kejim Post shuttle escort recorded Jan rounding the crates and finishing 165.5 units from Kyle. These checks cover re-engagement and escort movement only. No FFA or large-rig regression claim.
