@@ -1,6 +1,9 @@
 #include "src/game/jkx/jk2mp/ai/BotTactics.h"
 #include "src/game/jkx/sp/ai/Companion.h"
 
+static_assert( jkx::WanderPathJK3( 8 ) && !jkx::WanderPathJK3( 9 ) && !jkx::WanderPathJK3( 10 ) );
+static_assert( jkx::FleeThreatRecentJK3( 3099, 100 ) && !jkx::FleeThreatRecentJK3( 3100, 100 ) );
+
 static_assert( !jkx::DefaultScanDue( 199, 100, false, false ) );
 static_assert( jkx::DefaultScanDue( 200, 100, false, false ) );
 static_assert( !jkx::DefaultScanDue( 200, 100, true, false ) );
