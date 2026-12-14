@@ -265,3 +265,5 @@ The four retail enums assign different meanings even to a valid integer. At 260a
 Academy FireWeapon sends both pistols to WP_FireBryarPistol. The projectile carries its own weapon identity. Jawa forces primary. Tusken rifle primary calls WP_Melee, alternate calls WP_FireTuskenRifle. Tusken staff damage runs from attack animation windows. Noghri primary leaves a gas cloud and its melee trace belongs to the animation. WP_FireScepter is distinct from Tavion_ScepterDamage and Tavion_ScepterSlam. These branches require independent execution evidence.
 
 The SP equipment commands select binoculars, bacta, seeker, goggles and sentry. A deployed seeker needs independent ownership and lifetime checks. The MP SeekerDroneUpdate pairing concerns a different implementation.
+
+Structural extraction. [WeaponIdentity.h](../../src/game/jkx/weapon/WeaponIdentity.h) owns the semantic enum, SP number adapter and definition lookup. Existing ordinals and unsupported results are unchanged. The native policy fixture passed before extraction.
