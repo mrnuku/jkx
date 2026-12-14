@@ -6,6 +6,11 @@
 
 namespace jkx {
 
+inline bool JediSaberBusy( bool quickReactions, int remaining, bool strongCut, bool spinningOrSpecial,
+						   bool brokenParry ) {
+	return !quickReactions && remaining > 300 && ( strongCut || spinningOrSpecial || brokenParry );
+}
+
 inline int JediRankStyle( bool enemyTeam, jk2::jediRank_t rank ) {
 	if ( enemyTeam ) {
 		if ( rank == jk2::RANK_CIVILIAN || rank == jk2::RANK_LT_JG ) {
@@ -527,11 +532,6 @@ enum class guardSide_t {
 	LOWER_RIGHT,
 	LOWER_LEFT
 };
-
-inline bool JediSaberBusy( bool quickReactions, int remaining, bool strongCut, bool spinningOrSpecial,
-						   bool brokenParry ) {
-	return !quickReactions && remaining > 300 && ( strongCut || spinningOrSpecial || brokenParry );
-}
 
 // Jedi_SaberBlockGo uses a charged jump for acrobats and senior Jedi on these draws.
 template<class Random> inline int JediLowJump( Random &random, jediRank_t rank, bool moving ) {
