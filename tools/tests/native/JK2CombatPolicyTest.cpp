@@ -1551,6 +1551,15 @@ int main( ) {
 		 jkx::JediSaberStyleJK3( 2, 3, 14, 0 ) != 3 || jkx::JediSaberStyleJK3( 2, 3, 14, 1 ) != 1 ) {
 		return 1;
 	}
+	if ( jkx::KothosOrder( 1, true, true, 65536, true, 0 ) != jkx::twinOrder_t::HEAL ||
+		 jkx::KothosOrder( 1, true, true, 65537, true, 0 ) != jkx::twinOrder_t::FOLLOW ||
+		 jkx::KothosOrder( 0, true, true, 0, false, 0 ) != jkx::twinOrder_t::FOLLOW ||
+		 jkx::KothosOrder( 1, true, false, 0, true, 191 * 191 ) != jkx::twinOrder_t::RETREAT ||
+		 jkx::KothosOrder( 0, false, true, 0, true, 128 * 128 ) != jkx::twinOrder_t::HOLD ||
+		 jkx::KothosOrder( 2, false, true, 0, true, 255 * 255 ) != jkx::twinOrder_t::RETREAT ||
+		 jkx::KothosOrder( 2, false, true, 513 * 513, true, 257 * 257 ) != jkx::twinOrder_t::FOLLOW ) {
+		return 1;
+	}
 	if ( !jkx::KyleGrabRange( 10000, -8, 72 ) || jkx::KyleGrabRange( 10001, 0, 0 ) || jkx::KyleGrabRange( 900, 9, 0 ) ||
 		 jkx::KyleGrabRange( 900, 0, 73 ) ) {
 		return 1;
