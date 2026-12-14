@@ -275,6 +275,7 @@ def main() -> None:
     parser.add_argument("--escort", action="store_true", help="test Jan following a distant leader and holding below a nearby elevated leader")
     parser.add_argument("--escort-attack", action="store_true", help="compare follower movement during torso and leg attack clips")
     parser.add_argument("--escort-protection", action="store_true", help="check a follower respecting surrender and forced march")
+    parser.add_argument("--academy-orders", action="store_true", help="exercise Academy search, wander and flight on native AAS")
     parser.add_argument("--mixed-escort", action="store_true", help="compare Outcast and Academy spacing in one scene")
     parser.add_argument("--escort-backup", action="store_true", help="check Jan backing away from a stationary nearby leader")
     parser.add_argument("--escort-sight", action="store_true", help="check follow spacing when a friendly blocks the muzzle lane")
@@ -1050,6 +1051,27 @@ def main() -> None:
             """script '$subject.setKey("surrenderTime", "0")'""", "waitMsec 2600",
             """script 'sys.println("PROTECTED_TARGET " + ($escort.getEnemy() == $subject))'""",
             "echo RELEASED", """script '$subject.setKey("forced_march", "0")'""", "waitMsec 5500"]
+    if args.academy_orders:
+        label = "kejim-academy-orders"
+        config = profile / "jkx/configs" / (label + ".cfg")
+        commands = ["developer 1", "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters",
+                    "in_alwaysRun 0", "setviewpos 335 -1796 8 0", "waitMsec 1000", "ai_debugActions scout",
+                    'spawn rosh_penin_noforce name scout onlyTarget danger notarget 1 origin "480 -1736 -62" angle 180 behavior bs_sleep awakescript BS_SEARCH',
+                    "openq4_testInput 800 forward 127 run", "waitMsec 1800", "echo SEARCH_SAVE", "listSpawnArgs scout", "testMission scout",
+                    "saveGame AcademySearchFixture", "waitMsec 800", "loadGame AcademySearchFixture", "waitMsec 150",
+                    "echo SEARCH_LOAD", "listSpawnArgs scout", "testMission scout", "echo SEARCH_CONTINUE",
+                    *["waitMsec 1000; testMission scout" for _ in range(16)],
+                    "setviewpos 150 -1700 8 0", "echo START_WANDER", """script '$scout.jkxSetActor("SET_BEHAVIOR_STATE", 10)'""",
+                    *["waitMsec 1000; testMission scout" for _ in range(14)],
+                    """script '$scout.jkxSetActor("SET_BEHAVIOR_STATE", 3)'""", "waitMsec 500",
+                    'script "$scout.setOrigin(\'230 -1796 -62\')"', "waitMsec 300",
+                    "echo START_FLEE", "testMission scout", """script '$scout.jkxSetActor("SET_BEHAVIOR_STATE", 11)'""",
+                    'spawn stormtrooper name danger source_targetname danger origin "290 -1796 -62" behavior bs_wait',
+                    """script '$scout.setNamedEnemy("danger")'""",
+                    *["waitMsec 100; testMission scout" for _ in range(10)],
+                    *["waitMsec 500; testMission scout" for _ in range(4)],
+                    """script '$scout.jkxSetActor("SET_BEHAVIOR_STATE", 3)'""", "waitMsec 500",
+                    """script 'sys.println("ORDER_EXIT " + $scout.getKey("behavior"))'"""]
     if args.mixed_escort:
         label = "kejim-mixed-escort"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -1642,6 +1664,35 @@ void startRaisedJump() {
         print("Escort shots during protection and after release", protected.count(shots), released.count(shots))
         if not marker or "PROTECTED_TARGET 1" not in protected or shots in protected or shots not in released:
             raise RuntimeError("Follower failed protection or resumed-fire check")
+        return
+    if args.academy_orders:
+        search, _, rest = log.partition("\nSTART_WANDER")
+        wander, _, flee = rest.partition("\nSTART_FLEE")
+        if "testMissionTitle: name=scout mission=jk2 effective=jk3" not in search:
+            raise RuntimeError("Missing Academy actor")
+        if "NPC_WAYPOINT_BRANCH actor=scout" not in search or "NPC_WAYPOINT_WAIT actor=scout" not in search:
+            raise RuntimeError("No search hold or branch")
+        saved, _, loaded = re.sub(r"\^[0-9]", "", search).split("\nSEARCH_SAVE", 1)[1].partition("\nSEARCH_LOAD")
+
+        def search_state(section):
+            return dict(re.findall(r'^"(behavior|searchHome|searchGoal|searchUntil)"\s+"([^"]+)"', section, re.M))
+
+        state = search_state(saved)
+        if ("Game Map Init SaveGame" not in saved or state.get("behavior") != "bs_search" or len(state) != 4
+                or int(state["searchUntil"]) <= 0 or state != search_state(loaded.split("\nSEARCH_CONTINUE")[0])):
+            raise RuntimeError(f"Academy search reload mismatch {state} {search_state(loaded)}")
+        print("Restored", state)
+        for name, section in (("search", search), ("wander", wander), ("flee", flee)):
+            samples = re.findall(r"testMission: name=scout health=[1-9]\d* .*?origin=\(([^)]+)\)", section)
+            print(name, len(set(samples)), "distinct positions")
+            if len(set(samples)) < 2:
+                raise RuntimeError(f"No {name} movement observed")
+        if ("NPC_FLEE actor=scout threat=danger recent=1 evade=1 moving=1" not in flee
+                or float(samples[1].split()[0]) > float(samples[0].split()[0])
+                or min(float(sample.split()[0]) for sample in samples[:11]) >= 210):
+            raise RuntimeError("No retreat away from nearby threat")
+        if "ORDER_EXIT bs_wait" not in flee:
+            raise RuntimeError("Flee order failed to release")
         return
     if args.mixed_escort:
         def origin(name):

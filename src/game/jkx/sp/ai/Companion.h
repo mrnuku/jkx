@@ -48,4 +48,12 @@ constexpr bool DefaultScanDue( int now, int lastCheck, bool hasEnemy, bool ignor
 constexpr bool ReleaseLeaderJK3( bool following, bool assigned, int health ) {
 	return following && ( !assigned || health <= 0 );
 }
+
+constexpr bool WanderPathJK3( int draw ) {
+	return draw < 9;
+}
+
+constexpr bool FleeThreatRecentJK3( int now, int seen ) {
+	return seen > 0 && now - seen < 3000;
+}
 } // namespace jkx

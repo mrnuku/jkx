@@ -300,15 +300,19 @@ void jkxNPC::Commander( jk2::squad_t &group ) {
 	group.nextDecision = gameLocal.time + 100;
 	if ( jkx::SquadEnemyContact( gameLocal.time, group.lastSeenEnemyTime, GetGameTitle( ) == jkx::GAME_JK3 ) ==
 		 jkx::enemyContact_t::DISSOLVE ) {
-		const int enemyNode = enemy.ent->IsType( idActor::Type )
-								  ? jk2::NearestWaypoint( *static_cast<idActor *>( enemy.ent.GetEntity( ) ), -1 )
-								  : -1;
+		// The commander can clear its own enemy before the other members run.
+		idEntity *opponent	= enemy.ent.GetEntity( );
+		int		  enemyNode = -1;
 		for ( int i = 0; i < group.members.Num( ); ++i ) {
 			idEntityPtr<idEntity> reference;
 			reference.SetSpawnId( group.members[ i ] );
 			idEntity *member = reference.GetEntity( );
 			if ( member && member->IsType( jkxNPC::Type ) ) {
-				static_cast<jkxNPC *>( member )->StartLostEnemySearch( enemyNode, DebugActions( ) );
+				jkxNPC *actor = static_cast<jkxNPC *>( member );
+				if ( !actor->AcademyBehavior( ) && enemyNode < 0 && opponent && opponent->IsType( idActor::Type ) ) {
+					enemyNode = jk2::NearestWaypoint( *static_cast<idActor *>( opponent ), -1 );
+				}
+				actor->StartLostEnemySearch( enemyNode, DebugActions( ) );
 			}
 		}
 		group.members.Clear( );
@@ -334,12 +338,23 @@ void jkxNPC::StartLostEnemySearch( int enemyNode, bool traceGroup ) {
 	if ( !CanAcceptSquadGoal( ) ) {
 		return;
 	}
+	const idVec3 lastKnown = enemy.lastKnownPosition;
 	ReleaseCombatPoint( );
 	ClearEnemy( );
 	StopMove( MOVE_STATUS_DONE );
 	spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::IDLE ) );
-	const int own  = jk2::NearestWaypoint( *this, -1, enemyNode );
-	const int home = jk2::WaypointPathCost( own, enemyNode ) < jk2::InfiniteWaypointCost ? enemyNode : own;
+	const bool academy = AcademyBehavior( );
+	const int  own	   = academy ? SearchNode( -1 ) : jk2::NearestWaypoint( *this, -1, enemyNode );
+	int		   home	   = own;
+	if ( academy ) {
+		const int area = aas ? PointReachableAreaNum( lastKnown ) : 0;
+		aasPath_t path;
+		if ( own > 0 && area > 0 && PathToGoal( path, own, physicsObj.GetOrigin( ), area, lastKnown ) ) {
+			home = area;
+		}
+	} else if ( jk2::WaypointPathCost( own, enemyNode ) < jk2::InfiniteWaypointCost ) {
+		home = enemyNode;
+	}
 	if ( home >= 0 ) {
 		SearchStart( home );
 		spawnArgs.SetBool( "temporarySearch", true );
