@@ -3506,9 +3506,13 @@
         "jk3sp": {
           "source": ["game/wp_saber.cpp:ForceSeeing"],
           "classification": "specialized",
-          "notes": "Academy SP wp_saber.cpp activation and expiry differ from MP w_force.c. See Academy SP Force ownership baseline.",
-          "status": {"activate": "open"},
-          "reference": "jkx-force-source-inventory.md"
+          "notes": "Timed activation measured. Reveal eligibility and occlusion require review.",
+          "status": {"activate": "partial"},
+          "reference": "jkx-force-source-inventory.md",
+          "owner": "src/game/jkx/jk3sp/force/Powers.inl:ForcePowerStartJK3",
+          "decisionOwner": "JKX",
+          "fixture": "tools/tests/jkx_academy_force.py",
+          "reviewed": ["game/wp_saber.cpp:ForceSeeing"]
         },
         "jk3mp": {
           "source": ["game/w_force.c:ForceSeeing"],
@@ -3538,9 +3542,13 @@
         "jk3sp": {
           "source": ["game/wp_saber.cpp:ForceProtect"],
           "classification": "specialized",
-          "notes": "Academy SP wp_saber.cpp activation and expiry differ from MP w_force.c. See Academy SP Force ownership baseline.",
-          "status": {"activate": "open"},
-          "reference": "jkx-force-source-inventory.md"
+          "notes": "Activation and exclusion measured. Damage-type exceptions need qualification.",
+          "status": {"activate": "partial"},
+          "reference": "jkx-force-source-inventory.md",
+          "owner": "src/game/jkx/jk3sp/force/Powers.inl:ForcePowerStartJK3",
+          "decisionOwner": "JKX",
+          "fixture": "tools/tests/jkx_academy_force.py",
+          "reviewed": ["game/wp_saber.cpp:ForceProtect"]
         },
         "jk3mp": {
           "source": ["game/w_force.c:ForceProtect"],
@@ -3570,9 +3578,13 @@
         "jk3sp": {
           "source": ["game/wp_saber.cpp:ForceAbsorb"],
           "classification": "specialized",
-          "notes": "Academy SP wp_saber.cpp activation and expiry differ from MP w_force.c. See Academy SP Force ownership baseline.",
-          "status": {"activate": "open"},
-          "reference": "jkx-force-source-inventory.md"
+          "notes": "Activation measured. Partial incoming power conversion. NPC interactions require qualification.",
+          "status": {"activate": "partial"},
+          "reference": "jkx-force-source-inventory.md",
+          "owner": "src/game/jkx/jk3sp/force/Powers.inl:ForcePowerStartJK3",
+          "decisionOwner": "JKX",
+          "fixture": "tools/tests/jkx_academy_force.py",
+          "reviewed": ["game/wp_saber.cpp:ForceAbsorb"]
         },
         "jk3mp": {
           "source": ["game/w_force.c:ForceAbsorb", "game/w_force.c:WP_AbsorbConversion"],
@@ -3602,9 +3614,13 @@
         "jk3sp": {
           "source": ["game/wp_saber.cpp:ForceRage"],
           "classification": "specialized",
-          "notes": "Academy SP wp_saber.cpp activation and expiry differ from MP w_force.c. See Academy SP Force ownership baseline.",
-          "status": {"activate": "open"},
-          "reference": "jkx-force-source-inventory.md"
+          "notes": "Activation, exhaustion and early stop measured. Damage mitigation needs encounter qualification.",
+          "status": {"activate": "partial"},
+          "reference": "jkx-force-source-inventory.md",
+          "owner": "src/game/jkx/jk3sp/force/Powers.inl:ForcePowerStartJK3",
+          "decisionOwner": "JKX",
+          "fixture": "tools/tests/jkx_academy_force.py",
+          "reviewed": ["game/wp_saber.cpp:ForceRage"]
         },
         "jk3mp": {
           "source": ["game/w_force.c:ForceRage"],
@@ -3634,9 +3650,13 @@
         "jk3sp": {
           "source": ["game/wp_saber.cpp:ForceDrain"],
           "classification": "specialized",
-          "notes": "Academy SP wp_saber.cpp activation and expiry differ from MP w_force.c. See Academy SP Force ownership baseline.",
-          "status": {"activate": "open"},
-          "reference": "jkx-force-source-inventory.md"
+          "notes": "Ranged resource transfer and release exercised. Grab counters and counters by other Jedi remain partial.",
+          "status": {"activate": "partial"},
+          "reference": "jkx-force-source-inventory.md",
+          "owner": "src/game/jkx/jk3sp/force/Drain.inl:ForceDrainJK3",
+          "decisionOwner": "JKX",
+          "fixture": "tools/tests/jkx_academy_force.py",
+          "reviewed": ["game/wp_saber.cpp:ForceDrain"]
         },
         "jk3mp": {
           "source": ["game/w_force.c:ForceDrain", "game/w_force.c:ForceDrainDamage", "game/w_force.c:ForceShootDrain"],

@@ -1,4 +1,5 @@
 #pragma once
+#include "../force/Powers.h"
 
 #include "../ai/Jedi.h"
 #include "../OutcastRandom.h"
@@ -47,6 +48,10 @@ inline void ForceLightningDamage( idActor &caster, idEntity *target, const idVec
 	if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
 		gameLocal.Printf( "JEDI_LIGHTNING_HIT t=%d caster=%s target=%s damage=%d\n", gameLocal.time, caster.GetName( ),
 						  target->GetName( ), damage );
+	}
+	if ( damage > 0 && ActiveRank( *target, campaignPower_t::Absorb ) ) {
+		const int residual = AbsorbConversion( *target, caster.spawnArgs.GetInt( "force_lightning_level" ), 1 );
+		damage			   = residual == 0 ? 0 : damage / ( residual == 1 ? 4 : 2 );
 	}
 	if ( damage > 0 ) {
 		target->Damage( &caster, &caster, forward, "damage_force_lightning", damage, INVALID_JOINT );

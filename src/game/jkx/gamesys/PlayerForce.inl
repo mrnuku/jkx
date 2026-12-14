@@ -58,6 +58,10 @@ void idPlayer::UseJK2ForceBinding( const char *name ) {
 		gameLocal.Warning( "JKX: unknown Force power '%s'", *name ? name : selectedForcePower.GetString( ) );
 		return;
 	}
+	if ( selected == firstAcademyBinding + int( jkx::campaignPower_t::Drain ) ) {
+		forceConsoleBinding = selected;
+		return;
+	}
 	if ( selected >= firstAcademyBinding ) {
 		TriggerJK2ForceBinding( selected );
 		return;
@@ -183,7 +187,8 @@ void idPlayer::UpdateJK2ForceHeal( ) {
 
 static bool CanGripJK2Actor( const idPlayer *player, const idEntity *target ) {
 	return target != NULL && target->IsType( idAI::Type ) && target->health > 0 && target->fl.takedamage &&
-		   !target->IsHidden( ) && target->GetBindMaster( ) == NULL &&
+		   !target->IsHidden( ) && !jkx::ActiveRank( *target, jkx::campaignPower_t::Absorb ) &&
+		   target->GetBindMaster( ) == NULL &&
 		   ( target->IsType( jkxJedi::Type ) || target->spawnArgs.GetBool( "force_grippable" ) ) &&
 		   !target->spawnArgs.GetBool( "force_immune" ) && static_cast<const idActor *>( target )->team != player->team;
 }
@@ -320,7 +325,8 @@ void idPlayer::ForceTelepathy( ) {
 		return;
 	}
 	idEntity *target = gameLocal.GetTraceEntity( trace );
-	if ( !target || target->spawnArgs.GetBool( "force_immune" ) || trace.fraction <= 0.0f ||
+	if ( !target || jkx::ActiveRank( *target, jkx::campaignPower_t::Sight ) ||
+		 target->spawnArgs.GetBool( "force_immune" ) || trace.fraction <= 0.0f ||
 		 jkxSaberMoveController::IsPaired( this ) ||
 		 spawnArgs.GetInt( "force_weapon_until" ) - gameLocal.time >= 800 ) {
 		return;

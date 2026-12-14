@@ -12705,7 +12705,8 @@ void idPlayer::EvaluateControls( void ) {
 	if ( IsJK2ForceWorld( ) && gameLocal.isNewFrame ) {
 		if ( jkx::AcademyForce( *this ) ) {
 			jkx::ForcePowersUpdateJK3( *this, CanUseJK2Force( this ) );
-			if ( spawnArgs.GetInt( "force_stand_until" ) > gameLocal.time ) {
+			if ( spawnArgs.GetInt( "force_stand_until" ) > gameLocal.time ||
+				 spawnArgs.GetInt( "force_drain_grabbed" ) > gameLocal.time ) {
 				usercmd.forwardmove = 0;
 				usercmd.rightmove	= 0;
 				usercmd.upmove		= 0;
@@ -12719,6 +12720,12 @@ void idPlayer::EvaluateControls( void ) {
 	// update the viewangles
 	UpdateViewAngles();
 	if ( IsJK2ForceWorld( ) && gameLocal.isNewFrame ) {
+		if ( jkx::AcademyForce( *this ) ) {
+			const int drain = firstAcademyBinding + int( jkx::campaignPower_t::Drain );
+			jkx::ForceDrainJK3( *this, viewAngles.ToForward( ),
+								CanUseJK2Force( this ) &&
+									( forceHeldBinding == drain || forceConsoleBinding == drain ) );
+		}
 		UpdateJK2ForceGrip( );
 		UpdateJK2ForceLightning( );
 	}

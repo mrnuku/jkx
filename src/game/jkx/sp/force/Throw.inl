@@ -9,6 +9,10 @@ static bool ApplyForceThrow( idPlayer *player, idEntity *entity, bool pull, int 
 		return ThrowLooseTarget( *player, *entity, pull, powerLevel );
 	}
 	if ( entity->IsType( jkxJedi::Type ) ) {
+		powerLevel = jkx::AbsorbConversion( *entity, powerLevel, 15 );
+		if ( !powerLevel ) {
+			return true;
+		}
 		return static_cast<jkxJedi *>( entity )->ReceiveForceThrow( *player, pull, powerLevel );
 	}
 	idPhysics	*physics   = entity->GetPhysics( );
