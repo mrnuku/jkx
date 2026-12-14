@@ -572,7 +572,8 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 	if ( spawnArgs.FindKey( "attack_accuracy" ) != NULL ) {
 		attack_accuracy = spawnArgs.GetFloat( "attack_accuracy" );
 	}
-	if ( ( AcademyBehavior( ) && sharedWeapon == jkx::weapon_t::WP_REPEATER ) ||
+	if ( ( AcademyBehavior( ) &&
+		   ( sharedWeapon == jkx::weapon_t::WP_REPEATER || sharedWeapon == jkx::weapon_t::WP_ROCKET_LAUNCHER ) ) ||
 		 sharedWeapon == jkx::weapon_t::WP_BLASTER || jkx::PistolAim( sharedWeapon ) ||
 		 sharedWeapon == jkx::weapon_t::WP_NOGHRI_STICK || sharedWeapon == jkx::weapon_t::WP_CONCUSSION ||
 		 sharedWeapon == jkx::weapon_t::WP_SCEPTER || sharedWeapon == jkx::weapon_t::WP_BOWCASTER ) {

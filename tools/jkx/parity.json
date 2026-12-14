@@ -287,15 +287,20 @@
           "excluded": "Outcast bot dispatch has no campaign NPC controller."
         },
         "jk3sp": {
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::State_Trooper",
+          "reviewed": [
+            "game/AI_RocketTrooper.cpp:NPC_BSRT_Default"
+          ],
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "source": [
             "game/AI_RocketTrooper.cpp:NPC_BSRT_Default"
           ],
-          "classification": "unresolved",
+          "classification": "exclusive",
           "status": {
-            "decision": "open"
+            "decision": "partial"
           },
-          "notes": "Leave patrol for flight and resume after landing. Entry point indexed, execution requires independent evidence."
+          "notes": "Officer takeoff, native hover and approach, explosive range and ground weapon cooldown verified in Yavin1b. Crewman jump routing and jet effects remain open."
         },
         "jk3mp": {
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",

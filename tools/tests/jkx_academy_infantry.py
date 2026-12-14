@@ -8,6 +8,7 @@ from jkx_academy_force import PROFILE, ROOT, RUNTIME, native_run
 
 GROUPS = {
     "staff": (("tusken", 47), ("noghri", 43), ("tuskensniper", 320)),
+    "rocket": (("rockettrooper2officer", 420), ("rockettrooper2", 420)),
     "heavy": (("hazardtrooper", 420), ("hazardtrooperconcussion", 420)),
     "ranged": (("saboteursniper", 420), ("gran2", 53), ("gran", 380)),
 }
@@ -54,7 +55,18 @@ def run(q4, skill, group):
         before, after = map(int, re.findall(r"testMission: name=victim health=(-?\d+)", section))
         print(role, "victim health", before, "to", after)
         assert after < before
-        if group == "heavy":
+        if group == "rocket":
+            officer = role.endswith("officer")
+            assert ("JK3_JET actor=hunter" in section) == officer
+            if officer:
+                height = re.search(r"testMission: name=hunter .*?origin=\(.*? .*? ([.\d]+)", section)
+                assert height and float(height[1]) > 920, height
+            else:
+                shots = list(map(int, re.findall(r"(\d+) hunter: attack rocket ", section)))
+                assert len(shots) == section.count("WEAPON_SHOT actor=hunter weapon=weapon_rocket ")
+                assert len(shots) >= 2 and all(b - a >= 600 for a, b in zip(shots, shots[1:])), shots
+            assert "hunter: attack " + ("repeater" if officer else "rocket") in section
+        elif group == "heavy":
             assert "JK3_TROOP actor=hunter head=hunter slot=0" in section
         elif group == "ranged":
             attack = {"saboteursniper": "disruptor", "gran": "thermal", "gran2": "melee"}[role]
