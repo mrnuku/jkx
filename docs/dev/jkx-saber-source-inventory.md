@@ -1832,8 +1832,13 @@ Declaration, data table or other file-level reference.
 | Line | Definition | Crosswalk |
 |---:|---|---|
 | — | [`ReflectSaberBolt`](../../src/game/jkx/weapon/JK2CombatPolicy.h "ReflectSaberBolt") | — |
-| — | [`GiveWeaponName`](../../src/game/jkx/weapon/JK2CombatPolicy.h "GiveWeaponName") | — |
 | — | [`SaberFlightSpeed`](../../src/game/jkx/weapon/JK2CombatPolicy.h "SaberFlightSpeed") | — |
+
+### [src/game/jkx/weapon/WeaponIdentity.h](../../src/game/jkx/weapon/WeaponIdentity.h)
+
+| Line | Definition | Crosswalk |
+|---:|---|---|
+| — | [`GiveWeaponName`](../../src/game/jkx/weapon/WeaponIdentity.h "GiveWeaponName") | — |
 
 ### [src/game/jkx/weapon/LooseSaber.cpp](../../src/game/jkx/weapon/LooseSaber.cpp)
 
