@@ -42,7 +42,10 @@ protected:
 	idVec3				 sightOffset;
 	idVec3				 sightForward;
 	stateResult_t State_DefaultCombat( const stateParms_t &parms );
+	void EnsureOrderLocomotion( );
 	bool UpdateWeaponGoal( );
+	bool SafePathExistsJK3( int destinationArea, const idVec3 &destination, const idVec3 &danger,
+							float dangerDistanceSquared );
 	void UpdateInfantryCombat( );
 	idEntity *FindCombatPoint( const idEntity &target, int &cost ) override;
 	bool EvaluateCombatPoint( idEntity &point, const idEntity &target, int &cost ) override;
