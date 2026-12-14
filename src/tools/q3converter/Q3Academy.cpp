@@ -3,6 +3,7 @@
 #include "Q3Academy.h"
 #include "../../framework/GameDirPolicy.h"
 #include "Q3Icarus.h"
+#include "Q3Skeletal.h"
 #include "../../idlib/LangDict.h"
 
 namespace q3converter {
@@ -53,10 +54,17 @@ struct image_t {
 	const char *source;
 };
 
-const image_t images[] = {
-	{ "gfx/effects/fire2", "gfx/effects/fire2.jpg" }, { "gfx/effects/fire3", "gfx/effects/fire3.jpg" },
-	{ "gfx/effects/fire4", "gfx/effects/fire4.jpg" }, { "gfx/misc/black_smoke2", "gfx/effects/black_smoke2.tga" },
-	{ "gfx/misc/steam", "gfx/misc/steam.jpg" },		  { "wake", "gfx/misc/splash.jpg" } };
+const image_t images[] = { { "gfx/effects/fire2", "gfx/effects/fire2.jpg" },
+						   { "gfx/effects/fire3", "gfx/effects/fire3.jpg" },
+						   { "gfx/effects/fire4", "gfx/effects/fire4.jpg" },
+						   { "gfx/misc/black_smoke2", "gfx/effects/black_smoke2.tga" },
+						   { "gfx/misc/steam", "gfx/misc/steam.jpg" },
+						   { "wake", "gfx/misc/splash.jpg" },
+						   { "gfx/effects/alpha_smoke", "gfx/effects/alpha_smoke.tga" },
+						   { "gfx/effects/whiteFlare", "gfx/effects/whiteflare.jpg" },
+						   { "gfx/effects/flamejet", "gfx/effects/flamejet.jpg" },
+						   { "gfx/effects/ftail", "gfx/effects/ftail.jpg" },
+						   { "gfx/effects/ftail1", "gfx/effects/ftail1.jpg" } };
 
 struct range_t {
 	double v[ 6 ] = { };
@@ -80,6 +88,12 @@ struct range_t {
 			}
 			value = end;
 			++i;
+		}
+		if ( width == 6 && i == 3 ) {
+			for ( int j = 0; j < 3; ++j ) {
+				v[ j + 3 ] = v[ j ];
+			}
+			i = 6;
 		}
 		if ( width == 2 && i == 1 ) {
 			v[ 1 ] = v[ 0 ];
@@ -108,7 +122,7 @@ struct range_t {
 	}
 };
 
-bool Particle( idLexer &lex, const char *name, int index, idStr &output ) {
+bool Particle( idLexer &lex, const char *name, int index, idStr &output, int interval = 0, bool tail = false ) {
 	idToken		token;
 	idDict		fields;
 	idList<int> shaders;
@@ -136,7 +150,8 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output ) {
 				}
 				shaders.Append( i );
 			}
-		} else if ( !token.Icmp( "size" ) || !token.Icmp( "alpha" ) || !token.Icmp( "rgb" ) ) {
+		} else if ( !token.Icmp( "size" ) || !token.Icmp( "alpha" ) || !token.Icmp( "rgb" ) ||
+					!token.Icmp( "length" ) ) {
 			if ( !prefix.IsEmpty( ) || !lex.ExpectTokenString( "{" ) ) {
 				return false;
 			}
@@ -172,22 +187,54 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output ) {
 	if ( !fields.FindKey( "size.end" ) ) {
 		end = size;
 	}
+	range_t length;
+	range_t finalLength;
+	range_t finalTint;
+	if ( !length.Read( fields, "length.start" ) || !finalLength.Read( fields, "length.end" ) ||
+		 !finalTint.Read( fields, "rgb.end", 6, 1 ) ) {
+		return false;
+	}
+	if ( !fields.FindKey( "length.end" ) ) {
+		finalLength = length;
+	}
+	const bool tintChange = interval && fields.FindKey( "rgb.end" );
 	acceleration.v[ 2 ] += gravity.v[ 0 ];
 	acceleration.v[ 5 ] += gravity.v[ 1 ];
 	for ( int i = 0; i < shaders.Num( ); ++i ) {
 		const image_t &image	= images[ shaders[ i ] ];
 		idStr		   material = image.shader;
 		material.StripPath( );
-		output += va( "emitter \"%s_%d_%d\" { duration 0.2,0.2 count ", name, index, i );
-		output += count.Format( shaders.Num( ) ) + "\nsprite { duration " + life.Format( 1000 );
+		const double duration = interval ? interval * 0.001 : 0.2;
+		output += va( "emitter \"%s_%d_%d\" { duration %g,%g count ", name, index, i, duration, duration );
+		output += count.Format( shaders.Num( ) ) + ( tail ? "\nline { duration " : "\nsprite { duration " ) +
+				  life.Format( 1000 );
 		output += idStr( image.source ).Find( ".tga" ) >= 0 ? "  material " : " blend add material ";
 		output += "\"jk3/env/" + material + "\"\nstart { position { box " + origin.Format( ) + " } velocity { box " +
 				  velocity.Format( );
-		output += " } acceleration { box " + acceleration.Format( ) + " } rotate { box " + rotation.Format( 360 );
-		output += " } size { box " + size.Format( 1, true ) + " } tint { box " + tint.Format( ) + " } fade { box " +
-				  fade.Format( );
-		output += " } }\nmotion { size { envelope linear } fade { envelope linear } }\nend { size { box ";
-		output += end.Format( 1, true ) + " } fade { box " + finalFade.Format( ) + " } }\n}\n}\n";
+		output += " } acceleration { box " + acceleration.Format( );
+		if ( !tail ) {
+			output += " } rotate { box " + rotation.Format( 360 );
+		}
+		output += " } size { box " + size.Format( 1, !tail ) + " } tint { box " + tint.Format( ) + " } fade { box " +
+				  fade.Format( ) + " }";
+		if ( tail ) {
+			output += va( " length { box %g,0,0,%g,0,0 }", length.v[ 0 ], length.v[ 1 ] );
+		}
+		output += " }\nmotion { size { envelope linear } fade { envelope linear }";
+		if ( tail ) {
+			output += " length { envelope linear }";
+		}
+		if ( tintChange ) {
+			output += " tint { envelope linear }";
+		}
+		output += "\n}\nend { size { box " + end.Format( 1, !tail ) + " } fade { box " + finalFade.Format( ) + " }";
+		if ( tail ) {
+			output += va( " length { box %g,0,0,%g,0,0 }", finalLength.v[ 0 ], finalLength.v[ 1 ] );
+		}
+		if ( tintChange ) {
+			output += " tint { box " + finalTint.Format( ) + " }";
+		}
+		output += " }\n}\n}\n";
 	}
 	return true;
 }
@@ -207,26 +254,39 @@ bool Environment( assetSet_t &assets ) {
 		materials += leaf.Find( ".tga" ) >= 0 ? "blend" : "add";
 		materials += "\nmap " + path + "\nclamp\nvertexColor\n}\n}\n";
 	}
-	const char *effects[] = { "fire_wall", "waterfall_mist", "waterfall_splash" };
+	const char *effects[] = { "fire_wall",	"waterfall_mist", "waterfall_splash",
+							  "boba/fthrw", "boba/jetsp",	  "rockettrooper/flamenew" };
 	for ( const char *name : effects ) {
 		idList<byte> data;
-		const idStr	 path = va( "effects/env/%s.efx", name );
+		idStr		 leaf = name;
+		leaf.StripPath( );
+		const bool	attached = leaf != name;
+		const idStr path	 = va( attached ? "effects/%s.efx" : "effects/env/%s.efx", name );
 		if ( !Source( assets, path, data ) ) {
 			return false;
 		}
 		idLexer lex( ( const char * )data.Ptr( ), data.Num( ) - 1, path, lexerFlags );
 		idStr	output = va( "effect effects/jk3/%s\n{\nsize 512\n", name );
 		idToken token;
-		int		index = 0;
+		int		index	 = 0;
+		int		interval = 0;
 		while ( lex.ReadToken( &token ) ) {
-			if ( ( token.Icmp( "Particle" ) && token.Icmp( "OrientedParticle" ) ) ||
-				 !Particle( lex, name, index, output ) ) {
+			if ( attached && !token.Icmp( "repeatDelay" ) && !index ) {
+				interval = lex.ParseInt( );
+				if ( interval <= 0 ) {
+					return false;
+				}
+				continue;
+			}
+			const bool tail = attached && !token.Icmp( "Tail" );
+			if ( ( !tail && token.Icmp( "Particle" ) && token.Icmp( "OrientedParticle" ) ) ||
+				 !Particle( lex, leaf, index, output, interval, tail ) ) {
 				common->Warning( "jkxQ3Convert: bad particle %s line %d", name, lex.GetLineNum( ) );
 				return false;
 			}
 			++index;
 		}
-		if ( lex.HadError( ) || index != ( idStr::Cmp( name, "waterfall_mist" ) == 0 ? 1 : 2 ) ||
+		if ( lex.HadError( ) || ( attached ? !interval || !index : index != ( leaf == "waterfall_mist" ? 1 : 2 ) ) ||
 			 !WriteText( va( "effects/jk3/%s.fx", name ), output + "}\n" ) ) {
 			return false;
 		}
