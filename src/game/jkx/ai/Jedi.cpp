@@ -2261,7 +2261,14 @@ void jkxJedi::CheckDecreaseSaberAnimLevel( bool attacking ) {
 	}
 }
 
+bool jkxJedi::FastParryJK3( ) const {
+	return jkx::ForceClass( *this, "alora" ) || jkx::ForceClass( *this, "tavion" ) || IsShadowtrooper( );
+}
+
 bool jkxJedi::QuickReactions( ) const {
+	if ( AcademyBehavior( ) && FastParryJK3( ) ) {
+		return true;
+	}
 	const int	defense	 = spawnArgs.GetInt( "saber_defense" );
 	const char *npcClass = spawnArgs.GetString( "npc_class", GetEntityDefName( ) );
 	const int skill	  = g_skill.GetInteger( );
@@ -2634,12 +2641,19 @@ bool jkxJedi::SaberBlockAt( const idVec3 &incoming, const idVec3 &motion, float 
 	return true;
 }
 
+int jkxJedi::ReCalcParryTime( jk2::jediDefense_t defense, int torsoRemaining ) const {
+	const int skill = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
+	if ( AcademyBehavior( ) ) {
+		return jkx::JediReCalcParryTimeJK3( JediRandomInt, skill, Rank( ), FastParryJK3( ), defense, torsoRemaining,
+											SaberInFlight( ) );
+	}
+	return jk2::JediReCalcParryTime( JediRandomInt, skill, Rank( ), !idStr::Icmp( GetEntityDefName( ), "tavion" ),
+									 defense, torsoRemaining, SaberInFlight( ) );
+}
+
 void jkxJedi::SetDefenseTimers( jk2::jediDefense_t defense, bool missile ) {
 	const int torsoRemaining = Max( 0, animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( ) - gameLocal.time );
-	const int skill	   = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
-	const bool			  tavion   = idStr::Icmp( GetEntityDefName( ), "tavion" ) == 0;
-	const jk2::jediRank_t rank	   = Rank( );
-	// SaberBlockGo sets the defense debounce. SaberBlock rolls again for its own rethink timer.
+	const jk2::jediRank_t rank			 = Rank( );
 	if ( defense != jk2::jediDefense_t::NONE ) {
 		spawnArgs.SetInt( "gripping", 0 );
 		if ( spawnArgs.GetInt( "npc_force_channel", "-1" ) == FORCE_GRIP && spawnArgs.GetInt( "npc_force_target" ) ) {
@@ -2648,8 +2662,7 @@ void jkxJedi::SetDefenseTimers( jk2::jediDefense_t defense, bool missile ) {
 				tactic = READY;
 			}
 		}
-		const int defenseDelay =
-			jk2::JediReCalcParryTime( JediRandomInt, skill, rank, tavion, defense, torsoRemaining, SaberInFlight( ) );
+		const int defenseDelay = ReCalcParryTime( defense, torsoRemaining );
 		spawnArgs.SetInt( "saberDefenseDebounce",
 						  Max( spawnArgs.GetInt( "saberDefenseDebounce" ), gameLocal.time + defenseDelay ) );
 		spawnArgs.SetInt( "taunting", 0 );
@@ -2659,8 +2672,12 @@ void jkxJedi::SetDefenseTimers( jk2::jediDefense_t defense, bool missile ) {
 		return;
 	}
 	if ( defense == jk2::jediDefense_t::DODGE ) {
-		const int until = gameLocal.time + torsoRemaining -
-						  ( rank > jk2::RANK_LT_COMM && idStr::Icmp( GetEntityDefName( ), "desann" ) != 0 ? 200 : 0 );
+		const int until =
+			gameLocal.time + torsoRemaining -
+			( rank > jk2::RANK_LT_COMM && !( AcademyBehavior( ) ? jkx::ForceClass( *this, "desann" )
+																: !idStr::Icmp( GetEntityDefName( ), "desann" ) )
+				  ? 200
+				  : 0 );
 		spawnArgs.SetInt( "parryReCalcTime", until );
 		spawnArgs.SetInt( "parryTime", until );
 		return;
@@ -2668,12 +2685,11 @@ void jkxJedi::SetDefenseTimers( jk2::jediDefense_t defense, bool missile ) {
 	if ( !SaberInFlight( ) ) {
 		IgniteBlade( GetEnemy( ), false );
 	}
-	const int debounce =
-		jk2::JediReCalcParryTime( JediRandomInt, skill, rank, tavion, defense, torsoRemaining, SaberInFlight( ) );
+	const int debounce = ReCalcParryTime( defense, torsoRemaining );
 	spawnArgs.SetInt( "parryReCalcTime", gameLocal.time + JediRandomInt( debounce + 1 ) );
 	if ( !jk2::JediTimerActive( spawnArgs.GetInt( "parryTime" ), gameLocal.time ) ) {
 		int hold = debounce;
-		if ( tavion ) {
+		if ( AcademyBehavior( ) ? FastParryJK3( ) : !idStr::Icmp( GetEntityDefName( ), "tavion" ) ) {
 			hold = debounce / 2 + JediRandomInt( 3 * debounce / 2 - debounce / 2 + 1 );
 		} else if ( rank < jk2::RANK_LT_JG ) {
 			hold *= 1 + JediRandomInt( 2 );

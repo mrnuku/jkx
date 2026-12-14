@@ -8,4 +8,34 @@ inline int JediAggressionJK3( int aggression, bool friendly, bool desann ) {
 	const int upper = friendly ? 7 : desann ? 20 : 10;
 	return aggression < lower ? lower : aggression > upper ? upper : aggression;
 }
+
+template<class Random>
+inline int JediReCalcParryTimeJK3( Random &random, int skill, jk2::jediRank_t rank, bool fastClass,
+								   jk2::jediDefense_t defense, int torsoRemaining, bool inFlight ) {
+	if ( defense == jk2::jediDefense_t::DODGE || defense == jk2::jediDefense_t::CARTWHEEL ) {
+		return torsoRemaining;
+	}
+	if ( inFlight ) {
+		return ( 1 + random( 3 ) ) * 50;
+	}
+	const int baseTime = JediRankParryTime( random,
+											skill == 0	 ? 400
+											: skill == 1 ? 200
+														 : 100,
+											rank, fastClass, defense );
+	switch ( defense ) {
+		case jk2::jediDefense_t::DUCK:
+		case jk2::jediDefense_t::DUCK_PARRY:
+			return baseTime + 250;
+		case jk2::jediDefense_t::JUMP:
+		case jk2::jediDefense_t::JUMP_PARRY:
+			return baseTime + 400;
+		case jk2::jediDefense_t::FORCE_JUMP:
+			return baseTime + 300;
+		case jk2::jediDefense_t::OTHER:
+			return baseTime + 50;
+		default:
+			return baseTime;
+	}
+}
 }

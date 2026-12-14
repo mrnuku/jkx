@@ -781,6 +781,17 @@ static bool CheckParryDelays( ) {
 	}
 	IdleDraws rolls = { { 103, 0, 2 }, { 151, 3, 3 }, 0, true };
 	using jk2::jediDefense_t;
+	IdleDraws academy = { { 2, 0, 1 }, { 3, 3, 2 }, 0, true };
+	if ( jkx::JediReCalcParryTimeJK3( academy, 2, jk2::RANK_LT, true, jediDefense_t::PARRY, 0, false ) != 50 ||
+		 jkx::JediReCalcParryTimeJK3( academy, 1, jk2::RANK_LT, true, jediDefense_t::DUCK_PARRY, 0, false ) != 350 ||
+		 jkx::JediReCalcParryTimeJK3( academy, 0, jk2::RANK_LT, true, jediDefense_t::JUMP, 0, false ) != 600 ||
+		 jkx::JediReCalcParryTimeJK3( academy, 2, jk2::RANK_LT, false, jediDefense_t::DODGE, 432, true ) != 432 ||
+		 jkx::JediReCalcParryTimeJK3( academy, 2, jk2::RANK_LT, false, jediDefense_t::OTHER, 0, true ) != 150 ||
+		 jkx::JediReCalcParryTimeJK3( academy, 0, jk2::RANK_LT, false, jediDefense_t::FORCE_JUMP, 0, false ) != 500 ||
+		 jkx::JediReCalcParryTimeJK3( academy, 1, jk2::RANK_CREWMAN, false, jediDefense_t::PARRY, 0, false ) != 400 ||
+		 !academy.valid || academy.count != 3 ) {
+		return false;
+	}
 	IdleDraws disarmed = { { 0, 1, 2 }, { 3, 3, 3 }, 0, true };
 	if ( jk2::JediReCalcParryTime( disarmed, 1, jk2::RANK_LT, true, jediDefense_t::PARRY, 0, true ) != 0 ||
 		 jk2::JediReCalcParryTime( disarmed, 1, jk2::RANK_LT, false, jediDefense_t::DODGE, 465, true ) != 465 ||
