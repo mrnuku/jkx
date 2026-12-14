@@ -2563,3 +2563,10 @@ PM_CanDoKata and G_TryingKataAttack map to the JK3SP two-button request before t
 WP_SabersCheckLock2 keeps the original poses for two single sabers. For Academy duels involving dual or staff, BeginSaberLock selects top or side clips by both styles and requires both animations before binding. G_CheckIncrementLockAnim maps to IncrementLockJK3. AdvanceLockJK3 offsets each side in its own direction. PlayingLock verifies the torso against the saved clip. The ordinary release uses the pair's winning and losing clips. The old hand finisher is restricted to the legacy path. Superbreak selection, natural entry frequency, mixed-title lock presentation and the full opponent matrix remain open.
 
 The converted clip audit resolves 722 distinct bindings per Jaden family and Academy Reborn. A controlled staff versus single entry on Yavin1b resumed with a repeated frame and identical deadline after loading. Both actors played their paired break clips. This fixture requests entry explicitly, so it cannot establish natural lock arbitration.
+
+
+### Academy timed attack movement
+
+G_TryingJumpForwardAttack, PM_CheckJumpForwardAttackMove and G_CheckClampUcmd feed AdjustAttackJK3 and AttackMotionJK3. The actor's command is reserved for the current frame. The controller's accepted pose clock drives subsequent forward input and takeoff via native player physics. The fixture checks the move ID because Q4 abbreviates numeric suffixes in AnimName. Higher ranks are scoped to the test player.
+
+Yavin1b logged the first dual takeoff at 400 ms, both staff butterfly variants at 1790 ms remaining across two trials, and staff kata at 2846 ms remaining. Each applied 250 units/s vertically and yielded a powered damage sample. The dual second launch requires support in its second window and was only checked in the native fixture. Camera offsets, roll cancellation and attack-specific hull adjustment remain open.

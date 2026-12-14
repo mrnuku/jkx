@@ -147,5 +147,7 @@ private:
 	int					 travelDuration		= 1;
 	float				 travelLength		= 0.0f;
 	bool				   bladeExtending		 = false;
+	void AdjustAttackJK3( idPlayer &actor );
+	int					   jumpAttackFrame		 = -1;
 	int					   moveStyle			 = 2;
 };

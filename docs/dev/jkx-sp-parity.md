@@ -4565,3 +4565,5 @@ Academy Yavin1b dual and staff attack passes now carry both active segments. The
 On Yavin1b, holding attack and alt for 250 ms selected BOTH_A6_SABERPROTECT (4000 ms) and BOTH_A7_SOULCAL (3950 ms). Each logged one payment from 100 to 50. The fixture also replayed Pit configuration isolation.
 
 Yavin1b staff against Academy Reborn entered at 39312 ms, reloaded mid-contest and released at 48608 ms. Both actors regained animation control. SP saves pre-dating layout 0x4a4b5817 require a new start. MP serialization is unchanged.
+
+Yavin1b now exercises held attack, dual and staff katas, forward jump attacks, staff configuration reload and a paired lock reload. Both butterfly sides executed across two runs. Pit still rejects Academy hilt selection.

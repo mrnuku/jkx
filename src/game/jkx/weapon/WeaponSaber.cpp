@@ -398,6 +398,10 @@ void jkxWeaponSaber::AdjustSaberAttackStates( idPlayer &player ) {
 		player.spawnArgs.SetInt( "saberBlockingTime", gameLocal.time + 100 );
 		player.usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
 	}
+	if ( equipped &&
+		 jkx::GameVariant( player.GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP ) {
+		static_cast<jkxWeaponSaber *>( player.weapon )->AdjustAttackJK3( player );
+	}
 }
 
 static bool PlayerBlocking( const idPlayer &player ) {
@@ -2517,6 +2521,13 @@ const char *jkxWeaponSaber::SelectSpecial( int style, idVec3 &velocity ) const {
 		const usercmd_t &cmd  = owner->usercmd;
 		if ( !saberMoves.Committed( ) && flight == FLIGHT_HELD && pm_thirdPerson.GetBool( ) &&
 			 !PlayerSaberOpticsActive( *owner ) ) {
+			if ( jumpAttackFrame == gameLocal.framenum ) {
+				const jkx::saberMoveName_t jump =
+					style == 6 ? jkx::LS_JUMPATTACK_DUAL
+							   : ( jk2::RandomInteger( gameLocal.random, 2 ) ? jkx::LS_JUMPATTACK_STAFF_LEFT
+																			 : jkx::LS_JUMPATTACK_STAFF_RIGHT );
+				return jkx::saberMoveData[ jump ].anim;
+			}
 			const jkx::saberMoveName_t special = jkx::SpecialAttackJK3( *owner, style );
 			if ( special != jkx::LS_NONE ) {
 				return jkx::saberMoveData[ special ].anim;
@@ -2734,7 +2745,8 @@ stateResult_t jkxWeaponSaber::AdvanceSaberAttack( ) {
 	swing.Cancel( );
 	const jkxSaberMoveController::phase_t phase = saberMoves.Phase( );
 	const bool							  chooseAdvance =
-		cmd.forwardmove > 0 && !cmd.rightmove && wsfl.attack &&
+		cmd.forwardmove > 0 && !cmd.rightmove && wsfl.attack && jumpAttackFrame != gameLocal.framenum &&
+		!jkx::TryingKataAttackJK3( *owner ) && !( moveStyle >= 6 && ( owner->IsCrouching( ) || cmd.upmove < 0 ) ) &&
 		( saberMoves.Current( ) == jkx::LS_READY || phase == jkxSaberMoveController::PHASE_STRIKE ||
 		  phase == jkxSaberMoveController::PHASE_RETURN || phase == jkxSaberMoveController::PHASE_RECOIL ||
 		  phase == jkxSaberMoveController::PHASE_GUARD );
