@@ -16,6 +16,14 @@ entityDef bolt_bryar_npc {
 
 // Q4 replicates the projectile definition. Keep charge visible to spectators
 // even if the shooter's charging frames were outside their PVS.
+// Academy uses the same FireBryarPistol operation for both pistol definitions.
+entityDef weapon_blaster_pistol {
+	"inherit" "weapon_bryar"
+	"model_view" "jk3_pistol_view_model"
+	"model_world" "academy_pistol_model"
+	"inv_icon" "jk3/classic/w_icon_blaster_pistol"
+}
+
 entityDef bryar_player_projectile_alt_2 {
 	"inherit" "bryar_player_projectile_alt"
 	"bryar_charge" "2"

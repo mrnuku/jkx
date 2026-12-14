@@ -196,7 +196,7 @@ void idPlayer::UpdateAnimState( ) {
 	const bool armed =
 		currentWeapon >= 0 && weaponEnabled && !hiddenWeapon && weapon && !spawnArgs.GetBool( "script_unarmed" );
 	const char *held	   = armed ? spawnArgs.GetString( va( "def_weapon%d", currentWeapon ) ) : "";
-	const bool	pistol	   = idStr::Cmp( held, "weapon_bryar" ) == 0;
+	const bool	pistol = idStr::Cmp( held, "weapon_bryar" ) == 0 || idStr::Cmp( held, "weapon_blaster_pistol" ) == 0;
 	const bool	saber	   = idStr::Cmp( held, "weapon_saber" ) == 0;
 	const bool	thermal	   = idStr::Cmp( held, "weapon_thermal" ) == 0;
 	const bool	deployable = idStr::Cmp( held, "weapon_tripmine" ) == 0 || idStr::Cmp( held, "weapon_detpack" ) == 0;

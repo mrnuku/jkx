@@ -91,13 +91,22 @@ int jkxClassicHud::WeaponAmmo( idPlayer &player, int slot, const char *weapon ) 
 	return player.inventory.HasAmmo( player.inventory.AmmoIndexForWeaponClass( weapon ), 1 );
 }
 
+static const classicWeaponEntry_t academyWeapons[] = {
+	classicWeapons[ 0 ],  { "weapon_blaster_pistol", "WEAPON_BRYAR_PISTOL", "BLASTER_PISTOL_DESC" },
+	classicWeapons[ 2 ],  classicWeapons[ 3 ],
+	classicWeapons[ 4 ],  classicWeapons[ 5 ],
+	classicWeapons[ 6 ],  classicWeapons[ 7 ],
+	classicWeapons[ 8 ],  classicWeapons[ 9 ],
+	classicWeapons[ 10 ], classicWeapons[ 11 ],
+	classicWeapons[ 12 ], classicWeapons[ 1 ] };
+
 const char *jkxClassicHud::WeaponIconJK3( const char *weapon, bool empty ) {
-	static const char *const names[] = { "lightsaber", "briar",	  "blaster",   "disruptor", "bowcaster",
-										 "repeater",   "demp2",	  "flechette", "merrsonn",	"thermal",
-										 "tripmine",   "detpack", "stunbaton" };
-	static_assert( sizeof( names ) / sizeof( names[ 0 ] ) == sizeof( classicWeapons ) / sizeof( classicWeapons[ 0 ] ) );
+	static const char *const names[] = { "lightsaber", "blaster_pistol", "blaster",	  "disruptor", "bowcaster",
+										 "repeater",   "demp2",			 "flechette", "merrsonn",  "thermal",
+										 "tripmine",   "detpack",		 "stunbaton", "briar" };
+	static_assert( sizeof( names ) / sizeof( names[ 0 ] ) == sizeof( academyWeapons ) / sizeof( academyWeapons[ 0 ] ) );
 	int i = 0;
-	for ( const classicWeaponEntry_t &entry : classicWeapons ) {
+	for ( const classicWeaponEntry_t &entry : academyWeapons ) {
 		if ( !idStr::Icmp( weapon, entry.weapon ) ) {
 			return va( "jk3/classic/w_icon_%s%s", names[ i ], empty && i != 0 ? "_na" : "" );
 		}
@@ -186,7 +195,7 @@ static void DrawSelection( idPlayer &player, const idDict &layout, int selected,
 			icons.Append( va( "jk3/classic/f_icon_%s", names[ i ] ) );
 		}
 	} else {
-		for ( const classicWeaponEntry_t &entry : classicWeapons ) {
+		for ( const classicWeaponEntry_t &entry : academyWeapons ) {
 			const int slot = player.GetWeaponIndex( entry.weapon );
 			if ( slot < 0 || slot >= MAX_WEAPONS || !( player.inventory.weapons & ( 1u << slot ) ) ) {
 				continue;
