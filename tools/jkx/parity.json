@@ -1112,7 +1112,11 @@
           "status": {"admit": "implemented", "clear": "implemented", "enemy": "implemented"},
           "reference": "jkx-sp-parity.md#roll-admission-p04",
           "owner": "src/game/jkx/sp/Roll.inl:TryRoll",
-          "reviewed": ["game/bg_pmove.cpp:PM_TryRoll"]
+          "reviewed": ["game/bg_pmove.cpp:PM_TryRoll"],
+          "fixture": "tools/tests/jkx_campaign_roll.py",
+          "gameplay": {"admit": "recorded", "clear": "recorded", "enemy": "recorded"},
+          "revision": "d0ff3fe93",
+          "evidence": "jkx-sp-parity.md#shared-campaign-roll-verification"
         },
         "jk2mp": {
           "source": ["game/bg_pmove.c:PM_TryRoll"],
@@ -1135,15 +1139,17 @@
           "reference": "jkx-player-source-inventory.md#academy-movement",
           "owner": "src/game/jkx/sp/Roll.inl:TryRoll",
           "decisionOwner": "JKX",
-          "fixture": "tools/tests/jkx_academy_movement.py",
+          "fixture": "tools/tests/jkx_campaign_roll.py",
           "reviewed": [
             "game/bg_pmove.cpp:PM_TryRoll"
           ],
           "gameplay": {
-            "admit": "recorded"
+            "admit": "recorded",
+            "clear": "recorded",
+            "enemy": "recorded"
           },
-          "revision": "ab494778b",
-          "evidence": "jkx-sp-parity.md#academy-movement-qualification"
+          "revision": "d0ff3fe93",
+          "evidence": "jkx-sp-parity.md#shared-campaign-roll-verification"
         },
         "jk3mp": {
           "source": ["game/bg_pmove.c:PM_TryRoll"],

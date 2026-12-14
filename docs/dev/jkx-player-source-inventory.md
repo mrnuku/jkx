@@ -185,3 +185,5 @@ P04 shared correction. Both retail PM_TryRoll implementations bypass the path ch
 P04 door detail. G_EntIsUnlockedDoor follows the master leaf and accepts an automatic door or a target with an eligible active trigger. Maglocks use the same receiver search without the activity filter. The Academy trigger_once exception depends on retaining the source class. Legacy converted trigger_multiple declarations may lack that distinction.
 
 P04 native trace mapping. TraceRollPath tests the nearest solid or player clip and includes bounds-only doors and breakable glass in CONTENTS_BODY through native model sweeps. Other bodies cannot mask architecture. The campaign roll fixture exercises both clip representations.
+
+P04 runtime evidence. [Pit and Yavin1b](jkx-sp-parity.md#shared-campaign-roll-verification) passed all 18 admission and recovery scenarios. The live combat exception applies only to path preflight. The normal physics hull still owns traversal.
