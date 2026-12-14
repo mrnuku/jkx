@@ -208,6 +208,7 @@ private:
 	bool TrySpecialJK3( idEntity &opponent );
 	void ScepterDamageJK3( bool slam );
 	void EndSpecialJK3( );
+	bool UpdateTwinsJK3( bool due );
 	int ReCalcParryTime( jk2::jediDefense_t defense, int torsoRemaining ) const;
 	stateResult_t State_Legs_SaberDuck( const stateParms_t &parms );
 	bool LateralEvasionActive( );

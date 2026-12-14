@@ -878,7 +878,29 @@ void jkxJedi::AlliedSplashDamage( idEntity *inflictor, idEntity *attacker, const
 	DamageFrom( inflictor, attacker, direction, damageDef, scale, location, true );
 }
 
+// Group names disambiguate multiple encounters. Empty groups use the retail NPC type lookup.
+static jkxJedi *RoshPartner( const jkxJedi &self, bool twin ) {
+	const char *group = self.spawnArgs.GetString( "encounter" );
+	for ( idEntity *other = gameLocal.spawnedEntities.Next( ); other; other = other->spawnNode.Next( ) ) {
+		if ( other != &self && other->health > 0 && other->IsType( jkxJedi::Type ) &&
+			 other->GetGameTitle( ) == self.GetGameTitle( ) && static_cast<jkxJedi *>( other )->team == self.team &&
+			 other->spawnArgs.GetBool( twin ? "healRosh" : "darkRosh" ) &&
+			 !idStr::Icmp( group, other->spawnArgs.GetString( "encounter" ) ) ) {
+			return static_cast<jkxJedi *>( other );
+		}
+	}
+	return NULL;
+}
+
 void jkxJedi::AdjustHealthByDamage( int damage ) {
+	if ( AcademyBehavior( ) ) {
+		if ( spawnArgs.GetInt( "twinInvincibleUntil" ) > gameLocal.time ) {
+			return;
+		}
+		if ( health > 0 && damage >= health && spawnArgs.GetBool( "darkRosh" ) && RoshPartner( *this, true ) ) {
+			damage = health - 1;
+		}
+	}
 	// Outcast G_Damage still calls the allied NPC pain function for splash.
 	if ( !alliedSplash && spawnArgs.GetInt( "swordInvincibleUntil" ) <= gameLocal.time ) {
 		idAI::AdjustHealthByDamage( damage );
@@ -935,7 +957,7 @@ void jkxJedi::DamageFrom( idEntity *inflictor, idEntity *attacker, const idVec3 
 
 // G_FriendlyFireReaction only counts deliberate direct hits outside combat.
 bool jkxJedi::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &direction, int location ) {
-	if ( CultistDestroyer( ) || spawnArgs.FindKey( "grabTarget" ) ||
+	if ( CultistDestroyer( ) || spawnArgs.GetBool( "waitingForTwins" ) || spawnArgs.FindKey( "grabTarget" ) ||
 		 ( saberMoves.Paired( ) &&
 		   !idStr::Icmpn( animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ), "BOTH_KYLE_PA_", 13 ) ) ) {
 		return false;
@@ -5937,6 +5959,7 @@ void jkxJedi::CombatTimersUpdate( idEntity &opponent ) {
 }
 
 #include "../jk3sp/ai/JediSpecial.inl"
+#include "../jk3sp/ai/Kothos.inl"
 
 bool jkxJedi::CombatDistance( idEntity &opponent, bool holdingGrip ) {
 	const int now = gameLocal.time;
@@ -6291,6 +6314,11 @@ void jkxJedi::ThinkNPC( ) {
 		if ( !leader ) {
 			CheckCloak( );
 		}
+	}
+	if ( AcademyBehavior( ) && ( spawnArgs.GetBool( "darkRosh" ) || spawnArgs.GetBool( "healRosh" ) ) &&
+		 UpdateTwinsJK3( behaviorDue ) ) {
+		UpdateBlade( );
+		return;
 	}
 	idVec3 bladeBase;
 	idMat3 bladeAxis;

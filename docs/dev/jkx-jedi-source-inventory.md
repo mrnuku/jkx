@@ -542,3 +542,9 @@ Staged tests verified 40 profiles across 18 model and skin bindings, including F
 Five fresh medium Yavin1b close starts each spawned boss Kyle at captain rank and style 3 against Academy Luke. No grab request or pair occurred. At 53328 ms Luke accepted a throw at predicted reach 177.7. Live Kyle pairing, offhand strikes during flight and wall releases remain unverified.
 
 Academy NPC_spawn sets NPCAI_HEAL_ROSH, SCF_DONT_FIRE and count 100 for both Kothos profiles. The native duelist job resolves their actual reborn_twin mesh and the Dark Rosh healing bindings. The Kothos_PowerRosh call in Jedi_InSpecialMove is commented out in Academy. Do not grant passive Force regeneration from that unused function.
+
+### Academy linked healing
+
+Raven `Jedi_InSpecialMove` → `Kothos_HealRosh` maps to [UpdateTwinsJK3](../../src/game/jkx/jk3sp/ai/Kothos.inl). The shared damage hook limits a lethal hit to one remaining health while a living ally is available. The helpers use the saved pulse budget and cooldown, native eye traces and an optional matching encounter key. Passive Force transfer is commented out in Academy. Active healing takes priority over retreat. The native policy checks distance, visibility, difficulty and cooldown boundaries. No new save fields or network messages.
+
+Staged Yavin1b, medium, `tools/tests/jkx_academy_jedi.py --twins` with the Q4 path supplied restored 1 → 60 in ten pulses. With `--reload`, both actors restored 1 → 240 in 49 pulses across a mid-heal save, with one stop request. Retreat point scoring, counter powers, beam presentation and phase scripts remain unqualified.
