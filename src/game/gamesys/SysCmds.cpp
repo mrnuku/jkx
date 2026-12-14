@@ -59,6 +59,7 @@ extern void Awakening_TestM01Feedback_f( const idCmdArgs &args );
 #include "../jkx/ai/Jedi.h"
 #include "../jkx/weapon/WeaponSaber.h"
 #include "../jkx/ai/PortableSentry.h"
+#include "../jkx/jk3sp/ai/Seeker.h"
 
 
 /*
@@ -1031,6 +1032,9 @@ static bool GiveJK2Category( idPlayer &player, const char *name, const char *val
 	}
 	if ( items ) {
 		player.spawnArgs.SetInt( "sentry_count", 5 );
+		if ( jkx::GameVariant( player.GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP ) {
+			player.spawnArgs.SetInt( "seeker_count", 5 );
+		}
 		const idDict *goggles = gameLocal.FindEntityDefDict( "light_amp_goggles", false );
 		if ( goggles != NULL && player.FindInventoryItem( "#str_981128" ) == NULL ) {
 			idDict attributes;
@@ -1279,6 +1283,8 @@ static void Cmd_UseShield_f( const idCmdArgs &args ) {
 static void Cmd_UseSeeker_f( const idCmdArgs &args ) {
 	if ( gameLocal.GetLocalPlayer( ) && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
 		cmdSystem->BufferCommandText( CMD_EXEC_INSERT, va( "_impulse%d\n", jkx::useSeekerImpulse ) );
+	} else if ( gameLocal.GetLocalPlayer( ) ) {
+		jkxSeeker::Use( *gameLocal.GetLocalPlayer( ) );
 	}
 }
 

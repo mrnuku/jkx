@@ -116,7 +116,8 @@ struct hudItem_t {
 static const hudItem_t inventoryItems[] = { { "", "ITEM_BINOCULARS", "zoom", "use_electrobinoculars" },
 											{ "#str_981113", "ITEM_BACTA", "bacta", "use_bacta" },
 											{ "#str_981128", "ITEM_LA_GOGGLES", "goggles", "use_lightamp_goggles" },
-											{ "sentry_count", "ITEM_SENTRY_GUN", "sentrygun", "use_sentry" } };
+											{ "sentry_count", "ITEM_SENTRY_GUN", "sentrygun", "use_sentry" },
+											{ "seeker_count", "ITEM_SEEKER", "seeker", "use_seeker" } };
 static constexpr int   itemCount		= sizeof( inventoryItems ) / sizeof( inventoryItems[ 0 ] );
 
 static bool HasItem( idPlayer &player, int index ) {
@@ -124,7 +125,7 @@ static bool HasItem( idPlayer &player, int index ) {
 		return false;
 	}
 	const char *key = inventoryItems[ index ].key;
-	if ( !idStr::Cmp( key, "sentry_count" ) ) {
+	if ( !idStr::Cmp( key, "sentry_count" ) || !idStr::Cmp( key, "seeker_count" ) ) {
 		return player.spawnArgs.GetInt( key ) > 0;
 	}
 	return !key[ 0 ] || player.FindInventoryItem( key ) != NULL;

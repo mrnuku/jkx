@@ -2331,11 +2331,15 @@
             "game/g_cmds.cpp:Cmd_UseSeeker_f"
           ],
           "classification": "exclusive",
-          "notes": "Deploy and retain the Academy campaign seeker. Runtime execution is unverified.",
+          "notes": "Yavin1b deployment, reuse block and shots observed. Navigation recovery, pain and restore remain unverified.",
           "status": {
-            "rule": "open"
+            "rule": "partial"
           },
-          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/jk3sp/ai/Seeker.cpp:jkxSeeker::Use",
+          "fixture": "tools/tests/jkx_academy_equipment.py",
+          "reviewed": ["game/g_cmds.cpp:Cmd_UseSeeker_f"],
+          "reference": "jkx-weapon-source-inventory.md#academy-campaign-seeker"
         },
         "jk3mp": {
           "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
