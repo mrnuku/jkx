@@ -1120,10 +1120,129 @@ bool Movies( assetSet_t &assets ) {
 		   WriteText( "materials/jk3/opening.mtr", materials ) && WriteText( "sound/jk3_opening.sndshd", sounds );
 }
 
+// Academy's weapon, ammo and item tables use symbolic record keys and one
+// property per line. Later values replace earlier ones (Tusken rifle fireTime).
+bool ArsenalTable( assetSet_t &assets, const char *path, bool items, idDict &records, idStr &output ) {
+	idList<byte> bytes;
+	if ( !Source( assets, path, bytes ) ) {
+		return false;
+	}
+	idLexer lex( ( const char * )bytes.Ptr( ), bytes.Num( ) - 1, path, lexerFlags );
+	idToken token;
+	while ( lex.ReadToken( &token ) ) {
+		if ( token != "{" ) {
+			common->Warning( "jkxQ3Convert: %s:%d expected a record, got %s", path, lex.GetLineNum( ), token.c_str( ) );
+			return false;
+		}
+		idDict fields;
+		while ( lex.ReadToken( &token ) && token != "}" ) {
+			idToken value;
+			if ( !lex.ReadTokenOnLine( &value ) || value == "}" ) {
+				common->Warning( "jkxQ3Convert: %s:%d missing value for %s", path, lex.GetLineNum( ), token.c_str( ) );
+				return false;
+			}
+			fields.Set( token, value );
+			lex.SkipRestOfLine( );
+		}
+		const bool	ammo = !items && fields.FindKey( "ammo" );
+		const char *key	 = items ? "itemname" : ammo ? "ammo" : "weapontype";
+		idStr		name = fields.GetString( key );
+		name.ToLower( );
+		if ( token != "}" || !name.Length( ) || records.FindKey( name ) || fields.GetNumKeyVals( ) == 0 ||
+			 fields.GetKeyVal( 0 )->GetKey( ).Icmp( key ) ) {
+			common->Warning( "jkxQ3Convert: %s:%d invalid or duplicate %s %s", path, lex.GetLineNum( ), key,
+							 name.c_str( ) );
+			return false;
+		}
+		for ( int i = 0; i < name.Length( ); ++i ) {
+			if ( !idStr::CharIsAlpha( name[ i ] ) && !idStr::CharIsNumeric( name[ i ] ) && name[ i ] != '_' ) {
+				return false;
+			}
+		}
+		records.Set( name, path );
+		output += "entityDef jk3_data_" + name + " {\n";
+		const char *const keys[] = { "weapontype",
+									 "ammo",
+									 "itemname",
+									 "weaponclass",
+									 "weaponmodel",
+									 "weaponicon",
+									 "ammotype",
+									 "ammolowcount",
+									 "energypershot",
+									 "altenergypershot",
+									 "firetime",
+									 "altfiretime",
+									 "ammomax",
+									 "damage",
+									 "altdamage",
+									 "splashdamage",
+									 "altsplashdamage",
+									 "splashradius",
+									 "altsplashradius",
+									 "classname",
+									 "worldmodel",
+									 "icon",
+									 "count",
+									 "type",
+									 "tag" };
+		for ( const char *field : keys ) {
+			const idKeyValue *entry = fields.FindKey( field );
+			if ( !entry ) {
+				continue;
+			}
+			const idStr &value = entry->GetValue( );
+			if ( value.Find( '"' ) >= 0 || value.Find( '\n' ) >= 0 || value.Find( '\r' ) >= 0 ) {
+				return false;
+			}
+			output += va( "\t\"source_%s\" \"%s\"\n", field, value.c_str( ) );
+		}
+		output += "}\n";
+	}
+	return !lex.HadError( );
+}
+
+bool Arsenal( assetSet_t &assets ) {
+	idDict records;
+	idStr  output;
+	if ( !ArsenalTable( assets, "ext_data/weapons.dat", false, records, output ) ||
+		 !ArsenalTable( assets, "ext_data/items.dat", true, records, output ) ) {
+		return false;
+	}
+	const char *const required[] = { "wp_blaster_pistol",
+									 "wp_bryar_pistol",
+									 "wp_concussion",
+									 "wp_melee",
+									 "wp_jawa",
+									 "wp_tusken_rifle",
+									 "wp_tusken_staff",
+									 "wp_noghri_stick",
+									 "wp_scepter",
+									 "ammo_blaster",
+									 "ammo_rockets",
+									 "ammo_powercell",
+									 "ammo_metal_bolts",
+									 "itm_bacta_pickup",
+									 "itm_seeker_pickup",
+									 "itm_blaster_pistol_pickup",
+									 "itm_concussion_rifle_pickup" };
+	for ( const char *name : required ) {
+		if ( !records.FindKey( name ) ) {
+			common->Warning( "jkxQ3Convert: missing Academy arsenal record %s", name );
+			return false;
+		}
+	}
+	common->Printf( "jkxQ3Convert: Academy arsenal records %d\n", records.GetNumKeyVals( ) );
+	return WriteText( "def/jk3_arsenal_data.def", output );
+}
+
 } // namespace
 
 bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 	const idStr task = args.Argv( 3 );
+	if ( task == "arsenal" ) {
+		return Arsenal( assets );
+	}
 	if ( task == "character" && args.Argc( ) == 5 ) {
 		return Character( assets, args.Argv( 4 ) );
 	}

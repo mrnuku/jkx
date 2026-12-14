@@ -773,7 +773,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", type=Path, required=True, help="GameData/base")
-    parser.add_argument("step", choices=("refresh-characters", "character-refresh", "character-voices", "character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
+    parser.add_argument("step", choices=("arsenal", "refresh-characters", "character-refresh", "character-voices", "character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
@@ -794,6 +794,9 @@ def main():
             raise RuntimeError(f"Check {label} diagnostics")
         return log
 
+    if args.step == "arsenal":
+        publish_campaign(base, run, "arsenal", "jk3-arsenal.json")
+        return
     if args.step == "movies":
         publish_movies(base, run)
         return
