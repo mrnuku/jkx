@@ -40,6 +40,8 @@ def run(q4):
         cfg.unlink(missing_ok=True)
     rows = [line for line in log.splitlines() if "Academy saber [" in line]
     print("\n".join(rows))
+    assert "SABER_EXTRA slot=2 blade=1 length=40.0 radius=3.0" in log
+    assert log.count("SABER_EXTRA slot=1 blade=2 length=32.0 radius=3.0") >= 3
     assert "blades=1/1 style=6 colors=green/" in rows[2] and rows[2].endswith("/purple")
     assert "blades=1/0 style=2" in rows[3]
     assert "blades=1/0 style=2" in rows[6]
