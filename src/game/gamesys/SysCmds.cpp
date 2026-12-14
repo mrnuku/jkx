@@ -6611,7 +6611,9 @@ static void Cmd_ForceBinding_f( const idCmdArgs &args ) {
 		return;
 	}
 	const char *command = args.Argv( 0 );
-	if ( idStr::Icmp( command, "force" ) == 0 ) {
+	if ( !idStr::Icmpn( command, "force_", 6 ) ) {
+		player->UseJK2ForceBinding( command + 6 );
+	} else if ( idStr::Icmp( command, "force" ) == 0 ) {
 		if ( args.Argc( ) > 2 ) {
 			gameLocal.Printf( "usage: force [power]\n" );
 			return;
@@ -6820,7 +6822,11 @@ void idGameLocal::InitConsoleCommands( void ) {
 // RAVEN END
 	cmdSystem->AddCommand( "setForceMindTrick", Cmd_SetForceMindTrick_f, CMD_FL_GAME | CMD_FL_CHEAT,
 						   "set Mind Trick rank (0-4)" );
-	cmdSystem->AddCommand( "force", Cmd_ForceBinding_f, CMD_FL_GAME, "use a JK2 Force power" );
+	cmdSystem->AddCommand( "force", Cmd_ForceBinding_f, CMD_FL_GAME, "use a campaign Force power" );
+	cmdSystem->AddCommand( "force_protect", Cmd_ForceBinding_f, CMD_FL_GAME, "toggle Force Protect" );
+	cmdSystem->AddCommand( "force_absorb", Cmd_ForceBinding_f, CMD_FL_GAME, "toggle Force Absorb" );
+	cmdSystem->AddCommand( "force_rage", Cmd_ForceBinding_f, CMD_FL_GAME, "toggle Force Rage" );
+	cmdSystem->AddCommand( "force_sight", Cmd_ForceBinding_f, CMD_FL_GAME, "toggle Force Sight" );
 	cmdSystem->AddCommand( "forceStop", Cmd_ForceBinding_f, CMD_FL_GAME, "release a held JK2 Force power" );
 	cmdSystem->AddCommand( "invnext", jkxClassicHud::InventoryCommand, CMD_FL_GAME, "select next Academy item" );
 	cmdSystem->AddCommand( "invprev", jkxClassicHud::InventoryCommand, CMD_FL_GAME, "select previous Academy item" );

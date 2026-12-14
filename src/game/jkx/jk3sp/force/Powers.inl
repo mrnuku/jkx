@@ -1,0 +1,140 @@
+namespace jkx {
+static void ForceSoundJK3( idEntity &actor, const char *name ) {
+	const idSoundShader *sound = declManager->FindSound( va( "sound/jk3/force_%s.wav", name ), false );
+	if ( sound ) {
+		actor.StartSoundShader( sound, SND_CHANNEL_BODY3, 0, false, NULL );
+	}
+}
+
+void ForcePowerStopJK3( idActor &actor, campaignPower_t power ) {
+	const campaignPowerDef_t &def  = campaignPowers[ int( power ) ];
+	idDict					 &args = actor.spawnArgs;
+	const int				  end  = args.GetInt( def.until );
+	if ( !end ) {
+		return;
+	}
+	if ( power == campaignPower_t::Rage ) {
+		args.SetInt( "force_rage_recovery", RageRecovery( gameLocal.time, end ) );
+	}
+	args.Delete( def.until );
+	if ( g_debugWeapon.GetBool( ) ) {
+		gameLocal.Printf( "FORCE_STOP actor=%s power=%s t=%d energy=%d\n", actor.GetName( ), def.name, gameLocal.time,
+						  GetForcePower( args ) );
+	}
+}
+
+bool ForcePowerStartJK3( idActor &actor, campaignPower_t power ) {
+	idDict					 &args	 = actor.spawnArgs;
+	const campaignPowerDef_t &def	 = campaignPowers[ int( power ) ];
+	const int				  rank	 = args.GetInt( def.level );
+	const int				  now	 = gameLocal.time;
+	const bool				  player = actor.IsType( idPlayer::Type );
+	if ( !AcademyForce( actor ) || actor.health <= 0 || rank < 1 || rank > 3 || gameLocal.inCinematic ||
+		 args.GetBool( "script_player_locked" ) || jkxSaberMoveController::IsPaired( &actor ) ) {
+		return false;
+	}
+	if ( ActiveRank( actor, power ) ) {
+		if ( player && args.GetInt( "force_deactivate" ) < now ) {
+			ForcePowerStopJK3( actor, power );
+		}
+		return false;
+	}
+	if ( GetForcePower( args ) < def.cost ||
+		 ( power == campaignPower_t::Rage &&
+		   ( args.GetInt( "force_rage_recovery" ) >= now || actor.health < ( player ? 25 : 10 ) ) ) ) {
+		return false;
+	}
+	if ( power == campaignPower_t::Rage ) {
+		ForcePowerStopJK3( actor, campaignPower_t::Protect );
+		ForcePowerStopJK3( actor, campaignPower_t::Absorb );
+	} else if ( power == campaignPower_t::Protect || power == campaignPower_t::Absorb ) {
+		ForcePowerStopJK3( actor, campaignPower_t::Rage );
+	}
+	const bool running = UsingCampaignPower( actor ) || args.GetInt( "force_speed_until" ) > now;
+	args.SetInt( "force_deactivate", now + ( running ? 500 : 1500 ) );
+	args.SetInt( def.until, now + def.duration[ rank - 1 ] );
+	ForcePowerDrain( actor, def.cost );
+	ForceSoundJK3( actor, power == campaignPower_t::Sight ? "see" : def.name );
+	if ( rank < 3 && power != campaignPower_t::Sight ) {
+		const char *clip = power == campaignPower_t::Rage	  ? "BOTH_FORCE_RAGE"
+						   : power == campaignPower_t::Absorb ? "BOTH_FORCE_ABSORB"
+						   : rank == 1						  ? "BOTH_FORCE_PROTECT"
+															  : "BOTH_FORCE_PROTECT_FAST";
+		idAnimator &rig	 = *actor.GetAnimator( );
+		const int	anim = rig.GetAnim( clip );
+		if ( anim ) {
+			const int hold = rig.AnimLength( anim );
+			if ( player ) {
+				StartJK2ForceGesture( static_cast<idPlayer &>( actor ), clip, hold );
+			} else {
+				rig.PlayAnim( ANIMCHANNEL_TORSO, anim, now, 0 );
+				if ( rank == 1 ) {
+					rig.PlayAnim( ANIMCHANNEL_LEGS, anim, now, 0 );
+				}
+			}
+			if ( rank == 1 ) {
+				args.SetInt( "force_stand_until", now + hold );
+			}
+		}
+	}
+	if ( g_debugWeapon.GetBool( ) ) {
+		gameLocal.Printf( "FORCE_START actor=%s power=%s rank=%d t=%d until=%d energy=%d\n", actor.GetName( ), def.name,
+						  rank, now, args.GetInt( def.until ), GetForcePower( args ) );
+	}
+	return true;
+}
+
+void ForcePowersUpdateJK3( idActor &actor, bool allowed ) {
+	idDict &args = actor.spawnArgs;
+	for ( int i = 0; i < int( campaignPower_t::Count ); ++i ) {
+		const campaignPower_t power = campaignPower_t( i );
+		if ( !args.GetInt( campaignPowers[ i ].until ) ) {
+			continue;
+		}
+		const int rank = ActiveRank( actor, power );
+		if ( !allowed || !rank || actor.health <= 0 ) {
+			ForcePowerStopJK3( actor, power );
+		} else if ( power == campaignPower_t::Rage && args.GetInt( "force_rage_tick" ) < gameLocal.time ) {
+			actor.health = Max( 1, actor.health - 2 );
+			args.SetInt( "force_rage_tick", gameLocal.time + RageInterval( rank ) );
+		}
+	}
+}
+
+int AbsorbConversion( idEntity &target, int level, int spent ) {
+	const int absorb = ActiveRank( target, campaignPower_t::Absorb );
+	if ( !absorb ) {
+		return level;
+	}
+	if ( spent > 0 ) {
+		target.spawnArgs.SetInt( "forcePower",
+								 Min( 100, GetForcePower( target.spawnArgs ) + AbsorbGain( spent, absorb ) ) );
+	}
+	ForceSoundJK3( target, "absorbhit" );
+	return Max( 0, level - absorb );
+}
+
+int ForceDamage( idActor &actor, const idDict &def, int damage ) {
+	if ( damage <= 0 || !AcademyForce( actor ) || def.GetBool( "noProtection" ) || def.GetBool( "noGod" ) ) {
+		return damage;
+	}
+	const int rage = ActiveRank( actor, campaignPower_t::Rage );
+	if ( rage ) {
+		return Min( Max( 0, actor.health - 1 ), damage / ( 2 * rage ) );
+	}
+	if ( def.GetBool( "force_hostile" ) ) {
+		const int absorb = ActiveRank( actor, campaignPower_t::Absorb );
+		if ( absorb && def.GetBool( "electrocute" ) ) {
+			const int gain = Min( damage, absorb * 5 );
+			actor.spawnArgs.SetInt( "forcePower", GetForcePower( actor.spawnArgs ) + gain );
+			return damage - gain;
+		}
+		return damage;
+	}
+	const int protect = ActiveRank( actor, campaignPower_t::Protect );
+	if ( protect && gameLocal.random.RandomInt( 5 ) == 0 ) {
+		ForceSoundJK3( actor, "protecthit" );
+	}
+	return ProtectDamage( damage, protect );
+}
+} // namespace jkx

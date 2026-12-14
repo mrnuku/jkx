@@ -13,6 +13,7 @@
 #include "jkx/jk3sp/Movement.h"
 #include "jkx/mp/Player.h"
 #include "jkx/gamesys/ForceBindings.h"
+#include "jkx/force/Powers.h"
 #include "jkx/hud/ClassicHud.h"
 #include "jkx/mp/hud/HudState.h"
 #include "jkx/jk2mp/hud/ClassicHud.h"
@@ -147,6 +148,8 @@ static const char *const JK2_FORCE_ASSETS = "force_assets";
 #include "jkx/gamesys/ForceThrowLoose.inl"
 
 #include "jkx/sp/force/Throw.inl"
+#include "jkx/sp/force/Powers.inl"
+#include "jkx/jk3sp/force/Powers.inl"
 
 static void ResetOpenQ4TestInput( void );
 
@@ -4314,6 +4317,11 @@ void idPlayer::SavePersistantInfo( void ) {
 		playerInfo.SetInt( "force_heal_level", spawnArgs.GetInt( "force_heal_level" ) );
 		playerInfo.SetInt( "force_grip_level", spawnArgs.GetInt( "force_grip_level" ) );
 		playerInfo.SetInt( "force_mindtrick_level", spawnArgs.GetInt( "force_mindtrick_level" ) );
+		if ( jkx::AcademyForce( *this ) ) {
+			for ( const jkx::campaignPowerDef_t &def : jkx::campaignPowers ) {
+				playerInfo.SetInt( def.level, spawnArgs.GetInt( def.level ) );
+			}
+		}
 		playerInfo.SetInt( "force_lightning_level", spawnArgs.GetInt( "force_lightning_level" ) );
 		playerInfo.SetInt( "saber_offense", spawnArgs.GetInt( "saber_offense" ) );
 		playerInfo.SetInt( "saber_throw", spawnArgs.GetInt( "saber_throw" ) );
@@ -12695,6 +12703,14 @@ void idPlayer::EvaluateControls( void ) {
 	oldFlags = usercmd.flags;
 
 	if ( IsJK2ForceWorld( ) && gameLocal.isNewFrame ) {
+		if ( jkx::AcademyForce( *this ) ) {
+			jkx::ForcePowersUpdateJK3( *this, CanUseJK2Force( this ) );
+			if ( spawnArgs.GetInt( "force_stand_until" ) > gameLocal.time ) {
+				usercmd.forwardmove = 0;
+				usercmd.rightmove	= 0;
+				usercmd.upmove		= 0;
+			}
+		}
 		UpdateJK2ForceBinding( );
 		UpdateJK2ForceHeal( );
 	}
@@ -12794,7 +12810,7 @@ void idPlayer::AdjustSpeed( void ) {
 		speed *= scale;
 		crouchSpeed *= scale;
 	}
-	if ( IsJK2ForceWorld( ) && CanUseJK2Force( this ) && gameLocal.time < spawnArgs.GetInt( "force_speed_until" ) ) {
+	if ( IsJK2ForceWorld( ) && CanUseJK2Force( this ) && jkx::PlayerForceTimeScale( *this ) < 1.0f ) {
 		const float scale = jkx::PlayerForceTimeScale( *this );
 		speed /= scale;
 		crouchSpeed /= scale;
@@ -13206,15 +13222,7 @@ void idPlayer::Move( void ) {
 	int	  forceJumpRank	  = 0;
 	int	  forceJumpEnergy = 0;
 	if ( campaign ) {
-		forceJumpEnergy = GetForcePower( spawnArgs );
-		if ( gameLocal.isNewFrame && health > 0 && gameLocal.time > GetForcePowerRegenDebounceTime( spawnArgs ) &&
-			 jkx::PlayerForceTimeScale( *this ) == 1.0f && !jkxWeaponSaber::UsingForceInFlight( *this ) ) {
-			if ( forceJumpEnergy < JK2_FORCE_MAX_ENERGY ) {
-				++forceJumpEnergy;
-				spawnArgs.SetInt( "forcePower", forceJumpEnergy );
-			}
-			spawnArgs.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_STEP );
-		}
+		forceJumpEnergy				 = RegenerateForce( *this );
 		forceJumpRank		   = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "force_jump_level" ) );
 		const float gravityMagnitude = physicsObj.GetGravity( ).Length( );
 		jumpHeight = gravityMagnitude > 0.0f ? Square( JK2_JUMP_VELOCITY ) / ( 2.0f * gravityMagnitude ) : 0.0f;
@@ -15273,6 +15281,7 @@ void idPlayer::CalcDamagePoints( idEntity *inflictor, idEntity *attacker, const 
 		}
 
 	}
+	damage = jkx::ForceDamage( *this, *damageDef, damage );
 	// save some from armor
 	if ( damageDef->GetBool( "noArmor" ) ) {
 		armorSave = 0;

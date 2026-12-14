@@ -217,7 +217,8 @@ void idPlayer::UpdateAnimState( ) {
 		armed && !saber && sameWeaponShot && shotAge < animator.AnimLength( animator.GetAnim( fireClip ) );
 	jkx::RecoverPlayerGripPose( *this, legsAnim, torsoAnim );
 	const char *forcePose	 = UpdateForcePose( );
-	const bool	healFullBody = forcePose && !idStr::Cmpn( forcePose, "BOTH_FORCEHEAL_", 15 );
+	const bool	healFullBody = forcePose && ( !idStr::Cmpn( forcePose, "BOTH_FORCEHEAL_", 15 ) ||
+											  spawnArgs.GetInt( "force_stand_until" ) > gameLocal.time );
 	const bool	forceFullBody =
 		forcePose != NULL &&
 		( idStr::Cmp( forcePose, "BOTH_FORCEPUSH" ) == 0 || idStr::Cmp( forcePose, "BOTH_FORCEPULL" ) == 0 ) &&
