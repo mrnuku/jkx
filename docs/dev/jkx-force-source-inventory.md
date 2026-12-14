@@ -280,3 +280,7 @@ ForceProtect, ForceAbsorb and ForceRage in wp_saber.cpp start the power before t
 Academy g_combat.cpp G_Damage uses the active physical damage switch, not the disabled per-rank weapon table. The actor and player paths now pass the attacker for crush classification. World crush remains eligible. Actor crush, gas, poison, telefrag, suicide and fatal fall flags bypass Protect. Explicit unprotected and fatal impact flags also bypass Rage. Rank three suppresses native player damage knockback. Other ordinary JKX physical definitions retain the rank reduction. New nonphysical definitions should explicitly opt out via ignore_protect.
 
 Yavin1b, guard starting at 500 HP with Protect and Absorb. World crush 20 and lightning 10 left 495 and 495. Noghri gas 20 then left 490 before the correction and 475 afterward. Actor crush, fatal falls and knockback have source evidence only.
+
+### Sight objects and world hints
+
+ReadAcademyScenery imports forcevisible on supported placed models, usable brushes and breakables. PresentSight follows CG_PlayerCanSeeCent and CG_AddForceSightShell. Marked objects bypass rank, distance and cone filtering. Ordinary pickups, floor stations and explosive objects use the rank-two gate. Rank one showed 2,888 blue hint pixels and no yellow pickup pixels behind the closed portal. Rank three showed the same hint and 180 yellow pickup pixels before and after save/load. Switching off removed both. Neither retail Yavin map contains a forcevisible key. The controlled prop and pickup are in jkx_force_portal.py.

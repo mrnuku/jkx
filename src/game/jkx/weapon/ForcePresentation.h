@@ -1,5 +1,8 @@
 #pragma once
 #include "../force/Powers.h"
+#include "DeployedCharge.h"
+#include "ThermalProjectile.h"
+#include "TripMine.h"
 
 namespace jkx {
 
@@ -88,8 +91,11 @@ inline void PresentSight( idActor &viewer, const renderView_t &view, int rank, i
 			continue;
 		}
 		const bool actor = ent->IsType( idActor::Type );
-		const bool hint	 = ent->spawnArgs.GetBool( "force_visible" );
-		if ( !hint && !( actor ? ent->health > 0 : ent->IsType( idItem::Type ) ) ) {
+		const bool hint	  = ent->spawnArgs.GetBool( "forcevisible" ) || ent->spawnArgs.GetBool( "force_visible" );
+		const bool object = ent->IsType( idItem::Type ) || ent->IsType( jkxDeployedCharge::Type ) ||
+							ent->IsType( jkxThermalProjectile::Type ) || ent->IsType( jkxTripMine::Type ) ||
+							ent->spawnArgs.GetBool( "floor_station" );
+		if ( !hint && !( actor ? ent->health > 0 : object ) ) {
 			continue;
 		}
 		idVec3		dir		 = ent->GetPhysics( )->GetOrigin( ) - view.vieworg;
@@ -114,10 +120,12 @@ inline void PresentSight( idActor &viewer, const renderView_t &view, int rank, i
 		image.allowSurfaceInViewID			  = viewer.entityNumber + 1;
 		image.weaponDepthHackInViewID		  = image.allowSurfaceInViewID;
 		image.customShader					  = declManager->FindMaterial( "jk3/force/sight" );
+		// CG_AddForceSightShell. Authored hints override ordinary team colors.
+		const bool blue						  = hint || ( actor && *ent->spawnArgs.GetString( "message" ) );
 		const bool enemy					  = actor && static_cast<idActor *>( ent )->team != viewer.team;
-		image.shaderParms[ SHADERPARM_RED ]	  = enemy ? 0.21f : 0.02f;
-		image.shaderParms[ SHADERPARM_GREEN ] = actor ? 0.025f : 0.2f;
-		image.shaderParms[ SHADERPARM_BLUE ]  = actor && !enemy ? 0.21f : 0.025f;
+		image.shaderParms[ SHADERPARM_RED ]	  = !blue && ( !actor || enemy ) ? 0.21f : 0.02f;
+		image.shaderParms[ SHADERPARM_GREEN ] = !blue && !enemy ? 0.21f : 0.025f;
+		image.shaderParms[ SHADERPARM_BLUE ]  = blue ? 0.21f : 0.025f;
 		image.shaderParms[ SHADERPARM_ALPHA ] = 1.0f;
 		if ( slot == handles.Num( ) ) {
 			handles.Append( gameRenderWorld->AddEntityDef( &image ) );

@@ -104,6 +104,7 @@ struct mapScriptRunner_t {
 	float				  placedBounds[ 2 ][ 3 ];
 	bool				  placedSolid;
 	bool				  placedScenery;
+	bool				  forceVisible;
 	bool				  securityCamera;
 	bool				  linearAimTrain;
 	int					  securityFlags;

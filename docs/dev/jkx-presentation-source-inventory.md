@@ -175,3 +175,7 @@ The eligibility test in jk3sp/force/Policy.h follows cg_players.cpp. Hints bypas
 ### Closed portal qualification
 
 In the two-area saber_return_portal fixture the player uses a JK3 override and a live Academy humanoid stands across the gate. The original viewer-only render copy had no area reference on the near side and vanished with the source. PresentSight now supplies a deferred projection bound covering viewer and target to the native BSP placement walk, without connecting areas or altering the source model. At 1280×720 the lower-body sample measured 0 red pixels closed, 1358 with Sight, 1358 on reload and 0 after deactivation. The script and assertions live in tools/tests/jkx_force_portal.py. Static item and hint visuals remain unmeasured.
+
+### Academy Sight projections
+
+The closed-portal fixture checks the same red opponent, yellow pickup and blue forcevisible prop before and after reload. Ordinary allies use green. See the [Force inventory](jkx-force-source-inventory.md#sight-objects-and-world-hints) for the measured rank behavior. Stations and active explosives have source checks only.
