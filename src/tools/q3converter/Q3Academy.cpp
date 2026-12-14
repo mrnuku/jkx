@@ -683,10 +683,10 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 	}
 	if ( !cinematic && !family && role != "jaden" ) {
 		if ( actor == "academy_reborn" || actor.Find( "duelist_" ) == 0 ) {
-			const char *wallMoves[] = { "BOTH_WALL_FLIP_LEFT",	   "BOTH_WALL_FLIP_RIGHT",
-										"BOTH_WALL_RUN_LEFT",	   "BOTH_WALL_RUN_RIGHT",
-										"BOTH_WALL_RUN_LEFT_STOP", "BOTH_WALL_RUN_RIGHT_STOP",
-										"BOTH_WALL_RUN_LEFT_FLIP", "BOTH_WALL_RUN_RIGHT_FLIP" };
+			const char *wallMoves[] = {
+				"BOTH_SABERPULL",			"BOTH_WALL_FLIP_LEFT",	   "BOTH_WALL_FLIP_RIGHT",
+				"BOTH_WALL_RUN_LEFT",		"BOTH_WALL_RUN_RIGHT",	   "BOTH_WALL_RUN_LEFT_STOP",
+				"BOTH_WALL_RUN_RIGHT_STOP", "BOTH_WALL_RUN_LEFT_FLIP", "BOTH_WALL_RUN_RIGHT_FLIP" };
 			for ( const char *clip : wallMoves ) {
 				if ( !BindClip( out, clip, library.GetString( clip ) ) ) {
 					return false;

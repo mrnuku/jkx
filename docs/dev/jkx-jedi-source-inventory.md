@@ -524,3 +524,7 @@ Remaining work includes the full force and saber arbitration matrix, wall-assist
 ### Academy wall evasion
 
 Jedi_CheckFlipEvasions raises the lateral hull floor by STEPSIZE. Academy checks noCartwheels, noWallRuns and noWallFlips on both equipped hilts and uses the class identity for Desann. Actor bindings include all eight lateral wall clips. Same-side low threats can request a mid-run dismount only after 400 ms and before the last 400 ms. Native physics still checks the wall, support and water. A binding check alone does not establish a successful jump.
+
+### Dual saber flight
+
+Academy Jedi_Combat, PM_WeaponLightsaber, cg_players.cpp and wp_saber.cpp agree that only saber zero flies. A lit bound offhand keeps its own index-eight history and action channels while the primary guides and returns. A staff rear blade belongs to the thrown hilt. The previous request for two independently airborne sabers is superseded by this source comparison. Alora retains her dedicated launch animation.

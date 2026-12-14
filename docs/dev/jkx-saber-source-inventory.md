@@ -2583,3 +2583,5 @@ Remaining differences include complete autonomous offhand and staff use by Jedi,
 Academy duelists retain multiple known styles and hilt identities from NPC_stats. Verify blade execution separately.
 
 Jedi held submission uses the shared controller index layout for the 40 converted Academy profiles. Contact history stays in the controller. Offhand flight and disarm need separate runtime checks.
+
+Academy flight treats only hilt zero as thrown. See [dual flight](jkx-jedi-source-inventory.md#dual-saber-flight) for NPC offhand control and collision ownership.

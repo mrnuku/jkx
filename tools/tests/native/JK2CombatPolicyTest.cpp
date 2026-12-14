@@ -1533,6 +1533,11 @@ static_assert( jkx::NeutralSaberAttack( -1 ) == jkx::LS_A_TR2BL );
 static_assert( jkx::NeutralSaberAttack( 65536 ) == jkx::LS_A_TL2BR );
 
 int main( ) {
+	if ( !jkx::JediHasOffhandJK3( 6, 8, true, true ) || jkx::JediHasOffhandJK3( 7, 1, true, true ) ||
+		 jkx::JediHasOffhandJK3( 6, 8, false, true ) || jkx::JediHasOffhandJK3( 6, 8, true, false ) ||
+		 jkx::JediHasOffhandJK3( 2, 8, true, true ) ) {
+		return 1;
+	}
 	if ( !jkx::JediWallReleaseJK3( -1, -8, 401, 401 ) || !jkx::JediWallReleaseJK3( 1, 8, 401, 401 ) ||
 		 jkx::JediWallReleaseJK3( 1, -8, 500, 500 ) || jkx::JediWallReleaseJK3( 1, 8, 400, 500 ) ||
 		 jkx::JediWallReleaseJK3( -1, -8, 500, 400 ) ) {
