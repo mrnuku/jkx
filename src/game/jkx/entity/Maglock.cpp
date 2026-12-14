@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "Maglock.h"
+#include "../sp/Door.h"
 
 static const idEventDef EV_MaglockLink( "<maglockLink>" );
 
@@ -21,22 +22,6 @@ void jkxMaglock::Restore( idRestoreGame *savefile ) {
 	receiver.Restore( savefile );
 }
 
-static idEntity *DoorReceiver( idDoor &door ) {
-	const char *name = door.spawnArgs.GetString( "source_targetname" );
-	if ( name[ 0 ] != '\0' ) {
-		const char *keys[] = { "source_target", "source_target2" };
-		for ( int i = 0; i < 2; ++i ) {
-			for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent != NULL; ent = ent->spawnNode.Next( ) ) {
-				if ( ent->IsType( idTrigger_Multi::Type ) && ent->spawnArgs.GetBool( "brush_trigger" ) &&
-					 idStr::Icmp( ent->spawnArgs.GetString( keys[ i ] ), name ) == 0 ) {
-					return ent;
-				}
-			}
-		}
-	}
-	return &door;
-}
-
 void jkxMaglock::Event_Link( ) {
 	const idVec3 origin	 = GetPhysics( )->GetOrigin( );
 	const idVec3 forward = GetPhysics( )->GetAxis( )[ 0 ];
@@ -49,9 +34,11 @@ void jkxMaglock::Event_Link( ) {
 		return;
 	}
 	idDoor		   *leaf   = static_cast<idDoor *>( hit );
-	idMover_Binary *master = leaf->GetMoveMaster( );
-	idEntity	   *target =
-		DoorReceiver( master && master->IsType( idDoor::Type ) ? *static_cast<idDoor *>( master ) : *leaf );
+	idDoor		   &door   = jkx::DoorMaster( *leaf );
+	idEntity	   *target = jkx::DoorTrigger( door, false, false );
+	if ( !target ) {
+		target = &door;
+	}
 	receiver		= target;
 	const int count = target->spawnArgs.GetInt( "lockCount" );
 	target->spawnArgs.SetInt( "lockCount", count + 1 );
