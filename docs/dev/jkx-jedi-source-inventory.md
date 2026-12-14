@@ -484,3 +484,9 @@ Yavin1b medium, 9.5 seconds per pair against Academy Luke. Dual Reborn and dual 
 Academy named moves now include the Alora spin-throw animation on an eligible throw request, scepter warmup, hold, recovery and slam, and limited Sith sword recharges. Native tag traces sample the current pose only. Paired Kyle grab locks, simultaneous Alora hilt flight, scepter effects, non-actor breakables and linked boss scripting remain open.
 
 Yavin1b medium, Academy Luke against Tavion with scepter. Both Tavion channels entered BOTH_TAVION_SCEPTERGROUND at 20800 ms, end 23500. Luke entered knockdown at 22304 ms, the first 16 ms tick inside the final 1200 ms. Beam damage and recharge are still unverified.
+
+### Academy Cultist Destroyer
+
+Raven AI_Jedi.cpp Jedi_CultistDestroyer, Jedi_Attack, Jedi_CombatDistance, Jedi_AttackDecide and Jedi_InSpecialMove select the melee Reborn by NPC type. JKX bypasses ordinary saber and Force choices, runs on native navigation and commits on integer predicted reach after ally delay. The actor owns the Rage deadline and one-shot guard in saved spawn arguments. The generated native radius damage definition uses the NPC spawn values. The retail force/destruction_exp effect was absent from the installed archives. Its presentation remains open.
+
+In the initial Yavin1b run the Destroyer committed at 24,192 ms at predicted distance 31.17 and killed the nearby opponent at the 26,992 ms deadline. Q4 RadiusDamage counts only multiplayer projectile hits in its optional statistic. The test now compares actual health. Moving the observer away exposed a missing gait delta in the converted profiles. This run establishes terminal timing only.

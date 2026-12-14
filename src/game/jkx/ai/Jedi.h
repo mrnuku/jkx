@@ -200,6 +200,9 @@ private:
 	bool FastParryJK3( ) const;
 	bool StartSpecialJK3( const char *clip, const char *sound, int extra );
 	bool InSpecialMoveJK3( );
+	bool CultistDestroyer( ) const;
+	void DestroyerAttackJK3( idEntity &opponent );
+	void DestroyerFinishJK3( );
 	bool TrySpecialJK3( idEntity &opponent );
 	void ScepterDamageJK3( bool slam );
 	void EndSpecialJK3( );
