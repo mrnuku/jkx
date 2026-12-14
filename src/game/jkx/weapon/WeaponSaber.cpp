@@ -2289,7 +2289,7 @@ const char *jkxWeaponSaber::SelectSpecial( int style, idVec3 &velocity ) const {
 			const bool right = cmd.rightmove > 0;
 			velocity		 = owner->viewAngles.ToMat3( )[ 1 ] * ( right ? -190.0f : 190.0f );
 			velocity.z		 = 225.0f;
-			return right ? "BOTH_CARTWHEEL_RIGHT" : "BOTH_CARTWHEEL_LEFT";
+			return right ? "BOTH_ARIAL_RIGHT" : "BOTH_CARTWHEEL_LEFT";
 		}
 	}
 	if ( !pm_thirdPerson.GetBool( ) || PlayerSaberOpticsActive( *owner ) || owner->usercmd.rightmove != 0 ) {
