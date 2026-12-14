@@ -171,6 +171,8 @@ private:
 	void UpdateJumpOrder( );
 	void ClearJumpOrder( );
 	void JumpClip( const char *clip, bool both );
+	bool StartStaffAttack( const char *attackName, bool lunge );
+	void StaffTrace( );
 	stateResult_t State_HeldPose( const stateParms_t &parms );
 	void SetNoClipOrder( bool enabled );
 	void CustomMove( ) override;

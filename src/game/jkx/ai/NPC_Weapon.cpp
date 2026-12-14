@@ -144,6 +144,113 @@ void jkxNPC::SetAlternateFire( bool enabled ) {
 	spawnArgs.Delete( "authored_e11_next" );
 }
 
+static const char *const staffMoves[] = { "", "BOTH_TUSKENATTACK1", "BOTH_TUSKENATTACK2", "BOTH_TUSKENATTACK3",
+										  "BOTH_TUSKENLUNGE1" };
+
+bool jkxNPC::StartStaffAttack( const char *attackName, bool lunge ) {
+	if ( health <= 0 || spawnArgs.GetBool( "weapon_none" ) || spawnArgs.FindKey( "staff_move" ) ) {
+		return false;
+	}
+	const int	index = lunge ? 4 : 1 + gameLocal.random.RandomInt( 3 );
+	const char *clip  = staffMoves[ index ];
+	if ( !animator.GetAnim( clip ) || !EnsureWeaponAttachment( attackName ) ) {
+		gameLocal.Warning( "Missing %s or its contact binding on %s", clip, GetName( ) );
+		return false;
+	}
+	spawnArgs.SetInt( "staff_move", index );
+	spawnArgs.Set( "staff_weapon", attackName );
+	spawnArgs.SetInt( "staff_next", gameLocal.time );
+	SetAnimState( ANIMCHANNEL_TORSO, "StaffAnim", 0 );
+	PlayAnim( ANIMCHANNEL_TORSO, clip, 0 );
+	if ( !move.fl.crouching && GetPhysics( )->GetLinearVelocity( ).LengthSqr( ) < 1.0f ) {
+		SetAnimState( ANIMCHANNEL_LEGS, "StaffAnim", 0 );
+		PlayAnim( ANIMCHANNEL_LEGS, clip, 0 );
+	}
+	StartSoundShader(
+		declManager->FindSound( va( "sound/jk3/academy_swing%d.wav", 1 + gameLocal.random.RandomInt( 4 ) ) ),
+		SND_CHANNEL_WEAPON, 0, false, NULL );
+	return true;
+}
+
+// AI_Tusken.cpp and AI_Stormtrooper.cpp share three posed samples per decision.
+void jkxNPC::StaffTrace( ) {
+	const int		   index	  = spawnArgs.GetInt( "staff_move" );
+	const idAnimBlend *pose		  = animator.CurrentAnim( ANIMCHANNEL_TORSO );
+	const int		   now		  = gameLocal.time;
+	const char		  *attackName = spawnArgs.GetString( "staff_weapon" );
+	if ( health <= 0 || index < 1 || index > 4 || pose->GetEndTime( ) <= now ||
+		 pose->AnimNum( ) != animator.GetAnim( staffMoves[ index ] ) || spawnArgs.GetBool( "weapon_none" ) ||
+		 !torsoAnim.GetStateThread( ).CurrentStateIs( "StaffAnim" ) ||
+		 idStr::Icmp( attackName, spawnArgs.GetString( "weapon_attack", attackName ) ) ) {
+		spawnArgs.Delete( "staff_move" );
+		spawnArgs.Delete( "staff_next" );
+		spawnArgs.Delete( "staff_weapon" );
+		if ( torsoAnim.GetStateThread( ).CurrentStateIs( "StaffAnim" ) ) {
+			SetAnimState( ANIMCHANNEL_TORSO, "Torso_Idle", 3 );
+		}
+		if ( legsAnim.GetStateThread( ).CurrentStateIs( "StaffAnim" ) ) {
+			SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 3 );
+		}
+		return;
+	}
+	if ( now < spawnArgs.GetInt( "staff_next" ) ) {
+		return;
+	}
+	spawnArgs.SetInt( "staff_next", now + npcDecisionMsec );
+	if ( !jkx::TuskenAttackAnimDamage( index, now - pose->GetStartTime( ),
+									   pose->GetEndTime( ) - pose->GetStartTime( ) ) ) {
+		return;
+	}
+	const bool noghri = jkxWeaponFire::FromAttack( attackName ) == jkx::weapon_t::WP_NOGHRI_STICK;
+	for ( int i = 0; i < attachments.Num( ); ++i ) {
+		idEntity *held = attachments[ i ].ent.GetEntity( );
+		if ( !held || held->IsHidden( ) || held->GetBindMaster( ) != this || held->GetBindJoint( ) == INVALID_JOINT ||
+			 idStr::Icmp( held->spawnArgs.GetString( "muzzle_attack" ), attackName ) ||
+			 !held->spawnArgs.FindKey( "contact_axis" ) ) {
+			continue;
+		}
+		for ( int sample = -25; sample <= 25; sample += 25 ) {
+			idVec3 origin;
+			idMat3 axis;
+			if ( !GetJointWorldTransform( held->GetBindJoint( ), now + sample, origin, axis ) ) {
+				continue;
+			}
+			const idMat3 mount	   = held->spawnArgs.GetAngles( "angles" ).ToMat3( ) * axis;
+			const idVec3 direction = held->spawnArgs.GetVector( "contact_axis" ) * mount * ( noghri ? 1.0f : -1.0f );
+			const idVec3 base =
+				origin + held->spawnArgs.GetVector( "contact_origin" ) * mount - direction * ( noghri ? 0.0f : 20.0f );
+			const idVec3 tip = base + direction * ( noghri ? 48.0f : 78.0f );
+			trace_t		 trace;
+			gameLocal.TraceBounds( this, trace, base, tip, idBounds( vec3_origin ).Expand( 2.0f ),
+								   MASK_SHOT_BOUNDINGBOX, this );
+			idEntity *hit = trace.fraction < 1 ? gameLocal.GetTraceEntity( trace ) : NULL;
+			if ( g_debugWeapon.GetBool( ) ) {
+				gameLocal.Printf( "STAFF_TRACE weapon=%s move=%d sample=%d base=%s tip=%s hit=%d\n", attackName, index,
+								  sample, base.ToString( 1 ), tip.ToString( 1 ), hit ? hit->entityNumber : -1 );
+			}
+			const char *npcClass = spawnArgs.GetString( "npc_class" );
+			if ( !hit || !hit->fl.takedamage ||
+				 ( hit != GetEnemy( ) && hit->IsType( idActor::Type ) && npcClass[ 0 ] &&
+				   !idStr::Icmp( npcClass, hit->spawnArgs.GetString( "npc_class" ) ) ) ) {
+				continue;
+			}
+			const int damage =
+				jkx::StaffDamage( noghri, g_skill.GetInteger( ), gameLocal.random.RandomInt( noghri ? 9 : 6 ) );
+			hit->StartSoundShader(
+				declManager->FindSound( va( "sound/jk3/academy_stickhit%d.wav", 1 + gameLocal.random.RandomInt( 4 ) ) ),
+				SND_CHANNEL_BODY, 0, false, NULL );
+			const int before = hit->health;
+			hit->Damage( this, this, vec3_origin, "academy_melee_damage", float( damage ), INVALID_JOINT );
+			if ( g_debugWeapon.GetBool( ) ) {
+				gameLocal.Printf( "STAFF_DAMAGE weapon=%s amount=%d before=%d after=%d\n", attackName, damage, before,
+								  hit->health );
+			}
+			return;
+		}
+		return;
+	}
+}
+
 bool jkxNPC::Attack( const char *attackName, jointHandle_t joint, idEntity *target, const idVec3 &pushVelocity ) {
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "%d %s: attack %s from %s at %s\n", gameLocal.time, name.c_str( ), attackName,
@@ -159,7 +266,8 @@ bool jkxNPC::Attack( const char *attackName, jointHandle_t joint, idEntity *targ
 		}
 		const jkx::npcAttack_t request = jkx::NpcAttackJK3( weapon, UsesAlternateFire( attackName ) );
 		if ( request == jkx::npcAttack_t::Animation ) {
-			return false;
+			return StartStaffAttack( attackName,
+									 weapon == jkx::weapon_t::WP_TUSKEN_STAFF && UsesAlternateFire( attackName ) );
 		}
 		if ( request == jkx::npcAttack_t::Melee ) {
 			if ( gameLocal.time < spawnArgs.GetInt( "weapon_next_tusken_rifle" ) ) {
@@ -577,6 +685,19 @@ bool jkxNPC::EnsureWeaponAttachment( const char *attackName ) {
 			 !( item->IsHidden( ) && item->EventIsPosted( &EV_Remove ) ) ) {
 			selected = item;
 		}
+	}
+	if ( !selected && ( kind == jkx::weapon_t::WP_TUSKEN_STAFF || kind == jkx::weapon_t::WP_NOGHRI_STICK ) ) {
+		const char	 *def  = kind == jkx::weapon_t::WP_TUSKEN_STAFF ? "academy_tusken_staff" : "academy_noghri_stick";
+		const idDict *args = gameLocal.FindEntityDefDict( def, false );
+		if ( !args || animator.GetJointHandle( args->GetString( "joint" ) ) == INVALID_JOINT ) {
+			return false;
+		}
+		selected = gameLocal.SpawnEntityDef( def, NULL );
+		if ( !selected ) {
+			return false;
+		}
+		selected->spawnArgs.Set( "muzzle_attack", attackName );
+		Attach( selected );
 	}
 	if ( selected == NULL ) {
 		const char *mountName =

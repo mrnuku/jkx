@@ -601,6 +601,9 @@ void jkxNPC::Present( ) {
 }
 
 void jkxNPC::Think( ) {
+	if ( spawnArgs.FindKey( "staff_move" ) ) {
+		StaffTrace( );
+	}
 	if ( health > 0 && spawnArgs.GetBool( "playerControlled" ) ) {
 		idAnimatedEntity::Think( );
 		TouchTriggers( );
@@ -843,6 +846,7 @@ stateResult_t jkxNPC::State_Torso_Surrender( const stateParms_t &parms ) {
 CLASS_STATES_DECLARATION( jkxNPC )
 STATE( "GuardPose", jkxNPC::State_HeldPose )
 STATE( "JumpAnim", jkxNPC::State_HeldPose )
+STATE( "StaffAnim", jkxNPC::State_HeldPose )
 STATE( "Legs_MarchHold", jkxNPC::State_Legs_MarchHold )
 STATE( "Torso_ForcedMarch", jkxNPC::State_Torso_ForcedMarch )
 STATE( "State_Combat", jkxNPC::State_DefaultCombat )

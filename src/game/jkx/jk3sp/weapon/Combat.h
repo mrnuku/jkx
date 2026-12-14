@@ -26,6 +26,18 @@ constexpr npcAttack_t NpcAttackJK3( weapon_t weapon, bool alternate ) {
 	}
 }
 
+// G_TuskenAttackAnimDamage uses strict limits, including for the Noghri stick.
+constexpr bool TuskenAttackAnimDamage( int attack, int elapsed, int duration ) {
+	if ( duration <= 0 || elapsed < 0 || elapsed >= duration || attack < 1 || attack > 4 ) {
+		return false;
+	}
+	return elapsed * 10 > duration * ( attack == 3 ? 1 : 3 ) && elapsed * 10 < duration * ( attack >= 3 ? 5 : 7 );
+}
+
+constexpr int StaffDamage( bool noghri, int skill, int roll ) {
+	return noghri ? 12 + roll : ( 5 + roll ) * ( skill + 1 );
+}
+
 constexpr bool PistolAim( weapon_t weapon ) {
 	return weapon == weapon_t::WP_BRYAR_PISTOL || weapon == weapon_t::WP_BLASTER_PISTOL ||
 		   weapon == weapon_t::WP_JAWA || weapon == weapon_t::WP_TUSKEN_RIFLE;

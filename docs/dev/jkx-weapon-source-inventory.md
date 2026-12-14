@@ -329,3 +329,9 @@ CG_WeaponSelectable rejects selections below 200 ms, or 500 ms when leaving the 
 ### Specialist contact assets
 
 The native skeletal-skin contact-tag option reads the unique rigid *weapon surface and rotates its origin and positive Y into MD5 mesh space. The weapon-views stage published the Tusken staff and Noghri stick GLMs, their material bindings, four impact and four swing cues and three rifle cues. The converted origins in model units were (-15.8764, 0.3811, 0.025) and (-0.1234, 0.1542, -0.0632). The contact direction and distance remain gameplay decisions.
+
+### Animated staff and stick contacts
+
+G_TuskenAttackAnimDamage is shared by AI_Tusken and AI_Stormtrooper. JKX samples the bound hand at -25, 0 and +25 ms within each open window and stops after the first damageable hit per decision. The native policy checks the strict boundaries for cuts 1 to 3 and the lunge. The campaign fixture uses Academy humanoids on a temporary Yavin1b platform. It does not supply species AI.
+
+On medium, a Tusken lunge changed 500 to 486. Noghri contacts dealt 16, 17, 15 and 20 to opposing actors. The initial friendly fixture halved damage through the native teamScale rule. Separate unobstructed swings missed. A concussion alternate shot through four opponents at 120-unit spacing left 775, 775, 775 and 1000 from 1000 each. This checks the three-hit cap, not maximum range. Secondary knockdown reactions remain open.
