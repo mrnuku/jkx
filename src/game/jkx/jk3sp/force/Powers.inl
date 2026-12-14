@@ -6,12 +6,17 @@ static void ForceSoundJK3( idEntity &actor, const char *name ) {
 	}
 }
 
+#include "Drain.inl"
+
 void ForcePowerStopJK3( idActor &actor, campaignPower_t power ) {
 	const campaignPowerDef_t &def  = campaignPowers[ int( power ) ];
 	idDict					 &args = actor.spawnArgs;
 	const int				  end  = args.GetInt( def.until );
 	if ( !end ) {
 		return;
+	}
+	if ( power == campaignPower_t::Drain ) {
+		StopDrain( actor );
 	}
 	if ( power == campaignPower_t::Rage ) {
 		args.SetInt( "force_rage_recovery", RageRecovery( gameLocal.time, end ) );
@@ -29,8 +34,9 @@ bool ForcePowerStartJK3( idActor &actor, campaignPower_t power ) {
 	const int				  rank	 = args.GetInt( def.level );
 	const int				  now	 = gameLocal.time;
 	const bool				  player = actor.IsType( idPlayer::Type );
-	if ( !AcademyForce( actor ) || actor.health <= 0 || rank < 1 || rank > 3 || gameLocal.inCinematic ||
-		 args.GetBool( "script_player_locked" ) || jkxSaberMoveController::IsPaired( &actor ) ) {
+	if ( power == campaignPower_t::Drain || !AcademyForce( actor ) || actor.health <= 0 || rank < 1 || rank > 3 ||
+		 gameLocal.inCinematic || args.GetBool( "script_player_locked" ) ||
+		 jkxSaberMoveController::IsPaired( &actor ) ) {
 		return false;
 	}
 	if ( ActiveRank( actor, power ) ) {
@@ -126,7 +132,7 @@ int ForceDamage( idActor &actor, const idDict &def, int damage ) {
 		const int absorb = ActiveRank( actor, campaignPower_t::Absorb );
 		if ( absorb && def.GetBool( "electrocute" ) ) {
 			const int gain = Min( damage, absorb * 5 );
-			actor.spawnArgs.SetInt( "forcePower", GetForcePower( actor.spawnArgs ) + gain );
+			actor.spawnArgs.SetInt( "forcePower", Min( 100, GetForcePower( actor.spawnArgs ) + gain ) );
 			return damage - gain;
 		}
 		return damage;

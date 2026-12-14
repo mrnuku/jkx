@@ -6827,6 +6827,7 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "force_absorb", Cmd_ForceBinding_f, CMD_FL_GAME, "toggle Force Absorb" );
 	cmdSystem->AddCommand( "force_rage", Cmd_ForceBinding_f, CMD_FL_GAME, "toggle Force Rage" );
 	cmdSystem->AddCommand( "force_sight", Cmd_ForceBinding_f, CMD_FL_GAME, "toggle Force Sight" );
+	cmdSystem->AddCommand( "force_drain", Cmd_ForceBinding_f, CMD_FL_GAME, "hold Force Drain until forceStop" );
 	cmdSystem->AddCommand( "forceStop", Cmd_ForceBinding_f, CMD_FL_GAME, "release a held JK2 Force power" );
 	cmdSystem->AddCommand( "invnext", jkxClassicHud::InventoryCommand, CMD_FL_GAME, "select next Academy item" );
 	cmdSystem->AddCommand( "invprev", jkxClassicHud::InventoryCommand, CMD_FL_GAME, "select previous Academy item" );
