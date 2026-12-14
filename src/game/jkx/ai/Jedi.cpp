@@ -2503,6 +2503,19 @@ bool jkxJedi::SaberBlockGo( idEntity &attacker, const idVec3 &base, const idVec3
 	return SaberBlockAt( incoming, motion, distance, false );
 }
 
+static bool SaberRestrictsEvasionJK3( const idDict &args, const char *key ) {
+	for ( int i = 0; i < 2; ++i ) {
+		const char *name = args.GetString( i ? "saber2" : "saber" );
+		if ( *name ) {
+			const idDict *saber = gameLocal.FindEntityDefDict( va( "jk3_saber_%s", name ), false );
+			if ( saber && saber->GetBool( key ) ) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 bool jkxJedi::SaberBlockAt( const idVec3 &incoming, const idVec3 &motion, float distance, bool missile ) {
 	const jkx::saberMoveName_t moveName		= saberMoves.Current( );
 	const bool				   spin			= saberMoves.FullBody( moveName, saberAnimLevel );
@@ -2596,6 +2609,13 @@ bool jkxJedi::SaberBlockAt( const idVec3 &incoming, const idVec3 &motion, float 
 	const bool rage			   = academy && ( gameLocal.time < spawnArgs.GetInt( "force_rage_until" ) ||
 											  gameLocal.time <= spawnArgs.GetInt( "force_rage_recovery" ) );
 	const bool acrobatics	   = !rage && !spawnArgs.GetBool( "no_acrobatics" );
+	if ( academy && acrobatics && lowEvasion &&
+		 jkx::JediWallReleaseJK3( WallRunSide( *legPose ), side, gameLocal.time - legPose->GetStartTime( ),
+								  wallTime ) &&
+		 JumpOffRunningWall( WallRunSide( *legPose ), *legPose ) ) {
+		SetDefenseTimers( jk2::jediDefense_t::OTHER, missile );
+		return true;
+	}
 	const bool tryLowJump	   = lowJumpDecision && acrobatics;
 	const bool moveRequested = spawnArgs.GetInt( "duel_forwardmove" ) != 0 || spawnArgs.GetInt( "duel_rightmove" ) != 0;
 	const int  selectedJump	 = lowJumpDecision ? jk2::JediLowJump( JediRandomInt, Rank( ), moveRequested ) : 0;
@@ -2625,17 +2645,18 @@ bool jkxJedi::SaberBlockAt( const idVec3 &incoming, const idVec3 &motion, float 
 	}
 	const bool	left		 = side >= 0.0f;
 	const bool	flipOccupied = startedButterfly || aerialOccupied;
-	const char *lateralClip =
-		tryLowJump && !WallRunSide( *legPose )
-			? jk2::JediLateralFlip( JediRandomInt, idStr::Icmp( GetEntityDefName( ), "desann" ) == 0, Rank( ),
-									flipOccupied, left )
-			: NULL;
+	const char *lateralClip	 = tryLowJump && !WallRunSide( *legPose )
+								   ? jk2::JediLateralFlip( JediRandomInt,
+														   academy ? jkx::ForceClass( *this, "desann" )
+																   : idStr::Icmp( GetEntityDefName( ), "desann" ) == 0,
+														   Rank( ), flipOccupied, left )
+								   : NULL;
 	if ( lateralClip != NULL ) {
 		const idMat3 axes	 = idAngles( 0.0f, viewAxis[ 0 ].ToYaw( ), 0.0f ).ToMat3( );
 		const idVec3 lateral = axes[ 1 ] * ( left ? 1.0f : -1.0f );
 		const idVec3 origin	 = GetPhysics( )->GetOrigin( );
 		idBounds	 hull	 = GetPhysics( )->GetBounds( );
-		hull[ 0 ].z			 = 0.0f;
+		hull[ 0 ].z			 = academy ? hull[ 0 ].z + 18.0f : 0.0f;
 		hull[ 1 ].z			 = 24.0f;
 		trace_t clearance;
 		gameLocal.TraceBounds( this, clearance, origin, origin + lateral * 128.0f, hull,
@@ -2644,11 +2665,11 @@ bool jkxJedi::SaberBlockAt( const idVec3 &incoming, const idVec3 &motion, float 
 		bool		legsOnly = false;
 		idVec3		launch;
 		const bool	wall = clearance.fraction < 1.0f;
-		if ( !wall ) {
+		if ( !wall && ( !academy || !SaberRestrictsEvasionJK3( spawnArgs, "noCartwheels" ) ) ) {
 			flip	 = lateralClip;
 			legsOnly = attacking || starting;
 			launch	 = lateral * 200.0f + idVec3( 0, 0, 200 );
-		} else {
+		} else if ( wall ) {
 			const idEntity *hit		 = gameLocal.GetTraceEntity( clearance );
 			const bool		nonBrush = hit && hit != gameLocal.world && hit->GetPhysics( )->GetClipModel( ) &&
 									   hit->GetPhysics( )->GetClipModel( )->IsTraceModel( );
@@ -2660,12 +2681,14 @@ bool jkxJedi::SaberBlockAt( const idVec3 &incoming, const idVec3 &motion, float 
 									   MASK_MONSTERCLIP | CONTENTS_AAS_SOLID, this );
 				const jk2::jediWallMove_t action =
 					jk2::JediWallMove( left ? -128.0f : 128.0f, clearance.fraction, opposite.fraction, speed );
-				if ( action == jk2::jediWallMove_t::RUN_LEFT || action == jk2::jediWallMove_t::RUN_RIGHT ) {
+				if ( ( action == jk2::jediWallMove_t::RUN_LEFT || action == jk2::jediWallMove_t::RUN_RIGHT ) &&
+					 ( !academy || !SaberRestrictsEvasionJK3( spawnArgs, "noWallRuns" ) ) ) {
 					flip	 = action == jk2::jediWallMove_t::RUN_LEFT ? "BOTH_WALL_RUN_LEFT" : "BOTH_WALL_RUN_RIGHT";
 					legsOnly = WeaponBusy( );
 					launch	 = GetPhysics( )->GetLinearVelocity( );
 					launch.z = 590.0f / 2.25f;
-				} else if ( action == jk2::jediWallMove_t::FLIP ) {
+				} else if ( action == jk2::jediWallMove_t::FLIP &&
+							( !academy || !SaberRestrictsEvasionJK3( spawnArgs, "noWallFlips" ) ) ) {
 					flip	 = side > 0.0f ? "BOTH_WALL_FLIP_LEFT" : "BOTH_WALL_FLIP_RIGHT";
 					legsOnly = WeaponBusy( );
 					launch	 = axes[ 1 ] * ( side > 0.0f ? -150.0f : 150.0f );

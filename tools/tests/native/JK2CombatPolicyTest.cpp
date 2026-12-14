@@ -1533,6 +1533,11 @@ static_assert( jkx::NeutralSaberAttack( -1 ) == jkx::LS_A_TR2BL );
 static_assert( jkx::NeutralSaberAttack( 65536 ) == jkx::LS_A_TL2BR );
 
 int main( ) {
+	if ( !jkx::JediWallReleaseJK3( -1, -8, 401, 401 ) || !jkx::JediWallReleaseJK3( 1, 8, 401, 401 ) ||
+		 jkx::JediWallReleaseJK3( 1, -8, 500, 500 ) || jkx::JediWallReleaseJK3( 1, 8, 400, 500 ) ||
+		 jkx::JediWallReleaseJK3( -1, -8, 500, 400 ) ) {
+		return 1;
+	}
 	if ( !jkx::DestroyerCommitJK3( 32.9f, 100, 100 ) || jkx::DestroyerCommitJK3( 33, 100, 100 ) ||
 		 jkx::DestroyerCommitJK3( 0, 99, 100 ) ) {
 		return 1;

@@ -682,6 +682,17 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 		}
 	}
 	if ( !cinematic && !family && role != "jaden" ) {
+		if ( actor == "academy_reborn" || actor.Find( "duelist_" ) == 0 ) {
+			const char *wallMoves[] = { "BOTH_WALL_FLIP_LEFT",	   "BOTH_WALL_FLIP_RIGHT",
+										"BOTH_WALL_RUN_LEFT",	   "BOTH_WALL_RUN_RIGHT",
+										"BOTH_WALL_RUN_LEFT_STOP", "BOTH_WALL_RUN_RIGHT_STOP",
+										"BOTH_WALL_RUN_LEFT_FLIP", "BOTH_WALL_RUN_RIGHT_FLIP" };
+			for ( const char *clip : wallMoves ) {
+				if ( !BindClip( out, clip, library.GetString( clip ) ) ) {
+					return false;
+				}
+			}
+		}
 		if ( actor.Find( "duelist_" ) == 0 ) {
 			const char *specials[] = { "BOTH_ALORA_SPIN",	"BOTH_ALORA_SPIN_THROW",	 "BOTH_ALORA_FLIP_1",
 									   "BOTH_ALORA_FLIP_2", "BOTH_ALORA_FLIP_3",		 "BOTH_KYLE_GRAB",
