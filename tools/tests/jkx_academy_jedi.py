@@ -25,8 +25,19 @@ def roster():
         model = fields["model"].removesuffix("_model")
         decl = (defs / f"jk3_{model}.def").read_text()
         assert "anim ik_pose " in decl and "anim BOTH_FORCE_RAGE " in decl
-        assert (game / f"models/jk3/{model}.md5mesh").is_file()
-        models.add(model)
+        mesh = re.search(r'^mesh (\S+)', decl, re.M)[1]
+        assert (game / mesh).is_file()
+        models.add(mesh)
+        for gait in ("walk", "run"):
+            path = re.search(rf'^anim {gait} "([^"]+)"', decl, re.M)[1]
+            speed = int(re.fullmatch(rf"models/jk3/duelist_{gait}_(\d+).md5anim", path)[1])
+            animation = (game / path).read_text()
+            fps = int(re.search(r"frameRate (\d+)", animation)[1])
+            frames = re.findall(r"^frame \d+ \{\n([-\d.]+)", animation, re.M)
+            assert len(frames) > 1 and '"origin" -1 1 0' in animation
+            assert abs(float(frames[-1]) * fps / (len(frames) - 1) - speed) < 0.01, path
+            if name == "cultist_destroyer":
+                assert speed == (72 if gait == "walk" else 230)
         actors[name] = fields
     assert len(actors) == 40 and len(models) == 18
     assert actors["tavion_scepter"]["scepter"] == "1"
@@ -44,7 +55,7 @@ def roster():
     print(len(actors), "Academy Jedi profiles,", len(models), "model and skin bindings")
 
 
-def exchange(q4, role, skill):
+def exchange(q4, role, skill, reload):
     from jkx_academy_force import PROFILE, ROOT, RUNTIME, native_run
 
     name = f"academy-combat-{role}-{skill}"
@@ -55,6 +66,10 @@ def exchange(q4, role, skill):
                 'spawn academy_luke name teacher team 0 origin "304 -4770 475" angle 270 neverDormant 1',
                 f'spawn academy_{role} name pupil team 1 origin "304 -4910 475" angle 90 neverDormant 1',
                 "waitMsec 19000" if role == "cultist_destroyer" else "waitMsec 9500", "quit"]
+    if role == "cultist_destroyer":
+        commands[-4:-4] = ["god", "noclip", "setviewpos 363 -4660 678 0 0 0"]
+        if reload:
+            commands[-2:-1] = ["waitMsec 1350", "saveGame jedi_rage", "wait 15", "loadGame jedi_rage", "waitMsec 5400"]
     with cfg.open("x", encoding="ascii") as output:
         output.write("\n".join(commands) + "\n")
     try:
@@ -71,6 +86,10 @@ def exchange(q4, role, skill):
     if role == "cultist_destroyer":
         commits = re.findall(r"JEDI_DESTROYER t=(\d+) actor=pupil commit distance=(-?[\d.]+) end=(\d+)", log)
         blasts = re.findall(r"JEDI_DESTROYER t=(\d+) actor=pupil explode health=(\d+)->(-?\d+)", log)
+        positions = re.findall(r"DUEL_MOVE_STATE t=\d+ actor=pupil pos=\S+ (\S+)", log)
+        assert any(float(y) > -4880 for y in positions), "run clip did not advance"
+        if reload:
+            assert re.search(r"actor=pupil commit .*Saved 'jedi_rage'.*loading a v\d+ savegame.*actor=pupil explode", log, re.S)
         print(name, commits, blasts)
         assert len(commits) == len(blasts) == 1
         assert int(commits[0][0]) < int(commits[0][2]) <= int(blasts[0][0])
@@ -85,7 +104,10 @@ if __name__ == "__main__":
     parser.add_argument("--role", choices=("reborn_new", "reborn_dual", "reborn_staff", "alora_dual",
                                           "tavion_scepter", "tavion_sith_sword", "cultist_destroyer"), default="reborn_new")
     parser.add_argument("--skill", type=int, choices=range(3), default=1)
+    parser.add_argument("--reload", action="store_true", help="restore the committed Destroyer before detonation")
     args = parser.parse_args()
+    if args.reload and args.role != "cultist_destroyer":
+        parser.error("--reload requires --role cultist_destroyer")
     roster()
     if args.q4:
-        exchange(args.q4, args.role, args.skill)
+        exchange(args.q4, args.role, args.skill, args.reload)

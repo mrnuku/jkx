@@ -161,9 +161,11 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 		return false;
 	}
 	idDict models;
+	idDict clips;
+	idDict bindingsBySpeed;
 	idStr  out;
 	for ( const char *role : roles ) {
-		if ( base != ( idStr::Icmp( role, "reborn" ) == 0 ) ) {
+		if ( !plan && base != ( idStr::Icmp( role, "reborn" ) == 0 ) ) {
 			continue;
 		}
 		idDict profile;
@@ -176,6 +178,28 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 		if ( !idGameDirPolicy::IsPortableSegment( model ) || !idGameDirPolicy::IsPortableSegment( skin ) ) {
 			return false;
 		}
+		// NPC_stats.cpp sets defaults before applying the profile overrides.
+		const int walk = profile.GetInt( "walkSpeed", "90" );
+		const int run  = profile.GetInt( "runSpeed", "300" );
+		idDict	  gaits;
+		for ( int i = 0; i < 2; ++i ) {
+			const char *alias = i ? "run" : "walk";
+			const int	speed = i ? run : walk;
+			if ( speed <= 0 || speed > 2000 ) {
+				return false;
+			}
+			const idStr stem = va( "duelist_%s_%d", alias, speed );
+			gaits.Set( alias, va( "models/jk3/%s.md5anim", stem.c_str( ) ) );
+			if ( plan && !clips.FindKey( stem ) ) {
+				out +=
+					va( "skeletal-clip models/players/%s/model.glm models/players/_humanoid/_humanoid.gla %s %s %d\n",
+						model.c_str( ), stem.c_str( ), i ? "BOTH_RUN1" : "BOTH_WALK1", speed );
+				clips.SetBool( stem, true );
+			}
+		}
+		if ( plan && !idStr::Icmp( role, "reborn" ) ) {
+			continue;
+		}
 		const idStr key	 = model + "/" + skin;
 		idStr		mesh = models.GetString( key );
 		if ( mesh.IsEmpty( ) ) {
@@ -185,15 +209,22 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 				out += va( "skeletal-skin models/players/%s/model.glm models/players/_humanoid/_humanoid.gla "
 						   "models/players/%s/%s.skin %s actor-fill\n",
 						   model.c_str( ), model.c_str( ), skin.c_str( ), mesh.c_str( ) );
-			} else {
+			}
+		}
+		const idStr bindingKey = va( "%s/%d/%d", mesh.c_str( ), walk, run );
+		idStr		binding	   = bindingsBySpeed.GetString( bindingKey );
+		if ( binding.IsEmpty( ) ) {
+			binding = base ? mesh : va( "duelist_%s", role );
+			bindingsBySpeed.Set( bindingKey, binding );
+			if ( !plan ) {
 				idStr bindings;
-				if ( !Actor( mesh, mesh, bindings ) ) {
+				if ( !Actor( binding, mesh, bindings, NULL, &gaits ) ) {
 					return false;
 				}
 				if ( base ) {
 					out += bindings;
 				} else {
-					const idStr path = "def/jk3_" + mesh + ".def";
+					const idStr path = "def/jk3_" + binding + ".def";
 					if ( !PublishWalkIKDefinition( "q3campaign/" + path, bindings ) ) {
 						return false;
 					}
@@ -202,7 +233,7 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 			}
 		}
 		if ( !plan ) {
-			DuelistDefinition( role, mesh, profile, out );
+			DuelistDefinition( role, binding, profile, out );
 		}
 	}
 	if ( plan ) {

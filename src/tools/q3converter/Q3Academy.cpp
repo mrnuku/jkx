@@ -517,7 +517,8 @@ bool BindClip( idStr &output, const char *name, const idStr &path ) {
 	return true;
 }
 
-bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *extras = NULL ) {
+bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *extras = NULL,
+			const idDict *gaits = NULL ) {
 	const bool	cinematic = extras != NULL;
 	const bool	family	  = actor.Find( "jedi_" ) == 0;
 	const bool	companion = !cinematic && actor == "rosh_penin";
@@ -556,7 +557,9 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 			continue;
 		}
 		idStr path = library.GetString( entry[ 1 ] );
-		if ( companion && ( alias == "run" || alias == "walk" ) ) {
+		if ( gaits && gaits->FindKey( alias ) ) {
+			path = gaits->GetString( alias );
+		} else if ( companion && ( alias == "run" || alias == "walk" ) ) {
 			path = "models/jk3/rosh_penin_" + alias + ".md5anim";
 		}
 		if ( !BindClip( out, alias, path ) ) {

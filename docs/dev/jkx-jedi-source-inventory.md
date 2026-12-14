@@ -490,3 +490,9 @@ Yavin1b medium, Academy Luke against Tavion with scepter. Both Tavion channels e
 Raven AI_Jedi.cpp Jedi_CultistDestroyer, Jedi_Attack, Jedi_CombatDistance, Jedi_AttackDecide and Jedi_InSpecialMove select the melee Reborn by NPC type. JKX bypasses ordinary saber and Force choices, runs on native navigation and commits on integer predicted reach after ally delay. The actor owns the Rage deadline and one-shot guard in saved spawn arguments. The generated native radius damage definition uses the NPC spawn values. The retail force/destruction_exp effect was absent from the installed archives. Its presentation remains open.
 
 In the initial Yavin1b run the Destroyer committed at 24,192 ms at predicted distance 31.17 and killed the nearby opponent at the 26,992 ms deadline. Q4 RadiusDamage counts only multiplayer projectile hits in its optional statistic. The test now compares actual health. Moving the observer away exposed a missing gait delta in the converted profiles. This run establishes terminal timing only.
+
+### Academy combat gait bindings
+
+The previous aliases pointed at stationary player clips. Raven NPC_stats.cpp sets walk and run speeds before applying authored overrides. Native conversion now emits eight shared root-motion clips, with movement bindings keyed by mesh and both speeds. The fixture checks the displacement against frame rate for all 40 actors. In Yavin1b the Destroyer moved from Y -4909 to -4869, committed at 16,352 ms and detonated at 19,152 ms. Luke went from 250 health to -669. Earlier exchanges predate this gait fix. EnemyDistance shares the 300 ms projection in both retail Jedi_SetEnemyInfo callers. The additional striking-range flags still require comparison.
+
+The separate mid-Rage save trial committed at 16,496 ms, loaded the v1834 save and detonated once at the original 19,296 ms deadline. Opponent health fell from 250 to -651.
