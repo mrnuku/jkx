@@ -11,7 +11,7 @@ CLASS_DECLARATION( jkxWeapon, jkxWeaponTripMine )
 END_CLASS
 
 jkxWeapon::fireProfile_t jkxWeaponTripMine::FireProfile( bool altFire ) const {
-	return jkxWeaponFire::Profile( jkx::weapon_t::WP_TRIP_MINE, altFire );
+	return jkxWeaponFire::Profile( *owner, jkx::weapon_t::WP_TRIP_MINE, altFire );
 }
 
 void jkxWeaponTripMine::OnLaunchProjectile( idProjectile *projectile ) {

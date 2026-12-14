@@ -6,7 +6,7 @@ CLASS_DECLARATION( jkxWeapon, jkxWeaponE11 )
 END_CLASS
 
 jkxWeaponE11::fireProfile_t jkxWeaponE11::FireProfile( bool altFire ) const {
-	return jkxWeaponFire::Profile( jkx::weapon_t::WP_BLASTER, altFire );
+	return jkxWeaponFire::Profile( *owner, jkx::weapon_t::WP_BLASTER, altFire );
 }
 
 // PM_Weapon carries the final partial movement tick into the next shot.

@@ -9,7 +9,7 @@ CLASS_DECLARATION( jkxWeapon, jkxWeaponFlechette )
 END_CLASS
 
 jkxWeapon::fireProfile_t jkxWeaponFlechette::FireProfile( bool altFire ) const {
-	return jkxWeaponFire::Profile( jkx::weapon_t::WP_FLECHETTE, altFire );
+	return jkxWeaponFire::Profile( *owner, jkx::weapon_t::WP_FLECHETTE, altFire );
 }
 
 void jkxWeaponFlechette::OnLaunchProjectile( idProjectile *projectile ) {

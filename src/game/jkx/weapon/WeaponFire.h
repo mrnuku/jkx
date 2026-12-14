@@ -26,8 +26,8 @@ public:
 	static jkx::weapon_t FromAttack( const char *name );
 	static const char *DefinitionName( jkx::weapon_t weapon );
 	static const idDict *Definition( jkx::weapon_t weapon );
-	static jkx::weaponFireProfile_t Profile( jkx::weapon_t weapon, bool altFire, int heldMsec = 0,
-											 int availableAmmo = -1 );
+	static jkx::weaponFireProfile_t Profile( const idActor &wielder, jkx::weapon_t weapon, bool altFire,
+											 int heldMsec = 0, int availableAmmo = -1 );
 	static void OutOfAmmoChange( idPlayer &player, jkx::weapon_t empty );
 	static bool HoldCharge( idPlayer &player, int start );
 	static bool Charges( jkx::weapon_t weapon, bool altFire );

@@ -177,7 +177,8 @@ bool jkxNPC::Attack( const char *attackName, jointHandle_t joint, idEntity *targ
 		if ( definition != NULL ) {
 			weaponPresentation.Fired( *this, *definition, false, GetEyePosition( ), viewAxis );
 		}
-		spawnArgs.SetInt( "weapon_next_baton", gameLocal.time + jkxWeaponFire::Profile( weapon, false ).fireTime );
+		spawnArgs.SetInt( "weapon_next_baton",
+						  gameLocal.time + jkxWeaponFire::Profile( *this, weapon, false ).fireTime );
 		return hit;
 	}
 	if ( attackDict == NULL ) {
@@ -211,7 +212,7 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 	const jkx::weapon_t sharedWeapon = jk2 ? jkxWeaponFire::FromAttack( attackName ) : jkx::weapon_t::WP_NONE;
 	const bool					   alternate	= UsesAlternateFire( attackName );
 	const int  held		 = spawnArgs.GetInt( va( "attack_%s_charge_time", attackName ) );
-	jkx::weaponFireProfile_t	   profile		= jkxWeaponFire::Profile( sharedWeapon, alternate, held );
+	jkx::weaponFireProfile_t	   profile		= jkxWeaponFire::Profile( *this, sharedWeapon, alternate, held );
 	if ( sharedWeapon == jkx::weapon_t::WP_DISRUPTOR ) {
 		const int skill				= idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
 		const int sniperDamage[ 3 ] = { 15, 25, 30 };

@@ -4521,3 +4521,5 @@ Native fixtures separately check unsupported ground and impact severity (80 to 4
 Yavin1b regression at d0ff3fe93. The first vertical probe sampled the dismount 208 game ms after the preceding sample with a 205 ms input. An additional sample at a requested 80 ms within the same command captured BOTH_FORCEWALLRUNFLIP_START on both channels before BOTH_FORCEWALLRUNFLIP_END. All six focused scenarios passed on rerun, including the vertical run, rebound, crouch clearance, no_rolls, running roll and landing roll.
 
 Academy weapon identity check. The staged title-switch fixture passed Kejim Post, Yavin1b, save/load, Pit and Pit2. With the new identities but no installed pistol or concussion definitions, grants 2 and 13 reported unavailable and kept weapon bits 5. Grants 17 and 18 yielded 4101. Pit and Pit2 both returned to 5 with 0 and 100 armor. This tests isolation and missing assets only.
+
+Shared E-11 firing. Yavin1b and Pit each reported slot 1 and 300 → 299 → 297 blaster rounds. The initial test used an unsupported altattack token. The corrected fixture uses native zoom input for alternate fire.

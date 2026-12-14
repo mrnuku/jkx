@@ -43,7 +43,7 @@ void jkxWeaponBaton::Strike( ) {
 	owner->WeaponFireFeedback( &spawnArgs );
 	jkx::AddAlertEvent( *owner, start, 256.0f, jkx::alertLevel_t::DISCOVERED, jkx::alertType_t::SOUND );
 	jkx::AddAlertEvent( *owner, start, 512.0f, jkx::alertLevel_t::DISCOVERED, jkx::alertType_t::SIGHT, false, 20.0f );
-	nextAttackTime = gameLocal.time + jkxWeaponFire::Profile( jkx::weapon_t::WP_STUN_BATON, false ).fireTime;
+	nextAttackTime = gameLocal.time + jkxWeaponFire::Profile( *owner, jkx::weapon_t::WP_STUN_BATON, false ).fireTime;
 	weaponPresentation.Fired( *owner, spawnArgs, false, start, owner->viewAngles.ToMat3( ),
 							  pm_thirdPerson.GetBool( ) ? 0 : owner->entityNumber + 1 );
 	PlayAnim( ANIMCHANNEL_ALL, "fire", 0 );

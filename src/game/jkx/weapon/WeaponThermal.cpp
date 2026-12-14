@@ -21,7 +21,7 @@ void jkxWeaponThermal::Restore( idRestoreGame *savefile ) {
 }
 
 jkxWeapon::fireProfile_t jkxWeaponThermal::FireProfile( bool altFire ) const {
-	return jkxWeaponFire::Profile( jkx::weapon_t::WP_THERMAL, altFire );
+	return jkxWeaponFire::Profile( *owner, jkx::weapon_t::WP_THERMAL, altFire );
 }
 
 void jkxWeaponThermal::ProcessTrigger( bool altFire ) {

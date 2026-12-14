@@ -9,7 +9,7 @@ CLASS_DECLARATION( jkxWeapon, jkxWeaponRepeater )
 END_CLASS
 
 jkxWeapon::fireProfile_t jkxWeaponRepeater::FireProfile( bool altFire ) const {
-	return jkxWeaponFire::Profile( jkx::weapon_t::WP_REPEATER, altFire );
+	return jkxWeaponFire::Profile( *owner, jkx::weapon_t::WP_REPEATER, altFire );
 }
 
 void jkxWeaponRepeater::OnLaunchProjectile( idProjectile *projectile ) {
