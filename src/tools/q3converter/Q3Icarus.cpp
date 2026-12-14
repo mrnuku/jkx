@@ -1031,7 +1031,7 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 	const bool moveSpeed	= AsciiEqual( field, "set_walkspeed" ) || AsciiEqual( field, "set_runspeed" );
 	const bool width		= AsciiEqual( field, "set_width" );
 	const bool saberOffense = AsciiEqual( field, "set_saber_offense" ) || AsciiEqual( field, "set_saber_defense" );
-	const bool academyReset =
+	const bool academyRank =
 		script.AcademySource( ) &&
 		( AsciiEqual( field, "set_force_absorb_level" ) || AsciiEqual( field, "set_force_drain_level" ) ||
 		  AsciiEqual( field, "set_force_protect_level" ) || AsciiEqual( field, "set_force_rage_level" ) ||
@@ -1073,7 +1073,7 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 			 ( !AsciiEqual( field, "set_shootdist" ) && !( value >= -360000.0f && value <= 360000.0f ) ) ) {
 			return false;
 		}
-	} else if ( academyReset || saberOffense || saberReset || AsciiEqual( field, "set_force_jump_level" ) ||
+	} else if ( academyRank || saberOffense || saberReset || AsciiEqual( field, "set_force_jump_level" ) ||
 				AsciiEqual( field, "set_force_push_level" ) || AsciiEqual( field, "set_force_pull_level" ) ||
 				AsciiEqual( field, "set_force_speed_level" ) || AsciiEqual( field, "set_force_heal_level" ) ||
 				AsciiEqual( field, "set_force_grip_level" ) || AsciiEqual( field, "set_force_mindtrick_level" ) ||
@@ -1089,7 +1089,7 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 			value = float( text[ 0 ] - '0' );
 		}
 		float maximumRank = 3.0f;
-		if ( academyReset || ( saberReset && !script.AcademySource( ) ) ) {
+		if ( saberReset && !script.AcademySource( ) ) {
 			maximumRank = 0.0f;
 		} else if ( saberOffense && !script.AcademySource( ) ) {
 			maximumRank = 1.0f;

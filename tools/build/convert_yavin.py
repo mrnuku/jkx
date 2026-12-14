@@ -796,6 +796,24 @@ def main():
 
     if args.step == "weapon-views":
         game = PROFILE / "jkx"
+        receipt = ROOT / ".tmp/jkx/jk3-force-media.json"
+        sounds = ("rage", "protect", "protecthit", "absorb", "absorbhit", "drain", "drained", "see")
+        keys = [f"sound/jk3/force_{name}.wav" for name in sounds]
+        if receipt.exists():
+            previous = json.loads(receipt.read_text())
+            for key in keys:
+                if sha256((RUNTIME / "jkx" / key).read_bytes()).hexdigest() != previous.get(key):
+                    raise ValueError(f"Changed Academy Force sample {key}")
+        else:
+            command = []
+            for name in sounds:
+                command += CONVERT + ["sound", str(base), f"sound/weapons/force/{name}.mp3", f"force_{name}"]
+            run("academy-force-media", command + ["+quit"])
+            for key in keys:
+                require_file(game / key)
+                if (RUNTIME / "jkx" / key).exists():
+                    raise FileExistsError(key)
+            promote_scene(game, RUNTIME / "jkx", keys, {}, receipt)
         receipt = ROOT / ".tmp/jkx/jk3-specialist-effects.json"
         if receipt.exists():
             for key, digest in json.loads(receipt.read_text()).items():

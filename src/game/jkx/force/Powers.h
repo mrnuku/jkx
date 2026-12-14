@@ -28,4 +28,10 @@ inline void ForcePowerDrain( idActor &actor, int amount ) {
 		actor.spawnArgs.SetInt( "forcePower", Max( 0, actor.spawnArgs.GetInt( "forcePower", "100" ) - amount ) );
 	}
 }
+
+bool ForcePowerStartJK3( idActor &actor, campaignPower_t power );
+void ForcePowerStopJK3( idActor &actor, campaignPower_t power );
+void ForcePowersUpdateJK3( idActor &actor, bool allowed );
+int AbsorbConversion( idEntity &target, int level, int spent );
+int ForceDamage( idActor &actor, const idDict &def, int damage );
 } // namespace jkx

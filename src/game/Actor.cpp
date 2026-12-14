@@ -8,6 +8,7 @@
 
 #include "Game_local.h"
 #include "jkx/ai/ActorShock.h"
+#include "jkx/force/Powers.h"
 #include "jkx/weapon/ForcePresentation.h"
 #include "jkx/weapon/Blaster.h"
 #include "jkx/weapon/SaberMoveController.h"
@@ -3186,6 +3187,7 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 					 ? static_cast<jkxBoltProjectile *>( inflictor )->BlasterDamage( damage, animator, location )
 					 : GetDamageForLocation( damage, location );
 
+	damage = jkx::ForceDamage( *this, *damageDef, damage );
 	if ( g_debugDamage.GetBool() ) {
 		gameLocal.Printf( "Damage: %d %s takes %d from %s (%s) via %s, health %d\n", gameLocal.time, GetName(), damage,
 			attacker ? attacker->GetName() : "-", attacker ? attacker->GetClassname() : "-",

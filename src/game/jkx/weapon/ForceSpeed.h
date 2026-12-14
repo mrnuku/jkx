@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../force/Powers.h"
+
 namespace jkx {
 
 // Outcast SP forceSpeedValue. Durations are measured on the slowed simulation clock.
@@ -8,10 +10,13 @@ inline float ForceSpeedScale( int rank ) {
 }
 
 inline float PlayerForceTimeScale( const idPlayer &player ) {
-	if ( player.health <= 0 || player.spawnArgs.GetInt( "force_speed_until" ) <= gameLocal.time ) {
+	if ( player.health <= 0 ) {
 		return 1.0f;
 	}
-	return ForceSpeedScale( player.spawnArgs.GetInt( "force_speed_level" ) );
+	const int speed = player.spawnArgs.GetInt( "force_speed_until" ) > gameLocal.time
+						  ? player.spawnArgs.GetInt( "force_speed_level" )
+						  : 0;
+	return ForceSpeedScale( Max( speed, ActiveRank( player, campaignPower_t::Rage ) - 1 ) );
 }
 
 inline float ForceMovementRate( const idActor &actor ) {

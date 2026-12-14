@@ -1,8 +1,8 @@
 #pragma once
 
 namespace jkx {
-// Academy initialization can clear these ranks. Positive ranks need executable powers.
-inline const char *ClearForceRankJK3( const char *field ) {
+// Academy script fields share the campaign rank dictionary.
+inline const char *ForceRankJK3( const char *field ) {
 	const char *rankKey = NULL;
 	if ( idStr::Icmp( field, "SET_FORCE_ABSORB_LEVEL" ) == 0 ) {
 		rankKey = "force_absorb_level";
