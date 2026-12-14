@@ -2894,9 +2894,11 @@
         },
         "jk3sp": {
           "source": ["game/bg_panimate.cpp:PM_SaberInTransition", "game/bg_panimate.cpp:PM_SaberInTransitionAny"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"range": "open"},
+          "classification": "specialized",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1",
+          "notes": "The 64 shared transitions agree by name. Academy-specific entry and exit predicates still need separate checks.",
+          "status": {"range": "partial"},
           "reference": "jkx-saber-source-inventory.md"
         },
         "jk3mp": {

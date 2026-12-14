@@ -2536,3 +2536,7 @@ The primary hilt uses the bound world model. PresentAdditionalBlades uses the eq
 SaberCommand dispatches by the effective actor title and mode. The shared weapon retains the Outcast style cycle and one-argument color setting. The Academy command handles one-based hilt and blade indices, g_fighting_style, saved known single styles, and offhand or staff activation before cycling. Yavin starts with medium when no style is configured. The campaign unlock path and custom definitions with additional forbidden styles remain unverified. JK3MP receives no SP equipment state.
 
 The converted Academy Reborn uses the retail reborn definition and its 32-unit blade. The GLM shared with Tavion is converted once. NPC dual equipment, cinematic substitution, breakage and the full attack sets remain open. The empty marker carries no drawable equipment. Source-only checks cover the player drop definition and disabled primary throw rejection.
+
+### Academy SP combat inventory
+
+The two SP bg_panimate tables agree on every field of 118 shared rows and all 64 quadrant transitions. Academy adds 44 identities including four mounted moves. Three already had JKX IDs. Preserve the existing IDs and compare by name. Shared data does not establish common PM_SetSaberMove behavior. JK2MP prediction keeps its own range and JK3MP bg_saber.c remains a separate reference. Before combat integration, selection substituted medium for styles 6 and 7, and SubmitBlade suppressed all further submissions from one controller per frame.
