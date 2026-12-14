@@ -600,6 +600,13 @@ static bool CheckWeaponNumbers( ) {
 			return false;
 		}
 	}
+	for ( int number = 9; number >= 1; --number ) {
+		const weapon_t oldWeapon = static_cast<weapon_t>( number );
+		if ( WeaponFromRetail( number, false ) != oldWeapon ||
+			 WeaponFromRetail( number, true ) != ( number == 2 ? weapon_t::WP_BLASTER_PISTOL : oldWeapon ) ) {
+			return false;
+		}
+	}
 	if ( jkx::CycleWeaponJK3( 1, false ) != 17 || jkx::CycleWeaponJK3( 14, false ) != 12 ) {
 		return false;
 	}
