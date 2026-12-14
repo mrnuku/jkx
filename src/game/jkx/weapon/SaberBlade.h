@@ -202,12 +202,12 @@ inline const char *SaberHumSample( const idActor &owner ) {
 	return owner.team == TEAM_STROGG ? "sound/jk2/saberhum3.wav" : "saber_hum";
 }
 
-inline void UpdateHeldSaberHum( const idActor &owner, idEntity *model, bool active ) {
+inline void UpdateHeldSaberHum( const idActor &owner, idEntity *model, bool active, const char *loop = NULL ) {
 	if ( model == NULL || model->spawnArgs.GetBool( "heldSaberHum" ) == active ) {
 		return;
 	}
 	if ( active ) {
-		const char *sample	 = SaberHumSample( owner );
+		const char *sample	 = loop && *loop ? loop : SaberHumSample( owner );
 		int			duration = 0;
 		if ( !model->StartSoundShader( declManager->FindSound( sample ), SND_CHANNEL_BODY3, SSF_LOOPING, false,
 									   &duration ) ) {
@@ -465,7 +465,7 @@ inline void ClearSaberBlade( qhandle_t ( &handles )[ SABER_BLADE_PARTS ] ) {
 
 inline void PresentSaberBlade( qhandle_t ( &bladeHandles )[ SABER_BLADE_PARTS ], int entityNumber, int viewID,
 							   const idVec3 &base, const idVec3 &tip, const idVec3 &tint, const idMaterial *gradient,
-							   const renderView_t *view ) {
+							   const renderView_t *view, float radiusScale = 1.0f ) {
 	const idVec3 white( 1.0f, 1.0f, 1.0f );
 	const idVec3 core	  = white + ( tint - white ) * SABER_CORE_TINT;
 	const float	 widths[] = { 7.0f, 4.0f, 2.2f };
@@ -483,13 +483,13 @@ inline void PresentSaberBlade( qhandle_t ( &bladeHandles )[ SABER_BLADE_PARTS ],
 		beam.noSelfShadow			 = true;
 		beam.bounds					 = idBounds( vec3_origin );
 		beam.bounds.AddPoint( tip - base );
-		beam.bounds.ExpandSelf( 4.0f );
+		beam.bounds.ExpandSelf( 4.0f * radiusScale );
 		for ( int component = 0; component < 3; ++component ) {
 			beam.shaderParms[ component ]						  = colors[ i ][ component ];
 			beam.shaderParms[ SHADERPARM_BEAM_END_X + component ] = tip[ component ];
 		}
 		beam.shaderParms[ SHADERPARM_ALPHA ]	  = 1.0f;
-		beam.shaderParms[ SHADERPARM_BEAM_WIDTH ] = widths[ i ];
+		beam.shaderParms[ SHADERPARM_BEAM_WIDTH ] = widths[ i ] * radiusScale;
 		if ( bladeHandles[ i ] == -1 ) {
 			bladeHandles[ i ] = gameRenderWorld->AddEntityDef( &beam );
 		} else {

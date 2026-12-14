@@ -11159,9 +11159,11 @@
         },
         "jk3sp": {
           "source": ["game/wp_saber.cpp:WP_SetSaberModel", "game/wp_saber.cpp:G_CreateG2AttachedWeaponModel"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
+          "classification": "specialized",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::UpdateHandMount",
+          "notes": "Primary mount and auxiliary blade sockets verified on Yavin1b. Offhand throw and disarm handling remain open.",
+          "status": {"rule": "partial"},
           "reference": "jkx-saber-source-inventory.md"
         },
         "jk3mp": {
@@ -11668,8 +11670,10 @@
         "jk3sp": {
           "source": ["game/g_svcmds.cpp:Svcmd_SaberAttackCycle_f", "game/wp_saberLoad.cpp:WP_SaberStyleValidForSaber", "game/wp_saberLoad.cpp:WP_UseFirstValidSaberStyle"],
           "classification": "specialized",
-          "notes": "Academy checks active hilts and blade groups before ordinary learned-style cycling.",
-          "status": {"rule": "open"},
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::Think",
+          "notes": "Staff and offhand toggles select distinct ready poses. Learned-style restrictions and attack sets are incomplete.",
+          "status": {"rule": "partial"},
           "reference": "jkx-saber-source-inventory.md"
         },
         "jk3mp": {

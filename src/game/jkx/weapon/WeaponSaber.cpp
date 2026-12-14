@@ -575,6 +575,7 @@ void jkxWeaponSaber::Think( ) {
 	}
 	rvWeapon::Think( );
 	if ( flight != FLIGHT_HELD ) {
+		ClearAdditionalBlades( );
 		if ( !network ) {
 			RunThrownSaber( );
 		}
@@ -583,7 +584,11 @@ void jkxWeaponSaber::Think( ) {
 		PresentBlade( );
 	}
 	if ( owner != NULL && gameLocal.isNewFrame ) {
-		jkx::UpdateHeldSaberHum( *owner, viewModel, flight == FLIGHT_HELD && bladeExtending && owner->health > 0 );
+		const idDict *def  = jkx::EquippedSaber( owner );
+		const char	 *loop = def ? def->GetString( "soundLoop" ) : NULL;
+		jkx::UpdateHeldSaberHum( *owner, viewModel,
+								 flight == FLIGHT_HELD && bladeExtending && owner->health > 0 && ( !def || *loop ),
+								 loop );
 		if ( ( flight == FLIGHT_OUTBOUND || flight == FLIGHT_RETURNING ) && !spawnArgs.GetBool( "throw_unlit" ) ) {
 			jkx::UpdateFlightSound( *owner, spawnArgs.GetVector( "throw_position" ), spawnArgs.GetInt( "throw_rank" ),
 									flight == FLIGHT_RETURNING );
@@ -1771,6 +1776,7 @@ void jkxWeaponSaber::SetBladeTravel( bool extend, bool playPose, const idVec3 *s
 }
 
 void jkxWeaponSaber::ClearBlade( bool playOff ) {
+	ClearAdditionalBlades( );
 	if ( owner != NULL ) {
 		jkx::UpdateHeldSaberHum( *owner, viewModel, false );
 	}
@@ -1830,6 +1836,107 @@ bool jkxWeaponSaber::PresentFirstPersonHilt( idVec3 &base, idMat3 &socket ) {
 	return true;
 }
 
+void jkxWeaponSaber::ClearAdditionalBlades( ) {
+	if ( offhandHandle != -1 ) {
+		gameRenderWorld->FreeEntityDef( offhandHandle );
+		offhandHandle = -1;
+	}
+	delete offhandPose;
+	offhandPose = NULL;
+	for ( int i = 0; i < 2; ++i ) {
+		for ( int j = 0; j < 8; ++j ) {
+			delete additionalBlades[ i ][ j ];
+			additionalBlades[ i ][ j ] = NULL;
+		}
+	}
+}
+
+void jkxWeaponSaber::PresentAdditionalBlades( float extension, int viewID ) {
+	const idDict *primary = jkx::EquippedSaber( owner );
+	const idDict *second  = jkx::EquippedSaber( owner, 2 );
+	if ( !primary || ( !second && primary->GetInt( "numBlades", "1" ) == 1 ) ) {
+		return;
+	}
+	idVec3 hand;
+	idMat3 handAxis;
+	if ( second ) {
+		const jointHandle_t left = owner->GetAnimator( )->GetJointHandle( "lhang_tag_bone" );
+		if ( left == INVALID_JOINT || !owner->GetJointWorldTransform( left, gameLocal.time, hand, handAxis ) ) {
+			ClearAdditionalBlades( );
+			return;
+		}
+		if ( !offhandPose ) {
+			offhandPose = new idAnimator;
+			if ( !offhandPose->SetModel( second->GetString( "hilt" ) ) ) {
+				ClearAdditionalBlades( );
+				return;
+			}
+		}
+		renderEntity_t model		  = *GetWorldModel( )->GetRenderEntity( );
+		model.hModel				  = offhandPose->ModelDef( )->ModelHandle( );
+		model.origin				  = hand;
+		model.axis					  = handAxis;
+		model.callback				  = NULL;
+		model.callbackData			  = NULL;
+		model.suppressSurfaceInViewID = 0;
+		model.weaponDepthHackInViewID = viewID;
+		offhandPose->GetJoints( &model.numJoints, &model.joints );
+		model.bounds = model.hModel->Bounds( &model );
+		if ( offhandHandle == -1 ) {
+			offhandHandle = gameRenderWorld->AddEntityDef( &model );
+		} else {
+			gameRenderWorld->UpdateEntityDef( offhandHandle, &model );
+		}
+	}
+	for ( int slot = 1; slot <= 2; ++slot ) {
+		const idDict *def = slot == 1 ? primary : second;
+		if ( !def ) {
+			continue;
+		}
+		idAnimator *pose  = slot == 1 ? worldAnimator : offhandPose;
+		const int	mask  = owner->spawnArgs.GetInt( slot == 1 ? "sab_mask1" : "sab_mask2" );
+		const int	count = idMath::ClampInt( 1, 8, def->GetInt( "numBlades", "1" ) );
+		for ( int blade = slot == 1 ? 2 : 1; blade <= count; ++blade ) {
+			jkxSaberPresentation *&effect = additionalBlades[ slot - 1 ][ blade - 1 ];
+			const jointHandle_t	   joint  = pose->GetJointHandle( def->GetString( va( "blade%d_joint", blade ) ) );
+			idVec3				   origin;
+			idMat3				   axis;
+			if ( !( mask & ( 1 << ( blade - 1 ) ) ) || extension <= 0 || joint == INVALID_JOINT ||
+				 !idStr::Icmp( def->GetString( "saberType" ), "SABER_SITH_SWORD" ) ||
+				 !( slot == 1 ? GetGlobalJointTransform( false, joint, origin, axis )
+							  : pose->GetJointTransform( joint, gameLocal.time, origin, axis ) ) ) {
+				delete effect;
+				effect = NULL;
+				continue;
+			}
+			if ( slot == 2 ) {
+				origin = hand + origin * handAxis;
+				axis *= handAxis;
+			}
+			const idVec3 base	= origin + def->GetVector( va( "blade%d_origin", blade ) ) * axis;
+			const idMat3 socket = def->GetMatrix( va( "blade%d_axis", blade ) ) * axis;
+			const float	 length = def->GetFloat( va( "saberLength%d", blade ), def->GetString( "saberLength", "32" ) );
+			const float	 radius = def->GetFloat( va( "saberRadius%d", blade ), def->GetString( "saberRadius", "3" ) );
+			trace_t		 solid;
+			gameLocal.TracePoint( owner, solid, base, base - socket[ 0 ] * ( length * extension ), MASK_SOLID, owner );
+			if ( ( solid.endpos - base ).LengthSqr( ) < 0.0001f ) {
+				delete effect;
+				effect = NULL;
+				continue;
+			}
+			if ( !effect ) {
+				effect = new jkxSaberPresentation;
+				if ( cvarSystem->GetCVarBool( "developer" ) ) {
+					gameLocal.Printf( "SABER_EXTRA slot=%d blade=%d length=%.1f radius=%.1f\n", slot, blade, length,
+									  radius );
+				}
+			}
+			effect->Present( *owner, base, solid.endpos, SaberTint( *owner, slot, blade ), extension, viewID,
+							 owner->GetRenderView( ), solid.fraction >= 1, actorAttack != 0, true, radius / 3.0f );
+		}
+	}
+}
+
 void jkxWeaponSaber::PresentBlade( ) {
 	idVec3 base;
 	idMat3 socket;
@@ -1858,6 +1965,18 @@ void jkxWeaponSaber::PresentBlade( ) {
 	const float length		= CurrentBladeLength( );
 	idVec3		displayBase = base;
 	const bool	firstPerson = PresentFirstPersonHilt( displayBase, socket );
+	const float extension =
+		jkx::SaberBladeLengthAt( travelLength, bladeExtending, gameLocal.time - travelStart, travelDuration ) /
+		jkx::SABER_BLADE_LENGTH;
+	const idDict *config = jkx::EquippedSaber( owner );
+	if ( config ) {
+		PresentAdditionalBlades( extension, firstPerson ? owner->entityNumber + 1 : 0 );
+		if ( !idStr::Icmp( config->GetString( "saberType" ), "SABER_SITH_SWORD" ) ||
+			 !( owner->spawnArgs.GetInt( "sab_mask1" ) & 1 ) ) {
+			presentation.Clear( );
+			return;
+		}
+	}
 	if ( length <= 0.0f && !bladeExtending ) {
 		ClearBlade( false );
 		return;
@@ -1917,7 +2036,7 @@ void jkxWeaponSaber::PresentBlade( ) {
 		viewID, owner->GetRenderView( ), solid.fraction >= 1.0f,
 		bladeExtending && saberMoves.Phase( ) != jkxSaberMoveController::PHASE_NONE &&
 			saberMoves.Phase( ) != jkxSaberMoveController::PHASE_START,
-		extras );
+		extras, config ? config->GetFloat( "saberRadius", "3" ) / 3.0f : 1.0f );
 	owner->spawnArgs.SetBool( "saber_rendered", true );
 	if ( cvarSystem->GetCVarBool( "developer" ) && firstSubmission ) {
 		gameLocal.Printf( "JKX_SABER_PRESENTATION active=1 glow=%d core=%d length=%.4f\n",
@@ -2005,9 +2124,17 @@ bool jkxWeaponSaber::UpdateHandMount( ) {
 		return false;
 	}
 	const idDict *def = jkx::EquippedSaber( owner );
+	if ( offhandPose ) {
+		const idDict *offhand = jkx::EquippedSaber( owner, 2 );
+		if ( !offhand || idStr::Icmp( offhandPose->ModelDef( )->GetName( ), offhand->GetString( "hilt" ) ) ) {
+			ClearAdditionalBlades( );
+		}
+	}
 	if ( def && ( !worldAnimator->ModelDef( ) ||
 				  idStr::Icmp( worldAnimator->ModelDef( )->GetName( ), def->GetString( "hilt" ) ) ||
 				  !spawnArgs.GetBool( "sab_bound" ) ) ) {
+		ClearAdditionalBlades( );
+		jkx::UpdateHeldSaberHum( *owner, viewModel, false );
 		hilt->SetModel( def->GetString( "hilt" ) );
 		worldAnimator = hilt->GetAnimator( );
 		spawnArgs.SetBool( "sab_bound", true );

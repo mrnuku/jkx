@@ -29,7 +29,7 @@ void jkxSaberPresentation::Clear( ) {
 
 void jkxSaberPresentation::Present( idActor &actor, const idVec3 &base, const idVec3 &worldTip, const idVec3 &tint,
 									float extension, int viewID, const renderView_t *view, bool showTip,
-									bool trailActive, bool extras ) {
+									bool trailActive, bool extras, float radiusScale ) {
 	const idMaterial *gradient = declManager->FindMaterial( "jkx/saber/blade_gradient", false );
 	idVec3			  tip	   = worldTip;
 	if ( actor.IsHidden( ) || actor.health <= 0 || gradient == NULL || gradient->TestMaterialFlag( MF_DEFAULTED ) ||
@@ -64,8 +64,8 @@ void jkxSaberPresentation::Present( idActor &actor, const idVec3 &base, const id
 		Clear( );
 		return;
 	}
-	jkx::PresentSaberBlade( bladeHandles, actor.entityNumber, viewID, base, tip, tint, gradient,
-							showTip ? view : NULL );
+	jkx::PresentSaberBlade( bladeHandles, actor.entityNumber, viewID, base, tip, tint, gradient, showTip ? view : NULL,
+							radiusScale );
 	if ( !extras || g_perfTest_weaponNoFX.GetBool( ) ) {
 		ClearTrail( );
 		ClearBladeHalo( );
