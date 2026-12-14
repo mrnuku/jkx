@@ -6148,10 +6148,14 @@
         },
         "jk3sp": {
           "source": ["cgame/cg_weapons.cpp:CG_OutOfAmmoChange", "cgame/cg_playerstate.cpp:CG_CheckAmmo"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"replace": "open", "remote": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "classification": "parameterized",
+          "notes": "The downward search decodes the campaign pistol by actor title. Live depletion and switching deadlines remain open.",
+          "status": {"replace": "partial", "remote": "open"},
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::OutOfAmmoChange",
+          "fixture": "tools/tests/native/JK2CombatPolicyTest.cpp",
+          "reviewed": ["cgame/cg_weapons.cpp:CG_OutOfAmmoChange"],
+          "reference": "jkx-weapon-source-inventory.md#campaign-depletion"
         },
         "jk3mp": {
           "source": ["cgame/cg_weapons.c:CG_OutOfAmmoChange", "cgame/cg_playerstate.c:CG_CheckAmmo"],
