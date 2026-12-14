@@ -422,3 +422,7 @@ RT_FireDecide selects one delayed alternate per 0..6 draw of zero. Yavin1b recor
 ### Boba_Respawn and point collection
 
 NPC_CollectCombatPoints sorts by ascending squared distance. CP_TRYFAR extends the radius to 2048. Boba now samples normalized target velocity while hidden and tries the predicted location before current position. The reference leaves AmbushPointNear false, so no artificial ambush roll was added. In the two-marker Yavin1b reload test he chose refuge over distant, disappeared at one health and returned once at 400. A stationary target verifies the fallback. The moving-target prediction is source-tested only. Ranged and close combat left 404 and 264 health respectively with 27 flame ticks over 2912 ms.
+
+### Hazard model binding correction
+
+The prior gap was the model declaration. The native armored GLA library already had the clips. Q3Academy now binds BOTH_STAND_TO_KNEEL, BOTH_KNEEL_TO_STAND and BOTH_KNEELATTACK where available. In the staged Yavin1b lane fixture both channels started descending at 15856 ms, then at 16592 the torso fired BOTH_KNEELATTACK while the legs held BOTH_STAND_TO_KNEEL. The repeater frame command emitted a shot. The stand-up transition still needs a separate live sample.

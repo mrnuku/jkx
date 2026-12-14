@@ -99,6 +99,8 @@ def run(q4, skill, group):
             assert "scout: attack " in after_move
     if group == "lane":
         assert "JK3_KNEEL actor=rear blocker=front" in log
+        assert "legsClip=BOTH_STAND_TO_KNEEL" in log
+        assert "torso BOTH_KNEELATTACK" in log
         assert "WEAPON_SHOT actor=rear" in log
     assert "unknown NPC voice profile 'tusken'" not in log
     assert "unknown NPC voice profile 'noghri1'" not in log
