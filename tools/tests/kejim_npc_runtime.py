@@ -307,7 +307,7 @@ def main() -> None:
     parser.add_argument("--turret-target", action="store_true", help="exercise Jan's acquisition of hostile turret bodies")
     parser.add_argument("--ceiling-turret", action="store_true", help="exercise Kejim's authored ceiling guns")
     parser.add_argument("--weapon-reload", action="store_true", help="save and restore an NPC while approaching a dropped rifle")
-    parser.add_argument("--seek-weapon", nargs="?", const="nearest", choices=("nearest", "taken", "direct", "jan"),
+    parser.add_argument("--seek-weapon", nargs="?", const="nearest", choices=("nearest", "taken", "direct", "jan", "academy", "academy-flee"),
                         help="release an unarmed guard to seek a rifle, optionally letting a squadmate take it first")
     parser.add_argument("--default-fire-lane", nargs="?", const="jan", choices=("jan", "stormtrooper"),
                         help="check friendly obstruction, breakable cover and fire into saber duels")
@@ -581,7 +581,9 @@ def main() -> None:
                      "action_rangedAttack_anim ranged_attack action_rangedAttack_rate 0.8 "
                      "def_attack_e11 projectile_e11_guard onlyTarget subject ignoreEnemies 0")
             opponent = "subject"
-        label = "kejim-seek-weapon"
+        if args.seek_weapon.startswith("academy"):
+            mesh = "title jk3 rank 2"
+        label = "kejim-seek-weapon-" + args.seek_weapon if args.seek_weapon.startswith("academy") else "kejim-seek-weapon"
         config = profile / "jkx/configs" / (label + ".cfg")
         commands = [
             "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters",
@@ -599,6 +601,10 @@ def main() -> None:
             f"""script '$receiver.setNamedEnemy("{opponent}")'""", "waitMsec 4000", "testMission receiver",
             "echo RELEASE_GUARD", """script '$receiver.jkxSetActor("SET_BEHAVIOR_STATE", 1)'""",
         ])
+        if args.seek_weapon == "academy-flee":
+            commands[-1] = """script '$receiver.jkxSetActor("SET_BEHAVIOR_STATE", 11)'"""
+            commands.extend(["waitMsec 3200", "testMission receiver", "echo END_FLIGHT",
+                             """script '$receiver.jkxSetActor("SET_BEHAVIOR_STATE", 1)'"""])
         if args.seek_weapon == "taken":
             commands.extend([
                 "waitMsec 350", 'spawn stormtrooper name rival origin "480 -1796 -62" behavior bs_wait',
@@ -2630,6 +2636,10 @@ void startRaisedJump() {
         near = set(re.findall(item, second, re.M)) - distant
         seeks = re.findall(r"NPC_SEEK_WEAPON actor=receiver item=(\S+) distance=([\d.]+)", released)
         hits = re.findall(r"NPC_RECOVER_WEAPON actor=receiver item=(\S+)", released)
+        if args.seek_weapon.startswith("academy") and "name=receiver mission=jk2 effective=jk3" not in log:
+            raise RuntimeError("Missing Academy receiver")
+        if args.seek_weapon == "academy-flee" and "NPC_RECOVER_WEAPON actor=receiver " not in released.partition("\nEND_FLIGHT")[0]:
+            raise RuntimeError("No pickup during flight")
         expected = list(near) + (list(distant) if args.seek_weapon == "taken" else [])
         rival = re.findall(r"NPC_RECOVER_WEAPON actor=rival item=(\S+)", released)
         if (len(distant) != 1 or len(near) != 1 or "NPC_SEEK_WEAPON" in held or not seeks or

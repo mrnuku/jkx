@@ -327,7 +327,10 @@ void jkxNPC::ApplyScriptMoveSpeed( idVec3 &delta ) const {
 	// Infantry can keep aiming at an enemy while moving to a squad combat point.
 	const bool movingToCover =
 		!aifl.scripted && enemy.ent && move.goalEntity && move.goalEntity->spawnArgs.GetBool( "combat_point" );
-	if ( !move.fl.moving || ( !escort && !watching && !movingToCover ) ) {
+	const bool recovering = !aifl.scripted && move.moveCommand == MOVE_TO_ENTITY && move.goalEntity &&
+							move.goalEntity.GetSpawnId( ) == spawnArgs.GetInt( "weaponPickupGoal" ) &&
+							AcademyBehavior( );
+	if ( !move.fl.moving || ( !escort && !watching && !movingToCover && !recovering ) ) {
 		return;
 	}
 	const idVec3 &gravity  = physicsObj.GetGravityNormal( );
@@ -1019,6 +1022,9 @@ stateResult_t jkxNPC::State_WaitOrder( const stateParms_t &parms ) {
 		return SRESULT_DONE_WAIT;
 	}
 	if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_flee" ) ) {
+		if ( AcademyBehavior( ) ) {
+			EnsureOrderLocomotion( );
+		}
 		if ( !CheckSurrender( ) && !UpdateWeaponGoal( ) ) {
 			UpdateFleeOrder( );
 		}
@@ -1159,13 +1165,7 @@ void jkxNPC::UpdateWaypointOrder( ) {
 		}
 		if ( distance.LengthSqr( ) >= ( search ? 1024.0f : 64.0f ) ) {
 			if ( !move.fl.moving ) {
-				// A sleep callback can start this order before the native combat state initializes locomotion.
-				if ( legsAnim.GetStateThread( ).IsIdle( ) ) {
-					SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 4 );
-				}
-				if ( torsoAnim.GetStateThread( ).IsIdle( ) ) {
-					SetAnimState( ANIMCHANNEL_TORSO, "Torso_Idle", 4 );
-				}
+				EnsureOrderLocomotion( );
 				MoveTo( position, search ? 16.0f : 1.0f );
 			}
 			return;
@@ -3308,6 +3308,18 @@ bool jkxNPC::EquipBlaster( bool pistol ) {
 }
 
 bool jkxNPC::CanRecoverWeapon( ) const {
+	if ( AcademyBehavior( ) ) {
+		// Academy G_CanPickUpWeapons also governs incidental touches.
+		static const char *const excluded[] = { "atst",		"gonk", "mark1",	"mark2",  "mouse",	"probe",
+												"protocol", "r2d2", "r5d2",		"seeker", "remote", "rancor",
+												"wampa",	"jawa", "ugnaught", "sentry" };
+		const char				*kind		= spawnArgs.GetString( "npc_class" );
+		for ( const char *name : excluded ) {
+			if ( !idStr::Icmp( kind, name ) ) {
+				return false;
+			}
+		}
+	}
 	return health > 0 && !aifl.dead && spawnArgs.GetBool( "weapon_none" ) &&
 		   spawnArgs.GetBool( "can_pickup_weapons", "1" ) && enemy.ent && enemy.ent->health > 0 &&
 		   GetPainDebounceTime( ) < gameLocal.time && spawnArgs.GetInt( "surrenderTime" ) < gameLocal.time &&
@@ -3324,12 +3336,15 @@ bool jk2::TraceMovementHull( idAI &actor, trace_t &trace, const idVec3 &start, c
 	return false;
 }
 
-static jkx::weapon_t RecoverableWeapon( const idItem &item ) {
+static jkx::weapon_t RecoverableWeapon( const idItem &item, bool academy ) {
 	const int droppedAt = item.spawnArgs.GetInt( "npcDropTime", "-1" );
 	if ( droppedAt < 0 || gameLocal.time - droppedAt < 3000 || !item.CanPickUp( ) ) {
 		return jkx::weapon_t::WP_NONE;
 	}
 	const jkx::weapon_t weapon = jkxWeaponFire::FromDefinition( item.spawnArgs.GetString( "inv_weapon" ) );
+	if ( academy && ( weapon == jkx::weapon_t::WP_BLASTER_PISTOL || weapon == jkx::weapon_t::WP_CONCUSSION ) ) {
+		return weapon;
+	}
 	if ( weapon != jkx::weapon_t::WP_STUN_BATON &&
 		 ( weapon < jkx::weapon_t::WP_BRYAR_PISTOL || weapon > jkx::weapon_t::WP_ROCKET_LAUNCHER ) ) {
 		return jkx::weapon_t::WP_NONE;
@@ -3337,13 +3352,26 @@ static jkx::weapon_t RecoverableWeapon( const idItem &item ) {
 	return weapon;
 }
 
+// Sleep and scripted wait can release an actor before State_Combat starts its channels.
+void jkxNPC::EnsureOrderLocomotion( ) {
+	if ( legsAnim.GetStateThread( ).IsIdle( ) ) {
+		SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 4 );
+	}
+	if ( torsoAnim.GetStateThread( ).IsIdle( ) ) {
+		SetAnimState( ANIMCHANNEL_TORSO, "Torso_Idle", 4 );
+	}
+}
+
 bool jkxNPC::UpdateWeaponGoal( ) {
+	const bool academy = AcademyBehavior( );
+	const bool fleeing = academy && !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_flee" );
 	const int pending = spawnArgs.GetInt( "weaponPickupGoal" );
 	if ( pending ) {
 		idEntityPtr<idItem> item;
 		item.SetSpawnId( pending );
 		if ( item.GetEntity( ) && move.goalEntity == item.GetEntity( ) && move.fl.moving &&
-			 RecoverableWeapon( *item.GetEntity( ) ) != jkx::weapon_t::WP_NONE && CanRecoverWeapon( ) ) {
+			 RecoverableWeapon( *item.GetEntity( ), AcademyBehavior( ) ) != jkx::weapon_t::WP_NONE &&
+			 CanRecoverWeapon( ) ) {
 			return true;
 		}
 		if ( move.goalEntity.GetSpawnId( ) == pending ) {
@@ -3351,12 +3379,23 @@ bool jkxNPC::UpdateWeaponGoal( ) {
 		}
 		spawnArgs.Delete( "weaponPickupGoal" );
 	}
-	if ( !CanRecoverWeapon( ) || aifl.scripted || IsHoldingPosition( ) || move.fl.moving || move.goalEntity ||
-		 spawnArgs.GetInt( "navgoal_riding_goal" ) || gameLocal.time < spawnArgs.GetInt( "panic" ) ||
-		 gameLocal.time < spawnArgs.GetInt( "nextWeaponSearch" ) ) {
+	if ( !CanRecoverWeapon( ) || aifl.scripted || IsHoldingPosition( ) ||
+		 ( !fleeing && ( move.fl.moving || move.goalEntity ) ) || spawnArgs.GetInt( "navgoal_riding_goal" ) ||
+		 gameLocal.time < spawnArgs.GetInt( "panic" ) || gameLocal.time < spawnArgs.GetInt( "nextWeaponSearch" ) ) {
 		return false;
 	}
-	spawnArgs.SetInt( "nextWeaponSearch", gameLocal.time + 100 );
+	if ( fleeing ) {
+		if ( CanSee( enemy.ent, false ) ) {
+			enemy.lastVisibleTime = gameLocal.time;
+		}
+		if ( !jkx::WeaponSearchJK3( jkx::FleeThreatRecentJK3( gameLocal.time, enemy.lastVisibleTime ),
+									!idStr::Icmp( spawnArgs.GetString( "npc_class" ), "prisoner" ),
+									spawnArgs.GetInt( "rank" ), jk2::RANK_CIVILIAN ) ) {
+			return false;
+		}
+	}
+	const int retry = fleeing ? DecisionDelay( 1000, 5000 ) : 100;
+	spawnArgs.SetInt( "nextWeaponSearch", gameLocal.time + retry );
 	const idVec3	  origin  = physicsObj.GetOrigin( );
 	const int		  ownArea = aas ? PointReachableAreaNum( origin ) : 0;
 	const pvsHandle_t pvs	  = gameLocal.pvs.SetupCurrentPVS( GetPVSAreas( ), GetNumPVSAreas( ) );
@@ -3370,7 +3409,7 @@ bool jkxNPC::UpdateWeaponGoal( ) {
 			continue;
 		}
 		idItem &item = *static_cast<idItem *>( candidate );
-		if ( RecoverableWeapon( item ) == jkx::weapon_t::WP_NONE ) {
+		if ( RecoverableWeapon( item, AcademyBehavior( ) ) == jkx::weapon_t::WP_NONE ) {
 			continue;
 		}
 		const idVec3 position = item.GetPhysics( )->GetOrigin( );
@@ -3384,6 +3423,9 @@ bool jkxNPC::UpdateWeaponGoal( ) {
 		const int  area = aas ? PointReachableAreaNum( floor ) : 0;
 		aasPath_t  path;
 		const bool routed = ownArea && area && PathToGoal( path, ownArea, origin, area, floor );
+		if ( academy && !routed ) {
+			continue;
+		}
 		if ( !routed ) {
 			// NAV_ClearPathToPoint raises the bottom of a walking actor's hull by STEPSIZE.
 			idBounds hull = physicsObj.GetBounds( );
@@ -3403,11 +3445,27 @@ bool jkxNPC::UpdateWeaponGoal( ) {
 	if ( !nearest ) {
 		return false;
 	}
-	const float range	 = nearest->GetPhysics( )->GetBounds( )[ 1 ].x * 0.75f;
+	if ( fleeing ) {
+		const idVec3 danger = enemy.ent->GetPhysics( )->GetOrigin( );
+		const float	 avoid	= 50.0f + physicsObj.GetBounds( )[ 1 ].x + enemy.ent->GetPhysics( )->GetBounds( )[ 1 ].x;
+		if ( ( destination - danger ).LengthSqr( ) < Square( avoid ) ||
+			 !SafePathExistsJK3( PointReachableAreaNum( destination ), destination, danger, 150.0f ) ) {
+			return false;
+		}
+	}
+	const float range	 = fleeing ? 30.0f : nearest->GetPhysics( )->GetBounds( )[ 1 ].x * 0.75f;
 	const bool	accepted = direct ? StartMove( MOVE_TO_POSITION_DIRECT, destination, 0, nearest, NULL, range )
 								  : MoveToEntity( nearest, range );
 	if ( !accepted || !move.fl.moving ) {
 		return false;
+	}
+	if ( fleeing ) {
+		ReleaseCombatPoint( );
+		spawnArgs.Delete( "fleeGoalEntity" );
+		spawnArgs.SetInt( "nextWeaponSearch", gameLocal.time + jkx::WeaponRetryJK3( retry, true ) );
+	}
+	if ( academy ) {
+		EnsureOrderLocomotion( );
 	}
 	spawnArgs.SetInt( "weaponPickupGoal", gameLocal.GetSpawnId( nearest ) );
 	spawnArgs.SetInt( "squadState", static_cast<int>( jk2::squadState_t::TRANSITION ) );
@@ -3429,7 +3487,7 @@ void jkxNPC::TouchDroppedWeapons( ) {
 		}
 		idItem	 &item		= *static_cast<idItem *>( entity );
 		const int droppedAt = item.spawnArgs.GetInt( "npcDropTime", "-1" );
-		const jkx::weapon_t weapon	  = RecoverableWeapon( item );
+		const jkx::weapon_t weapon	  = RecoverableWeapon( item, AcademyBehavior( ) );
 		if ( weapon == jkx::weapon_t::WP_NONE || !physicsObj.ClipContents( contacts[ i ] ) ) {
 			continue;
 		}

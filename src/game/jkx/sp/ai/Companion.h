@@ -70,6 +70,14 @@ constexpr bool SurrenderRoleJK3( bool saber, bool boss, bool subboss, bool roshD
 	return !saber && !boss && !subboss && !roshDark && !healer;
 }
 
+constexpr bool WeaponSearchJK3( bool recent, bool prisoner, int rank, int civilianRank ) {
+	return recent && !prisoner && rank > civilianRank;
+}
+
+constexpr int WeaponRetryJK3( int delay, bool accepted ) {
+	return accepted ? 10 * delay : delay;
+}
+
 constexpr bool WanderPathJK3( int draw ) {
 	return draw < 9;
 }
