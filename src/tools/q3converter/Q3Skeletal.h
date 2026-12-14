@@ -86,7 +86,7 @@ private:
 	uint32_t			 surfaceOffsets[ MAX_SURFACES ];
 };
 
-// A bolt position follows the third authored vertex, including all its influences.
+// A bolt origin defaults to vertex 2. Callers needing its axes can also skin vertices 0 and 1.
 struct ravenTagInfluence_t {
 	char   joint[ 64 ];
 	idVec3 offset;
@@ -94,7 +94,7 @@ struct ravenTagInfluence_t {
 };
 
 int ReadRavenTagOrigin( const glmView_t &mesh, const glaView_t &skeleton, int surfaceIndex,
-						ravenTagInfluence_t ( &influences )[ 4 ] );
+						ravenTagInfluence_t ( &influences )[ 4 ], int vertexIndex = 2 );
 
 struct ravenRigidTag_t {
 	int	   bone			  = -1; // Source GLA bone index.

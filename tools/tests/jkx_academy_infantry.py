@@ -91,6 +91,7 @@ def run(q4, skill, group):
                          180, visible=True)
     finally:
         cfg.unlink(missing_ok=True)
+    assert not re.search(r"WARNING: .*file effects/jk3/(?:boba|rockettrooper)/.*\.fx, line", log)
     if group == "routes":
         print(*re.findall(r"(?:JK3_RELOCATE|testMission: name=scout).*", log), sep="\n")
         for sniper in (0, 1):
@@ -132,6 +133,7 @@ def run(q4, skill, group):
                 assert "pose=BOTH_FORCELIGHTNING_HOLD" in section
                 assert hits and hits[-1] - hits[0] < 3000
                 assert all(b - a >= 100 for a, b in zip(hits, hits[1:]))
+                assert "JK3_EXHAUST actor=hunter tag=flamethrower" in section
                 print("flame hits", len(hits), "over", hits[-1] - hits[0], "ms")
             else:
                 assert "hunter: attack e11 " in section and "JK3_FLAME" not in section
@@ -139,6 +141,8 @@ def run(q4, skill, group):
             officer = role.endswith("officer")
             assert ("JK3_JET actor=hunter" in section) == officer
             if officer:
+                for tag in ("jet1", "jet2"):
+                    assert f"JK3_EXHAUST actor=hunter tag={tag}" in section
                 assert "JK3_STRAFE actor=hunter" in section
                 height = re.search(r"testMission: name=hunter .*?origin=\(.*? .*? ([.\d]+)", section)
                 assert height and float(height[1]) > 920, height

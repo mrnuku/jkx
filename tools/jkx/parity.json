@@ -300,7 +300,7 @@
           "status": {
             "decision": "partial"
           },
-          "notes": "Yavin1b verified officer takeoff, hover and approach, ground rocket readiness and a blocked crewman jump. Native policy checks explosive range. Rocket lock deadlines and two native hull-checked strafe choices. Jet visuals unresolved."
+          "notes": "Yavin1b verified officer takeoff, hover and approach, ground rocket readiness and a blocked crewman jump. Native policy checks explosive range. Rocket lock deadlines and two native hull-checked strafe choices. Native effects sample the weighted jet1 and jet2 tags."
         },
         "jk3mp": {
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
@@ -338,7 +338,7 @@
           "status": {
             "decision": "partial"
           },
-          "notes": "BobaUpdate owns flame, blaster, timed flight and routed escape. Yavin1b verified blaster and flame hits, a jump with jet activation and re-entry from one health. Flee, return and sniper points use nearest horizontal collection and hidden movement samples. Long-range tactics and interruption partial."
+          "notes": "BobaUpdate owns flame, blaster, timed flight and routed escape. Yavin1b verified blaster and flame hits, a jump with jet activation and re-entry from one health. Flee, return and sniper points use nearest horizontal collection and hidden movement samples. Flame feedback follows the authored bolt. Long-range tactics and interruption partial."
         },
         "jk3mp": {
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
