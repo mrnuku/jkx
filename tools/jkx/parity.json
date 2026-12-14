@@ -11666,9 +11666,9 @@
           "reference": "jkx-saber-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/g_svcmds.cpp:Svcmd_SaberAttackCycle_f"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
+          "source": ["game/g_svcmds.cpp:Svcmd_SaberAttackCycle_f", "game/wp_saberLoad.cpp:WP_SaberStyleValidForSaber", "game/wp_saberLoad.cpp:WP_UseFirstValidSaberStyle"],
+          "classification": "specialized",
+          "notes": "Academy checks active hilts and blade groups before ordinary learned-style cycling.",
           "status": {"rule": "open"},
           "reference": "jkx-saber-source-inventory.md"
         },

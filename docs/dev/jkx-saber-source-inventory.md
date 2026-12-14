@@ -2512,3 +2512,9 @@ Academy bg_panimate.cpp selects CART_LEFT and ARIAL_RIGHT under legacy attack co
 JK3SP movement asks jkxWeaponSaber::RestrictsMovement for per-actor and equipped saber restrictions on rolls, flips, wall moves and cartwheels. Full .sab binding and aggregation across two sabers remain open. The existing torso/legs controller and ground-gait IK gate continue to own playback and placement.
 
 Academy Rage follow-up. Both SubmitBlade and SubmitThrow use AdjustSaberDamage. The held attack power, PM_SaberLockStrength and PM_SaberLockBreak disarm roll now consume separate active and recovery modifiers. No ranked dual-saber bonuses in the single-saber implementation. Native arithmetic verified. Lock outcomes are source comparisons.
+
+### Academy saber configuration baseline
+
+M043 covers one Outcast weapon mount. Outcast SP WP_SetSaberModel and MP WP_SaberPositionUpdate have no per-hilt .sab inventory. Academy SP [WP_SaberParseParms](../../references/OpenJK/code/game/wp_saberLoad.cpp#L1989) supplies blade defaults, [WP_SetSaber](../../references/OpenJK/code/game/wp_saberLoad.cpp#L2101) equips two slots and [WP_SaberStyleValidForSaber](../../references/OpenJK/code/game/wp_saberLoad.cpp#L270) filters active hilts. Academy MP bg_saberLoad.c has independent equipment and player-state ownership. No network coverage is inferred.
+
+Retail base archives contain 30 definitions in 17 files, 21 model paths, five two-bladed staff definitions named dual_1 through dual_5, one sword and 24 single definitions including empty. Separate definition identity from mesh identity. Slot activation, current and extended lengths in game units, colors and pending stance belong to each wielder. The existing cinematic extraction only validates single_1. Attack transitions, multi-blade contacts and breakage are combat responsibilities.
