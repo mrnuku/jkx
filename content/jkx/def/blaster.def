@@ -16,6 +16,17 @@ entityDef bolt_bryar_npc {
 
 // Q4 replicates the projectile definition. Keep charge visible to spectators
 // even if the shooter's charging frames were outside their PVS.
+entityDef weapon_melee {
+	"weaponclass" "jkxWeaponMelee"
+	"model_view" ""
+	"model_world" ""
+	"ammoRequired" "0"
+	"clipSize" "0"
+	"zoomFov" "-1"
+	"inv_name" "#str_91200100"
+	"inv_icon" "jk3/classic/w_icon_melee"
+}
+
 model academy_concussion_model {
 	mesh models/jk3/academy_concussion.md5mesh
 }

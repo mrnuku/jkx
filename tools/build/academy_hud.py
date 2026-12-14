@@ -16,7 +16,7 @@ for power in "HEAL SPEED PUSH PULL MIND_TRICK GRIP LIGHTNING JUMP SABER_OFFENSE 
 
 # Append to preserve the existing localization identifiers.
 INGAME.extend(("WEAPON_BLASTER_PISTOL", "NEW_BLASTER_PISTOL_DESC", "ITEM_SENTRY_GUN", "PORTABLE_SENTRY_DESC",
-               "WEAPON_CONCUSSION_RIFLE", "CONCUSSION_DESC"))
+               "WEAPON_CONCUSSION_RIFLE", "CONCUSSION_DESC", "WEAPON_MELEE"))
 
 
 def layout(source):

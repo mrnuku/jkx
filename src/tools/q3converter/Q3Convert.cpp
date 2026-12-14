@@ -21951,6 +21951,8 @@ static void ExportAcademyHud( const char *base ) {
 		"gfx/hud/w_icon_blaster_pistol_na.tga",
 		"gfx/hud/w_icon_c_rifle.tga",
 		"gfx/hud/w_icon_c_rifle_na.tga",
+		"gfx/hud/w_icon_melee.tga",
+		"gfx/hud/w_icon_melee_na.tga",
 		"gfx/hud/w_icon_disruptor.tga",
 		"gfx/hud/w_icon_disruptor_na.tga",
 		"gfx/hud/w_icon_bowcaster.tga",
