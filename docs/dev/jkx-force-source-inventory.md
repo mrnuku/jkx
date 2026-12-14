@@ -270,3 +270,7 @@ Native entity dictionaries already save campaign rank, deadlines, tick times and
 Academy SP ForceLightningDamage and NPC_senses InFOV use inclusive horizontal 20 and vertical 35 degree limits. Only a ready, parrying or returning saber with native guard eligibility can request the upper-left parry. Players and Jedi at lieutenant commander or above roll against three times Defense. Active rank-three Absorb skips the pose. Independent attack and parry deadlines prevent immediate reattack and missile guard. Boss resistance still admits zero or one damage before shield and Absorb checks. Outcast retains its existing resist path.
 
 Native assertions exercise both angular boundaries. Live lightning exchanges against each rank, Galak shield interactions and randomized pain responses are unqualified. Jetpack escape and Cultist Destroyer death behavior depend on the corresponding Academy NPC implementations.
+
+### Academy SP paired locks
+
+ForceProtect, ForceAbsorb and ForceRage in wp_saber.cpp start the power before testing saberLockTime. ForcePowerStartJK3 now leaves both animation channels and movement hold to the paired contest while retaining resource and toggle rules. ForceSeeing has no lock test. Lightning rejects a new cast in a lock alongside existing Heal, Speed, Grip and Drain restrictions. Native checks cover gesture ownership. Live paired activation is unqualified.

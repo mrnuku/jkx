@@ -431,7 +431,8 @@ void idPlayer::UpdateJK2ForceLightning( ) {
 		return;
 	}
 	int lightningEndTime = spawnArgs.GetInt( "force_lightning_until" );
-	if ( pressed && energy >= JK2_LIGHTNING_START_ENERGY && gameLocal.time >= lightningEndTime ) {
+	if ( pressed && energy >= JK2_LIGHTNING_START_ENERGY && gameLocal.time >= lightningEndTime &&
+		 !( jkx::AcademyForce( *this ) && jkxSaberMoveController::IsPaired( this ) ) ) {
 		jkx::StopForceDefenses( *this );
 		lightningEndTime = gameLocal.time + ( powerLevel == 1 ? 300 : 3000 );
 		spawnArgs.SetInt( "force_lightning_until", lightningEndTime );

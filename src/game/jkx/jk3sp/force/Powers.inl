@@ -38,8 +38,7 @@ bool ForcePowerStartJK3( idActor &actor, campaignPower_t power ) {
 	const int				  now	 = gameLocal.time;
 	const bool				  player = actor.IsType( idPlayer::Type );
 	if ( power == campaignPower_t::Drain || !AcademyForce( actor ) || actor.health <= 0 || rank < 1 || rank > 3 ||
-		 gameLocal.inCinematic || args.GetBool( "script_player_locked" ) ||
-		 jkxSaberMoveController::IsPaired( &actor ) ) {
+		 gameLocal.inCinematic || args.GetBool( "script_player_locked" ) ) {
 		return false;
 	}
 	if ( ActiveRank( actor, power ) ) {
@@ -64,7 +63,7 @@ bool ForcePowerStartJK3( idActor &actor, campaignPower_t power ) {
 	args.SetInt( def.until, now + def.duration[ rank - 1 ] );
 	ForcePowerDrain( actor, def.cost );
 	ForceSoundJK3( actor, power == campaignPower_t::Sight ? "see" : def.name );
-	if ( rank < 3 && power != campaignPower_t::Sight ) {
+	if ( ForceGestureJK3( power, rank, jkxSaberMoveController::IsPaired( &actor ) ) ) {
 		const char *clip = power == campaignPower_t::Rage	  ? "BOTH_FORCE_RAGE"
 						   : power == campaignPower_t::Absorb ? "BOTH_FORCE_ABSORB"
 						   : rank == 1						  ? "BOTH_FORCE_PROTECT"

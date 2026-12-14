@@ -15,6 +15,12 @@ enum class campaignPower_t {
 	Count
 };
 
+// Academy permits defensive toggles in a lock while the contest owns both channels.
+constexpr bool ForceGestureJK3( campaignPower_t power, int rank, bool paired ) {
+	return !paired && rank < 3 &&
+		   ( power == campaignPower_t::Protect || power == campaignPower_t::Absorb || power == campaignPower_t::Rage );
+}
+
 struct campaignPowerDef_t {
 	const char *name;
 	const char *level;
