@@ -91,6 +91,8 @@ runtime_data = [
   ['def', 'npc_weapon_damage.def'],
   ['def', 'stun_baton.def'],
   ['effects', 'baton_impact.fx'],
+  ['effects', 'specialist.fx'],
+  ['materials', 'specialist.mtr'],
   ['def', 'sentry.def'],
   ['def', 'portable_sentry.def'],
   ['def', 'interrogator_runtime.def'],

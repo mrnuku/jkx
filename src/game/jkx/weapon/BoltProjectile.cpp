@@ -60,9 +60,17 @@ void jkxBoltProjectile::Explode( const trace_t *collision, bool showExplodeFX, i
 		spawnArgs.Set( "def_splash_damage", "" );
 	}
 	const bool gas = state == LAUNCHED && collision && !gameLocal.isMultiplayer && spawnArgs.GetBool( "noghri_gas" );
+	if ( state == LAUNCHED && collision && !idStr::Icmp( spawnArgs.GetString( "def_bolt" ), "bolt_tusken" ) ) {
+		const idEntity *hit = gameLocal.GetTraceEntity( *collision );
+		if ( hit && hit->IsType( idActor::Type ) ) {
+			spawnArgs.Set( "snd_explode", "sound/jk3/academy_hit_body.wav" );
+		}
+	}
 	idProjectile::Explode( collision, showExplodeFX, ignore, sndExplode );
 	if ( gas ) {
 		CancelEvents( &EV_Remove );
+		gameLocal.PlayEffect( spawnArgs, "fx_gas", origin, mat3_identity );
+		spawnArgs.SetInt( "gas_fx_time", gameLocal.time + 250 );
 		PostEventMS( &EV_NoghriGasCloud, 100, origin, gameLocal.time );
 	}
 	if ( pulse ) {
@@ -78,6 +86,13 @@ void jkxBoltProjectile::NoghriGasCloudThink( const idVec3 &origin, int startTime
 	if ( attacker ) {
 		jkx::AddAlertEvent( *attacker, origin, 200.0f, jkx::alertLevel_t::DANGER, jkx::alertType_t::SIGHT, false,
 							50.0f );
+	}
+	if ( gameLocal.time > spawnArgs.GetInt( "gas_fx_time" ) ) {
+		gameLocal.PlayEffect( spawnArgs, "fx_gas", origin, mat3_identity );
+		spawnArgs.SetInt( "gas_fx_time", gameLocal.time + 250 );
+		if ( g_debugWeapon.GetBool( ) ) {
+			gameLocal.Printf( "NOGHRI_CLOUD age=%d\n", age );
+		}
 	}
 	const int chance = 4 - idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
 	int		  damage = 0;

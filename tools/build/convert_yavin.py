@@ -796,6 +796,24 @@ def main():
 
     if args.step == "weapon-views":
         game = PROFILE / "jkx"
+        receipt = ROOT / ".tmp/jkx/jk3-specialist-effects.json"
+        if receipt.exists():
+            for key, digest in json.loads(receipt.read_text()).items():
+                if sha256((RUNTIME / "jkx" / key).read_bytes()).hexdigest() != digest:
+                    raise ValueError(f"Changed Academy specialist effect {key}")
+        else:
+            command = ["+jkxQ3Convert", "--title", "jk3", "jk3-gas-cloud", str(base)]
+            keys = ["textures/jk3/noghri_cloud.jpg"]
+            for sound in ("fire", "impact"):
+                stem = "academy_noghri_" + sound
+                command += CONVERT + ["sound", str(base), f"sound/weapons/noghri/{sound}.mp3", stem]
+                keys.append(f"sound/jk3/{stem}.wav")
+            run("academy-specialist-effects", command + ["+quit"])
+            for key in keys:
+                if (game / key).resolve() != game / key or (RUNTIME / "jkx" / key).exists():
+                    raise FileExistsError(key)
+                require_file(game / key)
+            promote_scene(game, RUNTIME / "jkx", keys, {}, receipt)
         receipt = ROOT / ".tmp/jkx/jk3-specialist-media.json"
         if receipt.exists():
             for key, digest in json.loads(receipt.read_text()).items():
