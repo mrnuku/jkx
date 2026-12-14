@@ -35,8 +35,9 @@ def check_lock_entries(root, retail, moves):
     poses = {first: (clip[first], clip[second]) for first, second in pairs}
     dispatch = " ".join(controller.split("void jkxSaberMoveController::ResolveContacts(", 1)[1].split())
     for assignment in ("&first = attackA ? *attacker : *defender;", "&second = attackA ? *defender : *attacker;",
-                       "lead = LockLeadCut( firstCut, secondCut );",
-                       "lead == firstCut ? BeginSaberLock( first, second, lead ) : BeginSaberLock( second, first, lead )"):
+                       "lead = gameLocal.isMultiplayer ? DuelLockLead( firstCut, secondCut ) : LockLeadCut( firstCut, secondCut );",
+                       "bool firstLeads = lead == firstCut;",
+                       "firstLeads ? BeginSaberLock( first, second, lead ) : BeginSaberLock( second, first, lead )"):
         assert assignment in dispatch, f"Incorrect lock initiator dispatch: {assignment}"
     for actor in ("first", "second"):
         assert f"{actor}Cut = LockCutForPose( {actor}.GetAnimator( )" in dispatch
@@ -60,9 +61,18 @@ def audit(root, retail, mod):
     def identities(text):
         return re.findall(r"\bLS_\w+", text[text.index("LS_NONE"):text.index("LS_MOVE_MAX")])
     names = identities(header)
-    assert names == identities(sdk), "Move identity or order changed"
+    extensions = ["LS_JUMPATTACK_CART_LEFT", "LS_JUMPATTACK_CART_RIGHT", "LS_LEAP_ATTACK"]
+    assert names + extensions == identities(sdk), "Move identity or order changed"
     expected = rows(source.split("saberMoveData[LS_MOVE_MAX]", 1)[1].split("};", 1)[0])
     actual = rows(data.split("transitionMove", 1)[0])
+    academy = (root / "references/OpenJK/code/game/bg_panimate.cpp").read_text()
+    for name, converted in zip(extensions, actual[len(names):], strict=True):
+        reference = next(line for line in academy.splitlines() if "// " + name in line)
+        row, = rows(reference)
+        row[1] = '"' + row[1] + '"'
+        row[2:4] = [value.replace("Q_", "SABER_") for value in row[2:4]]
+        assert row == converted, (name, row, converted)
+    actual = actual[:len(names)]
     assert len(expected) == len(actual) == len(names)
     for name, row, converted in zip(names, expected, actual):
         row[1] = '"' + row[1] + '"'
