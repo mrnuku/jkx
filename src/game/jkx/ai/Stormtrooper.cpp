@@ -29,7 +29,37 @@ bool jkxStormtrooper::OfficerPatrolPose( ) const {
 		   ( !aifl.scripted || move.goalEntity );
 }
 
+// Only idle channels take posture requests. A firing torso returns to the
+// held final frame without starting a second descent.
+static bool TroopPosture( idAnimator &animator, const idDict &args, int channel ) {
+	const int start = args.GetInt( "troopPostureTime" );
+	if ( !start ) {
+		return false;
+	}
+	const bool down = args.GetBool( "troopKneel" );
+	const int  clip = animator.GetAnim( down ? "BOTH_STAND_TO_KNEEL" : "BOTH_KNEEL_TO_STAND" );
+	if ( !clip ) {
+		return false;
+	}
+	const idAnim *anim = animator.GetAnim( clip );
+	if ( gameLocal.time - start >= anim->Length( ) ) {
+		if ( !down ) {
+			return false;
+		}
+		const int		   last	 = anim->NumFrames( ) - 1;
+		const frameBlend_t frame = { 0, last, last, 1.0f, 0.0f };
+		animator.SetFrame( channel, clip, frame );
+	} else if ( animator.CurrentAnim( channel )->AnimNum( ) != clip ) {
+		animator.PlayAnim( channel, clip, start, 0 );
+	}
+	return true;
+}
+
 stateResult_t jkxStormtrooper::State_PatrolTorso( const stateParms_t &parms ) {
+	if ( !move.fl.moving && TroopPosture( animator, spawnArgs, ANIMCHANNEL_TORSO ) ) {
+		torsoAnim.idleAnim = false;
+		return SRESULT_WAIT;
+	}
 	if ( OfficerPatrolPose( ) && !( move.fl.moving && move.fl.running ) ) {
 		const int clip = GetAnim( ANIMCHANNEL_TORSO, "BOTH_STAND4" );
 		if ( clip ) {
@@ -43,6 +73,10 @@ stateResult_t jkxStormtrooper::State_PatrolTorso( const stateParms_t &parms ) {
 }
 
 stateResult_t jkxStormtrooper::State_PatrolLegs( const stateParms_t &parms ) {
+	if ( !move.fl.moving && TroopPosture( animator, spawnArgs, ANIMCHANNEL_LEGS ) ) {
+		legsAnim.idleAnim = false;
+		return SRESULT_WAIT;
+	}
 	if ( OfficerPatrolPose( ) && !move.fl.moving ) {
 		const int clip = GetAnim( ANIMCHANNEL_LEGS, "BOTH_STAND4" );
 		if ( clip ) {
@@ -133,6 +167,12 @@ bool jkxStormtrooper::CheckActions( ) {
 	const bool accepted =
 		PerformAction( &actionRangedAttack, static_cast<checkAction_t>( &jkxStormtrooper::CheckAction_RangedAttack ),
 					   &actionTimerRangedAttack );
+	if ( accepted && spawnArgs.GetBool( "troopKneel" ) ) {
+		const int clip = animator.GetAnim( "BOTH_KNEELATTACK" );
+		if ( clip ) {
+			actionAnimNum = clip;
+		}
+	}
 	if ( accepted && AcademyBehavior( ) && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "bobafett" ) ) {
 		const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
 		if ( weapon == jkx::weapon_t::WP_ROCKET_LAUNCHER || weapon == jkx::weapon_t::WP_DISRUPTOR ) {
@@ -478,6 +518,7 @@ void jkxStormtrooper::ThinkNPC( ) {
 		 ( !enemy.ent || enemy.ent->health <= 0 || aifl.scripted || leader || ForcedMarch( ) ||
 		   CinematicOwnsBehavior( ) || !spawnArgs.GetBool( "no_groups" ) || spawnArgs.GetBool( "weapon_none" ) ) ) {
 		spawnArgs.Delete( "troopKneel" );
+		spawnArgs.Delete( "troopPostureTime" );
 		SetCombatPointCrouch( false );
 	}
 	if ( spawnArgs.GetInt( "rocketFireDelay" ) &&

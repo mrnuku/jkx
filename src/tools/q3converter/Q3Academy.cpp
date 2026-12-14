@@ -575,6 +575,15 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 		}
 	}
 	if ( armored ) {
+		if ( library.FindKey( "BOTH_KNEELATTACK" ) ) {
+			const char *kneeling[] = { "BOTH_STAND_TO_KNEEL", "BOTH_KNEEL_TO_STAND", "BOTH_KNEELATTACK" };
+			for ( const char *clip : kneeling ) {
+				if ( !BindClip( out, clip, library.GetString( clip ) ) ) {
+					return false;
+				}
+			}
+			out += "{\nframe 2 ai_attack weapon rhand\n}\n";
+		}
 		if ( !BindClip( out, "ranged_attack", library.GetString( "BOTH_ATTACK1" ) ) ) {
 			return false;
 		}
