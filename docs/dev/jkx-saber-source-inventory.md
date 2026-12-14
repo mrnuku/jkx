@@ -2144,7 +2144,7 @@ Declaration, data table or other file-level reference.
 |---:|---|---|
 | — | [`ValidLookCorpse`](../../src/game/jkx/weapon/WeaponSaber.cpp "ValidLookCorpse") | — |
 | — | [`SaberLookEnemy`](../../src/game/jkx/weapon/WeaponSaber.cpp "SaberLookEnemy") | — |
-| — | [`PlayerLookEnemy`](../../src/game/jkx/weapon/WeaponSaber.cpp "PlayerLookEnemy") | — |
+| — | [`PlayerLookEnemy`](../../src/game/jkx/sp/LookEnemy.h "PlayerLookEnemy") | — |
 | — | [`KeepLookEnemy`](../../src/game/jkx/weapon/WeaponSaber.cpp "KeepLookEnemy") | — |
 | — | [`UpdatePlayerLookEnemy`](../../src/game/jkx/weapon/WeaponSaber.cpp "UpdatePlayerLookEnemy") | [M066](#m066) · Retained · component of paired rule |
 | — | [`PlayerSaberOpticsActive`](../../src/game/jkx/weapon/WeaponSaber.cpp "PlayerSaberOpticsActive") | — |

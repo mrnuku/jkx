@@ -9,6 +9,7 @@
 #include "ForcePresentation.h"
 #include "WeaponSaber.h"
 #include "../jk3sp/Movement.h"
+#include "../sp/LookEnemy.h"
 #include "LooseSaber.h"
 #include "../mp/Player.h"
 #include "../jk2mp/SaberAttack.h"
@@ -83,19 +84,6 @@ static idActor *SaberLookEnemy( idPlayer &player, const idVec3 &origin, const id
 	return best;
 }
 
-// Resolve the saved spawn ID each time: a removed actor's slot may have been reused.
-static idActor *PlayerLookEnemy( const idPlayer &player ) {
-	idEntityPtr<idEntity> target;
-	if ( !target.SetSpawnId( player.spawnArgs.GetInt( "lookEnemy" ) ) ) {
-		return NULL;
-	}
-	idEntity *entity = target.GetEntity( );
-	if ( entity && entity->IsType( idActor::Type ) ) {
-		return static_cast<idActor *>( entity );
-	}
-	return NULL;
-}
-
 static bool KeepLookEnemy( idPlayer &player, idActor &enemy, const idVec3 &origin ) {
 	if ( enemy.IsHidden( ) || enemy.fl.notarget || enemy.team == player.team ) {
 		return false;
@@ -125,7 +113,7 @@ static void UpdatePlayerLookEnemy( idPlayer &player, bool paired, bool backstab 
 	if ( player.health <= 0 || gameLocal.time <= player.spawnArgs.GetInt( "lookTargetClearTime" ) ) {
 		return;
 	}
-	idActor *previous = PlayerLookEnemy( player );
+	idActor *previous = jkx::PlayerLookEnemy( player );
 	if ( previous && backstab ) {
 		return;
 	}
@@ -190,7 +178,7 @@ static jkx::saberMoveName_t AimedPlayerCut( idPlayer &player, int style, bool ad
 	}
 	const idVec3		 origin = jkx::OutcastActorOrigin( player );
 	const idMat3		 axes	= idAngles( 0, player.viewAngles.yaw, 0 ).ToMat3( );
-	idActor				*enemy	= PlayerLookEnemy( player );
+	idActor				*enemy	= jkx::PlayerLookEnemy( player );
 	jkx::saberMoveName_t cut	= jkx::LS_NONE;
 	if ( advancing && ( !enemy || jkx::HasEquippedSaber( *enemy ) ) ) {
 		return jkx::LS_NONE;
@@ -686,9 +674,9 @@ idAI::saberBoltContact_t jkxWeaponSaber::DeflectBolt( idPlayer &player, idEntity
 						  defense, int( reflected ) );
 	}
 	if ( reflected ) {
-		outgoing = saber->saberMoves.ReflectedBoltDirection( player, PlayerLookEnemy( player ), shooter, impact.endpos,
-															 incoming, player.viewAngles.ToForward( ), defense,
-															 cvarSystem->GetCVarBool( "d_saberBattleLog" ) );
+		outgoing = saber->saberMoves.ReflectedBoltDirection( player, jkx::PlayerLookEnemy( player ), shooter,
+															 impact.endpos, incoming, player.viewAngles.ToForward( ),
+															 defense, cvarSystem->GetCVarBool( "d_saberBattleLog" ) );
 		return idAI::saberBoltContact_t::REFLECT;
 	}
 	return idAI::saberBoltContact_t::IMPACT;
@@ -1032,7 +1020,7 @@ idVec3 jkxWeaponSaber::ThrowTarget( int rank, const idVec3 &hand, idActor *&targ
 	}
 	const idVec3 forward = PlayerThrowForward( *owner );
 	if ( rank == 3 ) {
-		target = jkx::ThrownSaberEnemy( *owner, PlayerLookEnemy( *owner ), hand, position, false );
+		target = jkx::ThrownSaberEnemy( *owner, jkx::PlayerLookEnemy( *owner ), hand, position, false );
 		if ( target != NULL ) {
 			idVec3 goal = jkx::OutcastActorOrigin( *target );
 			goal.z += ( target->GetPhysics( )->GetAbsBounds( )[ 1 ].z - goal.z ) * 0.5f;
@@ -2167,7 +2155,7 @@ stateResult_t jkxWeaponSaber::State_Fire( const stateParms_t &parms ) {
 static const char *PlayerRearAttack( idPlayer &player, int style, bool crouch ) {
 	const idVec3   origin		 = jkx::OutcastActorOrigin( player );
 	const idVec3   forward		 = idAngles( 0, player.viewAngles.yaw, 0 ).ToForward( );
-	const idActor *enemy		 = PlayerLookEnemy( player );
+	const idActor *enemy		 = jkx::PlayerLookEnemy( player );
 	float		   traceDistance = 128.0f;
 	if ( enemy ) {
 		const idVec3 offset = jkx::OutcastActorOrigin( *enemy ) - origin;
@@ -2336,7 +2324,7 @@ const char *jkxWeaponSaber::SelectSpecial( int style, idVec3 &velocity ) const {
 		 idStr::Icmp( legs, "BOTH_INAIR1" ) && idStr::Icmp( legs, "BOTH_FORCEINAIR1" ) ) {
 		return NULL;
 	}
-	idActor *target = PlayerLookEnemy( *owner );
+	idActor *target = jkx::PlayerLookEnemy( *owner );
 	if ( !target || target->health <= 0 || DownForSaberAttack( *target ) ) {
 		return NULL;
 	}

@@ -219,6 +219,7 @@ static bool CheckLockFinishers( ) {
 
 #include "../../../src/game/jkx/jk3sp/Movement.h"
 #include "../../../src/game/jkx/movement/Movement.h"
+#include "../../../src/game/jkx/sp/Roll.h"
 
 int main( ) {
 	for ( int title = 0; title <= 2; ++title ) {
@@ -237,9 +238,9 @@ int main( ) {
 		 jkx::ClientAlterSpeedJK3( 1, false, false, false, true, true, false ) != 250 ) {
 		return 1;
 	}
-	if ( jkx::RollPathJK3( false, false, false, false ) || !jkx::RollPathJK3( false, false, false, true ) ||
-		 jkx::RollPathJK3( true, false, false, true ) || !jkx::RollPathJK3( true, false, true, false ) ||
-		 !jkx::RollPathJK3( true, true, false, false ) ) {
+	if ( jkx::RollPathClear( false, false, false, false ) || !jkx::RollPathClear( false, false, false, true ) ||
+		 jkx::RollPathClear( true, false, false, true ) || !jkx::RollPathClear( true, false, true, false ) ||
+		 !jkx::RollPathClear( true, true, false, false ) ) {
 		return 1;
 	}
 	if ( !jkx::CanReboundJK3( 3, 11, 251, 249, -1199 ) || jkx::CanReboundJK3( 3, 10, 251, 0, 0 ) ||
