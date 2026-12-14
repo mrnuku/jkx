@@ -479,6 +479,57 @@ bool jkxNPC::Attack( const char *attackName, jointHandle_t joint, idEntity *targ
 	return fired;
 }
 
+// Academy Sniper_FaceEnemy. Sample deliberate misses only at a ready
+// shot. The Raven hull origin is above the floor, unlike the SDK origin.
+static idVec3 SniperFaceEnemyJK3( jkxNPC &actor, idEntity &target, const idVec3 &muzzle ) {
+	const int	 aim   = idMath::ClampInt( 0, 5, actor.spawnArgs.GetInt( "aim" ) );
+	const int	 count = actor.spawnArgs.GetInt( "sniperCount" );
+	const idVec3 delta = target.GetPhysics( )->GetOrigin( ) - actor.GetPhysics( )->GetOrigin( );
+	if ( !jkx::SniperMiss( aim, count, delta.LengthSqr( ) ) ) {
+		if ( aim < 5 && delta.LengthSqr( ) > 256 * 256 ) {
+			return actor.spawnArgs.GetVector( "sniperAim" );
+		}
+		const idBounds &bounds = target.GetPhysics( )->GetAbsBounds( );
+		idVec3			spot   = bounds.GetCenter( );
+		spot.z += gameLocal.random.RandomFloat( ) * ( bounds[ 1 ].z - spot.z );
+		return spot;
+	}
+	const idBounds &bounds	= target.GetPhysics( )->GetAbsBounds( );
+	idVec3			spot	= bounds.GetCenter( );
+	const float		extent	= bounds[ 1 ].z - spot.z;
+	idVec3			forward = spot - muzzle;
+	forward.Normalize( );
+	const idMat3 basis	  = forward.ToMat3( );
+	bool		 aimError = false;
+	for ( int i = 0; i < 10; ++i ) {
+		if ( !jk2::RandomInteger( gameLocal.random, 2 ) ) {
+			aimError		 = true;
+			const float side = jk2::RandomInteger( gameLocal.random, 2 ) ? extent : -extent;
+			spot += basis[ 1 ] * ( side * ( 1.5f + gameLocal.random.RandomFloat( ) * 2.5f ) );
+		}
+		if ( !aimError || !jk2::RandomInteger( gameLocal.random, 2 ) ) {
+			const float up = jk2::RandomInteger( gameLocal.random, 2 ) ? -extent : extent;
+			spot += basis[ 2 ] * ( up * ( 1.5f + gameLocal.random.RandomFloat( ) * 2.5f ) );
+		}
+		trace_t trace;
+		gameLocal.TracePoint( &actor, trace, muzzle, spot, MASK_SHOT_BOUNDINGBOX, &actor );
+		idEntity *hit = gameLocal.GetTraceEntity( trace );
+		if ( !hit ||
+			 ( hit != &target &&
+			   !( hit->IsType( idActor::Type ) && target.IsType( idActor::Type ) &&
+				  static_cast<idActor *>( hit )->team == static_cast<idActor *>( &target )->team ) &&
+			   !( hit->CanTakeDamage( ) && hit->health < 40 ) && !hit->spawnArgs.GetBool( "breakable_glass" ) ) ) {
+			break;
+		}
+	}
+	actor.spawnArgs.SetInt( "sniperCount", count + 1 );
+	if ( developer.GetBool( ) ) {
+		gameLocal.Printf( "JK3_SNIPER actor=%s aim=%d miss=%d spot=%s\n", actor.GetName( ), aim, count + 1,
+						  spot.ToString( ) );
+	}
+	return spot;
+}
+
 idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attackDict, jointHandle_t joint,
 									idEntity *target, const idVec3 &pushVelocity ) {
 	const bool authoredFire = spawnArgs.GetBool( "force_fire" );
@@ -662,7 +713,7 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 	} else if ( !authoredFire && !coverFire && target && AcademyBehavior( ) && alternate &&
 				( sharedWeapon == jkx::weapon_t::WP_DISRUPTOR || sharedWeapon == jkx::weapon_t::WP_TUSKEN_RIFLE ) &&
 				spawnArgs.GetInt( "sniperTarget", "-1" ) == gameLocal.GetSpawnId( target ) ) {
-		dir = spawnArgs.GetVector( "sniperAim" ) - muzzleOrigin;
+		dir = SniperFaceEnemyJK3( *this, *target, muzzleOrigin ) - muzzleOrigin;
 		dir.Normalize( );
 		axis = dir.ToMat3( );
 	} else {

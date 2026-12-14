@@ -165,7 +165,7 @@
           "status": {
             "decision": "partial"
           },
-          "notes": "Scoped aim history, approach hull, close switch and hide deadlines. Saboteur hit in Yavin1b. Cloak, intentional misses and tactical relocation open."
+          "notes": "Aim-dependent warning shots, sampled aim, close switch and hide deadlines. Yavin1b verified four Tusken warnings and aimed damage. Routed repositioning needs live qualification. Cloak open."
         },
         "jk3mp": {
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
@@ -217,7 +217,7 @@
           "status": {
             "decision": "partial"
           },
-          "notes": "Thermal to melee and back, approach sweep, saber exception and chase thresholds. Both attack modes damaged a stationary target. Movement and obstruction coverage partial."
+          "notes": "Thermal to melee and back, saber exception, chase thresholds and routed fallback on failed pursuit. Both attack modes damaged a stationary target. Obstruction coverage partial."
         },
         "jk3mp": {
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
