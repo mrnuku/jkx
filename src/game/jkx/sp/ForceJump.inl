@@ -1,8 +1,8 @@
 // Outcast SP bg_pmove.cpp (PM_CheckJump, PM_GetLandingAnim) and bg_pangles.cpp
 // (PM_AdjustAngleForWallRun), Raven Software. Q4 integrates the resulting velocity.
-#include "Jump.h"
+#include "../gamesys/Jump.h"
 
-namespace jk2 {
+namespace jkx {
 static void SetJumpPose( idPlayer &player, const char *clip ) {
 	idAnimator &animator = *player.GetAnimator( );
 	const int	anim	 = animator.GetAnim( clip );
@@ -234,4 +234,4 @@ static void UpdateAcrobatics( idPlayer &player, idPhysics_Player &physics, const
 		}
 	}
 }
-} // namespace jk2
+} // namespace jkx

@@ -135,7 +135,7 @@
           "decisionOwner": "JKX",
           "source":["game/bg_pmove.cpp:PM_CheckJump", "game/bg_pmove.cpp:PM_ForceJumpAnimForJumpAnim", "game/bg_pmove.cpp:PM_JumpForDir", "game/bg_pmove.cpp:PM_ForceJumpingUp", "game/bg_pmove.cpp:PM_CrashLand"], "classification":"specialized",
           "reviewed":["game/bg_pmove.cpp:PM_CheckJump"],
-          "owner":"src/game/jkx/gamesys/ForceJump.inl:ExtendForceJump",
+          "owner":"src/game/jkx/sp/ForceJump.inl:ExtendForceJump",
           "reference":"jkx-sp-parity.md#player-force-jump-and-elevated-landing",
           "status":{"ascent":"implemented","restrictions":"partial"},
           "gameplay":{"ascent":"recorded"}, "revision":"20583a745",
@@ -1064,7 +1064,7 @@
           "notes": "P04 shares a 192-unit sweep and 256-unit drop check across running and landing. The enemy bypass is open.",
           "status": {"admit": "implemented", "clear": "implemented", "enemy": "open"},
           "reference": "jkx-sp-parity.md#roll-admission-p04",
-          "owner": "src/game/jkx/gamesys/Roll.inl:TryRoll",
+          "owner": "src/game/jkx/sp/Roll.inl:TryRoll",
           "reviewed": ["game/bg_pmove.cpp:PM_TryRoll"]
         },
         "jk2mp": {
@@ -10308,7 +10308,7 @@
           "notes": "Compare trace clearance and yaw steering independently of the jump decision.",
           "status": {"rule": "open"},
           "reference": "jkx-saber-source-inventory.md",
-          "owner": "src/game/jkx/gamesys/ForceJump.inl:UpdateAcrobatics"
+          "owner": "src/game/jkx/sp/ForceJump.inl:UpdateAcrobatics"
         },
         "jk2mp": {
           "decisionOwner": "JKX",
