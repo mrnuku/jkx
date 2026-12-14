@@ -70,3 +70,23 @@ entityDef pas_damage {
 	"inherit" "ceiling_turret_damage"
 	"damage" "2"
 }
+
+entityDef academy_seeker {
+ "spawnclass" "jkxSeeker"
+ "model" "models/jk3/academy_seeker.lwo"
+ "snd_hiss" "sound/jk3/academy_seeker.wav"
+ "mins" "-8 -8 -24"
+ "maxs" "8 8 8"
+ "health" "10"
+}
+
+entityDef academy_seeker_projectile {
+ "inherit" "pas_projectile"
+ "velocity" "1000 0 0"
+ "def_damage" "academy_seeker_damage"
+}
+
+entityDef academy_seeker_damage {
+ "inherit" "pas_damage"
+ "damage" "5"
+}

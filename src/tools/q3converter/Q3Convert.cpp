@@ -21923,6 +21923,7 @@ static void ExportAcademyHud( const char *base ) {
 		"gfx/hud/i_icon_bacta.tga",
 		"gfx/hud/i_icon_goggles.tga",
 		"gfx/hud/i_icon_sentrygun.tga",
+		"gfx/hud/i_icon_seeker.tga",
 		"gfx/hud/i_icon_zoom.tga",
 		"gfx/hud/i_icon_goodie_key.tga",
 		"gfx/hud/i_icon_security_key.tga",

@@ -796,6 +796,25 @@ def main():
 
     if args.step == "weapon-views":
         game = PROFILE / "jkx"
+        receipt = ROOT / ".tmp/jkx/jk3-seeker-media.json"
+        if receipt.exists():
+            for key, digest in json.loads(receipt.read_text()).items():
+                if sha256((RUNTIME / "jkx" / key).read_bytes()).hexdigest() != digest:
+                    raise ValueError(f"Changed Academy seeker media {key}")
+        else:
+            stem = "academy_seeker"
+            run("academy-seeker-media", CONVERT + ["md3-model", str(base), "models/players/remote_sp/lower.md3", stem]
+                + CONVERT + ["sound", str(base), "sound/chars/seeker/misc/hiss.wav", stem] + ["+quit"])
+            keys = [f"sound/jk3/{stem}.wav", f"models/jk3/{stem}.lwo"]
+            for directory in ("textures/jk3", "materials/jk3"):
+                for entry in (game / directory).glob(stem + "*"):
+                    paths = entry.rglob("*") if entry.is_dir() else [entry]
+                    keys.extend(path.relative_to(game).as_posix() for path in paths if path.is_file())
+            for key in keys:
+                if (game / key).resolve() != game / key or (RUNTIME / "jkx" / key).exists():
+                    raise FileExistsError(key)
+                require_file(game / key)
+            promote_scene(game, RUNTIME / "jkx", keys, {}, receipt)
         receipt = ROOT / ".tmp/jkx/jk3-concussion-media.json"
         if receipt.exists():
             previous = json.loads(receipt.read_text())
