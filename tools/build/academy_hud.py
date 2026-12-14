@@ -14,6 +14,10 @@ for power in "HEAL SPEED PUSH PULL MIND_TRICK GRIP LIGHTNING JUMP SABER_OFFENSE 
     INGAME.extend(f"FORCE_{power}{suffix}_DESC" for suffix in ("", "_LVL1", "_LVL2", "_LVL3"))
 
 
+# Append to preserve the existing localization identifiers.
+INGAME.extend(("WEAPON_BLASTER_PISTOL", "NEW_BLASTER_PISTOL_DESC", "ITEM_SENTRY_GUN", "PORTABLE_SENTRY_DESC"))
+
+
 def layout(source):
     text = re.sub(r"//[^\n]*", "", source.decode("latin1").replace("\r", ""))
     def field(block, name):
