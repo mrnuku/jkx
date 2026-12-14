@@ -19,10 +19,6 @@ inline int ClientAlterSpeedJK3( int style, bool saberAttack, bool spinning, bool
 	return speed;
 }
 
-inline bool RollPathJK3( bool blocked, bool unlockedDoor, bool glass, bool floor ) {
-	return blocked ? unlockedDoor || glass : floor;
-}
-
 inline bool CanReboundJK3( int rank, int power, int airTime, float ascent, float verticalSpeed ) {
 	// forceJumpHeightMax[3] - G_ForceWallJumpStrength() / 2
 	return rank >= 3 && power > 10 && airTime > 250 && ascent < 250 && verticalSpeed > -1200;
