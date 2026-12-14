@@ -1805,9 +1805,12 @@
         },
         "jk3sp": {
           "source": ["game/AI_Jedi.cpp:Jedi_CombatDistance", "game/AI_Jedi.cpp:Jedi_Retreat", "game/AI_Jedi.cpp:Jedi_Advance"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"decision": "open"},
+          "classification": "specialized",
+          "notes": "A danger spin suppresses the ordinary power decision and can request a one-second retreat. Other style-specific distance choices remain open.",
+          "status": {"decision": "partial"},
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::CombatDistance",
+          "reviewed": ["game/AI_Jedi.cpp:Jedi_CombatDistance", "game/AI_Jedi.cpp:Jedi_Retreat", "game/AI_Jedi.cpp:Jedi_Advance"],
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3mp": {
@@ -1873,9 +1876,12 @@
         },
         "jk3sp": {
           "source": ["game/AI_Jedi.cpp:Jedi_AttackDecide"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"decision": "open"},
+          "classification": "specialized",
+          "notes": "Class-based counter and lock pressure gates use boss precedence. Special attack selection remains incomplete.",
+          "status": {"decision": "partial"},
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::AttackDecide",
+          "reviewed": ["game/AI_Jedi.cpp:Jedi_AttackDecide"],
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3mp": {

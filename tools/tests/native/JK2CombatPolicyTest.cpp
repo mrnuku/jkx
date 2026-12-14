@@ -781,6 +781,14 @@ static bool CheckParryDelays( ) {
 	}
 	IdleDraws rolls = { { 103, 0, 2 }, { 151, 3, 3 }, 0, true };
 	using jk2::jediDefense_t;
+	IdleDraws backOff = { { 4, 5 }, { jk2::RANK_LT + 4, jk2::RANK_LT + 4 }, 0, true };
+	if ( jkx::JediStartBackOffJK3( backOff, jk2::RANK_LT ) || !jkx::JediStartBackOffJK3( backOff, jk2::RANK_LT ) ||
+		 !backOff.valid || jkx::JediLockPressChanceJK3( 6, true, true, false ) != 20 ||
+		 jkx::JediLockPressChanceJK3( 6, false, true, false ) != 10 ||
+		 jkx::JediLockPressChanceJK3( 6, false, false, true ) != 5 ||
+		 jkx::JediLockPressChanceJK3( 6, false, false, false ) != 6 ) {
+		return false;
+	}
 	IdleDraws academy = { { 2, 0, 1 }, { 3, 3, 2 }, 0, true };
 	if ( jkx::JediReCalcParryTimeJK3( academy, 2, jk2::RANK_LT, true, jediDefense_t::PARRY, 0, false ) != 50 ||
 		 jkx::JediReCalcParryTimeJK3( academy, 1, jk2::RANK_LT, true, jediDefense_t::DUCK_PARRY, 0, false ) != 350 ||
