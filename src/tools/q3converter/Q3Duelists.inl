@@ -120,6 +120,41 @@ static void DuelistDefinition( const char *role, const idStr &mesh, const idDict
 	out += "}\n";
 }
 
+// The staff user and sniper have different retail teams. Preserve the
+// retail relationship alongside the native hostile team used by AI perception.
+static void InfantryDefinition( const char *role, const idStr &binding, const idDict &profile, idStr &out ) {
+	out += va( "entityDef academy_%s\n{\n", role );
+	out += R"def("inherit" "humanoid_death"
+"spawnclass" "jkxStormtrooper"
+"title" "jk3"
+"use_aas" "aas32"
+"mins" "-16 -16 0"
+"maxs" "16 16 64"
+"eye_height" "54"
+"team" "1"
+"action_rangedAttack" "1"
+"action_rangedAttack_anim" "ranged_attack"
+"action_rangedAttack_overrideLegs" "0"
+"ik_numLegs" "0"
+"ragdoll" ""
+)def";
+	out += va( "\"npc_type\" \"%s\"\n\"model\" \"%s_model\"\n", role, binding.c_str( ) );
+	out += va( "\"npc_class\" \"%s\"\n", profile.GetString( "class" ) + 6 );
+	out += va( "\"weapon_attack\" \"%s\"\n", profile.GetString( "weapon" ) + 3 );
+	const char *fields[][ 2 ] = { { "playerTeam", "npc_team" }, { "enemyTeam", "npc_enemy_team" },
+								  { "snd", "voice_profile" },	{ "rank", "npc_rank" },
+								  { "health", "health" },		{ "aim", "aim" },
+								  { "reactions", "reactions" }, { "aggression", "aggression" },
+								  { "evasion", "evasion" },		{ "yawspeed", "turn_rate" },
+								  { "altFire", "alt_fire" } };
+	for ( const char *( &field )[ 2 ] : fields ) {
+		if ( profile.FindKey( field[ 0 ] ) ) {
+			out += va( "\"%s\" \"%s\"\n", field[ 1 ], profile.GetString( field[ 0 ] ) );
+		}
+	}
+	out += "}\n";
+}
+
 static bool Duelists( assetSet_t &assets, const idStr &task ) {
 	const bool				 plan	 = task == "duelists-plan";
 	const bool				 base	 = task == "academy_reborn";
@@ -165,7 +200,10 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 										 "desann",
 										 "rosh_dark",
 										 "dkothos",
-										 "vkothos" };
+										 "vkothos",
+										 "tusken",
+										 "tuskensniper",
+										 "noghri" };
 	idList<assetReference_t> sources;
 	if ( !assets.List( "ext_data/npcs", ".npc", sources, bspSettings_t( ), true ) ) {
 		return false;
@@ -181,6 +219,11 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 		idDict profile;
 		if ( !ReadDuelist( assets, sources, role, profile ) ) {
 			common->Warning( "jkxQ3Convert: missing Academy combat profile %s", role );
+			return false;
+		}
+		const idStr npcClass = profile.GetString( "class" );
+		const bool	infantry = npcClass == "class_tusken" || npcClass == "class_noghri";
+		if ( infantry && idStr::Icmpn( profile.GetString( "weapon" ), "wp_", 3 ) ) {
 			return false;
 		}
 		const idStr model = profile.GetString( "playerModel" );
@@ -228,7 +271,7 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 			bindingsBySpeed.Set( bindingKey, binding );
 			if ( !plan ) {
 				idStr bindings;
-				if ( !Actor( binding, mesh, bindings, NULL, &gaits ) ) {
+				if ( !Actor( binding, mesh, bindings, NULL, &gaits, infantry ) ) {
 					return false;
 				}
 				if ( base ) {
@@ -242,7 +285,9 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 				}
 			}
 		}
-		if ( !plan ) {
+		if ( !plan && infantry ) {
+			InfantryDefinition( role, binding, profile, out );
+		} else if ( !plan ) {
 			DuelistDefinition( role, binding, profile, out );
 		}
 	}
