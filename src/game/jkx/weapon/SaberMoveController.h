@@ -59,7 +59,9 @@ public:
 	static bool ReplayGuard( idActor &owner, const idVec3 &base, const idVec3 &tip, const idVec3 &previousBase,
 							 const idVec3 &previousTip, const replayBlade_t &other, bool continuous, float &distance,
 							 float &fraction );
-	void SubmitBlade( idActor &actor, const idVec3 &base, const idVec3 &tip, int style, bool attackWindow );
+	void SubmitBlade( idActor &actor, const idVec3 &base, const idVec3 &tip, int style, bool attackWindow,
+					  int bladeIndex = 0 );
+	void ResetBladeSample( int bladeIndex );
 	bool SubmitThrow( idActor &actor, const idVec3 &hilt, const idVec3 &base, const idVec3 &tip, const idVec3 &oldBase,
 					  const idVec3 &oldTip, bool previous, bool returning );
 	void ClearBladeHistory( );
@@ -175,12 +177,16 @@ private:
 	void ShowFrame( idActor &actor );
 	int Pressure( idActor &actor, bool &push );
 
-	void UpdateGuardClip( idActor &actor, const idVec3 &base, const idVec3 &tip, bool defending );
-	idClipModel guardClip;
-	int	   lastBladeFrame = -1;
-	int	   lastPassTime	  = -1;
-	idVec3 passBase		  = vec3_origin;
-	idVec3 passTip		  = vec3_origin;
+	struct bladeHistory_t {
+		idClipModel guard;
+		int			frame = -1;
+		int			time  = -1;
+		idVec3		base  = vec3_origin;
+		idVec3		tip	  = vec3_origin;
+	};
+
+	bladeHistory_t histories[ 16 ];
+	void UpdateGuardClip( idActor &actor, const idVec3 &base, const idVec3 &tip, bool defending, int bladeIndex );
 	void SetSaberMove( jkx::saberMoveName_t newMove );
 	jkx::saberMoveName_t current	= jkx::LS_READY;
 	int					 saberAttackChainCount = 0;

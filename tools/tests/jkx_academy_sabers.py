@@ -65,6 +65,8 @@ def run(q4):
     print("\n".join(rows))
     for style in (6, 7):
         assert re.search(rf"SABER_BIND actor=player1 .*clip=BOTH_A{style}_", log, re.I), style
+    for style, blade in [(6, 0), (6, 8), (7, 0), (7, 1)]:
+        assert re.search(rf"SABER_BLADE_PASS .*actor=player1 index={blade} style={style} .*power=2 damage=5.00", log), (style, blade)
     assert "JEDI_HILT actor=counter definition=jk3_saber_reborn" in log
     assert "SABER_EXTRA slot=2 blade=1 length=40.0 radius=3.0" in log
     assert log.count("SABER_EXTRA slot=1 blade=2 length=32.0 radius=3.0") >= 3

@@ -2544,3 +2544,10 @@ The two SP bg_panimate tables agree on every field of 118 shared rows and all 64
 ### Academy style playback
 
 The common controller now resolves dual and staff attack groups directly. The table validator compares all 162 Academy rows and resolves 666 combat animations for each Jaden family and Academy Reborn. The four mounted identities are data only. Verified a right-to-left input cut, including windup and return, for dual and staff on Yavin1b. This replaces the earlier medium substitution. It does not establish strike damage.
+
+
+### Academy blade passes and power windows
+
+JK3SP selects SaberPowerJK3 for the equipped attack and animation time. JK2 keeps PowerLevelForSaberAnim. SubmitBlade associates the rendered segment, guard clip and saved sweep with the hilt and blade index. ResetBladeSample invalidates one segment without discarding its siblings. The expanded SP history changes the save layout. MP snapshots are unchanged.
+
+Yavin1b real attack commands produced power 2 and base damage 5 on indices 0/8 and 0/1. This checks inputs to contact resolution, not final victim damage or independent clash outcomes. The sweep fixture checks timed special windows.

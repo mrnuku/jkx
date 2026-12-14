@@ -2,6 +2,7 @@
 #include "../../Projectile.h"
 #include "../../ai/AI_Manager.h"
 #include "SaberMoveController.h"
+#include "../jk3sp/weapon/SaberCombat.h"
 #include "SaberBlade.h"
 #include "BoltProjectile.h"
 #include "../entity/SeveredLimb.h"
@@ -217,10 +218,12 @@ void jkxSaberMoveController::Save( idSaveGame *out ) const {
 	out->WriteInt( saberAttackChainCount );
 	out->WriteInt( startTime );
 	out->WriteInt( endTime );
-	out->WriteInt( lastBladeFrame );
-	out->WriteInt( lastPassTime );
-	out->WriteVec3( passBase );
-	out->WriteVec3( passTip );
+	for ( const bladeHistory_t &history : histories ) {
+		out->WriteInt( history.frame );
+		out->WriteInt( history.time );
+		out->WriteVec3( history.base );
+		out->WriteVec3( history.tip );
+	}
 	partner.Save( out );
 	out->WriteInt( lockPose );
 	out->WriteInt( lockFrame );
@@ -240,10 +243,12 @@ void jkxSaberMoveController::Restore( idRestoreGame *in ) {
 	in->ReadInt( saberAttackChainCount );
 	in->ReadInt( startTime );
 	in->ReadInt( endTime );
-	in->ReadInt( lastBladeFrame );
-	in->ReadInt( lastPassTime );
-	in->ReadVec3( passBase );
-	in->ReadVec3( passTip );
+	for ( bladeHistory_t &history : histories ) {
+		in->ReadInt( history.frame );
+		in->ReadInt( history.time );
+		in->ReadVec3( history.base );
+		in->ReadVec3( history.tip );
+	}
 	partner.Restore( in );
 	int pose;
 	in->ReadInt( pose );
@@ -543,6 +548,7 @@ bool SaberTimeSlowed( ) {
 }
 
 struct heldBlade_t {
+	int						index;
 	jkxSaberMoveController *controller;
 	int						style;
 	bool					canGuard;
@@ -626,7 +632,8 @@ idList<flightPose_t> flightPoses;
 int					 flightPoseFrame = -1;
 
 int CompareWielders( const heldBlade_t *a, const heldBlade_t *b ) {
-	return a->actor.GetEntityNum( ) - b->actor.GetEntityNum( );
+	const int order = a->actor.GetEntityNum( ) - b->actor.GetEntityNum( );
+	return order ? order : a->index - b->index;
 }
 
 void AddSaberDamage( contactPass_t &pass, idEntity &victim, float amount, float fraction, const hitWeight_t &weight,
@@ -1475,10 +1482,17 @@ bool jkx::HandleHiltImpact( idActor &owner, const trace_t &trace, const idVec3 &
 	return true;
 }
 
+void jkxSaberMoveController::ResetBladeSample( int bladeIndex ) {
+	bladeHistory_t &history = histories[ bladeIndex ];
+	history.guard.Unlink( );
+	history.frame = -1;
+	history.time  = -1;
+}
+
 void jkxSaberMoveController::ClearBladeHistory( ) {
-	guardClip.Unlink( );
-	lastBladeFrame = -1;
-	lastPassTime   = -1;
+	for ( int i = 0; i < 16; ++i ) {
+		ResetBladeSample( i );
+	}
 }
 
 bool jkxSaberMoveController::SubmitThrow( idActor &actor, const idVec3 &hilt, const idVec3 &base, const idVec3 &tip,
@@ -1486,7 +1500,7 @@ bool jkxSaberMoveController::SubmitThrow( idActor &actor, const idVec3 &hilt, co
 	if ( gameLocal.isClient || gameLocal.isMultiplayer || !gameLocal.isNewFrame ) {
 		return false;
 	}
-	guardClip.Unlink( );
+	histories[ 0 ].guard.Unlink( );
 	if ( flightPoseFrame != gameLocal.framenum ) {
 		flightPoses.SetNum( 0 );
 		flightPoseFrame = gameLocal.framenum;
@@ -1497,11 +1511,12 @@ bool jkxSaberMoveController::SubmitThrow( idActor &actor, const idVec3 &hilt, co
 	pose.base		   = base;
 	pose.tip		   = tip;
 	pose.returning	   = returning;
-	if ( !previous || lastPassTime < 0 || ( base - oldBase ).LengthSqr( ) > Square( jkx::SABER_MAX_POSE_STEP ) ) {
-		lastPassTime = gameLocal.time;
+	if ( !previous || histories[ 0 ].time < 0 ||
+		 ( base - oldBase ).LengthSqr( ) > Square( jkx::SABER_MAX_POSE_STEP ) ) {
+		histories[ 0 ].time = gameLocal.time;
 		return true;
 	}
-	if ( gameLocal.time - lastPassTime < 50 ) {
+	if ( gameLocal.time - histories[ 0 ].time < 50 ) {
 		return false;
 	}
 	if ( thrownFrame != gameLocal.framenum ) {
@@ -1529,7 +1544,7 @@ bool jkxSaberMoveController::SubmitThrow( idActor &actor, const idVec3 &hilt, co
 	blade.useArc = SaberSweepUsesArc( current, actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ),
 									  SaberTimeSlowed( ) );
 	blade.baseDamage	= AdjustSaberDamage( actor, blade.baseDamage );
-	lastPassTime			 = gameLocal.time;
+	histories[ 0 ].time = gameLocal.time;
 	return true;
 }
 
@@ -1637,7 +1652,9 @@ bool jkxSaberMoveController::IgnoreRearBolt( const idEntity *wielder, const idEn
 	return forward * source <= 0.2f;
 }
 
-void jkxSaberMoveController::UpdateGuardClip( idActor &actor, const idVec3 &base, const idVec3 &tip, bool defending ) {
+void jkxSaberMoveController::UpdateGuardClip( idActor &actor, const idVec3 &base, const idVec3 &tip, bool defending,
+											  int bladeIndex ) {
+	idClipModel &guardClip = histories[ bladeIndex ].guard;
 	if ( Blocking( ) == BLK_NO ||
 		 jk2::InKnockdown( *actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS ), gameLocal.time ) ) {
 		guardClip.Unlink( );
@@ -1664,7 +1681,7 @@ void jkxSaberMoveController::UpdateGuardClip( idActor &actor, const idVec3 &base
 		guardClip.LoadModel( idTraceModel( bounds ), NULL, true );
 		guardClip.SetContents( HELD_GUARD_CONTENTS );
 	}
-	guardClip.Link( &actor, 0, origin, mat3_identity );
+	guardClip.Link( &actor, bladeIndex, origin, mat3_identity );
 }
 
 static saberMoveName_t AttackBounce( const idPlayer &player, saberMoveName_t move ) {
@@ -1766,22 +1783,27 @@ bool jkxSaberMoveController::ReplayGuard( idActor &owner, const idVec3 &base, co
 }
 
 void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, const idVec3 &tip, int style,
-										  bool attackWindow ) {
+										  bool attackWindow, int bladeIndex ) {
+	if ( bladeIndex < 0 || bladeIndex >= 16 ) {
+		return;
+	}
+	bladeHistory_t &history = histories[ bladeIndex ];
 	if ( Paired( ) || gameLocal.time < releaseEnd || actor.health <= 0 ) {
-		guardClip.Unlink( );
+		history.guard.Unlink( );
 		return;
 	}
 	if ( ( gameLocal.isClient && !actor.IsType( jkxMultiplayerPlayer::Type ) ) ||
 		 ( gameLocal.isMultiplayer && gameLocal.GameVariant( ) != jkx::gameVariant_t::JK2MP ) ||
-		 !gameLocal.isNewFrame || lastBladeFrame == gameLocal.framenum ) {
+		 !gameLocal.isNewFrame || history.frame == gameLocal.framenum ) {
 		return;
 	}
 	// Rotation about the hand can move the tip by two blade lengths in one damage pass.
 	// Detect discontinuous translation at the hilt; rotating the blade is the sweep itself.
-	const bool continuous = lastBladeFrame == gameLocal.framenum - 1 && lastPassTime >= 0 &&
-							( base - passBase ).LengthSqr( ) <= Square( jkx::SABER_MAX_POSE_STEP );
-	lastBladeFrame		  = gameLocal.framenum;
+	const bool continuous = history.frame == gameLocal.framenum - 1 && history.time >= 0 &&
+							( base - history.base ).LengthSqr( ) <= Square( jkx::SABER_MAX_POSE_STEP );
+	history.frame		  = gameLocal.framenum;
 	heldBlade_t &blade	  = heldBlades.Alloc( );
+	blade.index			  = bladeIndex;
 	blade.controller	  = this;
 	blade.style			  = style;
 	blade.canGuard		  = false;
@@ -1795,26 +1817,30 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 		blade.activeDefense = blade.canGuard && static_cast<jkxWeaponSaber *>( weapon )->HoldingGuard( );
 	}
 	if ( !gameLocal.isClient ) {
-		UpdateGuardClip( actor, base, tip, blade.activeDefense && blade.canGuard );
+		UpdateGuardClip( actor, base, tip, blade.activeDefense && blade.canGuard, bladeIndex );
 	}
 	blade.canGuard		  = blade.canGuard && Blocking( ) != jkx::BLK_NO;
 	blade.actor			  = &actor;
 	blade.damageOrigin		= actor.GetPhysics( )->GetOrigin( );
 	blade.base			  = base;
 	blade.tip			  = tip;
-	blade.previousBase		= continuous ? passBase : base;
-	blade.previousTip		= continuous ? passTip : tip;
+	blade.previousBase		   = continuous ? history.base : base;
+	blade.previousTip		   = continuous ? history.tip : tip;
 	blade.move			  = current;
 	const idAnimBlend *pose = actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO );
 	const char		  *clip = pose->AnimFullName( );
-	blade.specialAttack		= SaberInSpecialAttack( clip );
+	const bool		   academy = GameVariant( actor.GetGameTitle( ), gameLocal.isMultiplayer ) == gameVariant_t::JK3SP;
+	blade.specialAttack		   = academy ? Phase( ) == PHASE_SPECIAL && !idStr::Icmp( clip, Clip( current, style ) )
+										 : SaberInSpecialAttack( clip );
 	blade.readyNoKill		= current == LS_READY;
 	// JK2MP G_RunFrame calls WP_SaberPositionUpdate for every active client.
 	// Keep the previous pose even when CheckSaberDamage is on cooldown.
 	const bool multiplayer = actor.IsType( jkxMultiplayerPlayer::Type );
-	blade.due			   = continuous && ( multiplayer || gameLocal.time - lastPassTime >= 50 );
-	blade.posePower =
-		PowerLevelForSaberAnim( clip, blade.specialAttack, gameLocal.time, pose->GetStartTime( ), pose->GetEndTime( ) );
+	blade.due			   = continuous && ( multiplayer || gameLocal.time - history.time >= 50 );
+	blade.posePower		   = academy ? SaberPowerJK3( current, style, gameLocal.time - pose->GetStartTime( ),
+													  pose->GetEndTime( ) - gameLocal.time )
+									 : PowerLevelForSaberAnim( clip, blade.specialAttack, gameLocal.time,
+															   pose->GetStartTime( ), pose->GetEndTime( ) );
 	blade.power = blade.posePower;
 	if ( actor.IsType( idPlayer::Type ) && actor.spawnArgs.GetInt( "force_speed_until" ) > gameLocal.time ) {
 		blade.power = 3;
@@ -1834,7 +1860,18 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 			blade.baseDamage   = powered ? poweredDamage : 0.1f;
 		}
 	}
+	if ( academy && !g_saberRealisticCombat.GetBool( ) && g_skill.GetInteger( ) > 0 && actor.IsType( idPlayer::Type ) &&
+		 blade.baseDamage > 0 &&
+		 ( current == LS_ROLL_STAB || current == LS_SPINATTACK_DUAL || current == LS_SPINATTACK ||
+		   current == LS_A_LUNGE ) ) {
+		blade.baseDamage = 2.5f;
+	}
 	blade.baseDamage = AdjustSaberDamage( actor, blade.baseDamage );
+	if ( academy && d_saberBattleLog.GetBool( ) && blade.due && attackWindow ) {
+		gameLocal.Printf( "SABER_BLADE_PASS t=%d actor=%s index=%d style=%d move=%d power=%d damage=%.2f\n",
+						  gameLocal.time, actor.GetName( ), bladeIndex, style, int( current ), blade.power,
+						  blade.baseDamage );
+	}
 	if ( multiplayer && ( !gameLocal.isClient || static_cast<idPlayer &>( actor ).IsLocalClient( ) ) ) {
 		blade.baseDamage = blade.due
 							   ? static_cast<jkxMultiplayerPlayer &>( actor ).SaberTraceDamage(
@@ -1842,9 +1879,9 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 							   : 0;
 	}
 	if ( !continuous || blade.due ) {
-		passBase	 = base;
-		passTip		 = tip;
-		lastPassTime = gameLocal.time;
+		history.base = base;
+		history.tip	 = tip;
+		history.time = gameLocal.time;
 	}
 	if ( multiplayer && blade.baseDamage <= 0 ) {
 		blade.due = false;
@@ -3317,7 +3354,7 @@ void jkxSaberMoveController::ResolveContacts( ) {
 	for ( int i = heldBlades.Num( ) - 1; i >= 0; --i ) {
 		const heldBlade_t &blade = heldBlades[ i ];
 		if ( HeldController( blade.actor.GetEntity( ) ) != blade.controller ||
-			 blade.controller->lastBladeFrame != gameLocal.framenum ) {
+			 blade.controller->histories[ blade.index ].frame != gameLocal.framenum ) {
 			heldBlades.RemoveIndex( i );
 		}
 	}
