@@ -222,3 +222,9 @@ The shared campaign jump path now lives under sp. Both original SP implementatio
 Academy SP PM_CheckJump allows a straight forward rank-three jump within 250 game milliseconds of Speed activation. It stops Speed and spends 20 points once. Shared held ascent retains the original height and strength arrays.
 
 The Academy player Speed activation records force_speed_started in game milliseconds. CanLongLeapJK3 checks the 250 ms window, levitation rank and remaining energy. Successful launch consumes 20 and ends Speed. The [runtime probe](jkx-sp-parity.md#academy-movement-qualification) separates that expenditure from the initial Speed cost. MP prediction retains its existing state.
+
+### Academy SP Force ownership baseline
+
+Outcast and Academy SP use the same first eleven forcePowerNeeded values, including the three saber entries. Both exempt NPCs from ordinary WP_ForcePowerDrain. Academy adds Rage, Protect, Absorb, Drain and Seeing. Its WP_ForcePowersUpdate expires powers before running them and suppresses regeneration during active use. G_Damage applies defensive modifiers independently of cast selection. Jedi_CombatDistance chooses powers and AI_Jedi also reacts to incoming casts outside that phase.
+
+JK2MP and JK3MP have their own w_force.c implementations and predicted commands. Their team powers, costs and network masks are separate from campaign activation. At 0c5485b48 the campaign selector has seven entries, scripts can only clear the five extra ranks and the player movement hook regenerates energy. These are source findings. Existing force.* dashboard IDs retain separate runtime grades.

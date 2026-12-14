@@ -3505,8 +3505,8 @@
         },
         "jk3sp": {
           "source": ["game/wp_saber.cpp:ForceSeeing"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "classification": "specialized",
+          "notes": "Academy SP wp_saber.cpp activation and expiry differ from MP w_force.c. See Academy SP Force ownership baseline.",
           "status": {"activate": "open"},
           "reference": "jkx-force-source-inventory.md"
         },
@@ -3537,8 +3537,8 @@
         },
         "jk3sp": {
           "source": ["game/wp_saber.cpp:ForceProtect"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "classification": "specialized",
+          "notes": "Academy SP wp_saber.cpp activation and expiry differ from MP w_force.c. See Academy SP Force ownership baseline.",
           "status": {"activate": "open"},
           "reference": "jkx-force-source-inventory.md"
         },
@@ -3569,8 +3569,8 @@
         },
         "jk3sp": {
           "source": ["game/wp_saber.cpp:ForceAbsorb"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "classification": "specialized",
+          "notes": "Academy SP wp_saber.cpp activation and expiry differ from MP w_force.c. See Academy SP Force ownership baseline.",
           "status": {"activate": "open"},
           "reference": "jkx-force-source-inventory.md"
         },
@@ -3601,8 +3601,8 @@
         },
         "jk3sp": {
           "source": ["game/wp_saber.cpp:ForceRage"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "classification": "specialized",
+          "notes": "Academy SP wp_saber.cpp activation and expiry differ from MP w_force.c. See Academy SP Force ownership baseline.",
           "status": {"activate": "open"},
           "reference": "jkx-force-source-inventory.md"
         },
@@ -3633,8 +3633,8 @@
         },
         "jk3sp": {
           "source": ["game/wp_saber.cpp:ForceDrain"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "classification": "specialized",
+          "notes": "Academy SP wp_saber.cpp activation and expiry differ from MP w_force.c. See Academy SP Force ownership baseline.",
           "status": {"activate": "open"},
           "reference": "jkx-force-source-inventory.md"
         },
