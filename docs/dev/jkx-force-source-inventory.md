@@ -236,3 +236,5 @@ Academy policy fixtures isolate internal IDs, costs, durations, integer Protect 
 The campaign rank adapter accepts 0–3 from Academy ICARUS and stores ranks in the existing player dictionary. RegenerateForce retains Outcast cadence and honors active Academy powers and Rage exhaustion. No new MP state.
 
 Yavin1b, tools/tests/jkx_academy_force.py, controlled rank 3. Protect, Absorb and Sight overlapped at 70, 40 and 20 energy. Rage refused at 20, cancelled both defenses at 100 and left 50. Early stop at 18000 with scheduled end 21752 set recovery to 24248 and prevented immediate reuse. This qualifies activation only.
+
+Academy SP Drain and incoming powers. ForceDrainJK3 uses native traces and the actor's current aim. The controlled Yavin1b victim started at 8 Force and 500 HP. Two ticks removed 4 Force each and the next tick removed 4 HP. Caster health moved from 60 through 64, 68 and 72. Release expired without additional ticks after FORCE_STOP. Grip, incoming throw and lightning protection are source checks only. Grab escape, AI reactions and immunity exceptions remain partial.

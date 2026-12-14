@@ -29,6 +29,7 @@ inline void ForcePowerDrain( idActor &actor, int amount ) {
 	}
 }
 
+bool ForceDrainJK3( idActor &actor, const idVec3 &forward, bool held );
 bool ForcePowerStartJK3( idActor &actor, campaignPower_t power );
 void ForcePowerStopJK3( idActor &actor, campaignPower_t power );
 void ForcePowersUpdateJK3( idActor &actor, bool allowed );

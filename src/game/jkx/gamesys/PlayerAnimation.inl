@@ -128,6 +128,16 @@ const char *idPlayer::UpdateForcePose( ) {
 				!idStr::Cmp( clip, "BOTH_FORCEHEAL_START" ) ) {
 		StartJK2ForceGesture( *this, "BOTH_FORCEHEAL_STOP", 0 );
 		clip = spawnArgs.GetString( "force_pose" );
+	} else if ( spawnArgs.GetInt( "force_drain_until" ) > gameLocal.time ) {
+		const bool grab			= spawnArgs.GetInt( "force_drain_target" ) != 0;
+		clip					= grab ? "BOTH_FORCE_DRAIN_GRAB_START" : "BOTH_FORCE_DRAIN_START";
+		const char		  *hold = grab ? "BOTH_FORCE_DRAIN_GRAB_HOLD" : "BOTH_FORCE_DRAIN_HOLD";
+		const idAnimBlend *pose = animator.CurrentAnim( ANIMCHANNEL_TORSO );
+		if ( pose->AnimNum( ) == animator.GetAnim( hold ) ||
+			 ( pose->AnimNum( ) == animator.GetAnim( clip ) && pose->IsDone( gameLocal.time ) ) ) {
+			clip = hold;
+			loop = true;
+		}
 	} else if ( spawnArgs.GetInt( "force_grip_target" ) != 0 ) {
 		clip = "BOTH_FORCEGRIP_HOLD";
 		loop = true;

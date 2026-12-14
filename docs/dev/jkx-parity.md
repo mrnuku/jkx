@@ -12,7 +12,7 @@ Pending means the responsibility register is incomplete. Only reviewed scope unl
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | JK2SP | 1,607 | 496 | 253 / 3,487 | 523 | 2,964 | Pending | Pending | Pending | — | Pending |
 | JK2MP | 838 | 255 | 277 / 3,382 | 343 | 3,039 | Pending | Pending | Pending | — | Pending |
-| JK3SP | 1,585 | — | 47 / 4,649 | 531 | 4,118 | Pending | Pending | Pending | — | Pending |
+| JK3SP | 1,585 | — | 52 / 4,649 | 531 | 4,118 | Pending | Pending | Pending | — | Pending |
 | JK3MP | 1,555 | — | 4 / 6,006 | 537 | 5,469 | Pending | Pending | Pending | — | Pending |
 
 ¹ Cross-linked counts distinct Outcast definitions listed with JKX functions in numbered SP rows or MP decision, partial and native mappings. This includes adjacent responsibilities and partial ports. Each definition counts once even when several reports cite it. Academy lacks this structured pairing import. Cited includes name candidates. Assigned counts distinct source definitions attached to registered responsibilities, including unresolved candidates. Reviewed counts semantic dispositions imported from the JK2MP crosswalk plus explicit definition reviews, counted once. Other prose findings await indexing. An unassigned definition may already have working code.
@@ -32,7 +32,7 @@ Each cell shows raw citations · reviewed / eligible definitions by primary sour
 | [Systems](jkx-systems-source-inventory.md) | 7 | 81 · 7/214 · 6.5/10 | 50 · 0/1060 · 0/5 | 118 · 1/776 · 1.5/10 | 63 · 0/1288 · 0/6 |
 | [Npc](jkx-npc-source-inventory.md) | 41 | 613 · 63/713 · 39.5/51 | 0 · N/A · 0/1 | 539 · 6/908 · 2/48 | 609 · 0/726 · 0/51 |
 | [Jedi](jkx-jedi-source-inventory.md) | 38 | 56 · 39/56 · 39/41 | 0 · N/A · 0/1 | 52 · 0/84 · 0/41 | 0 · N/A · 0/41 |
-| [Saber](jkx-saber-source-inventory.md) | 58 | 65 · 30/65 · 34.5/62 | 23 · 36/46 · 24.5/73 | 83 · 0/307 · 1/64 | 48 · 1/326 · 0/75 |
+| [Saber](jkx-saber-source-inventory.md) | 58 | 65 · 30/65 · 34.5/62 | 23 · 36/46 · 24.5/73 | 83 · 5/307 · 1/64 | 48 · 1/326 · 0/75 |
 | [Weapon](jkx-weapon-source-inventory.md) | 36 | 94 · 25/174 · 27/36 | 76 · 45/120 · 18/45 | 90 · 6/194 · 0/44 | 77 · 0/164 · 0/45 |
 | [Force](jkx-force-source-inventory.md) | 22 | 0 · N/A · 6.67/20 | 22 · 40/62 · 7/27 | 0 · N/A · 0/25 | 21 · 0/67 · 0/27 |
 | [Mission](jkx-mission-source-inventory.md) | 28 | 66 · 24/800 · 31.33/43 | 0 · N/A · 0/2 | 61 · 6/581 · 9/43 | 56 · 0/767 · 0/33 |
@@ -69,7 +69,7 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 348 | 225.83 | 29.5 | 0 | 1.5 | 91.17 | 55 | 0 | 0 | 0 |
 | JK2MP | 285 | 90.5 | 63.5 | 15 | 0 | 116 | 55.5 | 0 | 0 | 0 |
-| JK3SP | 368 | 25.13 | 17.87 | 2 | 1 | 322 | 24.6 | 0 | 0 | 0 |
+| JK3SP | 368 | 25.13 | 22.87 | 2 | 1 | 317 | 24.6 | 0 | 0 | 0 |
 | JK3MP | 414 | 0 | 0 | 12 | 0 | 402 | 0 | 0 | 0 | 0 |
 
 ## Decision ownership
@@ -80,7 +80,7 @@ Count each registered outcome once, including partial work. Q4 owns inherited de
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 11 | 11 | 236 | 0 | 94 | 11 | 0 | 8.5% |
 | JK2MP | 25 | 6 | 126 | 14 | 117 | 3 | 3 | 19.7% |
-| JK3SP | 1 | 8 | 39 | 2 | 326 | 8 | 0 | 18.8% |
+| JK3SP | 1 | 8 | 44 | 2 | 321 | 8 | 0 | 17.0% |
 | JK3MP | 0 | 0 | 0 | 10 | 405 | 0 | 0 | — |
 
 Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+JKX / JKX counts. A dash means no attributed outcomes.
@@ -89,7 +89,7 @@ Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+
 |---|---|---|---|---|
 | [Bots](jkx-bots-source-inventory.md) | — | 3 / 4 / 20 | — | — |
 | [Combat](jkx-combat-source-inventory.md) | 1 / 1 / 3 | — | — | — |
-| [Force](jkx-force-source-inventory.md) | 0 / 0 / 18 | 0 / 0 / 20 | — | — |
+| [Force](jkx-force-source-inventory.md) | 0 / 0 / 18 | 0 / 0 / 20 | 0 / 0 / 5 | — |
 | [Jedi](jkx-jedi-source-inventory.md) | 0 / 0 / 40 | — | — | — |
 | [Mission](jkx-mission-source-inventory.md) | 1 / 5 / 29 | — | 0 / 3 / 8 | — |
 | [Modes](jkx-modes-source-inventory.md) | — | 0 / 0 / 1 | — | — |
