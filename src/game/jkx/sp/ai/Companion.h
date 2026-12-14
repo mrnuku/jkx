@@ -78,6 +78,14 @@ constexpr int WeaponRetryJK3( int delay, bool accepted ) {
 	return accepted ? 10 * delay : delay;
 }
 
+constexpr bool EscapePointJK3( float actorDistanceSquared, float threatDistanceSquared, bool cover ) {
+	return cover && actorDistanceSquared < 512.0f * 512.0f && threatDistanceSquared >= 128.0f * 128.0f;
+}
+
+constexpr bool EscapeNodeJK3( float currentDistanceSquared, float candidateDistanceSquared, float bestSquared ) {
+	return candidateDistanceSquared > currentDistanceSquared && candidateDistanceSquared > bestSquared;
+}
+
 constexpr bool WanderPathJK3( int draw ) {
 	return draw < 9;
 }

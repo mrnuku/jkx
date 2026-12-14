@@ -50,7 +50,7 @@ protected:
 	idEntity *FindCombatPoint( const idEntity &target, int &cost ) override;
 	bool EvaluateCombatPoint( idEntity &point, const idEntity &target, int &cost ) override;
 	bool RouteToFreePoint( idEntity &point, idVec3 &destination, int &area, int &cost );
-	bool MoveToRetreatPoint( );
+	bool MoveToRetreatPoint( bool reselect = false );
 	void Commander( jk2::squad_t &group );
 	void StartLostEnemySearch( int enemyNode, bool traceGroup );
 	void AssignManeuver( jk2::squad_t &group );
@@ -188,6 +188,7 @@ private:
 	bool SearchPosition( int node, idVec3 &position ) const;
 	int SearchNeighbor( int node, const idVec3 *danger = NULL );
 	void UpdateWanderJK3( );
+	bool FleeingJK3( ) const;
 	void UpdateFleeJK3( );
 	void PlayGuardPose( const char *clip );
 	void UpdateJumpOrder( );

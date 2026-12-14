@@ -1,15 +1,14 @@
 #include "../../Game_local.h"
-#include "../../ai/AI_Manager.h"
 #include "NPC.h"
 #include "ImperialProbe.h"
 #include "Interrogator.h"
 #include "Sentry.h"
 #include "../../../aas/AASFile.h"
-#include "StormtrooperTactics.h"
 #include "Waypoints.h"
 #include "../weapon/SaberBlade.h"
 #include "Squad.h"
 #include "SquadTactics.h"
+#include "../sp/ai/Companion.h"
 #include "../weapon/WeaponFire.h"
 #include "../OutcastRandom.h"
 
@@ -445,9 +444,11 @@ bool jkxNPC::RouteToFreePoint( idEntity &point, idVec3 &destination, int &area, 
 
 // NPC_StartFlee searches for routed cover outside the threat's PVS first.
 // The remaining three searches drop PVS, minimum displacement, then cover.
-bool jkxNPC::MoveToRetreatPoint( ) {
+bool jkxNPC::MoveToRetreatPoint( bool reselect ) {
+	const bool		  academy	  = AcademyBehavior( );
+	const idVec3	  actorOrigin = physicsObj.GetOrigin( );
 	const idVec3	  threat = enemy.ent->GetPhysics( )->GetOrigin( );
-	const pvsHandle_t pvs	 = gameLocal.pvs.SetupCurrentPVS( threat );
+	const pvsHandle_t pvs		  = gameLocal.pvs.SetupCurrentPVS( academy ? actorOrigin : threat );
 	idEntity		 *best	 = NULL;
 	idVec3			  bestDestination;
 	int				  bestArea	   = 0;
@@ -458,15 +459,23 @@ bool jkxNPC::MoveToRetreatPoint( ) {
 			continue;
 		}
 		const idVec3 origin	  = point->GetPhysics( )->GetOrigin( );
-		const float	 distance = ( origin - threat ).LengthSqr( );
-		if ( distance >= Square( 2048.0f ) ) {
+		const float	 threatDistance = ( origin - threat ).LengthSqr( );
+		const float	 actorDistance	= ( origin - actorOrigin ).LengthSqr( );
+		const float	 distance		= academy ? actorDistance : threatDistance;
+		if ( distance >= Square( reselect ? 512.0f : 2048.0f ) ) {
 			continue;
 		}
 		trace_t trace;
 		gameLocal.TracePoint( this, trace, origin, threat, MASK_OPAQUE, this );
 		const bool cover	 = trace.fraction < 1.0f && gameLocal.GetTraceEntity( trace ) != enemy.ent;
-		const bool displaced = ( origin - physicsObj.GetOrigin( ) ).LengthSqr( ) >= Square( 128.0f );
-		const int pass = jk2::RetreatPointPass( distance, cover, displaced, gameLocal.pvs.InCurrentPVS( pvs, origin ) );
+		const bool displaced = ( academy ? threatDistance : actorDistance ) >= Square( 128.0f );
+		// NPC_StartFlee relaxes the initial search. NPC_BSFlee never relaxes cover.
+		if ( reselect && !jkx::EscapePointJK3( actorDistance, threatDistance, cover ) ) {
+			continue;
+		}
+		const int pass =
+			reselect ? 0
+					 : jk2::RetreatPointPass( distance, cover, displaced, gameLocal.pvs.InCurrentPVS( pvs, origin ) );
 		if ( pass == 4 || pass > bestPass || ( pass == bestPass && distance >= bestDistance ) ) {
 			continue;
 		}
@@ -474,6 +483,14 @@ bool jkxNPC::MoveToRetreatPoint( ) {
 		int	   area;
 		int	   cost;
 		if ( RouteToFreePoint( *point, destination, area, cost ) ) {
+			if ( reselect && ( actorOrigin - threat ).LengthSqr( ) > Square( 128.0f ) &&
+				 !SafePathExistsJK3( area, destination, threat, Square( 128.0f ) ) ) {
+				continue;
+			}
+			if ( academy && gameLocal.Translation( this, trace, destination, destination, physicsObj.GetClipModel( ),
+												   physicsObj.GetAxis( ), physicsObj.GetClipMask( ), this ) ) {
+				continue;
+			}
 			best			= point;
 			bestDestination = destination;
 			bestArea		= area;
@@ -482,6 +499,10 @@ bool jkxNPC::MoveToRetreatPoint( ) {
 		}
 	}
 	gameLocal.pvs.FreeCurrentPVS( pvs );
+	if ( academy && DebugActions( ) ) {
+		gameLocal.Printf( "NPC_ESCAPE actor=%s retry=%d point=%s pass=%d distance=%.1f\n", GetName( ), reselect,
+						  best ? best->GetName( ) : "none", bestPass, idMath::Sqrt( bestDistance ) );
+	}
 	if ( !best || !StartMove( MOVE_TO_POSITION, bestDestination, bestArea, best, NULL, 8 ) ) {
 		return false;
 	}

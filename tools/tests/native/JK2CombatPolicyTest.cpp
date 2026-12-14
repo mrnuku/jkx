@@ -17,6 +17,11 @@ static_assert( !jkx::SurrenderRoleJK3( false, false, false, false, true ) );
 static_assert( !jkx::WeaponSearchJK3( true, true, 1, 0 ) && !jkx::WeaponSearchJK3( true, false, 0, 0 ) );
 static_assert( !jkx::WeaponSearchJK3( false, false, 1, 0 ) && jkx::WeaponSearchJK3( true, false, 1, 0 ) );
 static_assert( jkx::WeaponRetryJK3( 1000, true ) == 10000 && jkx::WeaponRetryJK3( 5000, false ) == 5000 );
+static_assert( jkx::EscapePointJK3( 262143, 16384, true ) );
+static_assert( !jkx::EscapePointJK3( 262144, 16384, true ) && !jkx::EscapePointJK3( 4, 16383, true ) );
+static_assert( !jkx::EscapePointJK3( 4, 16384, false ) );
+static_assert( !jkx::EscapeNodeJK3( 9, 8, 0 ) && !jkx::EscapeNodeJK3( 9, 12, 12 ) );
+static_assert( jkx::EscapeNodeJK3( 9, 13, 12 ) );
 static_assert( jkx::WanderPathJK3( 8 ) && !jkx::WanderPathJK3( 9 ) && !jkx::WanderPathJK3( 10 ) );
 static_assert( jkx::FleeThreatRecentJK3( 3099, 100 ) && !jkx::FleeThreatRecentJK3( 3100, 100 ) );
 
