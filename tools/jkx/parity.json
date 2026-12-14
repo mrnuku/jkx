@@ -6669,8 +6669,8 @@
         },
         "jk3sp": {
           "source": ["game/AI_Jedi.cpp:Jedi_ReCalcParryTime"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "classification": "specialized",
+          "notes": "Academy uses 400/200/100 ms before class and evasion adjustments. The instant hard-mode block is disabled.",
           "status": {"decision": "open"},
           "reference": "jkx-jedi-source-inventory.md"
         },
@@ -6703,8 +6703,8 @@
         },
         "jk3sp": {
           "source": ["game/AI_Jedi.cpp:Jedi_QuickReactions"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "classification": "specialized",
+          "notes": "Academy adds Alora and shadowtroopers to the fast class set.",
           "status": {"decision": "open"},
           "reference": "jkx-jedi-source-inventory.md"
         },

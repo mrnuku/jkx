@@ -458,3 +458,9 @@ Academy escape follow-up. BreakForceJK3 owns the three escape rolls. RepelDrain 
 AI_Jedi.cpp Jedi_Pain maps to jkxJedi::DamageFrom and PainDefenseJK3 after hostile health loss. Grip, Drain and Lightning damage can request Absorb. Ordinary damage must exceed the randomized threshold before considering Protect. The attacker type, difficulty, rank and boss draws gate the request. JediForceJK3 also applies the long-range boss restraint against players, with Kyle exempt there. BossCharacterJK3 follows NPC_spawn class and type overrides. BlockLightningJK3 uses the held controller and native view axes. This is source evidence. A scripted attack that removes no health never reaches the pain choice.
 
 Academy saber follow-ups now pass the acting Jedi into the shared controller. The hilt definition supplies maxChain. Rage recovery, active Rage and hilt-specific limits precede common style rules. This does not establish autonomous dual or staff tactics.
+
+## Academy duel baseline
+
+M101 covers the delay calculation separately from the deadlines consumed by SaberBlockGo. In codeJK2/game/AI_Jedi.cpp at 1611, hard difficulty can bypass ordinary delay. In code/game/AI_Jedi.cpp at 2645 that branch is commented out. Dodge and cartwheel use remaining torso milliseconds and take priority over an airborne hilt. The ordinary branch applies class or rank, then evasion. QuickReactions at 2800 includes Alora and shadowtroopers. AttackDecide at 5252 uses a separate boss flag for lock follow-up.
+
+JK2MP uses bot decisions outside this SP call chain. JK3MP game/NPC_AI_Jedi.c at 2278 uses torsoTimer and different base times. Neither MP path inherits the SP change. Existing Force selection is covered by the Force inventory and does not qualify saber arbitration. The pre-extraction native JK2 combat-policy suite passed. No Academy runtime credit follows from these comparisons.
