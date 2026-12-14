@@ -1523,6 +1523,10 @@ static_assert( jkx::NeutralSaberAttack( -1 ) == jkx::LS_A_TR2BL );
 static_assert( jkx::NeutralSaberAttack( 65536 ) == jkx::LS_A_TL2BR );
 
 int main( ) {
+	if ( jkx::JediSaberStyleJK3( 6, 1, 64, 0 ) != 6 || jkx::JediSaberStyleJK3( 7, 6, 128, 0 ) != 7 ||
+		 jkx::JediSaberStyleJK3( 2, 3, 14, 0 ) != 3 || jkx::JediSaberStyleJK3( 2, 3, 14, 1 ) != 1 ) {
+		return 1;
+	}
 	if ( jkx::JediAggressionJK3( 0, true, true ) != 1 || jkx::JediAggressionJK3( 12, true, false ) != 7 ||
 		 jkx::JediAggressionJK3( 0, false, false ) != 3 || jkx::JediAggressionJK3( 12, false, false ) != 10 ||
 		 jkx::JediAggressionJK3( 3, false, true ) != 5 || jkx::JediAggressionJK3( 21, false, true ) != 20 ) {
