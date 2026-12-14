@@ -654,7 +654,9 @@ def publish_duelists(base, run, *, gaits_only=False):
         key = f"models/jk3/{stem}.md5anim"
         if key not in previous:
             if not (game / key).exists():
-                commands.extend(CONVERT + [operation, str(base), model, skeleton, stem, clip, speed, "anatomical"])
+                commands.extend(CONVERT + [operation, str(base), model, skeleton, stem, clip, speed])
+                if skeleton == "models/players/_humanoid/_humanoid.gla":
+                    commands.append("anatomical")
             keys.append(key)
     if gaits_only:
         # The base Reborn declaration also references the shared locomotion clips.
