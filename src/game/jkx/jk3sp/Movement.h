@@ -1,0 +1,12 @@
+#pragma once
+
+// Academy SP PM_CheckJump, PM_SaberAttackForMovement and G_TryingCartwheel.
+namespace jkx {
+inline bool CanLongLeapJK3( int rank, int power, int speedAge, int forward, int right ) {
+	return rank >= 3 && power >= 20 && speedAge >= 0 && speedAge <= 250 && forward > 0 && right == 0;
+}
+
+inline bool TryingCartwheelJK3( int rank, int right, bool attack, bool jumping, int airTime ) {
+	return rank > 0 && right && attack && ( airTime < 0 ? jumping : airTime <= 50 );
+}
+}

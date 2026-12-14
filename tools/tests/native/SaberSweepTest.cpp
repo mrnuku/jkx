@@ -217,7 +217,25 @@ static bool CheckLockFinishers( ) {
 		   } ) == jkx::LOCK_FINISH_NONE;
 }
 
+#include "../../../src/game/jkx/jk3sp/Movement.h"
+#include "../../../src/game/jkx/movement/Movement.h"
+
 int main( ) {
+	for ( int title = 0; title <= 2; ++title ) {
+		for ( int mode = 0; mode < 2; ++mode ) {
+			const jkx::movementState_t state = { jkx::GameVariant( static_cast<jkx::gameTitle_t>( title ), mode != 0 ),
+												 true, 0, 0 };
+			if ( state.Academy( ) != ( title == 2 && !mode ) || state.Campaign( ) != ( title != 0 && !mode ) ) {
+				return 91;
+			}
+		}
+	}
+	if ( !jkx::CanLongLeapJK3( 3, 20, 250, 127, 0 ) || jkx::CanLongLeapJK3( 3, 20, 251, 127, 0 ) ||
+		 jkx::CanLongLeapJK3( 2, 20, 0, 127, 0 ) || jkx::CanLongLeapJK3( 3, 19, 0, 127, 0 ) ||
+		 jkx::CanLongLeapJK3( 3, 20, 0, 127, 1 ) || !jkx::TryingCartwheelJK3( 1, 127, true, true, -1 ) ||
+		 jkx::TryingCartwheelJK3( 3, -127, true, true, 51 ) ) {
+		return 92;
+	}
 	for ( int i = jkx::LS_A_TL2BR; i <= jkx::LS_S_T2B; ++i ) {
 		if ( jkx::PlayerCanRoll( static_cast<jkx::saberMoveName_t>( i ), false, false, true ) ) {
 			return 1;
