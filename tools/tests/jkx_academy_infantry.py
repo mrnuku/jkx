@@ -27,11 +27,14 @@ def run(q4, skill, group):
                 "setviewpos 294 -4843 978 3 0 0"]
     for role, gap in GROUPS[group]:
         flags = "no_groups 1" if group == "heavy" else ""
+        if role == "tuskensniper":
+            flags = "spawnflags 2"  # SPF_NO_HIDE isolates the opening warning sequence
+        duration = 13000 if role == "tuskensniper" else 5000
         commands += [f"echo BEGIN_{role}_{gap}",
                      'spawn rosh_penin_noforce name victim team 0 ignore_enemies 1 health 500 origin "600 -4643 905" angle 180 passive 1 neverDormant 1',
                      "waitMsec 500", "testMission victim",
                      f'spawn academy_{role} name hunter {flags} team 1 origin "{600-gap} -4643 905" angle 0 neverDormant 1',
-                     "waitMsec 5000", "testMission hunter", "testMission victim", "remove hunter", "remove victim", "waitMsec 2000"]
+                     f"waitMsec {duration}", "testMission hunter", "testMission victim", "remove hunter", "remove victim", "waitMsec 2000"]
     if group == "heavy":
         commands += [
             'spawn rosh_penin_noforce name partner team 0 ignore_enemies 1 health 5000 origin "600 -4643 905" angle 180 passive 1 neverDormant 1',
@@ -110,7 +113,11 @@ def run(q4, skill, group):
         elif group == "ranged":
             attack = {"saboteursniper": "disruptor", "gran": "thermal", "gran2": "melee"}[role]
             assert f"hunter: attack {attack} " in section, role
+            if role == "saboteursniper":
+                assert "JK3_SNIPER actor=hunter" not in section
         elif role == "tuskensniper":
+            misses = re.findall(r"JK3_SNIPER actor=hunter aim=1 miss=(\d+)", section)
+            assert misses == ["1", "2", "3", "4"], misses
             assert "WEAPON_SHOT actor=hunter weapon=npc_weapon_tusken_rifle alt=1" in section
         else:
             weapon = "tusken_staff" if role == "tusken" else "noghri_stick"

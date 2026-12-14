@@ -25,6 +25,7 @@ private:
 	bool OfficerPatrolPose( ) const;
 	bool TuskenAttackJK3( );
 	bool RangedAttackJK3( );
+	bool ResolveBlockedShotJK3( bool sniper );
 	bool TrooperThinkJK3( );
 	void ThinkNPC( ) override;
 	void AdjustFlySpeed( idVec3 &velocity ) override;

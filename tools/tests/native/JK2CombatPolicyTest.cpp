@@ -30,6 +30,8 @@ static_assert( !jkx::TroopEligible( weapon_t::WP_REPEATER, false ) );
 static_assert( !jkx::TroopEligible( weapon_t::WP_NONE, true ) );
 static_assert( !jkx::TroopEligible( weapon_t::WP_NOGHRI_STICK, true ) );
 static_assert( jkx::TroopRow( 6 ) == 3 && jkx::TroopSide( 2, true ) == -50 && jkx::TroopSide( 1, false ) == 20 );
+static_assert( !jkx::SniperMiss( 1, 0, 256 * 256 ) && !jkx::SniperMiss( 5, 0, 320 * 320 ) );
+static_assert( jkx::SniperMiss( 1, 3, 320 * 320 ) && !jkx::SniperMiss( 1, 4, 320 * 320 ) );
 static_assert( jkx::SniperLagSteps( 5, 0 ) == 0 && jkx::SniperLagSteps( 1, 1 ) == 2 );
 static_assert( OrderAt( weapon_t::WP_THERMAL, 127 ) == infantryOrder_t::Punch );
 static_assert( OrderAt( weapon_t::WP_THERMAL, 127, false, false ) == infantryOrder_t::Hold );
