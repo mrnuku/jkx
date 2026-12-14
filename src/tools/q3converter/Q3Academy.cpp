@@ -607,6 +607,17 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 		out += "}\n";
 		return true;
 	}
+	// G_Knockdown and PM_GettingUpFromKnockDown share the gameplay humanoid library.
+	const char *falls[] = {
+		"BOTH_KNOCKDOWN2",	   "BOTH_KNOCKDOWN3",	  "BOTH_KNOCKDOWN4",	  "BOTH_GETUP2",
+		"BOTH_GETUP3",		   "BOTH_GETUP4",		  "BOTH_GETUP_CROUCH_B1", "BOTH_GETUP_CROUCH_F1",
+		"BOTH_FORCE_GETUP_B1", "BOTH_FORCE_GETUP_B2", "BOTH_FORCE_GETUP_B3",  "BOTH_FORCE_GETUP_B4",
+		"BOTH_FORCE_GETUP_B5", "BOTH_FORCE_GETUP_B6", "BOTH_FORCE_GETUP_F1",  "BOTH_FORCE_GETUP_F2" };
+	for ( const char *clip : falls ) {
+		if ( !BindClip( out, clip, library.GetString( clip ) ) ) {
+			return false;
+		}
+	}
 	if ( !cinematic && !family && role != "jaden" ) {
 		const char *attacks[] = { "BOTH_TUSKENATTACK1", "BOTH_TUSKENATTACK2", "BOTH_TUSKENATTACK3",
 								  "BOTH_TUSKENLUNGE1" };

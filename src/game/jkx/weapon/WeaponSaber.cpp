@@ -1,4 +1,5 @@
 #include "../../Game_local.h"
+#include "../jk3sp/weapon/Combat.h"
 #include "../ai/AlertEvents.h"
 #include "../ai/Jedi.h"
 #include "../OutcastRandom.h"
@@ -226,7 +227,15 @@ static bool UpdateParryFall( idPlayer &player ) {
 	const bool		   ownsTorso = animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) == held;
 	const bool		   interrupted =
 		!ownsTorso || legs.AnimNum( ) != held || player.health <= 0 || gameLocal.inCinematic || player.IsInVehicle( );
-	if ( interrupted || gameLocal.time >= legs.GetEndTime( ) ) {
+	const bool staff	= player.spawnArgs.GetInt( "staffFallPose" ) == held;
+	int		   deadline = legs.GetEndTime( );
+	if ( staff ) {
+		// Academy G_MinGetUpTime permits an early jump request during the extra four second hold.
+		deadline +=
+			player.usercmd.upmove > 0 ? -jkx::StaffGetUpLead( player.spawnArgs.GetInt( "force_jump_level" ) ) : 4000;
+	}
+	if ( interrupted || gameLocal.time >= deadline ) {
+		player.spawnArgs.Delete( "staffFallPose" );
 		const char *name = legs.AnimFullName( );
 		int			fall = 0;
 		for ( int i = 1; i <= 5; ++i ) {

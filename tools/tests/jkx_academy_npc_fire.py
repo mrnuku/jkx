@@ -35,6 +35,9 @@ void strikeStick() {
     $staff_user.setKey("controlledAlt", "1");
     $staff_user.attack("noghri_stick", "rhand");
 }
+void fallSample() {
+    sys.println("FALL_SAMPLE pose=" + $player1.getKey("parryFallPose"));
+}
 void healthSample() {
     sys.println("STAFFSTATE " + $staff_user.getKey("staff_move") + " " + $staff_user.getOrigin());
     sys.println("POSITIONS " + $player1.getOrigin() + " " + $victim1.getOrigin());
@@ -60,7 +63,13 @@ def run(q4):
         commands += [f'spawn rosh_penin_noforce name victim{i} team 1 health 1000 ignore_enemies 1 origin "{294 + i * 120} -4843 905" angle 180 passive 1 neverDormant 1']
     commands += ["give weaponnum 13", "give ammo", "testWeaponScope weapon_concussion_rifle", "waitMsec 1600",
                  "testMission call healthSample", "wait 10", "openq4_testInput 75 zoom", "waitMsec 500",
-                 "testMission call healthSample", "waitMsec 1250", "quit"]
+                 "testMission call healthSample", "waitMsec 4000",
+                 # At skill 3 every Tusken roll crosses 19, independent of the RNG stream.
+                 "echo BEGIN_FALL", "g_skill 3", "testMission call strikeStaff", "waitMsec 4600",
+                 "remove staff_target", "remove side_target", "wait 10", "echo BEGIN_PLAYER_FALL",
+                 "setviewpos 363 -4660 978 0 0 0", "waitMsec 500", "testMission call strikeStaff",
+                 "waitMsec 1000", "testMission call fallSample", "waitMsec 5000", "testMission call fallSample",
+                 "waitMsec 2200", "testMission call fallSample", "wait 5", "quit"]
     if unit.exists() or cfg.exists():
         raise FileExistsError(unit)
     try:
@@ -80,7 +89,20 @@ def run(q4):
     print(re.findall(r"PENETRATION .*", segment))
     if re.findall(r"PENETRATION ([\d ]+)", segment) != ["1000 1000 1000 1000", "775 775 775 1000"]:
         raise AssertionError("Expected three contacts and no fourth hit")
-    contacts = re.findall(r"STAFF_DAMAGE weapon=(\w+) amount=(\d+) before=(\d+) after=(\d+)", segment)
+    initial, _, trial = segment.partition("BEGIN_FALL")
+    npc, _, player = trial.partition("BEGIN_PLAYER_FALL")
+    fall = re.search(r"STAFF_FALL actor=staff_target fall=([23]) t=(\d+)", npc)
+    rise = re.search(r"STAFF_RISE actor=staff_target fall=([23]) t=(\d+)", npc)
+    if not fall or not rise or fall[1] != rise[1] or not 1200 <= int(rise[2]) - int(fall[2]) <= 1750:
+        raise AssertionError("Missing or mistimed matching staff recovery")
+    # Sample the owned animation, not body_legs (the locomotion request under the override).
+    poses = re.findall(r"FALL_SAMPLE pose=(\d*)", player)
+    print("Player fall, get-up, release", poses)
+    if ("STAFF_FALL actor=player1 " not in player or len(poses) != 3 or
+            not poses[0] or not poses[1] or poses[0] == poses[1] or poses[2]):
+        raise AssertionError("Player did not hold, get up and release both channels")
+    print(re.findall(r"STAFF_(?:DAMAGE|FALL|RISE) .*", trial))
+    contacts = re.findall(r"STAFF_DAMAGE weapon=(\w+) amount=(\d+) before=(\d+) after=(\d+)", initial)
     if {weapon for weapon, *_ in contacts} != {"tusken_staff", "noghri_stick"}:
         raise AssertionError(contacts)
     for weapon, amount, before, after in contacts:
