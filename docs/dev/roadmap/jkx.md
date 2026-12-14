@@ -56,7 +56,7 @@ Build on existing Yavin and Classic HUD work. Start each row by identifying what
 | 2 | Movement | [Player input and recovery evidence](../jkx-sp-parity.md#academy-movement-qualification). Finish obstruction, interruption and equipment-dependent cases. |
 | 3 | Weapons and inventory | Switch, fire, consume ammunition and pick up Academy weapons. Check NPC use of the shared firing path. |
 | 4 | Force | Check selection, targeting, energy, sustained powers, cancellation and recovery. |
-| 5 | Saber configuration | Resolve retail `.sab` data, hilts, blade bindings and permitted styles through native conversion and gameplay. |
+| 5 | Saber configuration | Yavin1b verifies paired hilts, staff sockets, toggles, reload and Reborn. Check campaign style unlocks and cinematic equipment. [Evidence](../jkx-sp-parity.md#academy-saber-configuration-qualification) |
 | 6 | Saber combat | Drive single, dual and staff attacks, defense, contacts, locks and recovery before tuning Jedi decisions. Revisit the Classic Moves page here. |
 | 7 | Common NPC behavior | Check dispatch, perception, movement goals and Rosh's follow behavior alongside Jan's escort. |
 | 8 | Jedi AI | Trace requested tactics separately from accepted moves and completed attacks for Academy duelists. |

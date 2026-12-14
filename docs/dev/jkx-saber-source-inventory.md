@@ -2530,3 +2530,9 @@ Saber.inl validates both slots before replacing either. SaberAttackCycle selects
 ### Academy SP blade presentation
 
 The primary hilt uses the bound world model. PresentAdditionalBlades uses the equipped character's left hand and an independent native animator, or the staff's second socket on the right-hand model. Both use the shared blade renderer. The default 3-unit radius preserves the original widths. The second blade is visual only until contact accumulation supports multiple sweeps per actor.
+
+### Academy SP equipment ownership follow-up
+
+SaberCommand dispatches by the effective actor title and mode. The shared weapon retains the Outcast style cycle and one-argument color setting. The Academy command handles one-based hilt and blade indices, g_fighting_style, saved known single styles, and offhand or staff activation before cycling. Yavin starts with medium when no style is configured. The campaign unlock path and custom definitions with additional forbidden styles remain unverified. JK3MP receives no SP equipment state.
+
+The converted Academy Reborn uses the retail reborn definition and its 32-unit blade. The GLM shared with Tavion is converted once. NPC dual equipment, cinematic substitution, breakage and the full attack sets remain open. The empty marker carries no drawable equipment. Source-only checks cover the player drop definition and disabled primary throw rejection.

@@ -4551,3 +4551,7 @@ The isolated character probe selected single_2 and single_3, set green and purpl
 ### Yavin1b auxiliary blades
 
 Staged Release, muted 720p. The character fixture showed green and purple blades on separate hilts and blue and orange blades at opposite ends of dual_1. The offhand logged 40 units and the second staff socket logged 32 units, including after reload. The check covers standing pose and visible color. It does not qualify separate strikes.
+
+### Academy saber configuration qualification
+
+The staged Yavin1b check restored the two active staff blades, printed the original color pair after reload, and spawned an Academy Reborn with jk3_saber_reborn. The separate Pit probe kept the ordinary primary blade after the Academy equipment command. Five launcher tests and the native combat policy fixture passed. The probe does not establish multiplayer, campaign unlocks or damage from extra blades.

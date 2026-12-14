@@ -2,6 +2,27 @@
 from jkx_academy_force import PROFILE, ROOT, RUNTIME, Path, argparse, native_run, re
 
 
+def check_outcast(q4):
+    name = "outcast-saber-config"
+    cfg = PROFILE / "jkx/configs/outcast_sabers.cfg"
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1",
+                "com_skipLoadingContinue 1", "devmap jk2/pit", "notarget", "give all",
+                "testWeaponScope weapon_saber", "waitMsec 2000", "saber dual_1", "saberAttackCycle",
+                "waitMsec 900", "quit"]
+    if cfg.exists():
+        raise FileExistsError(cfg)
+    try:
+        cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
+        (PROFILE / (name + "-process.log")).unlink(missing_ok=True)
+        log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(strict=True),
+                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", name, ["+exec", "configs/" + cfg.name],
+                         180, visible=True)
+    finally:
+        cfg.unlink(missing_ok=True)
+    assert "JKX_SABER_PRESENTATION active=1" in log
+    assert "Academy saber [" not in log and "SABER_EXTRA" not in log
+
+
 def run(q4):
     text = (RUNTIME / "jkx/def/jk3_sabers.def").read_text()
     entries = dict(re.findall(r"entityDef jk3_saber_(\w+) \{([^}]*)\}", text))
@@ -27,7 +48,9 @@ def run(q4):
                 "saberBlade 1 2 0", "waitMsec 400", "saberAttackCycle", "saber yoda",
                 "saber dual_1 single_2", "saber", "waitMsec 500", "saveGame sab_config_probe",
                 "waitMsec 1200", "saber single_1", "waitMsec 400", "loadGame sab_config_probe",
-                "waitMsec 2200", "saber", "waitMsec 400", "quit"]
+                "waitMsec 2200", "saber", "waitMsec 400", "ai_debugActions counter",
+                'spawn academy_reborn name counter title jk3 team 1 health 500 origin "485 -3950 905" angle 180 neverDormant 1',
+                "waitMsec 500", "quit"]
     if cfg.exists():
         raise FileExistsError(cfg)
     try:
@@ -40,6 +63,7 @@ def run(q4):
         cfg.unlink(missing_ok=True)
     rows = [line for line in log.splitlines() if "Academy saber [" in line]
     print("\n".join(rows))
+    assert "JEDI_HILT actor=counter definition=jk3_saber_reborn" in log
     assert "SABER_EXTRA slot=2 blade=1 length=40.0 radius=3.0" in log
     assert log.count("SABER_EXTRA slot=1 blade=2 length=32.0 radius=3.0") >= 3
     assert "blades=1/1 style=6 colors=green/" in rows[2] and rows[2].endswith("/purple")
@@ -52,4 +76,6 @@ def run(q4):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--q4", type=Path, required=True)
-    run(parser.parse_args().q4)
+    options = parser.parse_args()
+    run(options.q4)
+    check_outcast(options.q4)
