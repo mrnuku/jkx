@@ -317,6 +317,7 @@ def main() -> None:
     parser.add_argument("--flee-order", action="store_true", help="exercise armed waypoint escape and reverse-course movement")
     parser.add_argument("--flee-waypoints", action="store_true", help="disarm a guard with clear waypoint exits and no combat points")
     parser.add_argument("--trapped", action="store_true", help="observe an unarmed officer when neither escape query has a route")
+    parser.add_argument("--academy-surrender", action="store_true", help="check the Academy boss veto before surrender")
     parser.add_argument("--surrender", action="store_true", help="compare an isolated wounded rifleman's response with optional surrender off and on")
     parser.add_argument("--patrol-idle", action="store_true", help="sample calm stationary trooper and officer patrols")
     parser.add_argument("--exterior-alarm-generator", action="store_true", help="start with the shuttle guards and escort Jan through the generator encounter")
@@ -728,8 +729,10 @@ def main() -> None:
         for _ in range(24):
             commands.extend(["waitMsec 950", "testMission patrol_guard", "testMission patrol_officer"])
         commands.extend(["echo PATROL_END", "timescale 1"])
+    if args.academy_surrender:
+        args.surrender = True
     if args.surrender:
-        label = "kejim-armed-surrender"
+        label = "kejim-academy-surrender" if args.academy_surrender else "kejim-armed-surrender"
         config = profile / "jkx/configs" / (label + ".cfg")
         commands = [
             "developer 1", "devmap jk2/kejim_post", "god", "waitMsec 2000", "killMonsters",
@@ -748,6 +751,13 @@ def main() -> None:
             "waitMsec 450", "echo AFTER_DEATH", "listEntities *item_e11*", "echo DROP_END",
             "openq4_testInput 0", "g_AIsurrender 0",
         ]
+    if args.academy_surrender:
+        commands = [cmd.replace("name surrender_guard health", "name surrender_guard title jk3 boss_character 1 health")
+                    for cmd in commands]
+        index = commands.index("g_AIsurrender 1") + 1
+        commands[index:index] = ["waitMsec 1200",
+                                 """script 'sys.println("BOSS_WEAPON " + $surrender_guard.getFloatKey("weapon_none"))'""",
+                                 """script '$surrender_guard.setKey("boss_character", "0")'"""]
     if args.default_fire_lane:
         label = "kejim-trooper-fire-lane" if args.default_fire_lane == "stormtrooper" else "kejim-default-fire-lane"
         shooter, defender = ("stormtrooper", "jan") if args.default_fire_lane == "stormtrooper" else ("jan", "stormtrooper")
@@ -2694,6 +2704,8 @@ void startRaisedJump() {
         print(f"The disarmed guard picked up {pickups[0][0]} at {pickups[0][1]} ms and {action}.")
         return
     if args.surrender:
+        if args.academy_surrender and ("BOSS_WEAPON 0" not in log or "name=surrender_guard mission=jk2 effective=jk3" not in log):
+            raise RuntimeError("Academy boss surrendered or failed to resolve")
         if not re.search(r"^OFF_WEAPON 0\b", log, re.M) or not re.search(r"^ON_WEAPON 1\b", log, re.M):
             raise RuntimeError("Wounded guard did not keep his weapon with surrender off and yield it with surrender on")
         if not re.search(r"testMissionAnim: name=surrender_guard .*?torso=TORSO_SURRENDER_START", log, re.I):

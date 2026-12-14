@@ -14,6 +14,7 @@
 #include "../weapon/SaberBlade.h"
 #include "Waypoints.h"
 #include "Squad.h"
+#include "SquadTactics.h"
 #include "../OutcastRandom.h"
 
 static const idEventDef AI_CheckRemoval( "<checkRemoval>" );
@@ -785,9 +786,87 @@ EVENT( AI_HoldUpperAnim, jkxNPC::Event_HoldUpperAnim )
 EVENT( AI_NavGoalStatus, jkxNPC::Event_NavGoalStatus )
 END_CLASS
 
+static idCVar g_AIsurrender( "g_AIsurrender", "0", CVAR_GAME | CVAR_BOOL | CVAR_CHEAT,
+							 "Allow isolated NPCs to surrender" );
+
+static bool SurrenderFOV( idActor &observer, idActor &subject, float yaw ) {
+	idVec3 eyes;
+	idMat3 axis;
+	observer.GetViewPos( eyes, axis );
+	return jk2::ActorInFOV( observer, subject, axis[ 0 ], yaw, 30.0f );
+}
+
+bool jkxNPC::TrySurrender( ) {
+	const bool	academy	 = AcademyBehavior( );
+	const char *kind	 = spawnArgs.GetString( "npc_class" );
+	const bool	civilian = !idStr::Icmp( kind, "jawa" ) || !idStr::Icmp( kind, "ugnaught" );
+	if ( !jkx::SurrenderEnabled( g_AIsurrender.GetBool( ), academy, civilian ) || aifl.action ||
+		 !physicsObj.HasGroundContacts( ) || spawnArgs.GetInt( "navgoal_riding_goal" ) || !enemy.ent ||
+		 !enemy.ent->IsType( idActor::Type ) || jk2::CurrentSquadSize( *this ) != 1 ||
+		 jk2::InKnockdown( *animator.CurrentAnim( ANIMCHANNEL_LEGS ), gameLocal.time ) ) {
+		return false;
+	}
+	idActor	  &other	   = *static_cast<idActor *>( enemy.ent.GetEntity( ) );
+	idPlayer  *player	   = gameLocal.GetLocalPlayer( );
+	const bool playerEnemy = &other == player;
+	if ( !player ||
+		 ( playerEnemy ? player->spawnArgs.GetInt( "opponentSpawnId" ) != gameLocal.GetSpawnId( this )
+					   : ( !other.IsType( idAI::Type ) || static_cast<idAI &>( other ).GetEnemy( ) != this ) ) ) {
+		return false;
+	}
+	const jkx::weapon_t threat	 = jkxWeaponFire::Equipped( other );
+	const char		   *opponent = other.spawnArgs.GetString( "npc_class" );
+	const bool			beast	 = !idStr::Icmp( opponent, "rancor" ) || !idStr::Icmp( opponent, "wampa" );
+	if ( ( academy && !beast && threat == jkx::weapon_t::WP_MELEE ) || threat == jkx::weapon_t::WP_NONE ||
+		 other.health <= 20 || other.GetPainDebounceTime( ) >= gameLocal.time - 3000 ||
+		 other.spawnArgs.GetInt( "saberDefenseDebounce" ) >= gameLocal.time - 1000 ) {
+		return false;
+	}
+	const bool			targeted = UnderPlayerCrosshair( *player );
+	const jkx::weapon_t weapon	 = jkxWeaponFire::Equipped( *this );
+	// NPC.cpp dispatches grenadiers and scoped disruptor users before surrender.
+	if ( ( academy && ( weapon == jkx::weapon_t::WP_CONCUSSION || weapon == jkx::weapon_t::WP_MELEE ) ) ||
+		 weapon == jkx::weapon_t::WP_THERMAL ||
+		 ( weapon == jkx::weapon_t::WP_DISRUPTOR && UsesAlternateFire( "disruptor" ) ) ) {
+		return false;
+	}
+	const float playerDistance = ( physicsObj.GetOrigin( ) - player->GetPhysics( )->GetOrigin( ) ).LengthSqr( );
+	const bool	playerInPVS	   = SharesPVS( *player );
+	if ( !jk2::CanYieldWeapon( weapon, health, spawnArgs.GetInt( "health" ),
+							   targeted && GetPainDebounceTime( ) > gameLocal.time, SurrenderFOV( *this, *player, 60 ),
+							   playerDistance, playerInPVS ) ) {
+		return false;
+	}
+	const float distance = ( physicsObj.GetOrigin( ) - other.GetPhysics( )->GetOrigin( ) ).LengthSqr( );
+	return jk2::SurrenderToOpponent( 1, weapon != jkx::weapon_t::WP_NONE, playerEnemy, jkx::HasActiveSaber( other ),
+									 jk2::CurrentSquadSize( other ), targeted, threat == jkx::weapon_t::WP_SABER,
+									 SurrenderFOV( other, *this, playerEnemy ? 60.0f : 30.0f ), distance,
+									 playerEnemy ? playerInPVS : SharesPVS( other ) ) &&
+		   Surrender( );
+}
+
+bool jkxNPC::CanSurrenderJK3( ) const {
+	static const char *const excluded[] = {
+		"atst",			 "claw",		  "desann",			"fish",			  "flier2", "galak",		"glider",
+		"gonk",			 "howler",		  "rancor",			"sand_creature",  "wampa",	"interrogator", "jan",
+		"jedi",			 "kyle",		  "lando",			"lizard",		  "luke",	"mark1",		"mark2",
+		"galakmech",	 "minemonster",	  "monmotha",		"morgankatarn",	  "mouse",	"murjj",		"probe",
+		"protocol",		 "r2d2",		  "r5d2",			"reborn",		  "reelo",	"remote",		"seeker",
+		"sentry",		 "shadowtrooper", "swamp",			"tavion",		  "alora",	"tusken",		"bobafett",
+		"rockettrooper", "saber_droid",	  "assassin_droid", "hazard_trooper", "player", "vehicle" };
+	const char *kind = spawnArgs.GetString( "npc_class" );
+	for ( const char *name : excluded ) {
+		if ( !idStr::Icmp( kind, name ) ) {
+			return false;
+		}
+	}
+	return jkx::SurrenderRoleJK3( jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_SABER,
+								  spawnArgs.GetBool( "boss_character" ), spawnArgs.GetBool( "subboss_character" ),
+								  spawnArgs.GetBool( "rosh_dark" ), spawnArgs.GetBool( "heal_rosh" ) );
+}
+
 bool jkxNPC::CheckSurrender( ) {
-	// Retail optional surrender requires membership in an infantry squad.
-	return false;
+	return AcademyBehavior( ) && spawnArgs.GetBool( "weapon_none" ) && TrySurrender( );
 }
 
 void jkxNPC::UpdateFleeOrder( ) {
@@ -838,6 +917,10 @@ void jkxNPC::UpdateFleeOrder( ) {
 }
 
 bool jkxNPC::Surrender( ) {
+	const bool academy = AcademyBehavior( );
+	if ( academy && !CanSurrenderJK3( ) ) {
+		return false;
+	}
 	if ( aifl.action || !physicsObj.HasGroundContacts( ) || !GetAnim( ANIMCHANNEL_TORSO, "TORSO_SURRENDER_START" ) ||
 		 jk2::InKnockdown( *animator.CurrentAnim( ANIMCHANNEL_LEGS ), gameLocal.time ) ) {
 		return false;
@@ -845,7 +928,8 @@ bool jkxNPC::Surrender( ) {
 	if ( !spawnArgs.GetBool( "weapon_none" ) ) {
 		const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
 		// TossClientItems leaves the Imperial blaster pistol without a pickup.
-		if ( weapon != jkx::weapon_t::WP_BRYAR_PISTOL && weapon != jkx::weapon_t::WP_NONE ) {
+		if ( ( academy ? weapon != jkx::weapon_t::WP_MELEE : weapon != jkx::weapon_t::WP_BRYAR_PISTOL ) &&
+			 weapon != jkx::weapon_t::WP_NONE ) {
 			const char *name = jkxWeaponFire::DefinitionName( weapon );
 			const idStr item = weapon == jkx::weapon_t::WP_BLASTER		? "item_e11"
 							   : weapon == jkx::weapon_t::WP_DEMP2		? "item_demp2"
@@ -869,7 +953,9 @@ bool jkxNPC::Surrender( ) {
 		PlayCombatVoice( "pushed" );
 	}
 	StopMove( MOVE_STATUS_DONE );
-	spawnArgs.SetInt( "surrenderTime", gameLocal.time + 1000 );
+	if ( !academy || gameLocal.time >= spawnArgs.GetInt( "surrenderTime" ) ) {
+		spawnArgs.SetInt( "surrenderTime", gameLocal.time + 1000 + ( academy ? DecisionDelay( 3000, 8000 ) : 0 ) );
+	}
 	if ( !torsoAnim.GetStateThread( ).CurrentStateIs( "Torso_Surrender" ) ) {
 		SetAnimState( ANIMCHANNEL_TORSO, "Torso_Surrender", 0 );
 	}
@@ -905,6 +991,10 @@ STATE( "Torso_Surrender", jkxNPC::State_Torso_Surrender )
 END_CLASS_STATES
 
 stateResult_t jkxNPC::State_DefaultCombat( const stateParms_t &parms ) {
+	if ( parms.stage && AcademyBehavior( ) && UsesDefaultBehavior( ) && !aifl.scripted && !ForcedMarch( ) &&
+		 !CinematicOwnsBehavior( ) && spawnArgs.GetBool( "weapon_none" ) && CheckSurrender( ) ) {
+		return SRESULT_WAIT;
+	}
 	if ( parms.stage &&
 		 ( spawnArgs.GetBool( "temporaryStandGuard" ) ||
 		   idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_follow_leader" ) ) &&
