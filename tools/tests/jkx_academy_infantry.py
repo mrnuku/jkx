@@ -8,6 +8,8 @@ from jkx_academy_force import PROFILE, ROOT, RUNTIME, native_run
 
 GROUPS = {
     "staff": (("tusken", 47), ("noghri", 43), ("tuskensniper", 320)),
+    "pursuit": (),
+    "restore": (),
     "bounty": (("boba_fett", 420), ("boba_fett", 100)),
     "rocket": (("rockettrooper2officer", 420), ("rockettrooper2", 420)),
     "heavy": (("hazardtrooper", 420), ("hazardtrooperconcussion", 420)),
@@ -36,6 +38,20 @@ def run(q4, skill, group):
             'spawn academy_hazardtrooper name captain no_groups 1 origin "180 -4643 905" angle 0 neverDormant 1',
             'spawn academy_hazardtrooperofficer name wing no_groups 1 origin "60 -4543 905" angle 0 neverDormant 1',
             "waitMsec 3500", "remove captain", "waitMsec 1500", "testMission wing"]
+    if group in ("pursuit", "restore"):
+        commands += [
+            'spawn func_static name barrier origin "390 -4643 900" mins "-12 -120 0" maxs "12 120 33" solid 1',
+            'spawn rosh_penin_noforce name mark team 0 ignore_enemies 1 health 5000 origin "600 -4643 905" angle 180 passive 1 neverDormant 1',
+            'spawn academy_rockettrooper2 name jumper team 1 origin "180 -4643 905" angle 0 neverDormant 1',
+            "waitMsec 600", "testMission jumper", "waitMsec 1600", "testMission jumper", "remove jumper", "remove mark",
+            "waitMsec 2000", "setviewpos 294 -4843 510 90", "waitMsec 1000",
+            'spawn func_static name refuge combat_point 1 spawnflags 2 solid 0 origin "338 -4656 370"',
+            'spawn rosh_penin_noforce name bait team 0 ignore_enemies 1 health 5000 origin "224 -4656 315" angle 0 passive 1 neverDormant 1',
+            'spawn academy_boba_fett name fett team 1 no_acrobatics 1 origin "368 -4656 345" angle 180 neverDormant 1',
+            "waitMsec 900", "testMission fett", "damage fett 900 damage_boba_flame", "waitMsec 2000",
+            "testMission fett", "waitMsec 16000", "testMission fett"]
+        if group == "restore":
+            commands[-2:-2] = ["saveGame academy_boba_escape", "wait 15", "loadGame academy_boba_escape"]
     commands += ["quit"]
     with cfg.open("x", encoding="ascii") as output:
         output.write("\n".join(commands) + "\n")
@@ -48,6 +64,18 @@ def run(q4, skill, group):
         cfg.unlink(missing_ok=True)
     assert "unknown NPC voice profile 'tusken'" not in log
     assert "unknown NPC voice profile 'noghri1'" not in log
+    if group in ("pursuit", "restore"):
+        print(*re.findall(r"(?:JK3_JUMP|JK3_BOBA_POINT|testMission: name=(?:jumper|fett)).*", log), sep="\n")
+        assert log.count("JK3_JUMP actor=jumper") == 1
+        flight, landing = [list(map(float, s.split())) for s in re.findall(r"testMission: name=jumper .*?origin=\((.*?)\)", log)]
+        assert flight[2] > 933 and landing[0] > 418 and abs(landing[2] - 900) < 2
+        assert "JK3_BOBA_POINT actor=fett goal=refuge respawn=0" in log
+        assert "testMission: name=fett health=1 hidden=1" in log
+        if group == "restore":
+            _, log = re.split(r"loading a v\d+ savegame", log)
+        assert log.count("JK3_BOBA_POINT actor=fett goal=refuge respawn=1") == 1
+        assert "JK3_BOBA actor=fett count=1" in log
+        assert "testMission: name=fett health=400 hidden=0" in log.split("goal=refuge respawn=1")[-1]
     if group == "heavy":
         assert "JK3_TROOP actor=wing head=captain slot=1" in log
         assert "JK3_TROOP actor=wing head=wing slot=0" in log.split("head=captain slot=1")[-1]

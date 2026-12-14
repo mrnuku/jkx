@@ -34,7 +34,12 @@ def roster():
             clips = ["ranged_attack", "walk", "run", "idle", "pain", "death"]
             if name in ("tusken", "noghri"):
                 clips += ["BOTH_TUSKENATTACK1", "BOTH_TUSKENATTACK2", "BOTH_TUSKENATTACK3", "BOTH_TUSKENLUNGE1"]
+            if name in ("boba_fett", "rockettrooper2", "rockettrooper2officer"):
+                assert fields["force_jump_level"] == "3" and fields["nav_can_jump"] == "1"
+                for sound in ("takeoff", "jet", "land"):
+                    assert fields["snd_" + sound] == "duelist_" + sound
             if name == "boba_fett":
+                assert fields["boba_undying"] == "1" and fields["snd_flame"] == "duelist_flame"
                 assert all(fields["owns_" + key] == "1" for key in ("melee", "disruptor", "rocket_launcher", "blaster"))
             for clip in clips:
                 path = re.search(rf'^anim {clip} "([^"]+)"', decl, re.M)[1]

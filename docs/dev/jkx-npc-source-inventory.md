@@ -390,3 +390,7 @@ NPC_BSRT_Default → RocketTrooperJK3. Yavin1b medium officer rose from 900.25 t
 ### Boba Fett
 
 AI_BobaFett.cpp → BobaUpdate and BobaTacticsSelect with authored weapon permissions, scoped and missile deadlines, recent visibility, routed CPF_FLEE and CPF_SNIPE goals and a native re-entry event. Native flame sound and damage definition, no replacement flame graphic. Yavin1b medium, 420 units chose E-11 and left 404/500. At 100 units the trace recorded 27 damage ticks in 2912 ms with BOTH_FORCELIGHTNING_HOLD. Follow-up shooting contributed to final 257/500. Position selection, re-entry and save continuation still need live evidence. Predictive respawn, ambush cues and precise jet combat remain partial.
+
+### Jet pursuit and Boba re-entry
+
+NPC_spawn and RT_CheckJump → CheckJetJump. The native hull trajectory cleared a 33-unit barrier on Yavin1b, rising from 900.25 to a sample at 1003.32 before settling at 900.25 beyond it. Boba also launched once and started timed flight. His low-health fixture separately disables acrobatics to isolate the escape. A lethal hit left 1 HP and hidden contents 0. Point-only floor placement initially rejected re-entry on the slope. Sweeping the full hull from the authored marker restored 400 HP and contents 256 at Z 337.68. Both pursuit and restore groups passed, including one re-entry and count 1 after loading the pending event. This covers one nearby marker, not multi-point scoring or scripted death bypass. Kejim shuttle regression passed with Jan 166.2 units from Kyle before the jet follow-up.
