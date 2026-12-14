@@ -8,6 +8,7 @@
 #include "SaberBlade.h"
 #include "ForcePresentation.h"
 #include "WeaponSaber.h"
+#include "../jk3sp/Movement.h"
 #include "LooseSaber.h"
 #include "../mp/Player.h"
 #include "../jk2mp/SaberAttack.h"
@@ -1437,7 +1438,7 @@ void jkxWeaponSaber::ReadHeldMove( jkxWeaponSaber *saber, const idBitMsgDelta &m
 						  saber->owner->entityNumber, snapshotTime, Max( gameLocal.time, gameLocal.realClientTime ),
 						  index, start, end, saber->saberMoves.Current( ), saber->saberMoves.StartTime( ) );
 	}
-	if ( locked || !saber || !saber->owner || index >= jkx::LS_MOVE_MAX || style == 0 ) {
+	if ( locked || !saber || !saber->owner || index > jkx::LS_REFLECT_LL || style == 0 ) {
 		return;
 	}
 	if ( saber->remoteWindupStart >= 0 && start == saber->remoteWindupStart && style == saber->moveStyle &&
@@ -2261,6 +2262,25 @@ const char *jkxWeaponSaber::SelectSpecial( int style, idVec3 &velocity ) const {
 																				  : jkx::LS_A_FLIP_SLASH ]
 			.anim;
 	}
+	if ( jkx::GameVariant( owner->GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP ) {
+		const idDict	&args = owner->spawnArgs;
+		const usercmd_t &cmd  = owner->usercmd;
+		if ( !idStr::Cmp( args.GetString( "jump_pose" ), "BOTH_FORCELONGLEAP_START" ) &&
+			 args.GetInt( "jump_pose_end" ) - gameLocal.time >= 200 ) {
+			return "BOTH_FORCELONGLEAP_ATTACK";
+		}
+		if ( pm_thirdPerson.GetBool( ) && !PlayerSaberOpticsActive( *owner ) &&
+			 !args.GetBool( "lock_player_weapons" ) && !args.GetBool( "no_cartwheels" ) && !saberMoves.Committed( ) &&
+			 jkx::TryingCartwheelJK3( args.GetInt( "force_jump_level" ), cmd.rightmove, wsfl.attack, cmd.upmove > 0,
+									  owner->GetPhysics( )->HasGroundContacts( )
+										  ? -1
+										  : gameLocal.time - args.GetInt( "last_ground", "-1000" ) ) ) {
+			const bool right = cmd.rightmove > 0;
+			velocity		 = owner->viewAngles.ToMat3( )[ 1 ] * ( right ? -190.0f : 190.0f );
+			velocity.z		 = 225.0f;
+			return right ? "BOTH_CARTWHEEL_RIGHT" : "BOTH_CARTWHEEL_LEFT";
+		}
+	}
 	if ( !pm_thirdPerson.GetBool( ) || PlayerSaberOpticsActive( *owner ) || owner->usercmd.rightmove != 0 ) {
 		return NULL;
 	}
@@ -2329,6 +2349,10 @@ bool jkxWeaponSaber::StartSpecial( const char *clip, const idVec3 &velocity, int
 		return false;
 	}
 	swing.Cancel( );
+	if ( move >= jkx::LS_JUMPATTACK_CART_LEFT && move <= jkx::LS_LEAP_ATTACK ) {
+		owner->spawnArgs.Set( "jump_pose", clip );
+		owner->spawnArgs.SetInt( "jump_pose_end", saberMoves.EndTime( ) );
+	}
 	if ( velocity.LengthSqr( ) > 0.0f ) {
 		const bool network = owner->IsType( jkxMultiplayerPlayer::Type );
 		if ( network ) {

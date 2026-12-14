@@ -218,3 +218,5 @@ The two builds of [q_shared.h](../../references/OpenJK/code/qcommon/q_shared.h) 
 Generate the [local source and ownership tables](jkx-parity.md#reproduction) for this subsystem. Name matches require semantic review.
 
 The shared campaign jump path now lives under sp. Both original SP implementations select the directional flip at normal height. The MP command replay owner is unchanged.
+
+Academy SP PM_CheckJump allows a straight forward rank-three jump within 250 game milliseconds of Speed activation. It stops Speed and spends 20 points once. Shared held ascent retains the original height and strength arrays.

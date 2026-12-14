@@ -1,6 +1,8 @@
 // Outcast SP bg_pmove.cpp (PM_CheckJump, PM_GetLandingAnim) and bg_pangles.cpp
 // (PM_AdjustAngleForWallRun), Raven Software. Q4 integrates the resulting velocity.
 #include "../gamesys/Jump.h"
+#include "../movement/Movement.h"
+#include "../jk3sp/Movement.h"
 
 namespace jkx {
 static void SetJumpPose( idPlayer &player, const char *clip ) {
@@ -39,7 +41,9 @@ static void LandFromJump( idPlayer &player, int direction ) {
 	const bool	finishRun = remaining > 500 && ( !idStr::Cmp( airClip, "BOTH_WALL_RUN_RIGHT" ) ||
 												 !idStr::Cmp( airClip, "BOTH_WALL_RUN_LEFT" ) );
 	const char *land	  = ForceLandingClip( airClip );
-	if ( finishRun ) {
+	if ( !idStr::Icmpn( args.GetString( "jump_pose" ), "BOTH_FORCELONGLEAP_", 19 ) ) {
+		land = "BOTH_FORCELONGLEAP_LAND";
+	} else if ( finishRun ) {
 		land = airClip;
 	} else if ( !land ) {
 		land = jk2LandClips[ direction ];
@@ -138,10 +142,16 @@ static trace_t JumpTrace( idPlayer &player, const idBounds &hull, const idVec3 &
 	return trace;
 }
 
+#include "../jk3sp/Acrobatics.inl"
+
 static void UpdateAcrobatics( idPlayer &player, idPhysics_Player &physics, const usercmd_t &input,
 							  const idAngles &angles, int rank, bool takeoff, bool pressed, bool eligible,
-							  const idVec3 &from ) {
+							  const idVec3 &from, const movementState_t &state, const idVec3 &incoming ) {
 	idDict &args = player.spawnArgs;
+	if ( state.Academy( ) && eligible && rank && physics.GetWaterLevel( ) < WATERLEVEL_HEAD &&
+		 CheckJumpJK3( player, physics, input, angles, rank, takeoff, pressed, from, state, incoming ) ) {
+		return;
+	}
 	if ( !eligible || !rank || !JumpCameraAllowsFlip( player ) || args.GetBool( "lock_player_weapons" ) ||
 		 physics.GetWaterLevel( ) >= WATERLEVEL_WAIST ) {
 		return;

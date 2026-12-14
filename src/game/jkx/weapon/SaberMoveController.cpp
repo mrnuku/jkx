@@ -343,7 +343,8 @@ float jkxSaberMoveController::Rate( saberMoveName_t move, int style, bool civili
 }
 
 bool jkxSaberMoveController::FullBody( saberMoveName_t move, int style ) {
-	if ( move >= LS_A_BACKSTAB && move <= LS_A_FLIP_SLASH ) {
+	if ( ( move >= LS_A_BACKSTAB && move <= LS_A_FLIP_SLASH ) ||
+		 ( move >= LS_JUMPATTACK_CART_LEFT && move <= LS_LEAP_ATTACK ) ) {
 		return true;
 	}
 	switch ( move ) {
@@ -373,7 +374,8 @@ jkxSaberMoveController::phase_t jkxSaberMoveController::Phase( saberMoveName_t m
 	if ( move >= LS_A_TL2BR && move <= LS_A_T2B ) {
 		return PHASE_STRIKE;
 	}
-	if ( move >= LS_A_BACKSTAB && move <= LS_A_FLIP_SLASH ) {
+	if ( ( move >= LS_A_BACKSTAB && move <= LS_A_FLIP_SLASH ) ||
+		 ( move >= LS_JUMPATTACK_CART_LEFT && move <= LS_LEAP_ATTACK ) ) {
 		return PHASE_SPECIAL;
 	}
 	if ( move >= LS_T1_BR__R && move <= LS_T1_BL__L ) {
@@ -392,7 +394,10 @@ jkxSaberMoveController::phase_t jkxSaberMoveController::Phase( saberMoveName_t m
 }
 
 saberMoveName_t jkxSaberMoveController::Special( const char *clip ) {
-	for ( int i = LS_A_BACKSTAB; i <= LS_A_FLIP_SLASH; ++i ) {
+	for ( int i = LS_A_BACKSTAB; i < LS_MOVE_MAX; ++i ) {
+		if ( i > LS_A_FLIP_SLASH && i < LS_JUMPATTACK_CART_LEFT ) {
+			continue;
+		}
 		if ( idStr::Icmp( saberMoveData[ i ].anim, clip ) == 0 ) {
 			return static_cast<saberMoveName_t>( i );
 		}

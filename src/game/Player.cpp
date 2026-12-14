@@ -13187,7 +13187,6 @@ void idPlayer::UpdateEyeHeight( bool snap ) {
 idPlayer::Move
 ==============
 */
-#include "jkx/movement/Movement.h"
 #include "jkx/sp/Roll.inl"
 
 void idPlayer::Move( void ) {
@@ -13329,7 +13328,7 @@ void idPlayer::Move( void ) {
 		}
 		if ( !wasGrounded ) {
 			jkx::UpdateAcrobatics( *this, physicsObj, moveInput, viewAngles, forceJumpRank, false, jumpPressed,
-								   acrobaticsAllowed, oldOrigin );
+								   acrobaticsAllowed, oldOrigin, movement, oldVelocity );
 		}
 	}
 	const bool	 saberJump = campaign && spawnArgs.GetBool( "slowMoFall" );
@@ -13412,7 +13411,7 @@ void idPlayer::Move( void ) {
 			*this, physicsObj, usercmd, viewAngles, forceJumpRank, true, jumpPressed,
 			acrobaticsAllowed && wasGrounded &&
 				( usercmd.forwardmove >= 0 || oldVelocity * -physicsObj.GetGravityNormal( ) >= 0.0f ),
-			oldOrigin );
+			oldOrigin, movement, oldVelocity );
 	}
  	// update our last valid AAS location for the AI
 	if ( !gameLocal.isMultiplayer ) {

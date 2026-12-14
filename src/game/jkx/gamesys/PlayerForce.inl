@@ -127,6 +127,9 @@ void idPlayer::ForceSpeed( ) {
 		spawnArgs.SetInt( "forcePower", energy - JK2_FORCE_SPEED_COST );
 		spawnArgs.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
 		const float scale = jkx::ForceSpeedScale( spawnArgs.GetInt( "force_speed_level" ) );
+		if ( GetGameTitle( ) == jkx::GAME_JK3 && !gameLocal.isMultiplayer ) {
+			spawnArgs.SetInt( "force_speed_started", gameLocal.time );
+		}
 		spawnArgs.SetInt( "force_speed_until", gameLocal.time + idMath::FtoiFast( JK2_FORCE_SPEED_DURATION * scale ) );
 		jkx::PlayForceCue( *this, "snd_speed" );
 	}
