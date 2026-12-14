@@ -3,6 +3,7 @@
 #pragma hdrstop
 #include "../../Game_local.h"
 #include "Character.h"
+#include "MovementReset.h"
 
 namespace {
 constexpr int flags = CVAR_GAME | CVAR_ARCHIVE;
@@ -153,6 +154,7 @@ static void ChangePlayerModel( idPlayer &player, characterSelection_t &selection
 	}
 	selection.Apply( player );
 	if ( replace ) {
+		jkx::ResetMovementJK3( player );
 		player.SetModel( name );
 		idAnimator *animator = player.GetAnimator( );
 		animator->CycleAnim( ANIMCHANNEL_ALL, animator->GetAnim( "idle" ), gameLocal.time, 0 );
