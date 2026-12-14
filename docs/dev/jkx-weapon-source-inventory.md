@@ -277,3 +277,7 @@ The shared Profile takes the wielder explicitly. Academy SP resolves data by sem
 ## Academy weapon cycling
 
 [Selection.h](../../src/game/jkx/jk3sp/weapon/Selection.h) follows CG_NextWeapon_f and CG_PrevWeapon_f. Concussion sits between flechette and rocket in both directions. Forward wraps from det pack to saber. Reverse from saber tries baton, skips vehicle slots, tries melee then det pack. The pistol key uses the owned Academy pistol when available. The [live fixture](../../tools/tests/jkx_campaign_fire.py) observed slots 2, 1, 9, 10, 11, 2 in Yavin1b after previous, next, three explosive requests and next. This checks equipped slots. Exact 200 and 500 ms debounce windows remain open.
+
+### Academy first-person model conversion
+
+The native tagged MD3 exporter now imports both Academy pistol and concussion views. The latter binds an independent barrel. One-sided lit alpha stages with depth writes use native perforated coverage, retaining culling and sacrificing fractional edge alpha. The staged arsenal fixture checks the muzzle, barrel and five bindings per model. These are asset checks only.

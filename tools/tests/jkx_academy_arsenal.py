@@ -29,5 +29,20 @@ def check(path):
             raise ValueError((record, field, actual, expected))
 
 
+def check_views(game):
+    for weapon in ("pistol", "concussion"):
+        name = f"jk3_{weapon}_view"
+        definition = (game / "def" / (name + ".def")).read_text()
+        mesh = (game / "models/jk3" / (name + ".md5mesh")).read_text()
+        if '"tag_flash" 1 ' not in mesh or ('"tag_barrel"' in mesh) != (weapon == "concussion"):
+            raise ValueError(f"{name} attachment hierarchy")
+        for clip, frames in (("idle", 1), ("fire", 6), ("putaway", 5), ("raise", 4), ("altfire", 6)):
+            path = re.search(rf"^anim {clip} (.+)$", definition, re.M)[1]
+            if f"numFrames {frames}\n" not in (game / path).read_text():
+                raise ValueError((name, clip, path))
+        print(name, "muzzle and five animation bindings")
+
+
 if __name__ == "__main__":
+    check_views(Path(__file__).resolve().parents[2] / ".install/jkx")
     check(Path(__file__).resolve().parents[2] / ".install/jkx/def/jk3_arsenal_data.def")

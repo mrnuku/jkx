@@ -1335,7 +1335,7 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 				!stage.depthWrite && settings.actorFill && stage.sourceLightingDiffuse && record->stageCount == 1;
 			if ( ( stage.depthWrite || actorCutout ) && stage.blend == MATERIAL_ALPHA &&
 				 stage.alphaTest == MATERIAL_ALPHA_NONE && ( stage.vertexColor || stage.sourceLightingDiffuse ) &&
-				 plan.twoSided ) {
+				 ( plan.twoSided || ( stage.sourceLightingDiffuse && stage.depthWrite ) ) ) {
 				plan.actorCutout		= actorCutout;
 				stage.alphaTest			= MATERIAL_ALPHA_GE128;
 				stage.blend				= MATERIAL_OPAQUE;
