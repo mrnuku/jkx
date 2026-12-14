@@ -470,6 +470,9 @@ void jkxJedi::CheckCloak( ) {
 }
 
 void jkxJedi::OnDeath( ) {
+	if ( CultistDestroyer( ) ) {
+		StopSound( SND_CHANNEL_POWERUP, false );
+	}
 	EndSpecialJK3( );
 	if ( IsShadowtrooper( ) ) {
 		SetCloaked( false );
@@ -664,7 +667,8 @@ float jkxJedi::EnemyDistance( const idEntity &target, idVec3 *direction ) const 
 		*direction = distance > 0.0f ? delta / distance : vec3_zero;
 	}
 	if ( target.IsType( idActor::Type ) ) {
-		return distance - MaxBladeLength( ) - physics->GetBounds( )[ 1 ].x * 1.5f - 16.0f;
+		return distance - ( CultistDestroyer( ) ? 0.0f : MaxBladeLength( ) ) - physics->GetBounds( )[ 1 ].x * 1.5f -
+			   16.0f;
 	}
 	return distance;
 }
@@ -931,6 +935,9 @@ void jkxJedi::DamageFrom( idEntity *inflictor, idEntity *attacker, const idVec3 
 
 // G_FriendlyFireReaction only counts deliberate direct hits outside combat.
 bool jkxJedi::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &direction, int location ) {
+	if ( CultistDestroyer( ) ) {
+		return false;
+	}
 	const idPlayer *player = gameLocal.GetLocalPlayer( );
 	if ( player && attacker == player && ReceivesAlliedHit( attacker ) && !alliedSplash && !GetEnemy( ) &&
 		 !PlayerOpponent( *player ) && spawnArgs.GetInt( "mind_trick_until" ) <= gameLocal.time &&
@@ -1624,6 +1631,10 @@ bool jkxJedi::MoveToEnemy( ) {
 }
 
 bool jkxJedi::UpdateRunStatus( ) {
+	if ( !aifl.scripted && move.fl.moving && GetEnemy( ) && CultistDestroyer( ) ) {
+		move.fl.idealRunning = true;
+		return !move.fl.running;
+	}
 	if ( !aifl.scripted && move.moveCommand == MOVE_TO_ENTITY && move.goalEntity.GetEntity( ) &&
 		 gameLocal.GetSpawnId( move.goalEntity.GetEntity( ) ) == spawnArgs.GetInt( "gloatEnemy", "-1" ) ) {
 		move.fl.idealRunning = false;
@@ -3823,7 +3834,7 @@ bool jkxJedi::BreakForceJK3( idActor &caster, bool drain, bool grab ) {
 		return false;
 	}
 	if ( grab ) {
-		if ( jkx::ForceClass( *this, "cultist_destroyer" ) ||
+		if ( CultistDestroyer( ) ||
 			 ( !spawnArgs.GetBool( "saber_equipped" ) && !jkx::ForceClass( *this, "reborn" ) ) ) {
 			return false;
 		}
@@ -6059,7 +6070,7 @@ void jkxJedi::UpdateWallRun( ) {
 }
 
 void jkxJedi::ThinkNPC( ) {
-	if ( jkx::AcademyForce( *this ) ) {
+	if ( jkx::AcademyForce( *this ) && !CultistDestroyer( ) ) {
 		UpdateJediForceJK3( *this, idAngles( lookAng.pitch, move.current_yaw, 0.0f ).ToForward( ),
 							!gameLocal.inCinematic && !aifl.scripted && !jkxSaberMoveController::IsPaired( this ) );
 	}
@@ -6352,6 +6363,12 @@ void jkxJedi::ThinkNPC( ) {
 	}
 	RateNewEnemy( enemy );
 	const bool active = enemy != NULL && enemy->health > 0 && !IsHidden( );
+	if ( CultistDestroyer( ) ) {
+		if ( active && behaviorDue && !aifl.scripted && !cinematic && !gameLocal.inCinematic ) {
+			DestroyerAttackJK3( *enemy );
+		}
+		return;
+	}
 	const bool		   taunting = active && jk2::JediTimerActive( spawnArgs.GetInt( "taunting" ), gameLocal.time );
 	const idAnimBlend *torso	= animator.CurrentAnim( ANIMCHANNEL_TORSO );
 	const bool gripped = gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ||
@@ -6363,7 +6380,8 @@ void jkxJedi::ThinkNPC( ) {
 	const bool idleBlade =
 		( watching && spawnArgs.GetBool( "watchIgnite" ) ) || ( maintain && spawnArgs.GetBool( "saber_active" ) );
 	spawnArgs.Delete( "watchIgnite" );
-	const bool bladeActive = !gripped && !heldSaberInWater && !spawnArgs.GetBool( "saberReturningUnlit" ) &&
+	const bool bladeActive = ( !AcademyBehavior( ) || spawnArgs.GetBool( "saber_equipped", "1" ) ) && !gripped &&
+							 !heldSaberInWater && !spawnArgs.GetBool( "saberReturningUnlit" ) &&
 							 ( active ? ( !taunting || spawnArgs.GetBool( "saber_active" ) ) : idleBlade );
 	if ( bladeActive && !spawnArgs.GetBool( "saber_active" ) ) {
 		IgniteBlade( enemy, false );

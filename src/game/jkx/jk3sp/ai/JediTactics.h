@@ -3,6 +3,10 @@
 
 // Raven Academy AI_Jedi.cpp, Jedi_Aggression and Jedi_ReCalcParryTime.
 namespace jkx {
+inline bool DestroyerCommitJK3( float distance, int now, int allyDelay ) {
+	return now >= allyDelay && static_cast<int>( distance ) <= 32;
+}
+
 inline int JediAggressionJK3( int aggression, bool friendly, bool desann ) {
 	const int lower = friendly ? 1 : desann ? 5 : 3;
 	const int upper = friendly ? 7 : desann ? 20 : 10;
