@@ -1,6 +1,7 @@
 // Raven PM_TryRoll. Only the player's selected live enemy bypasses the path preflight.
 // Actual movement always collides through idPhysics_Player.
-static bool CanRollTo( idPlayer &player, idPhysics_Player &physics, const idAngles &angles, int direction ) {
+static bool CanRollTo( idPlayer &player, idPhysics_Player &physics, const idAngles &angles, int direction,
+					   bool academy ) {
 	const idActor *enemy = jkx::PlayerLookEnemy( player );
 	if ( enemy && enemy->health > 0 ) {
 		return true;
@@ -22,7 +23,7 @@ static bool CanRollTo( idPlayer &player, idPhysics_Player &physics, const idAngl
 	}
 	const bool floor = !blocked && trace.fraction < 1.0f;
 	const bool door	 = hit && hit->IsType( idDoor::Type );
-	return jkx::RollPathClear( blocked, door && !static_cast<idDoor *>( hit )->IsLocked( ),
+	return jkx::RollPathClear( blocked, door && jkx::EntIsUnlockedDoor( *static_cast<idDoor *>( hit ), academy ),
 							   !door && hit && hit->spawnArgs.GetBool( "breakable_glass" ), floor );
 }
 
@@ -64,7 +65,7 @@ static bool TryRoll( idPlayer &player, idPhysics_Player &physics, idAnimator &an
 	}
 	const int direction = JK2MoveDirection( input );
 	const int length	= animator.AnimLength( animator.GetAnim( jk2RollClips[ direction ] ) );
-	if ( length <= 0 || !CanRollTo( player, physics, angles, direction ) ) {
+	if ( length <= 0 || !CanRollTo( player, physics, angles, direction, academy ) ) {
 		return false;
 	}
 	args.SetInt( "roll_direction", direction );

@@ -13214,6 +13214,7 @@ void idPlayer::UpdateEyeHeight( bool snap ) {
 idPlayer::Move
 ==============
 */
+#include "jkx/sp/Door.h"
 #include "jkx/sp/LookEnemy.h"
 #include "jkx/sp/Roll.inl"
 
