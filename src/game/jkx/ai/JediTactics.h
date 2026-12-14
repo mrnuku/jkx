@@ -4,19 +4,23 @@
 #include "../gamesys/Jump.h"
 #include "../weapon/SaberMoveData.h"
 
-namespace jk2 {
+namespace jkx {
 
-inline int JediRankStyle( bool enemyTeam, jediRank_t rank ) {
+inline int JediRankStyle( bool enemyTeam, jk2::jediRank_t rank ) {
 	if ( enemyTeam ) {
-		if ( rank == RANK_CIVILIAN || rank == RANK_LT_JG ) {
+		if ( rank == jk2::RANK_CIVILIAN || rank == jk2::RANK_LT_JG ) {
 			return 1;
 		}
-		if ( rank == RANK_CREWMAN || rank == RANK_ENSIGN ) {
+		if ( rank == jk2::RANK_CREWMAN || rank == jk2::RANK_ENSIGN ) {
 			return 2;
 		}
 	}
 	return 0;
 }
+
+}
+
+namespace jk2 {
 
 // WP_SaberInitBladeData chooses the opening style before any combat adjustments.
 template<class Random>
@@ -25,7 +29,7 @@ inline int JediOpeningStyle( Random &random, int authored, bool enemyTeam, jediR
 	if ( authored > 0 ) {
 		return authored;
 	}
-	const int fixed = JediRankStyle( enemyTeam, rank );
+	const int fixed = jkx::JediRankStyle( enemyTeam, rank );
 	if ( fixed ) {
 		return fixed;
 	}
@@ -40,7 +44,7 @@ inline int JediOpeningStyle( Random &random, int authored, bool enemyTeam, jediR
 
 // Jedi_AdjustSaberAnimLevel applies the offense cap after the enemy rank overrides.
 inline int JediSaberStyle( bool enemyTeam, jediRank_t rank, int requested, int offense ) {
-	const int fixed = JediRankStyle( enemyTeam, rank );
+	const int fixed = jkx::JediRankStyle( enemyTeam, rank );
 	if ( fixed ) {
 		return fixed;
 	}
@@ -222,6 +226,24 @@ enum class jediDefense_t {
 	DODGE
 };
 
+}
+
+namespace jkx {
+template<class Random>
+inline int JediRankParryTime( Random &random, int delay, jk2::jediRank_t rank, bool fastClass,
+							  jk2::jediDefense_t defense ) {
+	const bool parry = defense == jk2::jediDefense_t::PARRY || defense == jk2::jediDefense_t::DUCK_PARRY ||
+					   defense == jk2::jediDefense_t::JUMP_PARRY;
+	if ( fastClass || ( rank >= jk2::RANK_LT_JG && random( 3 ) == 0 ) ) {
+		delay /= 2;
+	} else if ( rank < jk2::RANK_LT_JG && ( rank != jk2::RANK_CREWMAN || parry ) ) {
+		delay *= 1 + random( rank == jk2::RANK_CIVILIAN ? 3 : 2 );
+	}
+	return delay;
+}
+}
+
+namespace jk2 {
 template<class Random>
 inline int JediReCalcParryTime( Random &random, int skill, jediRank_t rank, bool tavion,
 								jediDefense_t defense = jediDefense_t::PARRY, int torsoRemaining = 0,
@@ -236,13 +258,7 @@ inline int JediReCalcParryTime( Random &random, int skill, jediRank_t rank, bool
 		return ( 1 + random( 3 ) ) * 50;
 	}
 	int delay = skill == 0 ? 200 : 100;
-	const bool parry =
-		defense == jediDefense_t::PARRY || defense == jediDefense_t::DUCK_PARRY || defense == jediDefense_t::JUMP_PARRY;
-	if ( tavion || ( rank >= RANK_LT_JG && random( 3 ) == 0 ) ) {
-		delay /= 2;
-	} else if ( rank < RANK_LT_JG && ( rank != RANK_CREWMAN || parry ) ) {
-		delay *= 1 + random( rank == RANK_CIVILIAN ? 3 : 2 );
-	}
+	delay	  = jkx::JediRankParryTime( random, delay, rank, tavion, defense );
 	switch ( defense ) {
 		case jediDefense_t::DUCK:
 		case jediDefense_t::DUCK_PARRY:
