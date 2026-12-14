@@ -414,3 +414,7 @@ Sniper_ResolveBlockedShot and Grenadier_Move use a clear routed combat point on 
 ### Trooper_Think and kneeling
 
 Academy checks position and troop sight freshness (under 1500 ms) before firing. SufficientCoverNearby returns false in retail. Yavin1b recorded a stationary front ally lowering its collision height from 80 to 56, rear fire withheld while blocked and resumed after removal. Leader reassignment passed, repeater and concussion left the 500-health target at 460 and 470. The converted heavy rig has no dedicated stand-to-kneel clip. Flank orders and close shove are still partial.
+
+### Rocket fire and strafing
+
+RT_FireDecide selects one delayed alternate per 0..6 draw of zero. Yavin1b recorded locks at 26896 and 32976 ms, deadlines 28600 and 34414, and rocket_guided launches at 28736 and 34560. A third lock remained pending at fixture end. The airborne officer used both RT_Flying_Strafe branches, reached z949.62 and reduced target health to 400. This checks launches, not guaranteed target tracking. Jet rendering and detailed backoff remain open.

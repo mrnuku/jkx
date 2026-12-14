@@ -30,6 +30,7 @@ bool jkxStormtrooper::FlyStartJK3( int duration ) {
 
 void jkxStormtrooper::FlyStopJK3( ) {
 	spawnArgs.Delete( "jetPackTime" );
+	spawnArgs.Delete( "jetStrafeTime" );
 	StopSound( SND_CHANNEL_BODY, false );
 	if ( health > 0 && !IsHidden( ) && !CinematicOwnsBehavior( ) ) {
 		StartSound( "snd_land", SND_CHANNEL_ITEM, 0, false, NULL );
@@ -47,13 +48,47 @@ void jkxStormtrooper::AdjustFlySpeed( idVec3 &velocity ) {
 	if ( !spawnArgs.GetInt( "jetPackTime" ) || !enemy.ent ) {
 		return;
 	}
+	float strafeLift = 0;
+	if ( enemy.fl.visible && !IsHoldingPosition( ) && !aifl.scripted &&
+		 !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "rockettrooper" ) &&
+		 gameLocal.time > spawnArgs.GetInt( "jetStrafeTime" ) ) {
+		const bool	 regular = gameLocal.random.RandomFloat( ) > 0.7f || !GetEnemy( )->IsType( idActor::Type );
+		const float	 side	 = DecisionDelay( 0, 1 ) ? -1.0f : 1.0f;
+		const idVec3 origin	 = physicsObj.GetOrigin( );
+		idVec3		 end	 = origin - viewAxis[ 1 ] * ( 200 * side );
+		if ( !regular ) {
+			idVec3 eye;
+			idMat3 axis;
+			static_cast<idActor *>( GetEnemy( ) )->GetViewPos( eye, axis );
+			end = enemy.lastKnownPosition - axis[ 1 ] * ( 400 * side ) +
+				  axis[ 0 ] * ( gameLocal.random.CRandomFloat( ) * 25 );
+		}
+		trace_t path;
+		gameLocal.TraceBounds( this, path, origin, end, physicsObj.GetBounds( ), MASK_SOLID, this );
+		if ( path.fraction > 0.9f ) {
+			const float speed = ( regular ? 60 : 240 ) + 20 * gameLocal.random.CRandomFloat( );
+			idVec3		dir	  = path.endpos - origin;
+			dir.z *= 0.25f;
+			const float distance = dir.Normalize( );
+			velocity += dir * Min( speed, distance );
+			if ( !DecisionDelay( 0, 3 ) && velocity.z < 300 ) {
+				strafeLift = 150;
+			}
+			spawnArgs.SetInt( "jetStrafeTime",
+							  gameLocal.time + DecisionDelay( regular ? 1000 : 2500, regular ? 1500 : 3000 ) );
+			if ( DebugActions( ) ) {
+				gameLocal.Printf( "JK3_STRAFE actor=%s regular=%d velocity=%s\n", GetName( ), regular,
+								  velocity.ToString( ) );
+			}
+		}
+	}
 	if ( gameLocal.time >= spawnArgs.GetInt( "heightChange" ) ) {
 		const int height = int( enemy.ent->GetPhysics( )->GetBounds( )[ 1 ].z );
 		spawnArgs.SetInt( "hoverOffset", DecisionDelay( height / 2, height + 8 ) );
 		spawnArgs.SetInt( "heightChange", gameLocal.time + DecisionDelay( 1000, 3000 ) );
 	}
 	const float diff = enemy.lastKnownPosition.z + spawnArgs.GetInt( "hoverOffset" ) - physicsObj.GetOrigin( ).z;
-	velocity.z		 = physicsObj.GetLinearVelocity( ).z * 0.5f;
+	velocity.z		 = physicsObj.GetLinearVelocity( ).z * 0.5f + strafeLift;
 	if ( idMath::Fabs( diff ) > 20 ) {
 		velocity.z += 0.5f * idMath::ClampFloat( -200, 200, diff );
 	}

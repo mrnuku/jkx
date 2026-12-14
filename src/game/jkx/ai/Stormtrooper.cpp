@@ -157,7 +157,33 @@ bool jkxStormtrooper::CheckAction_RangedAttack( rvAIAction *action, int animNum 
 							   ( enemy.lastKnownPosition - physicsObj.GetOrigin( ) ).LengthSqr( ) ) ) {
 		return false;
 	}
-	return InfantryShotAvailable( *static_cast<idActor *>( GetEnemy( ) ) );
+	const bool available = InfantryShotAvailable( *static_cast<idActor *>( GetEnemy( ) ) );
+	if ( !AcademyBehavior( ) || idStr::Icmp( spawnArgs.GetString( "npc_class" ), "rockettrooper" ) ||
+		 jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_ROCKET_LAUNCHER || spawnArgs.GetBool( "alt_fire" ) ) {
+		return available;
+	}
+	if ( !available ) {
+		spawnArgs.Delete( "rocketFireDelay" );
+		return false;
+	}
+	const int now	= gameLocal.time;
+	const int delay = spawnArgs.GetInt( "rocketFireDelay" );
+	if ( delay ) {
+		return now >= delay;
+	}
+	if ( now < spawnArgs.GetInt( "nextAttackDelay" ) ) {
+		return false;
+	}
+	if ( jkx::RocketHoming( true, DecisionDelay( 0, 6 ) ) ) {
+		spawnArgs.SetInt( "rocketFireDelay", now + DecisionDelay( 1000, 3000 ) );
+		spawnArgs.SetInt( "rocketTarget", gameLocal.GetSpawnId( GetEnemy( ) ) );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "JK3_ROCKET actor=%s lock=%d fire=%d\n", GetName( ), now,
+							  spawnArgs.GetInt( "rocketFireDelay" ) );
+		}
+		return false;
+	}
+	return true;
 }
 
 // NPC_ST_InvestigateEvent first tries the alert position itself. Outcast's
@@ -453,6 +479,13 @@ void jkxStormtrooper::ThinkNPC( ) {
 		   CinematicOwnsBehavior( ) || !spawnArgs.GetBool( "no_groups" ) || spawnArgs.GetBool( "weapon_none" ) ) ) {
 		spawnArgs.Delete( "troopKneel" );
 		SetCombatPointCrouch( false );
+	}
+	if ( spawnArgs.GetInt( "rocketFireDelay" ) &&
+		 ( !enemy.ent || !enemy.fl.visible || health <= 0 || aifl.scripted || CinematicOwnsBehavior( ) ||
+		   spawnArgs.GetInt( "rocketTarget" ) != gameLocal.GetSpawnId( GetEnemy( ) ) ||
+		   jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_ROCKET_LAUNCHER ||
+		   ( enemy.lastKnownPosition - physicsObj.GetOrigin( ) ).LengthSqr( ) < 128 * 128 ) ) {
+		spawnArgs.Delete( "rocketFireDelay" );
 	}
 	const int end = spawnArgs.GetInt( "jetPackTime" );
 	if ( end &&

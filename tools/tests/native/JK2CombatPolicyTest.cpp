@@ -17,6 +17,8 @@ static_assert( OrderAt( weapon_t::WP_TUSKEN_RIFLE, 70, true, false ) == infantry
 static_assert( OrderAt( weapon_t::WP_DISRUPTOR, 256 ) == infantryOrder_t::Ordinary );
 static_assert( OrderAt( weapon_t::WP_DISRUPTOR, 257 ) == infantryOrder_t::Scope );
 static_assert( jkx::TroopEligible( weapon_t::WP_REPEATER, true ) );
+static_assert( jkx::RocketHoming( true, 0 ) && !jkx::RocketHoming( false, 0 ) );
+static_assert( !jkx::RocketHoming( true, 1 ) && !jkx::RocketHoming( true, 6 ) );
 static_assert( jkx::TroopCanFire( true, 1499 ) && !jkx::TroopCanFire( true, 1500 ) );
 static_assert( !jkx::TroopCanFire( false, 0 ) );
 static_assert( jkx::TroopCanKneel( 0.9f, false, 51, 50 ) && !jkx::TroopCanKneel( 1, false, 51, 50 ) );
