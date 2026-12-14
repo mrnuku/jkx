@@ -1,4 +1,4 @@
-#include "../../../src/game/jkx/weapon/SaberMoveData.h"
+#include "../../../src/game/jkx/jk3sp/weapon/SaberCombat.h"
 #include "../../../src/game/jkx/weapon/SaberLock.h"
 
 #include "../../../src/idlib/math/RandomInteger.h"
@@ -222,6 +222,14 @@ static bool CheckLockFinishers( ) {
 #include "../../../src/game/jkx/sp/Roll.h"
 
 int main( ) {
+	if ( jkx::SaberPowerJK3( jkx::LS_A_R2L, 6, 50, 90 ) != 2 || jkx::SaberPowerJK3( jkx::LS_A_T2B, 7, 100, 100 ) != 2 ||
+		 jkx::SaberPowerJK3( jkx::KataJK3( 7 ), 7, 599, 700 ) != 0 ||
+		 jkx::SaberPowerJK3( jkx::KataJK3( 7 ), 7, 600, 650 ) != 3 ||
+		 jkx::SaberPowerJK3( jkx::KataJK3( 6 ), 6, 700, 649 ) != 0 ||
+		 jkx::SaberPowerJK3( jkx::LS_JUMPATTACK_DUAL, 6, 1099, 900 ) != 0 ||
+		 jkx::SaberPowerJK3( jkx::LS_JUMPATTACK_DUAL, 6, 1100, 900 ) != 3 ) {
+		return 181;
+	}
 	for ( int title = 0; title <= 2; ++title ) {
 		for ( int mode = 0; mode < 2; ++mode ) {
 			const jkx::movementState_t state = { jkx::GameVariant( static_cast<jkx::gameTitle_t>( title ), mode != 0 ),

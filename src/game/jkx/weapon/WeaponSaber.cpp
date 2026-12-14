@@ -1884,6 +1884,9 @@ void jkxWeaponSaber::ClearAdditionalBlades( ) {
 	offhandPose = NULL;
 	for ( int i = 0; i < 2; ++i ) {
 		for ( int j = 0; j < 8; ++j ) {
+			if ( i || j ) {
+				saberMoves.ResetBladeSample( i * 8 + j );
+			}
 			delete additionalBlades[ i ][ j ];
 			additionalBlades[ i ][ j ] = NULL;
 		}
@@ -1944,6 +1947,7 @@ void jkxWeaponSaber::PresentAdditionalBlades( float extension, int viewID ) {
 				 !idStr::Icmp( def->GetString( "saberType" ), "SABER_SITH_SWORD" ) ||
 				 !( slot == 1 ? GetGlobalJointTransform( false, joint, origin, axis )
 							  : pose->GetJointTransform( joint, gameLocal.time, origin, axis ) ) ) {
+				saberMoves.ResetBladeSample( ( slot - 1 ) * 8 + blade - 1 );
 				delete effect;
 				effect = NULL;
 				continue;
@@ -1959,9 +1963,17 @@ void jkxWeaponSaber::PresentAdditionalBlades( float extension, int viewID ) {
 			trace_t		 solid;
 			gameLocal.TracePoint( owner, solid, base, base - socket[ 0 ] * ( length * extension ), MASK_SOLID, owner );
 			if ( ( solid.endpos - base ).LengthSqr( ) < 0.0001f ) {
+				saberMoves.ResetBladeSample( ( slot - 1 ) * 8 + blade - 1 );
 				delete effect;
 				effect = NULL;
 				continue;
+			}
+			if ( flight == FLIGHT_HELD && bladeExtending && length * extension > 1.0f ) {
+				const bool attacking =
+					saberMoves.Committed( ) && ( saberMoves.Phase( ) == jkxSaberMoveController::PHASE_STRIKE ||
+												 saberMoves.Phase( ) == jkxSaberMoveController::PHASE_SPECIAL );
+				saberMoves.SubmitBlade( *owner, base, solid.endpos, moveStyle, attacking,
+										( slot - 1 ) * 8 + blade - 1 );
 			}
 			if ( !effect ) {
 				effect = new jkxSaberPresentation;
@@ -2012,6 +2024,7 @@ void jkxWeaponSaber::PresentBlade( ) {
 		PresentAdditionalBlades( extension, firstPerson ? owner->entityNumber + 1 : 0 );
 		if ( !idStr::Icmp( config->GetString( "saberType" ), "SABER_SITH_SWORD" ) ||
 			 !( owner->spawnArgs.GetInt( "sab_mask1" ) & 1 ) ) {
+			saberMoves.ResetBladeSample( 0 );
 			presentation.Clear( );
 			return;
 		}
