@@ -13187,6 +13187,7 @@ void idPlayer::UpdateEyeHeight( bool snap ) {
 idPlayer::Move
 ==============
 */
+#include "jkx/movement/Movement.h"
 #include "jkx/gamesys/Roll.inl"
 
 void idPlayer::Move( void ) {
@@ -13198,9 +13199,12 @@ void idPlayer::Move( void ) {
 	oldOrigin = physicsObj.GetOrigin();
 	oldVelocity = physicsObj.GetLinearVelocity();
 	pushVelocity = physicsObj.GetPushedLinearVelocity();
-	const bool jk2		   = IsJK2ForceWorld( );
-	const bool wasGrounded = jk2 ? physicsObj.HasWalkableSupport( ) : physicsObj.HasGroundContacts( );
-	if ( jk2 ) {
+	const jkx::movementState_t movement	   = { jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ),
+											   physicsObj.HasWalkableSupport( ), spawnArgs.GetInt( "last_ground" ),
+											   spawnArgs.GetInt( "jump_pose_end" ) };
+	const bool				   campaign	   = movement.Campaign( );
+	const bool				   wasGrounded = campaign ? movement.grounded : physicsObj.HasGroundContacts( );
+	if ( campaign ) {
 		if ( noclip || spectating || health <= 0 || IsInVehicle( ) ) {
 			spawnArgs.SetBool( "fall_tracking", false );
 		} else if ( wasGrounded || physicsObj.OnLadder( ) || physicsObj.GetWaterLevel( ) == WATERLEVEL_HEAD ) {
@@ -13210,11 +13214,11 @@ void idPlayer::Move( void ) {
 	}
 
 	// set physics variables
-	physicsObj.SetMaxStepHeight( jk2 ? 18.0f : pm_stepsize.GetFloat( ) );
+	physicsObj.SetMaxStepHeight( campaign ? 18.0f : pm_stepsize.GetFloat( ) );
 	float jumpHeight	  = pm_jumpheight.GetFloat( );
 	int	  forceJumpRank	  = 0;
 	int	  forceJumpEnergy = 0;
-	if ( IsJK2ForceWorld( ) ) {
+	if ( campaign ) {
 		forceJumpEnergy = GetForcePower( spawnArgs );
 		if ( gameLocal.isNewFrame && health > 0 && gameLocal.time > GetForcePowerRegenDebounceTime( spawnArgs ) &&
 			 jkx::PlayerForceTimeScale( *this ) == 1.0f && !jkxWeaponSaber::UsingForceInFlight( *this ) ) {
@@ -13279,11 +13283,11 @@ void idPlayer::Move( void ) {
 	if ( networkPlayer ) {
 		networkPlayer->BeginMove( physicsObj, moveInput );
 	}
-	const bool rollAllowed = jk2 && pm_thirdPerson.GetBool( ) && !zoomed && !noclip && !spectating && health > 0 &&
+	const bool rollAllowed = campaign && pm_thirdPerson.GetBool( ) && !zoomed && !noclip && !spectating && health > 0 &&
 							 !IsInVehicle( ) && !gameLocal.inCinematic && gameLocal.GetCamera( ) == NULL &&
 							 privateCameraView == NULL && !pfl.objectiveFailed && influenceActive != INFLUENCE_LEVEL2 &&
 							 !spawnArgs.GetBool( "script_player_locked" ) && !torsoAnim.Disabled( );
-	if ( jk2 ) {
+	if ( campaign ) {
 		const bool crouch		 = usercmd.upmove < 0;
 		const bool crouchPressed = crouch && !spawnArgs.GetBool( "roll_crouch_held" );
 		spawnArgs.SetBool( "roll_crouch_held", crouch );
@@ -13306,19 +13310,19 @@ void idPlayer::Move( void ) {
 			moveInput.upmove			= -127;
 		}
 	}
-	if ( jk2 && health > 0 && !noclip && !spectating && gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ) {
+	if ( campaign && health > 0 && !noclip && !spectating && gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ) {
 		moveInput.forwardmove = 0;
 		moveInput.rightmove	  = 0;
 		moveInput.upmove	  = 0;
 		usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
 		physicsObj.SetLinearVelocity( spawnArgs.GetVector( "force_grip_velocity" ) );
 	}
-	const bool acrobaticsAllowed = jk2 && CanUseJK2Force( this ) && !pfl.objectiveFailed &&
+	const bool acrobaticsAllowed = campaign && CanUseJK2Force( this ) && !pfl.objectiveFailed &&
 								   influenceActive != INFLUENCE_LEVEL2 &&
 								   !spawnArgs.GetBool( "script_player_locked" ) &&
 								   gameLocal.time >= spawnArgs.GetInt( "roll_until" ) && !legsAnim.Disabled( );
-	const bool jumpPressed		 = jk2 && usercmd.upmove >= 10 && !spawnArgs.GetBool( "jump_button_held" );
-	if ( jk2 && gameLocal.isNewFrame ) {
+	const bool jumpPressed		 = campaign && usercmd.upmove >= 10 && !spawnArgs.GetBool( "jump_button_held" );
+	if ( campaign && gameLocal.isNewFrame ) {
 		spawnArgs.SetBool( "jump_button_held", usercmd.upmove >= 10 );
 		if ( wasGrounded && !jumpPressed && moveInput.upmove >= 10 ) {
 			moveInput.upmove = 0;
@@ -13328,7 +13332,7 @@ void idPlayer::Move( void ) {
 								   acrobaticsAllowed, oldOrigin );
 		}
 	}
-	const bool	 saberJump = jk2 && spawnArgs.GetBool( "slowMoFall" );
+	const bool	 saberJump = campaign && spawnArgs.GetBool( "slowMoFall" );
 	const idVec3 gravity   = physicsObj.GetGravity( );
 	const bool	 slowFall  = ( saberJump || wallRun ) && health > 0 && !noclip && !spectating && !IsInVehicle( );
 	if ( slowFall ) {
@@ -13376,7 +13380,7 @@ void idPlayer::Move( void ) {
 	if ( saberJump && ( !slowFall || physicsObj.HasWalkableSupport( ) ) ) {
 		spawnArgs.Delete( "slowMoFall" );
 	}
-	if ( jk2 && gameLocal.isNewFrame && !noclip && !spectating && health > 0 ) {
+	if ( campaign && gameLocal.isNewFrame && !noclip && !spectating && health > 0 ) {
 		const bool grounded = physicsObj.HasWalkableSupport( );
 		if ( wasGrounded ) {
 			spawnArgs.SetInt( "last_ground", gameLocal.time );
@@ -13489,13 +13493,13 @@ void idPlayer::Move( void ) {
 
 // RAVEN BEGIN
 // abahr: don't crashland while no clipping.
-	if ( !noclip && ( !jk2 || ( !wasGrounded && !spectating && health > 0 && !IsInVehicle( ) ) ) ) {
+	if ( !noclip && ( !campaign || ( !wasGrounded && !spectating && health > 0 && !IsInVehicle( ) ) ) ) {
 		CrashLand( oldOrigin, oldVelocity );
-	} else if ( jk2 ) {
+	} else if ( campaign ) {
 		pfl.softLanding = false;
 		pfl.hardLanding = false;
 	}
-	if ( jk2 && ( noclip || physicsObj.HasGroundContacts( ) || physicsObj.GetWaterLevel( ) == WATERLEVEL_HEAD ) ) {
+	if ( campaign && ( noclip || physicsObj.HasGroundContacts( ) || physicsObj.GetWaterLevel( ) == WATERLEVEL_HEAD ) ) {
 		spawnArgs.SetBool( "fall_tracking", false );
 	}
 }
