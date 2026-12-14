@@ -286,3 +286,5 @@ Yavin1b, guard starting at 500 HP with Protect and Absorb. World crush 20 and li
 ReadAcademyScenery imports forcevisible on supported placed models, usable brushes and breakables. PresentSight follows CG_PlayerCanSeeCent and CG_AddForceSightShell. Marked objects bypass rank, distance and cone filtering. Ordinary pickups, floor stations and explosive objects use the rank-two gate. Rank one showed 2,888 blue hint pixels and no yellow pickup pixels behind the closed portal. Rank three showed the same hint and 180 yellow pickup pixels before and after save/load. Switching off removed both. Neither retail Yavin map contains a forcevisible key. The controlled prop and pickup are in jkx_force_portal.py.
 
 Academy spin danger takes precedence over ordinary distance power selection. Existing JediForceJK3 and UpdateJediForceJK3 still own power decisions and sustained effects.
+
+Academy Jedi arbitration and nine casting bindings are tracked in the Jedi crosswalk. Power execution stays with existing Force owners.

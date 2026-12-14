@@ -11,16 +11,11 @@ static bool JediForceJK3( jkxJedi &self, idActor &target, float reach, const idV
 		return false;
 	}
 	const int rank = idMath::ClampInt( 0, 3, args.GetInt( "force_drain_level" ) );
-	if ( rank && reach <= 256 && args.GetInt( "force_drain_ready" ) <= now ) {
-		const bool close  = reach <= 64;
-		const bool choose = close ? !JediRandomInt( 11 ) : JediRandomInt( rank + 1 ) > 1 && JediRandomInt( 2 );
-		if ( choose && forward * ( target.GetEyePosition( ) - self.GetEyePosition( ) ).ToNormal( ) > 0.2f ) {
-			const int duration =
-				close ? 3000 : 1000 + JediRandomInt( 2001 + 500 * idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ) );
-			args.SetInt( "draining", now + duration );
-			args.SetInt( "attackDelay", now + duration );
-			return true;
-		}
+	if ( rank && reach <= 64 && args.GetInt( "force_drain_ready" ) <= now && !JediRandomInt( 11 ) &&
+		 forward * ( target.GetEyePosition( ) - self.GetEyePosition( ) ).ToNormal( ) > 0.2f ) {
+		args.SetInt( "draining", now + 3000 );
+		args.SetInt( "attackDelay", now + 3000 );
+		return true;
 	}
 	if ( reach <= 256 || args.GetInt( "aggression", "3" ) >= JediRandomInt( 21 ) || JediRandomInt( 3 ) ) {
 		return false;
