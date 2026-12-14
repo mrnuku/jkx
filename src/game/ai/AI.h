@@ -843,7 +843,7 @@ protected:
 		return 0.0f;
 	}
 
-	virtual float FollowBackupDistance( float followDistance ) const {
+	virtual float FollowBackupDistance( float followDistance ) {
 		return followDistance * 0.5f;
 	}
 

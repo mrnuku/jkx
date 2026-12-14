@@ -1,6 +1,19 @@
 #include "src/game/jkx/jk2mp/ai/BotTactics.h"
 #include "src/game/jkx/sp/ai/Companion.h"
 
+static_assert( jkx::LeaderDistance( false, 0 ) == 96 && jkx::LeaderDistance( true, 0 ) == 110 );
+static_assert( jkx::LeaderDistance( true, 180 ) == 180 && jkx::LeaderDistance( false, 180 ) == 180 );
+static_assert( jkx::FollowBackupJK3( true, false ) == 65 && jkx::FollowBackupJK3( false, false ) == 0 );
+static_assert( jkx::FollowBackupJK3( true, true ) == 0 );
+static_assert( !jkx::CloseOnLeaderJK3( 64, 32, true, false ) );
+static_assert( !jkx::CloseOnLeaderJK3( 65, 110, true, false ) );
+static_assert( !jkx::CloseOnLeaderJK3( 109, 110, true, false ) );
+static_assert( jkx::CloseOnLeaderJK3( 110, 110, true, false ) );
+static_assert( !jkx::CloseOnLeaderJK3( 200, 110, false, false ) );
+static_assert( !jkx::CloseOnLeaderJK3( 200, 110, true, true ) );
+static_assert( !jkx::WithinBackupRangeJK2( 8100, 96 ) );
+static_assert( jkx::WithinBackupRangeJK2( 2304, 96 ) );
+
 static_assert( jkx::CompanionAlert( jkx::gameVariant_t::JK2SP, true, false ) == jkx::alertResponse_t::REMEMBER );
 static_assert( jkx::CompanionAlert( jkx::gameVariant_t::JK2SP, false, true ) == jkx::alertResponse_t::SKIP_REPEAT );
 static_assert( jkx::CompanionAlert( jkx::gameVariant_t::JK3SP, false, true ) == jkx::alertResponse_t::INSPECT );
