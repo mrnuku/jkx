@@ -272,3 +272,14 @@ Rosh and Academy Reborn request native terrain placement through the same valida
 [Academy arsenal baseline](jkx-weapon-source-inventory.md#academy-arsenal-baseline). Academy attack selection and execution are separate. A scripted attack can exercise the weapon without establishing species AI parity.
 
 NPC_Weapon passes the firing actor to Profile, including the baton cooldown. Runtime NPC shot and equipment qualification remains open.
+
+## N03 companion dispatch review - 2026-12-14
+
+| Owner | Decision and inputs | Baseline |
+|---|---|---|
+| [JK2SP](../../references/OpenJK/codeJK2/game/NPC_behavior.cpp#L543) | Follow radius in world units defaults to 96. Back away at half, close above 0.83 or on lost visibility, run at 1.33. Store the selected alert ID before checking hostility. | Jan uses JKX decisions and Q4 movement. |
+| [JK3SP](../../references/OpenJK/code/game/NPC_behavior.cpp#L550) | Validate leader, reject full-body attacks, update opponent, attack or look, then steer. Enemy reconsideration uses absolute game milliseconds. The follower does not write lastAlertID. | Rosh inherits the Outcast distances and alert writes at baseline. |
+| [Academy steering](../../references/OpenJK/code/game/g_navigator.cpp#L4524) | Grounded leader only. Evade inside 65, stop inside authored radius or 110, pursue directly when safe, otherwise route or stop. | Native Q4 hulls and AAS provide execution. |
+| JK2MP / [JK3MP](../../references/OpenJK/codemp/game/NPC_behavior.c#L542) | Outcast bots have no SP leader dispatch. Academy MP uses the older proportional distances and records alert IDs. | Excluded / unresolved respectively. |
+
+N01 dispatch and N02 orders retain script ownership. N09 ranks alert events independently of the consuming behavior. A weapon assignment can change after spawn, including Rosh's scripted Bryar. This comparison gives no runtime credit.
