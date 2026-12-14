@@ -1,3 +1,31 @@
+// Bounds-only movers can carry CONTENTS_BODY. Include those doors in the
+// architectural trace without letting a character hide the obstruction behind it.
+static void TraceRollPath( idPlayer &player, trace_t &trace, const idVec3 &origin, const idVec3 &end,
+						   const idBounds &hull ) {
+	const int architecture = CONTENTS_SOLID | CONTENTS_PLAYERCLIP;
+	gameLocal.TraceBounds( &player, trace, origin, end, hull, architecture, &player );
+	idBounds swept;
+	swept.FromBoundsTranslation( hull, origin, mat3_identity, trace.endpos - origin );
+	idClipModel *models[ MAX_GENTITIES ];
+	const int	 count = gameLocal.ClipModelsTouchingBounds( &player, swept, CONTENTS_BODY, models, MAX_GENTITIES );
+	for ( int i = 0; i < count; ++i ) {
+		const idClipModel *clip	  = models[ i ];
+		const idEntity	  *entity = clip->GetEntity( );
+		if ( !entity || clip->IsRenderModel( ) || ( clip->GetContents( ) & architecture ) ||
+			 ( !entity->IsType( idDoor::Type ) && !entity->spawnArgs.GetBool( "breakable_glass" ) ) ) {
+			continue;
+		}
+		const idClipModel bounds{ idTraceModel( hull ) };
+		trace_t			  candidate;
+		gameLocal.TranslationModel( &player, candidate, origin, end, &bounds, mat3_identity, -1,
+									clip->GetCollisionModel( ), clip->GetOrigin( ), clip->GetAxis( ) );
+		if ( candidate.fraction < trace.fraction ) {
+			trace			  = candidate;
+			trace.c.entityNum = entity->entityNumber;
+		}
+	}
+}
+
 // Raven PM_TryRoll. Only the player's selected live enemy bypasses the path preflight.
 // Actual movement always collides through idPhysics_Player.
 static bool CanRollTo( idPlayer &player, idPhysics_Player &physics, const idAngles &angles, int direction,
@@ -14,7 +42,7 @@ static bool CanRollTo( idPlayer &player, idPhysics_Player &physics, const idAngl
 	hull[ 0 ].z += 18.0f;
 	hull[ 1 ].z = hull[ 0 ].z - 18.0f + idPlayer::MovementHullHeight( true );
 	trace_t trace;
-	gameLocal.TraceBounds( &player, trace, origin, end, hull, CONTENTS_SOLID | CONTENTS_PLAYERCLIP, &player );
+	TraceRollPath( player, trace, origin, end, hull );
 	const bool blocked = trace.fraction < 1.0f;
 	idEntity  *hit	   = blocked ? gameLocal.entities[ trace.c.entityNum ] : NULL;
 	if ( !blocked ) {

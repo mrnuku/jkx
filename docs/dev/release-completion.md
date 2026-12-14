@@ -1,5 +1,7 @@
 # openQ4 release completion and evidence record
 
+JKX candidate. In both campaigns, running into a crouch respects blocked paths outside combat. A successful landing roll halves impact severity.
+
 JKX candidate. Academy players can use wall rebounds, vertical wall runs, lateral saber attacks and a long leap by jumping forward just after activating Speed with rank-three Force Jump.
 
 JKX candidate. Choose Jaden from six Academy families with console commands. [Character settings](../user/jkx-character.md) require refreshed character assets.
