@@ -15,6 +15,11 @@ inline const char *JediButterflyJK3( Random &random, bool fastClass, bool alora,
 	return random( 2 ) ? "BOTH_BUTTERFLY_LEFT" : "BOTH_BUTTERFLY_RIGHT";
 }
 
+// The incoming lateral offset is positive on the actor's right.
+inline bool JediWallReleaseJK3( int side, float rightDot, int elapsed, int remaining ) {
+	return side * rightDot > 0.0f && elapsed > 400 && remaining > 400;
+}
+
 inline bool DestroyerCommitJK3( float distance, int now, int allyDelay ) {
 	return now >= allyDelay && static_cast<int>( distance ) <= 32;
 }

@@ -27,6 +27,10 @@ def roster():
         assert "anim ik_pose " in decl and "anim BOTH_FORCE_RAGE " in decl
         mesh = re.search(r'^mesh (\S+)', decl, re.M)[1]
         assert (game / mesh).is_file()
+        for side in ("LEFT", "RIGHT"):
+            for action in (f"FLIP_{side}", f"RUN_{side}", f"RUN_{side}_STOP", f"RUN_{side}_FLIP"):
+                path = re.search(rf'^anim BOTH_WALL_{action} "([^"]+)"', decl, re.M)[1]
+                assert (game / path).is_file(), (name, action)
         models.add(mesh)
         for gait in ("walk", "run"):
             path = re.search(rf'^anim {gait} "([^"]+)"', decl, re.M)[1]
