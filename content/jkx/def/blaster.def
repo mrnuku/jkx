@@ -16,6 +16,84 @@ entityDef bolt_bryar_npc {
 
 // Q4 replicates the projectile definition. Keep charge visible to spectators
 // even if the shooter's charging frames were outside their PVS.
+// Academy specialist attacks. NPC-only definitions never occupy an inventory slot.
+entityDef npc_weapon_jawa {
+	"def_projectile" "jawa_projectile"
+}
+entityDef jawa_projectile {
+	"inherit" "bryar_player_projectile"
+}
+entityDef npc_weapon_tusken_rifle {
+	"def_altprojectile" "tusken_projectile"
+}
+entityDef npc_weapon_noghri_stick {
+	"def_projectile" "noghri_projectile"
+}
+entityDef npc_weapon_scepter {
+	"def_hitscan" "scepter_hitscan"
+}
+entityDef scepter_hitscan {
+	"inherit" "disruptor_hitscan"
+	"def_damage" "scepter_damage"
+}
+entityDef scepter_damage {
+	"inherit" "disruptor_damage"
+	"damage" "1"
+}
+entityDef academy_melee_damage {
+	"damage" "1"
+	"knockback" "0"
+	"noDifficultyScale" "1"
+}
+entityDef tusken_projectile {
+	"inherit" "bryar_player_projectile"
+	"velocity" "3000 0 0"
+	"speed" "3000"
+	"def_damage" "tusken_damage_npc_normal"
+}
+entityDef tusken_damage_npc_easy {
+	"damage" "20"
+	"knockback" "0"
+	"noDifficultyScale" "1"
+}
+entityDef tusken_damage_npc_normal {
+	"damage" "30"
+	"knockback" "0"
+	"noDifficultyScale" "1"
+}
+entityDef tusken_damage_npc_hard {
+	"damage" "50"
+	"knockback" "0"
+	"noDifficultyScale" "1"
+}
+entityDef noghri_gas_damage {
+	"inherit" "academy_melee_damage"
+	"radius" "100"
+	"push" "0"
+}
+entityDef noghri_projectile {
+	"noghri_gas" "1"
+	"inherit" "bryar_player_projectile"
+	"velocity" "1200 0 0"
+	"speed" "1200"
+	"def_damage" "noghri_damage_npc_normal"
+}
+entityDef noghri_damage_npc_easy {
+	"damage" "1"
+	"knockback" "0"
+	"noDifficultyScale" "1"
+}
+entityDef noghri_damage_npc_normal {
+	"damage" "5"
+	"knockback" "0"
+	"noDifficultyScale" "1"
+}
+entityDef noghri_damage_npc_hard {
+	"damage" "10"
+	"knockback" "0"
+	"noDifficultyScale" "1"
+}
+
 // Academy uses the same FireBryarPistol operation for both pistol definitions.
 entityDef weapon_blaster_pistol {
 	"inherit" "weapon_bryar"

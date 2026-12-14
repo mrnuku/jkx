@@ -2140,11 +2140,17 @@
             "game/g_weapon.cpp:FireWeapon"
           ],
           "classification": "exclusive",
-          "notes": "Force primary pistol fire with Jawa identity. Runtime execution is unverified.",
+          "notes": "Forced primary dispatch verified. Species model and cue integration unverified.",
           "status": {
-            "rule": "open"
+            "rule": "partial"
           },
-          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+          "reference": "jkx-weapon-source-inventory.md#academy-specialist-requests",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::AttackRanged",
+          "fixture": "tools/tests/jkx_academy_npc_fire.py",
+          "reviewed": [
+            "game/g_weapon.cpp:FireWeapon"
+          ]
         },
         "jk3mp": {
           "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
@@ -2173,11 +2179,17 @@
             "game/wp_tusken.cpp:WP_FireTuskenRifle"
           ],
           "classification": "exclusive",
-          "notes": "Separate rifle melee and ranged attacks. Runtime execution is unverified.",
+          "notes": "Alternate projectile observed. Primary melee contact and damage unverified.",
           "status": {
-            "rule": "open"
+            "rule": "partial"
           },
-          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+          "reference": "jkx-weapon-source-inventory.md#academy-specialist-requests",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::AttackRanged",
+          "fixture": "tools/tests/jkx_academy_npc_fire.py",
+          "reviewed": [
+            "game/wp_tusken.cpp:WP_FireTuskenRifle"
+          ]
         },
         "jk3mp": {
           "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
@@ -2239,11 +2251,17 @@
             "game/g_missile.cpp:NoghriGasCloudThink"
           ],
           "classification": "exclusive",
-          "notes": "Apply the projectile gas cloud and stick contact. Runtime execution is unverified.",
+          "notes": "Projectile and gas lifetime observed. Victim damage, gas rendering and stick contact remain open.",
           "status": {
-            "rule": "open"
+            "rule": "partial"
           },
-          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+          "reference": "jkx-weapon-source-inventory.md#academy-specialist-requests",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::AttackRanged",
+          "fixture": "tools/tests/jkx_academy_npc_fire.py",
+          "reviewed": [
+            "game/g_missile.cpp:NoghriGasCloudThink"
+          ]
         },
         "jk3mp": {
           "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
@@ -2272,11 +2290,17 @@
             "game/g_weapon.cpp:WP_FireScepter"
           ],
           "classification": "exclusive",
-          "notes": "Resolve the direct beam independently of the boss beam and slam. Runtime execution is unverified.",
+          "notes": "Direct hitscan observed. Impact and knockback unverified.",
           "status": {
-            "rule": "open"
+            "rule": "partial"
           },
-          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+          "reference": "jkx-weapon-source-inventory.md#academy-specialist-requests",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::AttackRanged",
+          "fixture": "tools/tests/jkx_academy_npc_fire.py",
+          "reviewed": [
+            "game/g_weapon.cpp:WP_FireScepter"
+          ]
         },
         "jk3mp": {
           "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
