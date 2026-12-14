@@ -59,6 +59,21 @@ constexpr infantryOrder_t RangedOrderJK3( weapon_t weapon, bool altFire, float d
 	return infantryOrder_t::Ordinary;
 }
 
+// NPC_IsTrooper follows the dedicated Tusken and Noghri dispatch.
+constexpr bool TroopEligible( weapon_t weapon, bool noGroups ) {
+	return noGroups && weapon != weapon_t::WP_NONE && weapon != weapon_t::WP_SABER &&
+		   weapon != weapon_t::WP_TUSKEN_RIFLE && weapon != weapon_t::WP_TUSKEN_STAFF &&
+		   weapon != weapon_t::WP_NOGHRI_STICK;
+}
+
+constexpr int TroopRow( int index ) {
+	return ( index + 1 ) / 2;
+}
+
+constexpr int TroopSide( int index, bool hazard ) {
+	return index == 0 ? 0 : ( index % 2 ? 1 : -1 ) * ( hazard ? 50 : 20 );
+}
+
 constexpr int SniperLagSteps( int aim, int skill ) {
 	const int steps = 8 - ( aim + skill ) * 3;
 	return steps > 0 ? steps : 0;

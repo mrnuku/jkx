@@ -8,6 +8,7 @@ from jkx_academy_force import PROFILE, ROOT, RUNTIME, native_run
 
 GROUPS = {
     "staff": (("tusken", 47), ("noghri", 43), ("tuskensniper", 320)),
+    "heavy": (("hazardtrooper", 420), ("hazardtrooperconcussion", 420)),
     "ranged": (("saboteursniper", 420), ("gran2", 53), ("gran", 380)),
 }
 
@@ -21,11 +22,18 @@ def run(q4, skill, group):
                 'spawn func_static name floor_probe angle 0 origin "294 -4843 900" mins "-1200 -1200 -10" maxs "1200 1700 0" solid 1',
                 "setviewpos 294 -4843 978 3 0 0"]
     for role, gap in GROUPS[group]:
+        flags = "no_groups 1" if group == "heavy" else ""
         commands += [f"echo BEGIN_{role}",
                      'spawn rosh_penin_noforce name victim team 0 ignore_enemies 1 health 500 origin "600 -4643 905" angle 180 passive 1 neverDormant 1',
                      "waitMsec 500", "testMission victim",
-                     f'spawn academy_{role} name hunter team 1 origin "{600-gap} -4643 905" angle 0 neverDormant 1',
-                     "waitMsec 5000", "testMission hunter", "testMission victim", "remove hunter", "remove victim", "wait 10"]
+                     f'spawn academy_{role} name hunter {flags} team 1 origin "{600-gap} -4643 905" angle 0 neverDormant 1',
+                     "waitMsec 5000", "testMission hunter", "testMission victim", "remove hunter", "remove victim", "waitMsec 2000"]
+    if group == "heavy":
+        commands += [
+            'spawn rosh_penin_noforce name partner team 0 ignore_enemies 1 health 5000 origin "600 -4643 905" angle 180 passive 1 neverDormant 1',
+            'spawn academy_hazardtrooper name captain no_groups 1 origin "180 -4643 905" angle 0 neverDormant 1',
+            'spawn academy_hazardtrooperofficer name wing no_groups 1 origin "60 -4543 905" angle 0 neverDormant 1',
+            "waitMsec 3500", "remove captain", "waitMsec 1500", "testMission wing"]
     commands += ["quit"]
     with cfg.open("x", encoding="ascii") as output:
         output.write("\n".join(commands) + "\n")
@@ -38,12 +46,17 @@ def run(q4, skill, group):
         cfg.unlink(missing_ok=True)
     assert "unknown NPC voice profile 'tusken'" not in log
     assert "unknown NPC voice profile 'noghri1'" not in log
+    if group == "heavy":
+        assert "JK3_TROOP actor=wing head=captain slot=1" in log
+        assert "JK3_TROOP actor=wing head=wing slot=0" in log.split("head=captain slot=1")[-1]
     for role, gap in GROUPS[group]:
         section = re.split(rf"BEGIN_{role}\s+", log)[1].split("BEGIN_")[0]
         before, after = map(int, re.findall(r"testMission: name=victim health=(-?\d+)", section))
         print(role, "victim health", before, "to", after)
         assert after < before
-        if group == "ranged":
+        if group == "heavy":
+            assert "JK3_TROOP actor=hunter head=hunter slot=0" in section
+        elif group == "ranged":
             attack = {"saboteursniper": "disruptor", "gran": "thermal", "gran2": "melee"}[role]
             assert f"hunter: attack {attack} " in section, role
         elif role == "tuskensniper":
