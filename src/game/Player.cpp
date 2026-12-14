@@ -8,6 +8,7 @@
 
 #include "Game_local.h"
 #include "jkx/jk3sp/Character.h"
+#include "jkx/jk3sp/MovementReset.h"
 #include "jkx/mp/Player.h"
 #include "jkx/gamesys/ForceBindings.h"
 #include "jkx/hud/ClassicHud.h"
@@ -2350,6 +2351,7 @@ void idPlayer::ApplyCharacterSkin( ) {
 }
 
 void idPlayer::Init( void ) {
+	jkx::ResetMovementJK3( *this );
 	CancelEvents( &EV_Player_GuiltDeath );
 	spawnArgs.Delete( "guiltDeath" );
 	FreeJK2ForceLightning( );
@@ -6065,6 +6067,7 @@ idPlayer::EnterCinematic
 ===============
 */
 void idPlayer::EnterCinematic( void ) {
+	jkx::ResetMovementJK3( *this );
 	UpdateObjectiveNotice( *this );
 	Hide();
 
@@ -14992,6 +14995,7 @@ idPlayer::Killed
 ==================
 */
 void idPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	jkx::ResetMovementJK3( *this );
 	ClearRemoteMouse( );
 	ClearSecurityCamera( );
 	float delay;
@@ -15868,6 +15872,7 @@ idPlayer::Teleport
 ============
 */
 void idPlayer::Teleport( const idVec3 &origin, const idAngles &angles, idEntity *destination ) {
+	jkx::ResetMovementJK3( *this );
 	jkxSaberMoveController::Discontinuity( *this );
 	if ( IsJK2ForceWorld( ) ) {
 		spawnArgs.SetBool( "fall_tracking", false );
