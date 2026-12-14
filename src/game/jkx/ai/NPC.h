@@ -56,6 +56,8 @@ protected:
 	void InitAllyBehavior( );
 	virtual void ThinkNPC( );
 	void FollowLeaderUpdateEnemy( );
+	void FollowLeaderUpdateLeaderJK3( );
+	void StandGuardWithoutLeader( );
 	bool AcademyBehavior( ) const;
 	bool DoDormantTests( ) override;
 	virtual bool UsesDefaultSleep( ) const;
