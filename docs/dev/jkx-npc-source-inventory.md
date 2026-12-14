@@ -402,3 +402,7 @@ Academy Sniper_FaceEnemy → SniperFaceEnemyJK3. Yavin1b medium, SPF_NO_HIDE. Th
 ### Academy attack readiness
 
 Stormtrooper CheckActions reads the equipped attack's existing weapon deadline before requesting animation. In the medium Yavin1b fixture the Tusken sniper went from 83 requests for 11 shots to 10 requests for 10 shots, with four warnings and target health falling from 500 to 320. The staff, Noghri, Saboteur, Gran and rocket groups passed on the staged Release build. The officer took flight and the grounded rocket trooper retained one request per shot.
+
+### Saboteur visibility
+
+NPC_spawn and AI_Sniper select initial cloak on bit 16 and hide after firing. The native Q4 invisibility skin is applied to actor and bound equipment, retaining the previous skin. Yavin1b medium recorded spawn at 16272 ms, decloak at 16288, another cloak at 20128 and target health 500 to 450. This verifies the requests and damage. Transition shading, audio and the appearance of each attachment remain unqualified.

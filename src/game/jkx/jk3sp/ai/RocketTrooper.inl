@@ -42,16 +42,6 @@ void jkxStormtrooper::FlyStopJK3( ) {
 	}
 }
 
-void jkxStormtrooper::ThinkNPC( ) {
-	const int end = spawnArgs.GetInt( "jetPackTime" );
-	if ( end &&
-		 ( health <= 0 || !enemy.ent || enemy.ent->health <= 0 || leader || aifl.scripted || CinematicOwnsBehavior( ) ||
-		   ForcedMarch( ) || IsHidden( ) || ( end > 0 && gameLocal.time >= end ) ) ) {
-		FlyStopJK3( );
-	}
-	jkxNPC::ThinkNPC( );
-}
-
 void jkxStormtrooper::AdjustFlySpeed( idVec3 &velocity ) {
 	idAI::AdjustFlySpeed( velocity );
 	if ( !spawnArgs.GetInt( "jetPackTime" ) || !enemy.ent ) {

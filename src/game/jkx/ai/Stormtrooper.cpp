@@ -94,6 +94,9 @@ void jkxStormtrooper::UpdateWeaponPresentation( ) {
 // Outcast NPC_ST_Pain changes posture before the common NPC pain sequence.
 bool jkxStormtrooper::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &direction,
 							int location ) {
+	if ( spawnArgs.GetBool( "saboteurCloaked" ) ) {
+		SaboteurCloak( false );
+	}
 	spawnArgs.SetBool( "underFire", true );
 	spawnArgs.Delete( "duck" );
 	spawnArgs.Delete( "hideTime" );
@@ -443,6 +446,72 @@ bool jkxStormtrooper::CheckSurrender( ) {
 #include "../jk3sp/ai/Troop.inl"
 #include "../jk3sp/ai/RocketTrooper.inl"
 #include "../jk3sp/ai/BobaFett.inl"
+
+void jkxStormtrooper::ThinkNPC( ) {
+	const int end = spawnArgs.GetInt( "jetPackTime" );
+	if ( end &&
+		 ( health <= 0 || !enemy.ent || enemy.ent->health <= 0 || leader || aifl.scripted || CinematicOwnsBehavior( ) ||
+		   ForcedMarch( ) || IsHidden( ) || ( end > 0 && gameLocal.time >= end ) ) ) {
+		FlyStopJK3( );
+	}
+	if ( AcademyBehavior( ) && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "saboteur" ) ) {
+		if ( !spawnArgs.GetBool( "cloakInitialized" ) ) {
+			spawnArgs.SetBool( "cloakInitialized", true );
+			SaboteurCloak( health > 0 && ( spawnArgs.GetInt( "spawnflags" ) & 16 ) );
+		}
+		if ( health <= 0 || ( enemy.ent && !aifl.scripted && !CinematicOwnsBehavior( ) ) ) {
+			SaboteurCloak( health > 0 && spawnArgs.GetBool( "alt_fire" ) && !move.fl.moving &&
+						   gameLocal.time < spawnArgs.GetInt( "duck" ) );
+		}
+	}
+	jkxNPC::ThinkNPC( );
+}
+
+// Keep collision, perception and script ownership independent of the cloak skin.
+static void SaboteurSkin( idEntity &part, const idDeclSkin *cloak ) {
+	if ( cloak ) {
+		if ( !part.spawnArgs.FindKey( "preCloakSkin" ) ) {
+			const idDeclSkin *skin = part.GetSkin( );
+			part.spawnArgs.Set( "preCloakSkin", skin ? skin->GetName( ) : "" );
+			part.SetSkin( cloak );
+		}
+	} else if ( part.spawnArgs.FindKey( "preCloakSkin" ) ) {
+		const char *skin = part.spawnArgs.GetString( "preCloakSkin" );
+		part.SetSkin( skin[ 0 ] ? declManager->FindSkin( skin, false ) : NULL );
+		part.spawnArgs.Delete( "preCloakSkin" );
+	}
+}
+
+void jkxStormtrooper::SaboteurCloak( bool active ) {
+	const int  now		 = gameLocal.time;
+	const bool wasActive = spawnArgs.GetBool( "saboteurCloaked" );
+	if ( active == wasActive && !active ) {
+		return;
+	}
+	if ( health > 0 && now < spawnArgs.GetInt( active ? "nocloak" : "decloakwait" ) ) {
+		return;
+	}
+	const idDeclSkin *cloak = active ? declManager->FindSkin( "skins/characters/player/invisibility", false ) : NULL;
+	if ( active && !cloak ) {
+		return;
+	}
+	SaboteurSkin( *this, cloak );
+	for ( int i = 0; i < attachments.Num( ); ++i ) {
+		idEntity *item = attachments[ i ].ent.GetEntity( );
+		if ( item && item->GetBindMaster( ) == this && item->spawnArgs.GetBool( "weapon_attachment" ) ) {
+			SaboteurSkin( *item, cloak );
+		}
+	}
+	if ( wasActive != active ) {
+		spawnArgs.SetBool( "saboteurCloaked", active );
+		if ( !active ) {
+			spawnArgs.SetInt( "nocloak", now + 2000 );
+		}
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "JK3_CLOAK actor=%s active=%d t=%d\n", GetName( ), active, now );
+		}
+	}
+}
 
 // Sniper_ResolveBlockedShot and Grenadier_Move collect a clear routed
 // point near the shooter first, then try the target's horizontal neighbourhood.
