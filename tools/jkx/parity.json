@@ -3984,13 +3984,19 @@
           "reference": "jkx-npc-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/NPC_behavior.cpp:NPC_StartFlee"],
+          "source": [
+            "game/NPC_behavior.cpp:NPC_StartFlee"
+          ],
           "classification": "specialized",
           "decisionOwner": "JKX",
-          "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::UpdateFleeOrder",
-          "reviewed": ["game/NPC_behavior.cpp:NPC_StartFlee"],
-          "notes": "N08 Academy threat recency, evasion and retreat point decisions. Safe pickup paths and exact neighbor weighting remain open.",
-          "status": {"order": "partial"},
+          "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::SearchNeighbor",
+          "reviewed": [
+            "game/NPC_behavior.cpp:NPC_StartFlee"
+          ],
+          "notes": "N08 Strictly farther AAS neighbors, actor-relative cover ranking and safe paths. Retail edge handles have no native counterpart.",
+          "status": {
+            "order": "partial"
+          },
           "reference": "jkx-npc-source-inventory.md"
         },
         "jk3mp": {

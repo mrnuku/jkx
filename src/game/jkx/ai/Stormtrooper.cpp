@@ -1,15 +1,11 @@
 #include "../../Game_local.h"
 #include "../../ai/AI_Manager.h"
-#include "../../../aas/AASFile.h"
 #include "Stormtrooper.h"
 #include "StormtrooperTactics.h"
-#include "SquadTactics.h"
 #include "AlertEvents.h"
 #include "SightGrid.h"
 #include "Waypoints.h"
 #include "../OutcastRandom.h"
-#include "../weapon/SaberBlade.h"
-#include "../weapon/WeaponFire.h"
 
 CLASS_DECLARATION( jkxNPC, jkxStormtrooper )
 END_CLASS

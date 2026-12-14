@@ -307,9 +307,8 @@ void jkxNPC::ApplyScriptMoveSpeed( idVec3 &delta ) const {
 	// STEER::Evade moves independently of view yaw. Turning a running clip
 	// toward the goal first can take the actor directly into the threat.
 	const bool backing = combat.tacticalCurrent == AITACTICAL_MOVE_FOLLOW && leader && move.goalEntity == leader;
-	const bool evading = move.moveCommand == MOVE_OUT_OF_RANGE && AcademyBehavior( ) && enemy.ent &&
-						 move.goalEntity == enemy.ent.GetEntity( ) &&
-						 !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_flee" );
+	const bool evading = move.moveCommand == MOVE_OUT_OF_RANGE && enemy.ent &&
+						 move.goalEntity == enemy.ent.GetEntity( ) && FleeingJK3( );
 	if ( move.moveCommand == MOVE_OUT_OF_RANGE && !aifl.scripted && ( backing || evading ) ) {
 		const idVec3 &gravity  = physicsObj.GetGravityNormal( );
 		const idVec3  vertical = gravity * ( delta * gravity );
@@ -330,7 +329,8 @@ void jkxNPC::ApplyScriptMoveSpeed( idVec3 &delta ) const {
 	const bool recovering = !aifl.scripted && move.moveCommand == MOVE_TO_ENTITY && move.goalEntity &&
 							move.goalEntity.GetSpawnId( ) == spawnArgs.GetInt( "weaponPickupGoal" ) &&
 							AcademyBehavior( );
-	if ( !move.fl.moving || ( !escort && !watching && !movingToCover && !recovering ) ) {
+	const bool escaping = move.moveCommand == MOVE_TO_POSITION && FleeingJK3( );
+	if ( !move.fl.moving || ( !escort && !watching && !movingToCover && !recovering && !escaping ) ) {
 		return;
 	}
 	const idVec3 &gravity  = physicsObj.GetGravityNormal( );
@@ -1114,6 +1114,13 @@ int jkxNPC::SearchNeighbor( int node, const idVec3 *danger ) {
 	int				 farthest = -1;
 	float			 best	  = -1.0f;
 	const aasArea_t &area	  = aas->GetFile( )->GetArea( node );
+	const idVec3	 actorOrigin	 = physicsObj.GetOrigin( );
+	const float		 currentDistance = danger ? ( actorOrigin - *danger ).LengthSqr( ) : 0.0f;
+	if ( danger && ( origin - actorOrigin ).LengthSqr( ) > Square( 300.0f ) &&
+		 ( origin - *danger ).LengthSqr( ) > currentDistance ) {
+		farthest = node;
+		best	 = ( origin - *danger ).LengthSqr( );
+	}
 	for ( const idReachability *reach = area.reach; reach; reach = reach->next ) {
 		const int next = reach->toAreaNum;
 		idVec3	  point;
@@ -1123,7 +1130,7 @@ int jkxNPC::SearchNeighbor( int node, const idVec3 *danger ) {
 		}
 		if ( !danger ) {
 			choices.AddUnique( next );
-		} else if ( ( point - *danger ).LengthSqr( ) > best ) {
+		} else if ( jkx::EscapeNodeJK3( currentDistance, ( point - *danger ).LengthSqr( ), best ) ) {
 			best	 = ( point - *danger ).LengthSqr( );
 			farthest = next;
 		}
@@ -3364,7 +3371,7 @@ void jkxNPC::EnsureOrderLocomotion( ) {
 
 bool jkxNPC::UpdateWeaponGoal( ) {
 	const bool academy = AcademyBehavior( );
-	const bool fleeing = academy && !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_flee" );
+	const bool fleeing = FleeingJK3( );
 	const int pending = spawnArgs.GetInt( "weaponPickupGoal" );
 	if ( pending ) {
 		idEntityPtr<idItem> item;
