@@ -264,3 +264,9 @@ Sight follow-up. The two-area test retained Sight and Protect deadlines 20640 an
 ### Save and restore
 
 Native entity dictionaries already save campaign rank, deadlines, tick times and victim spawn IDs. Console channel input had no owner after loading. The academy_channel probe previously stopped before forceStop with only two post-marker ticks. Store the channel name in the saved player dictionary and resolve the binding on restore. Physical buttons remain live input. In the corrected run the caster healed 56, 60, 64, 68, 72, 76 and 80 at 208 ms intervals before release. No recast, duplicate transfer or new save format. Script-driven rank and active power restoration are covered separately in academy_sight.
+
+### Reactive defenses and lightning
+
+Academy SP ForceLightningDamage and NPC_senses InFOV use inclusive horizontal 20 and vertical 35 degree limits. Only a ready, parrying or returning saber with native guard eligibility can request the upper-left parry. Players and Jedi at lieutenant commander or above roll against three times Defense. Active rank-three Absorb skips the pose. Independent attack and parry deadlines prevent immediate reattack and missile guard. Boss resistance still admits zero or one damage before shield and Absorb checks. Outcast retains its existing resist path.
+
+Native assertions exercise both angular boundaries. Live lightning exchanges against each rank, Galak shield interactions and randomized pain responses are unqualified. Jetpack escape and Cultist Destroyer death behavior depend on the corresponding Academy NPC implementations.

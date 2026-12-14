@@ -2,6 +2,10 @@
 
 namespace jkx {
 // Academy SP wp_saber.cpp. These IDs are internal and never sent on the wire.
+constexpr bool LightningInFOV( float yaw, float pitch ) {
+	return yaw >= -20 && yaw <= 20 && pitch >= -35 && pitch <= 35;
+}
+
 enum class campaignPower_t {
 	Rage,
 	Protect,

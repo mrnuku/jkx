@@ -813,13 +813,50 @@ void jkxJedi::AdjustHealthByDamage( int damage ) {
 	}
 }
 
+static bool DeflectGrab( const idActor &actor ) {
+	return jkx::ForceClass( actor, "desann" ) || jkx::ForceClass( actor, "kyle" ) || jkx::ForceClass( actor, "luke" ) ||
+		   jkx::ForceClass( actor, "tavion" );
+}
+
+static bool BossCharacterJK3( const idActor &actor ) {
+	return DeflectGrab( actor ) || jkx::ForceClass( actor, "alora_dual" ) ||
+		   jkx::ForceClass( actor, "tavion_scepter" ) || jkx::ForceClass( actor, "yoda" ) ||
+		   actor.spawnArgs.GetBool( "boss_character" );
+}
+
+static void PainDefenseJK3( jkxJedi &self, idActor &attacker, const char *damageDef, int damage ) {
+	const idDict *definition   = gameLocal.FindEntityDefDict( damageDef, false );
+	const bool	  hostileForce = definition && definition->GetBool( "force_hostile" );
+	if ( !hostileForce && damage <= 5 + JediRandomInt( 16 ) ) {
+		return;
+	}
+	const jkx::campaignPower_t power  = hostileForce ? jkx::campaignPower_t::Absorb : jkx::campaignPower_t::Protect;
+	const int				   skill  = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
+	const bool				   player = attacker.IsType( idPlayer::Type );
+	if ( !self.spawnArgs.GetInt( jkx::campaignPowers[ int( power ) ].level ) || jkx::ActiveRank( self, power ) ||
+		 ( player && !JediRandomInt( skill + 2 ) ) || JediRandomInt( self.Rank( ) + 1 ) <= jk2::RANK_ENSIGN ||
+		 JediRandomInt( hostileForce ? 6 : 2 ) ) {
+		return;
+	}
+	if ( !hostileForce && player && ( BossCharacterJK3( self ) || jkx::ForceClass( self, "shadowtrooper" ) ) &&
+		 JediRandomInt( 7 - skill ) ) {
+		return;
+	}
+	jkx::ForcePowerStartJK3( self, power );
+}
+
 void jkxJedi::DamageFrom( idEntity *inflictor, idEntity *attacker, const idVec3 &direction, const char *damageDef,
 						  float scale, int location, bool splash ) {
 	const bool previousSplash		 = alliedSplash;
 	alliedSplash					 = splash;
 	const jk2::painSource_t previous = painSource;
 	painSource						 = ClassifyPainSource( damageDef );
+	const int previousHealth		 = health;
 	idAI::Damage( inflictor, attacker, direction, damageDef, scale, location );
+	if ( health > 0 && health < previousHealth && jkx::AcademyForce( *this ) && !aifl.scripted && !cinematic &&
+		 attacker && attacker->IsType( idActor::Type ) && !AreAllies( *this, *static_cast<idActor *>( attacker ) ) ) {
+		PainDefenseJK3( *this, *static_cast<idActor *>( attacker ), damageDef, previousHealth - health );
+	}
 	alliedSplash = previousSplash;
 	painSource = previous;
 }
@@ -3634,8 +3671,9 @@ bool jkxJedi::TryForcePower( bool &attackPressed ) {
 }
 
 bool jkxJedi::ResistLightning( ) {
-	if ( health <= 0 ||
-		 ( idStr::Icmp( GetEntityDefName( ), "luke" ) && idStr::Icmp( GetEntityDefName( ), "desann" ) ) ) {
+	if ( health <= 0 || ( jkx::AcademyForce( *this ) ? !BossCharacterJK3( *this )
+													 : ( idStr::Icmp( GetEntityDefName( ), "luke" ) &&
+														 idStr::Icmp( GetEntityDefName( ), "desann" ) ) ) ) {
 		return false;
 	}
 	const bool fullBody = ResistPoseUsesBothChannels( *this );
@@ -3652,10 +3690,6 @@ bool jkxJedi::ResistPoseUsesBothChannels( idActor &actor ) {
 		   !jkx::SpinFlipOrRollPose( actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) );
 }
 
-static bool DeflectGrab( const idActor &actor ) {
-	return jkx::ForceClass( actor, "desann" ) || jkx::ForceClass( actor, "kyle" ) || jkx::ForceClass( actor, "luke" ) ||
-		   jkx::ForceClass( actor, "tavion" );
-}
 
 bool jkxJedi::RepelDrain( idActor &caster, int rank ) {
 	if ( !DeflectGrab( *this ) &&

@@ -1,4 +1,9 @@
 bool idPlayer::TrySaberGuard( const idVec3 &incoming, idVec3 &outgoing ) {
+	if ( jkx::AcademyForce( *this ) && ( spawnArgs.GetInt( "saberDefenseDebounce" ) > gameLocal.time ||
+										 jkx::ActiveRank( *this, jkx::campaignPower_t::Drain ) ||
+										 spawnArgs.GetInt( "force_lightning_until" ) > gameLocal.time ) ) {
+		return false;
+	}
 	if ( !IsJK2ForceWorld( ) || health <= 0 || noclip || IsInVehicle( ) || privateCameraView ||
 		 gameLocal.GetCamera( ) != NULL || gameLocal.inCinematic || GuiActive( ) || !CanFire( ) || !weaponEnabled ||
 		 hiddenWeapon || weapon == NULL || spawnArgs.GetInt( "saber_defense" ) < 1 ||
