@@ -418,3 +418,7 @@ Academy checks position and troop sight freshness (under 1500 ms) before firing.
 ### Rocket fire and strafing
 
 RT_FireDecide selects one delayed alternate per 0..6 draw of zero. Yavin1b recorded locks at 26896 and 32976 ms, deadlines 28600 and 34414, and rocket_guided launches at 28736 and 34560. A third lock remained pending at fixture end. The airborne officer used both RT_Flying_Strafe branches, reached z949.62 and reduced target health to 400. This checks launches, not guaranteed target tracking. Jet rendering and detailed backoff remain open.
+
+### Boba_Respawn and point collection
+
+NPC_CollectCombatPoints sorts by ascending squared distance. CP_TRYFAR extends the radius to 2048. Boba now samples normalized target velocity while hidden and tries the predicted location before current position. The reference leaves AmbushPointNear false, so no artificial ambush roll was added. In the two-marker Yavin1b reload test he chose refuge over distant, disappeared at one health and returned once at 400. A stationary target verifies the fallback. The moving-target prediction is source-tested only. Ranged and close combat left 404 and 264 health respectively with 27 flame ticks over 2912 ms.
