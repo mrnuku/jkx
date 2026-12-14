@@ -695,7 +695,7 @@ stateResult_t idAI::State_MoveFollow ( const stateParms_t& parms ) {
 				move.fl.done = true;
 			} else if ( const float followDistance = FollowDistance( ) ) {
 				const float separation	   = DistanceTo( leader );
-				const float backupDistance = followDistance * 0.5f;
+				const float backupDistance = FollowBackupDistance( followDistance );
 				if ( move.moveCommand == MOVE_OUT_OF_RANGE ) {
 					move.fl.done |= separation >= backupDistance;
 				} else {
@@ -1939,7 +1939,7 @@ bool idAI::UpdateRunStatus ( void ) {
 	if ( move.fl.crouching || !move.fl.moving || !CanMove( ) ) {
 		move.fl.idealRunning = false;
 	} else if ( follow > 0.0f && !move.fl.noRun && !move.fl.noWalk && !IsTethered( ) ) {
-		move.fl.idealRunning = DistanceTo( leader ) >= follow * 1.33f || !LeaderVisibleForFollow( );
+		move.fl.idealRunning = RunToLeader( follow );
 	} else if ( aifl.scripted && spawnArgs.GetBool( "navgoal_combat" ) && !IsTethered( ) ) {
 		// Keep the authored destination while an alerted guard runs and fires.
 		const bool combatMove = enemy.ent != NULL && enemy.fl.visible && AllowNavGoalCombat( );
@@ -2154,7 +2154,7 @@ bool idAI::UpdateTactical_r ( void ) {
 			case AITACTICAL_MOVE_FOLLOW: {
 				const float followDistance = FollowDistance( );
 				if ( followDistance > 0.0f && leader ) {
-					const float backupDistance = followDistance * 0.5f;
+					const float backupDistance = FollowBackupDistance( followDistance );
 					result = DistanceTo( leader ) < backupDistance ? BackAwayFromLeader( followDistance )
 																   : MoveToEntity( leader, backupDistance );
 				} else {
@@ -2514,7 +2514,7 @@ aiCTResult_t idAI::CheckTactical ( aiTactical_t tactical ) {
 		case AITACTICAL_MOVE_FOLLOW:
 			if ( const float followDistance = FollowDistance( ); followDistance > 0.0f && leader ) {
 				const float separation = DistanceTo( leader );
-				if ( separation < followDistance * 0.5f ) {
+				if ( separation < FollowBackupDistance( followDistance ) ) {
 					return move.fl.moving && move.moveCommand == MOVE_OUT_OF_RANGE && move.goalEntity == leader
 							   ? AICTRESULT_NOMOVE
 							   : AICTRESULT_OK;
