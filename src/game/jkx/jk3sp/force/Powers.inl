@@ -122,8 +122,9 @@ int AbsorbConversion( idEntity &target, int level, int spent ) {
 	return Max( 0, level - absorb );
 }
 
-int ForceDamage( idActor &actor, const idDict &def, int damage ) {
-	if ( damage <= 0 || !AcademyForce( actor ) || def.GetBool( "noProtection" ) || def.GetBool( "noGod" ) ) {
+int ForceDamage( idActor &actor, const idEntity *attacker, const idDict &def, int damage ) {
+	if ( damage <= 0 || !AcademyForce( actor ) || def.GetBool( "noProtection" ) || def.GetBool( "noGod" ) ||
+		 def.GetBool( "die_on_impact" ) ) {
 		return damage;
 	}
 	const int rage = ActiveRank( actor, campaignPower_t::Rage );
@@ -140,7 +141,19 @@ int ForceDamage( idActor &actor, const idDict &def, int damage ) {
 		return damage;
 	}
 	const int protect = ActiveRank( actor, campaignPower_t::Protect );
-	if ( protect && gameLocal.random.RandomInt( 5 ) == 0 ) {
+	if ( !protect ) {
+		return damage;
+	}
+	const char *name  = def.GetString( "classname" );
+	const bool	crush = !idStr::Icmp( name, "damage_crush" ) || !idStr::Icmp( name, "damage_moverCrush" ) ||
+						!idStr::Icmp( name, "damage_tower_crush" );
+	if ( def.GetBool( "ignore_protect" ) || !idStr::Icmp( name, "damage_telefrag" ) ||
+		 !idStr::Icmp( name, "damage_suicide" ) || ( crush && attacker && attacker->IsType( idActor::Type ) ) ||
+		 ( !idStr::Icmp( name, "damage_fall" ) && actor.IsType( idAI::Type ) &&
+		   actor.spawnArgs.GetBool( "die_on_impact" ) ) ) {
+		return damage;
+	}
+	if ( gameLocal.random.RandomInt( 5 ) == 0 ) {
 		ForceSoundJK3( actor, "protecthit" );
 	}
 	return ProtectDamage( damage, protect );

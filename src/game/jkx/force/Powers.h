@@ -58,5 +58,5 @@ inline void StopForceDefenses( idActor &actor ) {
 }
 void ForcePowersUpdateJK3( idActor &actor, bool allowed );
 int AbsorbConversion( idEntity &target, int level, int spent );
-int ForceDamage( idActor &actor, const idDict &def, int damage );
+int ForceDamage( idActor &actor, const idEntity *attacker, const idDict &def, int damage );
 } // namespace jkx
