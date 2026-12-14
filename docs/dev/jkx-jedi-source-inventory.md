@@ -474,3 +474,5 @@ Run tools/build/convert_yavin.py with the duelists step after installing the Aca
 Academy NPC_Jedi_RateNewEnemy at 689 matches the shared weapon and health rating including the strict 256-unit boundary. Hostile Desann clamps to 5 through 20 and shuts down below 6 using class identity. The other thresholds are 1 through 7 for allies and 3 through 10 for enemies. Pursuit and gloating remain unqualified.
 
 M101 and M102 now dispatch by actor variant. The Academy fixture checks fast-class ordinary parry on hard at 50 ms, medium duck parry at 350 ms, easy jump at 600 ms and dodge before flight. Recalculation and hold deadlines remain distinct. The movement choice itself remains open.
+
+Academy CombatDistance checks spin attacks 6 and 7 before Grip and ordinary Force selection. The rank roll can deliberately decline retreat. AttackDecide uses boss precedence for the lock draw and class identity for counter eligibility. Fixture coverage stops at request selection.

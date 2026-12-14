@@ -1726,7 +1726,10 @@ bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
 	const bool enemyLocked = jkxSaberMoveController::IsPaired( &target );
 	const bool	canAdvance	= !jk2::JediTimerActive( spawnArgs.GetInt( "parryTime" ), now ) || Rank( ) > jk2::RANK_LT;
 	int			direction;
-	if ( thrown ) {
+	const bool	backingOff = AcademyBehavior( ) && jk2::JediTimerActive( spawnArgs.GetInt( "specialEvasion" ), now );
+	if ( backingOff ) {
+		direction = -1;
+	} else if ( thrown ) {
 		const float desired = spawnArgs.GetFloat( "saberEntityDist" );
 		direction			= jk2::JediThrowDirection( static_cast<int>( distance ), desired );
 		if ( DebugActions( ) ) {
@@ -1765,7 +1768,7 @@ bool jkxJedi::TryFootwork( idEntity &target, bool chosePower ) {
 	if ( !thrown && !lockWon && !enemyLocked && distance > 384.0f ) {
 		PursuitSpeech( target, static_cast<int>( distance ), false );
 	}
-	if ( !thrown && lockWon ) {
+	if ( !backingOff && !thrown && lockWon ) {
 		// Jedi_CombatDistance expires the strafe orders even on the tick the advantage ends.
 		spawnArgs.SetInt( "strafeLeft", now - 1 );
 		spawnArgs.SetInt( "strafeRight", now - 1 );
@@ -1980,6 +1983,10 @@ bool jkxJedi::CanCounter( jkx::saberMoveName_t move ) const {
 	if ( move < jkx::LS_K1_T_ || move > jkx::LS_PARRY_LL ) {
 		return false;
 	}
+	if ( AcademyBehavior( ) ) {
+		return FastParryJK3( ) || ( Rank( ) == jk2::RANK_LT_JG && jkx::ForceClass( *this, "reborn" ) ) ||
+			   ( Rank( ) == jk2::RANK_COMMANDER && jkx::ForceClass( *this, "jedi" ) );
+	}
 	const char *type = GetEntityDefName( );
 	return idStr::Icmp( type, "tavion" ) == 0 ||
 		   ( Rank( ) == jk2::RANK_LT_JG && idStr::Icmpn( type, "reborn", 6 ) == 0 ) ||
@@ -1987,6 +1994,9 @@ bool jkxJedi::CanCounter( jkx::saberMoveName_t move ) const {
 }
 
 jk2::jediAttack_t jkxJedi::AttackDecide( idEntity &target ) {
+	if ( AcademyBehavior( ) && jk2::JediTimerActive( spawnArgs.GetInt( "allyJediDelay" ), gameLocal.time ) ) {
+		return jk2::jediAttack_t::HOLD;
+	}
 	if ( target.health <= 0 || target.fl.notarget || target.IsHidden( ) || aifl.scripted ||
 		 gameLocal.time < spawnArgs.GetInt( "saber_stagger_until" ) ) {
 		return jk2::jediAttack_t::HOLD;
@@ -1997,8 +2007,14 @@ jk2::jediAttack_t jkxJedi::AttackDecide( idEntity &target ) {
 		const char *type   = GetEntityDefName( );
 		const bool	rebornFencer = Rank( ) == jk2::RANK_LT_JG && idStr::Icmpn( type, "reborn", 6 ) == 0;
 		const int	chance =
-			jk2::JediLockPressChance( Rank( ), idStr::Icmp( type, "luke" ) == 0 || idStr::Icmp( type, "desann" ) == 0,
-									  idStr::Icmp( type, "tavion" ) == 0, rebornFencer );
+			AcademyBehavior( )
+				? jkx::JediLockPressChanceJK3(
+					  Rank( ), BossCharacterJK3( *this ),
+					  jkx::ForceClass( *this, "tavion" ) || jkx::ForceClass( *this, "alora" ),
+					  IsShadowtrooper( ) || ( jkx::ForceClass( *this, "reborn" ) && Rank( ) == jk2::RANK_LT_JG ) )
+				: jk2::JediLockPressChance( Rank( ),
+											idStr::Icmp( type, "luke" ) == 0 || idStr::Icmp( type, "desann" ) == 0,
+											idStr::Icmp( type, "tavion" ) == 0, rebornFencer );
 		if ( JediRandomInt( 31 ) < chance ) {
 			spawnArgs.Delete( "lock_won_enemy" );
 			spawnArgs.SetInt( "noRetreat", gameLocal.time + 500 + JediRandomInt( 1501 ) );
@@ -5698,6 +5714,26 @@ void jkxJedi::CombatTimersUpdate( idEntity &opponent ) {
 
 bool jkxJedi::CombatDistance( idEntity &opponent, bool holdingGrip ) {
 	const int now = gameLocal.time;
+	if ( AcademyBehavior( ) && !aifl.scripted && opponent.IsType( idActor::Type ) &&
+		 EnemyDistance( opponent ) < 128.0f ) {
+		const idAnimBlend *torso = opponent.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO );
+		const char		  *clip	 = torso->AnimFullName( );
+		if ( !idStr::Icmp( clip, "BOTH_SPINATTACK6" ) || !idStr::Icmp( clip, "BOTH_SPINATTACK7" ) ) {
+			if ( jkx::JediStartBackOffJK3( JediRandomInt, Rank( ) ) ) {
+				const char *timers[] = { "roamTime",	"strafeLeft", "strafeRight",	 "walking",
+										 "moveforward", "movenone",	  "moveright",		 "moveleft",
+										 "movecenter",	"noRetreat",  "duel_step_retry", "duel_step_until" };
+				for ( const char *timer : timers ) {
+					spawnArgs.SetInt( timer, now - 1 );
+				}
+				spawnArgs.SetInt( "moveback", now + 1000 );
+				spawnArgs.SetInt( "specialEvasion", now + 1000 );
+				spawnArgs.SetInt( "duel_rightmove", 0 );
+				TryFootwork( opponent, false );
+			}
+			return false;
+		}
+	}
 	if ( !holdingGrip && jk2::JediTimerActive( spawnArgs.GetInt( "gripping" ), now ) ) {
 		spawnArgs.SetInt( "gripping", 0 );
 		const int until = now + JediRandomInt( 1001 );

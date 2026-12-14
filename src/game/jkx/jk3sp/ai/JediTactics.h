@@ -39,3 +39,13 @@ inline int JediReCalcParryTimeJK3( Random &random, int skill, jk2::jediRank_t ra
 	}
 }
 }
+
+namespace jkx {
+inline int JediLockPressChanceJK3( int rank, bool boss, bool elite, bool shadowOrFencer ) {
+	return boss ? 20 : elite ? 10 : shadowOrFencer ? 5 : rank;
+}
+
+template<class Random> inline bool JediStartBackOffJK3( Random &random, int rank ) {
+	return random( rank + 4 ) - 3 > jk2::RANK_CREWMAN;
+}
+}
