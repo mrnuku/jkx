@@ -60,7 +60,11 @@ void jkxDatapad::UpdateDatapadSelection( idPlayer &player, int page, int index )
 	gui.SetStateString( "datapad_empty", DatapadText( *strings, "OBJNONE" ) );
 	idList<datapadEntry_t> entries;
 	if ( page == 1 ) {
-		for ( const classicWeaponEntry_t &source : classicWeapons ) {
+		const classicWeaponEntry_t *entriesByTitle = academy ? academyWeapons : classicWeapons;
+		const int					weaponCount	   = academy ? sizeof( academyWeapons ) / sizeof( academyWeapons[ 0 ] )
+															 : sizeof( classicWeapons ) / sizeof( classicWeapons[ 0 ] );
+		for ( int i = 0; i < weaponCount; ++i ) {
+			const classicWeaponEntry_t &source = entriesByTitle[ i ];
 			const int slot = player.GetWeaponIndex( source.weapon );
 			if ( slot < 0 || slot >= MAX_WEAPONS || !( player.inventory.weapons & ( 1u << slot ) ) ) {
 				continue;

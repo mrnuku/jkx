@@ -91,15 +91,6 @@ int jkxClassicHud::WeaponAmmo( idPlayer &player, int slot, const char *weapon ) 
 	return player.inventory.HasAmmo( player.inventory.AmmoIndexForWeaponClass( weapon ), 1 );
 }
 
-static const classicWeaponEntry_t academyWeapons[] = {
-	classicWeapons[ 0 ],  { "weapon_blaster_pistol", "WEAPON_BRYAR_PISTOL", "BLASTER_PISTOL_DESC" },
-	classicWeapons[ 2 ],  classicWeapons[ 3 ],
-	classicWeapons[ 4 ],  classicWeapons[ 5 ],
-	classicWeapons[ 6 ],  classicWeapons[ 7 ],
-	classicWeapons[ 8 ],  classicWeapons[ 9 ],
-	classicWeapons[ 10 ], classicWeapons[ 11 ],
-	classicWeapons[ 12 ], classicWeapons[ 1 ] };
-
 const char *jkxClassicHud::WeaponIconJK3( const char *weapon, bool empty ) {
 	static const char *const names[] = { "lightsaber", "blaster_pistol", "blaster",	  "disruptor", "bowcaster",
 										 "repeater",   "demp2",			 "flechette", "merrsonn",  "thermal",
@@ -124,11 +115,19 @@ struct hudItem_t {
 
 static const hudItem_t inventoryItems[] = { { "", "ITEM_BINOCULARS", "zoom", "use_electrobinoculars" },
 											{ "#str_981113", "ITEM_BACTA", "bacta", "use_bacta" },
-											{ "#str_981128", "ITEM_LA_GOGGLES", "goggles", "use_lightamp_goggles" } };
+											{ "#str_981128", "ITEM_LA_GOGGLES", "goggles", "use_lightamp_goggles" },
+											{ "sentry_count", "ITEM_SENTRY_GUN", "sentrygun", "use_sentry" } };
 static constexpr int   itemCount		= sizeof( inventoryItems ) / sizeof( inventoryItems[ 0 ] );
 
 static bool HasItem( idPlayer &player, int index ) {
-	return !inventoryItems[ index ].key[ 0 ] || player.FindInventoryItem( inventoryItems[ index ].key ) != NULL;
+	if ( index < 0 || index >= itemCount ) {
+		return false;
+	}
+	const char *key = inventoryItems[ index ].key;
+	if ( !idStr::Cmp( key, "sentry_count" ) ) {
+		return player.spawnArgs.GetInt( key ) > 0;
+	}
+	return !key[ 0 ] || player.FindInventoryItem( key ) != NULL;
 }
 
 void jkxClassicHud::InventoryCommand( const idCmdArgs &args ) {
@@ -144,7 +143,7 @@ void jkxClassicHud::InventoryCommand( const idCmdArgs &args ) {
 	int &item = player->classicSelector.item;
 	if ( !idStr::Icmp( args.Argv( 0 ), "invuse" ) ) {
 		if ( HasItem( *player, item ) ) {
-			cmdSystem->BufferCommandText( CMD_EXEC_APPEND, va( "%s\n", inventoryItems[ item ].command ) );
+			cmdSystem->BufferCommandText( CMD_EXEC_INSERT, va( "%s\n", inventoryItems[ item ].command ) );
 		}
 		return;
 	}

@@ -295,3 +295,7 @@ Academy FireWeapon routes the Jawa to primary even on alternate input. Tusken ri
 A controlled Yavin1b run with tools/tests/jkx_academy_npc_fire.py sent attack events through the existing companion. The log recorded exactly one Jawa primary, Tusken secondary, Scepter hitscan and Noghri primary. The gas event ran 27 times from 112 to 3024 ms with the last nonzero radius request at 2464 ms. This observes dispatch and expiry, not actual damage to a victim. Native Q4 events quantize the 100 ms delay to the simulation tick.
 
 Specialist media, Force Sight accuracy, staff and stick contacts, gas visuals, hit reactions, and individual damage on live targets remain unqualified or missing. Ranged traces used existing projectile presentation. No species AI was added. None of the five NPC identities is a player grant.
+
+### Academy inventory command order
+
+Cmd_UseSentry_f delegates placement to the existing shared portable sentry. In the staged Yavin1b fixture, invuse appended the selected command behind later inputs and quit, leaving all four samples unchanged. Inserting the use command immediately after selection produced binocular activation, healing from 50 to 75, goggles replacing binoculars, rejection on an unsuitable surface (5 sentries), deployment on flat ground (4), and rejection on the occupied spot (4). The fixture uses give inventory. Authored pickup supply and campaign carryover are separate checks. The SP seeker needs its own mobile NPC lifecycle, distinct from the JK2MP timed orbit.
