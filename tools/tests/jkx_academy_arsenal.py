@@ -30,6 +30,14 @@ def check(path):
 
 
 def check_views(game):
+    for name, sign in (("academy_tusken_staff", -1), ("academy_noghri_stick", 1)):
+        definition = (game / "def" / (name + ".def")).read_text()
+        axis = [float(v) for v in re.search(r'"contact_axis" "([^"]+)"', definition)[1].split()]
+        if len(axis) != 3 or sign * axis[0] < 0.99 or definition.count('"contact_origin"') != 1:
+            raise ValueError((name, axis))
+        if not (game / "models/jk3" / (name + ".md5mesh")).is_file():
+            raise ValueError(name)
+        print(name, axis)
     for weapon in ("pistol", "concussion"):
         name = f"jk3_{weapon}_view"
         definition = (game / "def" / (name + ".def")).read_text()

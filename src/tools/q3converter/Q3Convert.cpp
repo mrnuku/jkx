@@ -15234,7 +15234,7 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 							skeletalAttachment_t *attachment = NULL, const char *hiddenSurface = NULL,
 							const char *entityModeShader = NULL, int attachmentCount = 1, bool rigidModel = false,
 							idVec3 *weaponMuzzle = NULL, bool anatomicalHumanoid = false, bool libraryOnly = false,
-							bool refreshMesh = false, bool markersOnly = false ) {
+							bool refreshMesh = false, bool markersOnly = false, bool contactTag = false ) {
 	if ( stem != NULL && !idGameDirPolicy::IsPortableSegment( stem ) ) {
 		common->Warning( "jkxQ3Convert: invalid skeletal output stem" );
 		return;
@@ -15293,6 +15293,49 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 				common->Warning( "jkxQ3Convert: invalid attachment '%s' in '%s'", attachment[ i ].tagName, meshMember );
 				return;
 			}
+		}
+	}
+	if ( contactTag ) {
+		if ( !useDefault || !stem || !outputNamespace.academy ) {
+			common->Warning( "jkxQ3Convert: contact tag needs a rigid Academy weapon" );
+			return;
+		}
+		ravenRigidTag_t tag;
+		bool			found = false;
+		for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
+			glmSurface_t surface;
+			if ( !mesh.ReadSurface( i, surface ) ) {
+				return;
+			}
+			if ( idStr::Icmp( surface.name, "*weapon" ) ) {
+				continue;
+			}
+			if ( found || !ReadRavenRigidTag( mesh, skeleton, i, tag ) ) {
+				common->Warning( "jkxQ3Convert: bad contact tag on %s", meshMember );
+				return;
+			}
+			found = true;
+		}
+		if ( !found ) {
+			common->Warning( "jkxQ3Convert: missing contact tag on %s", meshMember );
+			return;
+		}
+		// Convert both the origin and positive Y into MD5 mesh space.
+		const idVec3 base( -float( tag.origin[ 1 ] ), float( tag.origin[ 0 ] ), float( tag.origin[ 2 ] ) );
+		const idVec3 axis( -float( tag.axis[ 1 ][ 1 ] ), float( tag.axis[ 1 ][ 0 ] ), float( tag.axis[ 1 ][ 2 ] ) );
+		const idStr path = va( "def/%s.def", stem );
+		idStr		definition;
+		sprintf( definition,
+				 "model %s_model {\nmesh models/jk3/%s.md5mesh\n}\nentityDef %s {\n"
+				 "\"spawnclass\" \"idAnimatedEntity\"\n\"model\" \"%s_model\"\n"
+				 "\"weapon_attachment\" \"1\"\n\"noclipmodel\" \"1\"\n\"remove\" \"1\"\n"
+				 "\"joint\" \"rhang_tag_bone\"\n\"angles\" \"0 -90 0\"\n"
+				 "\"contact_origin\" \"%s\"\n\"contact_axis\" \"%s\"\n}\n",
+				 stem, stem, stem, stem, base.ToString( 7 ), axis.ToString( 7 ) );
+		if ( fileSystem->ReadFile( path, NULL ) >= 0 ||
+			 !PublishGeneratedFile( path, definition.c_str( ), definition.Length( ) ) ) {
+			common->Warning( "jkxQ3Convert: cannot publish %s", path.c_str( ) );
+			return;
 		}
 	}
 	if ( weaponMuzzle != NULL ) {
@@ -25627,7 +25670,8 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		return;
 	}
 	if ( ( args.Argc( ) == 7 || args.Argc( ) == 8 ) && idStr::Icmp( args.Argv( 1 ), "skeletal-skin" ) == 0 ) {
-		const bool actorFill = args.Argc( ) == 8;
+		const bool contactTag = args.Argc( ) == 8 && !idStr::Icmp( args.Argv( 7 ), "contact-tag" );
+		const bool actorFill  = args.Argc( ) == 8 && !contactTag;
 		if ( actorFill && idStr::Icmp( args.Argv( 7 ), "actor-fill" ) != 0 ) {
 			common->Warning( "jkxQ3Convert: expected actor-fill skeletal skin option" );
 			return;
@@ -25635,7 +25679,8 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportSkeletal( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ), args.Argv( 6 ), NULL, NULL, args.Argv( 5 ),
 						0.0f, actorFill, NULL, NULL, NULL, NULL, 1, false, NULL,
 						outputNamespace.academy &&
-							!idStr::Icmp( args.Argv( 4 ), "models/players/_humanoid/_humanoid.gla" ) );
+							!idStr::Icmp( args.Argv( 4 ), "models/players/_humanoid/_humanoid.gla" ),
+						false, false, false, contactTag );
 		return;
 	}
 	if ( args.Argc( ) >= 7 && args.Argc( ) <= 9 && idStr::Icmp( args.Argv( 1 ), "skeletal-clip" ) == 0 ) {
