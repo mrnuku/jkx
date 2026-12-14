@@ -1,5 +1,49 @@
 #include "../../weapon/SaberOffense.h"
 
+// FxSystem::GetOriginAxisFromBolt swaps the first two tag axes. All
+// three vertices are posed by Q4, including the weighted exhaust tags.
+static void JetEffect( jkxStormtrooper &actor, const char *tag, bool debug ) {
+	const int	interval = actor.spawnArgs.GetInt( va( "bolt_%s_interval", tag ) );
+	const idStr deadline = va( "next_%s", tag );
+	if ( interval <= 0 || gameLocal.time < actor.spawnArgs.GetInt( deadline ) ) {
+		return;
+	}
+	actor.spawnArgs.SetInt( deadline, gameLocal.time + interval );
+	idVec3 points[ 3 ];
+	for ( int i = 0; i < 3; ++i ) {
+		points[ i ].Zero( );
+		for ( int j = 0; j < 4; ++j ) {
+			const idStr key	  = va( "bolt_%s_%d_%d", tag, i, j );
+			const char *joint = actor.spawnArgs.GetString( key );
+			if ( !joint[ 0 ] ) {
+				break;
+			}
+			const jointHandle_t handle = actor.GetAnimator( )->GetJointHandle( joint );
+			idVec3				origin;
+			idMat3				axis;
+			if ( handle == INVALID_JOINT || !actor.GetJointWorldTransform( handle, gameLocal.time, origin, axis ) ) {
+				return;
+			}
+			points[ i ] += ( origin + actor.spawnArgs.GetVector( key + "_offset" ) * axis ) *
+						   actor.spawnArgs.GetFloat( key + "_weight" );
+		}
+	}
+	idVec3 side = points[ 0 ] - points[ 2 ];
+	if ( !side.Normalize( ) ) {
+		return;
+	}
+	idVec3 forward = points[ 1 ] - points[ 0 ];
+	forward -= side * ( forward * side );
+	if ( !forward.Normalize( ) ) {
+		return;
+	}
+	const idMat3 axis( forward, side, forward.Cross( side ) );
+	if ( gameLocal.PlayEffect( actor.spawnArgs, va( "fx_%s", tag ), points[ 2 ], axis ) && debug ) {
+		gameLocal.Printf( "JK3_EXHAUST actor=%s tag=%s origin=%s axis=%s\n", actor.GetName( ), tag,
+						  points[ 2 ].ToString( ), forward.ToString( ) );
+	}
+}
+
 // Raven AI_RocketTrooper.cpp. Jet ownership is independent of AI path ownership.
 bool jkxStormtrooper::FlyStartJK3( int duration ) {
 	if ( gameLocal.time < spawnArgs.GetInt( "jetRecharge" ) || move.moveType == MOVETYPE_FLY ) {

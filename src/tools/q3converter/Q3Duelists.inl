@@ -125,6 +125,71 @@ static void DuelistDefinition( const char *role, const idStr &mesh, const idDict
 
 // The staff user and sniper have different retail teams. Preserve the
 // retail relationship alongside the native hostile team used by AI perception.
+// Ghoul2 bolt triangles can span multiple joints. Preserve all three
+// authored points so a tag can turn with its model at runtime.
+static bool JetAttachments( assetSet_t &assets, const idStr &model, const idStr &skeleton, bool boba,
+							idDict &profile ) {
+	idList<byte> glm;
+	idList<byte> gla;
+	glmView_t	 mesh;
+	glaView_t	 rig;
+	if ( !Source( assets, va( "models/players/%s/model.glm", model.c_str( ) ), glm ) ||
+		 !Source( assets, skeleton, gla ) || !rig.Open( gla.Ptr( ), gla.Num( ) - 1 ) ||
+		 !mesh.Open( glm.Ptr( ), glm.Num( ) - 1, rig ) ) {
+		return false;
+	}
+	const char *tags[] = { "jet1", "jet2", "flamethrower" };
+	for ( int i = 0; i < ( boba ? 3 : 2 ); ++i ) {
+		const char	*tag	= tags[ i ];
+		const char	*effect = i == 2 ? "boba/fthrw" : ( boba ? "boba/jetsp" : "rockettrooper/flamenew" );
+		const idStr	 file	= va( "effects/%s.efx", effect );
+		idList<byte> data;
+		if ( !Source( assets, file, data ) ) {
+			return false;
+		}
+		idLexer lex( ( const char * )data.Ptr( ), data.Num( ) - 1, file, lexerFlags );
+		if ( !lex.ExpectTokenString( "repeatDelay" ) ) {
+			return false;
+		}
+		const int interval = lex.ParseInt( );
+		if ( interval <= 0 ) {
+			return false;
+		}
+		profile.SetInt( va( "bolt_%s_interval", tag ), interval );
+		profile.Set( va( "fx_%s", tag ), va( "effects/jk3/%s", effect ) );
+		bool found = false;
+		for ( int j = 0; j < mesh.SurfaceCount( ); ++j ) {
+			glmSurface_t surface;
+			if ( !mesh.ReadSurface( j, surface ) ) {
+				return false;
+			}
+			if ( surface.name[ 0 ] != '*' || idStr::Icmp( surface.name + 1, tag ) ) {
+				continue;
+			}
+			found = true;
+			for ( int v = 0; v < 3; ++v ) {
+				ravenTagInfluence_t parts[ 4 ];
+				const int			count = ReadRavenTagOrigin( mesh, rig, j, parts, v );
+				if ( !count ) {
+					return false;
+				}
+				for ( int k = 0; k < count; ++k ) {
+					const idStr key = va( "bolt_%s_%d_%d", tag, v, k );
+					profile.Set( key, parts[ k ].joint );
+					profile.Set( key + "_offset", parts[ k ].offset.ToString( 7 ) );
+					profile.SetFloat( key + "_weight", parts[ k ].weight );
+				}
+			}
+			break;
+		}
+		if ( !found ) {
+			common->Warning( "jkxQ3Convert: missing attachment %s on %s", tag, model.c_str( ) );
+			return false;
+		}
+	}
+	return true;
+}
+
 static void InfantryDefinition( const char *role, const idStr &binding, const idDict &profile, idStr &out ) {
 	out += va( "entityDef academy_%s\n{\n", role );
 	out += R"def("inherit" "humanoid_death"
@@ -153,6 +218,12 @@ static void InfantryDefinition( const char *role, const idStr &binding, const id
 		 !idStr::Icmp( profile.GetString( "class" ), "class_rockettrooper" ) ) {
 		out += "\"force_jump_level\" \"3\"\n\"nav_can_jump\" \"1\"\n\"snd_takeoff\" \"duelist_takeoff\"\n"
 			   "\"snd_jet\" \"duelist_jet\"\n\"snd_land\" \"duelist_land\"\n";
+	}
+	for ( int i = 0; i < profile.GetNumKeyVals( ); ++i ) {
+		const idKeyValue *entry = profile.GetKeyVal( i );
+		if ( !entry->GetKey( ).Icmpn( "bolt_", 5 ) || !entry->GetKey( ).Icmpn( "fx_", 3 ) ) {
+			out += va( "\"%s\" \"%s\"\n", entry->GetKey( ).c_str( ), entry->GetValue( ).c_str( ) );
+		}
 	}
 	if ( !idStr::Icmp( role, "boba_fett" ) ) {
 		out += "\"boba_undying\" \"1\"\n";
@@ -340,6 +411,10 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 			}
 		}
 		if ( !plan && infantry ) {
+			if ( ( npcClass == "class_bobafett" || npcClass == "class_rockettrooper" ) &&
+				 !JetAttachments( assets, model, skeleton, npcClass == "class_bobafett", profile ) ) {
+				return false;
+			}
 			InfantryDefinition( role, binding, profile, out );
 		} else if ( !plan ) {
 			DuelistDefinition( role, binding, profile, out );

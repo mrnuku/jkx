@@ -245,6 +245,7 @@ bool jkxStormtrooper::BobaUpdate( ) {
 	if ( spawnArgs.GetInt( "flameTime" ) ) {
 		if ( torsoAnim.GetStateThread( ).CurrentStateIs( "Torso_Flame" ) ) {
 			if ( now < spawnArgs.GetInt( "flameTime" ) ) {
+				JetEffect( *this, "flamethrower", DebugActions( ) );
 				BobaFireFlameThrower( );
 			}
 			return true;

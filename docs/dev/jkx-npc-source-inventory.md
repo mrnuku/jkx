@@ -426,3 +426,7 @@ NPC_CollectCombatPoints sorts by ascending squared distance. CP_TRYFAR extends t
 ### Hazard model binding correction
 
 The prior gap was the model declaration. The native armored GLA library already had the clips. Q3Academy now binds BOTH_STAND_TO_KNEEL, BOTH_KNEEL_TO_STAND and BOTH_KNEELATTACK where available. In the staged Yavin1b lane fixture both channels started descending at 15856 ms, then at 16592 the torso fired BOTH_KNEELATTACK while the legs held BOTH_STAND_TO_KNEEL. The repeater frame command emitted a shot. The stand-up transition still needs a separate live sample.
+
+### Weighted jet and flame attachments
+
+Native conversion retains three weighted GLM vertices per bolt. The staged Yavin1b rocket and bounty fixtures sampled both moving exhausts and the wrist flame with no BSE parser warnings after removing sprite rotation from line primitives. Boba registered 27 flame ticks over 2912 ms. The officer and crewman left 420 and 180 health from 500, with two guided launches. These traces verify attachment and effect submission only. Native linear envelopes approximate Raven's particle curves and visual equivalence remains unverified.

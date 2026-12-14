@@ -545,6 +545,10 @@ void jkxStormtrooper::ThinkNPC( ) {
 		}
 	}
 	jkxNPC::ThinkNPC( );
+	if ( health > 0 && !IsHidden( ) && spawnArgs.GetInt( "jetPackTime" ) ) {
+		JetEffect( *this, "jet1", DebugActions( ) );
+		JetEffect( *this, "jet2", DebugActions( ) );
+	}
 }
 
 // Keep collision, perception and script ownership independent of the cloak skin.

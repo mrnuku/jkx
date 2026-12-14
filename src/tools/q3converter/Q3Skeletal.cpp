@@ -901,11 +901,12 @@ bool WriteRavenHumanoidAF( idFile &file, const glaView_t &skeleton, const char *
 }
 
 int ReadRavenTagOrigin( const glmView_t &mesh, const glaView_t &skeleton, int surfaceIndex,
-						ravenTagInfluence_t ( &influences )[ 4 ] ) {
+						ravenTagInfluence_t ( &influences )[ 4 ], int vertexIndex ) {
 	glmSurface_t surface;
 	glmVertex_t	 vertex;
 	if ( !mesh.ReadSurface( surfaceIndex, surface ) || !( surface.flags & 1u ) || surface.vertices != 3 ||
-		 surface.triangles != 1 || !mesh.ReadVertex( surfaceIndex, 2, vertex ) ) {
+		 surface.triangles != 1 || vertexIndex < 0 || vertexIndex > 2 ||
+		 !mesh.ReadVertex( surfaceIndex, vertexIndex, vertex ) ) {
 		return 0;
 	}
 	for ( int i = 0; i < vertex.weightCount; ++i ) {
