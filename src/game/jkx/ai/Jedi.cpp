@@ -278,14 +278,19 @@ void jkxJedi::Spawn( ) {
 							  model != NULL ? model->Name( ) : "<missing>" );
 		}
 	}
-	if ( academy && spawnArgs.FindKey( "saber2" ) ) {
-		const idStr	  secondDef = idStr( "jk3_saber_" ) + spawnArgs.GetString( "saber2" );
-		const idDict *second	= gameLocal.FindEntityDefDict( secondDef, false );
+	if ( academy && spawnArgs.GetBool( "sithSword" ) ) {
+		spawnArgs.SetInt( "swordCharges", 2 * idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ) );
+	}
+	if ( academy && ( spawnArgs.FindKey( "saber2" ) || spawnArgs.GetBool( "scepter" ) ) ) {
+		const bool	scepter = spawnArgs.GetBool( "scepter" );
+		const idStr secondDef =
+			scepter ? idStr( "academy_scepter_held" ) : idStr( "jk3_saber_" ) + spawnArgs.GetString( "saber2" );
+		const idDict *second = gameLocal.FindEntityDefDict( secondDef, false );
 		if ( !second || animator.GetJointHandle( "lhang_tag_bone" ) == INVALID_JOINT ) {
 			gameLocal.Warning( "Missing left saber binding %s on %s", secondDef.c_str( ), GetName( ) );
 			return;
 		}
-		args.Set( "model", second->GetString( "hilt" ) );
+		args.Set( "model", second->GetString( scepter ? "model" : "hilt" ) );
 		args.Set( "throw_hilt_def", secondDef );
 		idEntity *left = NULL;
 		if ( gameLocal.SpawnEntityDef( args, &left, false ) && left ) {
@@ -294,7 +299,9 @@ void jkxJedi::Spawn( ) {
 			left->GetPhysics( )->SetAxis( mat3_identity );
 			left->GetPhysics( )->SetContents( 0 );
 			spawnArgs.SetInt( "offhandHilt", gameLocal.GetSpawnId( left ) );
-			spawnArgs.SetInt( "secondBladeIndex", 8 );
+			if ( !scepter ) {
+				spawnArgs.SetInt( "secondBladeIndex", 8 );
+			}
 		}
 	}
 }
@@ -463,6 +470,7 @@ void jkxJedi::CheckCloak( ) {
 }
 
 void jkxJedi::OnDeath( ) {
+	EndSpecialJK3( );
 	if ( IsShadowtrooper( ) ) {
 		SetCloaked( false );
 		idDict args;
@@ -868,7 +876,7 @@ void jkxJedi::AlliedSplashDamage( idEntity *inflictor, idEntity *attacker, const
 
 void jkxJedi::AdjustHealthByDamage( int damage ) {
 	// Outcast G_Damage still calls the allied NPC pain function for splash.
-	if ( !alliedSplash ) {
+	if ( !alliedSplash && spawnArgs.GetInt( "swordInvincibleUntil" ) <= gameLocal.time ) {
 		idAI::AdjustHealthByDamage( damage );
 	}
 }
@@ -4201,12 +4209,18 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 			return false;
 		}
 	}
-	const char *clip = power == FORCE_LIGHTNING && rank == 1 ? "BOTH_FORCELIGHTNING" : powerDef.clip;
+	const bool spinThrow =
+		power == FORCE_SABER_THROW && AcademyBehavior( ) && jkx::ForceClass( *this, "alora" ) && saberAnimLevel == 6 &&
+		!SaberInFlight( ) &&
+		( target.GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( ) ).LengthSqr( ) >= Square( 120.0f );
+	const char *clip	   = spinThrow								 ? "BOTH_ALORA_SPIN_THROW"
+							 : power == FORCE_LIGHTNING && rank == 1 ? "BOTH_FORCELIGHTNING"
+																	 : powerDef.clip;
 	const bool	forceThrow = power == FORCE_PUSH || power == FORCE_PULL;
 	const bool	moving	   = physicsObj.GetLinearVelocity( ).LengthSqr( ) > 0.0f;
 	const bool	down	   = tactic == KNOCKDOWN || tactic == GETTING_UP;
-	const bool	torsoOnly =
-		channel || power == FORCE_SABER_THROW || ( forceThrow && ( moving || move.fl.crouching || down ) );
+	const bool	torsoOnly  = channel || ( power == FORCE_SABER_THROW && !spinThrow ) ||
+							 ( forceThrow && ( moving || move.fl.crouching || down ) );
 	if ( clip != NULL && !StartPhase( next, clip, power == FORCE_GRIP, torsoOnly || forceThrow ) ) {
 		return false;
 	}
@@ -5812,6 +5826,8 @@ void jkxJedi::CombatTimersUpdate( idEntity &opponent ) {
 	ConsumeSaberEvents( );
 }
 
+#include "../jk3sp/ai/JediSpecial.inl"
+
 bool jkxJedi::CombatDistance( idEntity &opponent, bool holdingGrip ) {
 	const int now = gameLocal.time;
 	if ( AcademyBehavior( ) && !aifl.scripted && opponent.IsType( idActor::Type ) &&
@@ -5863,6 +5879,9 @@ bool jkxJedi::CombatDistance( idEntity &opponent, bool holdingGrip ) {
 		}
 	}
 	bool	   pullAttack = false;
+	if ( AcademyBehavior( ) && !taunting && !holdingGrip && TrySpecialJK3( opponent ) ) {
+		return false;
+	}
 	const bool chosePower = !taunting && TryForcePower( pullAttack );
 	// Jedi_CombatDistance keeps the legs working during ordinary torso cuts.
 	// Scripted full-body moves retain control of the movement goal.
@@ -5920,6 +5939,9 @@ jk2::jediAttack_t jkxJedi::Combat( idEntity &opponent ) {
 	CombatTimersUpdate( opponent );
 	const int  now			  = gameLocal.time;
 	const bool distanceAttack = CombatDistance( opponent, holdingGrip );
+	if ( spawnArgs.FindKey( "jediSpecial" ) ) {
+		return jk2::jediAttack_t::HOLD;
+	}
 	// Jedi_Combat refreshes the opponent timestamp after CombatDistance, including a failed hunt.
 	if ( jk2::JediUpdateLastSeenLocation( enemy.fl.lockOrigin, opponent.IsType( idActor::Type ),
 										  GetPhysics( )->HasGroundContacts( ), other->HasGroundContacts( ) ) ) {
@@ -6095,6 +6117,10 @@ void jkxJedi::ThinkNPC( ) {
 						  legs->Length( ) - Max( 0, legs->GetEndTime( ) - gameLocal.time ), viewAxis[ 0 ].ToYaw( ) );
 	}
 	applyingFlipYaw = false;
+	if ( spawnArgs.FindKey( "jediSpecial" ) && InSpecialMoveJK3( ) ) {
+		UpdateBlade( );
+		return;
+	}
 	if ( DebugActions( ) ) {
 		idVec3 point;
 		if ( RearAttackWatchPoint( point ) ) {

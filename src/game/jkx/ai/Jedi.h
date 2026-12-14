@@ -198,6 +198,11 @@ private:
 	void CheckEnemyMovement( idEntity &opponent );
 	bool QuickReactions( ) const;
 	bool FastParryJK3( ) const;
+	bool StartSpecialJK3( const char *clip, const char *sound, int extra );
+	bool InSpecialMoveJK3( );
+	bool TrySpecialJK3( idEntity &opponent );
+	void ScepterDamageJK3( bool slam );
+	void EndSpecialJK3( );
 	int ReCalcParryTime( jk2::jediDefense_t defense, int torsoRemaining ) const;
 	stateResult_t State_Legs_SaberDuck( const stateParms_t &parms );
 	bool LateralEvasionActive( );
