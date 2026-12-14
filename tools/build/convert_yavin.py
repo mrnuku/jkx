@@ -637,8 +637,11 @@ def publish_duelists(base, run, *, gaits_only=False):
     jobs = []
     sounds = []
     clips = []
-    for command in read_jobs(game / plan, {"skeletal-skin", "sound", "skeletal-clip"}):
-        if command[0] == "skeletal-clip":
+    for command in read_jobs(game / plan, {"skeletal-skin", "sound", "skeletal-clip", "voice"}):
+        if command[0] == "voice":
+            if not gaits_only:
+                publish_character_voice(base, run, command[1])
+        elif command[0] == "skeletal-clip":
             clips.append(command)
         elif command[0] == "sound":
             sounds.append(command)
@@ -867,7 +870,7 @@ def read_jobs(path, allowed):
     for line in path.read_text(encoding="ascii").splitlines():
         fields = line.split()
         if (not fields or fields[0] not in allowed or len(fields) not in (
-                {"sound": (3,), "skeletal-clip": (6,), "skeletal-skin": (5, 6)}[fields[0]])
+                {"voice": (2,), "sound": (3,), "skeletal-clip": (6,), "skeletal-skin": (5, 6)}[fields[0]])
                 or any(not re.fullmatch(r"[a-zA-Z0-9_./|*-]+", arg) or ".." in arg for arg in fields)):
             raise ValueError(f"Invalid converter job {line}")
         jobs.append(fields)

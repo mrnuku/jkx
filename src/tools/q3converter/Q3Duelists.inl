@@ -209,6 +209,7 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 		return false;
 	}
 	idDict models;
+	idStrList voices;
 	idDict clips;
 	idDict bindingsBySpeed;
 	idStr  out;
@@ -225,6 +226,17 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 		const bool	infantry = npcClass == "class_tusken" || npcClass == "class_noghri";
 		if ( infantry && idStr::Icmpn( profile.GetString( "weapon" ), "wp_", 3 ) ) {
 			return false;
+		}
+		if ( plan && ( infantry || !idStr::Icmp( role, "rosh_dark" ) || !idStr::Icmp( role, "dkothos" ) ||
+					   !idStr::Icmp( role, "vkothos" ) ) ) {
+			const idStr speaker = profile.GetString( "snd" );
+			if ( !idGameDirPolicy::IsPortableSegment( speaker ) ) {
+				return false;
+			}
+			if ( voices.FindIndex( speaker ) < 0 ) {
+				voices.Append( speaker );
+				out += "voice " + speaker + "\n";
+			}
 		}
 		const idStr model = profile.GetString( "playerModel" );
 		const idStr skin  = idStr( "model_" ) + profile.GetString( "customSkin", "default" );
