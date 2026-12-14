@@ -456,3 +456,5 @@ Academy escape follow-up. BreakForceJK3 owns the three escape rolls. RepelDrain 
 ### JK3SP defensive Force decisions
 
 AI_Jedi.cpp Jedi_Pain maps to jkxJedi::DamageFrom and PainDefenseJK3 after hostile health loss. Grip, Drain and Lightning damage can request Absorb. Ordinary damage must exceed the randomized threshold before considering Protect. The attacker type, difficulty, rank and boss draws gate the request. JediForceJK3 also applies the long-range boss restraint against players, with Kyle exempt there. BossCharacterJK3 follows NPC_spawn class and type overrides. BlockLightningJK3 uses the held controller and native view axes. This is source evidence. A scripted attack that removes no health never reaches the pain choice.
+
+Academy saber follow-ups now pass the acting Jedi into the shared controller. The hilt definition supplies maxChain. Rage recovery, active Rage and hilt-specific limits precede common style rules. This does not establish autonomous dual or staff tactics.

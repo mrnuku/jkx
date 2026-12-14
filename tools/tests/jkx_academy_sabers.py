@@ -41,6 +41,13 @@ def run(q4):
     cfg = PROFILE / "jkx/configs/academy_sabers.cfg"
     unit = cfg.with_suffix(".script")
     setup = """
+void pairTargets() {
+    entity leftSide = sys.getEntity("leftSide");
+    entity rightSide = sys.getEntity("rightSide");
+    $player1.setViewAngles('0 0 0');
+    leftSide.setOrigin($player1.getOrigin() + '0 72 8');
+    rightSide.setOrigin($player1.getOrigin() - '0 72 -8');
+}
 void jumpRank() {
     $player1.setKey("force_jump_level","3");
 }
@@ -60,6 +67,10 @@ void provokeCounter() {
                 "give all", "pm_thirdPerson 1", "testWeaponScope weapon_saber", "waitMsec 1800",
                 "saber single_2 single_3", "saberColor 1 green", "saberColor 2 purple", "waitMsec 1400",
                 "testMission call jumpRank configs/" + unit.name, "screenshot sabpair", "openq4_testInput 1280 attack", "waitMsec 2200", "openq4_testInput 0",
+                'spawn academy_reborn name leftSide title jk3 team 1 health 500 origin "304 -4770 475" neverDormant 1',
+                'spawn academy_reborn name rightSide title jk3 team 1 health 500 origin "304 -4910 475" neverDormant 1',
+                "testMission call pairTargets", "waitMsec 160", "openq4_testInput 120 attack left 127",
+                "waitMsec 1800", "openq4_testInput 0", "remove leftSide", "remove rightSide", "waitMsec 500",
                 "openq4_testInput 250 attack zoom", "waitMsec 4500", "openq4_testInput 0",
                 "openq4_testInput 150 jump attack forward 127", "waitMsec 3200", "openq4_testInput 0", "saberAttackCycle", "waitMsec 400", "saber dual_1",
                 "saberColor 1 blue orange", "waitMsec 1200", "screenshot sabstaff", "openq4_testInput 1280 attack", "waitMsec 2200", "openq4_testInput 0",
@@ -96,6 +107,7 @@ void provokeCounter() {
     assert "SABER_UNLOCK " in log and "SABER_LOCK_INTERRUPTED" not in log
     for actor, pair in [("player1", "ST_S"), ("counter", "S_ST")]:
         assert re.search(rf"SABER_POSE .*actor={actor} .*torso=BOTH_LK_{pair}_T_B_1_[WL]", log), actor
+    assert re.search(r"SABER_BIND actor=player1 .*clip=BOTH_A6_LR both=1", log)
     for clip in ("BOTH_A6_SABERPROTECT", "BOTH_A7_SOULCAL"):
         costs = re.findall(rf"SABER_KATA clip={clip} power=(\d+) remaining=(\d+)", log)
         assert len(costs) == 1 and int(costs[0][0]) - int(costs[0][1]) == 50, (clip, costs)

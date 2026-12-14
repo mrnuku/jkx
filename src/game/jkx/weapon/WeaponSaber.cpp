@@ -1453,7 +1453,7 @@ void jkxWeaponSaber::AdvanceRemoteWindup( ) {
 		return;
 	}
 	const int				   windup = saberMoves.StartTime( );
-	const jkx::saberMoveName_t next	  = saberMoves.Successor( false, jkx::SABER_R, moveStyle );
+	const jkx::saberMoveName_t next	  = saberMoves.Successor( *owner, false, jkx::SABER_R, moveStyle );
 	if ( jkxSaberMoveController::Phase( next ) != jkxSaberMoveController::PHASE_STRIKE || !StartMove( next ) ) {
 		return;
 	}
@@ -2672,6 +2672,9 @@ bool jkxWeaponSaber::StartMove( jkx::saberMoveName_t move, jkxSaberMoveControlle
 		gameLocal.isClient && owner->IsLocalClient( ) && saberMoves.Phase( ) == jkxSaberMoveController::PHASE_STRIKE
 			? saberMoves.StartTime( )
 			: -1;
+	if ( moveStyle == 6 && jkx::AcademySaber( owner ) ) {
+		move = jkx::DualAttackJK3( *owner, move );
+	}
 	const bool started =
 		saberMoves.Play( *owner, move, moveStyle, stationary, false, event,
 						 gameLocal.isClient && !owner->IsLocalClient( ) && event == jkxSaberMoveController::ADVANCE
@@ -2755,7 +2758,8 @@ stateResult_t jkxWeaponSaber::AdvanceSaberAttack( ) {
 	if ( saberMoves.Current( ) == jkx::LS_READY ) {
 		saberMoves.Reset( );
 		idVec3 velocity;
-		const char *clip = advance == jkx::LS_NONE ? SelectSpecial( moveStyle, velocity ) : NULL;
+		const char *clip =
+			advance == jkx::LS_NONE || jkx::AcademySaber( owner ) ? SelectSpecial( moveStyle, velocity ) : NULL;
 		if ( clip != NULL ) {
 			if ( StartSpecial( clip, velocity, rank ) ) {
 				return SRESULT_WAIT;
@@ -2782,7 +2786,7 @@ stateResult_t jkxWeaponSaber::AdvanceSaberAttack( ) {
 					}
 				}
 			}
-			nextMove = saberMoves.Successor( true, strikeStart, moveStyle );
+			nextMove = saberMoves.Successor( *owner, true, strikeStart, moveStyle );
 		}
 	} else {
 		const jkx::saberQuadrant_t end = jkx::saberMoveData[ saberMoves.Current( ) ].endQuad;
@@ -2794,7 +2798,8 @@ stateResult_t jkxWeaponSaber::AdvanceSaberAttack( ) {
 			directionalInput && saberMoves.Phase( ) == jkxSaberMoveController::PHASE_RETURN
 				? saberMoves.AttackMoveForQuad( next )
 				: jkx::LS_NONE;
-		nextMove = saberMoves.Successor( wsfl.attack && ( directionalInput || moveStyle == 1 ||
+		nextMove = saberMoves.Successor( *owner,
+										 wsfl.attack && ( directionalInput || moveStyle == 1 ||
 														  saberMoves.Phase( ) == jkxSaberMoveController::PHASE_GUARD ||
 														  saberMoves.Phase( ) == jkxSaberMoveController::PHASE_RECOIL ),
 										 next, moveStyle, intent );
