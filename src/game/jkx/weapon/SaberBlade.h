@@ -355,16 +355,18 @@ inline const idDict *SaberHiltDefinition( const idAnimatedEntity &hilt ) {
 }
 
 inline bool SaberHiltSocket( idAnimatedEntity &hilt, const idDict &definition, idVec3 &offset, idMat3 &socket ) {
-	const jointHandle_t joint = hilt.GetAnimator( )->GetJointHandle( definition.GetString( "saber_flash_joint" ) );
+	const bool			configured = definition.FindKey( "blade1_joint" ) != NULL;
+	const jointHandle_t joint	   = hilt.GetAnimator( )->GetJointHandle(
+		definition.GetString( configured ? "blade1_joint" : "saber_flash_joint" ) );
 	idVec3				local;
 	idMat3				localAxis;
 	idMat3				flash;
 	if ( joint == INVALID_JOINT || !hilt.GetAnimator( )->GetJointTransform( joint, gameLocal.time, local, localAxis ) ||
-		 !definition.GetMatrix( "saber_flash_axis", NULL, flash ) ) {
+		 !definition.GetMatrix( configured ? "blade1_axis" : "saber_flash_axis", NULL, flash ) ) {
 		return false;
 	}
 	socket = flash * localAxis;
-	offset = local + definition.GetVector( "saber_flash_origin" ) * localAxis;
+	offset = local + definition.GetVector( configured ? "blade1_origin" : "saber_flash_origin" ) * localAxis;
 	return true;
 }
 

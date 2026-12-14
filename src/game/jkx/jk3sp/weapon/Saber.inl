@@ -1,5 +1,7 @@
 // Academy SP equipment. The player owns the saved selection independently of weapon switches.
 namespace jkx {
+static idCVar g_fighting_style( "g_fighting_style", "2", CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER,
+								"Academy starting single style", 1, 3 );
 static idCVar g_saber( "g_saber", "single_1", CVAR_GAME | CVAR_ARCHIVE, "Academy primary hilt" );
 static idCVar g_saber2( "g_saber2", "", CVAR_GAME | CVAR_ARCHIVE, "Academy secondary hilt" );
 static idCVar g_saber_color( "g_saber_color", "yellow", CVAR_GAME | CVAR_ARCHIVE, "Academy primary color" );
@@ -43,11 +45,18 @@ static bool SetSaber( idPlayer &actor, const char *first, const char *second ) {
 		return false;
 	}
 	idDict &args = actor.spawnArgs;
+	if ( !args.FindKey( "sab_singleStyle" ) ) {
+		args.SetInt( "sab_singleStyle", g_fighting_style.GetInteger( ) );
+		args.SetInt( "sab_stylesKnown", args.GetInt( "saberStylesKnown" ) | ( 1 << g_fighting_style.GetInteger( ) ) );
+	}
 	args.Set( "sab_primary", first );
 	args.Set( "sab_secondary", second );
 	for ( int i = 1; i <= 2; ++i ) {
 		const idDict *def	= i == 1 ? primary : secondary;
 		const int	  count = def ? def->GetInt( "numBlades", "1" ) : 0;
+		for ( int blade = count + 1; blade <= 8; ++blade ) {
+			args.Delete( va( "sab_color%d_%d", i, blade ) );
+		}
 		args.SetInt( va( "sab_mask%d", i ), ( 1 << count ) - 1 );
 		for ( int blade = 1; blade <= count; ++blade ) {
 			const char *color = i == 1 ? g_saber_color.GetString( ) : g_saber2_color.GetString( );
@@ -88,24 +97,14 @@ static void CopySaberState( const idDict &from, idDict &to ) {
 
 static bool CanThrowSaber( const idPlayer &actor ) {
 	const idDict *def = EquippedSaber( &actor );
+	if ( def && !( actor.spawnArgs.GetInt( "sab_mask1" ) & 1 ) ) {
+		return false;
+	}
 	return !def || def->GetBool( "throwable", "1" ) ||
 		   ( actor.spawnArgs.GetInt( "sab_mask1" ) == 1 && def->GetBool( "singleBladeThrowable" ) );
 }
 
-static void SaberCommand( const idCmdArgs &cmd ) {
-	idPlayer  *actor = gameLocal.GetLocalPlayer( );
-	const bool cycle = !idStr::Icmp( cmd.Argv( 0 ), "saberAttackCycle" );
-	const bool color = !idStr::Icmp( cmd.Argv( 0 ), "saberColor" );
-	if ( !AcademySaber( actor ) ) {
-		if ( cycle && actor && !gameLocal.isMultiplayer && actor->GetGameTitle( ) == GAME_JK2 ) {
-			saberStyle.SetInteger( saberStyle.GetInteger( ) % 3 + 1 );
-		} else if ( color && cmd.Argc( ) == 2 ) {
-			saberColor.SetString( cmd.Argv( 1 ) );
-		} else if ( color ) {
-			gameLocal.Printf( "saberColor %s\n", saberColor.GetString( ) );
-		}
-		return;
-	}
+static void SaberCommandJK3( const idCmdArgs &cmd, idPlayer *actor, bool cycle, bool color ) {
 	InitSabers( *actor );
 	idDict		 &args	  = actor->spawnArgs;
 	const idDict *primary = EquippedSaber( actor );
@@ -128,7 +127,15 @@ static void SaberCommand( const idCmdArgs &cmd ) {
 			args.SetInt( "sab_mask1",
 						 args.GetInt( "sab_mask1" ) > 1 ? 1 : ( 1 << primary->GetInt( "numBlades" ) ) - 1 );
 		} else {
-			args.SetInt( "sab_singleStyle", SaberStyleJK3( *actor ) % 3 + 1 );
+			const int known = args.GetInt( "sab_stylesKnown" ) | args.GetInt( "saberStylesKnown" );
+			int		  style = SaberStyleJK3( *actor );
+			for ( int i = 0; i < 3; ++i ) {
+				style = style % 3 + 1;
+				if ( known & ( 1 << style ) ) {
+					args.SetInt( "sab_singleStyle", style );
+					break;
+				}
+			}
 		}
 	} else {
 		const int	  slot = atoi( cmd.Argv( 1 ) );
@@ -169,11 +176,4 @@ static void SaberCommand( const idCmdArgs &cmd ) {
 					  args.GetInt( "sab_mask2" ), SaberStyleJK3( *actor ), args.GetString( "sab_color1_1" ),
 					  args.GetString( "sab_color1_2" ), args.GetString( "sab_color2_1" ) );
 }
-}
-
-void jkxWeaponSaber::RegisterCommands( ) {
-	cmdSystem->AddCommand( "saber", jkx::SaberCommand, CMD_FL_GAME, "select Academy hilts" );
-	cmdSystem->AddCommand( "saberBlade", jkx::SaberCommand, CMD_FL_GAME, "toggle an Academy blade" );
-	cmdSystem->AddCommand( "saberColor", jkx::SaberCommand, CMD_FL_GAME, "select blade color" );
-	cmdSystem->AddCommand( "saberAttackCycle", jkx::SaberCommand, CMD_FL_GAME, "cycle saber style or active blades" );
 }
