@@ -1,3 +1,5 @@
+#include "../../weapon/SaberOffense.h"
+
 // Raven AI_RocketTrooper.cpp. Jet ownership is independent of AI path ownership.
 bool jkxStormtrooper::FlyStartJK3( int duration ) {
 	if ( gameLocal.time < spawnArgs.GetInt( "jetRecharge" ) || move.moveType == MOVETYPE_FLY ) {
@@ -14,6 +16,8 @@ bool jkxStormtrooper::FlyStartJK3( int duration ) {
 	spawnArgs.SetInt( "heightChange", 0 );
 	SetMoveType( MOVETYPE_FLY );
 	physicsObj.UseFlyMove( true );
+	StartSound( "snd_takeoff", SND_CHANNEL_ITEM, 0, false, NULL );
+	StartSound( "snd_jet", SND_CHANNEL_BODY, 0, false, NULL );
 	idVec3 velocity = physicsObj.GetLinearVelocity( );
 	velocity.z		= DecisionDelay( 50, 125 );
 	physicsObj.SetLinearVelocity( velocity );
@@ -26,6 +30,10 @@ bool jkxStormtrooper::FlyStartJK3( int duration ) {
 
 void jkxStormtrooper::FlyStopJK3( ) {
 	spawnArgs.Delete( "jetPackTime" );
+	StopSound( SND_CHANNEL_BODY, false );
+	if ( health > 0 && !IsHidden( ) && !CinematicOwnsBehavior( ) ) {
+		StartSound( "snd_land", SND_CHANNEL_ITEM, 0, false, NULL );
+	}
 	spawnArgs.SetInt( "jetRecharge", gameLocal.time + DecisionDelay( 1000, 5000 ) );
 	spawnArgs.SetInt( "jumpChaseDebounce", gameLocal.time + DecisionDelay( 500, 2000 ) );
 	if ( move.moveType == MOVETYPE_FLY ) {
@@ -61,6 +69,63 @@ void jkxStormtrooper::AdjustFlySpeed( idVec3 &velocity ) {
 	}
 }
 
+// RT_CheckJump / NPC_TryJump. Convert Raven's launch speed to a Q4
+// ballistic request. The physics hull has to clear the entire arc.
+bool jkxStormtrooper::CheckJetJump( bool rocket ) {
+	const int now = gameLocal.time;
+	if ( !physicsObj.OnGround( ) || spawnArgs.GetInt( "jetPackTime" ) || !spawnArgs.GetBool( "nav_can_jump" ) ||
+		 spawnArgs.GetBool( "no_acrobatics" ) || IsHoldingPosition( ) || !RangedChaseEnabled( ) ||
+		 now < spawnArgs.GetInt( "jumpNextCheckTime" ) || now < spawnArgs.GetInt( "jumpChaseDebounce" ) ) {
+		return false;
+	}
+	const idVec3 origin = physicsObj.GetOrigin( );
+	const idVec3 delta	= enemy.lastKnownPosition - origin;
+	const float	 span	= delta.ToVec2( ).Length( );
+	if ( !jkx::JetJumpRange( rocket, span, delta.z ) ) {
+		return false;
+	}
+	const idAnimBlend &legs = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
+	if ( jk2::InKnockdown( legs, now ) || jkx::SpinFlipOrRollPose( legs.AnimFullName( ) ) ) {
+		return false;
+	}
+	const idAngles direction = ( delta * viewAxis.Transpose( ) ).ToAngles( );
+	const bool	   blocked	 = move.fl.blocked && now - move.lastMoveTime >= 2000;
+	if ( !blocked && ( ( !enemy.fl.visible && now - enemy.lastVisibleTime > 500 ) ||
+					   idMath::Fabs( idMath::AngleNormalize180( direction.yaw ) ) > 20 ||
+					   idMath::Fabs( idMath::AngleNormalize180( direction.pitch ) ) > 60 ) ) {
+		return false;
+	}
+	trace_t path;
+	gameLocal.TraceBounds( this, path, origin, enemy.lastKnownPosition, physicsObj.GetBounds( ), MASK_MONSTERSOLID,
+						   this );
+	if ( path.fraction == 1 || gameLocal.GetTraceEntity( path ) == GetEnemy( ) ) {
+		return false;
+	}
+	spawnArgs.SetInt( "jumpNextCheckTime", now + DecisionDelay( 1000, 2000 ) );
+	const idVec3 target = enemy.lastKnownPosition;
+	trace_t		 floor;
+	gameLocal.TracePoint( this, floor, target + idVec3( 0, 0, 1 ), target + idVec3( 0, 0, -72 ), MASK_SOLID, this );
+	if ( floor.fraction >= 1 || floor.c.normal.z < 0.7f ) {
+		return false;
+	}
+	const float travel = delta.Length( ) / idMath::ClampFloat( 30, 500, delta.Length( ) );
+	const float speed  = ( delta / travel - physicsObj.GetGravity( ) * ( 0.5f * travel ) ).Length( );
+	idVec3		aim;
+	if ( !PredictTrajectory( origin, target, speed, physicsObj.GetGravity( ), physicsObj.GetClipModel( ),
+							 MASK_MONSTERSOLID, 1024, this, GetEnemy( ), 0, aim ) ) {
+		return false;
+	}
+	StopMove( MOVE_STATUS_DONE );
+	physicsObj.SetLinearVelocity( aim * speed );
+	if ( rocket ) {
+		StartSound( "snd_takeoff", SND_CHANNEL_ITEM, 0, false, NULL );
+	}
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "JK3_JUMP actor=%s t=%d goal=%s speed=%.1f\n", GetName( ), now, target.ToString( ), speed );
+	}
+	return true;
+}
+
 bool jkxStormtrooper::RocketTrooperJK3( ) {
 	if ( idStr::Icmp( spawnArgs.GetString( "npc_class" ), "rockettrooper" ) || spawnArgs.GetBool( "weapon_none" ) ||
 		 spawnArgs.GetInt( "navgoal_riding_goal" ) ) {
@@ -72,7 +137,7 @@ bool jkxStormtrooper::RocketTrooperJK3( ) {
 		FlyStartJK3( 0 );
 	}
 	if ( !spawnArgs.GetInt( "jetPackTime" ) ) {
-		return false;
+		return CheckJetJump( true );
 	}
 	TurnToward( enemy.lastKnownPosition );
 	const idVec3 delta = enemy.lastKnownPosition - physicsObj.GetOrigin( );

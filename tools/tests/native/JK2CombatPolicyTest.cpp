@@ -17,6 +17,9 @@ static_assert( OrderAt( weapon_t::WP_TUSKEN_RIFLE, 70, true, false ) == infantry
 static_assert( OrderAt( weapon_t::WP_DISRUPTOR, 256 ) == infantryOrder_t::Ordinary );
 static_assert( OrderAt( weapon_t::WP_DISRUPTOR, 257 ) == infantryOrder_t::Scope );
 static_assert( jkx::TroopEligible( weapon_t::WP_REPEATER, true ) );
+static_assert( !jkx::JetJumpRange( true, 255, 31 ) && jkx::JetJumpRange( true, 255, 32 ) );
+static_assert( jkx::JetJumpRange( true, 1200, -1000 ) && !jkx::JetJumpRange( true, 1201, -1000 ) );
+static_assert( !jkx::JetJumpRange( false, 751, 0 ) && !jkx::JetJumpRange( false, 500, -451 ) );
 static_assert( !jkx::BobaRocketRange( 300 ) && !jkx::BobaRocketRange( 2000 ) && jkx::BobaRocketRange( 301 ) );
 static_assert( jkx::BobaFleeBonus( 0 ) == 6000 && jkx::BobaFleeBonus( 5 ) == 1000 && jkx::BobaFleeBonus( 7 ) == 0 );
 static_assert( !jkx::RocketShotSafe( weapon_t::WP_ROCKET_LAUNCHER, false, 128 * 128 - 1 ) );

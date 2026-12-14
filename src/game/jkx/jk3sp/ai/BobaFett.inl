@@ -1,5 +1,15 @@
 // Academy AI_BobaFett.cpp. Tactical state lives with the actor, including
 // deadlines and encounter count. Movement and projectile creation stay native.
+// NPC_spawn sets FL_UNDYING. The SDK's undying flag would prevent even
+// nonlethal hits and make the low-health retreat unreachable.
+void jkxStormtrooper::AdjustHealthByDamage( int damage ) {
+	if ( damage >= health && health > 0 && AcademyBehavior( ) && spawnArgs.GetBool( "boba_undying" ) &&
+		 !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "bobafett" ) ) {
+		damage = health - 1;
+	}
+	jkxNPC::AdjustHealthByDamage( damage );
+}
+
 bool jkxStormtrooper::BobaPoint( bool sniper, bool respawn ) {
 	const int	 flag		  = sniper ? 32 : 2; // CPF_SNIPE / CPF_FLEE
 	const idVec3 from		  = respawn ? enemy.lastKnownPosition : physicsObj.GetOrigin( );
@@ -20,6 +30,22 @@ bool jkxStormtrooper::BobaPoint( bool sniper, bool respawn ) {
 			if ( ( owner.GetEntity( ) && owner.GetEntity( ) != this ) || !CombatPointDestination( *point, dest ) ) {
 				continue;
 			}
+			// CombatPointDestination samples the floor at the centre. Settle
+			// the whole hull from the authored marker on slopes and stairs.
+			trace_t		 floor;
+			const idVec3 fromMarker = point->GetPhysics( )->GetOrigin( );
+			gameLocal.TraceBounds( this, floor, fromMarker, dest + physicsObj.GetGravityNormal( ),
+								   physicsObj.GetBounds( ), MASK_MONSTERSOLID, this );
+			if ( floor.fraction <= 0 || floor.fraction >= 1 || floor.c.normal.z < 0.7f ||
+				 ( floor.c.entityNum != ENTITYNUM_WORLD && gameLocal.GetTraceEntity( floor ) &&
+				   gameLocal.GetTraceEntity( floor )->IsType( idActor::Type ) ) ) {
+				if ( DebugActions( ) ) {
+					gameLocal.Printf( "JK3_BOBA_REJECT actor=%s goal=%s floor=%.3f normal=%s\n", GetName( ),
+									  point->GetName( ), floor.fraction, floor.c.normal.ToString( ) );
+				}
+				continue;
+			}
+			dest = floor.endpos - 0.25f * physicsObj.GetGravityNormal( );
 			trace_t clearance;
 			gameLocal.TraceBounds( this, clearance, dest, dest, physicsObj.GetBounds( ), MASK_MONSTERSOLID, this );
 			if ( clearance.fraction < 1 ) {
@@ -58,6 +84,10 @@ bool jkxStormtrooper::BobaPoint( bool sniper, bool respawn ) {
 	} else if ( !StartMove( MOVE_TO_POSITION, goal, bestArea, best, NULL, sniper ? 20 : 8 ) ) {
 		return false;
 	}
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "JK3_BOBA_POINT actor=%s goal=%s respawn=%d sniper=%d health=%d\n", GetName( ),
+						  best->GetName( ), respawn, sniper, health );
+	}
 	best->spawnArgs.SetInt( "cp_occupant", gameLocal.GetSpawnId( this ) );
 	spawnArgs.SetInt( "cp_point", gameLocal.GetSpawnId( best ) );
 	spawnArgs.SetInt( "cp_enemy", gameLocal.GetSpawnId( GetEnemy( ) ) );
@@ -68,7 +98,12 @@ void jkxStormtrooper::Event_BobaRespawn( ) {
 	if ( !spawnArgs.GetInt( "bobaFlee" ) || health <= 0 ) {
 		return;
 	}
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "JK3_BOBA_RETURN actor=%s enemy=%s scripted=%d\n", GetName( ),
+						  GetEnemy( ) ? GetEnemy( )->GetName( ) : "none", int( aifl.scripted ) );
+	}
 	if ( !GetEnemy( ) || GetEnemy( )->health <= 0 || aifl.scripted || !BobaPoint( false, true ) ) {
+		spawnArgs.SetInt( "bobaRetry", gameLocal.time + 1000 );
 		ReleaseCombatPoint( );
 		spawnArgs.Delete( "bobaFlee" );
 	}
@@ -186,6 +221,9 @@ bool jkxStormtrooper::BobaUpdate( ) {
 		}
 		spawnArgs.Delete( "flameTime" );
 		StopSound( SND_CHANNEL_WEAPON, false );
+	}
+	if ( !flee && CheckJetJump( false ) ) {
+		return true;
 	}
 	if ( !flee && !physicsObj.OnGround( ) && !spawnArgs.GetInt( "jetPackTime" ) &&
 		 physicsObj.GetLinearVelocity( ).z > 0 && now >= spawnArgs.GetInt( "jetRecharge" ) &&
