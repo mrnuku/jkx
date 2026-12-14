@@ -595,6 +595,10 @@ static bool CheckWeaponNumbers( ) {
 	static_assert( jkx::AbsorbGain( 1, 3 ) == 1 && jkx::AbsorbGain( 15, 2 ) == 10 && jkx::AbsorbGain( 0, 1 ) == 0 );
 	static_assert( jkx::RageInterval( 1 ) == 100 && jkx::RageInterval( 2 ) == 250 && jkx::RageInterval( 3 ) == 500 );
 	static_assert( jkx::RageRecovery( 2000, 7000 ) == 7000 && jkx::RageRecovery( 3000, 2900 ) == 13000 );
+	static_assert( jkx::HealAmountJK3( 0 ) == 3 && jkx::HealAmountJK3( 1 ) == 2 && jkx::HealAmountJK3( 2 ) == 1 );
+	static_assert( !jkx::SightVisible( 1, false, false, 32, 1 ) && jkx::SightVisible( 1, false, true, 6000, -1 ) );
+	static_assert( jkx::SightVisible( 1, true, false, 127, -1 ) && !jkx::SightVisible( 1, true, false, 1025, 1 ) );
+	static_assert( jkx::SightVisible( 2, false, false, 2000, 1 ) && !jkx::SightVisible( 3, true, false, 4000, 0.5f ) );
 	static_assert( jkx::DrainAmount( 3, true, 0 ) == 7 && jkx::DrainAmount( 2, false, 1 ) == 1 );
 	static_assert( jkx::DrainAmount( 1, true, 2 ) == 0 && jkx::DrainAmount( 3, false, 0 ) == 4 );
 	static_assert( StaffDamage( true, 0, 0 ) == 12 && StaffDamage( true, 2, 8 ) == 20 );

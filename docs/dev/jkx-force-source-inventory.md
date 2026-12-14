@@ -238,3 +238,13 @@ The campaign rank adapter accepts 0–3 from Academy ICARUS and stores ranks in 
 Yavin1b, tools/tests/jkx_academy_force.py, controlled rank 3. Protect, Absorb and Sight overlapped at 70, 40 and 20 energy. Rage refused at 20, cancelled both defenses at 100 and left 50. Early stop at 18000 with scheduled end 21752 set recovery to 24248 and prevented immediate reuse. This qualifies activation only.
 
 Academy SP Drain and incoming powers. ForceDrainJK3 uses native traces and the actor's current aim. The controlled Yavin1b victim started at 8 Force and 500 HP. Two ticks removed 4 Force each and the next tick removed 4 HP. Caster health moved from 60 through 64, 68 and 72. Release expired without additional ticks after FORCE_STOP. Grip, incoming throw and lightning protection are source checks only. Grab escape, AI reactions and immunity exceptions remain partial.
+
+### Academy power interactions and recovery
+
+Academy SP uses the actor variant for power eligibility. PlayerForce.inl keeps the common Heal interruption and timing checks. FP_MaxForceHeal and WP_ForcePowerRun add 3/2/1 HP per four energy on easy/medium/hard, capped at 75/50/25 respectively. Native tests cover the difficulty mapping. NPCs use the 25 HP cap. ForceDrainEnt schedules close contact separately from ranged ticks. Absorb nullifies Drain without receiving energy. Ground droids, probes and the mech are excluded. Remaining work includes the full grab counter decision, special immunities, saber locks during sustained casts, detailed Rage combat modifiers and save/reload qualification.
+
+For a character with assigned ranks use force_protect, force_absorb, force_rage, force_sight or force_drain. Release a console-held channel with forceStop. Generic force selection can hold Drain via the existing action. No menu, HUD or multiplayer rank changes.
+
+The staged close grab test recorded 5 HP transfers at 22744, 23384 and 24072 ms and stopped at 27128 with zero energy. The medium Heal sample measured 75 HP and zero energy from 25 and 100. These use controlled grants. No new ranks are granted by Yavin's authored spawn.
+
+Controlled damage on a second Yavin1b actor with both rank-three defenses active. The native damage command applied 20 tower-crush damage and then 10 lightning damage. HP went from 500 to 495 and stayed at 495. This verifies the damage hooks independently of caster targeting. It does not qualify every incoming throw, Grip or bolt interception.

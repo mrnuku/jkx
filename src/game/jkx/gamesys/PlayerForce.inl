@@ -132,7 +132,8 @@ void idPlayer::ForceHeal( ) {
 			StartJK2ForceGesture( *this, "BOTH_FORCEHEAL_START", 0 );
 		}
 		jkx::PlayForceCue( *this, "snd_heal" );
-		spawnArgs.SetInt( "force_heal_remaining", JK2_FORCE_HEAL_MAX_POINTS );
+		const int amount = jkx::AcademyForce( *this ) ? jkx::HealAmountJK3( g_skill.GetInteger( ) ) : 1;
+		spawnArgs.SetInt( "force_heal_remaining", JK2_FORCE_HEAL_MAX_POINTS * amount );
 		spawnArgs.SetInt( "force_heal_next", gameLocal.time );
 	}
 }
@@ -177,8 +178,10 @@ void idPlayer::UpdateJK2ForceHeal( ) {
 		return;
 	}
 	if ( gameLocal.time >= spawnArgs.GetInt( "force_heal_next" ) ) {
-		++health;
-		spawnArgs.SetInt( "force_heal_remaining", remaining - 1 );
+		const int amount = jkx::AcademyForce( *this ) ? jkx::HealAmountJK3( g_skill.GetInteger( ) ) : 1;
+		const int healed = Min( amount, Min( remaining, inventory.maxHealth - health ) );
+		health += healed;
+		spawnArgs.SetInt( "force_heal_remaining", remaining - healed );
 		spawnArgs.SetInt( "force_heal_next", gameLocal.time + ( rank == 3 ? 50 : 200 ) );
 		spawnArgs.SetInt( "forcePower", energy - JK2_FORCE_HEAL_PER_POINT );
 		spawnArgs.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
