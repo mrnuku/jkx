@@ -53,7 +53,12 @@ def run(q4, selected):
         if name == "no_roll":
             commands.extend(["testMission call blockRoll", "wait 3"])
         for duration, buttons in steps:
-            commands.extend([f"openq4_testInput {duration + 25} {buttons}", f"waitMsec {duration}", "testMission player1"])
+            commands.append(f"openq4_testInput {duration + 25} {buttons}")
+            if name == "vertical" and buttons.startswith("jump"):
+                # Sample the start before the held command expires on a late console tick.
+                commands.extend(["waitMsec 80", "testMission player1"])
+                duration -= 80
+            commands.extend([f"waitMsec {duration}", "testMission player1"])
         if name == "lost":
             commands.extend(["remove probe_wall", "waitMsec 90", "echo CONTACT_LOST", "testMission player1"])
             wall = None
