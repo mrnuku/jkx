@@ -212,6 +212,10 @@ private:
 	void CombatIdle( idEntity &opponent );
 	void ConsumeSaberEvents( );
 	int FixedSaberStyle( ) const;
+	int SaberStyleJK3( int requested ) const;
+	void UpdateSecondBlade( float extension, bool damaging );
+	idAnimatedEntity *OffhandHilt( ) const;
+	jkxSaberPresentation secondBlade;
 	void AdjustSaberAnimLevel( int requested );
 	bool WeaponBusy( ) const;
 	void CheckDecreaseSaberAnimLevel( bool attacking );

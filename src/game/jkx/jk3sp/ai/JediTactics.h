@@ -49,3 +49,10 @@ template<class Random> inline bool JediStartBackOffJK3( Random &random, int rank
 	return random( rank + 4 ) - 3 > jk2::RANK_CREWMAN;
 }
 }
+
+namespace jkx {
+inline int JediSaberStyleJK3( int current, int requested, int known, int fixed ) {
+	const int style = fixed ? fixed : requested < 1 ? 1 : requested > 7 ? 7 : requested;
+	return known & ( 1 << style ) ? style : current;
+}
+}

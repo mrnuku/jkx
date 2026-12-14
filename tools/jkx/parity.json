@@ -6514,9 +6514,12 @@
         },
         "jk3sp": {
           "source": ["game/AI_Jedi.cpp:Jedi_AdjustSaberAnimLevel", "game/AI_Jedi.cpp:Jedi_CheckDecreaseSaberAnimLevel"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"decision": "open"},
+          "classification": "specialized",
+          "notes": "Authored style mask limits adjustment, pain and riposte. Additional blades use contact history 1 or 8. Equipment changes still need qualification.",
+          "status": {"decision": "partial"},
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::SaberStyleJK3",
+          "reviewed": ["game/AI_Jedi.cpp:Jedi_AdjustSaberAnimLevel", "game/AI_Jedi.cpp:Jedi_CheckDecreaseSaberAnimLevel"],
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3mp": {

@@ -35,5 +35,41 @@ def roster():
     print(len(actors), "Academy Jedi profiles,", len(models), "model and skin bindings")
 
 
+def exchange(q4, role, skill):
+    from jkx_academy_force import PROFILE, ROOT, RUNTIME, native_run
+
+    name = f"academy-combat-{role}-{skill}"
+    cfg = PROFILE / "jkx/configs" / (name + ".cfg")
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1",
+                "com_skipLoadingContinue 1", "d_saberBattleLog 1", "ai_debugActions *",
+                f"g_skill {skill}", "devmap jk3/yavin1b", "waitMsec 10000", "notarget",
+                'spawn academy_luke name teacher team 0 origin "304 -4770 475" angle 270 neverDormant 1',
+                f'spawn academy_{role} name pupil team 1 origin "304 -4910 475" angle 90 neverDormant 1',
+                "waitMsec 9500", "quit"]
+    with cfg.open("x", encoding="ascii") as output:
+        output.write("\n".join(commands) + "\n")
+    try:
+        (PROFILE / (name + "-process.log")).unlink(missing_ok=True)
+        log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(strict=True),
+                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", name, ["+exec", "configs/" + cfg.name],
+                         180, visible=True)
+    finally:
+        cfg.unlink(missing_ok=True)
+    assert "JEDI_OPENING_STYLE actor=teacher" in log and "JEDI_OPENING_STYLE actor=pupil" in log
+    if role in {"reborn_dual", "alora_dual", "reborn_staff"}:
+        style, index = (7, 1) if role == "reborn_staff" else (6, 8)
+        assert f"actor=pupil style={style} index={index} " in log, name
+    print(name, "spawned", re.findall(r"JEDI_OPENING_STYLE actor=pupil.*", log))
+
+
 if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--q4", type=Path)
+    parser.add_argument("--role", choices=("reborn_new", "reborn_dual", "reborn_staff", "alora_dual",
+                                          "cultist_destroyer"), default="reborn_new")
+    parser.add_argument("--skill", type=int, choices=range(3), default=1)
+    args = parser.parse_args()
     roster()
+    if args.q4:
+        exchange(args.q4, args.role, args.skill)

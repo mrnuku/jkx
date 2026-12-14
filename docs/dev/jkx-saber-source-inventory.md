@@ -2581,3 +2581,5 @@ PM_SetSaberMove and G_CheckEnemyPresence map to DualAttackJK3 for the human play
 Remaining differences include complete autonomous offhand and staff use by Jedi, knockdown recovery inhibition during a finisher, simultaneous multi-blade reaction arbitration, special kick and pull sequences, alternate hilt move overrides, flight while wielding a second saber and superbreak decisions. Academy MP combat remains outside this SP evidence.
 
 Academy duelists retain multiple known styles and hilt identities from NPC_stats. Verify blade execution separately.
+
+Jedi held submission uses the shared controller index layout for the 40 converted Academy profiles. Contact history stays in the controller. Offhand flight and disarm need separate runtime checks.

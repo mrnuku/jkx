@@ -218,6 +218,10 @@ void jkxJedi::Spawn( ) {
 						  spawnArgs.GetString( "npc_rank" ), saberAnimLevel );
 	}
 	move.fl.allowDirectional = true;
+	if ( AcademyBehavior( ) && !spawnArgs.GetBool( "saber_equipped", "1" ) ) {
+		spawnArgs.SetBool( "no_ranged_fire", true );
+		return;
+	}
 	idDict args;
 	args.Set( "classname", "duelist_hilt" );
 	args.Set( "title", jkx::GameTitleName( GetGameTitle( ) ) );
@@ -245,6 +249,13 @@ void jkxJedi::Spawn( ) {
 	}
 	if ( academy ) {
 		spawnArgs.SetInt( "sab_maxChain", definition->GetInt( "maxChain" ) );
+		spawnArgs.SetBool( "sithSword", !idStr::Icmp( definition->GetString( "saberType" ), "SABER_SITH_SWORD" ) );
+		if ( !definition->GetBool( "throwable", "1" ) ) {
+			spawnArgs.SetInt( "force_saber_throw_level", 0 );
+		}
+		if ( definition->GetInt( "numBlades", "1" ) == 2 ) {
+			spawnArgs.SetInt( "secondBladeIndex", 1 );
+		}
 		spawnArgs.SetFloat( "saberLengthMax", definition->GetFloat( "saberLength", "32" ) );
 		if ( definition->FindKey( "soundOn" ) ) {
 			spawnArgs.Set( "snd_saber_on", definition->GetString( "soundOn" ) );
@@ -267,6 +278,31 @@ void jkxJedi::Spawn( ) {
 							  model != NULL ? model->Name( ) : "<missing>" );
 		}
 	}
+	if ( academy && spawnArgs.FindKey( "saber2" ) ) {
+		const idStr	  secondDef = idStr( "jk3_saber_" ) + spawnArgs.GetString( "saber2" );
+		const idDict *second	= gameLocal.FindEntityDefDict( secondDef, false );
+		if ( !second || animator.GetJointHandle( "lhang_tag_bone" ) == INVALID_JOINT ) {
+			gameLocal.Warning( "Missing left saber binding %s on %s", secondDef.c_str( ), GetName( ) );
+			return;
+		}
+		args.Set( "model", second->GetString( "hilt" ) );
+		args.Set( "throw_hilt_def", secondDef );
+		idEntity *left = NULL;
+		if ( gameLocal.SpawnEntityDef( args, &left, false ) && left ) {
+			left->BindToJoint( this, "lhang_tag_bone", true );
+			left->GetPhysics( )->SetOrigin( vec3_origin );
+			left->GetPhysics( )->SetAxis( mat3_identity );
+			left->GetPhysics( )->SetContents( 0 );
+			spawnArgs.SetInt( "offhandHilt", gameLocal.GetSpawnId( left ) );
+			spawnArgs.SetInt( "secondBladeIndex", 8 );
+		}
+	}
+}
+
+idAnimatedEntity *jkxJedi::OffhandHilt( ) const {
+	idEntityPtr<idAnimatedEntity> left;
+	left.SetSpawnId( spawnArgs.GetInt( "offhandHilt" ) );
+	return left.GetEntity( );
 }
 
 jkxJedi::~jkxJedi( ) {
@@ -385,7 +421,8 @@ void jkxJedi::Restore( idRestoreGame *in ) {
 	in->ReadInt( phaseEnd );
 	in->ReadInt( nextAttack );
 	in->ReadBool( counter );
-	if ( savedPhase < READY || savedPhase > WALL_EVASION || saberAnimLevel < 1 || saberAnimLevel > 5 ) {
+	if ( savedPhase < READY || savedPhase > WALL_EVASION || saberAnimLevel < 1 ||
+		 saberAnimLevel > ( AcademyBehavior( ) ? 7 : 5 ) ) {
 		in->Error( "Invalid JKX duelist saber sequence" );
 		return;
 	}
@@ -445,6 +482,10 @@ void jkxJedi::OnDeath( ) {
 	saberMoves.Reset( );
 	saberMoves.ClearBladeHistory( );
 	EndForceChannel( false );
+	secondBlade.Clear( );
+	if ( spawnArgs.GetInt( "offhandHilt" ) && OffhandHilt( ) ) {
+		OffhandHilt( )->Hide( );
+	}
 	if ( SaberInFlight( ) && hilt.GetEntity( ) ) {
 		const idVec3 position = spawnArgs.GetVector( "npc_saber_position" );
 		if ( !spawnArgs.FindKey( "saberDroppedVelocity" ) ) {
@@ -769,7 +810,7 @@ void jkxJedi::PlaySaberPain( int anim ) {
 	const int  deadline	  = saberMoves.EndTime( );
 	nextAttack			  = Max( nextAttack, deadline );
 	saberMoves.Reset( );
-	saberAnimLevel = 1;
+	saberAnimLevel = AcademyBehavior( ) ? SaberStyleJK3( 1 ) : 1;
 	spawnArgs.SetInt( "saberAnimLevel", saberAnimLevel );
 	tactic	   = legsOnly ? READY : RECOVER;
 	phaseStart = gameLocal.time;
@@ -2152,7 +2193,20 @@ void jkxJedi::TryAttack( jk2::jediAttack_t request ) {
 	}
 }
 
+int jkxJedi::SaberStyleJK3( int requested ) const {
+	const int	known	= spawnArgs.GetInt( "saberStylesKnown" );
+	const int	current = spawnArgs.GetInt( "saberAnimLevel" );
+	const char *type	= spawnArgs.GetString( "npc_type" );
+	const bool	cultist = !idStr::Icmpn( type, "cultist_saber", 13 );
+	const int	fixed	= cultist ? ( !idStr::Icmpn( type, "cultist_saber_all", 17 ) ? 0 : FixedSaberStyle( ) )
+								  : jkx::JediRankStyle( team == TEAM_STROGG, Rank( ) );
+	return jkx::JediSaberStyleJK3( current, requested, known, fixed );
+}
+
 int jkxJedi::FixedSaberStyle( ) const {
+	if ( AcademyBehavior( ) ) {
+		return idMath::ClampInt( 1, 7, spawnArgs.GetInt( "saber_style", "1" ) );
+	}
 	const char *npcClass = spawnArgs.GetString( "npc_class", GetEntityDefName( ) );
 	if ( !idStr::Icmp( npcClass, "tavion" ) ) {
 		return 5;
@@ -2166,7 +2220,9 @@ int jkxJedi::FixedSaberStyle( ) const {
 void jkxJedi::AdjustSaberAnimLevel( int requested ) {
 	const int authored = FixedSaberStyle( );
 	const int offense  = spawnArgs.GetInt( "saber_offense" );
-	const int level = authored > 0 ? authored : jk2::JediSaberStyle( team == TEAM_STROGG, Rank( ), requested, offense );
+	const int level	   = AcademyBehavior( ) ? SaberStyleJK3( requested )
+						 : authored > 0		? authored
+											: jk2::JediSaberStyle( team == TEAM_STROGG, Rank( ), requested, offense );
 	spawnArgs.SetInt( "saberAnimLevel", level );
 	if ( !saberMoves.Committed( ) ) {
 		saberAnimLevel = level;
@@ -5247,23 +5303,61 @@ bool jkxJedi::TryJumpChase( const idVec3 &goal, idEntity *goalEntity, bool chasi
 	return false;
 }
 
-bool jkxJedi::ReadBladeSocket( idVec3 &base, idMat3 &axis ) {
-	idAnimatedEntity *weapon = hilt.GetEntity( );
+static bool ReadHiltSocket( idAnimatedEntity *weapon, int blade, idVec3 &base, idMat3 &axis ) {
 	const idDict	 *def	 = weapon ? jkx::SaberHiltDefinition( *weapon ) : NULL;
 	if ( def == NULL ) {
 		return false;
 	}
 	const bool			configured = def->FindKey( "blade1_joint" ) != NULL;
-	const jointHandle_t socket =
-		weapon->GetAnimator( )->GetJointHandle( def->GetString( configured ? "blade1_joint" : "saber_flash_joint" ) );
+	const jointHandle_t socket	   = weapon->GetAnimator( )->GetJointHandle(
+		def->GetString( configured ? va( "blade%d_joint", blade ) : "saber_flash_joint" ) );
 	if ( socket == INVALID_JOINT || !weapon->GetJointWorldTransform( socket, gameLocal.time, base, axis ) ) {
 		return false;
 	}
 	idMat3 flash;
-	def->GetMatrix( configured ? "blade1_axis" : "saber_flash_axis", NULL, flash );
-	base += def->GetVector( configured ? "blade1_origin" : "saber_flash_origin" ) * axis;
+	def->GetMatrix( configured ? va( "blade%d_axis", blade ) : "saber_flash_axis", NULL, flash );
+	base += def->GetVector( configured ? va( "blade%d_origin", blade ) : "saber_flash_origin" ) * axis;
 	axis = flash * axis;
 	return true;
+}
+
+bool jkxJedi::ReadBladeSocket( idVec3 &base, idMat3 &axis ) {
+	return ReadHiltSocket( hilt.GetEntity( ), 1, base, axis );
+}
+
+void jkxJedi::UpdateSecondBlade( float extension, bool damaging ) {
+	const int index = spawnArgs.GetInt( "secondBladeIndex" );
+	if ( !index ) {
+		return;
+	}
+	idAnimatedEntity *weapon = index == 8 ? OffhandHilt( ) : hilt.GetEntity( );
+	const int		  blade	 = index == 8 ? 1 : 2;
+	idVec3			  base;
+	idMat3			  axis;
+	if ( extension <= 0 || !ReadHiltSocket( weapon, blade, base, axis ) ) {
+		secondBlade.Clear( );
+		saberMoves.ResetBladeSample( index );
+		return;
+	}
+	const idDict *def = jkx::SaberHiltDefinition( *weapon );
+	const float	  length =
+		extension * def->GetFloat( va( "saberLength%d", blade ), def->GetString( "saberLength", "32" ) );
+	const float radius = def->GetFloat( va( "saberRadius%d", blade ), def->GetString( "saberRadius", "3" ) );
+	trace_t		solid;
+	jkx::TraceHeldBlade( *this, base, -axis[ 0 ], length, solid );
+	idPlayer *viewer = gameLocal.GetLocalPlayer( );
+	secondBlade.Present( *this, base, solid.endpos, spawnArgs.GetVector( "saber_tint" ), extension, 0,
+						 viewer ? viewer->GetRenderView( ) : NULL, solid.fraction >= 1.0f, damaging, true,
+						 radius / 3.0f );
+	if ( spawnArgs.GetBool( "saber_active" ) && length > 1.0f && ( solid.endpos - base ).LengthSqr( ) > 0.0001f ) {
+		saberMoves.SubmitBlade( *this, base, solid.endpos, saberAnimLevel, damaging, index );
+		if ( DebugActions( ) && gameLocal.isNewFrame ) {
+			gameLocal.Printf( "JEDI_BLADE t=%d actor=%s style=%d index=%d base=%s tip=%s\n", gameLocal.time, GetName( ),
+							  saberAnimLevel, index, base.ToString( 2 ), solid.endpos.ToString( 2 ) );
+		}
+	} else {
+		saberMoves.ResetBladeSample( index );
+	}
 }
 
 float jkxJedi::MaxBladeLength( ) const {
@@ -5327,6 +5421,8 @@ void jkxJedi::UpdateBlade( ) {
 	jkx::UpdateHeldSaberHum( *this, hilt.GetEntity( ),
 							 health > 0 && !SaberInFlight( ) && spawnArgs.GetBool( "saber_active" ) );
 	if ( SaberInFlight( ) ) {
+		UpdateSecondBlade(
+			spawnArgs.GetInt( "secondBladeIndex" ) == 8 ? CurrentBladeLength( ) / MaxBladeLength( ) : 0.0f, false );
 		UpdateThrownSaber( );
 		// PM_TorsoAnimation uses the legs while a loose saber rests on the floor.
 		// Leave unfinished reactions and separately owned Force or scripted poses alone.
@@ -5371,19 +5467,23 @@ void jkxJedi::UpdateBlade( ) {
 	const bool	active = spawnArgs.GetBool( "saber_active" );
 	const float length = UpdateBladeTravel( );
 	if ( length <= 0.0f || !ReadBlade( base, trace, length ) ) {
+		UpdateSecondBlade( 0.0f, false );
 		presentation.Clear( );
 		saberMoves.ClearBladeHistory( );
 		return;
 	}
 	const idVec3 &tip = trace.endpos;
 	saberMoves.TracePose( *this, base, tip );
-	PresentBlade( base, trace, length / MaxBladeLength( ) );
+	if ( !spawnArgs.GetBool( "sithSword" ) ) {
+		PresentBlade( base, trace, length / MaxBladeLength( ) );
+	}
+	const phase_t phase	   = CombatPhase( );
+	const bool	  damaging = phase == STRIKE || phase == BUTTERFLY || phase == FLIP_ATTACK;
+	UpdateSecondBlade( length / MaxBladeLength( ), damaging );
 	if ( !active ) {
 		saberMoves.ClearBladeHistory( );
 		return;
 	}
-	const phase_t phase	   = CombatPhase( );
-	const bool	  damaging = phase == STRIKE || phase == BUTTERFLY || phase == FLIP_ATTACK;
 	saberMoves.SubmitBlade( *this, base, tip, saberAnimLevel, damaging );
 }
 
