@@ -6,6 +6,959 @@
   "previous": {},
   "responsibilities": [
     {
+      "id": "npc.specialist-dispatch",
+      "weight": 1,
+      "area": "npc",
+      "outcomes": {
+        "decision": "Select one behavior from live class, weapon, flags and orders"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/NPC.cpp:NPC_RunBehavior"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Select one behavior from live class, weapon, flags and orders. Entry point indexed, execution requires independent evidence."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "Outcast bot dispatch has no campaign NPC controller."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/NPC.cpp:NPC_RunBehavior"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Select one behavior from live class, weapon, flags and orders. Entry point indexed, execution requires independent evidence."
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/NPC.c:NPC_RunBehavior"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Select one behavior from live class, weapon, flags and orders. Entry point indexed, execution requires independent evidence."
+        }
+      }
+    },
+    {
+      "id": "npc.specialist-tusken",
+      "weight": 1,
+      "area": "npc",
+      "outcomes": {
+        "decision": "Switch staff, close rifle and scoped fire"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "No corresponding specialist entry in this variant."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "Outcast bot dispatch has no campaign NPC controller."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/AI_Tusken.cpp:NPC_BSTusken_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Switch staff, close rifle and scoped fire. Entry point indexed, execution requires independent evidence."
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "No corresponding specialist entry in this variant."
+        }
+      }
+    },
+    {
+      "id": "npc.specialist-noghri",
+      "weight": 1,
+      "area": "npc",
+      "outcomes": {
+        "decision": "Route the stick to infantry and retain charm checks"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "No corresponding specialist entry in this variant."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "Outcast bot dispatch has no campaign NPC controller."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/NPC.cpp:NPC_RunBehavior"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Route the stick to infantry and retain charm checks. Entry point indexed, execution requires independent evidence."
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "No corresponding specialist entry in this variant."
+        }
+      }
+    },
+    {
+      "id": "npc.specialist-sniper",
+      "weight": 1,
+      "area": "npc",
+      "outcomes": {
+        "decision": "Select firing position and delay aimed shots"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/AI_Sniper.cpp:NPC_BSSniper_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Select firing position and delay aimed shots. Entry point indexed, execution requires independent evidence."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "Outcast bot dispatch has no campaign NPC controller."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/AI_Sniper.cpp:NPC_BSSniper_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Select firing position and delay aimed shots. Entry point indexed, execution requires independent evidence."
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/NPC_AI_Sniper.c:NPC_BSSniper_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Select firing position and delay aimed shots. Entry point indexed, execution requires independent evidence."
+        }
+      }
+    },
+    {
+      "id": "npc.specialist-grenadier",
+      "weight": 1,
+      "area": "npc",
+      "outcomes": {
+        "decision": "Reposition when splash is unsafe"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/AI_Grenadier.cpp:NPC_BSGrenadier_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Reposition when splash is unsafe. Entry point indexed, execution requires independent evidence."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "Outcast bot dispatch has no campaign NPC controller."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/AI_Grenadier.cpp:NPC_BSGrenadier_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Reposition when splash is unsafe. Entry point indexed, execution requires independent evidence."
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/NPC_AI_Grenadier.c:NPC_BSGrenadier_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Reposition when splash is unsafe. Entry point indexed, execution requires independent evidence."
+        }
+      }
+    },
+    {
+      "id": "npc.specialist-troop",
+      "weight": 1,
+      "area": "npc",
+      "outcomes": {
+        "decision": "Recompute formation membership after equipment and flag changes"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "No corresponding specialist entry in this variant."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "Outcast bot dispatch has no campaign NPC controller."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/AI_HazardTrooper.cpp:NPC_IsTrooper"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Recompute formation membership after equipment and flag changes. Entry point indexed, execution requires independent evidence."
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "No corresponding specialist entry in this variant."
+        }
+      }
+    },
+    {
+      "id": "npc.specialist-rocket",
+      "weight": 1,
+      "area": "npc",
+      "outcomes": {
+        "decision": "Leave patrol for flight and resume after landing"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "No corresponding specialist entry in this variant."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "Outcast bot dispatch has no campaign NPC controller."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/AI_RocketTrooper.cpp:NPC_BSRT_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Leave patrol for flight and resume after landing. Entry point indexed, execution requires independent evidence."
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "No corresponding specialist entry in this variant."
+        }
+      }
+    },
+    {
+      "id": "npc.specialist-bounty",
+      "weight": 1,
+      "area": "npc",
+      "outcomes": {
+        "decision": "Update jetpack, flee, re-enter and choose ground or airborne fallback"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "No corresponding specialist entry in this variant."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "Outcast bot dispatch has no campaign NPC controller."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/AI_BobaFett.cpp:Boba_Update"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Update jetpack, flee, re-enter and choose ground or airborne fallback. Entry point indexed, execution requires independent evidence."
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "No corresponding specialist entry in this variant."
+        }
+      }
+    },
+    {
+      "id": "npc.specialist-assassin",
+      "weight": 1,
+      "area": "npc",
+      "outcomes": {
+        "decision": "Update bubble before tactical dispatch"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "No corresponding specialist entry in this variant."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "Outcast bot dispatch has no campaign NPC controller."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/AI_AssassinDroid.cpp:BubbleShield_Update"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Update bubble before tactical dispatch. Entry point indexed, execution requires independent evidence."
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "No corresponding specialist entry in this variant."
+        }
+      }
+    },
+    {
+      "id": "npc.specialist-saber-droid",
+      "weight": 1,
+      "area": "npc",
+      "outcomes": {
+        "decision": "Select and time mechanical saber attacks"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "No corresponding specialist entry in this variant."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "Outcast bot dispatch has no campaign NPC controller."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/AI_SaberDroid.cpp:NPC_BSSD_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Select and time mechanical saber attacks. Entry point indexed, execution requires independent evidence."
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "No corresponding specialist entry in this variant."
+        }
+      }
+    },
+    {
+      "id": "npc.specialist-remote",
+      "weight": 1,
+      "area": "npc",
+      "outcomes": {
+        "decision": "Maintain height, strafe and fire"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/AI_Remote.cpp:NPC_BSRemote_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Maintain height, strafe and fire. Entry point indexed, execution requires independent evidence."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "Outcast bot dispatch has no campaign NPC controller."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/AI_Remote.cpp:NPC_BSRemote_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Maintain height, strafe and fire. Entry point indexed, execution requires independent evidence."
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/NPC_AI_Remote.c:NPC_BSRemote_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Maintain height, strafe and fire. Entry point indexed, execution requires independent evidence."
+        }
+      }
+    },
+    {
+      "id": "npc.specialist-mark1",
+      "weight": 1,
+      "area": "npc",
+      "outcomes": {
+        "decision": "Disable damaged components and change attack"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/AI_Mark1.cpp:NPC_BSMark1_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Disable damaged components and change attack. Entry point indexed, execution requires independent evidence."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "Outcast bot dispatch has no campaign NPC controller."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/AI_Mark1.cpp:NPC_BSMark1_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Disable damaged components and change attack. Entry point indexed, execution requires independent evidence."
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/NPC_AI_Mark1.c:NPC_BSMark1_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Disable damaged components and change attack. Entry point indexed, execution requires independent evidence."
+        }
+      }
+    },
+    {
+      "id": "npc.specialist-mark2",
+      "weight": 1,
+      "area": "npc",
+      "outcomes": {
+        "decision": "Switch protected and exposed attack states"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/AI_Mark2.cpp:NPC_BSMark2_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Switch protected and exposed attack states. Entry point indexed, execution requires independent evidence."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "Outcast bot dispatch has no campaign NPC controller."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/AI_Mark2.cpp:NPC_BSMark2_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Switch protected and exposed attack states. Entry point indexed, execution requires independent evidence."
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/NPC_AI_Mark2.c:NPC_BSMark2_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Switch protected and exposed attack states. Entry point indexed, execution requires independent evidence."
+        }
+      }
+    },
+    {
+      "id": "npc.specialist-astromech",
+      "weight": 1,
+      "area": "npc",
+      "outcomes": {
+        "decision": "Resolve R2 and R5 reactions and patrol"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/AI_Droid.cpp:NPC_BSDroid_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Resolve R2 and R5 reactions and patrol. Entry point indexed, execution requires independent evidence."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "Outcast bot dispatch has no campaign NPC controller."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/AI_Droid.cpp:NPC_BSDroid_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Resolve R2 and R5 reactions and patrol. Entry point indexed, execution requires independent evidence."
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/NPC_AI_Droid.c:NPC_BSDroid_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Resolve R2 and R5 reactions and patrol. Entry point indexed, execution requires independent evidence."
+        }
+      }
+    },
+    {
+      "id": "npc.specialist-seeker-ai",
+      "weight": 1,
+      "area": "npc",
+      "outcomes": {
+        "decision": "Alternate pursuit and aerial support"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/AI_Seeker.cpp:NPC_BSSeeker_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Alternate pursuit and aerial support. Entry point indexed, execution requires independent evidence."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "Outcast bot dispatch has no campaign NPC controller."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/AI_Seeker.cpp:NPC_BSSeeker_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Alternate pursuit and aerial support. Entry point indexed, execution requires independent evidence."
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/NPC_AI_Seeker.c:NPC_BSSeeker_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Alternate pursuit and aerial support. Entry point indexed, execution requires independent evidence."
+        }
+      }
+    },
+    {
+      "id": "npc.specialist-howler",
+      "weight": 1,
+      "area": "npc",
+      "outcomes": {
+        "decision": "Choose sonic attack and melee by range"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/AI_Howler.cpp:NPC_BSHowler_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Choose sonic attack and melee by range. Entry point indexed, execution requires independent evidence."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "Outcast bot dispatch has no campaign NPC controller."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/AI_Howler.cpp:NPC_BSHowler_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Choose sonic attack and melee by range. Entry point indexed, execution requires independent evidence."
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/NPC_AI_Howler.c:NPC_BSHowler_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Choose sonic attack and melee by range. Entry point indexed, execution requires independent evidence."
+        }
+      }
+    },
+    {
+      "id": "npc.specialist-mine-monster",
+      "weight": 1,
+      "area": "npc",
+      "outcomes": {
+        "decision": "Ambush and recover after striking"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/AI_MineMonster.cpp:NPC_BSMineMonster_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Ambush and recover after striking. Entry point indexed, execution requires independent evidence."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "Outcast bot dispatch has no campaign NPC controller."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/AI_MineMonster.cpp:NPC_BSMineMonster_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Ambush and recover after striking. Entry point indexed, execution requires independent evidence."
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/NPC_AI_MineMonster.c:NPC_BSMineMonster_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Ambush and recover after striking. Entry point indexed, execution requires independent evidence."
+        }
+      }
+    },
+    {
+      "id": "npc.specialist-wampa",
+      "weight": 1,
+      "area": "npc",
+      "outcomes": {
+        "decision": "Capture, carry and release eligible victims"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "No corresponding specialist entry in this variant."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "Outcast bot dispatch has no campaign NPC controller."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/AI_Wampa.cpp:NPC_BSWampa_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Capture, carry and release eligible victims. Entry point indexed, execution requires independent evidence."
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/NPC_AI_Wampa.c:NPC_BSWampa_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Capture, carry and release eligible victims. Entry point indexed, execution requires independent evidence."
+        }
+      }
+    },
+    {
+      "id": "npc.specialist-rancor",
+      "weight": 1,
+      "area": "npc",
+      "outcomes": {
+        "decision": "Grab, eat and restore held actors on interruption"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "No corresponding specialist entry in this variant."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "Outcast bot dispatch has no campaign NPC controller."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/AI_Rancor.cpp:NPC_BSRancor_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Grab, eat and restore held actors on interruption. Entry point indexed, execution requires independent evidence."
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/NPC_AI_Rancor.c:NPC_BSRancor_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Grab, eat and restore held actors on interruption. Entry point indexed, execution requires independent evidence."
+        }
+      }
+    },
+    {
+      "id": "npc.specialist-mutant",
+      "weight": 1,
+      "area": "npc",
+      "outcomes": {
+        "decision": "Apply mutant attack and immunity exceptions"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "No corresponding specialist entry in this variant."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "Outcast bot dispatch has no campaign NPC controller."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/AI_Rancor.cpp:NPC_BSRancor_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Apply mutant attack and immunity exceptions. Entry point indexed, execution requires independent evidence."
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/NPC_AI_Rancor.c:NPC_BSRancor_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Apply mutant attack and immunity exceptions. Entry point indexed, execution requires independent evidence."
+        }
+      }
+    },
+    {
+      "id": "npc.specialist-sand-creature",
+      "weight": 1,
+      "area": "npc",
+      "outcomes": {
+        "decision": "Find vibration sources, surface and capture"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "No corresponding specialist entry in this variant."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "Outcast bot dispatch has no campaign NPC controller."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/AI_SandCreature.cpp:NPC_BSSandCreature_Default"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Find vibration sources, surface and capture. Entry point indexed, execution requires independent evidence."
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "No corresponding specialist entry in this variant."
+        }
+      }
+    },
+    {
+      "id": "npc.specialist-kothos",
+      "weight": 1,
+      "area": "npc",
+      "outcomes": {
+        "decision": "Coordinate healing and exhaustion with living twins"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "No corresponding specialist entry in this variant."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "Outcast bot dispatch has no campaign NPC controller."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/AI_Jedi.cpp:Kothos_HealRosh"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Coordinate healing and exhaustion with living twins. Entry point indexed, execution requires independent evidence."
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "No corresponding specialist entry in this variant."
+        }
+      }
+    },
+    {
+      "id": "npc.specialist-kothos-power",
+      "weight": 1,
+      "area": "npc",
+      "outcomes": {
+        "decision": "Supply Force under range and sight constraints"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "No corresponding specialist entry in this variant."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "Outcast bot dispatch has no campaign NPC controller."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/AI_Jedi.cpp:Kothos_PowerRosh"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Supply Force under range and sight constraints. Entry point indexed, execution requires independent evidence."
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "No corresponding specialist entry in this variant."
+        }
+      }
+    },
+    {
+      "id": "npc.specialist-kothos-retreat",
+      "weight": 1,
+      "area": "npc",
+      "outcomes": {
+        "decision": "Back off or regroup around Dark Rosh"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "No corresponding specialist entry in this variant."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "Outcast bot dispatch has no campaign NPC controller."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "source": [
+            "game/AI_Jedi.cpp:Kothos_Retreat"
+          ],
+          "classification": "unresolved",
+          "status": {
+            "decision": "open"
+          },
+          "notes": "Back off or regroup around Dark Rosh. Entry point indexed, execution requires independent evidence."
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "excluded": "No corresponding specialist entry in this variant."
+        }
+      }
+    },
+    {
       "id": "player.academy-traversal",
       "weight": 2,
       "area": "player",
