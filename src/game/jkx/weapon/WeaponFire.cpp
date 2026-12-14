@@ -2,6 +2,7 @@
 #include "../../Projectile.h"
 #include "WeaponFire.h"
 #include "../jk3sp/weapon/WeaponData.h"
+#include "../jk3sp/weapon/Selection.h"
 #include "DeployedCharge.h"
 #include "../mp/Player.h"
 #include "../jk2mp/Charge.h"
@@ -463,6 +464,45 @@ bool jkxWeaponFire::GuideRocket( idProjectile &projectile, idEntity *target, int
 void jkxWeaponFire::ShotShaderParms( idEntity &model, float diversity ) {
 	model.SetShaderParm( SHADERPARM_DIVERSITY, diversity );
 	model.SetShaderParm( SHADERPARM_TIMEOFFSET, -MS2SEC( gameLocal.realClientTime ) );
+}
+
+// Academy selection uses the receiving actor's owned definitions. Slot zero is
+// the legacy Bryar and cannot stand in for a missing blaster pistol.
+static int WeaponSelectableJK3( idPlayer &player, jkx::weapon_t weapon ) {
+	const char *name = jkx::GiveWeaponName( int( weapon ) );
+	const int	slot = name ? player.CanSelectWeapon( name ) : -1;
+	if ( slot < 0 ) {
+		return -1;
+	}
+	if ( weapon == jkx::weapon_t::WP_DET_PACK || weapon == jkx::weapon_t::WP_SABER ||
+		 weapon == jkx::weapon_t::WP_STUN_BATON || weapon == jkx::weapon_t::WP_MELEE ) {
+		return slot;
+	}
+	const int					 cost	 = Min( jkxWeaponFire::Profile( player, weapon, false ).energyPerShot,
+												jkxWeaponFire::Profile( player, weapon, true ).energyPerShot );
+	const arsenalPickupPolicy_t *reserve = ArsenalPickupPolicy( slot );
+	if ( reserve && reserve->ammoKey[ 0 ] && !idStr::Icmp( name, reserve->weapon ) ) {
+		return player.spawnArgs.GetInt( reserve->ammoKey ) >= cost ? slot : -1;
+	}
+	return player.inventory.HasAmmo( player.inventory.AmmoIndexForWeaponClass( name ), cost ) ? slot : -1;
+}
+
+int jkxWeaponFire::CycleWeaponJK3( idPlayer &player, int originalSlot, bool next, bool explosives ) {
+	const jkx::weapon_t original = FromDefinition( player.spawnArgs.GetString( va( "def_weapon%d", originalSlot ) ) );
+	int					number	 = jkx::WeaponNumberJK3( original );
+	const int			attempts = explosives ? 3 : 18;
+	for ( int i = 0; i < attempts; ++i ) {
+		if ( explosives ) {
+			number = number >= 10 && number < 12 ? number + 1 : 10;
+		} else {
+			number = jkx::CycleWeaponJK3( number, next );
+		}
+		const int slot = WeaponSelectableJK3( player, jkx::WeaponFromRetail( number, true ) );
+		if ( slot >= 0 ) {
+			return slot;
+		}
+	}
+	return originalSlot;
 }
 
 static bool SelectReplacement( idPlayer &player, int index ) {

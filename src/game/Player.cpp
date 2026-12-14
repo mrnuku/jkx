@@ -19,6 +19,7 @@
 #include "jkx/sp/hud/Datapad.h"
 #include "jkx/weapon/Blaster.h"
 #include "jkx/weapon/DeployedCharge.h"
+#include "jkx/weapon/WeaponFire.h"
 #include "jkx/weapon/ArsenalPickupPolicy.h"
 #include "jkx/weapon/JK2CombatPolicy.h"
 #include "jkx/weapon/SaberSweep.h"
@@ -8346,7 +8347,11 @@ void idPlayer::NextWeapon( void ) {
 	}
 	
 	w = idealWeapon;
-	while ( 1 ) {
+	while ( true ) {
+		if ( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP ) {
+			w = jkxWeaponFire::CycleWeaponJK3( *this, idealWeapon, true );
+			break;
+		}
 		w++;
 		if ( w >= MAX_WEAPONS ) {
 			w = 0;
@@ -8421,7 +8426,11 @@ void idPlayer::PrevWeapon( void ) {
 	}
 
 	w = idealWeapon;
-	while( 1 ) {
+	while ( true ) {
+		if ( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP ) {
+			w = jkxWeaponFire::CycleWeaponJK3( *this, idealWeapon, false );
+			break;
+		}
 		w--;
 		if ( w < 0 ) {
 			w = MAX_WEAPONS - 1;
@@ -12424,6 +12433,24 @@ void idPlayer::PerformImpulse( int impulse ) {
 	}
 
 	if ( impulse >= IMPULSE_0 && impulse <= IMPULSE_12 ) {
+		if ( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP ) {
+			if ( impulse == IMPULSE_0 ) {
+				const int pistol = CanSelectWeapon( "weapon_blaster_pistol" );
+				if ( pistol >= 0 ) {
+					impulse = pistol;
+				}
+			} else if ( impulse == IMPULSE_2 && !( inventory.weapons & ( 1u << IMPULSE_2 ) ) ) {
+				impulse = CanSelectWeapon( "weapon_melee" );
+				if ( impulse < 0 ) {
+					return;
+				}
+			} else if ( impulse >= IMPULSE_9 && impulse <= IMPULSE_11 ) {
+				impulse = jkxWeaponFire::CycleWeaponJK3( *this, currentWeapon, true, true );
+				if ( impulse < 0 || impulse == currentWeapon ) {
+					return;
+				}
+			}
+		}
 		const bool refused = WeaponKeyRefused( impulse );
 		SelectWeapon( impulse, false );
 		if ( refused ) {

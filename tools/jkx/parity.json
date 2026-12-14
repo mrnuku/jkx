@@ -8272,11 +8272,15 @@
           "reviewed": ["game/bg_pmove.c:PM_BeginWeaponChange", "game/bg_pmove.c:PM_FinishWeaponChange"]
         },
         "jk3sp": {
-          "source": ["game/bg_pmove.cpp:PM_BeginWeaponChange", "game/bg_pmove.cpp:PM_FinishWeaponChange"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"select": "open", "windows": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "source": ["game/bg_pmove.cpp:PM_BeginWeaponChange", "game/bg_pmove.cpp:PM_FinishWeaponChange", "cgame/cg_weapons.cpp:CG_NextWeapon_f", "cgame/cg_weapons.cpp:CG_PrevWeapon_f"],
+          "classification": "specialized",
+          "notes": "JKX chooses owned candidates in Academy order. Native lowering and raising reached the requested slots. Timing windows remain open.",
+          "status": {"select": "partial", "windows": "open"},
+          "reference": "jkx-weapon-source-inventory.md#academy-weapon-cycling",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::CycleWeaponJK3",
+          "fixture": "tools/tests/jkx_campaign_fire.py",
+          "reviewed": ["cgame/cg_weapons.cpp:CG_NextWeapon_f", "cgame/cg_weapons.cpp:CG_PrevWeapon_f"]
         },
         "jk3mp": {
           "source": ["game/bg_pmove.c:PM_BeginWeaponChange", "game/bg_pmove.c:PM_FinishWeaponChange"],
