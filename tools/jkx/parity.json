@@ -6679,8 +6679,11 @@
         "jk3sp": {
           "source": ["game/AI_Jedi.cpp:Jedi_ReCalcParryTime"],
           "classification": "specialized",
-          "notes": "Academy uses 400/200/100 ms before class and evasion adjustments. The instant hard-mode block is disabled.",
-          "status": {"decision": "open"},
+          "notes": "Academy timing from torso, airborne hilt or rank and evasion. Deterministic fixture checks three difficulties and draw bounds.",
+          "status": {"decision": "implemented"},
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ReCalcParryTime",
+          "reviewed": ["game/AI_Jedi.cpp:Jedi_ReCalcParryTime"],
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3mp": {
@@ -6713,8 +6716,11 @@
         "jk3sp": {
           "source": ["game/AI_Jedi.cpp:Jedi_QuickReactions"],
           "classification": "specialized",
-          "notes": "Academy adds Alora and shadowtroopers to the fast class set.",
-          "status": {"decision": "open"},
+          "notes": "Academy class, commander and defense level feed the saber-busy and interception gates.",
+          "status": {"decision": "implemented"},
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::QuickReactions",
+          "reviewed": ["game/AI_Jedi.cpp:Jedi_QuickReactions"],
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3mp": {
