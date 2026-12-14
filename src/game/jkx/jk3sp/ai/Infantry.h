@@ -66,6 +66,14 @@ constexpr bool TroopEligible( weapon_t weapon, bool noGroups ) {
 		   weapon != weapon_t::WP_NOGHRI_STICK;
 }
 
+constexpr bool TroopCanFire( bool atPosition, int timeSinceSeen ) {
+	return atPosition && timeSinceSeen < 1500;
+}
+
+constexpr bool TroopCanKneel( float speed, bool kneeling, int now, int kneelTime ) {
+	return speed < 1.0f && !kneeling && now > kneelTime;
+}
+
 constexpr int TroopRow( int index ) {
 	return ( index + 1 ) / 2;
 }
