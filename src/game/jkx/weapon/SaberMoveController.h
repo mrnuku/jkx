@@ -77,6 +77,7 @@ public:
 		return lockPose != jkx::LOCK_NONE;
 	}
 
+	jkx::saberLockPose_t PlayingLock( idActor &actor ) const;
 	bool PushSaberLock( int rank );
 	bool UpdateSaberLock( idActor &actor, bool interrupted );
 	void WriteLock( idBitMsgDelta &msg ) const;
@@ -150,6 +151,9 @@ public:
 private:
 	void PlaySwingSound( idActor &actor, jkx::saberMoveName_t move, int style ) const;
 	idEntityPtr<idActor> partner;
+	idStr				 lockClipJK3;
+	bool				 incrementJK3 = false;
+	const char *HeldLockClip( ) const;
 	jkx::saberLockPose_t lockPose	 = jkx::LOCK_NONE;
 	int					 lockFrame	 = 0;
 	int					 lockBlendFrom		  = 0;

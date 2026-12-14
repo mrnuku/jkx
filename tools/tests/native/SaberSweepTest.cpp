@@ -222,6 +222,15 @@ static bool CheckLockFinishers( ) {
 #include "../../../src/game/jkx/sp/Roll.h"
 
 int main( ) {
+	int lockA = 15;
+	int lockB = 15;
+	if ( !jkx::IncrementLockJK3( 6, 7, false ) || jkx::IncrementLockJK3( 7, 6, true ) ||
+		 jkx::IncrementLockJK3( 7, 7, false ) || !jkx::IncrementLockJK3( 7, 7, true ) ||
+		 jkx::AdvanceLockJK3( true, true, 3, 30, 30, lockA, lockB ) || lockA != 18 || lockB != 12 ||
+		 jkx::AdvanceLockJK3( false, true, 2, 30, 30, lockA, lockB ) || lockA != 16 || lockB != 16 ||
+		 !jkx::AdvanceLockJK3( false, true, 16, 30, 30, lockA, lockB ) ) {
+		return 1;
+	}
 	if ( !jkx::CanDoKataJK3( true, false, 1, 0, 0, 50 ) || jkx::CanDoKataJK3( true, false, 0, 0, 0, 49 ) ||
 		 jkx::CanDoKataJK3( true, true, 0, 0, 0, 100 ) || jkx::CanDoKataJK3( false, false, 0, 0, 0, 100 ) ||
 		 jkx::CanDoKataJK3( true, false, 0, 1, 0, 100 ) ) {

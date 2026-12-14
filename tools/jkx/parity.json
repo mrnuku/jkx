@@ -7623,9 +7623,11 @@
         },
         "jk3sp": {
           "source": ["game/bg_pmove.cpp:PM_SetAnimFrame", "game/bg_pangles.cpp:PM_AdjustAnglesForSaberLock", "game/bg_pmove.cpp:PM_SaberLockAnim"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"pose": "open"},
+          "classification": "specialized",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::ShowFrame",
+          "notes": "Paired top and side clips follow the two styles. ShowFrame restores the saved contest pose.",
+          "status": {"pose": "implemented"},
           "reference": "jkx-saber-source-inventory.md"
         },
         "jk3mp": {
