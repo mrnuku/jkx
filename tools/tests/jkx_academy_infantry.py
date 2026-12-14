@@ -13,6 +13,7 @@ GROUPS = {
     "bounty": (("boba_fett", 420), ("boba_fett", 100)),
     "rocket": (("rockettrooper2officer", 420), ("rockettrooper2", 420)),
     "heavy": (("hazardtrooper", 420), ("hazardtrooperconcussion", 420)),
+    "cloak": (("saboteursniper", 420),),
     "ranged": (("saboteursniper", 420), ("gran2", 53), ("gran", 380)),
 }
 
@@ -27,6 +28,8 @@ def run(q4, skill, group):
                 "setviewpos 294 -4843 978 3 0 0"]
     for role, gap in GROUPS[group]:
         flags = "no_groups 1" if group == "heavy" else ""
+        if group == "cloak":
+            flags = "spawnflags 16"
         if role == "tuskensniper":
             flags = "spawnflags 2"  # SPF_NO_HIDE isolates the opening warning sequence
         duration = 13000 if role == "tuskensniper" else 5000
@@ -110,6 +113,8 @@ def run(q4, skill, group):
             assert "hunter: attack " + ("repeater" if officer else "rocket") in section
         elif group == "heavy":
             assert "JK3_TROOP actor=hunter head=hunter slot=0" in section
+        elif group == "cloak":
+            assert "JK3_CLOAK actor=hunter active=0" in section.split("JK3_CLOAK actor=hunter active=1", 1)[1]
         elif group == "ranged":
             attack = {"saboteursniper": "disruptor", "gran": "thermal", "gran2": "melee"}[role]
             assert f"hunter: attack {attack} " in section, role
