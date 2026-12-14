@@ -604,6 +604,9 @@ static bool CheckWeaponNumbers( ) {
 	static_assert( !jkx::SightVisible( 1, false, false, 32, 1 ) && jkx::SightVisible( 1, false, true, 6000, -1 ) );
 	static_assert( jkx::SightVisible( 1, true, false, 127, -1 ) && !jkx::SightVisible( 1, true, false, 1025, 1 ) );
 	static_assert( jkx::SightVisible( 2, false, false, 2000, 1 ) && !jkx::SightVisible( 3, true, false, 4000, 0.5f ) );
+	static_assert( jkx::LightningInFOV( 20, -35 ) );
+	static_assert( !jkx::LightningInFOV( -21, 0 ) );
+	static_assert( !jkx::LightningInFOV( 0, 36 ) );
 	static_assert( jkx::BreakForceBound( 3, 2, false, true ) == 37 );
 	static_assert( jkx::BreakForceBound( 3, 2, true, true ) == 47 );
 	static_assert( jkx::BreakForceBound( 3, 2, true, false ) == 47 );

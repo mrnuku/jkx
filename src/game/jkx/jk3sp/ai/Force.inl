@@ -25,6 +25,11 @@ static bool JediForceJK3( jkxJedi &self, idActor &target, float reach, const idV
 	if ( reach <= 256 || args.GetInt( "aggression", "3" ) >= JediRandomInt( 21 ) || JediRandomInt( 3 ) ) {
 		return false;
 	}
+	if ( target.IsType( idPlayer::Type ) && !jkx::ForceClass( self, "kyle" ) &&
+		 ( BossCharacterJK3( self ) || jkx::ForceClass( self, "shadowtrooper" ) ) &&
+		 JediRandomInt( 4 - idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ) ) ) {
+		return false;
+	}
 	if ( args.GetInt( "force_heal_level" ) && JediRandomInt( 2 ) ) {
 		args.SetInt( "force_heal_remaining", 25 );
 		args.SetInt( "force_heal_next", now );

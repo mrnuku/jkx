@@ -2,6 +2,8 @@
 #include "../force/Powers.h"
 
 #include "../ai/Jedi.h"
+#include "../ai/GalakMech.h"
+#include "WeaponSaber.h"
 #include "../OutcastRandom.h"
 #include "../../Projectile.h"
 #include "SaberBlade.h"
@@ -17,6 +19,58 @@ inline idVec3 LightningHand( idActor &caster ) {
 		caster.GetJointWorldTransform( joint, gameLocal.time, start, axis );
 	}
 	return start;
+}
+
+inline bool BlockLightningJK3( idActor &caster, idEntity &target, int &damage ) {
+	jkxJedi		   *jedi   = target.IsType( jkxJedi::Type ) ? static_cast<jkxJedi *>( &target ) : NULL;
+	rvWeapon	   *weapon = target.IsType( idPlayer::Type ) ? static_cast<idPlayer &>( target ).weapon : NULL;
+	jkxWeaponSaber *saber =
+		weapon && weapon->IsType( jkxWeaponSaber::Type ) ? static_cast<jkxWeaponSaber *>( weapon ) : NULL;
+	if ( jedi ? ( jedi->Rank( ) < jk2::RANK_LT_COMM || !jedi->CanGuardHeldBlade( ) )
+			  : ( !saber || !saber->CanGuardHeldBlade( ) ) ) {
+		return false;
+	}
+	const saberMoveName_t move = jedi ? jedi->HeldMoves( ).Current( ) : saber->HeldMoves( ).Current( );
+	if ( move != LS_READY && !( move >= LS_R_TL2BR && move <= LS_R_T2B ) &&
+		 !( move >= LS_PARRY_UP && move <= LS_PARRY_LL ) ) {
+		return false;
+	}
+	idVec3 eye;
+	idMat3 axis;
+	static_cast<idActor &>( target ).GetViewPos( eye, axis );
+	const idAngles delta =
+		( ( caster.GetPhysics( )->GetOrigin( ) - target.GetPhysics( )->GetOrigin( ) ).ToAngles( ) - axis.ToAngles( ) )
+			.Normalize180( );
+	if ( !LightningInFOV( delta.yaw, delta.pitch ) ) {
+		return false;
+	}
+	const int defense = idMath::ClampInt( 0, 3, target.spawnArgs.GetInt( "saber_defense" ) );
+	if ( jk2::RandomInteger( gameLocal.random, defense * 3 + 1 ) ) {
+		damage = 0;
+	}
+	if ( ActiveRank( target, campaignPower_t::Absorb ) < 3 ) {
+		if ( jedi ) {
+			jedi->PlayBladeReaction( LS_PARRY_UL, false );
+		} else {
+			saber->PlayBladeReaction( LS_PARRY_UL );
+		}
+		int debounce;
+		if ( jedi ) {
+			const bool fast	 = ForceClass( target, "alora" ) || ForceClass( target, "tavion" ) ||
+							   ForceClass( target, "shadowtrooper" ) || !jk2::RandomInteger( gameLocal.random, 3 );
+			const int  skill = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
+			debounce		 = ( fast ? 200 : 400 ) >> skill;
+		} else {
+			static const int parryDebounce[] = { 500, 300, 150, 50 };
+			debounce						 = parryDebounce[ defense ];
+		}
+		target.spawnArgs.SetInt( "saberDefenseDebounce",
+								 Max( target.spawnArgs.GetInt( "saberDefenseDebounce" ), gameLocal.time + debounce ) );
+		const int	until = gameLocal.time + 100 + jk2::RandomInteger( gameLocal.random, 201 );
+		const char *delay = jedi ? "attackDelay" : "force_weapon_until";
+		target.spawnArgs.SetInt( delay, Max( target.spawnArgs.GetInt( delay ), until ) );
+	}
+	return true;
 }
 
 inline void ForceLightningDamage( idActor &caster, idEntity *target, const idVec3 &forward, int coneDamage ) {
@@ -35,21 +89,27 @@ inline void ForceLightningDamage( idActor &caster, idEntity *target, const idVec
 	if ( damage == 0 ) {
 		damage = 1 + jk2::RandomInteger( gameLocal.random, 3 );
 	}
+	const bool academy = AcademyForce( *target );
 	if ( target->IsType( jkxJedi::Type ) && static_cast<jkxJedi *>( target )->ResistLightning( ) ) {
 		if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
 			gameLocal.Printf( "JEDI_LIGHTNING_RESIST t=%d caster=%s target=%s\n", gameLocal.time, caster.GetName( ),
 							  target->GetName( ) );
 		}
-		return;
-	}
-	if ( HasEquippedSaber( *target ) ) {
+		if ( !academy ) {
+			return;
+		}
+		damage = jk2::RandomInteger( gameLocal.random, 2 );
+	} else if ( HasEquippedSaber( *target ) && !( academy && BlockLightningJK3( caster, *target, damage ) ) ) {
 		damage = jk2::RandomInteger( gameLocal.random, 2 ) ? 0 : 1;
 	}
 	if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
 		gameLocal.Printf( "JEDI_LIGHTNING_HIT t=%d caster=%s target=%s damage=%d\n", gameLocal.time, caster.GetName( ),
 						  target->GetName( ), damage );
 	}
-	if ( damage > 0 && ActiveRank( *target, campaignPower_t::Absorb ) ) {
+	if ( academy && target->IsType( jkxGalakMech::Type ) && static_cast<jkxGalakMech *>( target )->ShieldActive( ) ) {
+		damage = 0;
+	}
+	if ( ( academy || damage > 0 ) && ActiveRank( *target, campaignPower_t::Absorb ) ) {
 		const int residual = AbsorbConversion( *target, caster.spawnArgs.GetInt( "force_lightning_level" ), 1 );
 		damage			   = residual == 0 ? 0 : damage / ( residual == 1 ? 4 : 2 );
 	}

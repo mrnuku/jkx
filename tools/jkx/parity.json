@@ -3613,7 +3613,7 @@
         "jk3sp": {
           "source": ["game/wp_saber.cpp:ForceRage"],
           "classification": "specialized",
-          "notes": "Activation, exhaustion and early stop measured. Damage mitigation needs encounter qualification.",
+          "notes": "Activation, exhaustion and early stop measured. Native fixtures cover timing and damage modifiers. Live Rage duels and lock outcomes remain unqualified.",
           "status": {"activate": "partial"},
           "reference": "jkx-force-source-inventory.md",
           "owner": "src/game/jkx/jk3sp/force/Powers.inl:ForcePowerStartJK3",
@@ -3649,7 +3649,7 @@
         "jk3sp": {
           "source": ["game/wp_saber.cpp:ForceDrain"],
           "classification": "specialized",
-          "notes": "Ranged resource transfer and release, grounded rank-one grab and exhaustion exercised. Jedi counter decisions remain partial.",
+          "notes": "Ranged transfer, grounded grab, a Jedi push escape before transfer and channel restoration exercised. Jetpack escapes require the actor port.",
           "status": {"activate": "partial"},
           "reference": "jkx-force-source-inventory.md",
           "owner": "src/game/jkx/jk3sp/force/Drain.inl:ForceDrainJK3",
