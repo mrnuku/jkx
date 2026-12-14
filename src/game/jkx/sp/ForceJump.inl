@@ -54,6 +54,7 @@ static void LandFromJump( idPlayer &player, int direction ) {
 	const int hold = finishRun ? remaining : animator.AnimLength( animator.GetAnim( land ) );
 	args.Set( "landing_pose", land );
 	args.SetInt( "landing_until", gameLocal.time + hold );
+	args.Delete( "wall_direction" );
 	args.Delete( "jump_pose" );
 	args.Delete( "jump_pose_end" );
 	args.Delete( "jump_legs_only" );

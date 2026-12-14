@@ -230,6 +230,11 @@ int main( ) {
 			}
 		}
 	}
+	if ( !jkx::CanReboundJK3( 3, 11, 251, 249, -1199 ) || jkx::CanReboundJK3( 3, 10, 251, 0, 0 ) ||
+		 jkx::CanReboundJK3( 3, 11, 250, 0, 0 ) || jkx::CanReboundJK3( 3, 11, 251, 250, 0 ) ||
+		 jkx::CanReboundJK3( 3, 11, 251, 0, -1200 ) ) {
+		return 93;
+	}
 	if ( !jkx::WallRunSurfaceJK3( 0.4f ) || jkx::WallRunSurfaceJK3( -0.01f ) || jkx::WallRunSurfaceJK3( 0.41f ) ||
 		 !jkx::CanLongLeapJK3( 3, 20, 250, 127, 0 ) || jkx::CanLongLeapJK3( 3, 20, 251, 127, 0 ) ||
 		 jkx::CanLongLeapJK3( 2, 20, 0, 127, 0 ) || jkx::CanLongLeapJK3( 3, 19, 0, 127, 0 ) ||
