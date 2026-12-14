@@ -9,6 +9,7 @@ from jkx_academy_force import PROFILE, ROOT, RUNTIME, native_run
 GROUPS = {
     "staff": (("tusken", 47), ("noghri", 43), ("tuskensniper", 320)),
     "pursuit": (),
+    "routes": (),
     "restore": (),
     "bounty": (("boba_fett", 420), ("boba_fett", 100)),
     "rocket": (("rockettrooper2officer", 420), ("rockettrooper2", 420)),
@@ -58,6 +59,18 @@ def run(q4, skill, group):
             "testMission fett", "waitMsec 16000", "testMission fett"]
         if group == "restore":
             commands[-2:-2] = ["saveGame academy_boba_escape", "wait 15", "loadGame academy_boba_escape"]
+    if group == "routes":
+        commands += ["setviewpos 294 -4843 510 90", "waitMsec 1000",
+                     'spawn func_static name perch combat_point 1 solid 0 origin "470 -4740 370"',
+                     'spawn func_static name perch2 combat_point 1 solid 0 origin "460 -4572 370"',
+                     'spawn func_static name perch3 combat_point 1 solid 0 origin "445 -4716 390"']
+        for role in ("saboteursniper", "gran"):
+            commands += [f"echo ROUTE_{role}",
+                         'spawn rosh_penin_noforce name mark team 0 ignore_enemies 1 follow_distance 900 health 5000 origin "224 -4656 315" angle 0 passive 1 neverDormant 1',
+                         f'spawn academy_{role} name scout spawnflags 2 team 1 no_enemy_chase 0 origin "502 -4656 360" angle 180 neverDormant 1',
+                         "waitMsec 2200", "testMission scout",
+                         'spawn func_static name barrier angle 0 origin "406 -4656 320" mins "-10 -28 -40" maxs "10 28 150" solid 1', "testMission barrier",
+                         "waitMsec 6000", "testMission scout", "remove barrier", "remove mark", "remove scout", "waitMsec 1000"]
     commands += ["quit"]
     with cfg.open("x", encoding="ascii") as output:
         output.write("\n".join(commands) + "\n")
@@ -68,6 +81,12 @@ def run(q4, skill, group):
                          180, visible=True)
     finally:
         cfg.unlink(missing_ok=True)
+    if group == "routes":
+        print(*re.findall(r"(?:JK3_RELOCATE|testMission: name=scout).*", log), sep="\n")
+        for sniper in (0, 1):
+            after_move = log.split(f"JK3_RELOCATE actor=scout goal=perch3 sniper={sniper}", 1)[1].split("ROUTE_")[0]
+            assert re.search(r"JK3_RANGED actor=scout t=\d+ los=1", after_move)
+            assert "scout: attack " in after_move
     assert "unknown NPC voice profile 'tusken'" not in log
     assert "unknown NPC voice profile 'noghri1'" not in log
     if group in ("pursuit", "restore"):
