@@ -232,7 +232,7 @@ static void UpdateAcrobatics( idPlayer &player, idPhysics_Player &physics, const
 		next	   = va( "BOTH_FLIP_BACK%d", 1 + gameLocal.random.RandomInt( 3 ) );
 		velocity   = -forward * 150;
 		velocity.z = JK2_JUMP_VELOCITY;
-	} else if ( !takeoff && input.forwardmove > 0 && rank > 1 &&
+	} else if ( state.variant == gameVariant_t::JK2SP && !takeoff && input.forwardmove > 0 && rank > 1 &&
 				gameLocal.time - args.GetInt( "last_ground" ) <= 500 ) {
 		const char *legs = player.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
 		if ( idStr::Cmp( legs, "BOTH_JUMP1" ) && idStr::Cmp( legs, "BOTH_INAIR1" ) ) {

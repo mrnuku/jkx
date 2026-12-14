@@ -1,3 +1,4 @@
+#include "Roll.h"
 static void TryRoll( idPlayer &player, idPhysics_Player &physics, idAnimator &animator, const usercmd_t &input,
 					 const idAngles &angles, idDict &args, bool academy ) {
 	if ( input.forwardmove == 0 && input.rightmove == 0 ) {
@@ -38,7 +39,7 @@ static void TryRoll( idPlayer &player, idPhysics_Player &physics, idAnimator &an
 	}
 	const bool floor = !blocked && trace.fraction < 1.0f;
 	const bool door	 = academy && hit && hit->IsType( idDoor::Type ) && !static_cast<idDoor *>( hit )->IsLocked( );
-	if ( academy ? jkx::RollPathJK3( blocked, door, hit && hit->spawnArgs.GetBool( "breakable_glass" ), floor )
+	if ( academy ? jkx::RollPathClear( blocked, door, hit && hit->spawnArgs.GetBool( "breakable_glass" ), floor )
 				 : floor ) {
 		args.SetInt( "roll_direction", direction );
 		args.SetInt( "roll_until", gameLocal.time + length );
