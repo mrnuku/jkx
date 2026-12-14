@@ -1,4 +1,10 @@
 #include "src/game/jkx/jk2mp/ai/BotTactics.h"
+#include "src/game/jkx/sp/ai/Companion.h"
+
+static_assert( jkx::CompanionAlert( jkx::gameVariant_t::JK2SP, true, false ) == jkx::alertResponse_t::REMEMBER );
+static_assert( jkx::CompanionAlert( jkx::gameVariant_t::JK2SP, false, true ) == jkx::alertResponse_t::SKIP_REPEAT );
+static_assert( jkx::CompanionAlert( jkx::gameVariant_t::JK3SP, false, true ) == jkx::alertResponse_t::INSPECT );
+static_assert( jkx::CompanionAlert( jkx::gameVariant_t::JK3SP, true, false ) == jkx::alertResponse_t::INSPECT );
 static_assert( !jkx::RetreatToItem( false, false, true, 400, 128 ) );
 static_assert( jkx::RetreatToItem( false, false, true, 401, 128 ) );
 static_assert( jkx::RetreatToItem( true, true, true, 399, 128 ) );

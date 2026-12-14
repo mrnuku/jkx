@@ -2,6 +2,7 @@
 #include "../../Target.h"
 #include "../../ai/AI_Manager.h"
 #include "NPC.h"
+#include "../sp/ai/Companion.h"
 #include "CeilingTurret.h"
 #include "Jedi.h"
 #include "../weapon/WeaponSaber.h"
@@ -1635,13 +1636,16 @@ idEntity *jkxNPC::AlertOpponent( bool following ) {
 	const jkx::alertEvent_t *event = following
 										 ? jkx::CheckAlertEvents( *this )
 										 : jkx::CheckAlertEvents( *this, -1, jkx::alertLevel_t::DISCOVERED, true );
-	if ( !event || ( following && event->level < jkx::alertLevel_t::SUSPICIOUS ) ||
-		 ( !following && event->id == spawnArgs.GetInt( "lastAlertID", "-1" ) ) ) {
+	if ( !event || ( following && event->level < jkx::alertLevel_t::SUSPICIOUS ) ) {
 		return NULL;
 	}
-	// NPC_BSDefault checks the previous alert. Only NPC_BSFollowLeader
-	// records the selected alert here, even when its owner is friendly.
-	if ( following ) {
+	const jkx::alertResponse_t response =
+		jkx::CompanionAlert( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ), following,
+							 event->id == spawnArgs.GetInt( "lastAlertID", "-1" ) );
+	if ( response == jkx::alertResponse_t::SKIP_REPEAT ) {
+		return NULL;
+	}
+	if ( response == jkx::alertResponse_t::REMEMBER ) {
 		spawnArgs.SetInt( "lastAlertID", event->id );
 	}
 	idEntityPtr<idEntity> owner;
