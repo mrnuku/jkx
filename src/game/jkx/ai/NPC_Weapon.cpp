@@ -253,6 +253,12 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 	}
 	const int  held		 = spawnArgs.GetInt( va( "attack_%s_charge_time", attackName ) );
 	jkx::weaponFireProfile_t	   profile		= jkxWeaponFire::Profile( *this, sharedWeapon, alternate, held );
+	if ( sharedWeapon == jkx::weapon_t::WP_CONCUSSION ) {
+		const int skill		  = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
+		const int primary[]	  = { 15, 30, 50 };
+		const int secondary[] = { 10, 20, 30 };
+		profile.power		  = alternate ? secondary[ skill ] / 225.0f : primary[ skill ] / 150.0f;
+	}
 	if ( sharedWeapon == jkx::weapon_t::WP_DISRUPTOR ) {
 		const int skill				= idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
 		const int sniperDamage[ 3 ] = { 15, 25, 30 };
@@ -316,8 +322,8 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 		attack_accuracy = spawnArgs.GetFloat( "attack_accuracy" );
 	}
 	if ( sharedWeapon == jkx::weapon_t::WP_BLASTER || jkx::PistolAim( sharedWeapon ) ||
-		 sharedWeapon == jkx::weapon_t::WP_NOGHRI_STICK || sharedWeapon == jkx::weapon_t::WP_SCEPTER ||
-		 sharedWeapon == jkx::weapon_t::WP_BOWCASTER ) {
+		 sharedWeapon == jkx::weapon_t::WP_NOGHRI_STICK || sharedWeapon == jkx::weapon_t::WP_CONCUSSION ||
+		 sharedWeapon == jkx::weapon_t::WP_SCEPTER || sharedWeapon == jkx::weapon_t::WP_BOWCASTER ) {
 		// Outcast applies its pitch and yaw errors once, after aiming.
 		attack_accuracy = 0.0f;
 	}
@@ -414,6 +420,8 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 				spread += ( 6 - spawnArgs.GetInt( "currentAim" ) ) * 0.25f;
 			}
 			dir = jk2::BlasterDirection( axis, spread );
+		} else if ( sharedWeapon == jkx::weapon_t::WP_CONCUSSION ) {
+			dir = jk2::BlasterDirection( axis, 0.7f + ( 6 - spawnArgs.GetInt( "currentAim" ) ) * 0.25f );
 		} else if ( sharedWeapon == jkx::weapon_t::WP_SCEPTER ) {
 			dir = axis[ 0 ];
 		} else if ( sharedWeapon == jkx::weapon_t::WP_NOGHRI_STICK ) {

@@ -12758,19 +12758,38 @@ idEntity* idGameLocal::HitScan(
 			if ( hitscanDict.GetFloat( "trace_size", "0" ) > 0.0f )
 			{
 				float range = hitscanDict.GetFloat ( "range", "1024" );
-				if ( range > 4096.0f )
-				{
+				const bool segmented = hitscanDict.GetBool( "segmented_trace" );
+				if ( !segmented && range > 4096.0f ) {
 					assert( !(range > 4096.0f) );
 					Warning( "idGameLocal::HitScan: hitscan def (%s) with trace_size must have max range of 4096!", hitscanDict.GetString( "classname" ) );
 					range = idMath::ClampFloat( 0.0f, 4096.0f, range );
 				}
-				end	= start + (dir * range);
+				if ( !segmented ) {
+					end = start + ( dir * range );
+				}
 
 				idBounds traceBounds;
 				traceBounds.Zero();
 				traceBounds.ExpandSelf( hitscanDict.GetFloat( "trace_size", "0" ) );
 				// twhitaker: additionalIgnore parameter
-				TraceBounds( owner, tr, start, end, traceBounds, contents, additionalIgnore );
+				// Keep the original endpoint after penetration. Only the collision
+				// query is split. Damage, tracers and effects still see one shot.
+				if ( segmented ) {
+					const idVec3 delta	  = end - start;
+					const int	 segments = idMath::ClampInt( 1, 64, 1 + int( delta.Length( ) / 4096.0f ) );
+					idVec3		 from	  = start;
+					for ( int i = 1; i <= segments; ++i ) {
+						const idVec3 to = i == segments ? end : start + delta * ( float( i ) / segments );
+						TraceBounds( owner, tr, from, to, traceBounds, contents, additionalIgnore );
+						if ( tr.fraction < 1.0f ) {
+							tr.fraction = ( ( i - 1 ) + tr.fraction ) / segments;
+							break;
+						}
+						from = to;
+					}
+				} else {
+					TraceBounds( owner, tr, start, end, traceBounds, contents, additionalIgnore );
+				}
 			}
 			else
 			{

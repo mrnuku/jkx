@@ -796,6 +796,32 @@ def main():
 
     if args.step == "weapon-views":
         game = PROFILE / "jkx"
+        receipt = ROOT / ".tmp/jkx/jk3-concussion-media.json"
+        if receipt.exists():
+            previous = json.loads(receipt.read_text())
+            for key, digest in previous.items():
+                if sha256((RUNTIME / "jkx" / key).read_bytes()).hexdigest() != digest:
+                    raise ValueError(f"Changed Academy media {key}")
+        else:
+            stem = "academy_concussion"
+            command = CONVERT + ["skeletal-skin", str(base), "models/weapons2/concussion/c_rifle_w.glm",
+                                 "*default", "-", stem]
+            keys = []
+            for sound in ("fire", "alt_fire", "select", "explosion"):
+                command += CONVERT + ["sound", str(base), f"sound/weapons/concussion/{sound}.mp3", stem + "_" + sound]
+                keys.append(f"sound/jk3/{stem}_{sound}.wav")
+            run("academy-concussion-media", command + ["+quit"])
+            for directory in ("models/jk3", "textures/jk3", "materials/jk3"):
+                for entry in (game / directory).glob(stem + "*"):
+                    paths = entry.rglob("*") if entry.is_dir() else [entry]
+                    keys.extend(path.relative_to(game).as_posix() for path in paths if path.is_file())
+            if f"models/jk3/{stem}.md5mesh" not in keys or len(set(k.casefold() for k in keys)) != len(keys):
+                raise ValueError("Missing or duplicate concussion assets")
+            for key in keys:
+                if (game / key).resolve() != game / key or (RUNTIME / "jkx" / key).exists():
+                    raise FileExistsError(key)
+                require_file(game / key)
+            promote_scene(game, RUNTIME / "jkx", keys, {}, receipt)
         for name in ("blaster_pistol", "concussion"):
             receipt = ROOT / ".tmp/jkx" / f"jk3-view-{name}.json"
             previous = json.loads(receipt.read_text()) if receipt.exists() else {}

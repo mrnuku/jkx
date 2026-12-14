@@ -10,7 +10,7 @@ from convert_yavin import PROFILE, ROOT, RUNTIME, native_run
 
 def run(q4):
     label = "campaign-fire"
-    commands = ["com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1", "developer 1"]
+    commands = ["g_debugWeapon 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1", "developer 1"]
     cases = {}
     for scene, delay in (("jk3/yavin1b", 10000), ("jk2/pit", 2000)):
         commands += ["devmap " + scene, f"waitMsec {delay}", "god", "notarget", "give weaponnum 3",
@@ -32,6 +32,9 @@ def run(q4):
                 cases[case] = cost
                 commands += ["echo BEGIN_" + case, "testMission player1", f"openq4_testInput {duration} {mode}",
                              "waitMsec 1450", "testMission player1", "echo END_" + case]
+            commands += ["give weaponnum 13", "give ammo", "testWeaponScope weapon_concussion_rifle",
+                         "waitMsec 1600", "testMission player1", "openq4_testInput 75 attack", "waitMsec 1500",
+                         "openq4_testInput 75 zoom", "waitMsec 1500"]
     commands.append("quit")
     cfg = PROFILE / "jkx/configs" / (label + ".cfg")
     with cfg.open("x", encoding="ascii") as output:
@@ -56,6 +59,12 @@ def run(q4):
     print("JK3SP selection", slots)
     if slots != ["2", "1", "9", "10", "11", "2"]:
         failed.append("selection")
+    shots = re.findall(r"CONCUSSION alt=(\d) ammo=(\d+) delay=(\d+)", log)
+    print("JK3SP concussion", shots)
+    if "with trace_size must have max range" in log:
+        failed.append("concussion range")
+    if shots != [("0", "360", "800"), ("1", "310", "1200")]:
+        failed.append("concussion")
     if failed:
         raise AssertionError(failed)
 
