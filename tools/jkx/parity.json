@@ -300,7 +300,7 @@
           "status": {
             "decision": "partial"
           },
-          "notes": "Yavin1b verified officer takeoff, hover and approach, ground rocket readiness and a blocked crewman jump. Native policy checks explosive range. Jet visuals, sustained airborne maneuvers and homing selection still partial."
+          "notes": "Yavin1b verified officer takeoff, hover and approach, ground rocket readiness and a blocked crewman jump. Native policy checks explosive range. Rocket lock deadlines and two native hull-checked strafe choices. Jet visuals unresolved."
         },
         "jk3mp": {
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",

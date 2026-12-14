@@ -545,6 +545,16 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 	const bool					   jk2 = gameLocal.world != NULL && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET;
 	const jkx::weapon_t sharedWeapon = jk2 ? jkxWeaponFire::FromAttack( attackName ) : jkx::weapon_t::WP_NONE;
 	bool						   alternate	= UsesAlternateFire( attackName );
+	if ( sharedWeapon == jkx::weapon_t::WP_ROCKET_LAUNCHER && AcademyBehavior( ) &&
+		 spawnArgs.GetInt( "rocketFireDelay" ) && target &&
+		 spawnArgs.GetInt( "rocketTarget" ) == gameLocal.GetSpawnId( target ) ) {
+		if ( gameLocal.time < spawnArgs.GetInt( "rocketFireDelay" ) ) {
+			return NULL;
+		}
+		spawnArgs.Delete( "rocketFireDelay" );
+		spawnArgs.SetInt( "nextAttackDelay", gameLocal.time + DecisionDelay( 1000, 3000 ) );
+		alternate = true;
+	}
 	if ( sharedWeapon >= jkx::weapon_t::WP_JAWA ) {
 		const jkx::npcAttack_t request = jkx::NpcAttackJK3( sharedWeapon, alternate );
 		if ( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::gameVariant_t::JK3SP ||

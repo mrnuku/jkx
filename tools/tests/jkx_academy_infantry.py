@@ -35,6 +35,8 @@ def run(q4, skill, group):
         if role == "tuskensniper":
             flags = "spawnflags 2"  # SPF_NO_HIDE isolates the opening warning sequence
         duration = 13000 if role == "tuskensniper" else 5000
+        if role == "rockettrooper2":
+            duration = 16000
         commands += [f"echo BEGIN_{role}_{gap}",
                      'spawn rosh_penin_noforce name victim team 0 ignore_enemies 1 health 500 origin "600 -4643 905" angle 180 passive 1 neverDormant 1',
                      "waitMsec 500", "testMission victim",
@@ -133,11 +135,19 @@ def run(q4, skill, group):
             officer = role.endswith("officer")
             assert ("JK3_JET actor=hunter" in section) == officer
             if officer:
+                assert "JK3_STRAFE actor=hunter" in section
                 height = re.search(r"testMission: name=hunter .*?origin=\(.*? .*? ([.\d]+)", section)
                 assert height and float(height[1]) > 920, height
             else:
                 shots = list(map(int, re.findall(r"(\d+) hunter: attack rocket ", section)))
                 assert len(shots) == section.count("WEAPON_SHOT actor=hunter weapon=weapon_rocket ")
+                locks = re.findall(r"JK3_ROCKET actor=hunter lock=(\d+) fire=(\d+)", section)
+                for start, fire in locks:
+                    assert 1000 <= int(fire) - int(start) <= 3000
+                    assert not any(int(start) <= shot < int(fire) for shot in shots)
+                guided = section.count("WEAPON_SHOT actor=hunter weapon=weapon_rocket alt=1")
+                assert guided <= len(locks)
+                print("rocket locks", len(locks), "alternate shots", guided)
                 assert len(shots) >= 2 and all(b - a >= 600 for a, b in zip(shots, shots[1:])), shots
             assert "hunter: attack " + ("repeater" if officer else "rocket") in section
         elif group == "heavy":
