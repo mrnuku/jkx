@@ -446,3 +446,7 @@ Outcast [`Jedi_Combat`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L4299) 
 ## Four-way source candidates
 
 Generate the [local source and ownership tables](jkx-parity.md#reproduction) for this subsystem. Name matches require semantic review.
+
+### Academy SP autonomous powers
+
+Jedi_CombatDistance → jkxJedi::TryForcePower → JediForceJK3. Under 75% health the far branch compares aggression against 0–20, tests a one-in-three opportunity and checks known Heal, Protect, Absorb and Rage in order. UpdateJediForceJK3 advances the request independently of input. The close Drain decision uses the 64-unit reach and facing gates. The medium branch is partial, pending the complete Academy offensive lottery and boss exceptions. A controlled wounded academy_reborn in Yavin1b with supplied ranks selected Protect at 20576, Absorb at 20864 and Rage at 22368 ms without a scripted cast. These are fixture ranks, not new defaults for the campaign roster. Academy MP remains separate.

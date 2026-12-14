@@ -2,8 +2,9 @@
 static bool Drainable( idActor &caster, idEntity *target ) {
 	return target && target != &caster && target->IsType( idActor::Type ) && target->health > 0 &&
 		   target->fl.takedamage && !target->IsHidden( ) && !target->spawnArgs.GetBool( "force_immune" ) &&
-		   !target->spawnArgs.GetBool( "droid" ) && static_cast<idActor *>( target )->team != caster.team &&
-		   !jkxSaberMoveController::IsPaired( target );
+		   !target->IsType( jkxGroundDroid::Type ) && !target->IsType( jkxImperialProbe::Type ) &&
+		   !target->IsType( jkxGalakMech::Type ) && !target->spawnArgs.GetBool( "droid" ) &&
+		   static_cast<idActor *>( target )->team != caster.team && !jkxSaberMoveController::IsPaired( target );
 }
 
 static void StopDrain( idActor &caster ) {
@@ -21,7 +22,7 @@ static void ForceDrainDamage( idActor &caster, idEntity &victim, int rank, bool 
 	const int absorb = ActiveRank( victim, campaignPower_t::Absorb );
 	const int amount = DrainAmount( rank, grab, absorb );
 	if ( absorb ) {
-		AbsorbConversion( victim, rank, 1 );
+		AbsorbConversion( victim, rank, 0 );
 	}
 	if ( !amount ) {
 		return;
@@ -119,13 +120,19 @@ bool ForceDrainJK3( idActor &caster, const idVec3 &forward, bool held ) {
 		target->spawnArgs.SetInt( "force_drain_grabbed", now + 100 );
 	}
 	if ( args.GetInt( "force_drain_tick" ) > now ) {
+		if ( ref.GetEntity( ) && gameLocal.random.RandomInt( 5 ) == 0 ) {
+			ForcePowerDrain( caster, 1 );
+		}
 		return true;
 	}
 	args.SetInt( "force_drain_tick", now + 200 );
 	int drained = 0;
 	if ( ref.GetEntity( ) ) {
 		ForceDrainDamage( caster, *ref.GetEntity( ), rank, true, forward );
-		drained = rank == 1 ? 3 : 1;
+		const bool fast = rank > 2 || ref.GetEntity( )->IsType( idPlayer::Type );
+		args.SetInt( "force_drain_tick", now + ( fast ? 100 + gameLocal.random.RandomInt( 401 )
+													  : 200 + gameLocal.random.RandomInt( 601 ) ) );
+		drained = 3;
 	} else if ( rank == 2 ) {
 		idEntity *target = DrainTrace( caster, eye, eye + forward * 512.0f );
 		if ( Drainable( caster, target ) ) {

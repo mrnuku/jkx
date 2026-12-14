@@ -3517,6 +3517,8 @@ bool jkxJedi::ForceTrace( const idActor &target, float range ) const {
 	return trace.fraction >= 1.0f || gameLocal.GetTraceEntity( trace ) == &target;
 }
 
+#include "../jk3sp/ai/Force.inl"
+
 bool jkxJedi::TryForcePower( bool &attackPressed ) {
 	idEntity *enemy = GetEnemy( );
 	if ( tactic == FORCE_CAST || SaberInFlight( ) || aifl.scripted || enemy == NULL || enemy->health <= 0 ||
@@ -3530,6 +3532,9 @@ bool jkxJedi::TryForcePower( bool &attackPressed ) {
 	idActor	   &target	 = *static_cast<idActor *>( enemy );
 	const float reach	 = EnemyDistance( target );
 	const bool	dontFire = spawnArgs.GetBool( "no_ranged_fire" );
+	if ( jkx::AcademyForce( *this ) && JediForceJK3( *this, target, reach, viewAxis[ 0 ] ) ) {
+		return true;
+	}
 	if ( !jk2::JediInPowerRange( reach, dontFire ) ) {
 		return false;
 	}
@@ -3975,7 +3980,8 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 	}
 	idVec3 saberStart;
 	if ( power == FORCE_GRIP &&
-		 ( target.spawnArgs.GetBool( "force_immune" ) || target.spawnArgs.GetInt( "force_grip_until" ) > now ||
+		 ( jkx::ActiveRank( target, jkx::campaignPower_t::Absorb ) || target.spawnArgs.GetBool( "force_immune" ) ||
+		   target.spawnArgs.GetInt( "force_grip_until" ) > now ||
 		   ( target.IsType( jkxJedi::Type ) && static_cast<jkxJedi &>( target ).RepelGrip( *this, rank ) ) ||
 		   ( rank == 1 && !target.GetPhysics( )->HasGroundContacts( ) ) ) ) {
 		return false;
@@ -4036,6 +4042,10 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 		spawnArgs.SetInt( "pushDebounce", now + 200 );
 		const bool	 pull	   = power == FORCE_PULL;
 		ReactToProtectedThrowTargets( *this, pull, jk2::ThrowRadius( rank ) );
+		rank = jkx::AbsorbConversion( target, rank, powerDef.energyRequired );
+		if ( !rank ) {
+			return true;
+		}
 
 		const idVec3 origin	   = GetPhysics( )->GetOrigin( );
 		if ( target.IsType( jkxJedi::Type ) ) {
@@ -4176,6 +4186,7 @@ void jkxJedi::UpdateForcePower( ) {
 	}
 	const bool expired = grip ? now > phaseEnd : now >= phaseEnd;
 	if ( target == NULL || target->health <= 0 || target->IsHidden( ) || expired || energy < 1 ||
+		 ( grip && jkx::ActiveRank( *target, jkx::campaignPower_t::Absorb ) ) ||
 		 health < spawnArgs.GetInt( "npc_force_health" ) || now < spawnArgs.GetInt( "force_grip_until" ) ||
 		 ( !grip && !ForceTrace( *target, 512.0f ) ) ) {
 		EndForceChannel( true );
@@ -5759,6 +5770,10 @@ void jkxJedi::UpdateWallRun( ) {
 }
 
 void jkxJedi::ThinkNPC( ) {
+	if ( jkx::AcademyForce( *this ) ) {
+		UpdateJediForceJK3( *this, idAngles( lookAng.pitch, move.current_yaw, 0.0f ).ToForward( ),
+							!gameLocal.inCinematic && !aifl.scripted && !jkxSaberMoveController::IsPaired( this ) );
+	}
 	// Pain and other reactions can take over the pose before the next power update.
 	if ( CombatPhase( ) != FORCE_CAST && spawnArgs.FindKey( "npc_force_target" ) ) {
 		EndForceChannel( false );
