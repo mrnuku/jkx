@@ -310,6 +310,18 @@ bool jkxSaberMoveController::CanChain( int style, saberQuadrant_t from, saberQua
 
 idStr jkxSaberMoveController::Clip( saberMoveName_t move, int style ) {
 	idStr clip = saberMoveData[ move ].anim;
+	if ( style == 6 || style == 7 ) {
+		if ( move == LS_READY ) {
+			return style == 6 ? "BOTH_SABERDUAL_STANCE" : "BOTH_SABERSTAFF_STANCE";
+		}
+		if ( move == LS_DRAW || move == LS_PUTAWAY ) {
+			return move == LS_DRAW ? va( "BOTH_S1_S%d", style ) : va( "BOTH_S%d_S1", style );
+		}
+		if ( move >= LS_S_TL2BR && move <= LS_REFLECT_LL ) {
+			clip.Replace( "1", style == 6 ? "6" : "7" );
+			return clip;
+		}
+	}
 	if ( move == LS_READY ) {
 		if ( style == 1 || style == 5 ) {
 			return "BOTH_SABERFAST_STANCE";
@@ -343,7 +355,7 @@ float jkxSaberMoveController::Rate( saberMoveName_t move, int style, bool civili
 
 bool jkxSaberMoveController::FullBody( saberMoveName_t move, int style ) {
 	if ( ( move >= LS_A_BACKSTAB && move <= LS_A_FLIP_SLASH ) ||
-		 ( move >= LS_JUMPATTACK_CART_LEFT && move <= LS_LEAP_ATTACK ) ) {
+		 ( move >= LS_JUMPATTACK_CART_LEFT && move < LS_MOVE_MAX ) ) {
 		return true;
 	}
 	switch ( move ) {
@@ -374,7 +386,7 @@ jkxSaberMoveController::phase_t jkxSaberMoveController::Phase( saberMoveName_t m
 		return PHASE_STRIKE;
 	}
 	if ( ( move >= LS_A_BACKSTAB && move <= LS_A_FLIP_SLASH ) ||
-		 ( move >= LS_JUMPATTACK_CART_LEFT && move <= LS_LEAP_ATTACK ) ) {
+		 ( move >= LS_JUMPATTACK_CART_LEFT && move < LS_MOVE_MAX ) ) {
 		return PHASE_SPECIAL;
 	}
 	if ( move >= LS_T1_BR__R && move <= LS_T1_BL__L ) {

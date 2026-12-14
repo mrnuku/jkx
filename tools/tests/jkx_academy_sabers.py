@@ -40,11 +40,11 @@ def run(q4):
     name = "academy-saber-config"
     cfg = PROFILE / "jkx/configs/academy_sabers.cfg"
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1",
-                "com_skipLoadingContinue 1", "devmap jk3/yavin1b", "waitMsec 10000", "notarget",
+                "com_skipLoadingContinue 1", "d_saberBattleLog 1", "devmap jk3/yavin1b", "waitMsec 10000", "notarget",
                 "give all", "pm_thirdPerson 1", "testWeaponScope weapon_saber", "waitMsec 1800",
                 "saber single_2 single_3", "saberColor 1 green", "saberColor 2 purple", "waitMsec 1400",
-                "screenshot sabpair", "saberAttackCycle", "waitMsec 400", "saber dual_1",
-                "saberColor 1 blue orange", "waitMsec 1200", "screenshot sabstaff",
+                "screenshot sabpair", "openq4_testInput 1280 attack", "waitMsec 2200", "openq4_testInput 0", "saberAttackCycle", "waitMsec 400", "saber dual_1",
+                "saberColor 1 blue orange", "waitMsec 1200", "screenshot sabstaff", "openq4_testInput 1280 attack", "waitMsec 2200", "openq4_testInput 0",
                 "saberBlade 1 2 0", "waitMsec 400", "saberAttackCycle", "saber yoda",
                 "saber dual_1 single_2", "saber", "waitMsec 500", "saveGame sab_config_probe",
                 "waitMsec 1200", "saber single_1", "waitMsec 400", "loadGame sab_config_probe",
@@ -63,6 +63,8 @@ def run(q4):
         cfg.unlink(missing_ok=True)
     rows = [line for line in log.splitlines() if "Academy saber [" in line]
     print("\n".join(rows))
+    for style in (6, 7):
+        assert re.search(rf"SABER_BIND actor=player1 .*clip=BOTH_A{style}_", log, re.I), style
     assert "JEDI_HILT actor=counter definition=jk3_saber_reborn" in log
     assert "SABER_EXTRA slot=2 blade=1 length=40.0 radius=3.0" in log
     assert log.count("SABER_EXTRA slot=1 blade=2 length=32.0 radius=3.0") >= 3

@@ -607,6 +607,45 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 		out += "}\n";
 		return true;
 	}
+	// Match the Academy saber animation groups by name, never by the numerical GLA index.
+	if ( !companion ) {
+		for ( int i = 0; i < library.GetNumKeyVals( ); ++i ) {
+			const idKeyValue *entry = library.GetKeyVal( i );
+			const idStr		 &name	= entry->GetKey( );
+			if ( ( !name.Icmpn( "BOTH_LK_", 8 ) ||
+				   ( name.Length( ) > 7 && !name.Icmpn( "BOTH_", 5 ) && strchr( "ABDHKPRSTV", name[ 5 ] ) &&
+					 name[ 6 ] >= '1' && name[ 6 ] <= '7' && name[ 7 ] == '_' ) ) &&
+				 !BindClip( out, name, entry->GetValue( ) ) ) {
+				return false;
+			}
+		}
+		const char *specials[] = { "BOTH_ALORA_SPIN_SLASH",	  "BOTH_ARIAL_LEFT",
+								   "BOTH_ARIAL_RIGHT",		  "BOTH_ATTACK_BACK",
+								   "BOTH_BF1BREAK",			  "BOTH_BF1LOCK",
+								   "BOTH_BF2BREAK",			  "BOTH_BF2LOCK",
+								   "BOTH_BUTTERFLY_FL1",	  "BOTH_BUTTERFLY_FR1",
+								   "BOTH_BUTTERFLY_LEFT",	  "BOTH_BUTTERFLY_RIGHT",
+								   "BOTH_CARTWHEEL_LEFT",	  "BOTH_CARTWHEEL_RIGHT",
+								   "BOTH_CCWCIRCLEBREAK",	  "BOTH_CCWCIRCLELOCK",
+								   "BOTH_CROUCHATTACKBACK1",  "BOTH_CWCIRCLEBREAK",
+								   "BOTH_CWCIRCLELOCK",		  "BOTH_FLIP_ATTACK7",
+								   "BOTH_FORCELEAP2_T__B_",	  "BOTH_FORCELONGLEAP_ATTACK",
+								   "BOTH_JUMPATTACK6",		  "BOTH_JUMPATTACK7",
+								   "BOTH_JUMPFLIPSLASHDOWN1", "BOTH_JUMPFLIPSTABDOWN",
+								   "BOTH_LUNGE2_B__T_",		  "BOTH_PULL_IMPALE_STAB",
+								   "BOTH_PULL_IMPALE_SWING",  "BOTH_ROLL_STAB",
+								   "BOTH_SPINATTACK6",		  "BOTH_SPINATTACK7",
+								   "BOTH_STABDOWN",			  "BOTH_STABDOWN_DUAL",
+								   "BOTH_STABDOWN_STAFF",	  "BOTH_STAND1",
+								   "BOTH_STAND1TO2",		  "BOTH_STAND2TO1",
+								   "BOTH_VS_ATL_S",			  "BOTH_VS_ATR_S",
+								   "BOTH_VT_ATL_S",			  "BOTH_VT_ATR_S" };
+		for ( const char *name : specials ) {
+			if ( !BindClip( out, name, library.GetString( name ) ) ) {
+				return false;
+			}
+		}
+	}
 	// G_Knockdown and PM_GettingUpFromKnockDown share the gameplay humanoid library.
 	const char *powers[] = { "BOTH_SABERDUAL_STANCE",
 							 "BOTH_SABERSTAFF_STANCE",
