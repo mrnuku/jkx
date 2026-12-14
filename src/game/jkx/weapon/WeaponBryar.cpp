@@ -60,7 +60,7 @@ void jkxWeaponBryar::FireBryarPistol( bool altFire, int charge, float impactChar
 	}
 	const int previousDeadline = nextAttackTime;
 	nextAttackTime =
-		gameLocal.time + jkxWeaponFire::Profile( *owner, jkx::weapon_t::WP_BRYAR_PISTOL, altFire ).fireTime;
+		gameLocal.time + jkxWeaponFire::Profile( *owner, jkxWeaponFire::Equipped( *owner ), altFire ).fireTime;
 	if ( !altFire && previousDeadline > gameLocal.previousTime ) {
 		nextAttackTime -= gameLocal.time - previousDeadline;
 	}
@@ -147,7 +147,7 @@ stateResult_t jkxWeaponBryar::State_Idle( const stateParms_t &parms ) {
 	if ( empty && gameLocal.time >= nextAttackTime ) {
 		CancelCharge( );
 		nextAttackTime = gameLocal.time + 500;
-		jkxWeaponFire::OutOfAmmoChange( *owner, jkx::weapon_t::WP_BRYAR_PISTOL );
+		jkxWeaponFire::OutOfAmmoChange( *owner, jkxWeaponFire::Equipped( *owner ) );
 		return SRESULT_WAIT;
 	}
 	if ( altFire ) {
@@ -163,7 +163,7 @@ stateResult_t jkxWeaponBryar::State_Idle( const stateParms_t &parms ) {
 		constexpr int chargeStep = 200;
 		constexpr int maxCharge	 = 5;
 		const int	  held		 = gameLocal.time - weaponChargeTime;
-		const int	  level		 = jkxWeaponFire::Profile( *owner, jkx::weapon_t::WP_BRYAR_PISTOL, true, held ).charge;
+		const int	  level = jkxWeaponFire::Profile( *owner, jkxWeaponFire::Equipped( *owner ), true, held ).charge;
 		CancelCharge( );
 		if ( ammo != 0 ) {
 			const int	availableCharge = mp || ammo < 0 ? maxCharge : Min( ammo, maxCharge );
