@@ -523,6 +523,10 @@ bool jkxStormtrooper::ResolveBlockedShotJK3( bool sniper ) {
 		return false;
 	}
 	spawnArgs.SetInt( "pointRetry", now + 1000 );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "JK3_ROUTE actor=%s sniper=%d origin=%s enemy=%s\n", GetName( ), sniper,
+						  physicsObj.GetOrigin( ).ToString( ), enemy.lastKnownPosition.ToString( ) );
+	}
 	const idVec3 origin = physicsObj.GetOrigin( );
 	for ( int pass = 0; pass < ( spawnArgs.GetBool( "cover_nearest" ) ? 1 : 2 ); ++pass ) {
 		idEntity *best = NULL;
@@ -543,12 +547,20 @@ bool jkxStormtrooper::ResolveBlockedShotJK3( bool sniper ) {
 			int	   area = 0;
 			idVec3 dest;
 			if ( !RouteToFreePoint( *point, dest, area, cost ) ) {
+				if ( DebugActions( ) ) {
+					gameLocal.Printf( "JK3_ROUTE actor=%s reject=route goal=%s area=%d\n", GetName( ),
+									  point->GetName( ), area );
+				}
 				continue;
 			}
 			trace_t lane;
-			gameLocal.TracePoint( this, lane, dest + GetEyePosition( ) - origin, enemy.lastKnownPosition,
-								  MASK_SHOT_BOUNDINGBOX, this );
+			const idVec3 chest = enemy.lastKnownPosition + GetEnemy( )->GetPhysics( )->GetBounds( ).GetCenter( );
+			gameLocal.TracePoint( this, lane, dest + GetEyePosition( ) - origin, chest, MASK_SHOT_BOUNDINGBOX, this );
 			if ( lane.fraction < 1 && gameLocal.GetTraceEntity( lane ) != GetEnemy( ) ) {
+				if ( DebugActions( ) ) {
+					gameLocal.Printf( "JK3_ROUTE actor=%s reject=lane goal=%s at=%s\n", GetName( ), point->GetName( ),
+									  lane.endpos.ToString( ) );
+				}
 				continue;
 			}
 			best	 = point;
@@ -561,6 +573,10 @@ bool jkxStormtrooper::ResolveBlockedShotJK3( bool sniper ) {
 			spawnArgs.SetInt( "cp_point", gameLocal.GetSpawnId( best ) );
 			spawnArgs.SetInt( "cp_enemy", gameLocal.GetSpawnId( GetEnemy( ) ) );
 			spawnArgs.SetBool( "rangedRelocation", true );
+			if ( DebugActions( ) ) {
+				gameLocal.Printf( "JK3_RELOCATE actor=%s goal=%s sniper=%d area=%d\n", GetName( ), best->GetName( ),
+								  sniper, bestArea );
+			}
 			if ( sniper ) {
 				spawnArgs.Delete( "duck" );
 				spawnArgs.SetInt( "attackDelay", now + DecisionDelay( 1000, 3000 ) );
@@ -592,11 +608,31 @@ bool jkxStormtrooper::RangedAttackJK3( ) {
 							   other->GetBounds( ), other->GetClipMask( ), from );
 		clear = trace.fraction == 1.0f || ( trace.fraction > 0 && trace.c.entityNum == to->entityNumber );
 	}
+	// A solid brush can stop a shot even while Q4 retains the enemy as visible.
+	bool clearLOS = enemy.fl.visible;
+	if ( clearLOS && target->IsType( idActor::Type ) ) {
+		trace_t sight;
+		gameLocal.TracePoint( this, sight, GetEyePosition( ), static_cast<idActor *>( target )->GetEyePosition( ),
+							  MASK_SHOT_BOUNDINGBOX, this );
+		clearLOS = sight.fraction == 1 || gameLocal.GetTraceEntity( sight ) == target;
+	}
+	if ( DebugActions( ) && gameLocal.time >= spawnArgs.GetInt( "rangedTraceTime" ) ) {
+		spawnArgs.SetInt( "rangedTraceTime", gameLocal.time + 1000 );
+		gameLocal.Printf( "JK3_RANGED actor=%s t=%d los=%d alt=%d chase=%d hold=%d cp=%d nav=%d move=%d\n", GetName( ),
+						  gameLocal.time, clearLOS, alt, RangedChaseEnabled( ), IsHoldingPosition( ),
+						  spawnArgs.GetInt( "cp_point" ), spawnArgs.GetInt( "navgoal_riding_goal" ),
+						  int( move.moveCommand ) );
+	}
+	if ( clearLOS ) {
+		spawnArgs.Delete( "blockedSight" );
+	} else if ( !spawnArgs.FindKey( "blockedSight" ) ) {
+		spawnArgs.SetInt( "blockedSight", enemy.fl.visible ? gameLocal.time : enemy.lastVisibleTime );
+	}
 	const bool activeSaber =
 		jkxWeaponFire::Equipped( *target ) == jkx::weapon_t::WP_SABER && target->spawnArgs.GetBool( "saber_active" );
 	const jkx::infantryOrder_t order =
 		jkx::RangedOrderJK3( weapon, alt, delta.LengthSqr( ), clear, activeSaber, spawnArgs.GetBool( "owns_thermal" ),
-							 spawnArgs.GetBool( "owns_melee" ), enemy.fl.visible, delta.ToVec2( ).LengthSqr( ) );
+							 spawnArgs.GetBool( "owns_melee" ), clearLOS, delta.ToVec2( ).LengthSqr( ) );
 	if ( order == jkx::infantryOrder_t::Ordinary ) {
 		return false;
 	}
@@ -612,8 +648,20 @@ bool jkxStormtrooper::RangedAttackJK3( ) {
 		return true;
 	}
 	const bool aim = order == jkx::infantryOrder_t::Aim;
+	// Q4 may keep MOVE_TO_ENEMY live while a dynamic solid stops the hull.
+	bool stalled = false;
+	if ( !physicsObj.GetSlideMoveEntity( ) || physicsObj.GetSlideMoveEntity( ) == target ) {
+		spawnArgs.Delete( "slideCheck" );
+	} else if ( gameLocal.time >= spawnArgs.GetInt( "slideCheck" ) ) {
+		const idVec3 origin = physicsObj.GetOrigin( );
+		stalled =
+			spawnArgs.FindKey( "slideCheck" ) && ( origin - spawnArgs.GetVector( "slideOrigin" ) ).LengthSqr( ) < 4;
+		spawnArgs.SetVector( "slideOrigin", origin );
+		spawnArgs.SetInt( "slideCheck", gameLocal.time + 500 );
+	}
 	if ( spawnArgs.GetBool( "rangedRelocation" ) ) {
 		if ( move.fl.moving && move.moveCommand == MOVE_TO_POSITION && !move.fl.blocked &&
+			 ( !stalled || gameLocal.time < spawnArgs.GetInt( "pointRetry" ) ) &&
 			 spawnArgs.GetInt( "cp_enemy" ) == gameLocal.GetSpawnId( target ) ) {
 			return true;
 		}
@@ -621,10 +669,11 @@ bool jkxStormtrooper::RangedAttackJK3( ) {
 		spawnArgs.Delete( "rangedRelocation" );
 		spawnArgs.SetInt( "roamTime", gameLocal.time + DecisionDelay( 1000, 4000 ) );
 	}
-	if ( aim && !enemy.fl.visible && gameLocal.time - enemy.lastVisibleTime > 3000 && ResolveBlockedShotJK3( true ) ) {
+	if ( aim && !clearLOS && gameLocal.time - spawnArgs.GetInt( "blockedSight" ) > 3000 &&
+		 ResolveBlockedShotJK3( true ) ) {
 		return true;
 	}
-	if ( aim && enemy.fl.visible && target->IsType( idActor::Type ) ) {
+	if ( aim && clearLOS && target->IsType( idActor::Type ) ) {
 		const int  targetId = gameLocal.GetSpawnId( target );
 		const bool changed	= spawnArgs.GetInt( "sniperTarget", "-1" ) != targetId;
 		if ( changed || gameLocal.time - spawnArgs.GetInt( "sniperSampleTime" ) > 9900 ) {
@@ -645,9 +694,13 @@ bool jkxStormtrooper::RangedAttackJK3( ) {
 			spawnArgs.SetInt( "sniperSampleTime", gameLocal.time + 100 );
 		}
 	}
-	if ( order == jkx::infantryOrder_t::Pursue || ( aim && !enemy.fl.visible ) ) {
-		if ( RangedChaseEnabled( ) && !IsHoldingPosition( ) && !spawnArgs.GetInt( "cp_point" ) &&
-			 move.moveCommand != MOVE_TO_ENEMY ) {
+	if ( order == jkx::infantryOrder_t::Pursue || ( aim && !clearLOS ) ) {
+		if ( move.moveCommand == MOVE_TO_ENEMY && ( move.fl.blocked || stalled ) ) {
+			if ( aim || weapon == jkx::weapon_t::WP_THERMAL ) {
+				ResolveBlockedShotJK3( aim );
+			}
+		} else if ( RangedChaseEnabled( ) && !IsHoldingPosition( ) && !spawnArgs.GetInt( "cp_point" ) &&
+					move.moveCommand != MOVE_TO_ENEMY ) {
 			if ( !MoveToEnemy( ) && ( aim || weapon == jkx::weapon_t::WP_THERMAL ) ) {
 				ResolveBlockedShotJK3( aim );
 			}
