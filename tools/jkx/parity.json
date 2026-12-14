@@ -7353,9 +7353,11 @@
         },
         "jk3sp": {
           "source": ["game/wp_saber.cpp:WP_SaberUpdateOldBladeData", "game/wp_saber.cpp:WP_SaberUpdate"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"history": "open"},
+          "classification": "specialized",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::ClearBladeHistory",
+          "notes": "Each hilt and blade retains its own sweep endpoints and resets after discontinuities.",
+          "status": {"history": "implemented"},
           "reference": "jkx-saber-source-inventory.md"
         },
         "jk3mp": {
