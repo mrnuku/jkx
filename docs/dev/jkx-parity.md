@@ -12,7 +12,7 @@ Pending means the responsibility register is incomplete. Only reviewed scope unl
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | JK2SP | 1,607 | 496 | 253 / 3,487 | 523 | 2,964 | Pending | Pending | Pending | — | Pending |
 | JK2MP | 838 | 255 | 277 / 3,382 | 343 | 3,039 | Pending | Pending | Pending | — | Pending |
-| JK3SP | 1,585 | — | 54 / 4,649 | 532 | 4,117 | Pending | Pending | Pending | — | Pending |
+| JK3SP | 1,585 | — | 54 / 4,649 | 534 | 4,115 | Pending | Pending | Pending | — | Pending |
 | JK3MP | 1,555 | — | 4 / 6,006 | 537 | 5,469 | Pending | Pending | Pending | — | Pending |
 
 ¹ Cross-linked counts distinct Outcast definitions listed with JKX functions in numbered SP rows or MP decision, partial and native mappings. This includes adjacent responsibilities and partial ports. Each definition counts once even when several reports cite it. Academy lacks this structured pairing import. Cited includes name candidates. Assigned counts distinct source definitions attached to registered responsibilities, including unresolved candidates. Reviewed counts semantic dispositions imported from the JK2MP crosswalk plus explicit definition reviews, counted once. Other prose findings await indexing. An unassigned definition may already have working code.
