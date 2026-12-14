@@ -74,6 +74,13 @@ constexpr int TroopSide( int index, bool hazard ) {
 	return index == 0 ? 0 : ( index % 2 ? 1 : -1 ) * ( hazard ? 50 : 20 );
 }
 
+constexpr bool BobaRocketRange( float distance ) {
+	return distance > 300 && distance < 2000;
+}
+
+constexpr int BobaFleeBonus( int count ) {
+	return count < 6 ? ( 6 - count ) * 1000 : 0;
+}
 constexpr bool RocketShotSafe( weapon_t weapon, bool alt, float distanceSqr ) {
 	return distanceSqr >= 128 * 128 ||
 		   ( weapon != weapon_t::WP_ROCKET_LAUNCHER && ( weapon != weapon_t::WP_CONCUSSION || alt ) &&

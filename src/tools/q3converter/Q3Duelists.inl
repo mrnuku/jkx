@@ -150,6 +150,7 @@ static void InfantryDefinition( const char *role, const idStr &binding, const id
 		attack = "e11";
 	}
 	if ( !idStr::Icmp( role, "boba_fett" ) ) {
+		out += "\"snd_flame\" \"duelist_flame\"\n";
 		const char *loadout[] = { "owns_blaster", "owns_rocket_launcher", "owns_disruptor", "owns_melee" };
 		for ( const char *key : loadout ) {
 			if ( profile.GetBool( key ) ) {
@@ -339,7 +340,8 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 		}
 	}
 	if ( plan ) {
-		out += "sound sound/movers/objects/green_beam_lp2.wav duelist_rage\n"
+		out += "sound sound/weapons/boba/bf_flame.mp3 duelist_flame\n"
+			   "sound sound/movers/objects/green_beam_lp2.wav duelist_rage\n"
 			   "sound sound/weapons/scepter/beam_warmup.mp3 duelist_beam\n"
 			   "sound sound/weapons/scepter/loop.wav duelist_loop\n"
 			   "sound sound/weapons/scepter/slam_warmup.mp3 duelist_slam_warmup\n"
@@ -353,9 +355,12 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 		if ( !AcademyScepterTags( assets, out ) ) {
 			return false;
 		}
-		out += "}\nentityDef damage_cultist_destroyer\n{\n\"damage\" \"1000\"\n\"radius\" "
+		out += "}\nentityDef damage_boba_flame\n{\n\"damage\" \"1\"\n\"noArmor\" \"1\"\n\"knockback\" "
+			   "\"0\"\n\"noDifficultyScale\" \"1\"\n}\n"
+			   "entityDef damage_cultist_destroyer\n{\n\"damage\" \"1000\"\n\"radius\" "
 			   "\"384\"\n\"noDifficultyScale\" \"1\"\n}\n";
 		return WriteText( "sound/jk3_duelists.sndshd",
+						  "duelist_flame\n{\nsound/jk3/duelist_flame.wav\n}\n"
 						  "duelist_rage\n{\nlooping\nsound/jk3/duelist_rage.wav\n}\n"
 						  "duelist_beam_loop\n{\nlooping\nsound/jk3/duelist_loop.wav\n}\n" ) &&
 			   WriteText( "def/jk3_duelists.def", out );
