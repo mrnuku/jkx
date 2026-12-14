@@ -248,3 +248,9 @@ For a character with assigned ranks use force_protect, force_absorb, force_rage,
 The staged close grab test recorded 5 HP transfers at 22744, 23384 and 24072 ms and stopped at 27128 with zero energy. The medium Heal sample measured 75 HP and zero energy from 25 and 100. These use controlled grants. No new ranks are granted by Yavin's authored spawn.
 
 Controlled damage on a second Yavin1b actor with both rank-three defenses active. The native damage command applied 20 tower-crush damage and then 10 lightning damage. HP went from 500 to 495 and stayed at 495. This verifies the damage hooks independently of caster targeting. It does not qualify every incoming throw, Grip or bolt interception.
+
+### Academy SP escape and immunity follow-up
+
+WP_CheckForceDraineeStopMe and WP_ForcePowerRun use separate inclusive draws. The ranged escape requires Push. A held Jedi can request a temporary rank-one push without writing a learned rank. A successful Drain escape sets a four-second cooldown. The source expression subtracts a Boolean from level time, so it does not enforce the minimum hold described in its comment. No synthetic grace period is added. Grip and lightning starts now cancel both defensive powers. Grab exclusions include armored and oversized targets. Jetpack launches and the destroyer self-destruct action depend on their respective actors.
+
+In the staged medium Yavin1b probe an evasion-10 Reborn countered the first eligible cone tick at 31912 ms with BOTH_FORCEPUSH. No energy or HP transfer reached the counter. Bounds for Grip, grabbed Drain and ranged Drain have native checks. Named deflections and creature exclusions are source checks.

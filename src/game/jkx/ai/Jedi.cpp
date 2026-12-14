@@ -3652,7 +3652,62 @@ bool jkxJedi::ResistPoseUsesBothChannels( idActor &actor ) {
 		   !jkx::SpinFlipOrRollPose( actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) );
 }
 
+static bool DeflectGrab( const idActor &actor ) {
+	return jkx::ForceClass( actor, "desann" ) || jkx::ForceClass( actor, "kyle" ) || jkx::ForceClass( actor, "luke" ) ||
+		   jkx::ForceClass( actor, "tavion" );
+}
+
+bool jkxJedi::RepelDrain( idActor &caster, int rank ) {
+	if ( !DeflectGrab( *this ) &&
+		 ( jkx::ForceClass( *this, "alora" ) || rank > 1 || WeaponBusy( ) || Rank( ) == jk2::RANK_CIVILIAN ) ) {
+		return false;
+	}
+	PlayDeflectSound( );
+	PushGripCaster( caster );
+	return true;
+}
+
+bool jkxJedi::BreakForceJK3( idActor &caster, bool drain, bool grab ) {
+	const int push = spawnArgs.GetInt( "force_push_level" );
+	if ( aifl.scripted || saberMoves.Paired( ) || ( !grab && !push ) ) {
+		return false;
+	}
+	if ( grab ) {
+		if ( jkx::ForceClass( *this, "cultist_destroyer" ) ||
+			 ( !spawnArgs.GetBool( "saber_equipped" ) && !jkx::ForceClass( *this, "reborn" ) ) ) {
+			return false;
+		}
+		bool known = push > 0 || spawnArgs.GetInt( "force_jump_level" ) > 0 || spawnArgs.GetInt( "saber_offense" ) > 0;
+		for ( const forceMove_t &moveDef : forceMoves ) {
+			known = known || spawnArgs.GetInt( moveDef.rankKey ) > 0;
+		}
+		for ( const jkx::campaignPowerDef_t &def : jkx::campaignPowers ) {
+			known = known || spawnArgs.GetInt( def.level ) > 0;
+		}
+		if ( !known ) {
+			return false;
+		}
+	}
+	const int skill	  = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
+	const int evasion = idMath::ClampInt( 0, 10, spawnArgs.GetInt( "evasion", "3" ) );
+	if ( JediRandomInt( jkx::BreakForceBound( evasion, skill, drain, grab ) ) ) {
+		return false;
+	}
+	// WP_ForceForceThrow temporarily grants rank one for a held escape only.
+	const bool pushed = push ? PushGripCaster( caster ) : StartForcePower( FORCE_PUSH, caster, 1 );
+	if ( g_debugWeapon.GetBool( ) ) {
+		gameLocal.Printf( "FORCE_ESCAPE actor=%s drain=%d grab=%d push=%d t=%d\n", GetName( ), int( drain ),
+						  int( grab ), int( pushed ), gameLocal.time );
+	}
+	return true;
+}
+
 bool jkxJedi::RepelGrip( idActor &caster, int gripRank ) {
+	if ( jkx::AcademyForce( *this ) && DeflectGrab( *this ) ) {
+		PlayDeflectSound( );
+		PushGripCaster( caster );
+		return true;
+	}
 	if ( idStr::Icmp( GetEntityDefName( ), "desann" ) != 0 && ( Rank( ) == jk2::RANK_CIVILIAN || gripRank > 1 ) ) {
 		return false;
 	}
@@ -3673,6 +3728,9 @@ bool jkxJedi::PushGripCaster( idActor &caster ) {
 }
 
 bool jkxJedi::BreakGrip( idActor &caster ) {
+	if ( jkx::AcademyForce( *this ) ) {
+		return BreakForceJK3( caster, false, true );
+	}
 	if ( !spawnArgs.GetBool( "saber_equipped" ) || spawnArgs.GetInt( "force_push_level" ) <= 0 ) {
 		return false;
 	}
@@ -4017,8 +4075,9 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 		gameLocal.Printf( "JEDI_THROW_POSE t=%d actor=%s clip=%s torsoOnly=%d moving=%d ducked=%d down=%d\n", now,
 						  GetName( ), clip, int( torsoOnly ), int( moving ), int( move.fl.crouching ), int( down ) );
 	}
-	// Outcast WP_ForcePowerDrain returns immediately for NPCs.
+	// Campaign NPCs do not spend Force on activation.
 	if ( channel ) {
+		jkx::StopForceDefenses( *this );
 		if ( power == FORCE_GRIP ) {
 			move.fl.allowAnimMove	  = false;
 			move.fl.allowPrevAnimMove = false;

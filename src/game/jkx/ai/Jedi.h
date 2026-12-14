@@ -60,6 +60,8 @@ public:
 	bool ReceiveForceThrow( idActor &caster, bool pull, int rank );
 	bool RepelGrip( idActor &caster, int gripRank );
 	bool BreakGrip( idActor &caster );
+	bool RepelDrain( idActor &caster, int rank );
+	bool BreakForceJK3( idActor &caster, bool drain, bool grab );
 	void ResistMindTrick( );
 
 	jk2::jediRank_t Rank( ) const;

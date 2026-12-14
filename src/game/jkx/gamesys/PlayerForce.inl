@@ -190,8 +190,8 @@ void idPlayer::UpdateJK2ForceHeal( ) {
 
 static bool CanGripJK2Actor( const idPlayer *player, const idEntity *target ) {
 	return target != NULL && target->IsType( idAI::Type ) && target->health > 0 && target->fl.takedamage &&
-		   !target->IsHidden( ) && !jkx::ActiveRank( *target, jkx::campaignPower_t::Absorb ) &&
-		   target->GetBindMaster( ) == NULL &&
+		   !target->IsHidden( ) && ( !jkx::AcademyForce( *player ) || jkx::CanHoldJK3( *target, false ) ) &&
+		   !jkx::ActiveRank( *target, jkx::campaignPower_t::Absorb ) && target->GetBindMaster( ) == NULL &&
 		   ( target->IsType( jkxJedi::Type ) || target->spawnArgs.GetBool( "force_grippable" ) ) &&
 		   !target->spawnArgs.GetBool( "force_immune" ) && static_cast<const idActor *>( target )->team != player->team;
 }
@@ -255,6 +255,7 @@ void idPlayer::UpdateJK2ForceGrip( ) {
 			 ( powerLevel == 1 && !target->GetPhysics( )->HasGroundContacts( ) ) ) {
 			return;
 		}
+		jkx::StopForceDefenses( *this );
 		spawnArgs.SetInt( "force_grip_target", gameLocal.GetSpawnId( target ) );
 		spawnArgs.SetInt( "force_grip_end", powerLevel == 1 ? gameLocal.time + 5000 : 0 );
 		spawnArgs.SetInt( "force_grip_tick", gameLocal.time + jk2::GripFirstDelay( powerLevel ) );
@@ -421,6 +422,7 @@ void idPlayer::UpdateJK2ForceLightning( ) {
 	}
 	int lightningEndTime = spawnArgs.GetInt( "force_lightning_until" );
 	if ( pressed && energy >= JK2_LIGHTNING_START_ENERGY && gameLocal.time >= lightningEndTime ) {
+		jkx::StopForceDefenses( *this );
 		lightningEndTime = gameLocal.time + ( powerLevel == 1 ? 300 : 3000 );
 		spawnArgs.SetInt( "force_lightning_until", lightningEndTime );
 		spawnArgs.SetInt( "force_lightning_tick", gameLocal.time );
