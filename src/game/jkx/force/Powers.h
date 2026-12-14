@@ -1,0 +1,31 @@
+#pragma once
+#include "../jk3sp/force/Policy.h"
+
+namespace jkx {
+inline bool AcademyForce( const idEntity &actor ) {
+	return GameVariant( actor.GetGameTitle( ), gameLocal.isMultiplayer ) == gameVariant_t::JK3SP;
+}
+
+inline int ActiveRank( const idEntity &actor, campaignPower_t power ) {
+	const campaignPowerDef_t &def	= campaignPowers[ int( power ) ];
+	const int				  until = actor.spawnArgs.GetInt( def.until );
+	return until && until >= gameLocal.time && AcademyForce( actor )
+			   ? idMath::ClampInt( 0, 3, actor.spawnArgs.GetInt( def.level ) )
+			   : 0;
+}
+
+inline bool UsingCampaignPower( const idActor &actor ) {
+	for ( const campaignPowerDef_t &def : campaignPowers ) {
+		if ( actor.spawnArgs.GetInt( def.until ) > 0 ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+inline void ForcePowerDrain( idActor &actor, int amount ) {
+	if ( actor.IsType( idPlayer::Type ) && amount > 0 ) {
+		actor.spawnArgs.SetInt( "forcePower", Max( 0, actor.spawnArgs.GetInt( "forcePower", "100" ) - amount ) );
+	}
+}
+} // namespace jkx

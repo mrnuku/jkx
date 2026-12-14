@@ -1,0 +1,49 @@
+#pragma once
+
+namespace jkx {
+// Academy SP wp_saber.cpp. These IDs are internal and never sent on the wire.
+enum class campaignPower_t {
+	Rage,
+	Protect,
+	Absorb,
+	Drain,
+	Sight,
+	Count
+};
+
+struct campaignPowerDef_t {
+	const char *name;
+	const char *level;
+	const char *until;
+	int			cost;
+	int			duration[ 3 ];
+};
+
+constexpr campaignPowerDef_t campaignPowers[] = {
+	{ "rage", "force_rage_level", "force_rage_until", 50, { 10000, 7500, 5000 } },
+	{ "protect", "force_protect_level", "force_protect_until", 30, { 10000, 15000, 20000 } },
+	{ "absorb", "force_absorb_level", "force_absorb_until", 30, { 20000, 20000, 20000 } },
+	{ "drain", "force_drain_level", "force_drain_until", 1, { 1000, 500, 500 } },
+	{ "sight", "force_sight_level", "force_sight_until", 20, { 5000, 10000, 20000 } } };
+static_assert( sizeof( campaignPowers ) / sizeof( campaignPowers[ 0 ] ) == int( campaignPower_t::Count ) );
+
+constexpr int ProtectDamage( int damage, int rank ) {
+	return rank <= 0 ? damage : damage <= 1 ? 0 : ( damage * ( 4 - rank ) + 3 ) / 4;
+}
+
+constexpr int AbsorbGain( int spent, int rank ) {
+	return spent <= 0 || !rank ? 0 : spent < 3 ? 1 : ( spent / 3 ) * rank;
+}
+
+constexpr int RageInterval( int rank ) {
+	return rank == 1 ? 100 : rank == 2 ? 250 : 500;
+}
+
+constexpr int RageRecovery( int now, int end ) {
+	return now + 10000 - ( end > now ? end - now : 0 );
+}
+
+constexpr int DrainAmount( int rank, bool grabbed, int absorb ) {
+	return absorb ? ( rank > absorb ? rank - absorb : 0 ) : rank + ( grabbed ? 4 : 1 );
+}
+} // namespace jkx
