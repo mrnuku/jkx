@@ -67,9 +67,9 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 
 | Variant | Budget | Implemented | Partial | Missing | Blocked | Open | Recorded | Verified | Failed | Stale |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 348 | 225.83 | 29.5 | 0 | 1.5 | 91.17 | 53 | 0 | 0 | 0 |
+| JK2SP | 348 | 225.83 | 29.5 | 0 | 1.5 | 91.17 | 55 | 0 | 0 | 0 |
 | JK2MP | 285 | 90.5 | 63.5 | 15 | 0 | 116 | 55.5 | 0 | 0 | 0 |
-| JK3SP | 360 | 25.13 | 6.87 | 2 | 1 | 325 | 23.27 | 0 | 0 | 0 |
+| JK3SP | 360 | 25.13 | 6.87 | 2 | 1 | 325 | 24.6 | 0 | 0 | 0 |
 | JK3MP | 414 | 0 | 0 | 12 | 0 | 402 | 0 | 0 | 0 | 0 |
 
 ## Decision ownership
