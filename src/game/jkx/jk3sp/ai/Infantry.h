@@ -93,6 +93,10 @@ constexpr bool BobaRocketRange( float distance ) {
 constexpr int BobaFleeBonus( int count ) {
 	return count < 6 ? ( 6 - count ) * 1000 : 0;
 }
+
+constexpr bool RocketHoming( bool primary, int draw ) {
+	return primary && draw == 0;
+}
 constexpr bool RocketShotSafe( weapon_t weapon, bool alt, float distanceSqr ) {
 	return distanceSqr >= 128 * 128 ||
 		   ( weapon != weapon_t::WP_ROCKET_LAUNCHER && ( weapon != weapon_t::WP_CONCUSSION || alt ) &&
