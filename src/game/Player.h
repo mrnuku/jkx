@@ -1601,7 +1601,7 @@ private:
 	idAngles				GunTurningOffset( void );
 	idVec3					GunAcceleratingOffset( void );
 
-	void					CrashLand( const idVec3 &oldOrigin, const idVec3 &oldVelocity );
+	void CrashLand( const idVec3 &oldOrigin, const idVec3 &oldVelocity, bool landingRoll );
 	void					BobCycle( const idVec3 &pushVelocity );
 	void					EvaluateControls( void );
 	void ApplyRemoteMouseInput( );

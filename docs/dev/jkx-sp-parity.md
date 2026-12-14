@@ -4242,7 +4242,7 @@ The staged Release module entered Kejim Post and reported the explore score. A n
 
 ## Roll admission (P04)
 
-The running crouch and hard landing requests both reach TryRoll before writing roll_until. They now use the held move, separate torso and leg animation names and the same camera gate as Force flips. The old check missed startup and optic flags. Native hull and drop tests are unchanged. The live enemy clearance bypass remains open.
+The running crouch and hard landing requests both reach TryRoll before writing roll_until. They now use the held move, separate torso and leg animation names and the same camera gate as Force flips. The old check missed startup and optic flags. Native hull and drop tests are unchanged. At that revision the live enemy clearance bypass remained open. The subsequent shared P04 correction uses the selected player enemy in both campaigns.
 
 ## Floor converter timing
 
