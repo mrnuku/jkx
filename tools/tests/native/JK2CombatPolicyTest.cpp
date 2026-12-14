@@ -583,6 +583,12 @@ static bool CheckWeaponNumbers( ) {
 	static_assert( TuskenAttackAnimDamage( 2, 699, 1000 ) && !TuskenAttackAnimDamage( 2, 700, 1000 ) );
 	static_assert( !TuskenAttackAnimDamage( 3, 100, 1000 ) && TuskenAttackAnimDamage( 3, 101, 1000 ) );
 	static_assert( TuskenAttackAnimDamage( 4, 499, 1000 ) && !TuskenAttackAnimDamage( 4, 500, 1000 ) );
+	static_assert( !StaffKnockdown( false, 19, false ) && StaffKnockdown( false, 20, false ) );
+	static_assert( StaffKnockdown( false, 5, true ) && !StaffKnockdown( true, 17, true ) );
+	static_assert( StaffKnockdown( true, 18, false ) );
+	static_assert( StaffFall( true, 1.0f ) == 4 && StaffFall( false, 0.2f ) == 2 && StaffFall( false, 0.21f ) == 3 );
+	static_assert( StaffGetUpLead( 0 ) == 0 && StaffGetUpLead( 1 ) == 100 );
+	static_assert( StaffGetUpLead( 2 ) == 200 && StaffGetUpLead( 3 ) == 400 );
 	static_assert( StaffDamage( true, 0, 0 ) == 12 && StaffDamage( true, 2, 8 ) == 20 );
 	static_assert( StaffDamage( false, 0, 0 ) == 5 && StaffDamage( false, 2, 5 ) == 30 );
 	static_assert( NpcAttackJK3( weapon_t::WP_JAWA, true ) == npcAttack_t::Primary );

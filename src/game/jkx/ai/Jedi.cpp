@@ -707,6 +707,21 @@ static bool PainOnLegsOnly( const char *clip ) {
 		   !idStr::Icmp( clip, "BOTH_CARTWHEEL_LEFT" ) || !idStr::Icmp( clip, "BOTH_CARTWHEEL_RIGHT" );
 }
 
+bool jkxJedi::PlayStaffKnockdown( int fall ) {
+	if ( aifl.scripted || health <= 0 ) {
+		return false;
+	}
+	if ( saberMoves.Paired( ) ) {
+		saberMoves.UpdateSaberLock( *this, true );
+	}
+	if ( !StartPhase( KNOCKDOWN, va( "BOTH_KNOCKDOWN%d", fall ) ) ) {
+		return false;
+	}
+	spawnArgs.SetInt( "knockdownAnim", fall );
+	phaseEnd += JediRandomInt( 401 ) - 200;
+	return true;
+}
+
 bool jkxJedi::PlayParryKnockdown( ) {
 	if ( aifl.scripted || health <= 0 ) {
 		return false;

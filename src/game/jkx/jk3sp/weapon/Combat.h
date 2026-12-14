@@ -38,6 +38,19 @@ constexpr int StaffDamage( bool noghri, int skill, int roll ) {
 	return noghri ? 12 + roll : ( 5 + roll ) * ( skill + 1 );
 }
 
+// Academy AI_Tusken and AI_Stormtrooper test the roll, before armor or team scaling.
+constexpr bool StaffKnockdown( bool noghri, int damage, bool jawaChance ) {
+	return noghri ? damage > 17 : jawaChance || damage > 19;
+}
+
+constexpr int StaffFall( bool crouched, float forwardDot ) {
+	return crouched ? 4 : forwardDot > 0.2f ? 3 : 2;
+}
+
+constexpr int StaffGetUpLead( int levitation ) {
+	return levitation >= 3 ? 400 : levitation == 2 ? 200 : levitation == 1 ? 100 : 0;
+}
+
 constexpr bool PistolAim( weapon_t weapon ) {
 	return weapon == weapon_t::WP_BRYAR_PISTOL || weapon == weapon_t::WP_BLASTER_PISTOL ||
 		   weapon == weapon_t::WP_JAWA || weapon == weapon_t::WP_TUSKEN_RIFLE;
