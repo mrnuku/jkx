@@ -584,6 +584,46 @@ def refresh_students(base, run):
             pending.rmdir()
 
 
+def publish_sabers(base, run):
+    """The native catalog owns retail parsing and the model and sound job list."""
+    game = PROFILE / "jkx"
+    installed = RUNTIME / "jkx"
+    receipt = ROOT / ".tmp/jkx/jk3-sabers.json"
+    previous = json.loads(receipt.read_text()) if receipt.exists() else {}
+    for key, digest in previous.items():
+        dest = installed / key
+        if dest.resolve() != dest or sha256(dest.read_bytes()).hexdigest() != digest:
+            raise ValueError(f"Changed saber asset {key}")
+    plan, definition = campaign_assets(base, run, "sabers")
+    commands = []
+    required = []
+    for job in read_jobs(game / plan, {"skeletal-skin", "sound"}):
+        stem = job[-1]
+        if not re.fullmatch("sab_[a-z0-9_]+", stem):
+            raise ValueError(stem)
+        key = f"sound/jk3/{stem}.wav" if job[0] == "sound" else f"models/jk3/{stem}.md5mesh"
+        if key not in previous:
+            required.append(key)
+            if not (game / key).exists():
+                commands.append(CONVERT + [job[0], str(base), *job[1:]])
+    for i in range(0, len(commands), 6):
+        run(f"academy-sabers-{i}", [arg for cmd in commands[i:i+6] for arg in cmd] + ["+quit"])
+    keys = [definition]
+    for folder in ("models/jk3", "sound/jk3", "materials/jk3", "textures/jk3"):
+        for path in (game / folder).glob("sab_*"):
+            for item in (path.rglob("*") if path.is_dir() else [path]):
+                if item.is_file():
+                    keys.append(item.relative_to(game).as_posix())
+    if not set(required).issubset(keys) or len({k.casefold() for k in keys}) != len(keys):
+        raise ValueError(f"Missing or duplicate saber outputs {set(required) - set(keys)}")
+    for key in keys:
+        require_file(game / key)
+        dest = installed / key
+        if dest.resolve() != dest or (game / key).resolve() != game / key or (dest.exists() and key not in previous):
+            raise FileExistsError(key)
+    promote_scene(game, installed, keys, previous, receipt)
+
+
 def publish_cast(base, run, *, students_only=False):
     """Build the cinematic cast independently of interactive NPC dispatch."""
     game = PROFILE / "jkx"
@@ -773,7 +813,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", type=Path, required=True, help="GameData/base")
-    parser.add_argument("step", choices=("weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
+    parser.add_argument("step", choices=("sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
@@ -794,6 +834,9 @@ def main():
             raise RuntimeError(f"Check {label} diagnostics")
         return log
 
+    if args.step == "sabers":
+        publish_sabers(base, run)
+        return
     if args.step == "weapon-views":
         game = PROFILE / "jkx"
         receipt = ROOT / ".tmp/jkx/jk3-force-media.json"
