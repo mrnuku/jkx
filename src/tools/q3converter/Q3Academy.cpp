@@ -518,7 +518,7 @@ bool BindClip( idStr &output, const char *name, const idStr &path ) {
 }
 
 bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *extras = NULL,
-			const idDict *gaits = NULL, bool infantry = false ) {
+			const idDict *gaits = NULL, bool infantry = false, bool armored = false ) {
 	const bool	cinematic = extras != NULL;
 	const bool	family	  = actor.Find( "jedi_" ) == 0;
 	const bool	companion = !cinematic && actor == "rosh_penin";
@@ -532,7 +532,15 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 	if ( cinematic || ( role != "jaden" && !family ) ) {
 		out += "offset ( 0 0 24 )\n";
 	}
-	if ( cinematic || companion || family ) {
+	if ( armored ) {
+		idStr model;
+		if ( !ReadGenerated( mesh, model ) || model.Find( "\n\"lower_lumbar\" " ) < 0 ||
+			 model.Find( "\n\"rhand\" " ) < 0 ) {
+			common->Warning( "jkxQ3Convert: incomplete armored bindings on %s", actor.c_str( ) );
+			return false;
+		}
+		out += "channel torso ( *lower_lumbar )\nchannel legs ( *origin -*lower_lumbar )\n";
+	} else if ( cinematic || companion || family ) {
 		idStr model;
 		if ( !ReadGenerated( mesh, model ) || model.Find( "\n\"face\" " ) < 0 || model.Find( "\n\"jaw\" " ) < 0 ) {
 			return false;
@@ -565,6 +573,13 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 		if ( !BindClip( out, alias, path ) ) {
 			return false;
 		}
+	}
+	if ( armored ) {
+		if ( !BindClip( out, "ranged_attack", library.GetString( "BOTH_ATTACK1" ) ) ) {
+			return false;
+		}
+		out += "{\nframe 2 ai_attack weapon rhand\n}\n}\n";
+		return true;
 	}
 	if ( cinematic ) {
 		for ( int i = 0; i < extras->Num( ); ++i ) {

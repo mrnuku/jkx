@@ -9,7 +9,10 @@ def roster():
     profiles = (defs / "jk3_academy_reborn.def").read_text() + (defs / "jk3_duelists.def").read_text()
     sabers = set(re.findall(r"entityDef jk3_saber_(\w+)", (defs / "jk3_sabers.def").read_text()))
     infantry = {"tusken": "tusken_staff", "tuskensniper": "tusken_rifle", "noghri": "noghri_stick",
-                "gran": "thermal", "gran2": "thermal", "saboteursniper": "disruptor"}
+                "gran": "thermal", "gran2": "thermal", "saboteursniper": "disruptor",
+                "hazardtrooper": "repeater", "hazardtrooperofficer": "flechette",
+                "hazardtrooperconcussion": "concussion", "rockettrooper2": "rocket",
+                "rockettrooper2officer": "repeater", "boba_fett": "e11"}
     infantry_models = {}
     actors = {}
     models = set()
@@ -22,14 +25,18 @@ def roster():
         if name in infantry:
             assert fields["spawnclass"] == "jkxStormtrooper"
             assert fields["weapon_attack"] == infantry[name]
-            assert fields.get("alt_fire", "0") == str(int(name in ("tuskensniper", "saboteursniper")))
+            assert fields.get("alt_fire", "0") == str(int(name in ("tuskensniper", "saboteursniper", "boba_fett")))
             if name in ("gran", "gran2"):
                 assert fields["owns_thermal"] == fields["owns_melee"] == "1"
             model = fields["model"].removesuffix("_model")
             decl = (defs / f"jk3_{model}.def").read_text()
             assert "frame 2 ai_attack weapon rhand" in decl
-            for clip in ("ranged_attack", "BOTH_TUSKENATTACK1", "BOTH_TUSKENATTACK2",
-                         "BOTH_TUSKENATTACK3", "BOTH_TUSKENLUNGE1"):
+            clips = ["ranged_attack", "walk", "run", "idle", "pain", "death"]
+            if name in ("tusken", "noghri"):
+                clips += ["BOTH_TUSKENATTACK1", "BOTH_TUSKENATTACK2", "BOTH_TUSKENATTACK3", "BOTH_TUSKENLUNGE1"]
+            if name == "boba_fett":
+                assert all(fields["owns_" + key] == "1" for key in ("melee", "disruptor", "rocket_launcher", "blaster"))
+            for clip in clips:
                 path = re.search(rf'^anim {clip} "([^"]+)"', decl, re.M)[1]
                 assert (game / path).is_file()
             mesh = re.search(r'^mesh (\S+)', decl, re.M)[1]
@@ -83,8 +90,8 @@ def roster():
         assert len(paths) == len(set(paths)) == count, (speaker, len(paths))
         assert all((game / path).stat().st_size > 44 for path in paths)
     assert infantry_models["gran"] == infantry_models["gran2"]
-    assert len(set(infantry_models.values())) == 4
-    print("6 Academy infantry profiles, 4 meshes")
+    assert len(set(infantry_models.values())) == 7
+    print("12 Academy infantry profiles, 7 meshes")
     assert len(actors) == 42 and len(models) == 19
     assert actors["rosh_dark"]["darkRosh"] == "1"
     for twin in ("dkothos", "vkothos"):

@@ -132,7 +132,6 @@ static void InfantryDefinition( const char *role, const idStr &binding, const id
 "title" "jk3"
 "use_aas" "aas32"
 "mins" "-16 -16 0"
-"maxs" "16 16 64"
 "eye_height" "54"
 "team" "1"
 "action_rangedAttack" "1"
@@ -143,7 +142,21 @@ static void InfantryDefinition( const char *role, const idStr &binding, const id
 )def";
 	out += va( "\"npc_type\" \"%s\"\n\"model\" \"%s_model\"\n", role, binding.c_str( ) );
 	out += va( "\"npc_class\" \"%s\"\n", profile.GetString( "class" ) + 6 );
+	out += va( "\"maxs\" \"16 16 %d\"\n", profile.GetInt( "height", "64" ) );
 	const char *attack = profile.GetString( "weapon" ) + 3;
+	if ( !idStr::Icmp( attack, "rocket_launcher" ) ) {
+		attack = "rocket";
+	} else if ( !idStr::Icmp( attack, "blaster" ) ) {
+		attack = "e11";
+	}
+	if ( !idStr::Icmp( role, "boba_fett" ) ) {
+		const char *loadout[] = { "owns_blaster", "owns_rocket_launcher", "owns_disruptor", "owns_melee" };
+		for ( const char *key : loadout ) {
+			if ( profile.GetBool( key ) ) {
+				out += va( "\"%s\" \"1\"\n", key );
+			}
+		}
+	}
 	if ( profile.GetBool( "owns_thermal" ) && profile.GetBool( "owns_melee" ) ) {
 		attack = "thermal";
 		out += "\"owns_thermal\" \"1\"\n\"owns_melee\" \"1\"\n";
@@ -214,7 +227,13 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 										 "noghri",
 										 "saboteursniper",
 										 "gran",
-										 "gran2" };
+										 "gran2",
+										 "hazardtrooper",
+										 "hazardtrooperconcussion",
+										 "hazardtrooperofficer",
+										 "rockettrooper2",
+										 "rockettrooper2officer",
+										 "boba_fett" };
 	idList<assetReference_t> sources;
 	if ( !assets.List( "ext_data/npcs", ".npc", sources, bspSettings_t( ), true ) ) {
 		return false;
@@ -234,8 +253,10 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 			return false;
 		}
 		const idStr npcClass = profile.GetString( "class" );
+		const bool	armored	 = npcClass == "class_hazard_trooper" || npcClass == "class_rockettrooper";
 		const bool	infantry = npcClass == "class_tusken" || npcClass == "class_noghri" ||
-							   npcClass == "class_saboteur" || npcClass == "class_gran";
+							   npcClass == "class_saboteur" || npcClass == "class_gran" || armored ||
+							   npcClass == "class_bobafett";
 		if ( infantry && idStr::Icmpn( profile.GetString( "weapon" ), "wp_", 3 ) ) {
 			return false;
 		}
@@ -251,6 +272,8 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 			}
 		}
 		const idStr model = profile.GetString( "playerModel" );
+		const idStr skeleton = armored ? va( "models/players/%s/%s.gla", model.c_str( ), model.c_str( ) )
+									   : "models/players/_humanoid/_humanoid.gla";
 		const idStr skin  = idStr( "model_" ) + profile.GetString( "customSkin", "default" );
 		if ( !idGameDirPolicy::IsPortableSegment( model ) || !idGameDirPolicy::IsPortableSegment( skin ) ) {
 			return false;
@@ -265,12 +288,12 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 			if ( speed <= 0 || speed > 2000 ) {
 				return false;
 			}
-			const idStr stem = va( "duelist_%s_%d", alias, speed );
+			const idStr stem =
+				armored ? va( "duelist_%s_%s_%d", model.c_str( ), alias, speed ) : va( "duelist_%s_%d", alias, speed );
 			gaits.Set( alias, va( "models/jk3/%s.md5anim", stem.c_str( ) ) );
 			if ( plan && !clips.FindKey( stem ) ) {
-				out +=
-					va( "skeletal-clip models/players/%s/model.glm models/players/_humanoid/_humanoid.gla %s %s %d\n",
-						model.c_str( ), stem.c_str( ), i ? "BOTH_RUN1" : "BOTH_WALK1", speed );
+				out += va( "skeletal-clip models/players/%s/model.glm %s %s %s %d\n", model.c_str( ), skeleton.c_str( ),
+						   stem.c_str( ), i ? "BOTH_RUN1" : "BOTH_WALK1", speed );
 				clips.SetBool( stem, true );
 			}
 		}
@@ -283,9 +306,9 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 			mesh = base ? "academy_reborn" : va( "duelist_%s", role );
 			models.Set( key, mesh );
 			if ( plan ) {
-				out += va( "skeletal-skin models/players/%s/model.glm models/players/_humanoid/_humanoid.gla "
+				out += va( "skeletal-skin models/players/%s/model.glm %s "
 						   "models/players/%s/%s.skin %s actor-fill\n",
-						   model.c_str( ), model.c_str( ), skin.c_str( ), mesh.c_str( ) );
+						   model.c_str( ), skeleton.c_str( ), model.c_str( ), skin.c_str( ), mesh.c_str( ) );
 			}
 		}
 		const idStr bindingKey = va( "%s/%d/%d", mesh.c_str( ), walk, run );
@@ -295,7 +318,7 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 			bindingsBySpeed.Set( bindingKey, binding );
 			if ( !plan ) {
 				idStr bindings;
-				if ( !Actor( binding, mesh, bindings, NULL, &gaits, infantry ) ) {
+				if ( !Actor( binding, mesh, bindings, NULL, &gaits, infantry, armored ) ) {
 					return false;
 				}
 				if ( base ) {
