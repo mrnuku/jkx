@@ -683,10 +683,11 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 	}
 	if ( !cinematic && !family && role != "jaden" ) {
 		if ( actor.Find( "duelist_" ) == 0 ) {
-			const char *specials[] = { "BOTH_ALORA_SPIN_THROW",		"BOTH_ALORA_FLIP_1",	  "BOTH_ALORA_FLIP_2",
-									   "BOTH_ALORA_FLIP_3",			"BOTH_KYLE_GRAB",		  "BOTH_KYLE_MISS",
-									   "BOTH_SCEPTER_START",		"BOTH_SCEPTER_HOLD",	  "BOTH_SCEPTER_STOP",
-									   "BOTH_TAVION_SCEPTERGROUND", "BOTH_TAVION_SWORDPOWER", "BOTH_RUN_DUAL" };
+			const char *specials[] = { "BOTH_ALORA_SPIN",	"BOTH_ALORA_SPIN_THROW",	 "BOTH_ALORA_FLIP_1",
+									   "BOTH_ALORA_FLIP_2", "BOTH_ALORA_FLIP_3",		 "BOTH_KYLE_GRAB",
+									   "BOTH_KYLE_MISS",	"BOTH_SCEPTER_START",		 "BOTH_SCEPTER_HOLD",
+									   "BOTH_SCEPTER_STOP", "BOTH_TAVION_SCEPTERGROUND", "BOTH_TAVION_SWORDPOWER",
+									   "BOTH_RUN_DUAL" };
 			for ( const char *clip : specials ) {
 				if ( !BindClip( out, clip, library.GetString( clip ) ) ) {
 					return false;

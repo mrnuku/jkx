@@ -781,6 +781,16 @@ static bool CheckParryDelays( ) {
 	}
 	IdleDraws rolls = { { 103, 0, 2 }, { 151, 3, 3 }, 0, true };
 	using jk2::jediDefense_t;
+	IdleDraws	alora  = { { 0, 0, 0 }, { 3, 3, 3 }, 0, true };
+	IdleDraws	tavion = { { 0, 1, 0 }, { 3, 2, 0 }, 0, true };
+	const char *spin   = jkx::JediButterflyJK3( alora, true, true, 225, false );
+	const char *left   = jkx::JediButterflyJK3( tavion, true, false, 225, false );
+	if ( !spin || strcmp( spin, "BOTH_ALORA_SPIN" ) || !left || strcmp( left, "BOTH_BUTTERFLY_LEFT" ) ||
+		 jkx::JediButterflyJK3( alora, true, true, 0, false ) ||
+		 jkx::JediButterflyJK3( alora, true, true, 225, true ) || alora.count != 3 || tavion.count != 2 ||
+		 !alora.valid || !tavion.valid ) {
+		return false;
+	}
 	IdleDraws backOff = { { 4, 5 }, { jk2::RANK_LT + 4, jk2::RANK_LT + 4 }, 0, true };
 	if ( jkx::JediStartBackOffJK3( backOff, jk2::RANK_LT ) || !jkx::JediStartBackOffJK3( backOff, jk2::RANK_LT ) ||
 		 !backOff.valid || jkx::JediLockPressChanceJK3( 6, true, true, false ) != 20 ||
