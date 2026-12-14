@@ -608,10 +608,22 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 		return true;
 	}
 	// G_Knockdown and PM_GettingUpFromKnockDown share the gameplay humanoid library.
-	const char *powers[] = { "BOTH_FORCE_ABSORB",		  "BOTH_FORCE_PROTECT",			 "BOTH_FORCE_PROTECT_FAST",
-							 "BOTH_FORCE_RAGE",			  "BOTH_FORCE_DRAIN_START",		 "BOTH_FORCE_DRAIN_HOLD",
-							 "BOTH_FORCE_DRAIN_RELEASE",  "BOTH_FORCE_DRAIN_GRAB_START", "BOTH_FORCE_DRAIN_GRAB_HOLD",
-							 "BOTH_FORCE_DRAIN_GRAB_END", "BOTH_FORCE_DRAIN_GRABBED" };
+	const char *powers[] = { "BOTH_SABERDUAL_STANCE",
+							 "BOTH_SABERSTAFF_STANCE",
+							 "BOTH_SABERFAST_STANCE",
+							 "BOTH_SABERSLOW_STANCE",
+							 "BOTH_STAND2",
+							 "BOTH_FORCE_ABSORB",
+							 "BOTH_FORCE_PROTECT",
+							 "BOTH_FORCE_PROTECT_FAST",
+							 "BOTH_FORCE_RAGE",
+							 "BOTH_FORCE_DRAIN_START",
+							 "BOTH_FORCE_DRAIN_HOLD",
+							 "BOTH_FORCE_DRAIN_RELEASE",
+							 "BOTH_FORCE_DRAIN_GRAB_START",
+							 "BOTH_FORCE_DRAIN_GRAB_HOLD",
+							 "BOTH_FORCE_DRAIN_GRAB_END",
+							 "BOTH_FORCE_DRAIN_GRABBED" };
 	for ( const char *clip : powers ) {
 		if ( !BindClip( out, clip, library.GetString( clip ) ) ) {
 			return false;

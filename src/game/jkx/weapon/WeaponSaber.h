@@ -5,6 +5,7 @@
 
 class jkxWeaponSaber : public rvWeapon {
 public:
+	static void RegisterCommands( );
 	CLASS_PROTOTYPE( jkxWeaponSaber );
 
 	~jkxWeaponSaber( ) override;
