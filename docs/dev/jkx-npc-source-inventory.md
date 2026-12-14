@@ -398,3 +398,7 @@ NPC_spawn and RT_CheckJump → CheckJetJump. The native hull trajectory cleared 
 ### Sniper opening and routed fallback
 
 Academy Sniper_FaceEnemy → SniperFaceEnemyJK3. Yavin1b medium, SPF_NO_HIDE. The aim-1 Tusken at 320 units sampled four deliberate warning shots and then landed damage (500 to 290). Aim-5 Saboteur skipped the misses (500 to 450). ResolveBlockedShotJK3 tries routed combat points around the shooter then target after failed pursuit. Live point choice and saboteur cloak remain open.
+
+### Academy attack readiness
+
+Stormtrooper CheckActions reads the equipped attack's existing weapon deadline before requesting animation. In the medium Yavin1b fixture the Tusken sniper went from 83 requests for 11 shots to 10 requests for 10 shots, with four warnings and target health falling from 500 to 320. The staff, Noghri, Saboteur, Gran and rocket groups passed on the staged Release build. The officer took flight and the grounded rocket trooper retained one request per shot.

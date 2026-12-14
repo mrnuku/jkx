@@ -165,7 +165,7 @@
           "status": {
             "decision": "partial"
           },
-          "notes": "Aim-dependent warning shots, sampled aim, close switch and hide deadlines. Yavin1b verified four Tusken warnings and aimed damage. Routed repositioning needs live qualification. Cloak open."
+          "notes": "Aim-dependent warning shots, sampled aim, weapon readiness, close switch and hide deadlines. Yavin1b verified four Tusken warnings and aimed damage. Routed repositioning needs live qualification. Cloak open."
         },
         "jk3mp": {
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
