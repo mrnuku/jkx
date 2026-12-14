@@ -329,3 +329,11 @@ N08 shared pickup steering. The Outcast --weapon-reload control ran off the ledg
 The Academy roster uses direct jkxJedi definitions. NPC_spawn map variants and authored encounters remain separate.
 
 Academy NPC locomotion now uses eight speed-keyed root-motion clips for 40 combat profiles across 18 meshes and skins. The maintained actors and character-bindings steps prepare the shared gait dependencies before producing the base Reborn declaration. See [Jedi evidence](jkx-jedi-source-inventory.md#academy-combat-gait-bindings).
+
+## Academy specialist dispatch
+
+NPC_RunBehavior (Academy game/NPC.cpp) resolves cinematic and emplaced roles first. Howler and saber droid precede the saber and melee Reborn checks. Boba updates before flee or tactics, falling back to Seeker in flight and Jedi on foot. Rocket troopers patrol as infantry until airborne or engaged. Forced march precedes weapon routing. Tusken rifle alternate fire selects sniper. Noghri uses infantry. Assassin shield updates precede the armed SCF_NO_GROUPS formation gate. Pending navigation and hunt orders can suppress disarmed flight.
+
+The dashboard separates these decisions from existing weapon contact, Jedi and droid entries. Outcast uses its own NPC dispatch. Academy MP has separate NPC_AI implementations for a subset of the roster. A corresponding symbol is a comparison candidate only. Outcast MP uses server bots. No campaign controller is credited from a model binding or gun test.
+
+Class and profile survive a behavior switch. Equipment, enemy, flight and script flags are tick inputs. Combat timers use game milliseconds, actor positions use world units and temporary animation ownership ends with the requesting action. Creature captures and twin links require restorable actor references and interruption checks.
