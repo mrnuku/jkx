@@ -406,3 +406,7 @@ Stormtrooper CheckActions reads the equipped attack's existing weapon deadline b
 ### Saboteur visibility
 
 NPC_spawn and AI_Sniper select initial cloak on bit 16 and hide after firing. The native Q4 invisibility skin is applied to actor and bound equipment, retaining the previous skin. Yavin1b medium recorded spawn at 16272 ms, decloak at 16288, another cloak at 20128 and target health 500 to 450. This verifies the requests and damage. Transition shading, audio and the appearance of each attachment remain unqualified.
+
+### Sniper and grenade pursuit
+
+Sniper_ResolveBlockedShot and Grenadier_Move use a clear routed combat point on failed pursuit. In Yavin1b both actors stalled at x432.25 with slide=barrier, blocked=0. Native slide contact plus a 500 ms progress check now detects that failure. Both rejected two invalid points and reached area 19444. With a 56-unit barrier both reacquired and attacked. With the original 80-unit barrier the Gran recovered sight but the actual muzzle stayed blocked, correctly withholding fire. Choosing another position when only the muzzle is blocked remains unqualified.
