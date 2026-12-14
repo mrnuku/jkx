@@ -53,6 +53,18 @@ def check_lock_entries(root, retail, moves):
     print("Seven lock entry cuts match retail priority, initiator, poses and starting fraction across five styles")
 
 
+
+def academy_rows(root):
+    folder = root / "references/OpenJK/code/game"
+    header = uncomment((folder / "wp_saber.h").read_text())
+    end = header.index("LS_MOVE_MAX")
+    names = re.findall(r"\bLS_\w+", header[header.rindex("LS_NONE", 0, end):end])
+    source = uncomment((folder / "bg_panimate.cpp").read_text())
+    data = rows(source.split("saberMoveData[LS_MOVE_MAX]", 1)[1].split("};", 1)[0])
+    assert len(set(names)) == len(data) == 162
+    return dict(zip(names, data, strict=True)), source
+
+
 def audit(root, retail, mod):
     source = uncomment((retail / "bg_panimate.cpp").read_text())
     header = uncomment((retail / "wp_saber.h").read_text())
@@ -81,6 +93,14 @@ def audit(root, retail, mod):
     def transitions(text):
         return re.findall(r"\bLS_\w+", text.split("transitionMove", 1)[1].split("};", 1)[0])
     assert len(transitions(data)) == 64 and transitions(source) == transitions(data)
+    academy_data, academy_source = academy_rows(root)
+    assert transitions(academy_source) == transitions(source)
+    for move, row in zip(names, expected, strict=True):
+        reference = academy_data[move].copy()
+        reference[1] = '"' + reference[1] + '"'
+        reference[2:4] = [value.replace("Q_", "SABER_") for value in reference[2:4]]
+        assert reference == row, move
+    print("Academy shares all 118 named Outcast rows and 64 quadrant transitions")
     print(f"{len(names)} move IDs and complete rows, 64 quadrant transitions match retail")
     check_lock_entries(root, retail, {name: row[1].strip('"') for name, row in zip(names, actual)})
     movement = uncomment((retail / "bg_pmove.cpp").read_text())
