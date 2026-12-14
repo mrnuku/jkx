@@ -1,6 +1,12 @@
 #include "src/game/jkx/jk2mp/ai/BotTactics.h"
 #include "src/game/jkx/sp/ai/Companion.h"
 
+static_assert( jkx::FollowLeaderAttackJK3( true, true, false, false ) == jkx::followerCombat_t::HUNT );
+static_assert( jkx::FollowLeaderAttackJK3( true, false, false, false ) == jkx::followerCombat_t::SHOOT );
+static_assert( jkx::FollowLeaderAttackJK3( true, true, true, false ) == jkx::followerCombat_t::WATCH );
+static_assert( jkx::FollowLeaderAttackJK3( false, false, false, false ) == jkx::followerCombat_t::WATCH );
+static_assert( jkx::FollowLeaderAttackJK3( true, true, false, true ) == jkx::followerCombat_t::SHOOT );
+
 static_assert( jkx::WanderPathJK3( 8 ) && !jkx::WanderPathJK3( 9 ) && !jkx::WanderPathJK3( 10 ) );
 static_assert( jkx::FleeThreatRecentJK3( 3099, 100 ) && !jkx::FleeThreatRecentJK3( 3100, 100 ) );
 

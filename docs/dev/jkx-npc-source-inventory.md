@@ -305,3 +305,9 @@ N03 combat boundary. Both NPC_behavior.cpp implementations use CHECK_FOV and CHE
 The Academy orders fixture starts Rosh 60 units from a stationary enemy. MoveOutOfRange alone returned no goal. Cover reservation then replaced the immediate step. After separating the orders, repeated probes could still cancel a safe step. Finally, a run clip beginning at arbitrary yaw initially closed to roughly 41 units even though the actor later reached cover. ApplyScriptMoveSpeed now uses the same horizontal direction handling for both Evade callers, retaining Q4 movement distance, gravity and collision.
 
 Kejim --academy-orders restored bs_search, home and goal 7500 and guard deadline 7822. Rosh branched to 6704 and selected home again, then wandered. Against a threat at x=290, the first three x samples were 230, 215.77 and 182.17. He subsequently routed toward cover and accepted bs_wait. This verifies initial separation and order release in one encounter. It does not qualify every escape route.
+
+### Academy follower combat follow-up
+
+N03 [Follower attacks](../../references/OpenJK/code/game/NPC_behavior.cpp#L660) keep the leader reference while the saber user yields movement to combat. Ranged followers retain their aim and use the alert deadline at attack selection and delivery. A confused follower skips direct acquisition. The heal_rosh flag suppresses follower fire. Kothos actor creation and temporary follow script producers still require their campaign content. Native fixtures cover selection only.
+
+Kejim --academy-escort used an armed Jan rig with an explicit Academy title override. During surrender, forced march and a further 2500 ms with only heal_rosh set it fired zero shots. Clearing the healer flag released 16 shots against the retained opponent. No Kothos models were used.

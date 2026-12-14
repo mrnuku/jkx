@@ -3,6 +3,19 @@
 #include "../../GameVariant.h"
 
 namespace jkx {
+enum class followerCombat_t {
+	WATCH,
+	SHOOT,
+	HUNT
+};
+
+constexpr followerCombat_t FollowLeaderAttackJK3( bool armed, bool saber, bool healRosh, bool temporary ) {
+	if ( !armed || healRosh ) {
+		return followerCombat_t::WATCH;
+	}
+	return saber && !temporary ? followerCombat_t::HUNT : followerCombat_t::SHOOT;
+}
+
 // NPC_BSDefault filters the last alert only in Outcast. Its follower
 // remembers even a friendly alert before validating the owner.
 enum class alertResponse_t {

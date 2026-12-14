@@ -551,13 +551,15 @@
           ],
           "classification": "specialized",
           "decisionOwner": "JKX",
-          "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::ShouldCloseOnLeader",
-          "reviewed": ["game/NPC_behavior.cpp:NPC_BSFollowLeader"],
-          "notes": "N03 Academy inspects repeated alerts without overwriting lastAlertID. Mixed Kejim fixture measured 65.7 units for Rosh versus 56 for Jan. Airborne and full-body holds have decision fixtures.",
+          "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::FollowerHuntsEnemy",
+          "reviewed": [
+            "game/NPC_behavior.cpp:NPC_BSFollowLeader"
+          ],
+          "notes": "N03 Mixed escort spacing and repeated alerts verified. Ranged follower timing and saber pursuit have separate dispatch. Kothos actor hooks pending.",
           "status": {
             "distance": "implemented",
             "alert": "implemented",
-            "combat": "open"
+            "combat": "partial"
           },
           "reference": "jkx-npc-source-inventory.md"
         },
