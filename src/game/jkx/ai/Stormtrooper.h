@@ -29,6 +29,12 @@ private:
 	void ThinkNPC( ) override;
 	void AdjustFlySpeed( idVec3 &velocity ) override;
 	bool RocketTrooperJK3( );
+	bool BobaUpdate( );
+	void Event_BobaRespawn( );
+	stateResult_t State_BobaFlame( const stateParms_t &parms );
+	bool BobaPoint( bool sniper, bool respawn );
+	void BobaTacticsSelect( float distance, int count );
+	void BobaFireFlameThrower( );
 	bool FlyStartJK3( int duration );
 	void FlyStopJK3( );
 	bool CheckSurrender( ) override;

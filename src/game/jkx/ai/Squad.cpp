@@ -25,7 +25,9 @@ idEntity *Resolve( int spawnId ) {
 bool Eligible( const jkxNPC &actor ) {
 	if ( jkx::GameVariant( actor.GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP ) {
 		const jkx::weapon_t weapon = jkxWeaponFire::Equipped( actor );
-		if ( weapon == jkx::weapon_t::WP_TUSKEN_STAFF || weapon == jkx::weapon_t::WP_TUSKEN_RIFLE ) {
+		if ( weapon == jkx::weapon_t::WP_TUSKEN_STAFF || weapon == jkx::weapon_t::WP_TUSKEN_RIFLE ||
+			 !idStr::Icmp( actor.spawnArgs.GetString( "npc_class" ), "bobafett" ) ||
+			 actor.spawnArgs.GetInt( "jetPackTime" ) ) {
 			return false;
 		}
 	}

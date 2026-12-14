@@ -386,3 +386,7 @@ AI_HazardTrooper.cpp → State_Trooper and TrooperThinkJK3. Yavin1b medium, heav
 ### Rocket troopers
 
 NPC_BSRT_Default → RocketTrooperJK3. Yavin1b medium officer rose from 900.25 to 947.60, advanced and reduced the target to 404. The crewman stayed grounded, with four requests and four launches at 704 ms intervals, leaving 380. Previously the 128 ms animation requests repeated before weapon readiness. Grounded chase jumps, airborne homing selection and jet effects remain open. No MP changes.
+
+### Boba Fett
+
+AI_BobaFett.cpp → BobaUpdate and BobaTacticsSelect with authored weapon permissions, scoped and missile deadlines, recent visibility, routed CPF_FLEE and CPF_SNIPE goals and a native re-entry event. Native flame sound and damage definition, no replacement flame graphic. Yavin1b medium, 420 units chose E-11 and left 404/500. At 100 units the trace recorded 27 damage ticks in 2912 ms with BOTH_FORCELIGHTNING_HOLD. Follow-up shooting contributed to final 257/500. Position selection, re-entry and save continuation still need live evidence. Predictive respawn, ambush cues and precise jet combat remain partial.

@@ -9,11 +9,14 @@
 #include "../weapon/WeaponFire.h"
 #include "../jk3sp/ai/Infantry.h"
 
+static const idEventDef AI_BobaRespawn( "<bobaRespawn>" );
 CLASS_DECLARATION( jkxNPC, jkxStormtrooper )
+EVENT( AI_BobaRespawn, jkxStormtrooper::Event_BobaRespawn )
 END_CLASS
 
 CLASS_STATES_DECLARATION( jkxStormtrooper )
 STATE( "State_Combat", jkxStormtrooper::State_Trooper )
+STATE( "Torso_Flame", jkxStormtrooper::State_BobaFlame )
 STATE( "Torso_Idle", jkxStormtrooper::State_PatrolTorso )
 STATE( "Legs_Idle", jkxStormtrooper::State_PatrolLegs )
 END_CLASS_STATES
@@ -122,8 +125,17 @@ bool jkxStormtrooper::CheckActions( ) {
 		 jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_ROCKET_LAUNCHER ) {
 		return false;
 	}
-	return PerformAction( &actionRangedAttack, static_cast<checkAction_t>( &jkxStormtrooper::CheckAction_RangedAttack ),
-						  &actionTimerRangedAttack );
+	const bool accepted =
+		PerformAction( &actionRangedAttack, static_cast<checkAction_t>( &jkxStormtrooper::CheckAction_RangedAttack ),
+					   &actionTimerRangedAttack );
+	if ( accepted && AcademyBehavior( ) && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "bobafett" ) ) {
+		const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
+		if ( weapon == jkx::weapon_t::WP_ROCKET_LAUNCHER || weapon == jkx::weapon_t::WP_DISRUPTOR ) {
+			const int wait = DecisionDelay( 1000, weapon == jkx::weapon_t::WP_DISRUPTOR ? 4000 : 2000 );
+			spawnArgs.SetInt( "nextAttackDelay", gameLocal.time + wait );
+		}
+	}
+	return accepted;
 }
 
 // Raven's NPC_BSST_Attack tests the facing cone before tracing the shot.
@@ -428,6 +440,7 @@ bool jkxStormtrooper::CheckSurrender( ) {
 
 #include "../jk3sp/ai/Troop.inl"
 #include "../jk3sp/ai/RocketTrooper.inl"
+#include "../jk3sp/ai/BobaFett.inl"
 
 // Re-evaluate the equipped weapon each tick, including after disarm and scripted changes.
 bool jkxStormtrooper::RangedAttackJK3( ) {
@@ -564,7 +577,7 @@ stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
 		}
 	}
 	if ( AcademyBehavior( ) && !ForcedMarch( ) && !spawnArgs.GetBool( "force_fire" ) &&
-		 ( RocketTrooperJK3( ) || TrooperThinkJK3( ) || RangedAttackJK3( ) || TuskenAttackJK3( ) ) ) {
+		 ( BobaUpdate( ) || RocketTrooperJK3( ) || TrooperThinkJK3( ) || RangedAttackJK3( ) || TuskenAttackJK3( ) ) ) {
 		return SRESULT_WAIT;
 	}
 	if ( CheckSurrender( ) || UpdateWeaponGoal( ) ) {
