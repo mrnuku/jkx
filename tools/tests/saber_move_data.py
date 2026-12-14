@@ -61,7 +61,7 @@ def audit(root, retail, mod):
     def identities(text):
         return re.findall(r"\bLS_\w+", text[text.index("LS_NONE"):text.index("LS_MOVE_MAX")])
     names = identities(header)
-    extensions = ["LS_JUMPATTACK_CART_LEFT", "LS_JUMPATTACK_CART_RIGHT", "LS_LEAP_ATTACK"]
+    extensions = ["LS_JUMPATTACK_CART_LEFT", "LS_JUMPATTACK_ARIAL_RIGHT", "LS_LEAP_ATTACK"]
     assert names + extensions == identities(sdk), "Move identity or order changed"
     expected = rows(source.split("saberMoveData[LS_MOVE_MAX]", 1)[1].split("};", 1)[0])
     actual = rows(data.split("transitionMove", 1)[0])

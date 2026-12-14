@@ -146,7 +146,7 @@ enum saberMoveName_t {
 	LS_REFLECT_LL,
 	// Keep every Outcast identity stable. These appended moves are Academy SP only.
 	LS_JUMPATTACK_CART_LEFT,
-	LS_JUMPATTACK_CART_RIGHT,
+	LS_JUMPATTACK_ARIAL_RIGHT,
 	LS_LEAP_ATTACK,
 	LS_MOVE_MAX
 };
