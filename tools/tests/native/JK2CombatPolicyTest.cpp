@@ -593,6 +593,11 @@ static bool CheckWeaponNumbers( ) {
 	static_assert( jkx::ProtectDamage( 1, 1 ) == 0 && jkx::ProtectDamage( 7, 1 ) == 6 );
 	static_assert( jkx::ProtectDamage( 7, 2 ) == 4 && jkx::ProtectDamage( 7, 3 ) == 2 );
 	static_assert( jkx::AbsorbGain( 1, 3 ) == 1 && jkx::AbsorbGain( 15, 2 ) == 10 && jkx::AbsorbGain( 0, 1 ) == 0 );
+	static_assert( jkx::RageAttackPower( 0, 3, false ) == 0 && jkx::RageAttackPower( 2, 3, false ) == 5 );
+	static_assert( jkx::RageAttackPower( 3, 0, true ) == 1 );
+	static_assert( jkx::RageDamage( 0.1f, 3, false ) == 0.1f && jkx::RageDamage( 5, 3, false ) == 20 );
+	static_assert( jkx::RageDamage( 5, 0, true ) == 2.5f && jkx::RageDamage( 5, 0, false ) == 5 );
+	static_assert( jkx::RageFireTime( 401, 2, false ) == 300 && jkx::RageFireTime( 401, 0, true ) == 601 );
 	static_assert( jkx::RageInterval( 1 ) == 100 && jkx::RageInterval( 2 ) == 250 && jkx::RageInterval( 3 ) == 500 );
 	static_assert( jkx::RageRecovery( 2000, 7000 ) == 7000 && jkx::RageRecovery( 3000, 2900 ) == 13000 );
 	static_assert( jkx::HealAmountJK3( 0 ) == 3 && jkx::HealAmountJK3( 1 ) == 2 && jkx::HealAmountJK3( 2 ) == 1 );

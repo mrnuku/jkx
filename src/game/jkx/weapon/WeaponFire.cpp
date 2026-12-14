@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../../Projectile.h"
 #include "WeaponFire.h"
+#include "../force/Powers.h"
 #include "../jk3sp/weapon/WeaponData.h"
 #include "../jk3sp/weapon/Selection.h"
 #include "DeployedCharge.h"
@@ -230,6 +231,8 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( const idActor &wielder, jkx::we
 			result.numProjectiles = rule.numProjectiles;
 		}
 	}
+	result.fireTime = jkx::RageFireTime( result.fireTime, jkx::ActiveRank( wielder, jkx::campaignPower_t::Rage ),
+										 jkx::RageRecoveryActive( wielder ) );
 	return result;
 }
 
