@@ -59,7 +59,10 @@ void idPlayer::UseJK2ForceBinding( const char *name ) {
 		return;
 	}
 	if ( selected == firstAcademyBinding + int( jkx::campaignPower_t::Drain ) ) {
-		forceConsoleBinding = selected;
+		if ( CanUseJK2Force( this ) && spawnArgs.GetInt( "force_drain_level" ) > 0 ) {
+			spawnArgs.Set( "force_console_channel", "drain" );
+			forceConsoleBinding = selected;
+		}
 		return;
 	}
 	if ( selected >= firstAcademyBinding ) {
@@ -70,6 +73,9 @@ void idPlayer::UseJK2ForceBinding( const char *name ) {
 	if ( binding.heldButton != 0 ) {
 		if ( CanUseJK2Force( this ) && spawnArgs.GetInt( binding.powerLevelKey ) > 0 ) {
 			forceConsoleBinding = selected;
+			if ( jkx::AcademyForce( *this ) ) {
+				spawnArgs.Set( "force_console_channel", binding.name );
+			}
 		}
 		return;
 	}
@@ -77,6 +83,7 @@ void idPlayer::UseJK2ForceBinding( const char *name ) {
 }
 
 void idPlayer::ReleaseJK2ForceBinding( ) {
+	spawnArgs.Delete( "force_console_channel" );
 	forceConsoleBinding = -1;
 	forceHeldBinding	= -1;
 	forceJumpRequested	= false;
@@ -89,6 +96,9 @@ void idPlayer::UpdateJK2ForceBinding( ) {
 	}
 	const bool down	  = ( usercmd.buttons & BUTTON_FORCE ) != 0;
 	const bool direct = ( usercmd.buttons & ( BUTTON_FORCE_GRIP | BUTTON_FORCE_LIGHTNING ) ) != 0;
+	if ( direct || down ) {
+		spawnArgs.Delete( "force_console_channel" );
+	}
 	if ( !down ) {
 		forceHeldBinding = -1;
 	} else if ( ( oldButtons & BUTTON_FORCE ) == 0 ) {
