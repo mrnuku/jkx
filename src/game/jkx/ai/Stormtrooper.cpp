@@ -417,6 +417,8 @@ bool jkxStormtrooper::CheckSurrender( ) {
 	return TrySurrender( );
 }
 
+#include "../jk3sp/ai/Troop.inl"
+
 // Re-evaluate the equipped weapon each tick, including after disarm and scripted changes.
 bool jkxStormtrooper::RangedAttackJK3( ) {
 	const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
@@ -552,7 +554,7 @@ stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
 		}
 	}
 	if ( AcademyBehavior( ) && !ForcedMarch( ) && !spawnArgs.GetBool( "force_fire" ) &&
-		 ( RangedAttackJK3( ) || TuskenAttackJK3( ) ) ) {
+		 ( TrooperThinkJK3( ) || RangedAttackJK3( ) || TuskenAttackJK3( ) ) ) {
 		return SRESULT_WAIT;
 	}
 	if ( CheckSurrender( ) || UpdateWeaponGoal( ) ) {

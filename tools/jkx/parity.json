@@ -249,15 +249,20 @@
           "excluded": "Outcast bot dispatch has no campaign NPC controller."
         },
         "jk3sp": {
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::State_Trooper",
+          "reviewed": [
+            "game/AI_HazardTrooper.cpp:NPC_IsTrooper"
+          ],
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "source": [
             "game/AI_HazardTrooper.cpp:NPC_IsTrooper"
           ],
-          "classification": "unresolved",
+          "classification": "exclusive",
           "status": {
-            "decision": "open"
+            "decision": "partial"
           },
-          "notes": "Recompute formation membership after equipment and flag changes. Entry point indexed, execution requires independent evidence."
+          "notes": "Academy no_groups selects seven-slot troop orders with weapon exclusions, hazard spacing and replacement on loss. Kneeling and coordinated suppression remain open."
         },
         "jk3mp": {
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
