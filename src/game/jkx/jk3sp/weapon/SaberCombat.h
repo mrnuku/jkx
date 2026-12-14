@@ -79,6 +79,25 @@ inline int SaberPowerJK3( saberMoveName_t move, int style, int elapsed, int rema
 	}
 }
 
+// Academy G_CheckIncrementLockAnim. Mirrored clips may both advance toward a win.
+inline bool IncrementLockJK3( int style, int opponent, bool top ) {
+	return style == 6 || ( style == 7 && ( opponent < 6 || ( opponent == 7 && top ) ) );
+}
+
+inline bool AdvanceLockJK3( bool increment, bool peerIncrement, int strength, int frames, int peerFrames, int &frame,
+							int &peerFrame ) {
+	if ( strength < 0 ) {
+		return false;
+	}
+	frame += increment ? strength : -strength;
+	const int remaining = increment ? frames - frame : frame;
+	if ( remaining <= 0 ) {
+		return true;
+	}
+	peerFrame = peerIncrement ? remaining : peerFrames - remaining;
+	return false;
+}
+
 constexpr int SABER_KATA_COST = 50;
 
 inline bool CanDoKataJK3( bool grounded, bool secondary, int forward, int right, int up, int power ) {

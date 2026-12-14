@@ -39,6 +39,19 @@ def run(q4):
             assert len(fields[f"blade{blade}_origin"].split()) == 3
     name = "academy-saber-config"
     cfg = PROFILE / "jkx/configs/academy_sabers.cfg"
+    unit = cfg.with_suffix(".script")
+    setup = """
+void faceCounter() {
+    entity other = sys.getEntity("counter");
+    $player1.setOrigin(other.getOrigin() - '52 0 -16');
+    $player1.setViewAngles('0 0 0');
+}
+void provokeCounter() {
+    entity other = sys.getEntity("counter");
+    other.setEnemy($player1);
+    other.setKey("saber_active","1");
+}
+"""
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1",
                 "com_skipLoadingContinue 1", "d_saberBattleLog 1", "devmap jk3/yavin1b", "waitMsec 10000", "notarget",
                 "give all", "pm_thirdPerson 1", "testWeaponScope weapon_saber", "waitMsec 1800",
@@ -51,11 +64,17 @@ def run(q4):
                 "saber dual_1 single_2", "saber", "waitMsec 500", "saveGame sab_config_probe",
                 "waitMsec 1200", "saber single_1", "waitMsec 400", "loadGame sab_config_probe",
                 "waitMsec 2200", "saber", "waitMsec 400", "ai_debugActions counter",
-                'spawn academy_reborn name counter title jk3 team 1 health 500 origin "485 -3950 905" angle 180 neverDormant 1',
-                "waitMsec 500", "quit"]
-    if cfg.exists():
+                'spawn academy_reborn name counter title jk3 team 1 health 500 origin "350 -4843 470" angle 180 neverDormant 1',
+                "waitMsec 1400", "testMission call faceCounter configs/" + unit.name,
+                "waitMsec 950", "notarget", "testMission call provokeCounter",
+                "waitMsec 80", "testHitMaterials player1 saberLock counter", "waitMsec 260",
+                "saveGame sab_lock_probe", "waitMsec 800", "loadGame sab_lock_probe",
+                "waitMsec 600", "openq4_testInput 120 attack", "waitMsec 10500",
+                "openq4_testInput 1000 attack", "waitMsec 1400", "quit"]
+    if cfg.exists() or unit.exists():
         raise FileExistsError(cfg)
     try:
+        unit.write_text(setup, encoding="ascii")
         cfg.write_text("\n".join(commands) + "\n", encoding="ascii")
         (PROFILE / (name + "-process.log")).unlink(missing_ok=True)
         log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(strict=True),
@@ -63,8 +82,15 @@ def run(q4):
                          180, visible=True)
     finally:
         cfg.unlink(missing_ok=True)
+        unit.unlink(missing_ok=True)
     rows = [line for line in log.splitlines() if "Academy saber [" in line]
     print("\n".join(rows))
+    assert "clips=BOTH_LK_ST_S_T_L_1,BOTH_LK_S_ST_T_L_1" in log
+    ticks = re.findall(r"SABER_LOCK_TICK t=(\d+) actor=player1 peer=counter frame=(\d+) end=(\d+)", log)
+    assert ticks and len(set(ticks)) < len(ticks), "missing restored frame and deadline"
+    assert "SABER_UNLOCK " in log and "SABER_LOCK_INTERRUPTED" not in log
+    for actor, pair in [("player1", "ST_S"), ("counter", "S_ST")]:
+        assert re.search(rf"SABER_POSE .*actor={actor} .*torso=BOTH_LK_{pair}_T_B_1_[WL]", log), actor
     for clip in ("BOTH_A6_SABERPROTECT", "BOTH_A7_SOULCAL"):
         costs = re.findall(rf"SABER_KATA clip={clip} power=(\d+) remaining=(\d+)", log)
         assert len(costs) == 1 and int(costs[0][0]) - int(costs[0][1]) == 50, (clip, costs)
