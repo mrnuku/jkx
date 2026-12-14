@@ -12827,9 +12827,13 @@ void idPlayer::AdjustSpeed( void ) {
 		crouchSpeed *= OPENQ4_TURBO_MOVE_SCALE;
 	}
 
+	if ( !noclip && !spectating && jkx::RageRecoveryActive( *this ) ) {
+		speed *= 0.75f;
+		crouchSpeed *= 0.75f;
+	}
 	physicsObj.SetSpeed( speed, crouchSpeed );
 
-// openQ4 BEGIN
+	// openQ4 BEGIN
 	physicsObj.SetSwimSpeed( OpenQ4_SwimSpeed() );
 // openQ4 END
 }
@@ -13230,7 +13234,8 @@ void idPlayer::Move( void ) {
 	int	  forceJumpEnergy = 0;
 	if ( campaign ) {
 		forceJumpEnergy				 = RegenerateForce( *this );
-		forceJumpRank		   = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "force_jump_level" ) );
+		forceJumpRank =
+			jkx::RageRecoveryActive( *this ) ? 0 : idMath::ClampInt( 0, 3, spawnArgs.GetInt( "force_jump_level" ) );
 		const float gravityMagnitude = physicsObj.GetGravity( ).Length( );
 		jumpHeight = gravityMagnitude > 0.0f ? Square( JK2_JUMP_VELOCITY ) / ( 2.0f * gravityMagnitude ) : 0.0f;
 		jkx::ExtendForceJump( *this, physicsObj, forceJumpRank, forceJumpEnergy,

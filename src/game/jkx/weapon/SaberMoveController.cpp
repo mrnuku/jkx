@@ -35,15 +35,14 @@ static idCVar g_saberRealisticCombat( "g_saberRealisticCombat", "0", CVAR_GAME |
 static float AdjustSaberDamage( idActor &actor, float damage ) {
 	const int mode = g_saberRealisticCombat.GetInteger( );
 	if ( mode > 1 ) {
-		return mode > 2 || damage > 0.1f ? 25.0f : damage;
-	}
-	if ( actor.IsType( idPlayer::Type ) ) {
+		damage = mode > 2 || damage > 0.1f ? 25.0f : damage;
+	} else if ( actor.IsType( idPlayer::Type ) ) {
 		const float scale = PlayerForceTimeScale( static_cast<const idPlayer &>( actor ) );
 		if ( scale < 1.0f ) {
-			return damage * ( 1.0f - scale );
+			damage *= 1.0f - scale;
 		}
 	}
-	return damage;
+	return RageDamage( damage, ActiveRank( actor, campaignPower_t::Rage ), RageRecoveryActive( actor ) );
 }
 
 // WP_SaberBlockNonRandom and the Outcast LS_PARRY_* animation table.
@@ -1808,11 +1807,13 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 	if ( actor.IsType( idPlayer::Type ) && actor.spawnArgs.GetInt( "force_speed_until" ) > gameLocal.time ) {
 		blade.power = 3;
 	}
-	const bool slowed		= SaberTimeSlowed( );
+	blade.power =
+		RageAttackPower( blade.power, ActiveRank( actor, campaignPower_t::Rage ), RageRecoveryActive( actor ) );
+	const bool slowed		  = SaberTimeSlowed( );
 	blade.useArc			= blade.due && SaberSweepUsesArc( current, clip, slowed );
 	const bool matchingPose = blade.specialAttack || !idStr::Icmp( clip, Clip( current, style ) );
 	const float poweredDamage = g_saberRealisticCombat.GetBool( )
-									? ( blade.power == 3 ? 10.0f : ( blade.power == 2 ? 5.0f : 2.5f ) )
+									? ( blade.power >= 3 ? 10.0f : ( blade.power == 2 ? 5.0f : 2.5f ) )
 									: 2.5f * blade.power;
 	blade.baseDamage		  = attackWindow && matchingPose && !pose->IsDone( gameLocal.time ) ? poweredDamage : 0.0f;
 	if ( SaberInTransitionAny( current ) && Committed( ) ) {
@@ -2006,7 +2007,8 @@ int SaberLockStrength( idActor &actor ) {
 	const int base = actor.IsType( jkxJedi::Type ) && ( !idStr::Icmp( type, "luke" ) || !idStr::Icmp( type, "desann" ) )
 						 ? 5
 						 : actor.spawnArgs.GetInt( "saber_offense" );
-	const int strength = base + jk2::RandomInteger( gameLocal.random, skill + 1 );
+	const int	bonus	 = ActiveRank( actor, campaignPower_t::Rage ) - int( RageRecoveryActive( actor ) );
+	const int	strength = Max( 0, base + bonus + jk2::RandomInteger( gameLocal.random, skill + 1 ) );
 	if ( d_saberBattleLog.GetBool( ) ) {
 		gameLocal.Printf( "SABER_LOCK_STRENGTH t=%d actor=%s class=%s base=%d strength=%d\n", gameLocal.time,
 						  actor.GetName( ), type, base, strength );
@@ -3115,6 +3117,8 @@ bool jkxSaberMoveController::UpdateSaberLock( idActor &actor, bool interrupted )
 									 : 0;
 			if ( won ) {
 				const bool master = MasterSaberDefender( loser );
+				strength += ActiveRank( victor, campaignPower_t::Rage ) - int( RageRecoveryActive( victor ) ) +
+							int( RageRecoveryActive( loser ) );
 				finisher =
 					LockFinisher( winner ? lockPose : peer->lockPose, victor.spawnArgs.GetInt( "saber_offense" ),
 								  strength, loser.IsType( idPlayer::Type ), master, loser.health, []( int bound ) {
