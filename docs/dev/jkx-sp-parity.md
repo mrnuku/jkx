@@ -4525,3 +4525,5 @@ Academy weapon identity check. The staged title-switch fixture passed Kejim Post
 Shared E-11 firing. Yavin1b and Pit each reported slot 1 and 300 → 299 → 297 blaster rounds. The initial test used an unsupported altattack token. The corrected fixture uses native zoom input for alternate fire.
 
 Yavin1b and Pit both repeated the E-11 ammo check after [Academy cycling](jkx-weapon-source-inventory.md#academy-weapon-cycling). The explosive cycle used real impulses with granted equipment in the isolated profile.
+
+Academy melee selection and channel recovery passed tools/tests/jkx_academy_equipment.py on Yavin1b. The trace covered slot 15 to 2 and a miss with each input. See the weapon inventory for remaining contact checks.

@@ -2181,7 +2181,7 @@
             "game/wp_tusken.cpp:WP_FireTuskenRifle"
           ],
           "classification": "exclusive",
-          "notes": "Alternate projectile observed. Primary melee contact and damage unverified.",
+          "notes": "Alternate projectile observed. Primary now calls shared Melee. Contact and damage remain unverified.",
           "status": {
             "rule": "partial"
           },

@@ -305,3 +305,7 @@ Cmd_UseSentry_f delegates placement to the existing shared portable sentry. In t
 The native converter supplies the view, world mesh, primary and alternate sounds, selection and explosion sounds. The Academy definition uses metal bolts with the shared trigger and a specialized recoil request. Q4 runs the primary projectile and penetrating alternate trace. The latter opts into segmented bounds queries to keep the 8192-unit endpoint beyond the native 4096-unit hull trace limit. Unrelated traces retain their old path.
 
 The staged Yavin1b grant and firing fixture reached slot 14. Primary left 360 of 400 with an 800 ms deadline. Alternate left 310 with 1200 ms. The original run warned about range clamping. The rerun passed the range-warning assertion. This does not measure a hit past 4096 or a three-target pass. Native projectile and tracer materials still use shared presentation, dedicated retail effects, hit reactions, NPC damage, pickup and recoil feel remain unqualified.
+
+### Academy unarmed attacks
+
+Academy wp_melee.cpp WP_Melee maps to jkxWeaponMelee::Melee, shared by player input and the Tusken rifle primary request. The equipped library supplies the cooldown and PlayerAnimation owns the two body channels. The staged Yavin1b equipment fixture sampled BOTH_MELEE2 on both channels standing and BOTH_MELEE1 above BOTH_LAND1 during forward input. Both channels returned to BOTH_SABERSLOW_STANCE. Both traces missed, leaving contact damage, alternate damage distribution and NPC animation unqualified.

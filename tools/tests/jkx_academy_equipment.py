@@ -8,6 +8,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "build"))
 from convert_yavin import PROFILE, ROOT, RUNTIME, native_run
 
 UNIT = """
+void meleePose() {
+    sys.println("MELEE_POSE " + $player1.getKey("body_legs") + " " + $player1.getKey("body_torso"));
+}
 void prepareEquipment() {
     $player1.setHealth(50);
 }
@@ -34,7 +37,12 @@ def run(q4):
     commands += ["setviewpos 294 -4843 510 270", "waitMsec 1200"]
     for _ in range(2):
         commands += ["invuse", "wait 15", "testMission call inventorySample", "wait 10"]
-    commands += ["waitMsec 1200", "quit"]
+    commands += ["waitMsec 500", "use_lightamp_goggles", "g_debugWeapon 1", "give weaponnum 14", "testWeaponScope weapon_melee",
+                 "waitMsec 1500", "testMission player1", "openq4_testInput 75 attack", "waitMsec 125",
+                 "testMission call meleePose", "waitMsec 900", "openq4_testInput 220 forward 127", "waitMsec 150",
+                 "openq4_testInput 140 forward 127 zoom", "waitMsec 125", "testMission call meleePose",
+                 "waitMsec 900", "testWeaponScope weapon_saber", "waitMsec 1500", "testMission player1",
+                 "testMission call meleePose", "waitMsec 1200", "quit"]
     if unit.exists() or cfg.exists():
         raise FileExistsError(unit)
     try:
@@ -48,7 +56,15 @@ def run(q4):
         cfg.unlink(missing_ok=True)
         unit.unlink(missing_ok=True)
     samples = re.findall(r"EQUIP (\d+)(?:\.0+)? b(\d*) g(\d*) s(\d+)", log)
-    print(samples)
+    attacks = re.findall(r"ACADEMY_MELEE alt=(\d) clip=(\w+) standing=(\d)", log)
+    poses = re.findall(r"MELEE_POSE (\w+) (\w+)", log)
+    slots = re.findall(r"testMissionPlayer: name=player1 .*? weapon=(\d+)", log)
+    print(samples, attacks, poses, slots)
+    if (slots[-2:] != ["15", "2"] or len(poses) != 3 or
+            [(alt, still) for alt, _, still in attacks] != [("0", "1"), ("1", "0")] or
+            poses[0] != (attacks[0][1],) * 2 or poses[1][1] != attacks[1][1] or
+            poses[1][0].startswith("BOTH_MELEE") or any("MELEE" in part for part in poses[2])):
+        raise AssertionError(PROFILE / f"jkx/logs/{label}.log")
     if samples != [("50", "1", "0", "5"), ("75", "1", "0", "5"),
                    ("75", "0", "1", "5"), ("75", "0", "1", "5"),
                    ("75", "0", "1", "4"), ("75", "0", "1", "4")]:
