@@ -757,16 +757,10 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 			   "\"saber_defense\" \"1\"\n"
 			   "\"force_energy\" \"100\"\n";
 	} else {
-		out += "entityDef academy_reborn\n"
-			   "{\n"
-			   "\"inherit\" \"reborn\"\n"
-			   "\"force_speed_level\" \"1\"\n"
-			   "\"saber_offense\" \"1\"\n"
-			   "\"saber_defense\" \"1\"\n"
-			   "\"force_jump_level\" \"1\"\n";
+		return true;
 	}
 	out += "\"model\" \"" + actor + "_model\"\n\"title\" \"jk3\"\n\"terrain_foot_placement\" \"" +
-		   ( companion || actor == "academy_reborn" ? "1" : "0" ) + "\"\n\"ik_numLegs\" \"0\"\n\"ragdoll\" \"\"\n}\n";
+		   ( companion ? "1" : "0" ) + "\"\n\"ik_numLegs\" \"0\"\n\"ragdoll\" \"\"\n}\n";
 	return true;
 }
 
@@ -815,6 +809,8 @@ bool Animations( assetSet_t &assets, bool students, idStrList &clips ) {
 	clips.Append( cinematic );
 	return clips.Num( ) > 0;
 }
+
+#include "Q3Duelists.inl"
 
 bool SkinJob( assetSet_t &assets, const idList<assetReference_t> &sources, const char *role, const char *actor,
 			  idStr &jobs ) {
@@ -1330,7 +1326,10 @@ bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 	if ( task == "character" && args.Argc( ) == 5 ) {
 		return Character( assets, args.Argv( 4 ) );
 	}
-	if ( task == "jaden" || task == "rosh_penin" || task == "academy_reborn" ) {
+	if ( task == "duelists" || task == "duelists-plan" || task == "academy_reborn" ) {
+		return Duelists( assets, task );
+	}
+	if ( task == "jaden" || task == "rosh_penin" ) {
 		idStr definition;
 		const idStr path = "def/jk3_" + task + ".def";
 		if ( !Actor( task, task, definition ) ) {

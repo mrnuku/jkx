@@ -1144,10 +1144,11 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 				kept == 1 && plan.stages[ 0 ].diffuse &&
 				( plan.stages[ 0 ].alphaTest != MATERIAL_ALPHA_NONE || plan.stages[ 0 ].sourceLightingDiffuse ||
 				  ( plan.sourceNoLightmap && plan.stages[ 0 ].blend == MATERIAL_OPAQUE ) );
-			const bool modelHighlight  = opaqueModelBase && stage.blend == MATERIAL_ALPHA_ADD && !stage.environment &&
-										 !stage.video && !stage.animated && !stage.surfaceSprites && !stage.glow &&
-										 !stage.depthWrite && stage.alphaTest == MATERIAL_ALPHA_NONE &&
-										 !plan.sourceSprite && !plan.sourcePortal;
+			const bool specularBlend  = stage.blend == MATERIAL_ALPHA_ADD || stage.blend == MATERIAL_ALPHA;
+			const bool modelHighlight = opaqueModelBase && specularBlend && !stage.environment && !stage.video &&
+										!stage.animated && !stage.surfaceSprites && !stage.glow && !stage.depthWrite &&
+										stage.alphaTest == MATERIAL_ALPHA_NONE && !plan.sourceSprite &&
+										!plan.sourcePortal;
 			if ( modelHighlight ) {
 				// Q4 evaluates the authored highlight texture against its native lights.
 				plan.nativeSpecular = false;
@@ -1850,7 +1851,8 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 		out.Text( "{\nblend gl_one, gl_zero\nmirrorRenderMap 512 512\nrgb 1\n}\n" );
 	}
 	const bool texturedSpecular =
-		plan.stages.Num( ) >= 2 && plan.stages[ 1 ].sourceAlphaSpecular && plan.stages[ 1 ].blend == MATERIAL_ALPHA_ADD;
+		plan.stages.Num( ) >= 2 && plan.stages[ 1 ].sourceAlphaSpecular &&
+		( plan.stages[ 1 ].blend == MATERIAL_ALPHA_ADD || plan.stages[ 1 ].blend == MATERIAL_ALPHA );
 	if ( texturedSpecular || ( UsesDetentionPanelMask( source, plan.sourceShader ) && !plan.nativeSpecular ) ) {
 		out.Text( "bumpmap _flat\n" );
 	}

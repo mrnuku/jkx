@@ -624,6 +624,70 @@ def publish_sabers(base, run):
     promote_scene(game, installed, keys, previous, receipt)
 
 
+def publish_duelists(base, run):
+    """Run native Academy NPC jobs without touching maps or cinematic models."""
+    game = PROFILE / "jkx"
+    receipt = ROOT / ".tmp/jkx/yavin-duelists.json"
+    previous = json.loads(receipt.read_text()) if receipt.exists() else {}
+    installed = RUNTIME / "jkx"
+    for key, digest in previous.items():
+        if sha256((installed / key).read_bytes()).hexdigest() != digest:
+            raise ValueError(f"Changed duelist asset {key}")
+    plan, = campaign_assets(base, run, "duelists-plan")
+    jobs = read_jobs(game / plan, {"skeletal-skin"})
+    keys = []
+    failures = []
+    for command in jobs:
+        name = command[4]
+        if not re.fullmatch(r"duelist_\w+", name):
+            raise ValueError(name)
+        mesh = f"models/jk3/{name}.md5mesh"
+        if mesh in previous:
+            continue
+        if not (game / mesh).exists():
+            try:
+                run(name, CONVERT + [command[0], str(base), *command[1:], "+quit"])
+            except RuntimeError as error:
+                failures.append(str(error))
+                continue
+        for folder, pattern in (("models/jk3", name + ".*"), ("models/jk3", name + "_*.md5mesh"),
+                                ("textures/jk3", name + "_skin_*"),
+                                ("materials/jk3", name + "_skin_*"), ("def", f"jk3_sight_{name}.def")):
+            for path in (game / folder).glob(pattern):
+                for item in (path.rglob("*") if path.is_dir() else [path]):
+                    if item.is_file() and not any(item.name.startswith((other[4] + "_", other[4] + ".")) for other in jobs
+                                                   if other[4].startswith(name + "_")):
+                        keys.append(item.relative_to(game).as_posix())
+        if mesh not in keys:
+            raise FileNotFoundError(mesh)
+        index = (game / f"models/jk3/{name}.q3anims").read_text().strip().strip('"')
+        if not re.fullmatch(r"models/jk3/anims/[\w]+/clips", index):
+            raise ValueError(index)
+        if (installed / index).exists():
+            if (game / index).exists() and (game / index).read_bytes() != (installed / index).read_bytes():
+                raise ValueError(f"Conflicting animation library {index}")
+        elif (game / index).exists():
+            directory = (game / index).parent
+            for clip in directory.iterdir():
+                key = clip.relative_to(game).as_posix()
+                if clip.is_file() and key not in keys:
+                    keys.append(key)
+        else:
+            require_file(installed / index)
+    if failures:
+        raise RuntimeError(failures)
+    keys.extend(campaign_assets(base, run, "duelists"))
+    if len(set(key.casefold() for key in keys)) != len(keys):
+        raise ValueError("Duplicate duelist output")
+    for key in keys:
+        dest = installed / key
+        if dest.resolve() != dest or (dest.exists() and key not in previous):
+            raise FileExistsError(dest)
+    promote_scene(game, installed, keys, previous, receipt)
+    publish_campaign(base, run, "academy_reborn", "yavin1-published.json")
+    print("Academy duelist skins", len(jobs), "published files", len(keys))
+
+
 def publish_cast(base, run, *, students_only=False):
     """Build the cinematic cast independently of interactive NPC dispatch."""
     game = PROFILE / "jkx"
@@ -813,7 +877,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", type=Path, required=True, help="GameData/base")
-    parser.add_argument("step", choices=("sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
+    parser.add_argument("step", choices=("duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
@@ -1148,6 +1212,9 @@ def main():
             if dest.resolve() != dest or sha256(dest.read_bytes()).hexdigest() != previous.get(key):
                 raise FileExistsError(dest)
         promote_scene(PROFILE / "jkx", RUNTIME / "jkx", keys, previous, receipt)
+        return
+    if args.step == "duelists":
+        publish_duelists(base, run)
         return
     if args.step == "character-bindings":
         # Refresh only generated declarations. Maps and baked products have other owners.

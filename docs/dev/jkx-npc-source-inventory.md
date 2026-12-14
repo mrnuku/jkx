@@ -325,3 +325,5 @@ N08 [Farthest neighbor](../../references/OpenJK/code/game/g_navigator.cpp#L2733)
 Kejim --academy-orders retained the assigned enemy through local evasion, rejected the first cover search, then selected q3_combat_point_1575 at 37.4 units. The Outcast --flee-order fixture retained edge 19 to 156, travelled 151.5 and 115.6 units and matched seven reverse-yaw samples.
 
 N08 shared pickup steering. The Outcast --weapon-reload control ran off the ledge before saving while turning toward a rifle 351 units away. Both titles now use the native seek direction for this goal. Save at 6450 ms after spawn during transit. Both --weapon-reload and --academy-weapon-reload restored moving goal 11400600, collected dropped_rifle once and fired without a second goal request. The latter also checked Academy identity before and after reload. The Yavin1b saber fixture restored both fallen trees and Rosh at (1262.04, -3586.33, 273.82).
+
+The Academy roster uses direct jkxJedi definitions. NPC_spawn map variants and authored encounters remain separate.

@@ -2579,3 +2579,5 @@ PM_SaberKataDone applies Rage recovery before active Rage or a primary hilt maxC
 PM_SetSaberMove and G_CheckEnemyPresence map to DualAttackJK3 for the human player. With the actor facing along X and opposing Reborn at ±72 on Y, a left input replaced the ordinary start with BOTH_A6_LR for 1000 ms. Both blades contributed powered samples. The test establishes selection, not damage to both targets. The front/back branch and grounded stab-down require further gameplay qualification.
 
 Remaining differences include complete autonomous offhand and staff use by Jedi, knockdown recovery inhibition during a finisher, simultaneous multi-blade reaction arbitration, special kick and pull sequences, alternate hilt move overrides, flight while wielding a second saber and superbreak decisions. Academy MP combat remains outside this SP evidence.
+
+Academy duelists retain multiple known styles and hilt identities from NPC_stats. Verify blade execution separately.
