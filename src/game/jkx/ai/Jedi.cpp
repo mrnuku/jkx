@@ -224,7 +224,13 @@ void jkxJedi::Spawn( ) {
 	args.Set( "spawnclass", "idAnimatedEntity" );
 	const char *npcClass = spawnArgs.GetString( "npc_class", GetEntityDefName( ) );
 	const char *hiltDef	 = "saber_hilt_reborn";
-	if ( kyleClass ) {
+	const bool	academy	 = jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP;
+	idStr		academyHilt;
+	if ( academy ) {
+		academyHilt = "jk3_saber_";
+		academyHilt += spawnArgs.GetString( "saber", "reborn" );
+		hiltDef = academyHilt;
+	} else if ( kyleClass ) {
 		hiltDef = "weapon_saber";
 	} else if ( !idStr::Icmp( npcClass, "luke" ) ) {
 		hiltDef = "saber_hilt_luke";
@@ -236,7 +242,13 @@ void jkxJedi::Spawn( ) {
 		gameLocal.Error( "Missing saber hilt definition %s for %s", hiltDef, GetName( ) );
 		return;
 	}
-	args.Set( "model", definition->GetString( "model_world" ) );
+	if ( academy ) {
+		spawnArgs.SetFloat( "saberLengthMax", definition->GetFloat( "saberLength", "32" ) );
+		if ( definition->FindKey( "soundOn" ) ) {
+			spawnArgs.Set( "snd_saber_on", definition->GetString( "soundOn" ) );
+		}
+	}
+	args.Set( "model", definition->GetString( academy ? "hilt" : "model_world" ) );
 	args.Set( "throw_hilt_def", hiltDef );
 	idEntity *entity = NULL;
 	if ( gameLocal.SpawnEntityDef( args, &entity, false ) && entity != NULL ) {
@@ -5201,13 +5213,15 @@ bool jkxJedi::ReadBladeSocket( idVec3 &base, idMat3 &axis ) {
 	if ( def == NULL ) {
 		return false;
 	}
-	const jointHandle_t socket = weapon->GetAnimator( )->GetJointHandle( def->GetString( "saber_flash_joint" ) );
+	const bool			configured = def->FindKey( "blade1_joint" ) != NULL;
+	const jointHandle_t socket =
+		weapon->GetAnimator( )->GetJointHandle( def->GetString( configured ? "blade1_joint" : "saber_flash_joint" ) );
 	if ( socket == INVALID_JOINT || !weapon->GetJointWorldTransform( socket, gameLocal.time, base, axis ) ) {
 		return false;
 	}
 	idMat3 flash;
-	def->GetMatrix( "saber_flash_axis", NULL, flash );
-	base += def->GetVector( "saber_flash_origin" ) * axis;
+	def->GetMatrix( configured ? "blade1_axis" : "saber_flash_axis", NULL, flash );
+	base += def->GetVector( configured ? "blade1_origin" : "saber_flash_origin" ) * axis;
 	axis = flash * axis;
 	return true;
 }

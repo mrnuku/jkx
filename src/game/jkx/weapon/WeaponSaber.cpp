@@ -416,6 +416,33 @@ static idVec3 PlayerThrowForward( const idPlayer &player ) {
 
 #include "../jk3sp/weapon/Saber.inl"
 
+namespace jkx {
+static void SaberCommand( const idCmdArgs &cmd ) {
+	idPlayer  *actor = gameLocal.GetLocalPlayer( );
+	const bool cycle = !idStr::Icmp( cmd.Argv( 0 ), "saberAttackCycle" );
+	const bool color = !idStr::Icmp( cmd.Argv( 0 ), "saberColor" );
+	if ( !AcademySaber( actor ) ) {
+		if ( cycle && actor && !gameLocal.isMultiplayer && actor->GetGameTitle( ) == GAME_JK2 ) {
+			saberStyle.SetInteger( saberStyle.GetInteger( ) % 3 + 1 );
+		} else if ( color && cmd.Argc( ) == 2 ) {
+			saberColor.SetString( cmd.Argv( 1 ) );
+		} else if ( color ) {
+			gameLocal.Printf( "saberColor %s\n", saberColor.GetString( ) );
+		}
+		return;
+	}
+	SaberCommandJK3( cmd, actor, cycle, color );
+}
+}
+
+void jkxWeaponSaber::RegisterCommands( ) {
+	cmdSystem->AddCommand( "saber", jkx::SaberCommand, CMD_FL_GAME, "select Academy hilts" );
+	cmdSystem->AddCommand( "saberBlade", jkx::SaberCommand, CMD_FL_GAME, "toggle an Academy blade" );
+	cmdSystem->AddCommand( "saberColor", jkx::SaberCommand, CMD_FL_GAME, "select blade color" );
+	cmdSystem->AddCommand( "saberAttackCycle", jkx::SaberCommand, CMD_FL_GAME, "cycle saber style or active blades" );
+}
+
+
 static idVec3 SaberTint( const idPlayer &player, int slot = 1, int blade = 1 ) {
 	struct saberColor_t {
 		const char *name;
@@ -482,7 +509,12 @@ void jkxWeaponSaber::ReleaseLooseHilt( ) {
 	if ( flight != FLIGHT_DROPPED ) {
 		DropHilt( spawnArgs.GetVector( "throw_position" ), spawnArgs.GetVector( "throw_velocity" ) );
 	}
-	const idDict flightArgs = spawnArgs;
+	idDict		  flightArgs = spawnArgs;
+	const idDict *equipped	 = jkx::EquippedSaber( owner );
+	if ( equipped ) {
+		flightArgs.Set( "model_world", equipped->GetString( "hilt" ) );
+		flightArgs.Set( "throw_hilt_def", va( "jk3_saber_%s", owner->spawnArgs.GetString( "sab_primary" ) ) );
+	}
 	ClearThrow( );
 	jkxLooseSaber::Release( *owner, flightArgs, flightArgs.GetString( "model_world" ) );
 }
@@ -586,9 +618,12 @@ void jkxWeaponSaber::Think( ) {
 	if ( owner != NULL && gameLocal.isNewFrame ) {
 		const idDict *def  = jkx::EquippedSaber( owner );
 		const char	 *loop = def ? def->GetString( "soundLoop" ) : NULL;
-		jkx::UpdateHeldSaberHum( *owner, viewModel,
-								 flight == FLIGHT_HELD && bladeExtending && owner->health > 0 && ( !def || *loop ),
-								 loop );
+		jkx::UpdateHeldSaberHum(
+			*owner, viewModel,
+			flight == FLIGHT_HELD && bladeExtending && owner->health > 0 &&
+				( !def || ( ( owner->spawnArgs.GetInt( "sab_mask1" ) || owner->spawnArgs.GetInt( "sab_mask2" ) ) &&
+							idStr::Icmp( def->GetString( "saberType" ), "SABER_SITH_SWORD" ) ) ),
+			loop );
 		if ( ( flight == FLIGHT_OUTBOUND || flight == FLIGHT_RETURNING ) && !spawnArgs.GetBool( "throw_unlit" ) ) {
 			jkx::UpdateFlightSound( *owner, spawnArgs.GetVector( "throw_position" ), spawnArgs.GetInt( "throw_rank" ),
 									flight == FLIGHT_RETURNING );
@@ -2132,16 +2167,21 @@ bool jkxWeaponSaber::UpdateHandMount( ) {
 	}
 	if ( def && ( !worldAnimator->ModelDef( ) ||
 				  idStr::Icmp( worldAnimator->ModelDef( )->GetName( ), def->GetString( "hilt" ) ) ||
-				  !spawnArgs.GetBool( "sab_bound" ) ) ) {
+				  idStr::Icmp( spawnArgs.GetString( "sab_bound" ), owner->spawnArgs.GetString( "sab_primary" ) ) ) ) {
 		ClearAdditionalBlades( );
 		jkx::UpdateHeldSaberHum( *owner, viewModel, false );
 		hilt->SetModel( def->GetString( "hilt" ) );
+		hilt->spawnArgs.Set( "throw_hilt_def", va( "jk3_saber_%s", owner->spawnArgs.GetString( "sab_primary" ) ) );
 		worldAnimator = hilt->GetAnimator( );
-		spawnArgs.SetBool( "sab_bound", true );
+		spawnArgs.Set( "sab_bound", owner->spawnArgs.GetString( "sab_primary" ) );
 		spawnArgs.Set( "saber_flash_joint", def->GetString( "blade1_joint" ) );
 		spawnArgs.Set( "saber_flash_origin", def->GetString( "blade1_origin" ) );
 		spawnArgs.Set( "saber_flash_axis", def->GetString( "blade1_axis" ) );
-		if ( def->FindKey( "soundOn" ) ) {
+		const idDict *defaults = gameLocal.FindEntityDefDict( "weapon_saber", false );
+		if ( !def->FindKey( "soundOn" ) && defaults ) {
+			spawnArgs.Set( "snd_on", defaults->GetString( "snd_on" ) );
+			spawnArgs.Set( "snd_off", defaults->GetString( "snd_off" ) );
+		} else if ( def->FindKey( "soundOn" ) ) {
 			spawnArgs.Set( "snd_on", def->GetString( "soundOn" ) );
 			spawnArgs.Set( "snd_off", def->GetString( "soundOff" ) );
 		}

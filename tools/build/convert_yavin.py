@@ -834,9 +834,10 @@ def main():
             raise RuntimeError(f"Check {label} diagnostics")
         return log
 
-    if args.step == "sabers":
+    if args.step in ("sabers", "actors", "characters", "refresh-characters"):
         publish_sabers(base, run)
-        return
+        if args.step == "sabers":
+            return
     if args.step == "weapon-views":
         game = PROFILE / "jkx"
         receipt = ROOT / ".tmp/jkx/jk3-force-media.json"
