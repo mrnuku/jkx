@@ -309,3 +309,11 @@ The staged Yavin1b grant and firing fixture reached slot 14. Primary left 360 of
 ### Academy unarmed attacks
 
 Academy wp_melee.cpp WP_Melee maps to jkxWeaponMelee::Melee, shared by player input and the Tusken rifle primary request. The equipped library supplies the cooldown and PlayerAnimation owns the two body channels. The staged Yavin1b equipment fixture sampled BOTH_MELEE2 on both channels standing and BOTH_MELEE1 above BOTH_LAND1 during forward input. Both channels returned to BOTH_SABERSLOW_STANCE. Both traces missed, leaving contact damage, alternate damage distribution and NPC animation unqualified.
+
+### Academy campaign seeker
+
+Cmd_UseSeeker_f and PickSeekerSpawnPoint map to jkxSeeker::Use. The first clear swept hull in front, right, left, rear order consumes one unit and sets a one-second reuse deadline. The source writes maxs twice. JKX uses the intended lower and upper extents for its native bounds query. Native conversion reads the remote_sp lower MD3, hiss, HUD icon and localized item name. The model uses a shared texture.
+
+AI_Seeker.cpp maps to FindEnemy, Think and Fire for hostile sight, a 500 ms scan, a 30-shot supply, 250 to 2500 ms fire delay and 5 damage projectiles. Owner, enemy, count, deadlines and orbit phase serialize with this SP entity. Direct swept pursuit and orbit remain partial. NPC path recovery, strafing, pain and death effects, non-default difficulties and mid-flight restore still need comparison. The JK2MP timed drone is unchanged.
+
+The staged Yavin1b fixture granted inventory, selected the seeker after the portable sentry and deployed one drone. A repeat at 200 ms consumed no additional unit. Against a spawned Academy Reborn the log showed 29, 28 and 27 remaining shots. Projectile creation does not establish health loss.

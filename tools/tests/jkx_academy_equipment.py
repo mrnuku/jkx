@@ -42,7 +42,9 @@ def run(q4):
                  "testMission call meleePose", "waitMsec 900", "openq4_testInput 220 forward 127", "waitMsec 150",
                  "openq4_testInput 140 forward 127 zoom", "waitMsec 125", "testMission call meleePose",
                  "waitMsec 900", "testWeaponScope weapon_saber", "waitMsec 1500", "testMission player1",
-                 "testMission call meleePose", "waitMsec 1200", "quit"]
+                 "testMission call meleePose", "waitMsec 500", "setviewpos 294 -4843 510 90", "waitMsec 1200",
+                 'spawn academy_reborn name resident navgoal_radius 64 navgoal_name resident source_script_targetname resident origin "368 -4656 470" angle 180',
+                 "waitMsec 500", "invnext", "wait 10", "echo SELECT_DRONE", "invuse", "waitMsec 200", "echo REPEAT_DRONE", "use_seeker", "waitMsec 3500", "quit"]
     if unit.exists() or cfg.exists():
         raise FileExistsError(unit)
     try:
@@ -59,6 +61,12 @@ def run(q4):
     attacks = re.findall(r"ACADEMY_MELEE alt=(\d) clip=(\w+) standing=(\d)", log)
     poses = re.findall(r"MELEE_POSE (\w+) (\w+)", log)
     slots = re.findall(r"testMissionPlayer: name=player1 .*? weapon=(\d+)", log)
+    drones = re.findall(r"ACADEMY_SEEKER deploy=\d+ inventory=(\d+)", log)
+    shots = re.findall(r"ACADEMY_SEEKER target=\d+ ammo=(\d+)", log)
+    print(drones, shots)
+    if (drones != ["4"] or not shots or shots[0] != "29" or
+            "ACADEMY_SEEKER deploy=" not in log.split("REPEAT_DRONE")[0]):
+        raise AssertionError(PROFILE / f"jkx/logs/{label}.log")
     print(samples, attacks, poses, slots)
     if (slots[-2:] != ["15", "2"] or len(poses) != 3 or
             [(alt, still) for alt, _, still in attacks] != [("0", "1"), ("1", "0")] or
