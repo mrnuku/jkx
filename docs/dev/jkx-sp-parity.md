@@ -4575,3 +4575,5 @@ A second Yavin1b approach with the player facing along X missed the dual takeoff
 ### Academy companion movement - 2026-12-14
 
 Yavin1b saber fixture observed Rosh's help pose on both channels during speech. The previous 12.7-second sample already showed idle. Both tree rotations survived reload and Rosh remained at (1262.05, -3586.33, 273.81) after crossing and restoration. This does not prove a second autonomous crossing. See N03 for the runtime separation of follow distance and alert memory.
+
+Kejim Post regression - 2026-12-14. The initial officer trial acquired Jan, drew and pursued without a shot during the observation window. The repeat after restoring the ordinary ally scan interval recorded pursuit through ten positions and a Bryar shot. This is encounter evidence, not proof of causation. The shuttle escort ended 166.2 units from Kyle. The generator test spawned six actors, assigned four and observed three firing before the final scan change.

@@ -38,4 +38,14 @@ constexpr bool CloseOnLeaderJK3( float distance, float followDist, bool grounded
 constexpr bool WithinBackupRangeJK2( float horizontalSquared, float followDist ) {
 	return horizontalSquared <= followDist * 0.5f * ( followDist * 0.5f );
 }
+
+// Both ordinary SP behavior loops run at FRAMETIME. A saber specialist
+// schedules its own combat decisions outside this default scan.
+constexpr bool DefaultScanDue( int now, int lastCheck, bool hasEnemy, bool ignoreEnemies ) {
+	return !hasEnemy && !ignoreEnemies && now - lastCheck >= 100;
+}
+
+constexpr bool ReleaseLeaderJK3( bool following, bool assigned, int health ) {
+	return following && ( !assigned || health <= 0 );
+}
 } // namespace jkx

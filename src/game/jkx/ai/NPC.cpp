@@ -680,23 +680,49 @@ bool jkxNPC::AcademyBehavior( ) const {
 	return jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP;
 }
 
+// In Academy losing the leader ends the follow order. Outcast keeps
+// the authored state underneath the temporary stand-guard behavior.
+void jkxNPC::FollowLeaderUpdateLeaderJK3( ) {
+	const bool following = !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_follow_leader" );
+	if ( !jkx::ReleaseLeaderJK3( following, leader.GetEntity( ) != NULL, leader ? leader->health : 0 ) ) {
+		return;
+	}
+	if ( leader && move.goalEntity == leader ) {
+		StopMove( MOVE_STATUS_DONE );
+	}
+	SetLeader( NULL );
+	spawnArgs.Set( "behavior", "bs_default" );
+	StandGuardWithoutLeader( );
+}
+
+void jkxNPC::StandGuardWithoutLeader( ) {
+	spawnArgs.SetBool( "temporaryStandGuard", true );
+	if ( !enemy.ent && !combat.fl.ignoreEnemies && gameLocal.random.RandomFloat( ) < 0.5f ) {
+		idEntity *opponent = NearestVisibleEnemy( );
+		if ( opponent && SetEnemy( opponent ) ) {
+			spawnArgs.Delete( "temporaryStandGuard" );
+		}
+	}
+}
+
 void jkxNPC::ThinkNPC( ) {
 	const bool canDecide = team == AITEAM_MARINE && !aifl.scripted && !aifl.dead && !CinematicOwnsBehavior( ) &&
 						   !IsFrozenSolid( ) && ( thinkFlags & TH_THINK );
-	if ( canDecide && !leader && !enemy.ent && !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_follow_leader" ) &&
-		 !spawnArgs.GetBool( "temporaryStandGuard" ) && !spawnArgs.GetBool( "temporarySearch" ) ) {
-		// NPC_BSFollowLeader calls stand guard once. Its temporary state falls through
-		// NPC_BehaviorSet_Default on later ticks, until a script issues a new order.
-		spawnArgs.SetBool( "temporaryStandGuard", true );
-		if ( !combat.fl.ignoreEnemies && gameLocal.random.RandomFloat( ) < 0.5f ) {
-			idEntity *opponent = NearestVisibleEnemy( );
-			if ( opponent && SetEnemy( opponent ) ) {
-				spawnArgs.Delete( "temporaryStandGuard" );
-			}
-		}
+	if ( canDecide && AcademyBehavior( ) && !spawnArgs.GetBool( "temporarySearch" ) ) {
+		FollowLeaderUpdateLeaderJK3( );
+	} else if ( canDecide && !leader && !enemy.ent &&
+				!idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_follow_leader" ) &&
+				!spawnArgs.GetBool( "temporaryStandGuard" ) && !spawnArgs.GetBool( "temporarySearch" ) ) {
+		StandGuardWithoutLeader( );
 	}
 	if ( canDecide && ( FollowingLeader( ) || DefaultLeaderIdle( ) ) ) {
-		FollowLeaderUpdateEnemy( );
+		if ( !AcademyBehavior( ) || !FollowLeaderBlocked( ) ) {
+			FollowLeaderUpdateEnemy( );
+		}
+	} else if ( canDecide && UsesDefaultBehavior( ) &&
+				jkx::DefaultScanDue( gameLocal.time, enemy.checkTime, enemy.ent.GetEntity( ) != NULL,
+									 combat.fl.ignoreEnemies ) ) {
+		CheckForEnemy( true, false );
 	}
 	UpdateFollowerAim( );
 	idAI::Think( );
