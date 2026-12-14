@@ -29,6 +29,7 @@ entityDef damage_interrogator_inject {
 }
 
 entityDef damage_interrogator_poison {
+	"ignore_protect" "1"
 	"damage" "2"
 	"knockback" "0"
 	"noArmor" "1"
