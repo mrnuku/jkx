@@ -7,6 +7,14 @@ release mirror at `85f58467344d3ccbc6e2501a9af573ff4488a898`. OpenJK2 source at
 `260c59c2907187af555a676fe0cc798893bf7757` supplies the readable reference
 paths below. The Kejim campaign remains open in the roadmap. For function and variable ownership, see the [mission scripting, cinematics and camera crosswalk](jkx-mission-source-inventory.md).
 
+## Common NPC follow-up, 2026-12-14
+
+The [N03 and N08 comparisons](jkx-npc-source-inventory.md#academy-follower-combat-follow-up) cover follower target ownership, surrender eligibility, weapon goals and escape decisions. The dashboard credits those named outcomes only. The Academy fixtures use the actor title override on Kejim Post. They exercise the same Q4 actors and navigation as Outcast. They do not establish native Academy specialist animation coverage.
+
+- An armed Academy follower retained its opponent and held fire through protection and a healer restriction. A wounded Academy guard kept its rifle under a boss veto and surrendered after release.
+- The ordinary and fleeing receivers selected, recovered and used the nearer of two rifles. The flee case recovered it during the order. The route query follows native AAS, so path shape and shared-area boundaries can differ from Academy nodes.
+- Class-specific cowering, Kothos encounter setup, nonhumanoid rigs and specialist pickup assets remain outside this evidence. Saber pursuit arbitration has policy checks. A live Academy saber follower encounter remains unverified.
+
 ## Common NPC behavior, 2026-12-14
 
 The [NPC crosswalk](jkx-npc-source-inventory.md) records N02, N03, N06, N08 and N09. The actor selects its SP policy. Q4 owns collision, route execution and animation. Actor dictionaries already persist order state. No new save fields or multiplayer payloads were added.

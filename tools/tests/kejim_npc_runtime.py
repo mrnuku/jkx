@@ -306,6 +306,7 @@ def main() -> None:
     parser.add_argument("--tower-search", action="store_true", help="isolate waypoint travel through the open tower door")
     parser.add_argument("--turret-target", action="store_true", help="exercise Jan's acquisition of hostile turret bodies")
     parser.add_argument("--ceiling-turret", action="store_true", help="exercise Kejim's authored ceiling guns")
+    parser.add_argument("--academy-weapon-reload", action="store_true", help="restore an Academy receiver in transit")
     parser.add_argument("--weapon-reload", action="store_true", help="save and restore an NPC while approaching a dropped rifle")
     parser.add_argument("--seek-weapon", nargs="?", const="nearest", choices=("nearest", "taken", "direct", "jan", "academy", "academy-flee"),
                         help="release an unarmed guard to seek a rifle, optionally letting a squadmate take it first")
@@ -677,8 +678,10 @@ def main() -> None:
             "openq4_testInput 1000 aim inherited attack", "waitMsec 3500", "testMission inherited",
             """script 'sys.println("AFTER_PLAYER_HIT " + ($escort.getEnemy() == $inherited))'""",
         ]
+    if args.academy_weapon_reload:
+        args.weapon_reload = True
     if args.weapon_reload:
-        label = "kejim-weapon-reload"
+        label = "kejim-academy-weapon-reload" if args.academy_weapon_reload else "kejim-weapon-reload"
         config = profile / "jkx/configs" / (label + ".cfg")
         commands = [
             "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters",
@@ -686,11 +689,13 @@ def main() -> None:
             'spawn item_e11 name dropped_rifle origin "686 -1796 -57" npcDropTime 0',
             "waitMsec 3500", "ai_debugActions receiver", "notarget",
             'spawn stormtrooper name receiver origin "335 -1796 -62" angle 180 weapon_none 1',
-            "waitMsec 8750", "echo WEAPON_SAVE", "listSpawnArgs receiver", "testMission receiver",
+            "waitMsec 6450", "echo WEAPON_SAVE", "listSpawnArgs receiver", "testMission receiver",
             "saveGame WeaponPursuitFixture", "waitMsec 500", "loadGame WeaponPursuitFixture", "waitMsec 100",
             "echo WEAPON_LOAD", "listSpawnArgs receiver", "testMission receiver", "ai_debugActions receiver",
             "echo WEAPON_CONTINUE", *["waitMsec 700; testMission receiver" for _ in range(16)],
         ]
+        if args.academy_weapon_reload:
+            commands = [cmd.replace("name receiver origin", "name receiver title jk3 rank 2 origin") for cmd in commands]
     if args.recover_weapon:
         pickup = (f"item_{args.recover_weapon}" if args.recover_weapon in ("e11", "demp2", "baton")
                   else f"weapon_{args.recover_weapon}_pickup")
@@ -2679,6 +2684,8 @@ void startRaisedJump() {
         before = saved.partition("\nWEAPON_SAVE")[2]
         after, _, resumed = loaded.partition("\nWEAPON_CONTINUE")
         goal = r'^"weaponPickupGoal"\s+"([1-9]\d*)"'
+        if args.academy_weapon_reload and any("name=receiver mission=jk2 effective=jk3" not in part for part in (before, after)):
+            raise RuntimeError("The Academy receiver lost its title override")
         original = re.search(goal, before, re.M)
         restored = re.search(goal, after, re.M)
         active = r"testMissionAI: name=receiver .*? goal=dropped_rifle "

@@ -559,7 +559,7 @@
           "status": {
             "distance": "implemented",
             "alert": "implemented",
-            "combat": "partial"
+            "combat": "implemented"
           },
           "reference": "jkx-npc-source-inventory.md"
         },
@@ -3995,7 +3995,7 @@
           ],
           "notes": "N08 Strictly farther AAS neighbors, actor-relative cover ranking and safe paths. Retail edge handles have no native counterpart.",
           "status": {
-            "order": "partial"
+            "order": "implemented"
           },
           "reference": "jkx-npc-source-inventory.md"
         },
@@ -4034,7 +4034,7 @@
           "classification": "specialized",
           "notes": "N08 Class and role gates, civilian exceptions and hold timer. Cower clips and specialist equipment depend on actor assets.",
           "status": {
-            "disarm": "partial"
+            "disarm": "implemented"
           },
           "reference": "jkx-npc-source-inventory.md",
           "decisionOwner": "JKX",
@@ -4080,7 +4080,7 @@
           "notes": "N08 Academy eligible drops, native reachable areas, timed safe-path selection during flight. Specialist pickup bindings need qualification.",
           "status": {
             "find": "implemented",
-            "travel": "partial"
+            "travel": "implemented"
           },
           "reference": "jkx-npc-source-inventory.md",
           "decisionOwner": "JKX",

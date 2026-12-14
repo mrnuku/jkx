@@ -30,7 +30,7 @@ Each cell shows raw citations · reviewed / eligible definitions by primary sour
 | [World](jkx-world-source-inventory.md) | 19 | 136 · 18/291 · 16.33/27 | 124 · 0/160 · 0/17 | 151 · 3/385 · 4.5/30 | 131 · 0/316 · 0/19 |
 | [Presentation](jkx-presentation-source-inventory.md) | 27 | 271 · 18/817 · 11/19 | 232 · 35/687 · 3/28 | 271 · 7/896 · 2/19 | 234 · 0/875 · 0/28 |
 | [Systems](jkx-systems-source-inventory.md) | 7 | 81 · 7/214 · 6.5/10 | 50 · 0/1060 · 0/5 | 118 · 1/776 · 1.5/10 | 63 · 0/1288 · 0/6 |
-| [Npc](jkx-npc-source-inventory.md) | 41 | 613 · 64/713 · 39.5/51 | 0 · N/A · 0/1 | 549 · 17/908 · 7.83/48 | 609 · 0/726 · 0/51 |
+| [Npc](jkx-npc-source-inventory.md) | 41 | 613 · 64/713 · 39.5/51 | 0 · N/A · 0/1 | 549 · 17/908 · 11.5/48 | 609 · 0/726 · 0/51 |
 | [Jedi](jkx-jedi-source-inventory.md) | 38 | 56 · 39/56 · 39/41 | 0 · N/A · 0/1 | 52 · 0/84 · 0/41 | 0 · N/A · 0/41 |
 | [Saber](jkx-saber-source-inventory.md) | 58 | 65 · 30/65 · 34.5/62 | 23 · 36/46 · 24.5/73 | 86 · 7/307 · 4/64 | 51 · 1/326 · 0/75 |
 | [Weapon](jkx-weapon-source-inventory.md) | 36 | 94 · 25/174 · 27/36 | 76 · 45/120 · 18/45 | 90 · 6/194 · 0/44 | 77 · 0/164 · 0/45 |
@@ -69,7 +69,7 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 348 | 225.83 | 29.5 | 0 | 1.5 | 91.17 | 55 | 0 | 0 | 0 |
 | JK2MP | 285 | 90.5 | 63.5 | 15 | 0 | 116 | 55.5 | 0 | 0 | 0 |
-| JK3SP | 368 | 33.97 | 31.53 | 2 | 1 | 299.5 | 24.6 | 0 | 0 | 0 |
+| JK3SP | 368 | 37.63 | 27.87 | 2 | 1 | 299.5 | 24.6 | 0 | 0 | 0 |
 | JK3MP | 414 | 0 | 0 | 12 | 0 | 402 | 0 | 0 | 0 | 0 |
 
 ## Decision ownership
