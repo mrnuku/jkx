@@ -599,6 +599,10 @@ static bool CheckWeaponNumbers( ) {
 	static_assert( !jkx::SightVisible( 1, false, false, 32, 1 ) && jkx::SightVisible( 1, false, true, 6000, -1 ) );
 	static_assert( jkx::SightVisible( 1, true, false, 127, -1 ) && !jkx::SightVisible( 1, true, false, 1025, 1 ) );
 	static_assert( jkx::SightVisible( 2, false, false, 2000, 1 ) && !jkx::SightVisible( 3, true, false, 4000, 0.5f ) );
+	static_assert( jkx::BreakForceBound( 3, 2, false, true ) == 37 );
+	static_assert( jkx::BreakForceBound( 3, 2, true, true ) == 47 );
+	static_assert( jkx::BreakForceBound( 3, 2, true, false ) == 47 );
+	static_assert( jkx::BreakForceBound( 10, 2, true, false ) == 1 );
 	static_assert( jkx::DrainAmount( 3, true, 0 ) == 7 && jkx::DrainAmount( 2, false, 1 ) == 1 );
 	static_assert( jkx::DrainAmount( 1, true, 2 ) == 0 && jkx::DrainAmount( 3, false, 0 ) == 4 );
 	static_assert( StaffDamage( true, 0, 0 ) == 12 && StaffDamage( true, 2, 8 ) == 20 );
