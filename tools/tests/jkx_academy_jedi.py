@@ -55,10 +55,55 @@ def roster():
     print(len(actors), "Academy Jedi profiles,", len(models), "model and skin bindings")
 
 
-def exchange(q4, role, skill, reload):
+def check_cuts(log):
+    previous = {}
+    counts = {"A": 0, "S": 0}
+    for actor, clip, start, end, event in re.findall(
+            r"SABER_BIND actor=(\S+) move=\d+ clip=(\S+) .*?start=(\d+) end=(\d+) event=(\w+)", log):
+        old, deadline = previous.get(actor, ("", 0))
+        if re.match(r"BOTH_[AS][1-7]_", old):
+            counts[old[5]] += 1
+            if int(start) < deadline:
+                print(actor, old, "due", deadline, "replaced", start, "by", clip, event)
+                assert event == "blade_contact", (actor, old, clip, event)
+        previous[actor] = clip, int(end)
+    assert counts["A"] and counts["S"]
+    print("Binds with observed successors", counts)
+
+
+def matchups():
+    opponents = ("reborn_new", "reborn_dual", "reborn_staff")
+    pairs = [(f"{style}_{i}", style) for i in range(2) for style in opponents]
+    return opponents, pairs
+
+
+def check_matrix(log):
+    opponents, pairs = matchups()
+    check_cuts(log)
+    actors = [(f"npc_{tag}", style) for tag, style in pairs] + [(f"target_{s}", s) for s in opponents]
+    for actor, style in actors:
+        rows = [line for line in log.splitlines() if f"actor={actor} " in line]
+        moves = set(re.findall(r"torso=(BOTH_A\d_[A-Z_]+)", "\n".join(rows)))
+        print(actor, "attacks", sorted(moves), "parries", sum(line.startswith("DUEL_PARRY ") for line in rows))
+        assert any(line.startswith("DUEL_MOVE_STATE ") for line in rows), actor
+        assert moves and any(re.match(r"SABER_BLADE_PASS .* power=[1-9]", line) for line in rows), actor
+        if actor.startswith("target_"):
+            assert any(f"actor={actor} target=player1 " in line for line in rows), actor
+        if style != "reborn_new":
+            index = 8 if style == "reborn_dual" else 1
+            for event in ("JEDI_BLADE ", "SABER_BLADE_PASS "):
+                assert any(line.startswith(event) and f"index={index} " in line for line in rows), actor
+    assert re.search(r"SABER_POSE .*actor=player1 .*torso=BOTH_A\d_", log)
+
+
+def exchange(q4, role, skill, reload, matrix, mixed):
     from jkx_academy_force import PROFILE, ROOT, RUNTIME, native_run
 
     name = f"academy-combat-{role}-{skill}"
+    if matrix:
+        name = f"academy-exchanges-{skill}"
+    if mixed:
+        name = f"academy-pit2-mixed-{skill}"
     cfg = PROFILE / "jkx/configs" / (name + ".cfg")
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1",
                 "com_skipLoadingContinue 1", "d_saberBattleLog 1", "ai_debugActions *",
@@ -66,19 +111,48 @@ def exchange(q4, role, skill, reload):
                 'spawn academy_luke name teacher team 0 origin "304 -4770 475" angle 270 neverDormant 1',
                 f'spawn academy_{role} name pupil team 1 origin "304 -4910 475" angle 90 neverDormant 1',
                 "waitMsec 19000" if role == "cultist_destroyer" else "waitMsec 9500", "quit"]
-    if role == "cultist_destroyer":
+    if not mixed and not matrix:
         commands[-4:-4] = ["god", "noclip", "setviewpos 363 -4660 678 0 0 0"]
         if reload:
             commands[-2:-1] = ["waitMsec 1350", "saveGame jedi_rage", "wait 15", "loadGame jedi_rage", "waitMsec 5400"]
+    if matrix:
+        commands = commands[:-4] + ["god", "noclip", "setviewpos 363 -4660 678 0 0 0"]
+        opponents, pairs = matchups()
+        for tag, style in pairs:
+            commands += [f'spawn academy_luke name teacher_{tag} team 0 origin "304 -4770 475" angle 270 neverDormant 1',
+                         f'spawn academy_{style} name npc_{tag} team 1 origin "304 -4910 475" angle 90 neverDormant 1',
+                         "waitMsec 5700", f"remove npc_{tag}", f"remove teacher_{tag}", "waitMsec 600"]
+        commands += ["setviewpos 304 -4843 470 0 0 0", "noclip", "notarget", "give all", "pm_thirdPerson 1",
+                     "testWeaponScope weapon_saber", "waitMsec 1500"]
+        for style in opponents:
+            commands += [f'spawn academy_{style} name target_{style} team 1 origin "375 -4843 470" angle 180 neverDormant 1',
+                         "waitMsec 500", f"openq4_testInput 1850 attack aim target_{style} joint thoracic",
+                         "waitMsec 4000", "openq4_testInput 0", f"remove target_{style}", "waitMsec 650",
+                         "setviewpos 304 -4843 470 0 0 0", "waitMsec 650"]
+        commands += ["quit"]
+    if mixed:
+        commands = commands[:6] + [f"g_skill {skill}", "devmap jk2/pit2", "waitMsec 1600", "notarget", "noclip",
+                                   "setviewpos 806 -1370 4 0 90 0",
+                                   'spawn academy_luke name teacher team 0 origin "795 -1092 -10" angle 0 neverDormant 1',
+                                   "waitMsec 10000", "quit"]
     with cfg.open("x", encoding="ascii") as output:
         output.write("\n".join(commands) + "\n")
     try:
         (PROFILE / (name + "-process.log")).unlink(missing_ok=True)
         log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", name, ["+exec", "configs/" + cfg.name],
-                         180, visible=True)
+                         300 if matrix else 180, visible=True)
     finally:
         cfg.unlink(missing_ok=True)
+    if mixed:
+        for actor, target in (("tavion", "teacher"), ("teacher", "tavion")):
+            assert f"actor={actor} target={target} " in log
+            print(actor, sorted(set(re.findall(rf"DUEL_DECIDE .*actor={actor} .*style=(\d+)", log))))
+        assert "JEDI_OPENING_STYLE actor=teacher" in log
+        return
+    if matrix:
+        check_matrix(log)
+        return
     assert "JEDI_OPENING_STYLE actor=teacher" in log and "JEDI_OPENING_STYLE actor=pupil" in log
     if role in {"reborn_dual", "alora_dual", "reborn_staff"}:
         style, index = (7, 1) if role == "reborn_staff" else (6, 8)
@@ -105,9 +179,15 @@ if __name__ == "__main__":
                                           "tavion_scepter", "tavion_sith_sword", "cultist_destroyer"), default="reborn_new")
     parser.add_argument("--skill", type=int, choices=range(3), default=1)
     parser.add_argument("--reload", action="store_true", help="restore the committed Destroyer before detonation")
+    parser.add_argument("--matrix", action="store_true", help="two Jedi opponents and one player trial per style")
+    parser.add_argument("--mixed", action="store_true", help="Academy Luke against Outcast Tavion on Pit2")
     args = parser.parse_args()
+    if args.mixed and (args.matrix or args.reload or args.role != "reborn_new"):
+        parser.error("--mixed selects its own actors")
+    if args.matrix and (args.reload or args.role != "reborn_new"):
+        parser.error("--matrix selects its own actors")
     if args.reload and args.role != "cultist_destroyer":
         parser.error("--reload requires --role cultist_destroyer")
     roster()
     if args.q4:
-        exchange(args.q4, args.role, args.skill, args.reload)
+        exchange(args.q4, args.role, args.skill, args.reload, args.matrix, args.mixed)

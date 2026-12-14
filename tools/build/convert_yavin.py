@@ -624,7 +624,7 @@ def publish_sabers(base, run):
     promote_scene(game, installed, keys, previous, receipt)
 
 
-def publish_duelists(base, run):
+def publish_duelists(base, run, *, gaits_only=False):
     """Run native Academy NPC jobs without touching maps or cinematic models."""
     game = PROFILE / "jkx"
     receipt = ROOT / ".tmp/jkx/yavin-duelists.json"
@@ -653,6 +653,18 @@ def publish_duelists(base, run):
             if not (game / key).exists():
                 commands.extend(CONVERT + [operation, str(base), model, skeleton, stem, clip, speed, "anatomical"])
             keys.append(key)
+    if gaits_only:
+        # The base Reborn declaration also references the shared locomotion clips.
+        if commands:
+            run("duelist-gaits", commands + ["+quit"])
+        for key in keys:
+            dest = installed / key
+            if dest.resolve() != dest or dest.exists():
+                raise FileExistsError(dest)
+            require_file(game / key)
+        if keys:
+            promote_scene(game, installed, keys, previous, receipt)
+        return
     for _, source, stem in sounds:
         key = f"sound/jk3/{stem}.wav"
         if key not in previous:
@@ -1242,6 +1254,8 @@ def main():
     if args.step == "duelists":
         publish_duelists(base, run)
         return
+    if args.step in ("actors", "character-bindings"):
+        publish_duelists(base, run, gaits_only=True)
     if args.step == "character-bindings":
         # Refresh only generated declarations. Maps and baked products have other owners.
         for task, filename in (
