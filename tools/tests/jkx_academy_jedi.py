@@ -8,6 +8,8 @@ def roster():
     defs = game / "def"
     profiles = (defs / "jk3_academy_reborn.def").read_text() + (defs / "jk3_duelists.def").read_text()
     sabers = set(re.findall(r"entityDef jk3_saber_(\w+)", (defs / "jk3_sabers.def").read_text()))
+    infantry = {"tusken": "tusken_staff", "tuskensniper": "tusken_rifle", "noghri": "noghri_stick"}
+    infantry_models = {}
     actors = {}
     models = set()
     for name, body in re.findall(r"entityDef academy_(\w+)\s*\{([^}]*)\}", profiles):
@@ -16,6 +18,21 @@ def roster():
             continue
         assert name not in actors and fields["npc_type"] == name
         assert fields["inherit"] == "humanoid_death" and fields["title"] == "jk3"
+        if name in infantry:
+            assert fields["spawnclass"] == "jkxStormtrooper"
+            assert fields["weapon_attack"] == infantry[name]
+            assert fields.get("alt_fire", "0") == str(int(name == "tuskensniper"))
+            model = fields["model"].removesuffix("_model")
+            decl = (defs / f"jk3_{model}.def").read_text()
+            assert "frame 2 ai_attack weapon rhand" in decl
+            for clip in ("ranged_attack", "BOTH_TUSKENATTACK1", "BOTH_TUSKENATTACK2",
+                         "BOTH_TUSKENATTACK3", "BOTH_TUSKENLUNGE1"):
+                path = re.search(rf'^anim {clip} "([^"]+)"', decl, re.M)[1]
+                assert (game / path).is_file()
+            mesh = re.search(r'^mesh (\S+)', decl, re.M)[1]
+            assert (game / mesh).is_file()
+            infantry_models[name] = mesh
+            continue
         assert fields["spawnclass"] == "jkxJedi"
         for key in ("saber", "saber2"):
             if key in fields:
@@ -53,6 +70,9 @@ def roster():
             if name == "cultist_destroyer":
                 assert speed == (72 if gait == "walk" else 230)
         actors[name] = fields
+    assert infantry_models.keys() == infantry.keys()
+    assert infantry_models["tusken"] == infantry_models["tuskensniper"] != infantry_models["noghri"]
+    print("3 Academy infantry profiles, 2 meshes")
     assert len(actors) == 42 and len(models) == 19
     assert actors["rosh_dark"]["darkRosh"] == "1"
     for twin in ("dkothos", "vkothos"):
