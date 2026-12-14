@@ -537,7 +537,7 @@ bool jkxJedi::StartPhase( phase_t requested, const char *clip, bool loop, bool m
 		return RejectPhase( clip, "missing_animation" );
 	}
 	if ( move != jkx::LS_NONE ) {
-		if ( SaberInFlight( ) ) {
+		if ( SaberUnavailable( ) ) {
 			return RejectPhase( clip, "saber_in_flight" );
 		}
 		if ( aifl.scripted ) {
@@ -2150,7 +2150,7 @@ void jkxJedi::ControlledSaber( const usercmd_t &cmd ) {
 	if ( attack ) {
 		IgniteBlade( NULL, false );
 	}
-	if ( !saberMoves.Committed( ) && !saberMoves.Paired( ) && !SaberInFlight( ) ) {
+	if ( !saberMoves.Committed( ) && !saberMoves.Paired( ) && !SaberUnavailable( ) ) {
 		const jkx::saberQuadrant_t from		 = jkx::saberMoveData[ saberMoves.Current( ) ].endQuad;
 		const jkx::saberQuadrant_t direction = jkx::SaberStrikeDirection( cmd.forwardmove, cmd.rightmove, from );
 		const jkx::saberMoveName_t next		 = saberMoves.Successor( *this, attack, direction, saberAnimLevel );
@@ -3390,7 +3390,7 @@ bool jkxJedi::EvasionSaber( idActor &opponent, bool attacking ) {
 
 bool jkxJedi::CanGuardHeldBlade( ) const {
 	const phase_t phase = CombatPhase( );
-	return !SaberInFlight( ) && !aifl.scripted && !cinematic && !gameLocal.inCinematic && !IsHidden( ) &&
+	return !SaberUnavailable( ) && !aifl.scripted && !cinematic && !gameLocal.inCinematic && !IsHidden( ) &&
 		   gameLocal.time >= spawnArgs.GetInt( "force_grip_until" ) &&
 		   gameLocal.time >= spawnArgs.GetInt( "saber_stagger_until" ) &&
 		   ( phase == READY || phase == GUARD || phase == TRANSITION || phase == RECOVER ||
@@ -3676,7 +3676,7 @@ void jkxJedi::UpdatePhase( jk2::jediAttack_t request ) {
 	}
 	// A disarmed Jedi must finish the broken parry before retrieving the hilt.
 	if ( gameLocal.time < spawnArgs.GetInt( "cartwheelWeaponUntil" ) || CombatPhase( ) == READY ||
-		 CombatPhase( ) == FORCE_CAST || ( SaberInFlight( ) && !jkx::SaberInBrokenParry( saberMoves.Current( ) ) ) ||
+		 CombatPhase( ) == FORCE_CAST || ( SaberUnavailable( ) && !jkx::SaberInBrokenParry( saberMoves.Current( ) ) ) ||
 		 ( saberMoves.Current( ) == jkx::LS_READY ? gameLocal.time < phaseEnd : saberMoves.Committed( ) ) ) {
 		return;
 	}
@@ -4342,7 +4342,14 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 		spawnArgs.SetBool( "npc_saber_return", false );
 		saberThrowStart = now;
 		spawnArgs.SetFloat( "saberEntityDist", command );
-		saberMoves.ClearBladeHistory( );
+		if ( ActiveOffhandJK3( ) ) {
+			saberMoves.ResetBladeSample( 0 );
+			if ( !spinThrow ) {
+				tactic = READY;
+			}
+		} else {
+			saberMoves.ClearBladeHistory( );
+		}
 	}
 	if ( power == FORCE_LIGHTNING && rank > 1 ) {
 		StartSoundShader( declManager->FindSound( "sound/jk2/lightning_loop.wav" ), SND_CHANNEL_POWERUP, SSF_LOOPING,
@@ -4537,6 +4544,20 @@ bool jkxJedi::TransferHeldHilt( idAnimatedEntity &hand ) {
 	weapon->GetPhysics( )->SetAxis( axis );
 	hilt = NULL;
 	return true;
+}
+
+bool jkxJedi::ActiveOffhandJK3( ) const {
+	if ( !AcademyBehavior( ) ) {
+		return false;
+	}
+	const idAnimatedEntity *left = OffhandHilt( );
+	return jkx::JediHasOffhandJK3( saberAnimLevel, spawnArgs.GetInt( "secondBladeIndex" ),
+								   left && left->GetBindMaster( ) == this && !left->IsHidden( ),
+								   spawnArgs.GetBool( "saber_active" ) );
+}
+
+bool jkxJedi::SaberUnavailable( ) const {
+	return SaberInFlight( ) && !ActiveOffhandJK3( );
 }
 
 bool jkxJedi::SaberInFlight( ) const {
@@ -5480,13 +5501,20 @@ void jkxJedi::UpdateBlade( ) {
 	jkx::UpdateHeldSaberHum( *this, hilt.GetEntity( ),
 							 health > 0 && !SaberInFlight( ) && spawnArgs.GetBool( "saber_active" ) );
 	if ( SaberInFlight( ) ) {
-		UpdateSecondBlade(
-			spawnArgs.GetInt( "secondBladeIndex" ) == 8 ? CurrentBladeLength( ) / MaxBladeLength( ) : 0.0f, false );
+		const bool	  offhand	= ActiveOffhandJK3( );
+		const phase_t heldPhase = CombatPhase( );
+		const bool	  cutting	= heldPhase == STRIKE || heldPhase == BUTTERFLY || heldPhase == FLIP_ATTACK;
+		UpdateSecondBlade( offhand ? CurrentBladeLength( ) / MaxBladeLength( ) : 0.0f, offhand && cutting );
+		if ( offhand && DebugActions( ) && gameLocal.isNewFrame ) {
+			gameLocal.Printf( "JEDI_OFFHAND t=%d actor=%s move=%d strike=%d returning=%d\n", gameLocal.time, GetName( ),
+							  int( saberMoves.Current( ) ), int( cutting ),
+							  int( spawnArgs.GetBool( "npc_saber_return" ) ) );
+		}
 		UpdateThrownSaber( );
 		// PM_TorsoAnimation uses the legs while a loose saber rests on the floor.
 		// Leave unfinished reactions and separately owned Force or scripted poses alone.
 		const phase_t phase = CombatPhase( );
-		if ( SaberInFlight( ) && health > 0 && !aifl.scripted && !cinematic &&
+		if ( SaberUnavailable( ) && health > 0 && !aifl.scripted && !cinematic &&
 			 !jkx::SaberInBrokenParry( saberMoves.Current( ) ) &&
 			 ( phase == READY || phase == SABER_FLIGHT || phase == RECOVER ) ) {
 			const idAnimBlend *torso = animator.CurrentAnim( ANIMCHANNEL_TORSO );
@@ -6011,7 +6039,7 @@ jk2::jediAttack_t jkxJedi::Combat( idEntity &opponent ) {
 		}
 	}
 	TimersApply( opponent );
-	if ( SaberInFlight( ) || ( gripping && CombatPhase( ) == FORCE_CAST ) ) {
+	if ( SaberUnavailable( ) || ( gripping && CombatPhase( ) == FORCE_CAST ) ) {
 		CheckEnemyMovement( opponent );
 		return jk2::jediAttack_t::HOLD;
 	}
