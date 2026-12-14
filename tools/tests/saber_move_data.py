@@ -74,13 +74,13 @@ def audit(root, retail, mod):
         return re.findall(r"\bLS_\w+", text[text.index("LS_NONE"):text.index("LS_MOVE_MAX")])
     names = identities(header)
     extensions = ["LS_JUMPATTACK_CART_LEFT", "LS_JUMPATTACK_ARIAL_RIGHT", "LS_LEAP_ATTACK"]
+    academy_data, academy_source = academy_rows(root)
+    extensions += [m for m in academy_data if m not in names + extensions]
     assert names + extensions == identities(sdk), "Move identity or order changed"
     expected = rows(source.split("saberMoveData[LS_MOVE_MAX]", 1)[1].split("};", 1)[0])
     actual = rows(data.split("transitionMove", 1)[0])
-    academy = (root / "references/OpenJK/code/game/bg_panimate.cpp").read_text()
     for name, converted in zip(extensions, actual[len(names):], strict=True):
-        reference = next(line for line in academy.splitlines() if "// " + name in line)
-        row, = rows(reference)
+        row = academy_data[name].copy()
         row[1] = '"' + row[1] + '"'
         row[2:4] = [value.replace("Q_", "SABER_") for value in row[2:4]]
         assert row == converted, (name, row, converted)
@@ -100,6 +100,19 @@ def audit(root, retail, mod):
         reference[1] = '"' + reference[1] + '"'
         reference[2:4] = [value.replace("Q_", "SABER_") for value in reference[2:4]]
         assert reference == row, move
+    required = {row[1] for row in academy_data.values()}
+    for key, row in academy_data.items():
+        i = names.index(key) if key in names else -1
+        if names.index("LS_A_TL2BR") <= i <= names.index("LS_A_T2B") or names.index("LS_S_TL2BR") <= i <= names.index("LS_D1_B_"):
+            required.update(row[1][:6] + str(s) + row[1][7:] for s in range(1, 6))
+        if names.index("LS_A_TL2BR") <= i <= names.index("LS_A_T2B") or i >= names.index("LS_S_TL2BR"):
+            required.update(row[1].replace("1", str(s)) for s in (6, 7))
+    if (mod / "def/jk3_academy_reborn.def").exists():
+        for actor in ["academy_reborn", *("character_jedi_" + family for family in ("tf", "hm", "hf", "zf", "rm", "kdm"))]:
+            bindings = dict(re.findall(r'anim (\w+) "([^"]+)"', (mod / f"def/jk3_{actor}.def").read_text()))
+            assert not required - bindings.keys(), (actor, required - bindings.keys())
+            assert all((mod / bindings[k]).is_file() for k in required)
+        print(f"Academy 162 rows, {len(required)} combat clips on all six Jaden families and Reborn")
     print("Academy shares all 118 named Outcast rows and 64 quadrant transitions")
     print(f"{len(names)} move IDs and complete rows, 64 quadrant transitions match retail")
     check_lock_entries(root, retail, {name: row[1].strip('"') for name, row in zip(names, actual)})

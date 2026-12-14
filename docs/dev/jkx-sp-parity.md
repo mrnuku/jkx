@@ -4555,3 +4555,7 @@ Staged Release, muted 720p. The character fixture showed green and purple blades
 ### Academy saber configuration qualification
 
 The staged Yavin1b check restored the two active staff blades, printed the original color pair after reload, and spawned an Academy Reborn with jk3_saber_reborn. The separate Pit probe kept the ordinary primary blade after the Academy equipment command. Five launcher tests and the native combat policy fixture passed. The probe does not establish multiplayer, campaign unlocks or damage from extra blades.
+
+### Yavin1b style playback
+
+Dual S6 → A6 → R6 and staff S7 → A7 → R7 clips played in the staged player fixture. The staff save initially failed because weapon ownership was read before Init. RestoreEquipped now uses the restoring player and the reload verified both colors and active blades. Pit retained its original player path. The pre-damage run recorded zero attack power on both new groups.
