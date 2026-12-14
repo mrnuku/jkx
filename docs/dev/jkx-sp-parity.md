@@ -4531,3 +4531,5 @@ Academy melee selection and channel recovery passed tools/tests/jkx_academy_equi
 The Academy campaign seeker has separate SP deployment, movement and ammunition. Yavin1b exercised selection, repeat rejection and projectile creation. See [the seeker measurements](jkx-weapon-source-inventory.md#academy-campaign-seeker).
 
 Academy melee and penetration measurements are recorded under [animated contacts](jkx-weapon-source-inventory.md#animated-staff-and-stick-contacts). The native fixture checks all four damage windows. The staged script exercises shared humanoid bindings.
+
+The Yavin1b equipment fixture retained the campaign seeker through a live reload. See [the recorded state](jkx-weapon-source-inventory.md#seeker-navigation-and-restore).
