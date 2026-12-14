@@ -12,6 +12,7 @@ public:
 	void Think( ) override;
 	void CleanupWeapon( ) override;
 	static void AdjustSaberAttackStates( idPlayer &player );
+	static bool RestrictsMovement( const idPlayer &player, const char *flag );
 	static bool UsingForceInFlight( const idPlayer &player );
 	bool GuardBolt( ) override;
 	static idAI::saberBoltContact_t DeflectBolt( idPlayer &player, idEntity *shooter, const trace_t &impact,

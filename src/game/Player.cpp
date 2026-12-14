@@ -13209,6 +13209,17 @@ void idPlayer::Move( void ) {
 											   physicsObj.HasWalkableSupport( ), spawnArgs.GetInt( "last_ground" ),
 											   spawnArgs.GetInt( "jump_pose_end" ) };
 	const bool				   campaign	   = movement.Campaign( );
+	const bool				   interrupted =
+		movement.Academy( ) &&
+		( !CanUseJK2Force( this ) || spawnArgs.GetBool( "script_player_locked" ) ||
+		  gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) || jkxSaberMoveController::IsPaired( this ) ||
+		  pfl.objectiveFailed || influenceActive == INFLUENCE_LEVEL2 || legsAnim.Disabled( ) );
+	if ( interrupted && spawnArgs.FindKey( "wall_direction" ) ) {
+		spawnArgs.Delete( "wall_direction" );
+		spawnArgs.Delete( "jump_pose" );
+		spawnArgs.Delete( "jump_pose_end" );
+		spawnArgs.Delete( "slowMoFall" );
+	}
 	const bool				   wasGrounded = campaign ? movement.grounded : physicsObj.HasGroundContacts( );
 	if ( campaign ) {
 		if ( noclip || spectating || health <= 0 || IsInVehicle( ) ) {
@@ -13238,7 +13249,8 @@ void idPlayer::Move( void ) {
 		const float gravityMagnitude = physicsObj.GetGravity( ).Length( );
 		jumpHeight = gravityMagnitude > 0.0f ? Square( JK2_JUMP_VELOCITY ) / ( 2.0f * gravityMagnitude ) : 0.0f;
 		jkx::ExtendForceJump( *this, physicsObj, forceJumpRank, forceJumpEnergy,
-							  CanUseJK2Force( this ) && !pfl.objectiveFailed && influenceActive != INFLUENCE_LEVEL2,
+							  !interrupted && CanUseJK2Force( this ) && !pfl.objectiveFailed &&
+								  influenceActive != INFLUENCE_LEVEL2,
 							  viewAngles );
 	}
 	physicsObj.SetMaxJumpHeight( jumpHeight );
@@ -13289,7 +13301,7 @@ void idPlayer::Move( void ) {
 	if ( networkPlayer ) {
 		networkPlayer->BeginMove( physicsObj, moveInput );
 	}
-	const bool rollAllowed = campaign && !( movement.Academy( ) && spawnArgs.GetBool( "no_rolls" ) ) &&
+	const bool rollAllowed = campaign && !interrupted && !jkxWeaponSaber::RestrictsMovement( *this, "no_rolls" ) &&
 							 pm_thirdPerson.GetBool( ) && !zoomed && !noclip && !spectating && health > 0 &&
 							 !IsInVehicle( ) && !gameLocal.inCinematic && gameLocal.GetCamera( ) == NULL &&
 							 privateCameraView == NULL && !pfl.objectiveFailed && influenceActive != INFLUENCE_LEVEL2 &&
@@ -13328,7 +13340,7 @@ void idPlayer::Move( void ) {
 		usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
 		physicsObj.SetLinearVelocity( spawnArgs.GetVector( "force_grip_velocity" ) );
 	}
-	const bool acrobaticsAllowed = campaign && CanUseJK2Force( this ) && !pfl.objectiveFailed &&
+	const bool acrobaticsAllowed = campaign && !interrupted && CanUseJK2Force( this ) && !pfl.objectiveFailed &&
 								   influenceActive != INFLUENCE_LEVEL2 &&
 								   !spawnArgs.GetBool( "script_player_locked" ) &&
 								   gameLocal.time >= spawnArgs.GetInt( "roll_until" ) && !legsAnim.Disabled( );

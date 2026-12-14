@@ -65,7 +65,8 @@ static void LandFromJump( idPlayer &player, int direction ) {
 
 static void SelectRisingPose( idPlayer &player, int rank, const idVec3 &velocity, const idAngles &angles ) {
 	const usercmd_t &input = player.usercmd;
-	if ( JumpCameraAllowsFlip( player ) && ( input.forwardmove || input.rightmove ) ) {
+	if ( JumpCameraAllowsFlip( player ) && !jkxWeaponSaber::RestrictsMovement( player, "no_flips" ) &&
+		 ( input.forwardmove || input.rightmove ) ) {
 		SetJumpPose( player, jkx::DirectionalJumpClip( input.forwardmove, input.rightmove, true, true ) );
 	} else if ( rank > 1 ) {
 		const idMat3 yaw	 = idAngles( 0, angles.yaw, 0 ).ToMat3( );
@@ -226,7 +227,8 @@ static void UpdateAcrobatics( idPlayer &player, idPhysics_Player &physics, const
 			velocity   = -side * 150;
 			velocity.z = JK2_JUMP_STRENGTHS[ 2 ] / 2.25f;
 		}
-	} else if ( takeoff && input.forwardmove < 0 && !( input.buttons & BUTTON_ATTACK ) ) {
+	} else if ( takeoff && input.forwardmove < 0 && !jkxWeaponSaber::RestrictsMovement( player, "no_flips" ) &&
+				!( input.buttons & BUTTON_ATTACK ) ) {
 		next	   = va( "BOTH_FLIP_BACK%d", 1 + gameLocal.random.RandomInt( 3 ) );
 		velocity   = -forward * 150;
 		velocity.z = JK2_JUMP_VELOCITY;

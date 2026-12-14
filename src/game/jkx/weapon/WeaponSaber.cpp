@@ -730,6 +730,15 @@ static bool PlayerBlocksSaberLaunch( idPlayer &player ) {
 		   player.GetPrivateCameraView( ) != NULL;
 }
 
+// Single equipped saber. The Academy saber importer can supply the corresponding SFL flags here.
+bool jkxWeaponSaber::RestrictsMovement( const idPlayer &player, const char *flag ) {
+	if ( jkx::GameVariant( player.GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::gameVariant_t::JK3SP ) {
+		return false;
+	}
+	return player.spawnArgs.GetBool( flag ) || ( player.weapon && player.weapon->IsType( jkxWeaponSaber::Type ) &&
+												 player.weapon->spawnArgs.GetBool( flag ) );
+}
+
 bool jkxWeaponSaber::UsingForceInFlight( const idPlayer &player ) {
 	if ( player.weapon != NULL && player.weapon->IsType( jkxWeaponSaber::Type ) ) {
 		const jkxWeaponSaber *saber = static_cast<const jkxWeaponSaber *>( player.weapon );
@@ -2270,7 +2279,9 @@ const char *jkxWeaponSaber::SelectSpecial( int style, idVec3 &velocity ) const {
 			return "BOTH_FORCELONGLEAP_ATTACK";
 		}
 		if ( pm_thirdPerson.GetBool( ) && !PlayerSaberOpticsActive( *owner ) &&
-			 !args.GetBool( "lock_player_weapons" ) && !args.GetBool( "no_cartwheels" ) && !saberMoves.Committed( ) &&
+			 !args.GetBool( "lock_player_weapons" ) && !RestrictsMovement( *owner, "no_cartwheels" ) &&
+			 !args.GetBool( "script_player_locked" ) && gameLocal.time >= args.GetInt( "force_grip_until" ) &&
+			 !args.FindKey( "wall_direction" ) && !saberMoves.Committed( ) &&
 			 jkx::TryingCartwheelJK3( args.GetInt( "force_jump_level" ), cmd.rightmove, wsfl.attack, cmd.upmove > 0,
 									  owner->GetPhysics( )->HasGroundContacts( )
 										  ? -1
