@@ -102,6 +102,7 @@ static_assert( jkx::EffectiveTitle( jkx::TITLE_UNSET, jkx::GAME_JK3 ) == jkx::TI
 #include "../../../src/game/jkx/ai/SquadTactics.h"
 #include "src/idlib/math/RandomInteger.h"
 #include "../../../src/game/jkx/weapon/JK2CombatPolicy.h"
+#include "../../../src/game/jkx/jk3sp/weapon/Selection.h"
 #include "src/game/jkx/jk2mp/Charge.h"
 #include "src/game/jkx/jk2mp/Scope.h"
 #include "src/game/jkx/jk2mp/SaberStyle.h"
@@ -581,6 +582,16 @@ static bool CheckWeaponNumbers( ) {
 			std::fprintf( stderr, "JK2 give weaponnum %d did not select %s\n", number, expected[ number - 1 ] );
 			return false;
 		}
+	}
+	const int forwardOrder[] = { 1, 2, 3, 4, 5, 6, 7, 8, 13, 9, 10, 11, 12, 1 };
+	for ( int i = 1; i < 14; ++i ) {
+		if ( jkx::CycleWeaponJK3( forwardOrder[ i - 1 ], true ) != forwardOrder[ i ] ||
+			 ( i < 13 && jkx::CycleWeaponJK3( forwardOrder[ i ], false ) != forwardOrder[ i - 1 ] ) ) {
+			return false;
+		}
+	}
+	if ( jkx::CycleWeaponJK3( 1, false ) != 17 || jkx::CycleWeaponJK3( 14, false ) != 12 ) {
+		return false;
 	}
 	const int academyNumbers[] = { 18, 3, 1, 4, 5, 6, 7, 8, 9, 10, 11, 12, 17, 2, 13, 14 };
 	for ( int slot = 0; slot < 16; ++slot ) {

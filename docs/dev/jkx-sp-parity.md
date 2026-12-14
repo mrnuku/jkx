@@ -4523,3 +4523,5 @@ Yavin1b regression at d0ff3fe93. The first vertical probe sampled the dismount 2
 Academy weapon identity check. The staged title-switch fixture passed Kejim Post, Yavin1b, save/load, Pit and Pit2. With the new identities but no installed pistol or concussion definitions, grants 2 and 13 reported unavailable and kept weapon bits 5. Grants 17 and 18 yielded 4101. Pit and Pit2 both returned to 5 with 0 and 100 armor. This tests isolation and missing assets only.
 
 Shared E-11 firing. Yavin1b and Pit each reported slot 1 and 300 → 299 → 297 blaster rounds. The initial test used an unsupported altattack token. The corrected fixture uses native zoom input for alternate fire.
+
+Yavin1b and Pit both repeated the E-11 ammo check after [Academy cycling](jkx-weapon-source-inventory.md#academy-weapon-cycling). The explosive cycle used real impulses with granted equipment in the isolated profile.

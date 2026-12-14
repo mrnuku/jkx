@@ -20,6 +20,12 @@ def run(q4):
             cases[case] = cost
             commands += ["echo BEGIN_" + case, "testMission player1", "openq4_testInput 75 " + mode,
                          "waitMsec 650", "testMission player1", "echo END_" + case]
+        if scene == "jk3/yavin1b":
+            commands += ["echo BEGIN_selection", "give weaponnum 10", "give weaponnum 11",
+                         "give weaponnum 12", "give ammo"]
+            for impulse in (15, 14, 9, 9, 9, 14):
+                commands += [f"openq4_testInput 50 impulse {impulse}", "waitMsec 1350", "testMission player1"]
+            commands.append("echo END_selection")
     commands.append("quit")
     cfg = PROFILE / "jkx/configs" / (label + ".cfg")
     with cfg.open("x", encoding="ascii") as output:
@@ -38,6 +44,11 @@ def run(q4):
         print(case, slots, ammo)
         if slots != ["1", "1"] or len(ammo) != 2 or ammo[0] - ammo[1] != cost:
             failed.append(case)
+    selection = log.partition("BEGIN_selection")[2].partition("END_selection")[0]
+    slots = re.findall(r"testMissionPlayer: name=player1 .*? weapon=(-?\d+) ", selection)
+    print("JK3SP selection", slots)
+    if slots != ["2", "1", "9", "10", "11", "2"]:
+        failed.append("selection")
     if failed:
         raise AssertionError(failed)
 
