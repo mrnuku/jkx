@@ -150,6 +150,7 @@ static_assert( jkx::EffectiveTitle( jkx::TITLE_UNSET, jkx::GAME_JK3 ) == jkx::TI
 #include "../../../src/game/jkx/ai/GalakShield.h"
 #include "../../../src/game/jkx/ai/ProbeFlight.h"
 #include "../../../src/game/jkx/ai/JediTactics.h"
+#include "../../../src/game/jkx/jk3sp/ai/JediTactics.h"
 #include "../../../src/game/jkx/ai/AlertSenses.h"
 #include "../../../src/game/jkx/ai/StormtrooperTactics.h"
 #include "../../../src/game/jkx/ai/SquadTactics.h"
@@ -1503,6 +1504,11 @@ static_assert( jkx::NeutralSaberAttack( -1 ) == jkx::LS_A_TR2BL );
 static_assert( jkx::NeutralSaberAttack( 65536 ) == jkx::LS_A_TL2BR );
 
 int main( ) {
+	if ( jkx::JediAggressionJK3( 0, true, true ) != 1 || jkx::JediAggressionJK3( 12, true, false ) != 7 ||
+		 jkx::JediAggressionJK3( 0, false, false ) != 3 || jkx::JediAggressionJK3( 12, false, false ) != 10 ||
+		 jkx::JediAggressionJK3( 3, false, true ) != 5 || jkx::JediAggressionJK3( 21, false, true ) != 20 ) {
+		return 1;
+	}
 	int forward = -127;
 	if ( jkx::SpecialSaberInput( jkx::LS_A_T2B, 100, 1000, 120, forward ) ||
 		 jkx::SpecialSaberInput( jkx::LS_A_BACK, 100, 1000, 100, forward ) || forward != -127 ||

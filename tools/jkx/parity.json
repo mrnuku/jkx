@@ -6261,9 +6261,12 @@
         },
         "jk3sp": {
           "source": ["game/AI_Jedi.cpp:Jedi_Aggression"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"decision": "open"},
+          "classification": "parameterized",
+          "notes": "Friendly limits take precedence over the Desann class. Native fixture checks all six bounds.",
+          "status": {"decision": "implemented"},
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::Aggression",
+          "reviewed": ["game/AI_Jedi.cpp:Jedi_Aggression"],
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3mp": {
@@ -6295,9 +6298,12 @@
         },
         "jk3sp": {
           "source": ["game/AI_Jedi.cpp:Jedi_AggressionErosion"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"decision": "open"},
+          "classification": "common",
+          "notes": "Roam and post-kill erosion use a separate Desann shutdown threshold. Patrol and gloat transitions still need live comparison.",
+          "status": {"decision": "partial"},
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ThinkNPC",
+          "reviewed": ["game/AI_Jedi.cpp:Jedi_AggressionErosion"],
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3mp": {
@@ -6329,9 +6335,12 @@
         },
         "jk3sp": {
           "source": ["game/AI_Jedi.cpp:NPC_Jedi_RateNewEnemy"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"decision": "open"},
+          "classification": "common",
+          "notes": "Once per opponent identity, combine health, weapon and current aggression, then schedule chatter.",
+          "status": {"decision": "implemented"},
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::RateNewEnemy",
+          "reviewed": ["game/AI_Jedi.cpp:NPC_Jedi_RateNewEnemy"],
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3mp": {
