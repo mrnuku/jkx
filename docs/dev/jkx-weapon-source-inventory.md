@@ -299,3 +299,9 @@ Specialist media, Force Sight accuracy, staff and stick contacts, gas visuals, h
 ### Academy inventory command order
 
 Cmd_UseSentry_f delegates placement to the existing shared portable sentry. In the staged Yavin1b fixture, invuse appended the selected command behind later inputs and quit, leaving all four samples unchanged. Inserting the use command immediately after selection produced binocular activation, healing from 50 to 75, goggles replacing binoculars, rejection on an unsuitable surface (5 sentries), deployment on flat ground (4), and rejection on the occupied spot (4). The fixture uses give inventory. Authored pickup supply and campaign carryover are separate checks. The SP seeker needs its own mobile NPC lifecycle, distinct from the JK2MP timed orbit.
+
+### Academy concussion rifle
+
+The native converter supplies the view, world mesh, primary and alternate sounds, selection and explosion sounds. The Academy definition uses metal bolts with the shared trigger and a specialized recoil request. Q4 runs the primary projectile and penetrating alternate trace. The latter opts into segmented bounds queries to keep the 8192-unit endpoint beyond the native 4096-unit hull trace limit. Unrelated traces retain their old path.
+
+The staged Yavin1b grant and firing fixture reached slot 14. Primary left 360 of 400 with an 800 ms deadline. Alternate left 310 with 1200 ms. The original run warned about range clamping. The rerun passed the range-warning assertion. This does not measure a hit past 4096 or a three-target pass. Native projectile and tracer materials still use shared presentation, dedicated retail effects, hit reactions, NPC damage, pickup and recoil feel remain unqualified.

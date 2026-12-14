@@ -93,8 +93,8 @@ int jkxClassicHud::WeaponAmmo( idPlayer &player, int slot, const char *weapon ) 
 
 const char *jkxClassicHud::WeaponIconJK3( const char *weapon, bool empty ) {
 	static const char *const names[] = { "lightsaber", "blaster_pistol", "blaster",	  "disruptor", "bowcaster",
-										 "repeater",   "demp2",			 "flechette", "merrsonn",  "thermal",
-										 "tripmine",   "detpack",		 "stunbaton", "briar" };
+										 "repeater",   "demp2",			 "flechette", "c_rifle",   "merrsonn",
+										 "thermal",	   "tripmine",		 "detpack",	  "stunbaton", "briar" };
 	static_assert( sizeof( names ) / sizeof( names[ 0 ] ) == sizeof( academyWeapons ) / sizeof( academyWeapons[ 0 ] ) );
 	int i = 0;
 	for ( const classicWeaponEntry_t &entry : academyWeapons ) {
