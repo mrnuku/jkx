@@ -53,7 +53,7 @@ Build on existing Yavin and Classic HUD work. Start each row by identifying what
 | Order | Responsibility | First observable checkpoint |
 |---|---|---|
 | 1 | Player and shared actor state | Jaden's appearance, loadout and animation bindings survive spawn and reload without changing Outcast actors. |
-| 2 | Movement | Exercise acrobatics, rolls, wall moves, restrictions and landing recovery through player input. |
+| 2 | Movement | [Player input and recovery evidence](../jkx-sp-parity.md#academy-movement-qualification). Finish obstruction, interruption and equipment-dependent cases. |
 | 3 | Weapons and inventory | Switch, fire, consume ammunition and pick up Academy weapons. Check NPC use of the shared firing path. |
 | 4 | Force | Check selection, targeting, energy, sustained powers, cancellation and recovery. |
 | 5 | Saber configuration | Resolve retail `.sab` data, hilts, blade bindings and permitted styles through native conversion and gameplay. |

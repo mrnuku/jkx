@@ -1,5 +1,7 @@
 # openQ4 release completion and evidence record
 
+JKX candidate. Academy players can use wall rebounds, vertical wall runs, lateral saber attacks and a long leap by jumping forward just after activating Speed with rank-three Force Jump.
+
 JKX candidate. Choose Jaden from six Academy families with console commands. [Character settings](../user/jkx-character.md) require refreshed character assets.
 
 JKX candidate. Classic now displays Outcast meters, chat, standings and a Tab scoreboard in JK2 multiplayer tests. Stock remains available. Match feedback and spectator coverage are partial.

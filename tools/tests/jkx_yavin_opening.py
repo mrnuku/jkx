@@ -59,7 +59,7 @@ def main():
             parser.error("Expected a language name")
         label += "-" + args.language
     cfg = PROFILE / "jkx/configs" / (label + ".cfg")
-    commands = ["developer 1", "com_skipLoadingContinue 1",
+    commands = ["com_showFPS 1", "com_showLightCount 1", "developer 1", "com_skipLoadingContinue 1",
                 "com_skipModVideos " + ("0" if args.mode == "full" else "1"),
                 "devmap jk3/yavin1"]
     if args.mode == "kejim":
