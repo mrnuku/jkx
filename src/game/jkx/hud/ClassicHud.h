@@ -38,6 +38,7 @@ static const classicWeaponEntry_t academyWeapons[] = {
 	classicWeapons[ 9 ],
 	classicWeapons[ 10 ],
 	classicWeapons[ 11 ],
+	{ "weapon_melee", "WEAPON_MELEE", "WEAPON_MELEE" },
 	classicWeapons[ 12 ],
 	classicWeapons[ 1 ] };
 

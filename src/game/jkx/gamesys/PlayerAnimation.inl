@@ -203,8 +203,11 @@ void idPlayer::UpdateAnimState( ) {
 	const bool	heavy	 = idStr::Cmp( held, "weapon_bowcaster" ) == 0 || idStr::Cmp( held, "weapon_repeater" ) == 0 ||
 						   idStr::Cmp( held, "weapon_flechette" ) == 0 || idStr::Cmp( held, "weapon_rocket" ) == 0;
 	const bool	scoped	 = zoomed && idStr::Cmp( held, "weapon_disruptor" ) == 0;
+	const bool	melee	 = !idStr::Cmp( held, "weapon_melee" );
 	const char *fireClip = pistol ? "BOTH_ATTACK2" : scoped ? "BOTH_ATTACK4" : "BOTH_ATTACK3";
-	if ( thermal ) {
+	if ( melee ) {
+		fireClip = spawnArgs.GetString( "melee_clip", "BOTH_MELEE1" );
+	} else if ( thermal ) {
 		fireClip = "BOTH_THERMAL_THROW";
 	}
 	const int  shotTime		  = spawnArgs.GetInt( "body_shot_time", "-1" );
@@ -230,13 +233,17 @@ void idPlayer::UpdateAnimState( ) {
 	const char *torso	 = legs;
 	const bool	rolling	 = gameLocal.time < spawnArgs.GetInt( "roll_until" );
 	const bool jumpPose = networkPlayer ? airClip != NULL : !physicsObj.HasWalkableSupport( ) && gameLocal.time < spawnArgs.GetInt( "jump_pose_end" );
-	const bool	legTransition = jumpPose || forceFullBody || resistFullBody || healFullBody || rolling ||
-								gameLocal.time < spawnArgs.GetInt( "takeoff_until" ) ||
-								gameLocal.time < spawnArgs.GetInt( "landing_until" );
+	const bool meleeBoth	 = firing && melee && spawnArgs.GetBool( "melee_standing" );
+	const bool legTransition = meleeBoth || jumpPose || forceFullBody || resistFullBody || healFullBody || rolling ||
+							   gameLocal.time < spawnArgs.GetInt( "takeoff_until" ) ||
+							   gameLocal.time < spawnArgs.GetInt( "landing_until" );
 	if ( rolling ) {
 		torso = legs;
 	} else if ( firing ) {
 		torso = fireClip;
+		if ( meleeBoth ) {
+			legs = torso;
+		}
 	} else if ( jumpPose && !legsOnly && ( !armed || weapon->IsReady( ) ) ) {
 		torso = legs;
 	} else if ( saber && spawnArgs.GetBool( "saber_active", "1" ) && physicsObj.HasGroundContacts( ) ) {
@@ -251,7 +258,7 @@ void idPlayer::UpdateAnimState( ) {
 				legs = torso;
 			}
 		}
-	} else if ( armed && !saber ) {
+	} else if ( armed && !saber && !melee ) {
 		const bool attackInput = ( usercmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) != 0;
 		const bool busy = attackInput || scoped || physicsObj.IsCrouching( ) || ( sameWeaponShot && shotAge < 3000 );
 		const bool locomotion =
@@ -309,7 +316,8 @@ void idPlayer::UpdateAnimState( ) {
 			continue;
 		}
 		const int  animation = animator.GetAnim( clips[ index ] );
-		const bool newShot	 = torsoChannel && firing && shotTime != spawnArgs.GetInt( "body_pose_shot", "-1000" );
+		const bool newShot =
+			( torsoChannel || meleeBoth ) && firing && shotTime != spawnArgs.GetInt( "body_pose_shot", "-1000" );
 		if ( animation != 0 && ( newShot || animator.CurrentAnim( channel )->AnimNum( ) != animation ) ) {
 			if ( clips[ index ] == handPose ) {
 				animator.PlayAnim( channel, animation, gameLocal.time, 100 );

@@ -5,6 +5,7 @@
 #include "../weapon/DeployedCharge.h"
 #include "NPC.h"
 #include "../jk3sp/weapon/Combat.h"
+#include "../jk3sp/weapon/WeaponMelee.h"
 #include "../OutcastRandom.h"
 #include "Squad.h"
 #include "SquadTactics.h"
@@ -164,20 +165,9 @@ bool jkxNPC::Attack( const char *attackName, jointHandle_t joint, idEntity *targ
 			if ( gameLocal.time < spawnArgs.GetInt( "weapon_next_tusken_rifle" ) ) {
 				return false;
 			}
-			const idVec3 start = InfantryMuzzle( attackName );
-			trace_t		 trace;
-			gameLocal.TraceBounds( this, trace, start, start + 64.0f * viewAxis[ 0 ],
-								   idBounds( vec3_origin ).Expand( 6.0f ),
-								   CONTENTS_SOLID | CONTENTS_BODY | CONTENTS_PROJECTILECLIP, this );
 			spawnArgs.SetInt( "weapon_next_tusken_rifle",
 							  gameLocal.time + jkxWeaponFire::Profile( *this, weapon, false ).fireTime );
-			idEntity *hit = trace.fraction < 1.0f ? gameLocal.GetTraceEntity( trace ) : NULL;
-			if ( !hit || !hit->fl.takedamage ) {
-				return false;
-			}
-			const int damage = ( 2 * g_skill.GetInteger( ) + 1 ) * ( 2 + gameLocal.random.RandomInt( 2 ) );
-			hit->Damage( this, this, viewAxis[ 0 ], "academy_melee_damage", float( damage ), INVALID_JOINT );
-			return true;
+			return jkxWeaponMelee::Melee( *this, InfantryMuzzle( attackName ), viewAxis[ 0 ], false );
 		}
 	}
 	const idDict *attackDict =
