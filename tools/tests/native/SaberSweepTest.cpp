@@ -230,6 +230,11 @@ int main( ) {
 			}
 		}
 	}
+	if ( jkx::RollPathJK3( false, false, false, false ) || !jkx::RollPathJK3( false, false, false, true ) ||
+		 jkx::RollPathJK3( true, false, false, true ) || !jkx::RollPathJK3( true, false, true, false ) ||
+		 !jkx::RollPathJK3( true, true, false, false ) ) {
+		return 1;
+	}
 	if ( !jkx::CanReboundJK3( 3, 11, 251, 249, -1199 ) || jkx::CanReboundJK3( 3, 10, 251, 0, 0 ) ||
 		 jkx::CanReboundJK3( 3, 11, 250, 0, 0 ) || jkx::CanReboundJK3( 3, 11, 251, 250, 0 ) ||
 		 jkx::CanReboundJK3( 3, 11, 251, 0, -1200 ) ) {
