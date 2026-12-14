@@ -317,3 +317,7 @@ Cmd_UseSeeker_f and PickSeekerSpawnPoint map to jkxSeeker::Use. The first clear 
 AI_Seeker.cpp maps to FindEnemy, Think and Fire for hostile sight, a 500 ms scan, a 30-shot supply, 250 to 2500 ms fire delay and 5 damage projectiles. Owner, enemy, count, deadlines and orbit phase serialize with this SP entity. Direct swept pursuit and orbit remain partial. NPC path recovery, strafing, pain and death effects, non-default difficulties and mid-flight restore still need comparison. The JK2MP timed drone is unchanged.
 
 The staged Yavin1b fixture granted inventory, selected the seeker after the portable sentry and deployed one drone. A repeat at 200 ms consumed no additional unit. Against a spawned Academy Reborn the log showed 29, 28 and 27 remaining shots. Projectile creation does not establish health loss.
+
+### Campaign depletion
+
+Both CG_OutOfAmmoChange implementations search downward from the rocket to the saber. The shared loop previously cast the number to an Outcast enum. It now resolves number 2 to the Academy blaster pistol or the Outcast Bryar according to the wielder. The manual cycle places concussion before rocket, but the retail depletion loop omits it. CheckWeaponNumbers tests the nine candidates for both titles. Live depletion, remote selection and the 200/500 ms selection guards need separate qualification.

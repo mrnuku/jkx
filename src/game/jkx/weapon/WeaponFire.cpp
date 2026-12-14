@@ -569,8 +569,12 @@ void jkxWeaponFire::OutOfAmmoChange( idPlayer &player, jkx::weapon_t empty ) {
 		SelectReplacement( player, int( jkx::weapon_t::WP_STUN_BATON ) );
 		return;
 	}
-	for ( int index = int( jkx::weapon_t::WP_ROCKET_LAUNCHER ); index >= int( jkx::weapon_t::WP_SABER ); --index ) {
-		if ( index != int( empty ) && SelectReplacement( player, index ) ) {
+	// Both SP games search retail numbers 9..1. Number 2 means the new pistol in Academy.
+	const bool academy =
+		jkx::GameVariant( player.GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP;
+	for ( int number = 9; number >= 1; --number ) {
+		const jkx::weapon_t candidate = jkx::WeaponFromRetail( number, academy );
+		if ( candidate != empty && SelectReplacement( player, int( candidate ) ) ) {
 			return;
 		}
 	}
