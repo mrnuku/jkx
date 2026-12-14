@@ -54,7 +54,7 @@ def exchange(q4, role, skill):
                 f"g_skill {skill}", "devmap jk3/yavin1b", "waitMsec 10000", "notarget",
                 'spawn academy_luke name teacher team 0 origin "304 -4770 475" angle 270 neverDormant 1',
                 f'spawn academy_{role} name pupil team 1 origin "304 -4910 475" angle 90 neverDormant 1',
-                "waitMsec 9500", "quit"]
+                "waitMsec 19000" if role == "cultist_destroyer" else "waitMsec 9500", "quit"]
     with cfg.open("x", encoding="ascii") as output:
         output.write("\n".join(commands) + "\n")
     try:
@@ -68,6 +68,13 @@ def exchange(q4, role, skill):
     if role in {"reborn_dual", "alora_dual", "reborn_staff"}:
         style, index = (7, 1) if role == "reborn_staff" else (6, 8)
         assert f"actor=pupil style={style} index={index} " in log, name
+    if role == "cultist_destroyer":
+        commits = re.findall(r"JEDI_DESTROYER t=(\d+) actor=pupil commit distance=(-?[\d.]+) end=(\d+)", log)
+        blasts = re.findall(r"JEDI_DESTROYER t=(\d+) actor=pupil explode health=(\d+)->(-?\d+)", log)
+        print(name, commits, blasts)
+        assert len(commits) == len(blasts) == 1
+        assert int(commits[0][0]) < int(commits[0][2]) <= int(blasts[0][0])
+        assert float(commits[0][1]) < 33 and int(blasts[0][1]) > int(blasts[0][2])
     print(name, "spawned", re.findall(r"JEDI_OPENING_STYLE actor=pupil.*", log))
 
 

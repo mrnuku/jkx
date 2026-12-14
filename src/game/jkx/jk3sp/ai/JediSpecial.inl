@@ -127,7 +127,64 @@ void jkxJedi::ScepterDamageJK3( bool slam ) {
 	}
 }
 
+bool jkxJedi::CultistDestroyer( ) const {
+	return AcademyBehavior( ) && jkx::ForceClass( *this, "reborn" ) &&
+		   !idStr::Icmp( spawnArgs.GetString( "npc_weapon" ), "wp_melee" ) &&
+		   !idStr::Icmp( spawnArgs.GetString( "npc_type" ), "cultist_destroyer" );
+}
+
+void jkxJedi::DestroyerAttackJK3( idEntity &opponent ) {
+	if ( !spawnArgs.GetBool( "destroyerEnraged" ) ) {
+		spawnArgs.SetBool( "destroyerEnraged", true );
+		spawnArgs.SetInt( "force_rage_until", 0x7fffffff );
+		StartSoundShader( declManager->FindSound( "duelist_rage" ), SND_CHANNEL_POWERUP, SSF_LOOPING, false, NULL );
+	}
+	FaceDuelOpponent( opponent );
+	const float distance = EnemyDistance( opponent );
+	if ( !jkx::DestroyerCommitJK3( distance, gameLocal.time, spawnArgs.GetInt( "allyJediDelay" ) ) ) {
+		MoveToEnemy( );
+		return;
+	}
+	if ( StartSpecialJK3( "BOTH_FORCE_RAGE", NULL, 0 ) ) {
+		fl.takedamage = false;
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "JEDI_DESTROYER t=%d actor=%s commit distance=%.2f end=%d\n", gameLocal.time, GetName( ),
+							  distance, phaseEnd );
+		}
+	}
+}
+
+void jkxJedi::DestroyerFinishJK3( ) {
+	if ( spawnArgs.GetBool( "destroyerExploded" ) ) {
+		return;
+	}
+	if ( GetEnemy( ) ) {
+		FaceDuelOpponent( *GetEnemy( ) );
+	}
+	if ( gameLocal.time < spawnArgs.GetInt( "jediSpecialEnd" ) ) {
+		return;
+	}
+	spawnArgs.SetBool( "destroyerExploded", true );
+	StopSound( SND_CHANNEL_POWERUP, false );
+	idEntityPtr<idEntity> opponent;
+	opponent		 = GetEnemy( );
+	const int before = opponent.GetEntity( ) ? opponent.GetEntity( )->health : 0;
+	gameLocal.RadiusDamage( GetPhysics( )->GetAbsBounds( ).GetCenter( ), this, this, this, this,
+							"damage_cultist_destroyer" );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "JEDI_DESTROYER t=%d actor=%s explode health=%d->%d\n", gameLocal.time, GetName( ), before,
+						  opponent.GetEntity( ) ? opponent.GetEntity( )->health : 0 );
+	}
+	ActivateTargets( this );
+	Hide( );
+	PostEventMS( &EV_Remove, 50 );
+}
+
 bool jkxJedi::InSpecialMoveJK3( ) {
+	if ( CultistDestroyer( ) && health > 0 ) {
+		DestroyerFinishJK3( );
+		return true;
+	}
 	const idStr clip	  = spawnArgs.GetString( "jediSpecial" );
 	const int	remaining = spawnArgs.GetInt( "jediSpecialEnd" ) - gameLocal.time;
 	if ( health <= 0 || gameLocal.inCinematic || cinematic || !AcademyBehavior( ) ||
