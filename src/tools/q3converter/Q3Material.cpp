@@ -1388,15 +1388,17 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			plan.stages[ 0 ].diffuse = false;
 			plan.nativeSpecular		 = false;
 		}
-		if ( ( actorAlpha && ambientVertexLitBase && !plan.sourceOnlyVertexLighting ) || vertexLitAlphaOverlay ||
-			 vertexLitCutoutOverlay || ( bactaShell && stage.sourceLightingDiffuse ) ) {
+		const bool straightAlpha =
+			settings.actorFill && actorAlpha && stage.blend == MATERIAL_ALPHA && !plan.sourceSprite;
+		if ( straightAlpha || ( actorAlpha && ambientVertexLitBase && !plan.sourceOnlyVertexLighting ) ||
+			 vertexLitAlphaOverlay || vertexLitCutoutOverlay || ( bactaShell && stage.sourceLightingDiffuse ) ) {
 			// A native diffuse interaction would discard the authored alpha blend.
 			++plan.approximations;
 		}
 		if ( ( kept != 0 && stage.blend == MATERIAL_OPAQUE && !vertexLitCutoutOverlay ) ||
 			 ( stage.depthWrite && !stage.diffuse ) ||
-			 ( stage.sourceLightingDiffuse && !stage.diffuse && !ambientVertexLitBase && !additiveGlow &&
-			   !invertedMask && !bactaShell && !vertexLitAlphaOverlay && !vertexLitCutoutOverlay ) ) {
+			 ( stage.sourceLightingDiffuse && !stage.diffuse && !ambientVertexLitBase && !straightAlpha &&
+			   !additiveGlow && !invertedMask && !bactaShell && !vertexLitAlphaOverlay && !vertexLitCutoutOverlay ) ) {
 			plan.stages.Clear( );
 			return Fail( source, diagnostic, MATERIAL_UNSUPPORTED,
 						 source.Directive( source.Stage( i )->firstDirective )->firstToken );

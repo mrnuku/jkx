@@ -15072,7 +15072,8 @@ static bool WriteRigidGlm( idFile &file, const glmView_t &mesh, const char *cons
 	return WriteLwoStaticMeshes( meshes, file, settings, report );
 }
 
-static bool ExportSightAttachment( const glmView_t &mesh, const glaView_t &skeleton, const char *stem ) {
+static bool ExportSightAttachment( const glmView_t &mesh, const glaView_t &skeleton, const char *stem,
+								   bool optional = false ) {
 	const idStr meshPath = outputNamespace.Assets( "models" ) + stem + ".md5mesh";
 	idStr		sight	 = va( "entityDef sight/%s\n{\n", meshPath.c_str( ) );
 	for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
@@ -15083,8 +15084,12 @@ static bool ExportSightAttachment( const glmView_t &mesh, const glaView_t &skele
 		if ( idStr::Icmp( surface.name, "*head_eyes" ) == 0 ) {
 			skeletalAttachment_t eyes = { "*head_eyes", idStr( ), vec3_origin, ang_zero };
 			if ( !ReadSkeletalAttachment( mesh, skeleton, eyes ) ) {
-				common->Warning( "jkxQ3Convert: invalid eye attachment on %s", stem );
-				return false;
+				if ( !optional ) {
+					common->Warning( "jkxQ3Convert: invalid eye attachment on %s", stem );
+					return false;
+				}
+				common->Printf( "jkxQ3Convert: %s has no rigid eye tag, retaining native eye height\n", stem );
+				break;
 			}
 			sight += va( "\"joint\" \"%s\"\n\"offset\" \"%s\"\n\"forward\" \"%s\"\n", eyes.joint.c_str( ),
 						 eyes.offset.ToString( 8 ), eyes.angles.ToForward( ).ToString( 8 ) );
@@ -15199,7 +15204,7 @@ static bool ExportNpcAnimationLibrary( assetSet_t &assets, const glmView_t &mesh
 	if ( exported == 0 || !PublishGeneratedFile( index, inventory.c_str( ), inventory.Length( ) ) ) {
 		return false;
 	}
-	if ( !ExportSightAttachment( mesh, skeleton, stem ) ) {
+	if ( !ExportSightAttachment( mesh, skeleton, stem, !anatomicalHumanoid ) ) {
 		return false;
 	}
 	const idStr actor	= outputNamespace.Assets( "models" ) + stem + ".q3anims";

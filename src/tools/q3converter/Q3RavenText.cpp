@@ -197,10 +197,20 @@ bool ReadRavenAnimationTable( const unsigned char *data, int length, int totalFr
 				 values[ 2 ] > values[ 1 ] || values[ 3 ] == 0 || values[ 3 ] < -1000 || values[ 3 ] > 1000 ) ) ) {
 			return false;
 		}
+		bool repeated = false;
 		for ( int index = 0; index < clips.Num( ); ++index ) {
 			if ( clips[ index ].name.Icmp( label ) == 0 ) {
-				return false;
+				const ravenClip_t &prior = clips[ index ].clip;
+				if ( prior.first != values[ 0 ] || prior.count != values[ 1 ] || prior.loopFrames != values[ 2 ] ||
+					 prior.frameRate != values[ 3 ] ) {
+					return false;
+				}
+				repeated = true;
+				break;
 			}
+		}
+		if ( repeated ) {
+			continue;
 		}
 		ravenNamedClip_t &entry = clips.Alloc( );
 		entry.name				= label;

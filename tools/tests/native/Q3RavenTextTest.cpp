@@ -89,6 +89,11 @@ void TestRavenClip( ) {
 			   clips.Num( ) == 3 && clips[ 1 ].name == "RUN" && clips[ 1 ].clip.loopFrames == 4 &&
 			   clips[ 1 ].clip.frameRate == -40 && clips[ 2 ].clip.count == 0,
 		   "Full animation table lost a source slot, loop range, or reverse playback" );
+	const char repeated[] = "RUN 0 1 -1 10\nRUN 0 1 -1 10";
+	Check( ReadRavenAnimationTable( reinterpret_cast<const unsigned char *>( repeated ), sizeof( repeated ) - 1, 22,
+									clips, invalid ) &&
+			   clips.Num( ) == 1,
+		   "Repeated identical animation must retain one binding" );
 	Check( !ReadRavenAnimationTable( reinterpret_cast<const unsigned char *>( duplicate ), sizeof( duplicate ) - 1, 22,
 									 clips, invalid ) &&
 			   clips.Num( ) == 0 && invalid == "run",
