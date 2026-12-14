@@ -116,6 +116,10 @@ def run(q4, skill, group):
             if role == "saboteursniper":
                 assert "JK3_SNIPER actor=hunter" not in section
         elif role == "tuskensniper":
+            requests = section.count("hunter: attack tusken_rifle ")
+            shots = section.count("WEAPON_SHOT actor=hunter weapon=npc_weapon_tusken_rifle ")
+            print(f"Tusken sniper requests={requests} shots={shots}")
+            assert requests == shots and shots > 4, (requests, shots)
             misses = re.findall(r"JK3_SNIPER actor=hunter aim=1 miss=(\d+)", section)
             assert misses == ["1", "2", "3", "4"], misses
             assert "WEAPON_SHOT actor=hunter weapon=npc_weapon_tusken_rifle alt=1" in section
