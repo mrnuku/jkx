@@ -2570,3 +2570,12 @@ The converted clip audit resolves 722 distinct bindings per Jaden family and Aca
 G_TryingJumpForwardAttack, PM_CheckJumpForwardAttackMove and G_CheckClampUcmd feed AdjustAttackJK3 and AttackMotionJK3. The actor's command is reserved for the current frame. The controller's accepted pose clock drives subsequent forward input and takeoff via native player physics. The fixture checks the move ID because Q4 abbreviates numeric suffixes in AnimName. Higher ranks are scoped to the test player.
 
 Yavin1b logged the first dual takeoff at 400 ms, both staff butterfly variants at 1790 ms remaining across two trials, and staff kata at 2846 ms remaining. Each applied 250 units/s vertically and yielded a powered damage sample. The dual second launch requires support in its second window and was only checked in the native fixture. Camera offsets, roll cancellation and attack-specific hull adjustment remain open.
+
+
+### Academy chain limits and paired targets
+
+PM_SaberKataDone applies Rage recovery before active Rage or a primary hilt maxChain. CanChain uses the wielder supplied by both player and Jedi callers. The fallback medium draw and strong momentum rules are common for named cuts. Dual and staff ordinarily allow continued chaining. Native checks exercise conflicting overrides, finite limits and delegation.
+
+PM_SetSaberMove and G_CheckEnemyPresence map to DualAttackJK3 for the human player. With the actor facing along X and opposing Reborn at ±72 on Y, a left input replaced the ordinary start with BOTH_A6_LR for 1000 ms. Both blades contributed powered samples. The test establishes selection, not damage to both targets. The front/back branch and grounded stab-down require further gameplay qualification.
+
+Remaining differences include complete autonomous offhand and staff use by Jedi, knockdown recovery inhibition during a finisher, simultaneous multi-blade reaction arbitration, special kick and pull sequences, alternate hilt move overrides, flight while wielding a second saber and superbreak decisions. Academy MP combat remains outside this SP evidence.

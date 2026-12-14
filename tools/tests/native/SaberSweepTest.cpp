@@ -231,6 +231,13 @@ int main( ) {
 		 !jkx::AttackMotionJK3( jkx::LS_STAFF_SOULCAL, 1150, 2800 ).jump ) {
 		return 1;
 	}
+	if ( jkx::ChainRuleJK3( 1, -1, true, true ) != jkx::chainRule_t::Recover ||
+		 jkx::ChainRuleJK3( 2, 2, true, false ) != jkx::chainRule_t::Continue ||
+		 jkx::ChainRuleJK3( 2, 2, false, false ) != jkx::chainRule_t::Recover ||
+		 jkx::ChainRuleJK3( 4, -1, false, false ) != jkx::chainRule_t::Continue ||
+		 jkx::ChainRuleJK3( 2, 0, false, false ) != jkx::chainRule_t::Style ) {
+		return 1;
+	}
 	int lockA = 15;
 	int lockB = 15;
 	if ( !jkx::IncrementLockJK3( 6, 7, false ) || jkx::IncrementLockJK3( 7, 6, true ) ||

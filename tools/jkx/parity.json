@@ -10793,9 +10793,11 @@
         },
         "jk3sp": {
           "source": ["game/bg_panimate.cpp:PM_SaberKataDone", "game/bg_panimate.cpp:PM_SaberAttackChainAngle"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
+          "classification": "specialized",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::CanChain",
+          "notes": "Actor-selected Rage recovery precedes Rage and maxChain. Shared style and momentum limits apply otherwise.",
+          "status": {"rule": "implemented"},
           "reference": "jkx-saber-source-inventory.md"
         },
         "jk3mp": {
