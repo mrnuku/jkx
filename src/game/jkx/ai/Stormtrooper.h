@@ -26,6 +26,11 @@ private:
 	bool TuskenAttackJK3( );
 	bool RangedAttackJK3( );
 	bool TrooperThinkJK3( );
+	void ThinkNPC( ) override;
+	void AdjustFlySpeed( idVec3 &velocity ) override;
+	bool RocketTrooperJK3( );
+	bool FlyStartJK3( int duration );
+	void FlyStopJK3( );
 	bool CheckSurrender( ) override;
 	void Investigate( );
 	void UpdatePatrolLook( );
