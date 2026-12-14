@@ -12,7 +12,7 @@ Pending means the responsibility register is incomplete. Only reviewed scope unl
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | JK2SP | 1,607 | 496 | 253 / 3,487 | 523 | 2,964 | Pending | Pending | Pending | — | Pending |
 | JK2MP | 838 | 255 | 277 / 3,382 | 343 | 3,039 | Pending | Pending | Pending | — | Pending |
-| JK3SP | 1,585 | — | 23 / 4,649 | 518 | 4,131 | Pending | Pending | Pending | — | Pending |
+| JK3SP | 1,585 | — | 23 / 4,649 | 521 | 4,128 | Pending | Pending | Pending | — | Pending |
 | JK3MP | 1,555 | — | 4 / 6,006 | 537 | 5,469 | Pending | Pending | Pending | — | Pending |
 
 ¹ Cross-linked counts distinct Outcast definitions listed with JKX functions in numbered SP rows or MP decision, partial and native mappings. This includes adjacent responsibilities and partial ports. Each definition counts once even when several reports cite it. Academy lacks this structured pairing import. Cited includes name candidates. Assigned counts distinct source definitions attached to registered responsibilities, including unresolved candidates. Reviewed counts semantic dispositions imported from the JK2MP crosswalk plus explicit definition reviews, counted once. Other prose findings await indexing. An unassigned definition may already have working code.
@@ -25,7 +25,7 @@ Each cell shows raw citations · reviewed / eligible definitions by primary sour
 
 | Subsystem | Responsibilities | JK2SP | JK2MP | JK3SP | JK3MP |
 |---|---:|---:|---:|---:|---:|
-| [Player](jkx-player-source-inventory.md) | 31 | 161 · 23/243 · 9.33/32 | 82 · 41/203 · 21/33 | 155 · 5/387 · 2/35 | 90 · 0/367 · 0/33 |
+| [Player](jkx-player-source-inventory.md) | 32 | 161 · 23/243 · 9.33/32 | 82 · 41/203 · 21/33 | 155 · 5/387 · 2/37 | 90 · 0/367 · 0/33 |
 | [Combat](jkx-combat-source-inventory.md) | 6 | 25 · 4/42 · 4/7 | 14 · 1/28 · 0/7 | 25 · 0/46 · 0/7 | 17 · 0/43 · 0/7 |
 | [World](jkx-world-source-inventory.md) | 19 | 136 · 18/291 · 16.33/27 | 124 · 0/160 · 0/17 | 151 · 3/385 · 4.5/30 | 131 · 0/316 · 0/19 |
 | [Presentation](jkx-presentation-source-inventory.md) | 27 | 271 · 18/817 · 11/19 | 232 · 35/687 · 3/28 | 271 · 4/896 · 2/19 | 234 · 0/875 · 0/28 |
@@ -69,7 +69,7 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 348 | 225.17 | 29.5 | 0 | 1.5 | 91.83 | 53 | 0 | 0 | 0 |
 | JK2MP | 285 | 90.5 | 63.5 | 15 | 0 | 116 | 55.5 | 0 | 0 | 0 |
-| JK3SP | 358 | 22 | 2 | 2 | 1 | 331 | 18 | 0 | 0 | 0 |
+| JK3SP | 360 | 22 | 2 | 4 | 1 | 331 | 18 | 0 | 0 | 0 |
 | JK3MP | 414 | 0 | 0 | 12 | 0 | 402 | 0 | 0 | 0 | 0 |
 
 ## Decision ownership
@@ -80,7 +80,7 @@ Count each registered outcome once, including partial work. Q4 owns inherited de
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 11 | 11 | 235 | 0 | 95 | 11 | 0 | 8.6% |
 | JK2MP | 25 | 6 | 126 | 14 | 117 | 3 | 3 | 19.7% |
-| JK3SP | 0 | 8 | 17 | 2 | 336 | 8 | 0 | 32.0% |
+| JK3SP | 0 | 8 | 17 | 7 | 336 | 8 | 0 | 32.0% |
 | JK3MP | 0 | 0 | 0 | 10 | 405 | 0 | 0 | — |
 
 Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+JKX / JKX counts. A dash means no attributed outcomes.
@@ -108,12 +108,12 @@ One plan per applicable responsibility. Confirmed requires a matching observed p
 
 | Variant | Confirmed Q4 | Confirmed mixed | Confirmed JKX | Expected Q4 | Expected mixed | Expected JKX | Undecided |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| JK3SP | 0 | 4 | 10 | 0 | 0 | 1 | 260 |
+| JK3SP | 0 | 4 | 10 | 0 | 0 | 1 | 261 |
 | JK3MP | 0 | 0 | 0 | 0 | 1 | 2 | 319 |
 
 ## Responsibility evidence
 
-344 responsibilities across 14 subsystems. Recorded revisions identify the report containing the observation. Open entries require comparison even if the variants share a function name.
+345 responsibilities across 14 subsystems. Recorded revisions identify the report containing the observation. Open entries require comparison even if the variants share a function name.
 
 ## Reproduction
 

@@ -163,3 +163,9 @@ Native character conversion produces separate gameplay and cinematic model decla
 JK3SP opted-in characters resolve g_char_* before render-entity creation. The player retains the native powerup skin path. playerModel validates matching joint names and parents before replacing a live family. playerTint changes byte channels. Neither command grants equipment.
 
 See [Academy character qualification](jkx-sp-parity.md#academy-character-qualification) for the selection, tint and persistence fixtures. The existing saberStyle default of 2 agrees with the Academy medium fallback when no style is known. Authored style grants and full new-game equipment rules remain outside that observation.
+
+## Academy movement
+
+The four bg_pmove implementations contain PM_CheckJump, PM_CrashLand, PM_CheckDuck, PM_Footsteps and PM_TryRoll. Outcast SP and Academy SP agree on the 32/96/192/384 unit ascent caps. Both MP implementations predict user commands separately. Academy MP has rebound animations but lacks the SP long leap branch. SP long leap checks the Speed activation age in milliseconds. PM_AdjustAngleForWallRunUp tests view-relative forward clearance. PM_AdjustAngleForWallJump consumes the remaining animation timer and wall direction. Ordinary player cartwheels are selected in bg_panimate, where the direct aerial choices are commented out. NPC and debug-only branches are separate.
+
+JKX initially gated the two campaign paths together through the native hull setting. The existing per-player jump_pose and roll_direction identify animation and view-relative direction, jump_pose_end and last_ground use absolute game milliseconds and jump_start_height uses world units along gravity-up. Q4 owns support and collision. The server and predicted MP player retain their own commands.
