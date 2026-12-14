@@ -6768,7 +6768,7 @@
           "notes": "Both SP guards use the 300 ms torso window, strong cut, broken parry and acrobatic pose checks. Extended Academy special-pose coverage remains incomplete.",
           "status": {"decision": "partial"},
           "decisionOwner": "JKX",
-          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::SaberBlockGo",
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::SaberBlockAt",
           "reviewed": ["game/AI_Jedi.cpp:Jedi_SaberBusy"],
           "reference": "jkx-jedi-source-inventory.md"
         },
@@ -6801,9 +6801,12 @@
         },
         "jk3sp": {
           "source": ["game/AI_Jedi.cpp:Jedi_SaberBlockGo", "game/AI_Jedi.cpp:Jedi_SaberBlock"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"decision": "open"},
+          "classification": "specialized",
+          "notes": "Low melee threats can trigger a butterfly for the fast classes or an Alora spin. Rage and its recovery gate acrobatics. The complete threat matrix and wall exits remain open.",
+          "status": {"decision": "partial"},
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::SaberBlockAt",
+          "reviewed": ["game/AI_Jedi.cpp:Jedi_SaberBlockGo", "game/AI_Jedi.cpp:Jedi_SaberBlock"],
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3mp": {
