@@ -16,23 +16,57 @@ enum class weapon_t {
 	WP_THERMAL,
 	WP_TRIP_MINE,
 	WP_DET_PACK,
-	WP_STUN_BATON
+	WP_STUN_BATON,
+	WP_BLASTER_PISTOL,
+	WP_CONCUSSION,
+	WP_MELEE,
+	WP_JAWA,
+	WP_TUSKEN_RIFLE,
+	WP_TUSKEN_STAFF,
+	WP_SCEPTER,
+	WP_NOGHRI_STICK
 };
 
-// Only the common subset of the two SP weapons.h tables has a JKX implementation.
+// Decode the campaign tables only. MP commands use their existing slot protocol.
 inline weapon_t WeaponFromRetail( int number, bool academy ) {
 	if ( academy ) {
 		switch ( number ) {
-			case 2:	 // Academy blaster pistol is not the Bryar.
-			case 13: // Concussion rifle, not the Outcast baton.
-				return weapon_t::WP_NONE;
+			case 2:
+				return weapon_t::WP_BLASTER_PISTOL;
+			case 13:
+				return weapon_t::WP_CONCUSSION;
+			case 14:
+				return weapon_t::WP_MELEE;
 			case 17:
 				return weapon_t::WP_STUN_BATON;
 			case 18:
 				return weapon_t::WP_BRYAR_PISTOL;
+			case 24:
+				return weapon_t::WP_JAWA;
+			case 25:
+				return weapon_t::WP_TUSKEN_RIFLE;
+			case 26:
+				return weapon_t::WP_TUSKEN_STAFF;
+			case 27:
+				return weapon_t::WP_SCEPTER;
+			case 28:
+				return weapon_t::WP_NOGHRI_STICK;
 		}
 	}
 	return number > 0 && number <= int( weapon_t::WP_STUN_BATON ) ? static_cast<weapon_t>( number ) : weapon_t::WP_NONE;
+}
+
+// Native campaign slots are persistent. Species weapons have no player slot.
+inline weapon_t CampaignWeapon( int slot, bool academy ) {
+	static constexpr weapon_t slots[] = {
+		weapon_t::WP_BRYAR_PISTOL,	  weapon_t::WP_BLASTER,		   weapon_t::WP_SABER,		weapon_t::WP_DISRUPTOR,
+		weapon_t::WP_BOWCASTER,		  weapon_t::WP_REPEATER,	   weapon_t::WP_DEMP2,		weapon_t::WP_FLECHETTE,
+		weapon_t::WP_ROCKET_LAUNCHER, weapon_t::WP_THERMAL,		   weapon_t::WP_TRIP_MINE,	weapon_t::WP_DET_PACK,
+		weapon_t::WP_STUN_BATON,	  weapon_t::WP_BLASTER_PISTOL, weapon_t::WP_CONCUSSION, weapon_t::WP_MELEE };
+	if ( slot < 0 || slot >= int( sizeof( slots ) / sizeof( slots[ 0 ] ) ) || ( !academy && slot > 12 ) ) {
+		return weapon_t::WP_NONE;
+	}
+	return slots[ slot ];
 }
 
 inline const char *GiveWeaponName( int number ) {
@@ -63,6 +97,12 @@ inline const char *GiveWeaponName( int number ) {
 			return "weapon_detpack";
 		case weapon_t::WP_STUN_BATON:
 			return "weapon_baton";
+		case weapon_t::WP_BLASTER_PISTOL:
+			return "weapon_blaster_pistol";
+		case weapon_t::WP_CONCUSSION:
+			return "weapon_concussion_rifle";
+		case weapon_t::WP_MELEE:
+			return "weapon_melee";
 		default:
 			return nullptr;
 	}

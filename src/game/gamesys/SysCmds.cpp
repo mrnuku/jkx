@@ -954,7 +954,9 @@ static bool GiveJK2Category( idPlayer &player, const char *name, const char *val
 		gameLocal.Warning( "JKX: invalid value for give %s", name );
 		return true;
 	}
-	const jkx::weapon_t selected	   = jkx::WeaponFromRetail( amount, player.GetGameTitle( ) == jkx::GAME_JK3 );
+	const bool academy =
+		jkx::GameVariant( player.GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP;
+	const jkx::weapon_t selected	   = jkx::WeaponFromRetail( amount, academy );
 	const char		   *selectedWeapon = weaponNum ? jkx::GiveWeaponName( int( selected ) ) : NULL;
 	if ( weaponNum && selectedWeapon == NULL ) {
 		gameLocal.Warning( "JKX: retail weapon number %d is unsupported", amount );
@@ -962,16 +964,11 @@ static bool GiveJK2Category( idPlayer &player, const char *name, const char *val
 	}
 	bool grantedWeapon = false;
 	if ( weapons ) {
-		// The campaign may start Kyle with only a Bryar and an E-11. Cheats
-		// address the installed title arsenal, including weapons not yet acquired.
-		const jkx::weapon_t arsenal[] = {
-			jkx::weapon_t::WP_BRYAR_PISTOL, jkx::weapon_t::WP_BLASTER,	 jkx::weapon_t::WP_SABER,
-			jkx::weapon_t::WP_DISRUPTOR,	jkx::weapon_t::WP_BOWCASTER, jkx::weapon_t::WP_REPEATER,
-			jkx::weapon_t::WP_DEMP2,		jkx::weapon_t::WP_FLECHETTE, jkx::weapon_t::WP_ROCKET_LAUNCHER,
-			jkx::weapon_t::WP_THERMAL,		jkx::weapon_t::WP_TRIP_MINE, jkx::weapon_t::WP_DET_PACK,
-			jkx::weapon_t::WP_STUN_BATON };
-		for ( int slot = 0; slot < int( sizeof( arsenal ) / sizeof( arsenal[ 0 ] ) ); ++slot ) {
-			const char *weaponName	 = jkx::GiveWeaponName( int( arsenal[ slot ] ) );
+		for ( int slot = 0; slot < MAX_WEAPONS; ++slot ) {
+			const char *weaponName = jkx::GiveWeaponName( int( jkx::CampaignWeapon( slot, academy ) ) );
+			if ( !weaponName ) {
+				continue;
+			}
 			const idStr slotKey		 = va( "def_weapon%d", slot );
 			const int	existingSlot = player.GetWeaponIndex( weaponName );
 			if ( ( selectedWeapon == NULL || idStr::Icmp( selectedWeapon, weaponName ) == 0 ) &&
@@ -983,7 +980,8 @@ static bool GiveJK2Category( idPlayer &player, const char *name, const char *val
 		}
 		for ( int slot = 0; slot < MAX_WEAPONS; ++slot ) {
 			const char *weaponName = player.spawnArgs.GetString( va( "def_weapon%d", slot ) );
-			if ( jkxWeaponFire::FromDefinition( weaponName ) == jkx::weapon_t::WP_NONE ||
+			const jkx::weapon_t identity   = jkxWeaponFire::FromDefinition( weaponName );
+			if ( identity == jkx::weapon_t::WP_NONE || ( !academy && identity > jkx::weapon_t::WP_STUN_BATON ) ||
 				 ( selectedWeapon != NULL && idStr::Icmp( weaponName, selectedWeapon ) != 0 ) ) {
 				continue;
 			}
