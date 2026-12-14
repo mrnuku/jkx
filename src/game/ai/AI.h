@@ -843,6 +843,14 @@ protected:
 		return 0.0f;
 	}
 
+	virtual float FollowBackupDistance( float followDistance ) const {
+		return followDistance * 0.5f;
+	}
+
+	virtual bool RunToLeader( float followDistance ) {
+		return DistanceTo( leader ) >= followDistance * 1.33f || !LeaderVisibleForFollow( );
+	}
+
 	virtual bool BackAwayFromLeader( float followDistance ) {
 		return MoveOutOfRange( leader, followDistance * 0.83f, followDistance * 0.5f );
 	}

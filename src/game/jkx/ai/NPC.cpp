@@ -675,6 +675,10 @@ bool jkxNPC::DoDormantTests( ) {
 	return idAI::DoDormantTests( );
 }
 
+bool jkxNPC::AcademyBehavior( ) const {
+	return jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP;
+}
+
 void jkxNPC::ThinkNPC( ) {
 	const bool canDecide = team == AITEAM_MARINE && !aifl.scripted && !aifl.dead && !CinematicOwnsBehavior( ) &&
 						   !IsFrozenSolid( ) && ( thinkFlags & TH_THINK );
@@ -691,21 +695,25 @@ void jkxNPC::ThinkNPC( ) {
 		}
 	}
 	if ( canDecide && ( FollowingLeader( ) || DefaultLeaderIdle( ) ) ) {
-		const idEntity *opponent = enemy.ent;
-		if ( opponent && ( opponent->health <= 0 || opponent->fl.notarget ) ) {
-			ClearEnemy( opponent->health <= 0 );
-			if ( spawnArgs.GetInt( "enemyCheckDebounceTime" ) > gameLocal.time + 1000 ) {
-				spawnArgs.SetInt( "enemyCheckDebounceTime",
-								  gameLocal.time + 1000 + jk2::RandomInteger( gameLocal.random, 1001 ) );
-			}
-		} else if ( gameLocal.time - enemy.checkTime >= 100 &&
-					( !opponent || ( gameLocal.time > spawnArgs.GetInt( "enemyCheckDebounceTime" ) &&
-									 jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_NONE ) ) ) {
-			CheckForEnemy( true, opponent != NULL );
-		}
+		FollowLeaderUpdateEnemy( );
 	}
 	UpdateFollowerAim( );
 	idAI::Think( );
+}
+
+void jkxNPC::FollowLeaderUpdateEnemy( ) {
+	const idEntity *opponent = enemy.ent;
+	if ( opponent && ( opponent->health <= 0 || opponent->fl.notarget ) ) {
+		ClearEnemy( opponent->health <= 0 );
+		if ( spawnArgs.GetInt( "enemyCheckDebounceTime" ) > gameLocal.time + 1000 ) {
+			spawnArgs.SetInt( "enemyCheckDebounceTime",
+							  gameLocal.time + 1000 + jk2::RandomInteger( gameLocal.random, 1001 ) );
+		}
+	} else if ( gameLocal.time - enemy.checkTime >= 100 &&
+				( !opponent || ( gameLocal.time > spawnArgs.GetInt( "enemyCheckDebounceTime" ) &&
+								 jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_NONE ) ) ) {
+		CheckForEnemy( true, opponent != NULL );
+	}
 }
 
 static const idEventDef AI_HoldAnim( "jkxHoldAnim", NULL, 'd' );
