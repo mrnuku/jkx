@@ -549,11 +549,14 @@
           "source": [
             "game/NPC_behavior.cpp:NPC_BSFollowLeader"
           ],
-          "classification": "unresolved",
-          "notes": "N03 Academy has distinct steering and alert consumption. Existing Outcast behavior is insufficient.",
+          "classification": "specialized",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::AlertOpponent",
+          "reviewed": ["game/NPC_behavior.cpp:NPC_BSFollowLeader"],
+          "notes": "N03 Academy inspects repeated alerts without overwriting lastAlertID. Native decision fixture only.",
           "status": {
             "distance": "open",
-            "alert": "open",
+            "alert": "implemented",
             "combat": "open"
           },
           "reference": "jkx-npc-source-inventory.md"
