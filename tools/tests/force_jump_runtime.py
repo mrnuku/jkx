@@ -14,7 +14,7 @@ def run(q4):
     profile = ROOT / ".tmp/jkx/test-profiles/charge-light"
     label = "pit-force-jump"
     game = profile / "jkx"
-    commands = ["developer 1", "s_showStartSound 1", "devmap jk2/pit", "waitMsec 600", "remove tavion", "give all",
+    commands = ["com_showFPS 1", "com_showLightCount 1", "developer 1", "s_showStartSound 1", "devmap jk2/pit", "waitMsec 600", "remove tavion", "give all",
                 "testWeaponScope weapon_saber", "pm_thirdPerson 1", "waitMsec 700"]
     functions = []
     cases = {}
