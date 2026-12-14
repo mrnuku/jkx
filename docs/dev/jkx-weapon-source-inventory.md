@@ -325,3 +325,7 @@ Both CG_OutOfAmmoChange implementations search downward from the rocket to the s
 ### Academy selection timing
 
 CG_WeaponSelectable rejects selections below 200 ms, or 500 ms when leaving the saber. SetWeaponSelectTime adds 130 ms when replacing either live inventory or Force selector and clears both. JKX stores the selector epoch with the existing Q4 HUD delay and checks elapsed time independently of lowering. The native policy fixture checks both edges and exact expiry. Normal key and cycle input passed on Yavin1b, with E-11 ammo controls on Pit. Frame-exact boundaries were tested in policy only.
+
+### Specialist contact assets
+
+The native skeletal-skin contact-tag option reads the unique rigid *weapon surface and rotates its origin and positive Y into MD5 mesh space. The weapon-views stage published the Tusken staff and Noghri stick GLMs, their material bindings, four impact and four swing cues and three rifle cues. The converted origins in model units were (-15.8764, 0.3811, 0.025) and (-0.1234, 0.1542, -0.0632). The contact direction and distance remain gameplay decisions.
