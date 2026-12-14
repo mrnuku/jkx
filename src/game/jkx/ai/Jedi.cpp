@@ -13,6 +13,7 @@
 #include "../weapon/JK2CombatPolicy.h"
 #include "../weapon/WeaponFire.h"
 #include "Jedi.h"
+#include "../jk3sp/ai/JediTactics.h"
 #include "GalakMech.h"
 #include "PortableSentry.h"
 #include "../../ai/AI_Manager.h"
@@ -622,8 +623,13 @@ float jkxJedi::EnemyDistance( const idEntity &target, idVec3 *direction ) const 
 // Outcast's Jedi_Aggression bounds for friendly Jedi and ordinary dark Jedi.
 void jkxJedi::Aggression( int change ) {
 	const bool friendly = team == TEAM_MARINE;
-	const int  lowerThreshold = spawnArgs.GetInt( "aggression_min", friendly ? "1" : "3" );
-	const int  upperThreshold = spawnArgs.GetInt( "aggression_max", friendly ? "7" : "10" );
+	if ( AcademyBehavior( ) ) {
+		spawnArgs.SetInt( "aggression", jkx::JediAggressionJK3( spawnArgs.GetInt( "aggression", "3" ) + change,
+																friendly, jkx::ForceClass( *this, "desann" ) ) );
+		return;
+	}
+	const int lowerThreshold = spawnArgs.GetInt( "aggression_min", friendly ? "1" : "3" );
+	const int upperThreshold = spawnArgs.GetInt( "aggression_max", friendly ? "7" : "10" );
 	spawnArgs.SetInt( "aggression", idMath::ClampInt( lowerThreshold, upperThreshold,
 													  spawnArgs.GetInt( "aggression", "3" ) + change ) );
 }
@@ -913,7 +919,8 @@ void jkxJedi::PlayPainSound( int damage ) {
 bool jkxJedi::ReactToPainSource( jk2::painSource_t source, idEntity *inflictor, idEntity *attacker, int damage,
 								 const idVec3 &direction, int location ) {
 	const bool saber  = attacker != NULL && jkx::HasEquippedSaber( *attacker );
-	const bool desann = idStr::Icmp( GetEntityDefName( ), "desann" ) == 0;
+	const bool desann =
+		AcademyBehavior( ) ? jkx::ForceClass( *this, "desann" ) : !idStr::Icmp( GetEntityDefName( ), "desann" );
 	if ( saber ) {
 		const int  delay  = jk2::JediPainDefenseDelay( desann, Rank( ), g_skill.GetInteger( ) );
 		spawnArgs.SetInt( "parryTime", -1 );
@@ -6171,9 +6178,10 @@ void jkxJedi::ThinkNPC( ) {
 	const idAnimBlend *torso	= animator.CurrentAnim( ANIMCHANNEL_TORSO );
 	const bool gripped = gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ||
 						 gameLocal.time < spawnArgs.GetInt( "gripRecoveryUntil" );
+	const bool desann =
+		AcademyBehavior( ) ? jkx::ForceClass( *this, "desann" ) : !idStr::Icmp( GetEntityDefName( ), "desann" );
 	const bool maintain =
-		idlePatrolSearchDisabled || watching ||
-		spawnArgs.GetInt( "aggression", "3" ) >= ( idStr::Icmp( GetEntityDefName( ), "desann" ) == 0 ? 6 : 4 );
+		idlePatrolSearchDisabled || watching || spawnArgs.GetInt( "aggression", "3" ) >= ( desann ? 6 : 4 );
 	const bool idleBlade =
 		( watching && spawnArgs.GetBool( "watchIgnite" ) ) || ( maintain && spawnArgs.GetBool( "saber_active" ) );
 	spawnArgs.Delete( "watchIgnite" );
