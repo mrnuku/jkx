@@ -285,3 +285,5 @@ NPC_Weapon passes the firing actor to Profile, including the baton cooldown. Run
 N01 dispatch and N02 orders retain script ownership. N09 ranks alert events independently of the consuming behavior. A weapon assignment can change after spawn, including Rosh's scripted Bryar. This comparison gives no runtime credit.
 
 N03 structural extraction. FollowLeaderUpdateEnemy retains the 100 ms scan gate and original random draws. Q4 start, continuation and tactical selection share FollowBackupDistance. RunToLeader preserves the original gait check. AcademyBehavior resolves the actor variant, independent of the map.
+
+N09 / N03 alert consumption. Academy default and follow inspect repeated alerts without recording the ID. Outcast follow still records before the shared live hostile actor check. Suspicious follower and discovered default thresholds remain distinct. The native fixture checks repeat and write decisions, not delivery through the sound system.
