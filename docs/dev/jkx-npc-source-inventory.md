@@ -378,3 +378,7 @@ Academy ranged decisions. [RangedAttackJK3](../../src/game/jkx/ai/Stormtrooper.c
 ### Academy armored actor conversion
 
 Native profile fixture verifies 12 infantry profiles over seven meshes including three Hazard roles, two rocket roles and Boba Fett. Hazard and rocket use independent GLA sets (36 and 62 animation rows respectively). The hazard eye tag cannot be represented by one rigid joint. Q4 uses eye height. Its nonrigid cut tags remain unsupported. The actor material planner retains straight alpha as an ambient approximation for Boba’s chest. Conversion and declaration checks establish asset availability only.
+
+### Academy hazard troop
+
+AI_HazardTrooper.cpp → State_Trooper and TrooperThinkJK3. Yavin1b medium, heavy fixture, 420 units. Removing the extra generic spread before WP_FireRepeater’s 1.4 degrees changed the stationary target from 500 remaining to 460. Concussion left 470. The wing received slot 1 (75 back and 50 lateral) and acquired slot 0 on leader removal. Arrival, kneeling and suppression remain unverified.
