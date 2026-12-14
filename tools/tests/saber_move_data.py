@@ -107,6 +107,17 @@ def audit(root, retail, mod):
             required.update(row[1][:6] + str(s) + row[1][7:] for s in range(1, 6))
         if names.index("LS_A_TL2BR") <= i <= names.index("LS_A_T2B") or i >= names.index("LS_S_TL2BR"):
             required.update(row[1].replace("1", str(s)) for s in (6, 7))
+    for own in ("S", "DL", "ST"):
+        for peer in ("S", "DL", "ST"):
+            if own == peer == "S":
+                # WP_SabersCheckLock2 uses the original Outcast pair for two single sabers.
+                required.update(("BOTH_BF1LOCK", "BOTH_BF2LOCK", "BOTH_CWCIRCLELOCK", "BOTH_CCWCIRCLELOCK"))
+                continue
+            for direction in ("S", "T"):
+                prefix = f"BOTH_LK_{own}_{peer}_{direction}_"
+                required.update(prefix + suffix for suffix in ("L_1", "B_1_W", "B_1_L"))
+                if own == peer:
+                    required.add(prefix + "L_2")
     if (mod / "def/jk3_academy_reborn.def").exists():
         for actor in ["academy_reborn", *("character_jedi_" + family for family in ("tf", "hm", "hf", "zf", "rm", "kdm"))]:
             bindings = dict(re.findall(r'anim (\w+) "([^"]+)"', (mod / f"def/jk3_{actor}.def").read_text()))
