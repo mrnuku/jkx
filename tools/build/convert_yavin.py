@@ -796,6 +796,37 @@ def main():
 
     if args.step == "weapon-views":
         game = PROFILE / "jkx"
+        receipt = ROOT / ".tmp/jkx/jk3-specialist-media.json"
+        if receipt.exists():
+            for key, digest in json.loads(receipt.read_text()).items():
+                if sha256((RUNTIME / "jkx" / key).read_bytes()).hexdigest() != digest:
+                    raise ValueError(f"Changed Academy specialist media {key}")
+        else:
+            command = []
+            keys = []
+            stems = ("tusken_staff", "noghri_stick")
+            for name in stems:
+                stem = "academy_" + name
+                command += CONVERT + ["skeletal-skin", str(base), f"models/weapons2/{name}/{name}_w.glm",
+                                      "*default", "-", stem, "contact-tag"]
+                keys.extend([f"def/{stem}.def", f"models/jk3/{stem}.md5mesh"])
+            sounds = [f"tusken_staff/{kind}{index}.mp3" for kind in ("stickhit", "swing") for index in range(1, 5)]
+            sounds += ["tusken_rifle/fire_gun.wav", "tusken_rifle/hit_body.mp3", "tusken_rifle/hit_surface.mp3"]
+            for sound in sounds:
+                stem = "academy_" + Path(sound).stem
+                command += CONVERT + ["sound", str(base), "sound/weapons/" + sound, stem]
+                keys.append(f"sound/jk3/{stem}.wav")
+            run("academy-specialist-media", command + ["+quit"])
+            for name in stems:
+                for directory in ("textures/jk3", "materials/jk3"):
+                    for entry in (game / directory).glob("academy_" + name + "*"):
+                        paths = entry.rglob("*") if entry.is_dir() else [entry]
+                        keys.extend(path.relative_to(game).as_posix() for path in paths if path.is_file())
+            for key in keys:
+                if (game / key).resolve() != game / key or (RUNTIME / "jkx" / key).exists():
+                    raise FileExistsError(key)
+                require_file(game / key)
+            promote_scene(game, RUNTIME / "jkx", keys, {}, receipt)
         receipt = ROOT / ".tmp/jkx/jk3-seeker-media.json"
         if receipt.exists():
             for key, digest in json.loads(receipt.read_text()).items():
