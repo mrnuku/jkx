@@ -22385,6 +22385,19 @@ static void AppendJK2SaberTag( idStr &declaration, const char *prefix, const idS
 			tag.axis[ 1 ][ 2 ], tag.axis[ 2 ][ 0 ], tag.axis[ 2 ][ 1 ], tag.axis[ 2 ][ 2 ] );
 }
 
+bool AcademyBladeTag( assetSet_t &assets, const char *path, int blade, idStr &output ) {
+	ravenRigidTag_t tag;
+	idStr			joint;
+	if ( !ReadJK2SaberTag( assets, path, va( "*blade%d", blade ), joint, tag, true ) &&
+		 ( blade != 1 || !ReadJK2SaberTag( assets, path, "*flash", joint, tag, true ) ) ) {
+		return false;
+	}
+	const idStr prefix = va( "blade%d", blade );
+	AppendJK2SaberTag( output, prefix.c_str( ), joint, tag );
+	return true;
+}
+
+
 static void ExportJK2WeaponPresentation( const char *base ) {
 	assetSet_t assets;
 	if ( !OpenSources( base, assets ) ) {

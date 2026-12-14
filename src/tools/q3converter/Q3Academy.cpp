@@ -902,6 +902,8 @@ static bool Character( assetSet_t &assets, const idStr &model ) {
 	return true;
 }
 
+#include "Q3Sabers.inl"
+
 bool Cast( assetSet_t &assets, bool students, bool plan ) {
 	idStrList clips;
 	if ( !Animations( assets, students, clips ) ) {
@@ -963,21 +965,16 @@ bool Cast( assetSet_t &assets, bool students, bool plan ) {
 		}
 	}
 	if ( !students ) {
-		idList<byte> bytes;
-		if ( !Source( assets, "ext_data/sabers/single_1.sab", bytes ) ) {
-			return false;
-		}
-		idLexer lex( ( const char * )bytes.Ptr( ), bytes.Num( ) - 1, "single_1.sab", lexerFlags | LEXFL_ONLYSTRINGS );
-		idToken token;
-		if ( !lex.SkipUntilString( "saberModel" ) || !lex.ReadToken( &token ) ||
-			 token.Icmp( "models/weapons2/saber_1/saber_1.glm" ) ) {
-			common->Warning( "jkxQ3Convert: invalid default hilt %s", token.c_str( ) );
-			return false;
-		}
 		if ( plan ) {
-			out += "skeletal-skin models/items/datapad.glm *default - cin_datapad\n"
-				   "skeletal-skin models/weapons2/saber_1/saber_1.glm *default - cin_hilt_single_1\n"
-				   "skeletal-skin models/weapons2/sith_scepter/sith_scepter_w.glm *default - cin_scepter\n";
+			idStr definitions;
+			idStr jobs;
+			idStr model;
+			if ( !SaberCatalog( assets, definitions, jobs, model ) ) {
+				return false;
+			}
+			out += "skeletal-skin models/items/datapad.glm *default - cin_datapad\n";
+			out += va( "skeletal-skin %s *default - cin_hilt_single_1\n", model.c_str( ) );
+			out += "skeletal-skin models/weapons2/sith_scepter/sith_scepter_w.glm *default - cin_scepter\n";
 		}
 	}
 	if ( plan ) {
@@ -1269,6 +1266,13 @@ bool Arsenal( assetSet_t &assets ) {
 
 bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 	const idStr task = args.Argv( 3 );
+	if ( task == "sabers" ) {
+		idStr definitions;
+		idStr jobs;
+		idStr model;
+		return SaberCatalog( assets, definitions, jobs, model ) && WriteText( "jobs/sabers.txt", jobs ) &&
+			   WriteText( "def/jk3_sabers.def", definitions );
+	}
 	if ( task == "arsenal" ) {
 		return Arsenal( assets );
 	}
