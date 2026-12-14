@@ -327,8 +327,7 @@ void jkxNPC::ApplyScriptMoveSpeed( idVec3 &delta ) const {
 	const bool movingToCover =
 		!aifl.scripted && enemy.ent && move.goalEntity && move.goalEntity->spawnArgs.GetBool( "combat_point" );
 	const bool recovering = !aifl.scripted && move.moveCommand == MOVE_TO_ENTITY && move.goalEntity &&
-							move.goalEntity.GetSpawnId( ) == spawnArgs.GetInt( "weaponPickupGoal" ) &&
-							AcademyBehavior( );
+							move.goalEntity.GetSpawnId( ) == spawnArgs.GetInt( "weaponPickupGoal" );
 	const bool escaping = move.moveCommand == MOVE_TO_POSITION && FleeingJK3( );
 	if ( !move.fl.moving || ( !escort && !watching && !movingToCover && !recovering && !escaping ) ) {
 		return;
