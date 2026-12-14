@@ -25,6 +25,9 @@ static bool ReadDuelist( assetSet_t &assets, const idList<assetReference_t> &sou
 				} else if ( !token.Icmp( "weapon" ) && value == "wp_scepter" ) {
 					profile.SetBool( "scepter", true );
 				}
+				if ( !token.Icmp( "weapon" ) && !value.Icmpn( "wp_", 3 ) ) {
+					profile.SetBool( va( "owns_%s", value.c_str( ) + 3 ), true );
+				}
 				profile.Set( token, value );
 				lex.SkipRestOfLine( );
 			}
@@ -140,7 +143,12 @@ static void InfantryDefinition( const char *role, const idStr &binding, const id
 )def";
 	out += va( "\"npc_type\" \"%s\"\n\"model\" \"%s_model\"\n", role, binding.c_str( ) );
 	out += va( "\"npc_class\" \"%s\"\n", profile.GetString( "class" ) + 6 );
-	out += va( "\"weapon_attack\" \"%s\"\n", profile.GetString( "weapon" ) + 3 );
+	const char *attack = profile.GetString( "weapon" ) + 3;
+	if ( profile.GetBool( "owns_thermal" ) && profile.GetBool( "owns_melee" ) ) {
+		attack = "thermal";
+		out += "\"owns_thermal\" \"1\"\n\"owns_melee\" \"1\"\n";
+	}
+	out += va( "\"weapon_attack\" \"%s\"\n", attack );
 	const char *fields[][ 2 ] = { { "playerTeam", "npc_team" }, { "enemyTeam", "npc_enemy_team" },
 								  { "snd", "voice_profile" },	{ "rank", "npc_rank" },
 								  { "health", "health" },		{ "aim", "aim" },
@@ -203,7 +211,10 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 										 "vkothos",
 										 "tusken",
 										 "tuskensniper",
-										 "noghri" };
+										 "noghri",
+										 "saboteursniper",
+										 "gran",
+										 "gran2" };
 	idList<assetReference_t> sources;
 	if ( !assets.List( "ext_data/npcs", ".npc", sources, bspSettings_t( ), true ) ) {
 		return false;
@@ -223,7 +234,8 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 			return false;
 		}
 		const idStr npcClass = profile.GetString( "class" );
-		const bool	infantry = npcClass == "class_tusken" || npcClass == "class_noghri";
+		const bool	infantry = npcClass == "class_tusken" || npcClass == "class_noghri" ||
+							   npcClass == "class_saboteur" || npcClass == "class_gran";
 		if ( infantry && idStr::Icmpn( profile.GetString( "weapon" ), "wp_", 3 ) ) {
 			return false;
 		}

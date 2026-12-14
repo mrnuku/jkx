@@ -8,7 +8,8 @@ def roster():
     defs = game / "def"
     profiles = (defs / "jk3_academy_reborn.def").read_text() + (defs / "jk3_duelists.def").read_text()
     sabers = set(re.findall(r"entityDef jk3_saber_(\w+)", (defs / "jk3_sabers.def").read_text()))
-    infantry = {"tusken": "tusken_staff", "tuskensniper": "tusken_rifle", "noghri": "noghri_stick"}
+    infantry = {"tusken": "tusken_staff", "tuskensniper": "tusken_rifle", "noghri": "noghri_stick",
+                "gran": "thermal", "gran2": "thermal", "saboteursniper": "disruptor"}
     infantry_models = {}
     actors = {}
     models = set()
@@ -21,7 +22,9 @@ def roster():
         if name in infantry:
             assert fields["spawnclass"] == "jkxStormtrooper"
             assert fields["weapon_attack"] == infantry[name]
-            assert fields.get("alt_fire", "0") == str(int(name == "tuskensniper"))
+            assert fields.get("alt_fire", "0") == str(int(name in ("tuskensniper", "saboteursniper")))
+            if name in ("gran", "gran2"):
+                assert fields["owns_thermal"] == fields["owns_melee"] == "1"
             model = fields["model"].removesuffix("_model")
             decl = (defs / f"jk3_{model}.def").read_text()
             assert "frame 2 ai_attack weapon rhand" in decl
@@ -79,7 +82,9 @@ def roster():
         paths = re.findall(r"^sound/jk3/[^\s]+\.wav$", shaders, re.M)
         assert len(paths) == len(set(paths)) == count, (speaker, len(paths))
         assert all((game / path).stat().st_size > 44 for path in paths)
-    print("3 Academy infantry profiles, 2 meshes, 162 specialist voice samples")
+    assert infantry_models["gran"] == infantry_models["gran2"]
+    assert len(set(infantry_models.values())) == 4
+    print("6 Academy infantry profiles, 4 meshes")
     assert len(actors) == 42 and len(models) == 19
     assert actors["rosh_dark"]["darkRosh"] == "1"
     for twin in ("dkothos", "vkothos"):
