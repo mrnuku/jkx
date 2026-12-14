@@ -121,9 +121,11 @@ bool jkxStormtrooper::CheckActions( ) {
 	if ( AcademyBehavior( ) && spawnArgs.FindKey( "staff_move" ) ) {
 		return false;
 	}
-	if ( AcademyBehavior( ) && gameLocal.time < spawnArgs.GetInt( "weapon_next_rocket" ) &&
-		 jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_ROCKET_LAUNCHER ) {
-		return false;
+	if ( AcademyBehavior( ) ) {
+		const char *attack = spawnArgs.GetString( "weapon_attack" );
+		if ( attack[ 0 ] && gameLocal.time < spawnArgs.GetInt( va( "weapon_next_%s", attack ) ) ) {
+			return false;
+		}
 	}
 	const bool accepted =
 		PerformAction( &actionRangedAttack, static_cast<checkAction_t>( &jkxStormtrooper::CheckAction_RangedAttack ),
