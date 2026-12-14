@@ -394,3 +394,7 @@ AI_BobaFett.cpp → BobaUpdate and BobaTacticsSelect with authored weapon permis
 ### Jet pursuit and Boba re-entry
 
 NPC_spawn and RT_CheckJump → CheckJetJump. The native hull trajectory cleared a 33-unit barrier on Yavin1b, rising from 900.25 to a sample at 1003.32 before settling at 900.25 beyond it. Boba also launched once and started timed flight. His low-health fixture separately disables acrobatics to isolate the escape. A lethal hit left 1 HP and hidden contents 0. Point-only floor placement initially rejected re-entry on the slope. Sweeping the full hull from the authored marker restored 400 HP and contents 256 at Z 337.68. Both pursuit and restore groups passed, including one re-entry and count 1 after loading the pending event. This covers one nearby marker, not multi-point scoring or scripted death bypass. Kejim shuttle regression passed with Jan 166.2 units from Kyle before the jet follow-up.
+
+### Sniper opening and routed fallback
+
+Academy Sniper_FaceEnemy → SniperFaceEnemyJK3. Yavin1b medium, SPF_NO_HIDE. The aim-1 Tusken at 320 units sampled four deliberate warning shots and then landed damage (500 to 290). Aim-5 Saboteur skipped the misses (500 to 450). ResolveBlockedShotJK3 tries routed combat points around the shooter then target after failed pursuit. Live point choice and saboteur cloak remain open.

@@ -90,6 +90,10 @@ constexpr bool RocketShotSafe( weapon_t weapon, bool alt, float distanceSqr ) {
 		   ( weapon != weapon_t::WP_ROCKET_LAUNCHER && ( weapon != weapon_t::WP_CONCUSSION || alt ) &&
 			 ( weapon != weapon_t::WP_FLECHETTE || !alt ) );
 }
+
+constexpr bool SniperMiss( int aim, int count, float distanceSquared ) {
+	return distanceSquared > 256 * 256 && count < 5 - aim;
+}
 constexpr int SniperLagSteps( int aim, int skill ) {
 	const int steps = 8 - ( aim + skill ) * 3;
 	return steps > 0 ? steps : 0;
