@@ -2217,16 +2217,18 @@
         },
         "jk3sp": {
           "source": [
-            "game/AI_Tusken.cpp:G_TuskenAttackAnimDamage"
+            "game/AI_Tusken.cpp:G_TuskenAttackAnimDamage",
+            "game/AI_Stormtrooper.cpp:Noghri_StickTrace",
+            "game/g_combat.cpp:G_Knockdown"
           ],
           "classification": "exclusive",
-          "notes": "Yavin1b observed opposing health loss on the lunge and stick. Knockdowns remain open.",
+          "notes": "Yavin1b confirmed staff and stick knockdowns, NPC recovery and player release. Specialized Jedi avoidance is separate.",
           "status": {"rule": "partial"},
           "reference": "jkx-weapon-source-inventory.md#animated-staff-and-stick-contacts",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::StaffTrace",
           "fixture": "tools/tests/jkx_academy_npc_fire.py",
-          "reviewed": ["game/AI_Tusken.cpp:G_TuskenAttackAnimDamage"]
+          "reviewed": ["game/AI_Tusken.cpp:G_TuskenAttackAnimDamage", "game/AI_Stormtrooper.cpp:Noghri_StickTrace", "game/g_combat.cpp:G_Knockdown"]
         },
         "jk3mp": {
           "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",

@@ -4535,3 +4535,5 @@ Academy melee and penetration measurements are recorded under [animated contacts
 The Yavin1b equipment fixture retained the campaign seeker through a live reload. See [the recorded state](jkx-weapon-source-inventory.md#seeker-navigation-and-restore).
 
 Academy specialist follow-up on Yavin1b confirmed staff and stick health deltas, three concussion penetrations, gas scheduling and seeker pursuit after restore. See [the weapon measurements](jkx-weapon-source-inventory.md#academy-specialist-effects-and-follow-qualification). Secondary knockdowns and visual matching remain open.
+
+[Secondary staff and stick reactions](jkx-weapon-source-inventory.md#secondary-melee-knockdown) now follow Academy contact thresholds. Controlled Yavin1b checks cover ordinary NPC and player recovery. The species-specific AI remains separate.

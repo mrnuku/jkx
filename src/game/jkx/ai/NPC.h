@@ -173,6 +173,8 @@ private:
 	void JumpClip( const char *clip, bool both );
 	bool StartStaffAttack( const char *attackName, bool lunge );
 	void StaffTrace( );
+	static void StaffKnockdown( idActor &victim, const idVec3 &direction );
+	bool UpdateStaffFall( );
 	stateResult_t State_HeldPose( const stateParms_t &parms );
 	void SetNoClipOrder( bool enabled );
 	void CustomMove( ) override;

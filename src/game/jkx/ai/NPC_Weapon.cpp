@@ -4,6 +4,8 @@
 #include "../../ai/AI_Manager.h"
 #include "../weapon/DeployedCharge.h"
 #include "NPC.h"
+#include "Jedi.h"
+#include "../weapon/WeaponSaber.h"
 #include "../jk3sp/weapon/Combat.h"
 #include "../jk3sp/weapon/WeaponMelee.h"
 #include "../OutcastRandom.h"
@@ -173,6 +175,95 @@ bool jkxNPC::StartStaffAttack( const char *attackName, bool lunge ) {
 }
 
 // AI_Tusken.cpp and AI_Stormtrooper.cpp share three posed samples per decision.
+// Academy G_Knockdown, strength 300. The contact supplies direction without an extra impulse.
+void jkxNPC::StaffKnockdown( idActor &victim, const idVec3 &direction ) {
+	idAnimator		  &rig	= *victim.GetAnimator( );
+	const idAnimBlend &legs = *rig.CurrentAnim( ANIMCHANNEL_LEGS );
+	const char		  *pose = legs.AnimFullName( );
+	if ( jk2::InKnockdown( legs, gameLocal.time ) || jkx::SpinFlipOrRollPose( pose ) ||
+		 !idStr::Icmp( victim.spawnArgs.GetString( "npc_class" ), "rockettrooper" ) ) {
+		return;
+	}
+	const idVec3 forward = idAngles( 0, victim.viewAxis[ 0 ].ToYaw( ), 0 ).ToForward( );
+	const int	 fall	 = jkx::StaffFall( jk2::CrouchPose( pose ), forward * direction );
+	const char	*clip	 = va( "BOTH_KNOCKDOWN%d", fall );
+	const int	 anim	 = rig.GetAnim( clip );
+	if ( !anim || !rig.GetAnim( va( "BOTH_GETUP%d", fall ) ) ) {
+		return;
+	}
+	if ( victim.IsType( idPlayer::Type ) ) {
+		idPlayer &player = static_cast<idPlayer &>( victim );
+		if ( player.IsInVehicle( ) || gameLocal.inCinematic ) {
+			return;
+		}
+		if ( player.weapon && player.weapon->IsType( jkxWeaponSaber::Type ) ) {
+			if ( !static_cast<jkxWeaponSaber *>( player.weapon )->PlayThrowReaction( clip ) ) {
+				return;
+			}
+		} else {
+			if ( !player.StartSaberAttackPose( anim, 0, true ) ) {
+				return;
+			}
+			player.spawnArgs.SetInt( "parryFallPose", anim );
+		}
+		player.spawnArgs.SetInt( "staffFallPose", anim );
+	} else if ( victim.IsType( jkxJedi::Type ) ) {
+		if ( !static_cast<jkxJedi &>( victim ).PlayStaffKnockdown( fall ) ) {
+			return;
+		}
+	} else if ( victim.IsType( jkxNPC::Type ) ) {
+		jkxNPC &npc = static_cast<jkxNPC &>( victim );
+		if ( npc.aifl.scripted || npc.CinematicOwnsBehavior( ) ) {
+			return;
+		}
+		npc.StopMove( MOVE_STATUS_DONE );
+		npc.SetAnimState( ANIMCHANNEL_TORSO, "StaffFall", 0 );
+		npc.SetAnimState( ANIMCHANNEL_LEGS, "StaffFall", 0 );
+		rig.PlayAnim( ANIMCHANNEL_TORSO, anim, gameLocal.time, 0 );
+		rig.PlayAnim( ANIMCHANNEL_LEGS, anim, gameLocal.time, 0 );
+		npc.spawnArgs.SetInt( "staffFall", fall );
+		npc.spawnArgs.SetInt( "staffRiseTime", legs.GetEndTime( ) + gameLocal.random.RandomInt( 401 ) - 200 );
+	} else {
+		return;
+	}
+	if ( g_debugWeapon.GetBool( ) ) {
+		gameLocal.Printf( "STAFF_FALL actor=%s fall=%d t=%d\n", victim.GetName( ), fall, gameLocal.time );
+	}
+}
+
+bool jkxNPC::UpdateStaffFall( ) {
+	const int  fall	 = spawnArgs.GetInt( "staffFall" );
+	const bool torso = torsoAnim.GetStateThread( ).CurrentStateIs( "StaffFall" );
+	const bool legs	 = legsAnim.GetStateThread( ).CurrentStateIs( "StaffFall" );
+	if ( health > 0 && !aifl.scripted && torso && legs ) {
+		if ( gameLocal.time < spawnArgs.GetInt( "staffRiseTime" ) ) {
+			return true;
+		}
+		if ( fall > 0 ) {
+			const int anim = animator.GetAnim( va( "BOTH_GETUP%d", fall ) );
+			if ( anim ) {
+				animator.PlayAnim( ANIMCHANNEL_LEGS, anim, gameLocal.time, 0 );
+				animator.PlayAnim( ANIMCHANNEL_TORSO, anim, gameLocal.time, 0 );
+				spawnArgs.SetInt( "staffFall", 0 );
+				spawnArgs.SetInt( "staffRiseTime", animator.CurrentAnim( ANIMCHANNEL_LEGS )->GetEndTime( ) );
+				if ( g_debugWeapon.GetBool( ) ) {
+					gameLocal.Printf( "STAFF_RISE actor=%s fall=%d t=%d\n", GetName( ), fall, gameLocal.time );
+				}
+				return true;
+			}
+		}
+	}
+	spawnArgs.Delete( "staffFall" );
+	spawnArgs.Delete( "staffRiseTime" );
+	if ( health > 0 && torso ) {
+		SetAnimState( ANIMCHANNEL_TORSO, "Torso_Idle", 3 );
+	}
+	if ( health > 0 && legs ) {
+		SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 3 );
+	}
+	return false;
+}
+
 void jkxNPC::StaffTrace( ) {
 	const int		   index	  = spawnArgs.GetInt( "staff_move" );
 	const idAnimBlend *pose		  = animator.CurrentAnim( ANIMCHANNEL_TORSO );
@@ -241,6 +332,13 @@ void jkxNPC::StaffTrace( ) {
 				SND_CHANNEL_BODY, 0, false, NULL );
 			const int before = hit->health;
 			hit->Damage( this, this, vec3_origin, "academy_melee_damage", float( damage ), INVALID_JOINT );
+			if ( hit->health > 0 && hit->IsType( idActor::Type ) ) {
+				const bool jawaChance = !noghri && !idStr::Icmp( hit->spawnArgs.GetString( "npc_class" ), "jawa" ) &&
+										gameLocal.random.RandomInt( 2 ) == 0;
+				if ( jkx::StaffKnockdown( noghri, damage, jawaChance ) ) {
+					StaffKnockdown( *static_cast<idActor *>( hit ), direction );
+				}
+			}
 			if ( g_debugWeapon.GetBool( ) ) {
 				gameLocal.Printf( "STAFF_DAMAGE weapon=%s amount=%d before=%d after=%d\n", attackName, damage, before,
 								  hit->health );
