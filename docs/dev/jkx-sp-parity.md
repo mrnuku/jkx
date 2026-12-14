@@ -7,6 +7,15 @@ release mirror at `85f58467344d3ccbc6e2501a9af573ff4488a898`. OpenJK2 source at
 `260c59c2907187af555a676fe0cc798893bf7757` supplies the readable reference
 paths below. The Kejim campaign remains open in the roadmap. For function and variable ownership, see the [mission scripting, cinematics and camera crosswalk](jkx-mission-source-inventory.md).
 
+## Common NPC behavior, 2026-12-14
+
+The [NPC crosswalk](jkx-npc-source-inventory.md) records N02, N03, N06, N08 and N09. The actor selects its SP policy. Q4 owns collision, route execution and animation. Actor dictionaries already persist order state. No new save fields or multiplayer payloads were added.
+
+- Mixed escort on Kejim Post started both followers 56 units away. Jan held her position and Rosh increased separation to 65.7 units. Yavin1b exercised Rosh's introduction, both saber-triggered trees and a restored crossing. This does not establish exact steering paths.
+- Kejim Post passed the shuttle escort, officer and generator checks. The generator test saw six spawns, four orders and three shooters. A separate Jan fixture retained the opponent but suppressed attacks during surrender and forced march, then observed fire resume. The officer check needed a repeat. The first run ended without a shot.
+- Outcast Jan restored search deadline 6485 and visited nodes 77, 208 and 77. Wander and both flee directions passed. Academy search on the same map restored area 7500 and deadline 7822. An uncontrolled opponent interrupted one earlier run. The repeat uses an explicit opponent to separate search from acquisition.
+- A single process switched from Kejim Post through Yavin1b to Pit and Pit2. The title fixture checked movement, mixed actor damage and the Pit and Pit2 spawn loadouts. Specialized Jedi and trooper tactics remain separate milestones.
+
 ## Source coverage and evidence
 
 The [gameplay inventory](jkx-parity.md#subsystems) indexes Outcast gameplay, ICARUS, client presentation, conversion and shared SDK code. The comparison starts at JKX c28906818 against upstream 9453fe45b. The historical entries below retain their original scope. Current ownership takes precedence over earlier symbol names.

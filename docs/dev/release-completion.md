@@ -1,5 +1,7 @@
 # openQ4 release completion and evidence record
 
+JKX candidate. Rosh now backs away when crowded and uses Academy follow distances. Allies in both campaigns hold fire when a target surrenders or is under forced march.
+
 JKX candidate. Academy dual sabers and staffs have their own combat animations and active blades. In third person, press attack and alternate attack together while grounded to perform a kata with 50 Force. Refresh Academy character assets and start a new game because older campaign saves use a different format.
 
 JKX candidate. In both campaigns, running into a crouch respects blocked paths outside combat. A successful landing roll halves impact severity.
