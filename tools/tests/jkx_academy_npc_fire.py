@@ -20,12 +20,25 @@ void specialistFire() {
     actor.attack("jawa", "rhand");
     actor.attack("tusken_rifle", "rhand");
     actor.attack("scepter", "rhand");
-    actor.attack("noghri_stick", "rhand");
-    actor.attack("tusken_staff", "rhand");
     actor.setKey("controlledAlt", "0");
     actor.attack("noghri_stick", "rhand");
     actor.attack("tusken_rifle", "rhand");
     sys.println("SPECIALIST_COMPLETE");
+}
+void strikeStaff() {
+    $staff_user.setKey("weapon_none", "0");
+    $staff_user.setKey("no_ranged_fire", "0");
+    $staff_user.setKey("controlledAlt", "1");
+    $staff_user.attack("tusken_staff", "rhand");
+}
+void strikeStick() {
+    $staff_user.setKey("controlledAlt", "1");
+    $staff_user.attack("noghri_stick", "rhand");
+}
+void healthSample() {
+    sys.println("STAFFSTATE " + $staff_user.getKey("staff_move") + " " + $staff_user.getOrigin());
+    sys.println("POSITIONS " + $player1.getOrigin() + " " + $victim1.getOrigin());
+    sys.println("PENETRATION " + $victim1.getHealth() + " " + $victim2.getHealth() + " " + $victim3.getHealth() + " " + $victim4.getHealth());
 }
 """
 
@@ -34,9 +47,20 @@ def run(q4):
     label = "academy-npc-fire"
     unit = PROFILE / "jkx/configs" / "academy_npc_fire.script"
     cfg = unit.with_suffix(".cfg")
-    commands = ["developer 1", "g_debugWeapon 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+    commands = ["developer 1", "g_skill 1", "g_debugWeapon 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
                 "devmap jk3/yavin1b", "waitMsec 10000", "god", "notarget", "echo BEGIN_SPECIALIST",
-                "testMission call specialistFire configs/" + unit.name, "waitMsec 6500", "quit"]
+                "testMission call specialistFire configs/" + unit.name, "waitMsec 4500",
+                'spawn func_static name floor_probe angle 0 origin "294 -4843 900" mins "-1200 -1200 -10" maxs "1200 1700 0" solid 1',
+                "setviewpos 294 -4843 978 3 0 0", "waitMsec 500",
+                'spawn rosh_penin_noforce name staff_user team 0 npc_class tusken origin "400 -4643 905" angle 0 weapon_none 0 force_fire 0 ignore_enemies 1 passive 1 neverDormant 1',
+                'spawn rosh_penin_noforce name staff_target team 1 ignore_enemies 1 health 500 origin "363 -4660 905" angle 180 passive 1 neverDormant 1',
+                'spawn rosh_penin_noforce name side_target team 1 ignore_enemies 1 health 500 origin "400 -4686 905" angle 90 passive 1 neverDormant 1',
+                "waitMsec 700", "testMission call strikeStaff", "waitMsec 1650", "testMission call strikeStick", "waitMsec 1600", "testMission call strikeStick", "waitMsec 1600"]
+    for i in range(1, 5):
+        commands += [f'spawn rosh_penin_noforce name victim{i} team 1 health 1000 ignore_enemies 1 origin "{294 + i * 120} -4843 905" angle 180 passive 1 neverDormant 1']
+    commands += ["give weaponnum 13", "give ammo", "testWeaponScope weapon_concussion_rifle", "waitMsec 1600",
+                 "testMission call healthSample", "wait 10", "openq4_testInput 75 zoom", "waitMsec 500",
+                 "testMission call healthSample", "waitMsec 1250", "quit"]
     if unit.exists() or cfg.exists():
         raise FileExistsError(unit)
     try:
@@ -52,6 +76,17 @@ def run(q4):
     segment = log.partition("BEGIN_SPECIALIST")[2]
     shots = re.findall(r"WEAPON_SHOT actor=" + ACTOR + r" weapon=npc_weapon_(\w+) alt=(\d).*?attack=(\w+)", segment)
     print(shots)
+    print(re.findall(r"STAFF_DAMAGE .*", segment))
+    print(re.findall(r"PENETRATION .*", segment))
+    if re.findall(r"PENETRATION ([\d ]+)", segment) != ["1000 1000 1000 1000", "775 775 775 1000"]:
+        raise AssertionError("Expected three contacts and no fourth hit")
+    contacts = re.findall(r"STAFF_DAMAGE weapon=(\w+) amount=(\d+) before=(\d+) after=(\d+)", segment)
+    if {weapon for weapon, *_ in contacts} != {"tusken_staff", "noghri_stick"}:
+        raise AssertionError(contacts)
+    for weapon, amount, before, after in contacts:
+        low = 12 if weapon == "noghri_stick" else 10
+        if not low <= int(amount) <= 20 or int(before) - int(after) != int(amount):
+            raise AssertionError(contacts)
     gas = [(int(t), int(d)) for t, d in re.findall(r"NOGHRI_GAS age=(\d+) damage=(\d+)", segment)]
     print("Gas", len(gas), "ticks", gas[:1], gas[-1:])
     if not gas or gas[-1][0] <= 3000 or any(d > 4 or (t > 2500 and d) for t, d in gas):

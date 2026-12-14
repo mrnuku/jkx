@@ -4529,3 +4529,5 @@ Yavin1b and Pit both repeated the E-11 ammo check after [Academy cycling](jkx-we
 Academy melee selection and channel recovery passed tools/tests/jkx_academy_equipment.py on Yavin1b. The trace covered slot 15 to 2 and a miss with each input. See the weapon inventory for remaining contact checks.
 
 The Academy campaign seeker has separate SP deployment, movement and ammunition. Yavin1b exercised selection, repeat rejection and projectile creation. See [the seeker measurements](jkx-weapon-source-inventory.md#academy-campaign-seeker).
+
+Academy melee and penetration measurements are recorded under [animated contacts](jkx-weapon-source-inventory.md#animated-staff-and-stick-contacts). The native fixture checks all four damage windows. The staged script exercises shared humanoid bindings.

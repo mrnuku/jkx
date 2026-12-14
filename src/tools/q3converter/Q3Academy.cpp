@@ -607,6 +607,15 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 		out += "}\n";
 		return true;
 	}
+	if ( !cinematic && !family && role != "jaden" ) {
+		const char *attacks[] = { "BOTH_TUSKENATTACK1", "BOTH_TUSKENATTACK2", "BOTH_TUSKENATTACK3",
+								  "BOTH_TUSKENLUNGE1" };
+		for ( const char *attack : attacks ) {
+			if ( !BindClip( out, attack, library.GetString( attack ) ) ) {
+				return false;
+			}
+		}
+	}
 	if ( companion ) {
 		if ( !BindClip( out, "ranged_attack", library.GetString( "BOTH_ATTACK2" ) ) ) {
 			return false;
