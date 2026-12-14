@@ -230,6 +230,13 @@ int main( ) {
 			}
 		}
 	}
+	if ( jkx::ClientAlterSpeedJK3( 2, false, false, false, false, true, true ) != 250 ||
+		 jkx::ClientAlterSpeedJK3( 3, true, false, true, true, true, true ) != 84 ||
+		 jkx::ClientAlterSpeedJK3( 2, false, true, true, false, true, true ) != 125 ||
+		 jkx::ClientAlterSpeedJK3( 2, false, false, true, false, true, true ) != 212 ||
+		 jkx::ClientAlterSpeedJK3( 1, false, false, false, true, true, false ) != 250 ) {
+		return 1;
+	}
 	if ( jkx::RollPathJK3( false, false, false, false ) || !jkx::RollPathJK3( false, false, false, true ) ||
 		 jkx::RollPathJK3( true, false, false, true ) || !jkx::RollPathJK3( true, false, true, false ) ||
 		 !jkx::RollPathJK3( true, true, false, false ) ) {

@@ -9,6 +9,7 @@
 #include "Game_local.h"
 #include "jkx/jk3sp/Character.h"
 #include "jkx/jk3sp/MovementReset.h"
+#include "jkx/jk3sp/Movement.h"
 #include "jkx/mp/Player.h"
 #include "jkx/gamesys/ForceBindings.h"
 #include "jkx/hud/ClassicHud.h"
@@ -12817,13 +12818,30 @@ void idPlayer::AdjustSpeed( void ) {
 		bobFrac = 0.0f;
 	}
 
+	float crouchSpeed = pm_crouchspeed.GetFloat( );
+	if ( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP && !spectating &&
+		 !noclip && !physicsObj.OnLadder( ) ) {
+		const bool				   saber = weapon && weapon->IsType( jkxWeaponSaber::Type );
+		const jkx::saberMoveName_t move =
+			saber ? static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( ).Current( ) : jkx::LS_READY;
+		const bool	attack	= ( move >= jkx::LS_A_TL2BR && move <= jkx::LS_A_FLIP_SLASH ) ||
+							  ( move >= jkx::LS_JUMPATTACK_CART_LEFT && move <= jkx::LS_LEAP_ATTACK );
+		const bool	running = ( usercmd.buttons & BUTTON_RUN ) != 0;
+		const float limit	= jkx::ClientAlterSpeedJK3(
+			cvarSystem->GetCVarInteger( "saberStyle" ), attack,
+			jkx::SpinningSaberAnim( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) ),
+			saber && ( usercmd.buttons & BUTTON_ATTACK ), usercmd.forwardmove < 0, running,
+			physicsObj.HasWalkableSupport( ) );
+		crouchSpeed = limit * 0.5f;
+		speed		= running ? limit : Min( speed, limit );
+	}
+
 	speed *= PowerUpModifier(PMOD_SPEED);
 
 	if ( influenceActive == INFLUENCE_LEVEL3 ) {
 		speed *= 0.33f;
 	}
 
-	float crouchSpeed = pm_crouchspeed.GetFloat();
 	if ( IsType( jkxMultiplayerPlayer::GetClassType( ) ) ) {
 		const float scale = static_cast<jkxMultiplayerPlayer *>( this )->ForceSpeedScale( );
 		speed *= scale;
