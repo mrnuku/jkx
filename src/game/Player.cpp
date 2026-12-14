@@ -3385,7 +3385,11 @@ idPlayer::Restore
 ===========
 */
 void idPlayer::Restore( idRestoreGame *savefile ) {
-	FreeStatusBar();
+	FreeStatusBar( );
+	// Only console channels are latched until forceStop. Physical buttons follow live input.
+	if ( jkx::AcademyForce( *this ) && spawnArgs.FindKey( "force_console_channel" ) ) {
+		forceConsoleBinding = CampaignBinding( *this, spawnArgs.GetString( "force_console_channel" ) );
+	}
 	int	  i;
 	int   num;
 	int   packedFlags;
