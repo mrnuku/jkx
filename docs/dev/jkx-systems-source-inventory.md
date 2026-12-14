@@ -61,3 +61,5 @@ Generate the [local source and ownership tables](jkx-parity.md#reproduction) for
 Academy SP character configuration is a validated selection of model, three parts, byte tint, voice and sex. UsesAcademyCharacter requires an opted-in JK3SP actor. Neither MP snapshot layout nor the actor title derives from the model. Selection is staged before the spawn hook is enabled.
 
 JK3SP stores char_model, char_head, char_torso, char_legs and char_color in existing spawn and campaign dictionaries. Save restoration keeps the actor identity. The Yavin intro_skip fixture changes the family default before the transition and checks both newly spawned roles. No added save fields or MP wire payload.
+
+Movement samples the effective actor variant and native walkable support in idPlayer::Move. Only JK2SP and JK3SP enter the campaign branch. MP continues through its own simulation. The transient sample is reconstructed each tick and adds no save or wire fields.
