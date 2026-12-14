@@ -12802,7 +12802,7 @@ void idPlayer::AdjustSpeed( void ) {
 							  ( move >= jkx::LS_JUMPATTACK_CART_LEFT && move <= jkx::LS_LEAP_ATTACK );
 		const bool	running = ( usercmd.buttons & BUTTON_RUN ) != 0;
 		const float limit	= jkx::ClientAlterSpeedJK3(
-			cvarSystem->GetCVarInteger( "saberStyle" ), attack,
+			spawnArgs.GetInt( "sab_style", "2" ), attack,
 			jkx::SpinningSaberAnim( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) ),
 			saber && ( usercmd.buttons & BUTTON_ATTACK ), usercmd.forwardmove < 0, running,
 			physicsObj.HasWalkableSupport( ) );

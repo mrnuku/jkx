@@ -4543,3 +4543,7 @@ Academy specialist follow-up on Yavin1b confirmed staff and stick health deltas,
 The native Release policy fixture and tools/tests/jkx_academy_force.py exercise the Academy SP role. The staged Yavin1b run granted test ranks without changing campaign progression. Ranged Drain removed energy before HP and the grounded rank-one grab dealt 5 per contact until energy ran out. Medium Heal restored 25 to 75 for 100 energy. A wounded Reborn selected powers autonomously. The campaign fire regression exercised selection and firing in Yavin1b and Pit. See the Force and Jedi inventories for partial immunity, decision and presentation cases. This pass did not qualify MP, save restoration or complete story encounters.
 
 Academy Force follow-up. tools/tests/jkx_force_portal.py checks two save points, with the player title overridden to Academy in the two-area portal fixture. Protect and Sight restored at 50 energy with identical deadlines. A held Drain survived reload until explicit release. These checks cover active campaign gameplay, not multiplayer input replay.
+
+### Yavin1b saber selection
+
+The isolated character probe selected single_2 and single_3, set green and purple, disabled the offhand and selected dual_1. Masks went 3 → 1 → 3 and styles 7 → 2 → 7. Both invalid pair and unavailable Yoda were rejected. Reload after switching to single_1 restored dual_1 with blue and orange. This run verified saved intent and the primary hilt only.

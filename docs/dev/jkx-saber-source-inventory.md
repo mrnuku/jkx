@@ -2522,3 +2522,7 @@ Retail base archives contain 30 definitions in 17 files, 21 model paths, five tw
 ### Academy SP catalog conversion
 
 Native Q3Sabers.inl reads the effective ext_data/sabers archives. Running tools/build/convert_yavin.py sabers against installed Academy produced 29 native definitions from 30 entries in 17 files, 19 distinct rendered models and seven sounds. The empty entry has no drawable mesh. Yoda references a missing saber_yoda/saber_w.glm and remains unavailable. Blade transforms derive from each GLM. This verifies asset generation only.
+
+### Academy SP equipment selection
+
+Saber.inl validates both slots before replacing either. SaberAttackCycle selects the secondary hilt or staff blade before ordinary style cycling. Active style 6 or 7 requests the converted Academy stance. Existing attack playback still uses medium until the separate combat milestone. Single-style unlock filtering, NPC loadouts and breakage remain open. No MP snapshot fields changed.

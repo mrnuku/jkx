@@ -263,8 +263,16 @@ void idPlayer::UpdateAnimState( ) {
 		if ( idStr::Cmp( legs, "BOTH_RUN2" ) == 0 || idStr::Cmp( legs, "BOTH_WALK1" ) == 0 ) {
 			torso = legs;
 		} else {
-			const int style = networkPlayer ? networkPlayer->SaberStyle( ) : cvarSystem->GetCVarInteger( "saberStyle" );
-			torso = style == 1 ? "BOTH_SABERFAST_STANCE" : style == 3 ? "BOTH_SABERSLOW_STANCE" : "BOTH_STAND2";
+			const int style =
+				networkPlayer ? networkPlayer->SaberStyle( )
+				: jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP
+					? spawnArgs.GetInt( "sab_style", "2" )
+					: cvarSystem->GetCVarInteger( "saberStyle" );
+			torso = style == 6	 ? "BOTH_SABERDUAL_STANCE"
+					: style == 7 ? "BOTH_SABERSTAFF_STANCE"
+					: style == 1 ? "BOTH_SABERFAST_STANCE"
+					: style == 3 ? "BOTH_SABERSLOW_STANCE"
+								 : "BOTH_STAND2";
 			if ( idStr::Cmp( legs, "BOTH_STAND1" ) == 0 ) {
 				legs = torso;
 			}
