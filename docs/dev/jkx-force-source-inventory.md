@@ -274,3 +274,9 @@ Native assertions exercise both angular boundaries. Live lightning exchanges aga
 ### Academy SP paired locks
 
 ForceProtect, ForceAbsorb and ForceRage in wp_saber.cpp start the power before testing saberLockTime. ForcePowerStartJK3 now leaves both animation channels and movement hold to the paired contest while retaining resource and toggle rules. ForceSeeing has no lock test. Lightning rejects a new cast in a lock alongside existing Heal, Speed, Grip and Drain restrictions. Native checks cover gesture ownership. Live paired activation is unqualified.
+
+### Protect damage exceptions
+
+Academy g_combat.cpp G_Damage uses the active physical damage switch, not the disabled per-rank weapon table. The actor and player paths now pass the attacker for crush classification. World crush remains eligible. Actor crush, gas, poison, telefrag, suicide and fatal fall flags bypass Protect. Explicit unprotected and fatal impact flags also bypass Rage. Rank three suppresses native player damage knockback. Other ordinary JKX physical definitions retain the rank reduction. New nonphysical definitions should explicitly opt out via ignore_protect.
+
+Yavin1b, guard starting at 500 HP with Protect and Absorb. World crush 20 and lightning 10 left 495 and 495. Noghri gas 20 then left 490 before the correction and 475 afterward. Actor crush, fatal falls and knockback have source evidence only.

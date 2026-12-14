@@ -3541,7 +3541,7 @@
         "jk3sp": {
           "source": ["game/wp_saber.cpp:ForceProtect"],
           "classification": "specialized",
-          "notes": "Rank three reduced 20 damage to 5 on a Yavin1b actor. Damage-type exceptions remain open.",
+          "notes": "Yavin1b rank three reduced 20 world crush to 5 and left 20 gas unchanged. Fatal impact, actor crush and knockback have source evidence.",
           "status": {"activate": "partial"},
           "reference": "jkx-force-source-inventory.md",
           "owner": "src/game/jkx/jk3sp/force/Powers.inl:ForcePowerStartJK3",

@@ -59,7 +59,8 @@ def run(q4):
                 'spawn rosh_penin_noforce name victim team 1 ignore_enemies 1 health 500 origin "485 -4843 905" angle 180 passive 1 neverDormant 1 forcePower 8',
                 'spawn rosh_penin_noforce name guard title jk3 team 1 ignore_enemies 1 health 500 origin "485 -4143 905" angle 180 passive 1 neverDormant 1 force_protect_level 3 force_protect_until 60000 force_absorb_level 3 force_absorb_until 60000 forcePower 30',
                 "wait 5", "damage guard 20 damage_tower_crush", "wait 3", "testMission guard",
-                "damage guard 10 damage_force_lightning", "wait 3", "testMission guard", "remove guard",
+                "damage guard 10 damage_force_lightning", "wait 3", "testMission guard",
+                "damage guard 20 noghri_gas_damage", "wait 3", "testMission guard", "remove guard",
                 "setviewpos 294 -4843 978 3 0 0", "wait 45", "testMission call drainSetup", "wait 4",
                 "force_drain", "wait 90", "forceStop", "waitMsec 1600", "testMission victim", "echo BEGIN_GRAB", "waitMsec 1300",
                 "setviewpos 437 -4843 978 15 0 0", "waitMsec 800", "testMission call prepareGrab", "wait 4",
@@ -109,7 +110,7 @@ def run(q4):
     assert "FORCE_SAMPLE hp=75 " in grab.partition("BEGIN_HEAL")[2]
     protected = re.findall(r"testMission: name=guard health=(\d+)", drain)
     print("protected", protected)
-    assert protected == ["495", "495"]
+    assert protected == ["495", "495", "475"]
     counter = grab.partition("BEGIN_COUNTER")[2]
     assert "FORCE_ESCAPE actor=counter drain=1 grab=0" in counter, counter[-700:]
     assert "FORCE_DRAIN actor=player1 target=counter" not in counter

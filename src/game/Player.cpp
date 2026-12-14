@@ -15297,7 +15297,7 @@ void idPlayer::CalcDamagePoints( idEntity *inflictor, idEntity *attacker, const 
 		}
 
 	}
-	damage = jkx::ForceDamage( *this, *damageDef, damage );
+	damage = jkx::ForceDamage( *this, attacker, *damageDef, damage );
 	// save some from armor
 	if ( damageDef->GetBool( "noArmor" ) ) {
 		armorSave = 0;
@@ -15514,7 +15514,7 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 
 	knockback *= damageScale;
 
-	if ( knockback != 0 && !fl.noknockback ) {
+	if ( knockback != 0 && !fl.noknockback && jkx::ActiveRank( *this, jkx::campaignPower_t::Protect ) != 3 ) {
 		if ( !gameLocal.isMultiplayer && attacker == this ) {
 			//In SP, no knockback from your own stuff
 			knockback = 0;
@@ -15559,7 +15559,7 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 
 		}
 	}
-	
+
 	if ( damageDef->dict.GetBool( "burn" ) ) {
 		StartSound( "snd_burn", SND_CHANNEL_BODY3, 0, false, NULL );
 	} else if ( damageDef->dict.GetBool( "no_air" ) ) {

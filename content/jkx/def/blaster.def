@@ -177,6 +177,7 @@ entityDef tusken_damage_npc_hard {
 	"noDifficultyScale" "1"
 }
 entityDef noghri_gas_damage {
+	"ignore_protect" "1"
 	"inherit" "academy_melee_damage"
 	"radius" "100"
 	"push" "0"
