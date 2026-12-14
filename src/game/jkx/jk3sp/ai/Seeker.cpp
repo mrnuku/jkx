@@ -2,6 +2,7 @@
 #include "../../../Game_local.h"
 #include "../../../Projectile.h"
 #include "../../../ai/AI_Manager.h"
+#include "../../../../aas/AASFile.h"
 #include "Seeker.h"
 
 CLASS_DECLARATION( idEntity, jkxSeeker )
@@ -57,6 +58,10 @@ void jkxSeeker::Spawn( ) {
 }
 
 void jkxSeeker::Save( idSaveGame *savefile ) const {
+	if ( developer.GetBool( ) ) {
+		gameLocal.Printf( "SEEKER_SAVE owner=%d enemy=%d ammo=%d next=%d scan=%d phase=%f\n", owner.GetSpawnId( ),
+						  enemy.GetSpawnId( ), count, attackDelay, enemyCheckDebounceTime, phase );
+	}
 	owner.Save( savefile );
 	enemy.Save( savefile );
 	savefile->WriteInt( attackDelay );
@@ -72,6 +77,10 @@ void jkxSeeker::Restore( idRestoreGame *savefile ) {
 	savefile->ReadInt( enemyCheckDebounceTime );
 	savefile->ReadInt( count );
 	savefile->ReadFloat( phase );
+	if ( developer.GetBool( ) ) {
+		gameLocal.Printf( "SEEKER_RESTORE owner=%d enemy=%d ammo=%d next=%d scan=%d phase=%f\n", owner.GetSpawnId( ),
+						  enemy.GetSpawnId( ), count, attackDelay, enemyCheckDebounceTime, phase );
+	}
 }
 
 bool jkxSeeker::Visible( const idActor &actor ) const {
@@ -122,6 +131,31 @@ void jkxSeeker::Fire( const idActor &target ) {
 	}
 }
 
+// Use the actor hull for final clearance. AAS may use a larger bounding box.
+static bool SeekerPathToGoal( idAAS *aas, const idVec3 &origin, idVec3 &goal ) {
+	if ( !aas || !aas->GetSettings( ) ) {
+		return false;
+	}
+	const idVec3   size = aas->GetSettings( )->boundingBoxes[ 0 ][ 1 ];
+	const idBounds search( -size, size );
+	const int	   flags = AREA_REACHABLE_WALK | AREA_REACHABLE_FLY;
+	const int	   from	 = aas->PointReachableAreaNum( origin, search, flags );
+	const int	   to	 = aas->PointReachableAreaNum( goal, search, flags );
+	if ( !from || !to || from == to ) {
+		return false;
+	}
+	idVec3 start = origin;
+	idVec3 end	 = goal;
+	aas->PushPointIntoAreaNum( from, start );
+	aas->PushPointIntoAreaNum( to, end );
+	aasPath_t path;
+	if ( !aas->FlyPathToGoal( path, from, start, to, end, TFL_FLY | TFL_AIR | TFL_WALK ) ) {
+		return false;
+	}
+	goal = path.moveGoal;
+	return true;
+}
+
 void jkxSeeker::Think( ) {
 	idPlayer *player = owner.GetEntity( );
 	if ( !player || player->health <= 0 || health <= 0 || count <= 0 ) {
@@ -146,18 +180,42 @@ void jkxSeeker::Think( ) {
 			Fire( *target );
 		}
 	} else {
-		const float angle = MS2SEC( gameLocal.time ) + phase;
-		goal = player->GetPhysics( )->GetOrigin( ) + idVec3( 56 * idMath::Cos( angle ), 56 * idMath::Sin( angle ), 64 );
+		goal = player->GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 64 );
+		if ( origin.Dist2XY( goal ) < Square( 80.0f ) ) {
+			const float angle = MS2SEC( gameLocal.time ) + phase;
+			goal += idVec3( 56 * idMath::Cos( angle ), 56 * idMath::Sin( angle ), 0 );
+		} else {
+			goal.z = player->GetEyePosition( ).z;
+		}
+	}
+	const idVec3 pursuit = goal - origin;
+	const bool	 advance = !target || pursuit.LengthSqr( ) > Square( 80.0f );
+	if ( advance ) {
+		trace_t ahead;
+		gameLocal.TraceBounds( this, ahead, origin, goal, seekerBounds, MASK_PLAYERSOLID, this );
+		if ( ahead.fraction < 1 && ahead.c.entityNum != ( target ? target->entityNumber : player->entityNumber ) ) {
+			if ( SeekerPathToGoal( gameLocal.GetAAS( spawnArgs.GetString( "use_aas", "aas32" ) ), origin, goal ) ) {
+				if ( g_debugWeapon.GetBool( ) ) {
+					gameLocal.Printf( "SEEKER_ROUTE from=%s goal=%s\n", origin.ToString( 1 ), goal.ToString( 1 ) );
+				}
+			}
+		}
 	}
 	idVec3		direction = goal - origin;
 	const float distance  = direction.Normalize( );
 	if ( distance > 0 ) {
 		SetAxis( idAngles( 0, direction.ToYaw( ), 0 ).ToMat3( ) );
-		if ( !target || distance > 80 ) {
+		if ( advance ) {
 			const float step = Min( distance, MS2SEC( gameLocal.msec ) * 500.0f );
 			trace_t		trace;
 			gameLocal.TraceBounds( this, trace, origin, origin + direction * step, seekerBounds, MASK_PLAYERSOLID,
 								   this );
+			if ( trace.fraction < 1 ) {
+				idVec3 slide = direction * ( step * ( 1 - trace.fraction ) );
+				slide.ProjectOntoPlane( trace.c.normal );
+				const idVec3 start = trace.endpos;
+				gameLocal.TraceBounds( this, trace, start, start + slide, seekerBounds, MASK_PLAYERSOLID, this );
+			}
 			SetOrigin( trace.endpos );
 		}
 	}

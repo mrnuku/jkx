@@ -2333,7 +2333,7 @@
             "game/g_cmds.cpp:Cmd_UseSeeker_f"
           ],
           "classification": "exclusive",
-          "notes": "Yavin1b deployment, reuse block and shots observed. Navigation recovery, pain and restore remain unverified.",
+          "notes": "Yavin1b deployment, reuse, shots and mid-combat reload observed. Blocked pursuit uses Q4 AAS. Recovery and pain remain unverified.",
           "status": {
             "rule": "partial"
           },
