@@ -335,3 +335,9 @@ The native skeletal-skin contact-tag option reads the unique rigid *weapon surfa
 G_TuskenAttackAnimDamage is shared by AI_Tusken and AI_Stormtrooper. JKX samples the bound hand at -25, 0 and +25 ms within each open window and stops after the first damageable hit per decision. The native policy checks the strict boundaries for cuts 1 to 3 and the lunge. The campaign fixture uses Academy humanoids on a temporary Yavin1b platform. It does not supply species AI.
 
 On medium, a Tusken lunge changed 500 to 486. Noghri contacts dealt 16, 17, 15 and 20 to opposing actors. The initial friendly fixture halved damage through the native teamScale rule. Separate unobstructed swings missed. A concussion alternate shot through four opponents at 120-unit spacing left 775, 775, 775 and 1000 from 1000 each. This checks the three-hit cap, not maximum range. Secondary knockdown reactions remain open.
+
+### Seeker navigation and restore
+
+The campaign seeker uses the original 80-unit horizontal orbit threshold. Farther away it pursues the owner, asking Q4 FlyPathToGoal for an intermediate goal if the swept path is blocked. Native hull sweeps and plane sliding constrain the next step. No routes are serialized. A blocked AAS route was not observed in the initial open clearing.
+
+The Yavin1b save after the first shot retained both actor handles, 29 shots, attack and scan deadlines and the orbit phase (4.290161). The restored seeker fired with 28 remaining and continued to 25. This qualifies live reload with a hostile target.

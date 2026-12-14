@@ -44,7 +44,9 @@ def run(q4):
                  "waitMsec 900", "testWeaponScope weapon_saber", "waitMsec 1500", "testMission player1",
                  "testMission call meleePose", "waitMsec 500", "setviewpos 294 -4843 510 90", "waitMsec 1200",
                  'spawn academy_reborn name resident navgoal_radius 64 navgoal_name resident source_script_targetname resident origin "368 -4656 470" angle 180',
-                 "waitMsec 500", "invnext", "wait 10", "echo SELECT_DRONE", "invuse", "waitMsec 200", "echo REPEAT_DRONE", "use_seeker", "waitMsec 3500", "quit"]
+                 "waitMsec 500", "invnext", "wait 10", "echo SELECT_DRONE", "invuse", "waitMsec 200", "echo REPEAT_DRONE", "use_seeker",
+                 "waitMsec 500", "saveGame academy_drone", "wait 20", "loadGame academy_drone", "wait 60",
+                 "waitMsec 3800", "quit"]
     if unit.exists() or cfg.exists():
         raise FileExistsError(unit)
     try:
@@ -63,7 +65,14 @@ def run(q4):
     slots = re.findall(r"testMissionPlayer: name=player1 .*? weapon=(\d+)", log)
     drones = re.findall(r"ACADEMY_SEEKER deploy=\d+ inventory=(\d+)", log)
     shots = re.findall(r"ACADEMY_SEEKER target=\d+ ammo=(\d+)", log)
-    print(drones, shots)
+    saved = re.findall(r"SEEKER_SAVE (.*)", log)
+    restored = re.findall(r"SEEKER_RESTORE (.*)", log)
+    print(drones, shots, saved, restored)
+    if len(saved) != 1 or restored != saved:
+        raise AssertionError("Seeker restore changed controller state")
+    after = re.findall(r"ACADEMY_SEEKER target=\d+ ammo=(\d+)", log.partition("SEEKER_RESTORE")[2])
+    if not after or int(after[0]) != int(re.search(r"ammo=(\d+)", saved[0])[1]) - 1:
+        raise AssertionError("Seeker ammunition did not resume")
     if (drones != ["4"] or not shots or shots[0] != "29" or
             "ACADEMY_SEEKER deploy=" not in log.split("REPEAT_DRONE")[0]):
         raise AssertionError(PROFILE / f"jkx/logs/{label}.log")
