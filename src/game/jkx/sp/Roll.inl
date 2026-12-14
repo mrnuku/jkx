@@ -9,6 +9,9 @@ static void TryRoll( idPlayer &player, idPhysics_Player &physics, idAnimator &an
 	}
 	const char *torso = animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimName( );
 	const char *legs  = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimName( );
+	if ( academy && move >= jkx::LS_JUMPATTACK_CART_LEFT && move <= jkx::LS_LEAP_ATTACK ) {
+		return;
+	}
 	if ( !jkx::PlayerCanRoll( move, jkx::SaberInSpecialAttack( torso ), jkx::SpinningSaberAnim( legs ),
 							  jkx::JumpCameraAllowsFlip( player ) ) ) {
 		return;
