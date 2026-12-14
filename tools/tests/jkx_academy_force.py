@@ -65,7 +65,10 @@ def run(q4):
                 "setviewpos 437 -4843 978 15 0 0", "waitMsec 800", "testMission call prepareGrab", "wait 4",
                 "force_drain", "waitMsec 1200", "forceStop", "waitMsec 5100", "echo BEGIN_HEAL",
                 "testMission call prepareHeal", "wait 4", "force heal", "waitMsec 2400", "testMission call forceSample",
-                "wait 5", "echo BEGIN_HUNTER",
+                "wait 5", "echo BEGIN_COUNTER",
+                "setviewpos 294 -3950 978 3 0 0", "testMission call unlockPowers",
+                'spawn academy_reborn name counter title jk3 team 1 health 500 origin "485 -3950 905" angle 180 neverDormant 1 force_push_level 3 evasion 10',
+                "waitMsec 800", "force_drain", "waitMsec 1100", "forceStop", "remove counter", "echo BEGIN_HUNTER",
                 "notarget", "god", "setviewpos 294 -4450 978 0 0 0",
                 'spawn academy_reborn name hunter team 1 health 500 origin "780 -4450 905" angle 180 locked_enemy 1 neverDormant 1 force_protect_level 3 force_absorb_level 3 force_rage_level 3 force_drain_level 3',
                 "wait 5", "testMission call duelSetup", "waitMsec 6000", "testMission hunter", "quit"]
@@ -107,6 +110,10 @@ def run(q4):
     protected = re.findall(r"testMission: name=guard health=(\d+)", drain)
     print("protected", protected)
     assert protected == ["495", "495"]
+    counter = grab.partition("BEGIN_COUNTER")[2]
+    assert "FORCE_ESCAPE actor=counter drain=1 grab=0" in counter, counter[-700:]
+    assert "FORCE_DRAIN actor=player1 target=counter" not in counter
+    assert "FORCE_STOP actor=player1 power=drain" in counter
     assert decisions, "no autonomous Academy cast"
 
 

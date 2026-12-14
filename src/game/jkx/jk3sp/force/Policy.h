@@ -54,6 +54,12 @@ constexpr int RageRecovery( int now, int end ) {
 	return now + 10000 - ( end > now ? end - now : 0 );
 }
 
+// WP_ForcePowerRun rolls once per held check. ForceShootDrain rolls per eligible trace.
+constexpr int BreakForceBound( int evasion, int skill, bool drain, bool grab ) {
+	const int bound = 101 - evasion * ( grab ? 8 : 10 ) - skill * ( !drain ? 20 : grab ? 15 : 12 );
+	return bound > 0 ? bound : 1;
+}
+
 constexpr int DrainAmount( int rank, bool grabbed, int absorb ) {
 	return absorb ? ( rank > absorb ? rank - absorb : 0 ) : rank + ( grabbed ? 4 : 1 );
 }

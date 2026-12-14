@@ -29,9 +29,29 @@ inline void ForcePowerDrain( idActor &actor, int amount ) {
 	}
 }
 
+inline bool ForceClass( const idEntity &target, const char *name ) {
+	return !idStr::Icmp( target.spawnArgs.GetString( "npc_class", target.GetEntityDefName( ) ), name );
+}
+
+inline bool CanHoldJK3( const idEntity &target, bool drain ) {
+	if ( target.spawnArgs.GetBool( "emplaced" ) || ForceClass( target, "hazard_trooper" ) ||
+		 ForceClass( target, "rancor" ) || ForceClass( target, "wampa" ) ) {
+		return false;
+	}
+	return !drain || !( ForceClass( target, "rockettrooper" ) || ForceClass( target, "lizard" ) ||
+						ForceClass( target, "murjj" ) || ForceClass( target, "swamp" ) );
+}
+
 bool ForceDrainJK3( idActor &actor, const idVec3 &forward, bool held );
 bool ForcePowerStartJK3( idActor &actor, campaignPower_t power );
 void ForcePowerStopJK3( idActor &actor, campaignPower_t power );
+
+inline void StopForceDefenses( idActor &actor ) {
+	if ( AcademyForce( actor ) ) {
+		ForcePowerStopJK3( actor, campaignPower_t::Protect );
+		ForcePowerStopJK3( actor, campaignPower_t::Absorb );
+	}
+}
 void ForcePowersUpdateJK3( idActor &actor, bool allowed );
 int AbsorbConversion( idEntity &target, int level, int spent );
 int ForceDamage( idActor &actor, const idDict &def, int damage );

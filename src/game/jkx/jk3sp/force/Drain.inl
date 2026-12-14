@@ -4,7 +4,11 @@ static bool Drainable( idActor &caster, idEntity *target ) {
 		   target->fl.takedamage && !target->IsHidden( ) && !target->spawnArgs.GetBool( "force_immune" ) &&
 		   !target->IsType( jkxGroundDroid::Type ) && !target->IsType( jkxImperialProbe::Type ) &&
 		   !target->IsType( jkxGalakMech::Type ) && !target->spawnArgs.GetBool( "droid" ) &&
-		   static_cast<idActor *>( target )->team != caster.team && !jkxSaberMoveController::IsPaired( target );
+		   !ForceClass( *target, "sand_creature" ) && !ForceClass( *target, "atst" ) &&
+		   !ForceClass( *target, "minemonster" ) && !ForceClass( *target, "seeker" ) &&
+		   !ForceClass( *target, "sentry" ) && !ForceClass( *target, "saber_droid" ) &&
+		   !ForceClass( *target, "assassin_droid" ) && static_cast<idActor *>( target )->team != caster.team &&
+		   !jkxSaberMoveController::IsPaired( target );
 }
 
 static void StopDrain( idActor &caster ) {
@@ -16,6 +20,16 @@ static void StopDrain( idActor &caster ) {
 		StartJK2ForceGesture( static_cast<idPlayer &>( caster ),
 							  grab ? "BOTH_FORCE_DRAIN_GRAB_END" : "BOTH_FORCE_DRAIN_RELEASE", 0 );
 	}
+}
+
+static bool CheckForceDraineeStopMe( idActor &caster, idEntity &victim, bool grab ) {
+	if ( !victim.IsType( jkxJedi::Type ) || !static_cast<jkxJedi &>( victim ).BreakForceJK3( caster, true, grab ) ) {
+		return false;
+	}
+	victim.spawnArgs.Delete( "force_drain_grabbed" );
+	ForcePowerStopJK3( caster, campaignPower_t::Drain );
+	caster.spawnArgs.SetInt( "force_drain_ready", gameLocal.time + 4000 );
+	return true;
 }
 
 static void ForceDrainDamage( idActor &caster, idEntity &victim, int rank, bool grab, const idVec3 &direction ) {
@@ -76,11 +90,15 @@ bool ForceDrainJK3( idActor &caster, const idVec3 &forward, bool held ) {
 	if ( !active ) {
 		idEntity  *target = DrainTrace( caster, eye, eye + forward * 64.0f );
 		const bool grab	  = !args.GetBool( "saber_active" ) && Drainable( caster, target ) &&
-							caster.GetPhysics( )->HasGroundContacts( ) && target->GetPhysics( )->HasGroundContacts( );
+							CanHoldJK3( *target, true ) && caster.GetPhysics( )->HasGroundContacts( ) &&
+							target->GetPhysics( )->HasGroundContacts( );
 		if ( !grab && rank == 1 ) {
 			return false;
 		}
 		if ( grab ) {
+			if ( target->IsType( jkxJedi::Type ) && static_cast<jkxJedi *>( target )->RepelDrain( caster, rank ) ) {
+				return false;
+			}
 			args.SetInt( "force_drain_target", gameLocal.GetSpawnId( target ) );
 		} else {
 			ForcePowerStopJK3( caster, campaignPower_t::Protect );
@@ -116,6 +134,9 @@ bool ForceDrainJK3( idActor &caster, const idVec3 &forward, bool held ) {
 			ForcePowerStopJK3( caster, campaignPower_t::Drain );
 			return false;
 		}
+		if ( CheckForceDraineeStopMe( caster, *target, true ) ) {
+			return false;
+		}
 		args.SetInt( "force_stand_until", now + 100 );
 		target->spawnArgs.SetInt( "force_drain_grabbed", now + 100 );
 	}
@@ -136,6 +157,9 @@ bool ForceDrainJK3( idActor &caster, const idVec3 &forward, bool held ) {
 	} else if ( rank == 2 ) {
 		idEntity *target = DrainTrace( caster, eye, eye + forward * 512.0f );
 		if ( Drainable( caster, target ) ) {
+			if ( CheckForceDraineeStopMe( caster, *target, false ) ) {
+				return false;
+			}
 			ForceDrainDamage( caster, *target, rank, false, forward );
 			++drained;
 		}
@@ -152,6 +176,9 @@ bool ForceDrainJK3( idActor &caster, const idVec3 &forward, bool held ) {
 			const idVec3 center = target->GetPhysics( )->GetAbsBounds( ).GetCenter( );
 			idVec3		 dir	= center - hand;
 			if ( dir.Normalize( ) < 512 && dir * forward >= 0.5f && DrainTrace( caster, hand, center ) == target ) {
+				if ( CheckForceDraineeStopMe( caster, *target, false ) ) {
+					continue;
+				}
 				ForceDrainDamage( caster, *target, rank, false, dir );
 				++drained;
 			}
