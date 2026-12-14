@@ -1,5 +1,14 @@
 #include "src/game/jkx/jk2mp/ai/BotTactics.h"
 #include "src/game/jkx/sp/ai/Companion.h"
+#include "src/game/jkx/jk3sp/ai/Infantry.h"
+
+static_assert( jkx::TuskenAttack( false, false, 72, 32, 0 ) == jkx::infantryAttack_t::Strike );
+static_assert( jkx::TuskenAttack( false, false, 96, 32, 0 ) == jkx::infantryAttack_t::Alternate );
+static_assert( jkx::TuskenAttack( false, false, 97, 32, 0 ) == jkx::infantryAttack_t::Chase );
+static_assert( jkx::TuskenAttack( true, false, 120, 32, 2999 ) == jkx::infantryAttack_t::Alternate );
+static_assert( jkx::TuskenAttack( true, false, 120, 32, 3000 ) == jkx::infantryAttack_t::Chase );
+static_assert( jkx::TuskenAttack( true, true, 48, 32, 0 ) == jkx::infantryAttack_t::Sniper );
+static_assert( jkx::NoghriMelee( 47 * 47 ) && !jkx::NoghriMelee( 48 * 48 ) );
 
 static_assert( jkx::FollowLeaderAttackJK3( true, true, false, false ) == jkx::followerCombat_t::HUNT );
 static_assert( jkx::FollowLeaderAttackJK3( true, false, false, false ) == jkx::followerCombat_t::SHOOT );
