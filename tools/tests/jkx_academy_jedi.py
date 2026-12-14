@@ -53,7 +53,11 @@ def roster():
             if name == "cultist_destroyer":
                 assert speed == (72 if gait == "walk" else 230)
         actors[name] = fields
-    assert len(actors) == 40 and len(models) == 18
+    assert len(actors) == 42 and len(models) == 19
+    assert actors["rosh_dark"]["darkRosh"] == "1"
+    for twin in ("dkothos", "vkothos"):
+        assert actors[twin]["healRoshCount"] == "100" and actors[twin]["healRosh"] == "1"
+        assert actors[twin]["no_ranged_fire"] == "1" and actors[twin]["saber_equipped"] == "0"
     assert actors["tavion_scepter"]["scepter"] == "1"
     for joint in ("flash", "weapon"):
         assert f'"{joint}_joint"' in profiles

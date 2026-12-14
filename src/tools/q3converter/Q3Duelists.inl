@@ -58,6 +58,11 @@ static void DuelistDefinition( const char *role, const idStr &mesh, const idDict
 )def";
 	idStr npcClass = profile.GetString( "class" );
 	npcClass.StripLeading( "class_" );
+	if ( !idStr::Icmp( role, "dkothos" ) || !idStr::Icmp( role, "vkothos" ) ) {
+		out += "\"healRosh\" \"1\"\n\"no_ranged_fire\" \"1\"\n\"healRoshCount\" \"100\"\n";
+	} else if ( !idStr::Icmp( role, "rosh_dark" ) ) {
+		out += "\"darkRosh\" \"1\"\n";
+	}
 	if ( !idStr::Icmp( role, "kyle_boss" ) ) {
 		out += "\"spawnflags\" \"1\"\n";
 	}
@@ -158,7 +163,9 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 										 "kyle_boss",
 										 "luke",
 										 "desann",
-										 "rosh_dark" };
+										 "rosh_dark",
+										 "dkothos",
+										 "vkothos" };
 	idList<assetReference_t> sources;
 	if ( !assets.List( "ext_data/npcs", ".npc", sources, bspSettings_t( ), true ) ) {
 		return false;
