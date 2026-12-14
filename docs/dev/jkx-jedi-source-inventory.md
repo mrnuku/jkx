@@ -528,3 +528,5 @@ Jedi_CheckFlipEvasions raises the lateral hull floor by STEPSIZE. Academy checks
 ### Dual saber flight
 
 Academy Jedi_Combat, PM_WeaponLightsaber, cg_players.cpp and wp_saber.cpp agree that only saber zero flies. A lit bound offhand keeps its own index-eight history and action channels while the primary guides and returns. A staff rear blade belongs to the thrown hilt. The previous request for two independently airborne sabers is superseded by this source comparison. Alora retains her dedicated launch animation.
+
+Academy Jedi_CombatDistance now uses rank and class chances, power knowledge, Pull, Lightning, ranged Drain, Grip and throw order. Active casts and ally delays suppress new attacks. Native tests cover scale precedence and inclusive Grip angles. Live draw order remains unqualified.

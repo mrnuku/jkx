@@ -1880,7 +1880,7 @@
         "jk3sp": {
           "source": ["game/AI_Jedi.cpp:Jedi_AttackDecide"],
           "classification": "specialized",
-          "notes": "Class counters and lock pressure use boss precedence. A lit dual offhand can attack while the primary is airborne. Scepter and recharge requests exist. Paired grabs, kata and other special attacks remain incomplete.",
+          "notes": "Class counters and lock pressure use boss precedence. A lit dual offhand can attack while the primary is airborne. Force opportunities use class and rank, hand powers precede throw, and active casts suppress attack requests. Scepter and recharge requests exist. Paired grabs, kata and other special attacks remain incomplete.",
           "status": {"decision": "partial"},
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::AttackDecide",

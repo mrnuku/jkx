@@ -1,8 +1,25 @@
 #pragma once
 #include "../../ai/JediTactics.h"
 
-// Raven Academy AI_Jedi.cpp, Jedi_Aggression and Jedi_ReCalcParryTime.
+// Raven Academy AI_Jedi.cpp, Jedi_CombatDistance, Jedi_Aggression and Jedi_ReCalcParryTime.
 namespace jkx {
+inline int JediPowerScaleJK3( jk2::jediRank_t rank, int skill, bool kyleBoss, bool bossVsPlayer, bool master ) {
+	if ( kyleBoss ) {
+		return 4;
+	}
+	if ( bossVsPlayer ) {
+		return 8 - skill * 2;
+	}
+	if ( master ) {
+		return 1;
+	}
+	return rank == jk2::RANK_ENSIGN ? 2 : rank >= jk2::RANK_LT_JG ? 5 : 0;
+}
+
+inline bool JediGripFacingJK3( float yaw, float pitch ) {
+	return yaw >= -20 && yaw <= 20 && pitch >= -30 && pitch <= 30;
+}
+
 // AI_Jedi.cpp Jedi_SaberBlockGo checks occupation after the first draw.
 template<class Random>
 inline const char *JediButterflyJK3( Random &random, bool fastClass, bool alora, int jumpCharge, bool occupied ) {
