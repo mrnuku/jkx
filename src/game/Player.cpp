@@ -20,6 +20,7 @@
 #include "jkx/weapon/Blaster.h"
 #include "jkx/weapon/DeployedCharge.h"
 #include "jkx/weapon/WeaponFire.h"
+#include "jkx/jk3sp/weapon/Selection.h"
 #include "jkx/weapon/ArsenalPickupPolicy.h"
 #include "jkx/weapon/JK2CombatPolicy.h"
 #include "jkx/weapon/SaberSweep.h"
@@ -8311,6 +8312,22 @@ void idPlayer::NextBestWeapon( void ) {
 idPlayer::NextWeapon
 ===============
 */
+static bool SelectionReadyJK3( int switchTime, int originalSlot ) {
+	return jkx::SelectionReadyJK3( gameLocal.time, switchTime ? switchTime - WEAPON_SWITCH_DELAY : 0,
+								   originalSlot == IMPULSE_2 );
+}
+
+static int SetWeaponSelectTime( idPlayer &player ) {
+	int selected = gameLocal.time;
+	if ( jkx::GameVariant( player.GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP ) {
+		selected =
+			jkx::SelectionTimeJK3( selected, player.classicSelector.itemEndTime, player.classicSelector.forceEndTime );
+		player.classicSelector.itemEndTime	= 0;
+		player.classicSelector.forceEndTime = 0;
+	}
+	return selected + WEAPON_SWITCH_DELAY;
+}
+
 void idPlayer::NextWeapon( void ) {
 	const char *weap;
 	int w;
@@ -8349,6 +8366,9 @@ void idPlayer::NextWeapon( void ) {
 	w = idealWeapon;
 	while ( true ) {
 		if ( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP ) {
+			if ( !SelectionReadyJK3( weaponSwitchTime, idealWeapon ) ) {
+				return;
+			}
 			w = jkxWeaponFire::CycleWeaponJK3( *this, idealWeapon, true );
 			break;
 		}
@@ -8381,7 +8401,7 @@ void idPlayer::NextWeapon( void ) {
 		}
 
 		idealWeapon = w;
-		weaponSwitchTime = gameLocal.time + WEAPON_SWITCH_DELAY;
+		weaponSwitchTime = SetWeaponSelectTime( *this );
 		UpdateHudWeapon();
 	}
 }
@@ -8428,6 +8448,9 @@ void idPlayer::PrevWeapon( void ) {
 	w = idealWeapon;
 	while ( true ) {
 		if ( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP ) {
+			if ( !SelectionReadyJK3( weaponSwitchTime, idealWeapon ) ) {
+				return;
+			}
 			w = jkxWeaponFire::CycleWeaponJK3( *this, idealWeapon, false );
 			break;
 		}
@@ -8460,7 +8483,7 @@ void idPlayer::PrevWeapon( void ) {
 		}
 
 		idealWeapon = w;
-		weaponSwitchTime = gameLocal.time + WEAPON_SWITCH_DELAY;
+		weaponSwitchTime = SetWeaponSelectTime( *this );
 		UpdateHudWeapon();
 	}
 }
@@ -8481,6 +8504,11 @@ idPlayer::SelectWeapon
 */
 void idPlayer::SelectWeapon( int num, bool force ) {
 	const char *weap;
+	const bool	academyInput =
+		!force && jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP;
+	if ( academyInput && !SelectionReadyJK3( weaponSwitchTime, currentWeapon ) ) {
+		return;
+	}
 	if ( IsJK2ForceWorld( ) && spawnArgs.GetBool( "lock_player_weapons" ) ) {
 		return;
 	}
@@ -8558,7 +8586,10 @@ void idPlayer::SelectWeapon( int num, bool force ) {
 		} else {
 			idealWeapon = num;
 		}
-		UpdateHudWeapon();
+		if ( academyInput ) {
+			weaponSwitchTime = SetWeaponSelectTime( *this );
+		}
+		UpdateHudWeapon( );
 	}
 }
 

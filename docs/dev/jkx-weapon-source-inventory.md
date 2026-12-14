@@ -321,3 +321,7 @@ The staged Yavin1b fixture granted inventory, selected the seeker after the port
 ### Campaign depletion
 
 Both CG_OutOfAmmoChange implementations search downward from the rocket to the saber. The shared loop previously cast the number to an Outcast enum. It now resolves number 2 to the Academy blaster pistol or the Outcast Bryar according to the wielder. The manual cycle places concussion before rocket, but the retail depletion loop omits it. CheckWeaponNumbers tests the nine candidates for both titles. Live depletion, remote selection and the 200/500 ms selection guards need separate qualification.
+
+### Academy selection timing
+
+CG_WeaponSelectable rejects selections below 200 ms, or 500 ms when leaving the saber. SetWeaponSelectTime adds 130 ms when replacing either live inventory or Force selector and clears both. JKX stores the selector epoch with the existing Q4 HUD delay and checks elapsed time independently of lowering. The native policy fixture checks both edges and exact expiry. Normal key and cycle input passed on Yavin1b, with E-11 ammo controls on Pit. Frame-exact boundaries were tested in policy only.

@@ -574,6 +574,11 @@ static bool CheckIdleDecisions( ) {
 
 static bool CheckWeaponNumbers( ) {
 	using namespace jkx;
+	static_assert( !SelectionReadyJK3( 1199, 1000, false ) && SelectionReadyJK3( 1200, 1000, false ) );
+	static_assert( !SelectionReadyJK3( 1499, 1000, true ) && SelectionReadyJK3( 1500, 1000, true ) );
+	static_assert( SelectionTimeJK3( 1000, 1000, 999 ) == 1000 );
+	static_assert( SelectionTimeJK3( 1000, 1001, 0 ) == 1130 );
+	static_assert( SelectionTimeJK3( 1000, 0, 1001 ) == 1130 );
 	static_assert( NpcAttackJK3( weapon_t::WP_JAWA, true ) == npcAttack_t::Primary );
 	static_assert( NpcAttackJK3( weapon_t::WP_BLASTER_PISTOL, true ) == npcAttack_t::Secondary );
 	static_assert( NpcAttackJK3( weapon_t::WP_SCEPTER, true ) == npcAttack_t::Primary );

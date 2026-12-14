@@ -2,6 +2,16 @@
 #include "../../weapon/WeaponIdentity.h"
 
 namespace jkx {
+// CG_WeaponSelectable and SetWeaponSelectTime use the start of the selector,
+// not the instant the lowered weapon changes hands.
+constexpr bool SelectionReadyJK3( int now, int selected, bool saber ) {
+	return now - selected >= ( saber ? 500 : 200 );
+}
+
+constexpr int SelectionTimeJK3( int now, int inventoryEnd, int forceEnd ) {
+	return now + ( inventoryEnd > now || forceEnd > now ? 130 : 0 );
+}
+
 // CG_NextWeapon_f and CG_PrevWeapon_f are asymmetric. Reverse may visit
 // baton and melee. Forward wraps from the det pack straight to the saber.
 inline int CycleWeaponJK3( int current, bool next ) {
