@@ -274,6 +274,7 @@ def main() -> None:
     parser.add_argument("--escort-alert", action="store_true", help="compare default and follower memory of friendly blaster alerts")
     parser.add_argument("--escort", action="store_true", help="test Jan following a distant leader and holding below a nearby elevated leader")
     parser.add_argument("--escort-attack", action="store_true", help="compare follower movement during torso and leg attack clips")
+    parser.add_argument("--escort-protection", action="store_true", help="check a follower respecting surrender and forced march")
     parser.add_argument("--mixed-escort", action="store_true", help="compare Outcast and Academy spacing in one scene")
     parser.add_argument("--escort-backup", action="store_true", help="check Jan backing away from a stationary nearby leader")
     parser.add_argument("--escort-sight", action="store_true", help="check follow spacing when a friendly blocks the muzzle lane")
@@ -924,8 +925,8 @@ def main() -> None:
             "waitMsec 350", "openq4_testInput 1450 forward 127", "waitMsec 20200",
             """script 'sys.println("LANDING_REACHED " + $q3_jan_347.jkxNavGoalStatus("leave_lift"))'""",
         ]
-    if args.follow_target:
-        label = "kejim-follow-target"
+    if args.follow_target or args.escort_protection:
+        label = "kejim-escort-protection" if args.escort_protection else "kejim-follow-target"
         config = profile / "jkx/configs" / (label + ".cfg")
         commands = [
             "developer 1", "devmap jk2/kejim_post", "waitMsec 1800", "god", "notarget", "killMonsters",
@@ -1039,6 +1040,16 @@ def main() -> None:
                     'spawn jan name other_team team 1 origin "282 -1796 -62" angle 180 behavior bs_wait',
                     "waitMsec 1200", "testMission escort", """script '$other_team.remove()'""",
                     "setviewpos 100 -1796 8 0", "waitMsec 500", "testMission escort"]
+    if args.escort_protection:
+        commands = commands[:commands.index("waitMsec 500")] + [
+            "g_debugWeapon 1", """script '$subject.setKey("surrenderTime", "999999")'""",
+            "waitMsec 500", """script '$escort.setNamedLeader("kyle")'""",
+            """script '$escort.jkxSetActor("SET_BEHAVIOR_STATE", 2)'""",
+            """script '$escort.setNamedEnemy("subject")'""", "echo PROTECTED", "waitMsec 3500",
+            """script '$subject.setKey("forced_march", "1")'""",
+            """script '$subject.setKey("surrenderTime", "0")'""", "waitMsec 2600",
+            """script 'sys.println("PROTECTED_TARGET " + ($escort.getEnemy() == $subject))'""",
+            "echo RELEASED", """script '$subject.setKey("forced_march", "0")'""", "waitMsec 5500"]
     if args.mixed_escort:
         label = "kejim-mixed-escort"
         config = profile / "jkx/configs" / (label + ".cfg")
@@ -1625,6 +1636,13 @@ void startRaisedJump() {
                           "+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                           "+set", "r_mode", "-1", "+set", "r_windowWidth", "1920", "+set", "r_windowHeight", "1080",
                           "+exec", "configs/" + config.name], 340 if args.lost_enemy or args.exterior_alarm_generator else 180, visible=True)
+    if args.escort_protection:
+        protected, marker, released = log.partition("\nRELEASED")
+        shots = "WEAPON_SHOT actor=escort "
+        print("Escort shots during protection and after release", protected.count(shots), released.count(shots))
+        if not marker or "PROTECTED_TARGET 1" not in protected or shots in protected or shots not in released:
+            raise RuntimeError("Follower failed protection or resumed-fire check")
+        return
     if args.mixed_escort:
         def origin(name):
             samples = re.findall(rf"testMission: name={name} .*? origin=\(([^)]+)\)", log)

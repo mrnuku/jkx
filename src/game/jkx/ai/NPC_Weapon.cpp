@@ -349,7 +349,24 @@ void jkxNPC::StaffTrace( ) {
 	}
 }
 
+// NPC_ExecuteBState clears both attack buttons after dispatch in both SP games.
+// Recheck on the animation event because protection can begin during windup.
+bool jkxNPC::ProtectedOpponent( const idEntity *target ) const {
+	if ( !target ) {
+		return false;
+	}
+	if ( target->spawnArgs.GetBool( "no_npc_shots" ) ) {
+		return true;
+	}
+	return team == AITEAM_MARINE && target->IsType( jkxNPC::Type ) &&
+		   ( target->spawnArgs.GetInt( "surrenderTime" ) > gameLocal.time ||
+			 target->spawnArgs.GetBool( "forced_march" ) );
+}
+
 bool jkxNPC::Attack( const char *attackName, jointHandle_t joint, idEntity *target, const idVec3 &pushVelocity ) {
+	if ( ProtectedOpponent( target ) ) {
+		return false;
+	}
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "%d %s: attack %s from %s at %s\n", gameLocal.time, name.c_str( ), attackName,
 						  joint != INVALID_JOINT ? animator.GetJointName( joint ) : "-",
@@ -432,8 +449,8 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 		return NULL;
 	}
 	// A target can become protected after an attack animation was selected.
-	if ( ( target != NULL && target->spawnArgs.GetBool( "no_npc_shots" ) ) ||
-		 ( !authoredFire && spawnArgs.GetBool( "no_ranged_fire" ) ) || spawnArgs.GetBool( "weapon_none" ) ) {
+	if ( ProtectedOpponent( target ) || ( !authoredFire && spawnArgs.GetBool( "no_ranged_fire" ) ) ||
+		 spawnArgs.GetBool( "weapon_none" ) ) {
 		return NULL;
 	}
 	const bool					   jk2 = gameLocal.world != NULL && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET;
@@ -1111,7 +1128,7 @@ void jkxNPC::Event_CombatE11Shot( const char *jointName, int targetSpawnId ) {
 bool jkxNPC::CanAimInfantryWeapon( ) const {
 	const idEntity *target = GetEnemy( );
 	if ( !target || target->health <= 0 || spawnArgs.GetBool( "weapon_none" ) ||
-		 spawnArgs.GetBool( "no_ranged_fire" ) || target->spawnArgs.GetBool( "no_npc_shots" ) ||
+		 spawnArgs.GetBool( "no_ranged_fire" ) || ProtectedOpponent( target ) ||
 		 gameLocal.time < spawnArgs.GetInt( "attackDelay" ) ) {
 		return false;
 	}
@@ -1235,11 +1252,7 @@ bool jkxNPC::CheckAction_RangedAttack( rvAIAction *action, int animNum ) {
 		 !spawnArgs.GetBool( "force_fire" ) && UsesDefaultBehavior( ) && enemy.ent &&
 		 enemy.ent->IsType( idActor::Type ) ) {
 		idActor *opponent = static_cast<idActor *>( enemy.ent.GetEntity( ) );
-		if ( opponent->spawnArgs.GetInt( "surrenderTime" ) > gameLocal.time ||
-			 opponent->spawnArgs.GetBool( "forced_march" ) ) {
-			return false;
-		}
-		return InfantryShotAvailable( *opponent );
+		return !ProtectedOpponent( opponent ) && InfantryShotAvailable( *opponent );
 	}
 	if ( action == &actionRangedAttack && spawnArgs.GetBool( "weapon_none" ) ) {
 		return false;
@@ -1247,7 +1260,7 @@ bool jkxNPC::CheckAction_RangedAttack( rvAIAction *action, int animNum ) {
 	idVec3	   facing;
 	const bool tracking = action == &actionRangedAttack && GetFollowerAim( facing );
 	if ( !enemy.ent || !( tracking ? spawnArgs.GetBool( "followEnemyInFov" ) : enemy.fl.inFov ) ||
-		 enemy.ent->spawnArgs.GetBool( "no_npc_shots" ) ) {
+		 ProtectedOpponent( enemy.ent ) ) {
 		return false;
 	}
 
@@ -1313,8 +1326,7 @@ void jkxNPC::UpdateAdvanceFight( ) {
 		return;
 	}
 	idEntity *target = enemy.ent;
-	if ( !target || !target->IsType( idActor::Type ) || target->health <= 0 ||
-		 target->spawnArgs.GetBool( "no_npc_shots" ) ) {
+	if ( !target || !target->IsType( idActor::Type ) || target->health <= 0 || ProtectedOpponent( target ) ) {
 		return;
 	}
 	const idActor &opponent = *static_cast<idActor *>( target );
@@ -1395,11 +1407,13 @@ bool jkxNPC::CheckActions( ) {
 	if ( CheckPainActions( ) ) {
 		return true;
 	}
-	return ( !enemy.ent || !enemy.ent->spawnArgs.GetBool( "no_npc_shots" ) ) &&
-		   PerformAction( &actionRangedAttack, NULL, &actionTimerRangedAttack );
+	return !ProtectedOpponent( enemy.ent ) && PerformAction( &actionRangedAttack, NULL, &actionTimerRangedAttack );
 }
 
 bool jkxNPC::PerformAction( rvAIAction *action, checkAction_t condition, rvAIActionTimer *timer ) {
+	if ( action == &actionRangedAttack && ProtectedOpponent( enemy.ent ) ) {
+		return false;
+	}
 	const bool authoredFire = action == &actionRangedAttack && spawnArgs.GetBool( "force_fire" );
 	if ( authoredFire && ( spawnArgs.GetBool( "weapon_none" ) || action->anims.Num( ) == 0 ) ) {
 		return false;

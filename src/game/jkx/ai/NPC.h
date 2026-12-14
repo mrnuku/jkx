@@ -135,6 +135,7 @@ protected:
 	void CheckScoutArrival( );
 	bool CanAcceptSquadGoal( ) const;
 	bool CanAimInfantryWeapon( ) const;
+	bool ProtectedOpponent( const idEntity *target ) const;
 	bool EnemyInSaberDuel( ) const;
 	bool HasRifleShot( idActor &target, const idVec3 &muzzle, idEntity **obstruction = NULL, idVec3 *impact = NULL );
 
