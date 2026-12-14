@@ -773,7 +773,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", type=Path, required=True, help="GameData/base")
-    parser.add_argument("step", choices=("arsenal", "refresh-characters", "character-refresh", "character-voices", "character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
+    parser.add_argument("step", choices=("weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
@@ -794,6 +794,26 @@ def main():
             raise RuntimeError(f"Check {label} diagnostics")
         return log
 
+    if args.step == "weapon-views":
+        game = PROFILE / "jkx"
+        for name in ("blaster_pistol", "concussion"):
+            receipt = ROOT / ".tmp/jkx" / f"jk3-view-{name}.json"
+            previous = json.loads(receipt.read_text()) if receipt.exists() else {}
+            if previous and all((RUNTIME / "jkx" / key).is_file()
+                                and sha256((RUNTIME / "jkx" / key).read_bytes()).hexdigest() == digest
+                                for key, digest in previous.items()):
+                continue
+            log = run("academy-view-" + name, CONVERT + ["weapon-view", str(base), name, "+quit"])
+            keys = re.findall(r"^jkxQ3Convert: weapon view output ([\w./-]+)\s*$", log, re.M)
+            if not keys or len(set(k.casefold() for k in keys)) != len(keys):
+                raise ValueError(f"Incomplete or duplicate view assets for {name}")
+            for key in keys:
+                if ((game / key).resolve() != game / key or (RUNTIME / "jkx" / key).exists()
+                        or not (game / key).resolve().is_relative_to(game)):
+                    raise FileExistsError(key)
+                require_file(game / key)
+            promote_scene(game, RUNTIME / "jkx", keys, {}, receipt)
+        return
     if args.step == "arsenal":
         publish_campaign(base, run, "arsenal", "jk3-arsenal.json")
         return
