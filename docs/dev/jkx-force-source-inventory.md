@@ -258,3 +258,5 @@ In the staged medium Yavin1b probe an evasion-10 Reborn countered the first elig
 ### Rage attack and recovery
 
 Academy WP_SaberDamageTrace adjusts nonzero attack power before damage selection and adds five per Rage rank after time scaling, including outbound throws. Returning 0.1 contacts are exempt. Recovery reduces nonzero power to one and halves attack damage. The port scopes the penalty to the recovery window rather than a stale nonzero timestamp. PM_Weapon delay is 75% during Rage and 150% in recovery. Recovery reduces ground speed by a quarter and suppresses Force jump extension. JK2 and MP retain their profile values. The native policy fixture checks integer deadlines and idle, active and tired samples. The Yavin1b and Pit firing smoke checked normal profiles, not a timed Rage duel.
+
+Sight follow-up. The two-area test retained Sight and Protect deadlines 20640 and 20592 with 50 energy across a real save/load. The closed gate hid the witness without Sight and the projection returned on load. See the presentation inventory. Neither Yavin map contains an inter-area portal.

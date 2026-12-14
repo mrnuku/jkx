@@ -171,3 +171,7 @@ Academy equipment — the native HUD import includes the portable sentry icon. T
 ### Academy SP Sight
 
 The eligibility test in jk3sp/force/Policy.h follows cg_players.cpp. Hints bypass range, rank one excludes ordinary items, and the forward cone narrows to 0.99 at 1024/2048/4096 units. PresentSight uses the local view, existing render models and a translucent overlay. Native checks exercise the cone and rank boundaries. Yavin1b loaded the material during Sight. Closed portal visibility and exact silhouette appearance are unverified. HUD and datapad changes are deferred.
+
+### Closed portal qualification
+
+In the two-area saber_return_portal fixture the player uses a JK3 override and a live Academy humanoid stands across the gate. The original viewer-only render copy had no area reference on the near side and vanished with the source. PresentSight now supplies a deferred projection bound covering viewer and target to the native BSP placement walk, without connecting areas or altering the source model. At 1280×720 the lower-body sample measured 0 red pixels closed, 1358 with Sight, 1358 on reload and 0 after deactivation. The script and assertions live in tools/tests/jkx_force_portal.py. Static item and hint visuals remain unmeasured.
