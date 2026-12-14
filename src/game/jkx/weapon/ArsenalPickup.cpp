@@ -28,7 +28,7 @@ bool jkxArsenalPickup::GiveToPlayer( idPlayer *player, bool updateHud ) {
 		return false;
 	}
 	const arsenalPickupPolicy_t *policy = ArsenalPickupPolicy( spawnArgs.GetInt( "arsenal_slot" ) );
-	if ( policy == NULL ) {
+	if ( policy == NULL || ( policy->slot == 14 && player->GetGameTitle( ) != jkx::GAME_JK3 ) ) {
 		return false;
 	}
 	const bool ammoOnly = spawnArgs.GetBool( "arsenal_ammo_only" );

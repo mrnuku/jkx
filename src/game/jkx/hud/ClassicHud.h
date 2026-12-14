@@ -25,13 +25,21 @@ static const classicWeaponEntry_t classicWeapons[] = {
 	{ "weapon_baton", "WEAPON_STUN_BATON", "STUN_BATON_DESC" } };
 
 static const classicWeaponEntry_t academyWeapons[] = {
-	classicWeapons[ 0 ],  { "weapon_blaster_pistol", "WEAPON_BLASTER_PISTOL", "NEW_BLASTER_PISTOL_DESC" },
-	classicWeapons[ 2 ],  classicWeapons[ 3 ],
-	classicWeapons[ 4 ],  classicWeapons[ 5 ],
-	classicWeapons[ 6 ],  classicWeapons[ 7 ],
-	classicWeapons[ 8 ],  classicWeapons[ 9 ],
-	classicWeapons[ 10 ], classicWeapons[ 11 ],
-	classicWeapons[ 12 ], classicWeapons[ 1 ] };
+	classicWeapons[ 0 ],
+	{ "weapon_blaster_pistol", "WEAPON_BLASTER_PISTOL", "NEW_BLASTER_PISTOL_DESC" },
+	classicWeapons[ 2 ],
+	classicWeapons[ 3 ],
+	classicWeapons[ 4 ],
+	classicWeapons[ 5 ],
+	classicWeapons[ 6 ],
+	classicWeapons[ 7 ],
+	{ "weapon_concussion_rifle", "WEAPON_CONCUSSION_RIFLE", "CONCUSSION_DESC" },
+	classicWeapons[ 8 ],
+	classicWeapons[ 9 ],
+	classicWeapons[ 10 ],
+	classicWeapons[ 11 ],
+	classicWeapons[ 12 ],
+	classicWeapons[ 1 ] };
 
 class jkxClassicHud {
 public:

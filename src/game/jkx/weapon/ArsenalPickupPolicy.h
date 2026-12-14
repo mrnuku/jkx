@@ -26,6 +26,10 @@ inline const arsenalPickupPolicy_t *ArsenalPickupPolicy( int slot ) {
 													  { 10, "weapon_tripmine", "ammo_tripmine", TRIPMINE_AMMO_MAX },
 													  { 11, "weapon_detpack", "ammo_detpack", DETPACK_AMMO_MAX },
 													  { 12, "weapon_baton", "", 0 } };
+	static const arsenalPickupPolicy_t concussion = { 14, "weapon_concussion_rifle", "ammo_metal_bolts", 400 };
+	if ( slot == concussion.slot ) {
+		return &concussion;
+	}
 	return slot >= 3 && slot <= 12 ? &policies[ slot - 3 ] : NULL;
 }
 

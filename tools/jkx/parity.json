@@ -2107,11 +2107,13 @@
             "game/wp_concussion.cpp:WP_Concussion"
           ],
           "classification": "exclusive",
-          "notes": "Resolve missile and alternate penetrating attack. Runtime execution is unverified.",
-          "status": {
-            "rule": "open"
-          },
-          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-baseline"
+          "notes": "Primary and alternate resource and cooldown requests observed. Multi-victim penetration and impact response require live targets.",
+          "status": {"rule": "partial"},
+          "reference": "jkx-weapon-source-inventory.md#academy-concussion-rifle",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/jk3sp/weapon/WeaponConcussion.cpp:jkxWeaponConcussion::ProcessTrigger",
+          "fixture": "tools/tests/jkx_campaign_fire.py",
+          "reviewed": ["game/wp_concussion.cpp:WP_Concussion"]
         },
         "jk3mp": {
           "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
