@@ -273,7 +273,7 @@ Native assertions exercise both angular boundaries. Live lightning exchanges aga
 
 ### Academy SP paired locks
 
-ForceProtect, ForceAbsorb and ForceRage in wp_saber.cpp start the power before testing saberLockTime. ForcePowerStartJK3 now leaves both animation channels and movement hold to the paired contest while retaining resource and toggle rules. ForceSeeing has no lock test. Lightning rejects a new cast in a lock alongside existing Heal, Speed, Grip and Drain restrictions. Native checks cover gesture ownership. Live paired activation is unqualified.
+ForceProtect, ForceAbsorb and ForceRage in wp_saber.cpp start the power before testing saberLockTime. ForcePowerStartJK3 now leaves both animation channels and movement hold to the paired contest while retaining resource and toggle rules. ForceSeeing has no lock test. Lightning rejects a new cast in a lock alongside existing Heal, Speed, Grip and Drain restrictions. Native checks cover gesture ownership. In jkx_force_lock.py the controlled Academy player override in Pit activated Protect 1, Absorb 2, Sight 3 and, after an explicit energy refill, Rage 1 against Tavion. Both channels retained BOTH_BF2LOCK across all four activations, with 32 contest ticks and one unchanged deadline. The fixture establishes an active opponent saber and initiates the lock directly. Natural lock entry and victory balance are separate checks.
 
 ### Protect damage exceptions
 

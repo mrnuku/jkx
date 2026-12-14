@@ -3613,7 +3613,7 @@
         "jk3sp": {
           "source": ["game/wp_saber.cpp:ForceRage"],
           "classification": "specialized",
-          "notes": "Activation, exhaustion and early stop measured. Native fixtures cover timing and damage modifiers. Live Rage duels and lock outcomes remain unqualified.",
+          "notes": "Activation, exhaustion and early stop measured. Native fixtures cover timing and damage modifiers. Pit verified activation inside a paired lock without pose replacement. Duel damage and victory balance remain unqualified.",
           "status": {"activate": "partial"},
           "reference": "jkx-force-source-inventory.md",
           "owner": "src/game/jkx/jk3sp/force/Powers.inl:ForcePowerStartJK3",
