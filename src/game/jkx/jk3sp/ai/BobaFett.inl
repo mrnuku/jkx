@@ -12,8 +12,16 @@ void jkxStormtrooper::AdjustHealthByDamage( int damage ) {
 
 bool jkxStormtrooper::BobaPoint( bool sniper, bool respawn ) {
 	const int	 flag		  = sniper ? 32 : 2; // CPF_SNIPE / CPF_FLEE
-	const idVec3 from		  = respawn ? enemy.lastKnownPosition : physicsObj.GetOrigin( );
-	float		 bestDistance = -1;
+	const idVec3 from		  = respawn ? GetEnemy( )->GetPhysics( )->GetOrigin( ) : physicsObj.GetOrigin( );
+	const int	 samples	  = respawn && !spawnArgs.GetString( "source_death_script" )[ 0 ]
+									? spawnArgs.GetInt( "averageEnemyDirectionSamples" )
+									: 0;
+	idVec3		 predicted	  = from;
+	if ( samples ) {
+		predicted += spawnArgs.GetVector( "averageEnemyDirection" ) * ( 1000.0f / samples );
+	}
+	float		 bestDistance  = idMath::INFINITY;
+	bool		 bestPredicted = false;
 	idEntity	*best		  = NULL;
 	int			 bestArea	  = 0;
 	idVec3		 goal;
@@ -62,8 +70,12 @@ bool jkxStormtrooper::BobaPoint( bool sniper, bool respawn ) {
 				continue;
 			}
 		}
-		const float distance = ( dest - from ).ToVec2( ).LengthSqr( );
-		if ( distance > bestDistance ) {
+		const idVec3 marker		= point->GetPhysics( )->GetOrigin( );
+		const float	 projected	= ( marker - predicted ).ToVec2( ).LengthSqr( );
+		const bool	 predictive = samples > 0 && projected < 2048 * 2048;
+		const float	 distance	= predictive ? projected : ( marker - from ).ToVec2( ).LengthSqr( );
+		if ( jkx::BobaBetterPoint( distance, predictive, bestDistance, bestPredicted ) ) {
+			bestPredicted = predictive;
 			bestArea	 = area;
 			bestDistance = distance;
 			goal		 = dest;
@@ -81,6 +93,8 @@ bool jkxStormtrooper::BobaPoint( bool sniper, bool respawn ) {
 		spawnArgs.SetInt( "bobaCount", 1 + spawnArgs.GetInt( "bobaCount" ) );
 		spawnArgs.Delete( "bobaFlee" );
 		spawnArgs.Delete( "Boba_TacticsSelect" );
+		spawnArgs.Delete( "averageEnemyDirection" );
+		spawnArgs.Delete( "averageEnemyDirectionSamples" );
 	} else if ( !StartMove( MOVE_TO_POSITION, goal, bestArea, best, NULL, sniper ? 20 : 8 ) ) {
 		return false;
 	}
@@ -96,6 +110,22 @@ bool jkxStormtrooper::BobaPoint( bool sniper, bool respawn ) {
 
 void jkxStormtrooper::Event_BobaRespawn( ) {
 	if ( !spawnArgs.GetInt( "bobaFlee" ) || health <= 0 ) {
+		return;
+	}
+	const int remaining = spawnArgs.GetInt( "bobaFlee" ) - gameLocal.time;
+	if ( remaining > 3000 && GetEnemy( ) && GetEnemy( )->health > 0 && !aifl.scripted ) {
+		idVec3 direction  = GetEnemy( )->GetPhysics( )->GetLinearVelocity( );
+		int	   nextSample = USERCMD_MSEC;
+		if ( direction.Normalize( ) > 10 ) {
+			spawnArgs.SetVector( "averageEnemyDirection", spawnArgs.GetVector( "averageEnemyDirection" ) + direction );
+			spawnArgs.SetInt( "averageEnemyDirectionSamples", spawnArgs.GetInt( "averageEnemyDirectionSamples" ) + 1 );
+			nextSample = DecisionDelay( 500, 1000 );
+		}
+		PostEventMS( &AI_BobaRespawn, nextSample );
+		return;
+	}
+	if ( remaining > 0 ) {
+		PostEventMS( &AI_BobaRespawn, remaining );
 		return;
 	}
 	if ( DebugActions( ) ) {
@@ -204,7 +234,7 @@ bool jkxStormtrooper::BobaUpdate( ) {
 				FlyStopJK3( );
 			}
 			Hide( );
-			PostEventMS( &AI_BobaRespawn, Max( 0, flee - now ) );
+			PostEventMS( &AI_BobaRespawn, 0 );
 		}
 		return true;
 	}

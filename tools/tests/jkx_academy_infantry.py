@@ -55,6 +55,7 @@ def run(q4, skill, group):
             'spawn academy_rockettrooper2 name jumper team 1 origin "180 -4643 905" angle 0 neverDormant 1',
             "waitMsec 600", "testMission jumper", "waitMsec 1600", "testMission jumper", "remove jumper", "remove mark",
             "waitMsec 2000", "setviewpos 294 -4843 510 90", "waitMsec 1000",
+            'spawn func_static name distant combat_point 1 spawnflags 2 solid 0 origin "502 -4656 385"',
             'spawn func_static name refuge combat_point 1 spawnflags 2 solid 0 origin "338 -4656 370"',
             'spawn rosh_penin_noforce name bait team 0 ignore_enemies 1 health 5000 origin "224 -4656 315" angle 0 passive 1 neverDormant 1',
             'spawn academy_boba_fett name fett team 1 no_acrobatics 1 origin "368 -4656 345" angle 180 neverDormant 1',
@@ -106,6 +107,7 @@ def run(q4, skill, group):
         assert log.count("JK3_JUMP actor=jumper") == 1
         flight, landing = [list(map(float, s.split())) for s in re.findall(r"testMission: name=jumper .*?origin=\((.*?)\)", log)]
         assert flight[2] > 933 and landing[0] > 418 and abs(landing[2] - 900) < 2
+        assert "JK3_BOBA_POINT actor=fett goal=distant" not in log
         assert "JK3_BOBA_POINT actor=fett goal=refuge respawn=0" in log
         assert "testMission: name=fett health=1 hidden=1" in log
         if group == "restore":

@@ -90,6 +90,10 @@ constexpr bool BobaRocketRange( float distance ) {
 	return distance > 300 && distance < 2000;
 }
 
+// NPC_CollectCombatPoints expands the radius with CP_TRYFAR, then sorts nearest first.
+constexpr bool BobaBetterPoint( float distanceSquared, bool predicted, float bestSquared, bool bestPredicted ) {
+	return distanceSquared < 2048 * 2048 && ( predicted != bestPredicted ? predicted : distanceSquared < bestSquared );
+}
 constexpr int BobaFleeBonus( int count ) {
 	return count < 6 ? ( 6 - count ) * 1000 : 0;
 }
