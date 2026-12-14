@@ -98,6 +98,33 @@ inline bool AdvanceLockJK3( bool increment, bool peerIncrement, int strength, in
 	return false;
 }
 
+// g_active.cpp G_CheckClampUcmd uses both time since entry and time left.
+struct saberMotionJK3_t {
+	int	 forward;
+	bool jump;
+};
+
+inline saberMotionJK3_t AttackMotionJK3( saberMoveName_t move, int elapsed, int remaining ) {
+	switch ( move ) {
+		case LS_JUMPATTACK_DUAL:
+			return { elapsed >= 250 && remaining >= 100 ? 127 : 0,
+					 ( elapsed >= 400 && remaining >= 1600 ) || ( elapsed >= 950 && remaining >= 900 ) };
+		case LS_JUMPATTACK_STAFF_LEFT:
+		case LS_JUMPATTACK_STAFF_RIGHT:
+			return { elapsed >= 250 && remaining >= 100 ? 127 : 0, remaining >= 1700 && remaining < 1800 };
+		case LS_DUAL_SPIN_PROTECT:
+			return { 0, false };
+		case LS_STAFF_SOULCAL:
+			return { remaining >= 2750 ? 64 : 0, remaining >= 2650 && remaining < 2850 };
+		case LS_A3_SPECIAL:
+			return { elapsed >= 350 && elapsed < 1500 ? 64 : 0, false };
+		case LS_A2_SPECIAL:
+			return { remaining > 200 && ( elapsed < 750 || ( elapsed >= 1650 && elapsed < 2400 ) ) ? 64 : 0, false };
+		default:
+			return { -1, false };
+	}
+}
+
 constexpr int SABER_KATA_COST = 50;
 
 inline bool CanDoKataJK3( bool grounded, bool secondary, int forward, int right, int up, int power ) {

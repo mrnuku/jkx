@@ -205,3 +205,52 @@ static void SaberCommandJK3( const idCmdArgs &cmd, idPlayer *actor, bool cycle, 
 					  args.GetString( "sab_color1_2" ), args.GetString( "sab_color2_1" ) );
 }
 }
+
+// PM_CheckJumpForwardAttackMove reserves the command. G_CheckClampUcmd launches on the animation clock.
+void jkxWeaponSaber::AdjustAttackJK3( idPlayer &actor ) {
+	if ( actor.health <= 0 || gameLocal.inCinematic || gameLocal.GetCamera( ) ||
+		 actor.spawnArgs.GetBool( "script_player_locked" ) || flight != FLIGHT_HELD || saberMoves.Paired( ) ||
+		 !handMountReady || wfl.disabled || IsHidden( ) ) {
+		return;
+	}
+	usercmd_t &cmd		= actor.usercmd;
+	idPhysics *physics	= actor.GetPhysics( );
+	const bool grounded = physics->HasGroundContacts( );
+	if ( saberMoves.Current( ) == jkx::LS_READY && ( moveStyle == 6 || moveStyle == 7 ) &&
+		 ( cmd.buttons & BUTTON_ATTACK ) && !( cmd.buttons & BUTTON_ZOOM ) && cmd.forwardmove > 0 && !cmd.rightmove &&
+		 actor.spawnArgs.GetInt( "force_jump_level" ) >= 2 && !actor.spawnArgs.GetBool( "lock_player_weapons" ) &&
+		 gameLocal.time >= actor.spawnArgs.GetInt( "force_rage_recovery" ) && pm_thirdPerson.GetBool( ) &&
+		 !PlayerSaberOpticsActive( actor ) &&
+		 ( grounded ? cmd.upmove > 0
+					: gameLocal.time - actor.spawnArgs.GetInt( "last_ground", "-1000" ) <= 50 &&
+						  actor.spawnArgs.GetInt( "takeoff_until" ) > gameLocal.time ) ) {
+		jumpAttackFrame = gameLocal.framenum;
+		cmd.upmove		= 0;
+		return;
+	}
+	if ( !saberMoves.Committed( ) || saberMoves.Phase( ) != jkxSaberMoveController::PHASE_SPECIAL ||
+		 actor.GetAnimator( )->CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) != actorAttack ) {
+		return;
+	}
+	const int					elapsed	  = gameLocal.time - saberMoves.StartTime( );
+	const int					remaining = saberMoves.EndTime( ) - gameLocal.time;
+	const jkx::saberMotionJK3_t motion	  = jkx::AttackMotionJK3( saberMoves.Current( ), elapsed, remaining );
+	if ( motion.forward < 0 ) {
+		return;
+	}
+	cmd.forwardmove = motion.forward;
+	cmd.rightmove	= 0;
+	cmd.upmove		= 0;
+	if ( grounded && motion.jump && physics->GetLinearVelocity( ).z <= 0.0f ) {
+		idVec3 velocity = physics->GetLinearVelocity( );
+		velocity.z		= 250.0f;
+		physics->SetLinearVelocity( velocity );
+		actor.spawnArgs.SetFloat( "jump_start_height", physics->GetOrigin( ) * -physics->GetGravityNormal( ) );
+		actor.spawnArgs.SetBool( "slowMoFall", true );
+		actor.StartSoundShader( declManager->FindSound( "jkx/jk2/force/jump" ), SND_CHANNEL_BODY, 0, false, NULL );
+		if ( cvarSystem->GetCVarBool( "d_saberBattleLog" ) ) {
+			gameLocal.Printf( "SABER_JUMP_WINDOW move=%d elapsed=%d remaining=%d vz=%.0f\n",
+							  int( saberMoves.Current( ) ), elapsed, remaining, velocity.z );
+		}
+	}
+}

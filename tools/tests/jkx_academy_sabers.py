@@ -41,6 +41,9 @@ def run(q4):
     cfg = PROFILE / "jkx/configs/academy_sabers.cfg"
     unit = cfg.with_suffix(".script")
     setup = """
+void jumpRank() {
+    $player1.setKey("force_jump_level","3");
+}
 void faceCounter() {
     entity other = sys.getEntity("counter");
     $player1.setOrigin(other.getOrigin() - '52 0 -16');
@@ -56,16 +59,18 @@ void provokeCounter() {
                 "com_skipLoadingContinue 1", "d_saberBattleLog 1", "devmap jk3/yavin1b", "waitMsec 10000", "notarget",
                 "give all", "pm_thirdPerson 1", "testWeaponScope weapon_saber", "waitMsec 1800",
                 "saber single_2 single_3", "saberColor 1 green", "saberColor 2 purple", "waitMsec 1400",
-                "screenshot sabpair", "openq4_testInput 1280 attack", "waitMsec 2200", "openq4_testInput 0",
-                "openq4_testInput 250 attack zoom", "waitMsec 4500", "openq4_testInput 0", "saberAttackCycle", "waitMsec 400", "saber dual_1",
+                "testMission call jumpRank configs/" + unit.name, "screenshot sabpair", "openq4_testInput 1280 attack", "waitMsec 2200", "openq4_testInput 0",
+                "openq4_testInput 250 attack zoom", "waitMsec 4500", "openq4_testInput 0",
+                "openq4_testInput 150 jump attack forward 127", "waitMsec 3200", "openq4_testInput 0", "saberAttackCycle", "waitMsec 400", "saber dual_1",
                 "saberColor 1 blue orange", "waitMsec 1200", "screenshot sabstaff", "openq4_testInput 1280 attack", "waitMsec 2200", "openq4_testInput 0",
                 "openq4_testInput 250 attack zoom", "waitMsec 4500", "openq4_testInput 0",
+                "openq4_testInput 150 jump attack forward 127", "waitMsec 3200", "openq4_testInput 0",
                 "saberBlade 1 2 0", "waitMsec 400", "saberAttackCycle", "saber yoda",
                 "saber dual_1 single_2", "saber", "waitMsec 500", "saveGame sab_config_probe",
                 "waitMsec 1200", "saber single_1", "waitMsec 400", "loadGame sab_config_probe",
                 "waitMsec 2200", "saber", "waitMsec 400", "ai_debugActions counter",
                 'spawn academy_reborn name counter title jk3 team 1 health 500 origin "350 -4843 470" angle 180 neverDormant 1',
-                "waitMsec 1400", "testMission call faceCounter configs/" + unit.name,
+                "waitMsec 1400", "testMission call faceCounter",
                 "waitMsec 950", "notarget", "testMission call provokeCounter",
                 "waitMsec 80", "testHitMaterials player1 saberLock counter", "waitMsec 260",
                 "saveGame sab_lock_probe", "waitMsec 800", "loadGame sab_lock_probe",
@@ -94,6 +99,25 @@ void provokeCounter() {
     for clip in ("BOTH_A6_SABERPROTECT", "BOTH_A7_SOULCAL"):
         costs = re.findall(rf"SABER_KATA clip={clip} power=(\d+) remaining=(\d+)", log)
         assert len(costs) == 1 and int(costs[0][0]) - int(costs[0][1]) == 50, (clip, costs)
+    # AnimName() drops numeric suffixes. Check move identity and powered contact too.
+    header = (ROOT / "src/game/jkx/weapon/SaberMoveData.h").read_text()
+    moves = re.findall(r"^\s*(LS_\w+),", header.split("enum saberMoveName_t {")[1].split("};")[0], re.M)
+    for jump, expected in [("BOTH_JUMPATTACK", ("LS_JUMPATTACK_DUAL",)),
+                           ("BOTH_BUTTERFLY_F[LR]", ("LS_JUMPATTACK_STAFF_LEFT", "LS_JUMPATTACK_STAFF_RIGHT")),
+                           ("BOTH_A7_SOULCAL", ("LS_STAFF_SOULCAL",))]:
+        match = re.search(rf"SABER_BIND actor=player1 move=(\d+) clip={jump} both=1 ", log)
+        assert match and moves[int(match[1])] in expected, jump
+        launches = re.findall(rf"SABER_JUMP_WINDOW move={match[1]} elapsed=(\d+) remaining=(\d+) vz=250", log)
+        assert launches, jump
+        for elapsed, remaining in launches:
+            elapsed, remaining = int(elapsed), int(remaining)
+            if jump == "BOTH_JUMPATTACK":
+                assert (elapsed >= 400 and remaining >= 1600) or (elapsed >= 950 and remaining >= 900)
+            elif jump == "BOTH_A7_SOULCAL":
+                assert 2650 <= remaining < 2850
+            else:
+                assert 1700 <= remaining < 1800
+        assert re.search(rf"SABER_BLADE_PASS .*actor=player1 .*move={match[1]} power=3 damage=7\.50", log), jump
     for style in (6, 7):
         assert re.search(rf"SABER_BIND actor=player1 .*clip=BOTH_A{style}_", log, re.I), style
     for style, blade in [(6, 0), (6, 8), (7, 0), (7, 1)]:

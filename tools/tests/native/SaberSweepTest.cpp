@@ -222,6 +222,15 @@ static bool CheckLockFinishers( ) {
 #include "../../../src/game/jkx/sp/Roll.h"
 
 int main( ) {
+	if ( jkx::AttackMotionJK3( jkx::LS_JUMPATTACK_DUAL, 399, 1700 ).jump ||
+		 !jkx::AttackMotionJK3( jkx::LS_JUMPATTACK_DUAL, 400, 1600 ).jump ||
+		 !jkx::AttackMotionJK3( jkx::LS_JUMPATTACK_DUAL, 950, 900 ).jump ||
+		 jkx::AttackMotionJK3( jkx::LS_JUMPATTACK_STAFF_LEFT, 400, 1800 ).jump ||
+		 !jkx::AttackMotionJK3( jkx::LS_JUMPATTACK_STAFF_RIGHT, 400, 1700 ).jump ||
+		 jkx::AttackMotionJK3( jkx::LS_DUAL_SPIN_PROTECT, 400, 2400 ).forward != 0 ||
+		 !jkx::AttackMotionJK3( jkx::LS_STAFF_SOULCAL, 1150, 2800 ).jump ) {
+		return 1;
+	}
 	int lockA = 15;
 	int lockB = 15;
 	if ( !jkx::IncrementLockJK3( 6, 7, false ) || jkx::IncrementLockJK3( 7, 6, true ) ||
