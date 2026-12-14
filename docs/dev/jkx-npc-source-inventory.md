@@ -327,3 +327,5 @@ Kejim --academy-orders retained the assigned enemy through local evasion, reject
 N08 shared pickup steering. The Outcast --weapon-reload control ran off the ledge before saving while turning toward a rifle 351 units away. Both titles now use the native seek direction for this goal. Save at 6450 ms after spawn during transit. Both --weapon-reload and --academy-weapon-reload restored moving goal 11400600, collected dropped_rifle once and fired without a second goal request. The latter also checked Academy identity before and after reload. The Yavin1b saber fixture restored both fallen trees and Rosh at (1262.04, -3586.33, 273.82).
 
 The Academy roster uses direct jkxJedi definitions. NPC_spawn map variants and authored encounters remain separate.
+
+Academy NPC locomotion now uses eight speed-keyed root-motion clips for 40 combat profiles across 18 meshes and skins. The maintained actors and character-bindings steps prepare the shared gait dependencies before producing the base Reborn declaration. See [Jedi evidence](jkx-jedi-source-inventory.md#academy-combat-gait-bindings).

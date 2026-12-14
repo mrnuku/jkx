@@ -1737,9 +1737,12 @@
         },
         "jk3sp": {
           "source": ["game/AI_Jedi.cpp:Jedi_Hunt", "game/AI_Jedi.cpp:Jedi_HoldPosition", "game/AI_Jedi.cpp:Jedi_Move", "game/AI_Jedi.cpp:Jedi_CheckJumps"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"decision": "open"},
+          "classification": "specialized",
+          "notes": "Native MoveToEnemy handles routing and status. Academy assigns a 40-unit hunt goal radius. Matching arrival and jump decisions are still open.",
+          "status": {"decision": "partial"},
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::Hunt",
+          "reviewed": ["game/AI_Jedi.cpp:Jedi_Hunt", "game/AI_Jedi.cpp:Jedi_HoldPosition", "game/AI_Jedi.cpp:Jedi_Move", "game/AI_Jedi.cpp:Jedi_CheckJumps"],
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3mp": {
@@ -6412,9 +6415,12 @@
         },
         "jk3sp": {
           "source": ["game/AI_Jedi.cpp:Jedi_ClearPathToSpot"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"decision": "open"},
+          "classification": "common",
+          "notes": "Both games raise the hull by one step, accept the target as the blocking entity and sample support every hull width. JKX uses native TraceBounds with an 18-unit uphill or 64-unit level drop.",
+          "status": {"decision": "implemented"},
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ClearPathToSpot",
+          "reviewed": ["game/AI_Jedi.cpp:Jedi_ClearPathToSpot"],
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3mp": {
@@ -6480,9 +6486,12 @@
         },
         "jk3sp": {
           "source": ["game/AI_Jedi.cpp:Jedi_Strafe"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"decision": "open"},
+          "classification": "specialized",
+          "notes": "Both games try the opposite side on obstruction and write walking and noStrafe deadlines. Destroyer dispatch skips normal combat. Full call-site duration and cancellation equivalence is unverified.",
+          "status": {"decision": "partial"},
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::RequestStrafe",
+          "reviewed": ["game/AI_Jedi.cpp:Jedi_Strafe"],
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3mp": {
@@ -11868,9 +11877,12 @@
         },
         "jk3sp": {
           "source": ["game/AI_Jedi.cpp:Jedi_PlayBlockedPushSound"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
+          "classification": "common",
+          "notes": "Both games reserve three seconds for push failure. JKX uses the actor speech deadline. Academy profiles still need the associated voice assets.",
+          "status": {"rule": "partial"},
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::PlayThrowResistance",
+          "reviewed": ["game/AI_Jedi.cpp:Jedi_PlayBlockedPushSound"],
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3mp": {
@@ -11905,9 +11917,12 @@
         },
         "jk3sp": {
           "source": ["game/AI_Jedi.cpp:Jedi_PlayDeflectSound"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
+          "classification": "common",
+          "notes": "Both retail NPC branches pick one of three deflection events and reserve three seconds. The JKX caller and timer exist. Academy profile voice sets remain unbound.",
+          "status": {"rule": "partial"},
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::PlayDeflectSound",
+          "reviewed": ["game/AI_Jedi.cpp:Jedi_PlayDeflectSound"],
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3mp": {

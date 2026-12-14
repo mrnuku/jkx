@@ -500,3 +500,23 @@ The separate mid-Rage save trial committed at 16,496 ms, loaded the v1834 save a
 Jedi_SaberBusy in both SP trees uses a strict 300 ms cutoff, the level-three strong style and the same move categories. The shared JKX predicate receives the quick-reaction exemption from SaberBlockGo. Extra Academy animation categories need individual review. Native checks exercise 300 and 301 ms.
 
 Academy Jedi_SaberBlockGo selects the low-threat butterfly after a normal jump draw for Tavion, Alora and Shadowtroopers. Alora then rolls for BOTH_ALORA_SPIN before the left/right draw. Script restrictions, active Rage and Rage recovery preclude those acrobatics. Native fixtures check draw bounds, sequence and busy rejection. In-game selection of the spin remains unverified.
+
+### Jedi qualification on the staged Academy profiles
+
+The common direct path rule uses the same raised hull, target exception and floor probes as both Jedi_ClearPathToSpot functions. Q4 executes collision and AAS routing. Jedi_Hunt in Academy adds a 40-unit goal radius. The current native MoveToEnemy path has no explicit matching arrival policy. Jedi_Strafe excludes the Destroyer in Academy. Both games reverse the initial side on failure and use separate walking and cooldown deadlines. Full pursuit and strafe equivalence remains open.
+
+The active Yavin1b medium fixture ran two Luke exchanges and one player input exchange for each of Reborn New, Dual and Staff. All nine actors played attacks and submitted powered blade passes. In the final trace, 885 offhand pose samples and 883 reverse staff samples generated 34 index-eight and 60 index-one passes. Eight body damage records affected the two dual NPCs and one Luke. This does not isolate a secondary blade kill or demonstrate damage in every exchange. The player runs check input and target recognition with player damage disabled.
+
+Of 47 attacks and 30 starts with another recorded bind, the following ended early. Each recorded blade_contact. This check covers successive binds, excluding final unpaired clips and direct animation writes outside the controller.
+
+| Actor | Original | Expected end ms | Replacement ms | Next |
+|---|---|---:|---:|---|
+| First dual Reborn | BOTH_S6_S6__L | 24874 | 24768 | BOTH_H6_S6_BR |
+| First staff Reborn | BOTH_A7_T__B_ | 29708 | 29504 | BOTH_V7_T__S |
+| First staff opponent Luke | BOTH_A2__L__R | 32352 | 32320 | BOTH_B2__L___ |
+| Second staff Reborn | BOTH_A7__L__R | 51836 | 51680 | BOTH_V7__L_S |
+| Dual Reborn against player | BOTH_A6_T__B_ | 62876 | 62656 | BOTH_D6_TR___ |
+
+Easy and hard Alora dual samples showed style-six attacks and five parry records each. Neither sample proves reaction timing or spin selection. Pit2 Academy Luke and Outcast Tavion opened in styles 2 and 5, targeted each other and exchanged damage. Tavion reached negative health at 5776 ms. The Pit bridge test observed an 80-unit separation at 704 ms and a hit at 2304 ms. Both actors survived the 30-second limit. The walkway fight ended with Luke dead without the required paired ledge sample. Jan rounded the shuttle crates on Kejim Post and finished 165.5 units away.
+
+Remaining work includes the full force and saber arbitration matrix, wall-assisted evasion, equipment changes, paired Kyle grabs and counters, both-hilt flight, Sith sword recharge qualification, full speech sets, saber and special-action restoration beyond the Destroyer, and the linked encounters deferred by design. The isolated actor tests do not establish mission spawning, broader MP behavior or campaign completion.

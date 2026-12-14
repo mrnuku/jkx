@@ -183,3 +183,5 @@ The closed-portal fixture checks the same red opponent, yellow pickup and blue f
 The Reborn boss torso uses lightingSpecular over an opaque skin. Native conversion now binds its highlight as a Q4 specular map. The original alpha blend is approximated by the lighting interaction.
 
 Cinematic scepter geometry is reused by Academy combat. Conversion now exports both original equipment tags and six Academy sound dependencies. The retail particle scripts are not converted by this change.
+
+Academy NPC speech selection uses the same three-second failed-push and deflection deadlines in both SP sources. The profile importer records voice names. Missing voice sets prevent full playback qualification. See [Jedi evidence](jkx-jedi-source-inventory.md#jedi-qualification-on-the-staged-academy-profiles).
