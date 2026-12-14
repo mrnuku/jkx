@@ -69,7 +69,7 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 348 | 225.83 | 29.5 | 0 | 1.5 | 91.17 | 55 | 0 | 0 | 0 |
 | JK2MP | 285 | 90.5 | 63.5 | 15 | 0 | 116 | 55.5 | 0 | 0 | 0 |
-| JK3SP | 368 | 25.13 | 15.87 | 2 | 1 | 324 | 24.6 | 0 | 0 | 0 |
+| JK3SP | 368 | 25.13 | 16.87 | 2 | 1 | 323 | 24.6 | 0 | 0 | 0 |
 | JK3MP | 414 | 0 | 0 | 12 | 0 | 402 | 0 | 0 | 0 | 0 |
 
 ## Decision ownership
@@ -80,7 +80,7 @@ Count each registered outcome once, including partial work. Q4 owns inherited de
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 11 | 11 | 236 | 0 | 94 | 11 | 0 | 8.5% |
 | JK2MP | 25 | 6 | 126 | 14 | 117 | 3 | 3 | 19.7% |
-| JK3SP | 1 | 8 | 37 | 2 | 328 | 8 | 0 | 19.6% |
+| JK3SP | 1 | 8 | 38 | 2 | 327 | 8 | 0 | 19.1% |
 | JK3MP | 0 | 0 | 0 | 10 | 405 | 0 | 0 | — |
 
 Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+JKX / JKX counts. A dash means no attributed outcomes.
@@ -99,7 +99,7 @@ Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+
 | [Presentation](jkx-presentation-source-inventory.md) | 0 / 0 / 12 | 0 / 0 / 15 | 0 / 0 / 2 | — |
 | [Saber](jkx-saber-source-inventory.md) | 0 / 0 / 41 | 0 / 0 / 39 | 0 / 0 / 1 | — |
 | [Systems](jkx-systems-source-inventory.md) | 3 / 2 / 1 | — | 0 / 1 / 0 | — |
-| [Weapon](jkx-weapon-source-inventory.md) | 0 / 0 / 28 | 0 / 0 / 21 | 0 / 0 / 9 | — |
+| [Weapon](jkx-weapon-source-inventory.md) | 0 / 0 / 28 | 0 / 0 / 21 | 0 / 0 / 10 | — |
 | [World](jkx-world-source-inventory.md) | 3 / 0 / 16 | — | 0 / 4 / 1 | — |
 
 ### Academy ownership planning
