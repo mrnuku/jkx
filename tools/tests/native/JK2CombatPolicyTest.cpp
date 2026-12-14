@@ -604,6 +604,11 @@ static bool CheckWeaponNumbers( ) {
 	static_assert( !jkx::SightVisible( 1, false, false, 32, 1 ) && jkx::SightVisible( 1, false, true, 6000, -1 ) );
 	static_assert( jkx::SightVisible( 1, true, false, 127, -1 ) && !jkx::SightVisible( 1, true, false, 1025, 1 ) );
 	static_assert( jkx::SightVisible( 2, false, false, 2000, 1 ) && !jkx::SightVisible( 3, true, false, 4000, 0.5f ) );
+	static_assert( jkx::ForceGestureJK3( jkx::campaignPower_t::Protect, 1, false ) );
+	static_assert( !jkx::ForceGestureJK3( jkx::campaignPower_t::Protect, 1, true ) );
+	static_assert( !jkx::ForceGestureJK3( jkx::campaignPower_t::Absorb, 2, true ) );
+	static_assert( !jkx::ForceGestureJK3( jkx::campaignPower_t::Rage, 1, true ) );
+	static_assert( !jkx::ForceGestureJK3( jkx::campaignPower_t::Sight, 1, false ) );
 	static_assert( jkx::LightningInFOV( 20, -35 ) );
 	static_assert( !jkx::LightningInFOV( -21, 0 ) );
 	static_assert( !jkx::LightningInFOV( 0, 36 ) );
