@@ -520,3 +520,7 @@ Of 47 attacks and 30 starts with another recorded bind, the following ended earl
 Easy and hard Alora dual samples showed style-six attacks and five parry records each. Neither sample proves reaction timing or spin selection. Pit2 Academy Luke and Outcast Tavion opened in styles 2 and 5, targeted each other and exchanged damage. Tavion reached negative health at 5776 ms. The Pit bridge test observed an 80-unit separation at 704 ms and a hit at 2304 ms. Both actors survived the 30-second limit. The walkway fight ended with Luke dead without the required paired ledge sample. Jan rounded the shuttle crates on Kejim Post and finished 165.5 units away.
 
 Remaining work includes the full force and saber arbitration matrix, wall-assisted evasion, equipment changes, paired Kyle grabs and counters, both-hilt flight, Sith sword recharge qualification, full speech sets, saber and special-action restoration beyond the Destroyer, and the linked encounters deferred by design. The isolated actor tests do not establish mission spawning, broader MP behavior or campaign completion.
+
+### Academy wall evasion
+
+Jedi_CheckFlipEvasions raises the lateral hull floor by STEPSIZE. Academy checks noCartwheels, noWallRuns and noWallFlips on both equipped hilts and uses the class identity for Desann. Actor bindings include all eight lateral wall clips. Same-side low threats can request a mid-run dismount only after 400 ms and before the last 400 ms. Native physics still checks the wall, support and water. A binding check alone does not establish a successful jump.

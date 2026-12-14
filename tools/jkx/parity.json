@@ -6665,9 +6665,12 @@
         },
         "jk3sp": {
           "source": ["game/AI_Jedi.cpp:Jedi_CheckFlipEvasions"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"decision": "open"},
+          "classification": "specialized",
+          "notes": "Academy steps the lateral probe up, reads both hilts for acrobatic exclusions and uses the incoming side and strict 400 ms windows for release. Live wall entry and recovery still require observation.",
+          "status": {"decision": "partial"},
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::SaberBlockAt",
+          "reviewed": ["game/AI_Jedi.cpp:Jedi_CheckFlipEvasions"],
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3mp": {
