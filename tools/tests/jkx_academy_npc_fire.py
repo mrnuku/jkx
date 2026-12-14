@@ -88,6 +88,19 @@ def run(q4):
         if not low <= int(amount) <= 20 or int(before) - int(after) != int(amount):
             raise AssertionError(contacts)
     gas = [(int(t), int(d)) for t, d in re.findall(r"NOGHRI_GAS age=(\d+) damage=(\d+)", segment)]
+    for weapon, sound, effect in (
+        ("jawa", "bryar_primary", "effects/jk2/bryar_flash.fx"),
+        ("tusken_rifle", "sound/jk3/academy_fire_gun.wav", "effects/jk3/tusken_flash"),
+        ("noghri_stick", "sound/jk3/academy_noghri_fire.wav", "effects/jk3/noghri_flash"),
+    ):
+        cue = f"sound={sound} effect={effect}"
+        if not any(f"weapon=npc_weapon_{weapon} " in line and cue in line
+                   for line in segment.splitlines() if line.startswith("WEAPON_CUE ")):
+            raise AssertionError((weapon, cue))
+    pulses = [int(t) for t in re.findall(r"NOGHRI_CLOUD age=(\d+)", segment)]
+    if not pulses or not gas or pulses[-1] < gas[-1][0] - 250 or any(
+            not 250 < end - start <= 362 for start, end in zip([0] + pulses, pulses)):
+        raise AssertionError(pulses)
     print("Gas", len(gas), "ticks", gas[:1], gas[-1:])
     if not gas or gas[-1][0] <= 3000 or any(d > 4 or (t > 2500 and d) for t, d in gas):
         raise AssertionError(gas)

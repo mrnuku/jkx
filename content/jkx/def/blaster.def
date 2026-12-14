@@ -102,15 +102,27 @@ entityDef concussion_alt_damage {
 
 // Academy specialist attacks. NPC-only definitions never occupy an inventory slot.
 entityDef npc_weapon_jawa {
+	"snd_fire" "bryar_primary"
+	"fx_muzzleflash" "effects/jk2/bryar_flash.fx"
+	"flashColor" "0.85 0.65 0.1"
+	"flashRadius" "150"
 	"def_projectile" "jawa_projectile"
 }
 entityDef jawa_projectile {
 	"inherit" "bryar_player_projectile"
 }
 entityDef npc_weapon_tusken_rifle {
+	"snd_fire" "sound/jk3/academy_fire_gun.wav"
+	"fx_muzzleflash" "effects/jk3/tusken_flash"
+	"flashColor" "1 0.6 0"
+	"flashRadius" "150"
 	"def_altprojectile" "tusken_projectile"
 }
 entityDef npc_weapon_noghri_stick {
+	"snd_fire" "sound/jk3/academy_noghri_fire.wav"
+	"fx_muzzleflash" "effects/jk3/noghri_flash"
+	"flashColor" "0 0.8 0.2"
+	"flashRadius" "150"
 	"def_projectile" "noghri_projectile"
 }
 entityDef npc_weapon_scepter {
@@ -129,7 +141,21 @@ entityDef academy_melee_damage {
 	"knockback" "0"
 	"noDifficultyScale" "1"
 }
+entityDef bolt_tusken {
+	"inherit" "bolt_bryar"
+	"layer0_extent" "8 -80 1.5"
+	"layer0_color" "1 0.86 0 0.65"
+	"layer1_extent" "16 -90 4.5"
+	"layer1_color" "1 0.6 0 0.9"
+	"layer2_extent" "-5 0 12.5"
+	"layer2_color" "1 0.86 0 0.15"
+}
 entityDef tusken_projectile {
+	"def_bolt" "bolt_tusken"
+	"light_color" "1 0.6 0"
+	"fx_impact" "effects/jk3/tusken_hit"
+	"fx_impact_actor" "effects/jk3/tusken_hit"
+	"snd_explode" "sound/jk3/academy_hit_surface.wav"
 	"inherit" "bryar_player_projectile"
 	"velocity" "3000 0 0"
 	"speed" "3000"
@@ -155,8 +181,23 @@ entityDef noghri_gas_damage {
 	"radius" "100"
 	"push" "0"
 }
+entityDef bolt_noghri {
+	"inherit" "bolt_bryar"
+	"layer0_extent" "8 -80 1.5"
+	"layer0_color" "1 1 0 0.65"
+	"layer1_extent" "16 -90 4.5"
+	"layer1_color" "0 0.8 0.2 0.9"
+	"layer2_extent" "-5 0 15"
+	"layer2_color" "1 1 0 0.5"
+}
 entityDef noghri_projectile {
+	"def_bolt" "bolt_noghri"
+	"light_color" "0 0.8 0.2"
+	"fx_impact" "effects/jk3/noghri_hit"
+	"fx_impact_actor" "effects/jk3/noghri_hit"
+	"snd_explode" "sound/jk3/academy_noghri_impact.wav"
 	"noghri_gas" "1"
+	"fx_gas" "effects/jk3/noghri_cloud"
 	"inherit" "bryar_player_projectile"
 	"velocity" "1200 0 0"
 	"speed" "1200"

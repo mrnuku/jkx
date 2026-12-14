@@ -4533,3 +4533,5 @@ The Academy campaign seeker has separate SP deployment, movement and ammunition.
 Academy melee and penetration measurements are recorded under [animated contacts](jkx-weapon-source-inventory.md#animated-staff-and-stick-contacts). The native fixture checks all four damage windows. The staged script exercises shared humanoid bindings.
 
 The Yavin1b equipment fixture retained the campaign seeker through a live reload. See [the recorded state](jkx-weapon-source-inventory.md#seeker-navigation-and-restore).
+
+Academy specialist follow-up on Yavin1b confirmed staff and stick health deltas, three concussion penetrations, gas scheduling and seeker pursuit after restore. See [the weapon measurements](jkx-weapon-source-inventory.md#academy-specialist-effects-and-follow-qualification). Secondary knockdowns and visual matching remain open.

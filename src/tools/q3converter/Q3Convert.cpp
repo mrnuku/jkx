@@ -25528,6 +25528,18 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		}
 		return;
 	}
+	if ( args.Argc( ) == 3 && outputNamespace.academy && !idStr::Icmp( args.Argv( 1 ), "jk3-gas-cloud" ) ) {
+		assetSet_t			  assets;
+		assetReference_t	  source;
+		idList<unsigned char> bytes;
+		const idStr			  image = outputNamespace.Assets( "textures" ) + "noghri_cloud.jpg";
+		if ( fileSystem->ReadFile( image, NULL ) >= 0 || !OpenSources( args.Argv( 2 ), assets ) ||
+			 !assets.Find( "gfx/effects/wcloud.jpg", source ) || !assets.Read( source, bytes, 1024u * 1024u ) ||
+			 !PublishGeneratedFile( image, bytes.Ptr( ), bytes.Num( ) ) ) {
+			common->Warning( "jkxQ3Convert: could not export Noghri gas cloud" );
+		}
+		return;
+	}
 	if ( args.Argc( ) == 3 && outputNamespace.academy && !idStr::Icmp( args.Argv( 1 ), "jk3-classic-hud" ) ) {
 		ExportAcademyHud( args.Argv( 2 ) );
 		return;

@@ -1,0 +1,12 @@
+jk3/noghri/cloud
+{
+	translucent
+	noShadows
+	twoSided
+	{
+		blend add
+		map textures/jk3/noghri_cloud.jpg
+		clamp
+		vertexColor
+	}
+}
