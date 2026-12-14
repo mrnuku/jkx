@@ -230,3 +230,5 @@ Outcast and Academy SP use the same first eleven forcePowerNeeded values, includ
 JK2MP and JK3MP have their own w_force.c implementations and predicted commands. Their team powers, costs and network masks are separate from campaign activation. At 0c5485b48 the campaign selector has seven entries, scripts can only clear the five extra ranks and the player movement hook regenerates energy. These are source findings. Existing force.* dashboard IDs retain separate runtime grades.
 
 F07 structural extraction keeps the original player call from PerformImpulse. ForceThrowable and ApplyForceThrow still run in the same order with the same target queries and resource writes.
+
+Academy policy fixtures isolate internal IDs, costs, durations, integer Protect rounding, Absorb conversion, Rage drain intervals and early cancellation, and close versus ranged Drain. The common spend operation exempts NPCs. Existing network IDs and SP dictionaries retain ownership.
