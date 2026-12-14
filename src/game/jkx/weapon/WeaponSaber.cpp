@@ -544,8 +544,7 @@ void jkxWeaponSaber::Think( ) {
 		if ( jkx::AcademySaber( owner ) ) {
 			const int style = jkx::SaberStyleJK3( *owner );
 			owner->spawnArgs.SetInt( "sab_style", style );
-			// Dual and staff attack tables belong to Academy combat. Keep their IDs out of Outcast tables.
-			moveStyle = style <= 3 ? style : 2;
+			moveStyle = style;
 		}
 	}
 	handMountReady = UpdateHandMount( );
@@ -1656,6 +1655,10 @@ void jkxWeaponSaber::RestoreEquipped( idPlayer &player, idRestoreGame *savefile 
 	jkxWeaponSaber *saber = static_cast<jkxWeaponSaber *>( jkxWeaponSaber::Type->CreateInstance( ) );
 	player.weapon		  = saber;
 	saber->Restore( savefile );
+	// Init binds the weapon owner later, after the actor and both model entities restore.
+	if ( saber->moveStyle > 3 && !jkx::AcademySaber( &player ) ) {
+		savefile->Error( "Invalid Outcast saber style" );
+	}
 }
 
 void jkxWeaponSaber::BindRestoredModels( idPlayer &player ) {
@@ -1726,7 +1729,7 @@ void jkxWeaponSaber::Restore( idRestoreGame *savefile ) {
 	savefile->ReadInt( moveStyle );
 	savefile->ReadInt( lastGroundTime );
 	savefile->ReadInt( lastStationaryTime );
-	if ( moveStyle < 1 || moveStyle > 3 || travelDuration < 1 || travelDuration > 1000 ||
+	if ( moveStyle < 1 || moveStyle > 7 || travelDuration < 1 || travelDuration > 1000 ||
 		 !( travelLength >= 0 && travelLength <= jkx::SABER_BLADE_LENGTH ) ) {
 		savefile->Error( "Invalid saved JKX saber state" );
 		return;
@@ -1787,7 +1790,8 @@ void jkxWeaponSaber::SetBladeTravel( bool extend, bool playPose, const idVec3 *s
 			ignitionPose = 0;
 		}
 		if ( playPose ) {
-			const int pose = owner->GetAnimator( )->GetAnim( extend ? "BOTH_STAND1TO2" : "BOTH_STAND2TO1" );
+			const int pose = owner->GetAnimator( )->GetAnim(
+				jkxSaberMoveController::Clip( extend ? jkx::LS_DRAW : jkx::LS_PUTAWAY, moveStyle ) );
 			if ( owner->StartSaberAttackPose( pose, 80 ) ) {
 				ignitionPose = pose;
 			}
