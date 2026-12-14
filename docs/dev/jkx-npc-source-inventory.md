@@ -283,3 +283,5 @@ NPC_Weapon passes the firing actor to Profile, including the baton cooldown. Run
 | JK2MP / [JK3MP](../../references/OpenJK/codemp/game/NPC_behavior.c#L542) | Outcast bots have no SP leader dispatch. Academy MP uses the older proportional distances and records alert IDs. | Excluded / unresolved respectively. |
 
 N01 dispatch and N02 orders retain script ownership. N09 ranks alert events independently of the consuming behavior. A weapon assignment can change after spawn, including Rosh's scripted Bryar. This comparison gives no runtime credit.
+
+N03 structural extraction. FollowLeaderUpdateEnemy retains the 100 ms scan gate and original random draws. Q4 start, continuation and tactical selection share FollowBackupDistance. RunToLeader preserves the original gait check. AcademyBehavior resolves the actor variant, independent of the map.

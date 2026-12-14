@@ -55,6 +55,8 @@ protected:
 	void Event_PostSpawn( ) override;
 	void InitAllyBehavior( );
 	virtual void ThinkNPC( );
+	void FollowLeaderUpdateEnemy( );
+	bool AcademyBehavior( ) const;
 	bool DoDormantTests( ) override;
 	virtual bool UsesDefaultSleep( ) const;
 	bool ActivateBehaviorSlot( const char *key );
