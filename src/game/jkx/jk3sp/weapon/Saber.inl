@@ -50,6 +50,7 @@ static bool SetSaber( idPlayer &actor, const char *first, const char *second ) {
 		args.SetInt( "sab_stylesKnown", args.GetInt( "saberStylesKnown" ) | ( 1 << g_fighting_style.GetInteger( ) ) );
 	}
 	args.Set( "sab_primary", first );
+	args.SetInt( "sab_maxChain", primary->GetInt( "maxChain" ) );
 	args.Set( "sab_secondary", second );
 	for ( int i = 1; i <= 2; ++i ) {
 		const idDict *def	= i == 1 ? primary : secondary;
@@ -91,6 +92,55 @@ static bool TryingKataAttackJK3( const idPlayer &actor ) {
 		   ( actor.usercmd.buttons & both ) == both;
 }
 
+static bool SaberFlagJK3( idPlayer &actor, const char *key ) {
+	for ( int slot = 1; slot <= 2; ++slot ) {
+		const idDict *def = EquippedSaber( &actor, slot );
+		if ( def && def->GetBool( key ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+// PM_SetSaberMove checks opposite directions within the same 150-unit neighborhood.
+static saberMoveName_t DualAttackJK3( idPlayer &actor, saberMoveName_t move ) {
+	const bool across = move == LS_A_R2L || move == LS_S_R2L || move == LS_A_L2R || move == LS_S_L2R;
+	const bool along  = move == LS_A_T2B || move == LS_S_T2B || move == LS_A_BACK || move == LS_A_BACK_CR;
+	if ( ( !across && !along ) || SaberFlagJK3( actor, "noMirrorAttacks" ) ) {
+		return move;
+	}
+	const idVec3 origin = actor.GetPhysics( )->GetOrigin( );
+	const idVec3 axis	= idAngles( 0, actor.viewAngles.yaw, 0 ).ToMat3( )[ across ? 1 : 0 ];
+	idEntity	*nearby[ MAX_GENTITIES ];
+	const int count = gameLocal.EntitiesTouchingBounds( &actor, idBounds( origin ).Expand( 150.0f ), MASK_ALL, nearby,
+														MAX_GENTITIES );
+	bool	  positive = false;
+	bool	  negative = false;
+	for ( int i = 0; i < count; ++i ) {
+		idEntity *entity = nearby[ i ];
+		if ( !entity->IsType( idAI::Type ) || entity->fl.notarget || entity->IsHidden( ) || entity->health <= 0 ||
+			 static_cast<idAI *>( entity )->team == actor.team ) {
+			continue;
+		}
+		idVec3 direction = entity->GetPhysics( )->GetOrigin( ) - origin;
+		if ( direction.Normalize( ) > 150.0f ) {
+			continue;
+		}
+		const float dot = direction * axis;
+		positive |= dot >= 0.75f;
+		negative |= dot <= -0.75f;
+		if ( positive && negative ) {
+			if ( across ) {
+				actor.usercmd.rightmove = 0;
+				return LS_DUAL_LR;
+			}
+			actor.usercmd.forwardmove = 0;
+			return LS_DUAL_FB;
+		}
+	}
+	return move;
+}
+
 static saberMoveName_t SpecialAttackJK3( idPlayer &actor, int style ) {
 	const usercmd_t &cmd	   = actor.usercmd;
 	const idDict	&args	   = actor.spawnArgs;
@@ -101,6 +151,23 @@ static saberMoveName_t SpecialAttackJK3( idPlayer &actor, int style ) {
 	if ( TryingKataAttackJK3( actor ) && CanDoKataJK3( grounded, secondary, cmd.forwardmove, cmd.rightmove, cmd.upmove,
 													   args.GetInt( "forcePower", "100" ) ) ) {
 		return KataJK3( style );
+	}
+	if ( grounded && cmd.forwardmove > 0 && !cmd.rightmove && !TryingKataAttackJK3( actor ) ) {
+		idActor *enemy = PlayerLookEnemy( actor );
+		if ( enemy && enemy->health > 0 && enemy->GetPhysics( )->HasGroundContacts( ) &&
+			 !idStr::Icmpn( enemy->GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ), "BOTH_KNOCKDOWN",
+							14 ) &&
+			 !SaberFlagJK3( actor, "noStabDown" ) ) {
+			idVec3		direction = OutcastActorOrigin( *enemy ) - OutcastActorOrigin( actor );
+			const float height	  = direction.z;
+			direction.z			  = 0.0f;
+			const float distance  = direction.Normalize( ) - actor.GetPhysics( )->GetBounds( )[ 1 ].x -
+									enemy->GetPhysics( )->GetBounds( )[ 1 ].x;
+			if ( distance <= 164.0f && height <= 20.0f &&
+				 direction * idAngles( 0, actor.viewAngles.yaw, 0 ).ToForward( ) > 0.65f ) {
+				return style == 6 ? LS_STABDOWN_DUAL : style == 7 ? LS_STABDOWN_STAFF : LS_STABDOWN;
+			}
+		}
 	}
 	if ( grounded && cmd.forwardmove > 0 && !cmd.rightmove && ( actor.IsCrouching( ) || cmd.upmove < 0 ) ) {
 		if ( style == 6 ) {
@@ -241,7 +308,8 @@ void jkxWeaponSaber::AdjustAttackJK3( idPlayer &actor ) {
 	cmd.forwardmove = motion.forward;
 	cmd.rightmove	= 0;
 	cmd.upmove		= 0;
-	if ( grounded && motion.jump && physics->GetLinearVelocity( ).z <= 0.0f ) {
+	// Grounded travel uphill may have positive vertical velocity.
+	if ( grounded && motion.jump ) {
 		idVec3 velocity = physics->GetLinearVelocity( );
 		velocity.z		= 250.0f;
 		physics->SetLinearVelocity( velocity );

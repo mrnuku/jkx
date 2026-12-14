@@ -243,6 +243,7 @@ void jkxJedi::Spawn( ) {
 		return;
 	}
 	if ( academy ) {
+		spawnArgs.SetInt( "sab_maxChain", definition->GetInt( "maxChain" ) );
 		spawnArgs.SetFloat( "saberLengthMax", definition->GetFloat( "saberLength", "32" ) );
 		if ( definition->FindKey( "soundOn" ) ) {
 			spawnArgs.Set( "snd_saber_on", definition->GetString( "soundOn" ) );
@@ -2069,7 +2070,7 @@ void jkxJedi::ControlledSaber( const usercmd_t &cmd ) {
 	if ( !saberMoves.Committed( ) && !saberMoves.Paired( ) && !SaberInFlight( ) ) {
 		const jkx::saberQuadrant_t from		 = jkx::saberMoveData[ saberMoves.Current( ) ].endQuad;
 		const jkx::saberQuadrant_t direction = jkx::SaberStrikeDirection( cmd.forwardmove, cmd.rightmove, from );
-		const jkx::saberMoveName_t next		 = saberMoves.Successor( attack, direction, saberAnimLevel );
+		const jkx::saberMoveName_t next		 = saberMoves.Successor( *this, attack, direction, saberAnimLevel );
 		if ( next > jkx::LS_READY ) {
 			StartMove( next );
 		} else if ( saberMoves.Current( ) != jkx::LS_READY ) {
@@ -2122,7 +2123,7 @@ void jkxJedi::TryAttack( jk2::jediAttack_t request ) {
 			riposte ? SaberAttackFromQuad( jkx::saberMoveData[ saberMoves.Current( ) ].endQuad ) : jkx::LS_NONE;
 		if ( opening == jkx::LS_NONE ) {
 			const jkx::saberMoveName_t intent = SaberAttackForMovement( );
-			opening = saberMoves.Successor( true, jkx::SABER_T, saberAnimLevel, intent, true );
+			opening = saberMoves.Successor( *this, true, jkx::SABER_T, saberAnimLevel, intent, true );
 		}
 		StartMove( opening, riposte ? jkxSaberMoveController::PARRY_COUNTER : jkxSaberMoveController::ADVANCE );
 	}
@@ -3539,7 +3540,7 @@ void jkxJedi::UpdatePhase( jk2::jediAttack_t request ) {
 						 saberMoves.Phase( ) == jkxSaberMoveController::PHASE_RETURN ) ) {
 			intent = CombatPhase( ) == GUARD ? SaberAttackFromQuad( from ) : SaberAttackForMovement( );
 		}
-		const jkx::saberMoveName_t next = saberMoves.Successor( attack, from, saberAnimLevel, intent, true );
+		const jkx::saberMoveName_t next = saberMoves.Successor( *this, attack, from, saberAnimLevel, intent, true );
 		if ( next != jkx::LS_READY && StartMove( next ) ) {
 			if ( attack ) {
 				counter = false;

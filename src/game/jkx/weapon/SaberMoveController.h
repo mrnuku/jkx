@@ -27,7 +27,7 @@ public:
 	void TracePose( idActor &actor, const idVec3 &base, const idVec3 &tip ) const;
 	static phase_t Phase( jkx::saberMoveName_t move );
 	static jkx::saberMoveName_t Special( const char *clip );
-	jkx::saberMoveName_t Successor( bool chain, jkx::saberQuadrant_t next, int style,
+	jkx::saberMoveName_t Successor( const idActor &actor, bool chain, jkx::saberQuadrant_t next, int style,
 									jkx::saberMoveName_t intent = jkx::LS_NONE, bool npc = false ) const;
 
 	jkx::saberMoveName_t Current( ) const {
@@ -140,7 +140,7 @@ public:
 	static jkx::saberMoveName_t AttackMoveForQuad( jkx::saberQuadrant_t quad );
 	static jkx::saberMoveName_t Start( jkx::saberQuadrant_t start );
 	static jkx::saberMoveName_t Chain( jkx::saberQuadrant_t from, jkx::saberQuadrant_t to );
-	bool CanChain( int style, jkx::saberQuadrant_t from, jkx::saberQuadrant_t to ) const;
+	bool CanChain( const idActor &actor, int style, jkx::saberQuadrant_t from, jkx::saberQuadrant_t to ) const;
 	static idStr Clip( jkx::saberMoveName_t move, int style );
 	static float Rate( jkx::saberMoveName_t move, int style, bool civilian = false );
 	static jkx::saberMoveName_t Reflect( const idVec3 &offset, const idVec3 &left );

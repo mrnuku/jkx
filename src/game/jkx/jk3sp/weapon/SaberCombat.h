@@ -79,6 +79,26 @@ inline int SaberPowerJK3( saberMoveName_t move, int style, int elapsed, int rema
 	}
 }
 
+// PM_SaberKataDone applies Force overrides before the primary hilt's chain limit.
+enum class chainRule_t {
+	Style,
+	Continue,
+	Recover
+};
+
+inline chainRule_t ChainRuleJK3( int count, int maxChain, bool rage, bool recovering ) {
+	if ( recovering ) {
+		return count ? chainRule_t::Recover : chainRule_t::Continue;
+	}
+	if ( rage || maxChain == -1 ) {
+		return chainRule_t::Continue;
+	}
+	if ( maxChain ) {
+		return count >= maxChain ? chainRule_t::Recover : chainRule_t::Continue;
+	}
+	return chainRule_t::Style;
+}
+
 // Academy G_CheckIncrementLockAnim. Mirrored clips may both advance toward a win.
 inline bool IncrementLockJK3( int style, int opponent, bool top ) {
 	return style == 6 || ( style == 7 && ( opponent < 6 || ( opponent == 7 && top ) ) );

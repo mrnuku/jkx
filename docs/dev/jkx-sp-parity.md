@@ -4567,3 +4567,7 @@ On Yavin1b, holding attack and alt for 250 ms selected BOTH_A6_SABERPROTECT (400
 Yavin1b staff against Academy Reborn entered at 39312 ms, reloaded mid-contest and released at 48608 ms. Both actors regained animation control. SP saves pre-dating layout 0x4a4b5817 require a new start. MP serialization is unchanged.
 
 Yavin1b now exercises held attack, dual and staff katas, forward jump attacks, staff configuration reload and a paired lock reload. Both butterfly sides executed across two runs. Pit still rejects Academy hilt selection.
+
+Academy mirrored dual attack. A controlled pair of opponents to either side triggered BOTH_A6_LR, with powered left and right blade samples. No claim of two confirmed body hits. Rage and hilt chain arbitration are native-fixture evidence.
+
+A second Yavin1b approach with the player facing along X missed the dual takeoff when vertical speed was required to be nonpositive. Repeating the same commands with the Academy grounded-only condition launched at 400 ms. Staff kata and butterfly each launched once on that route.

@@ -296,7 +296,16 @@ saberMoveName_t jkxSaberMoveController::Chain( saberQuadrant_t from, saberQuadra
 	return transition != LS_NONE ? transition : AttackMoveForQuad( to );
 }
 
-bool jkxSaberMoveController::CanChain( int style, saberQuadrant_t from, saberQuadrant_t to ) const {
+bool jkxSaberMoveController::CanChain( const idActor &actor, int style, saberQuadrant_t from,
+									   saberQuadrant_t to ) const {
+	if ( GameVariant( actor.GetGameTitle( ), gameLocal.isMultiplayer ) == gameVariant_t::JK3SP ) {
+		const chainRule_t rule =
+			ChainRuleJK3( saberAttackChainCount, actor.spawnArgs.GetInt( "sab_maxChain" ),
+						  ActiveRank( actor, campaignPower_t::Rage ) > 0, RageRecoveryActive( actor ) );
+		if ( rule != chainRule_t::Style ) {
+			return rule == chainRule_t::Continue;
+		}
+	}
 	if ( style == 2 ) {
 		return saberAttackChainCount <= 2 + jk2::RandomInteger( gameLocal.random, 4 );
 	}
@@ -425,8 +434,8 @@ saberMoveName_t jkxSaberMoveController::Special( const char *clip ) {
 	return LS_NONE;
 }
 
-saberMoveName_t jkxSaberMoveController::Successor( bool chain, saberQuadrant_t next, int style, saberMoveName_t intent,
-												   bool npc ) const {
+saberMoveName_t jkxSaberMoveController::Successor( const idActor &actor, bool chain, saberQuadrant_t next, int style,
+												   saberMoveName_t intent, bool npc ) const {
 	const saberMoveData_t &data = saberMoveData[ current ];
 	if ( current == LS_READY ) {
 		if ( npc && chain && intent == LS_NONE ) {
@@ -449,14 +458,14 @@ saberMoveName_t jkxSaberMoveController::Successor( bool chain, saberQuadrant_t n
 				return data.chainAttack;
 			}
 			if ( chain && Phase( intent ) == PHASE_SPECIAL ) {
-				return CanChain( style, data.endQuad, next ) ? intent : data.chainIdle;
+				return CanChain( actor, style, data.endQuad, next ) ? intent : data.chainIdle;
 			}
-			if ( chain && next != SABER_B && CanChain( style, data.endQuad, next ) ) {
+			if ( chain && next != SABER_B && CanChain( actor, style, data.endQuad, next ) ) {
 				return Phase( intent ) == PHASE_TRANSITION ? intent : Chain( data.endQuad, next );
 			}
 			return data.chainIdle;
 		case PHASE_RETURN:
-			if ( !chain || intent == LS_NONE || !CanChain( style, data.endQuad, next ) ) {
+			if ( !chain || intent == LS_NONE || !CanChain( actor, style, data.endQuad, next ) ) {
 				return data.chainIdle;
 			}
 			// PM_SaberAnimTransitionAnim uses the completed return's end quadrant.
@@ -471,7 +480,7 @@ saberMoveName_t jkxSaberMoveController::Successor( bool chain, saberQuadrant_t n
 				 ( style != 2 || saberAttackChainCount <= 2 + jk2::RandomInteger( gameLocal.random, 4 ) ) ) {
 				return data.chainAttack;
 			}
-			if ( !chain || !CanChain( style, data.endQuad, next ) ) {
+			if ( !chain || !CanChain( actor, style, data.endQuad, next ) ) {
 				return data.chainIdle;
 			}
 			if ( Phase( intent ) == PHASE_SPECIAL ) {
