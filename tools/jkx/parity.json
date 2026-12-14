@@ -300,7 +300,7 @@
           "status": {
             "decision": "partial"
           },
-          "notes": "Officer takeoff, native hover and approach, explosive range and ground weapon cooldown verified in Yavin1b. Crewman jump routing and jet effects remain open."
+          "notes": "Yavin1b verified officer takeoff, hover and approach, ground rocket readiness and a blocked crewman jump. Native policy checks explosive range. Jet visuals, sustained airborne maneuvers and homing selection still partial."
         },
         "jk3mp": {
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
@@ -338,7 +338,7 @@
           "status": {
             "decision": "partial"
           },
-          "notes": "BobaUpdate owns Academy flame, blaster, timed flight, weapon choices and routed escape attempts. Ranged and close damage verified. Re-entry, jet pursuit, sniper positions and interruption need encounter tests."
+          "notes": "BobaUpdate owns flame, blaster, timed flight and routed escape. Yavin1b verified blaster and flame hits, a jump with jet activation and re-entry from one health. Long-range tactics, predictive placement and interruption remain partial."
         },
         "jk3mp": {
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
