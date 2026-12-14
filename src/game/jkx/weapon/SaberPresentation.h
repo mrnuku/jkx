@@ -22,7 +22,8 @@ public:
 	}
 
 	void Present( idActor &actor, const idVec3 &base, const idVec3 &tip, const idVec3 &tint, float extension,
-				  int viewID, const renderView_t *view, bool showTip, bool trailActive, bool extras );
+				  int viewID, const renderView_t *view, bool showTip, bool trailActive, bool extras,
+				  float radiusScale = 1.0f );
 
 private:
 	jkxSaberPresentation( const jkxSaberPresentation & )			= delete;

@@ -2526,3 +2526,7 @@ Native Q3Sabers.inl reads the effective ext_data/sabers archives. Running tools/
 ### Academy SP equipment selection
 
 Saber.inl validates both slots before replacing either. SaberAttackCycle selects the secondary hilt or staff blade before ordinary style cycling. Active style 6 or 7 requests the converted Academy stance. Existing attack playback still uses medium until the separate combat milestone. Single-style unlock filtering, NPC loadouts and breakage remain open. No MP snapshot fields changed.
+
+### Academy SP blade presentation
+
+The primary hilt uses the bound world model. PresentAdditionalBlades uses the equipped character's left hand and an independent native animator, or the staff's second socket on the right-hand model. Both use the shared blade renderer. The default 3-unit radius preserves the original widths. The second blade is visual only until contact accumulation supports multiple sweeps per actor.

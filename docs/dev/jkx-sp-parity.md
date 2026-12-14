@@ -4547,3 +4547,7 @@ Academy Force follow-up. tools/tests/jkx_force_portal.py checks two save points,
 ### Yavin1b saber selection
 
 The isolated character probe selected single_2 and single_3, set green and purple, disabled the offhand and selected dual_1. Masks went 3 → 1 → 3 and styles 7 → 2 → 7. Both invalid pair and unavailable Yoda were rejected. Reload after switching to single_1 restored dual_1 with blue and orange. This run verified saved intent and the primary hilt only.
+
+### Yavin1b auxiliary blades
+
+Staged Release, muted 720p. The character fixture showed green and purple blades on separate hilts and blue and orange blades at opposite ends of dual_1. The offhand logged 40 units and the second staff socket logged 32 units, including after reload. The check covers standing pose and visible color. It does not qualify separate strikes.

@@ -66,6 +66,11 @@ private:
 						  const idMat3 *modelAxis = NULL );
 	bool UpdateHandMount( );
 	void PresentBlade( );
+	void ClearAdditionalBlades( );
+	void PresentAdditionalBlades( float extension, int viewID );
+	idAnimator			 *offhandPose				 = NULL;
+	qhandle_t			  offhandHandle				 = -1;
+	jkxSaberPresentation *additionalBlades[ 2 ][ 8 ] = { };
 	bool LaunchSaber( );
 	void UpdateGuidingPose( );
 	void ReleaseGuidingPose( );
