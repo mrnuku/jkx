@@ -137,6 +137,7 @@ protected:
 	bool RangedChaseEnabled( ) const override;
 
 	bool UsesAlternateFire( const char *attackName ) const;
+	void SetAlternateFire( bool enabled );
 	void SearchStart( int home );
 	void SetBehaviorOrder( int order );
 	bool RequestCoverFire( const jk2::squad_t &group, const idVec3 &muzzle, const char *attackName, idVec3 impact );
@@ -156,7 +157,6 @@ protected:
 private:
 	jkxWeaponPresentation weaponPresentation;
 	void Event_Attack( const char *attackName, const char *jointName );
-	void SetAlternateFire( bool enabled );
 	void CancelScriptedShots( );
 	void Event_ScriptedE11Shot( const char *jointName );
 	void Event_CombatE11Shot( const char *jointName, int targetSpawnId );

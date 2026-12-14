@@ -417,6 +417,84 @@ bool jkxStormtrooper::CheckSurrender( ) {
 	return TrySurrender( );
 }
 
+// Re-evaluate the equipped weapon each tick, including after disarm and scripted changes.
+bool jkxStormtrooper::RangedAttackJK3( ) {
+	const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
+	const bool			sniper = weapon == jkx::weapon_t::WP_DISRUPTOR || weapon == jkx::weapon_t::WP_TUSKEN_RIFLE;
+	if ( !sniper && weapon != jkx::weapon_t::WP_THERMAL && weapon != jkx::weapon_t::WP_MELEE ) {
+		return false;
+	}
+	idEntity		*target = enemy.ent.GetEntity( );
+	const idPhysics *other	= target->GetPhysics( );
+	const idVec3	 delta	= other->GetOrigin( ) - physicsObj.GetOrigin( );
+	const bool		 alt	= spawnArgs.GetBool( "alt_fire" );
+	bool			 clear	= false;
+	if ( delta.LengthSqr( ) < 128 * 128 && ( ( sniper && alt ) || weapon == jkx::weapon_t::WP_THERMAL ) ) {
+		// The sniper tests the enemy's approach. A grenadier tests its own.
+		idEntity *from = sniper ? target : this;
+		idEntity *to   = sniper ? this : target;
+		trace_t	  trace;
+		gameLocal.TraceBounds( this, trace, from->GetPhysics( )->GetOrigin( ), to->GetPhysics( )->GetOrigin( ),
+							   other->GetBounds( ), other->GetClipMask( ), from );
+		clear = trace.fraction == 1.0f || ( trace.fraction > 0 && trace.c.entityNum == to->entityNumber );
+	}
+	const bool activeSaber =
+		jkxWeaponFire::Equipped( *target ) == jkx::weapon_t::WP_SABER && target->spawnArgs.GetBool( "saber_active" );
+	const jkx::infantryOrder_t order =
+		jkx::RangedOrderJK3( weapon, alt, delta.LengthSqr( ), clear, activeSaber, spawnArgs.GetBool( "owns_thermal" ),
+							 spawnArgs.GetBool( "owns_melee" ), enemy.fl.visible, delta.ToVec2( ).LengthSqr( ) );
+	if ( order == jkx::infantryOrder_t::Ordinary ) {
+		return false;
+	}
+	TurnToward( enemy.lastKnownPosition );
+	if ( order == jkx::infantryOrder_t::Close || order == jkx::infantryOrder_t::Scope ) {
+		SetAlternateFire( order == jkx::infantryOrder_t::Scope );
+		return true;
+	}
+	if ( order == jkx::infantryOrder_t::Punch || order == jkx::infantryOrder_t::Throw ) {
+		SetAlternateFire( false );
+		spawnArgs.Set( "weapon_attack", order == jkx::infantryOrder_t::Punch ? "melee" : "thermal" );
+		ClearWeaponPresentation( );
+		return true;
+	}
+	const bool aim = order == jkx::infantryOrder_t::Aim;
+	if ( aim && enemy.fl.visible && target->IsType( idActor::Type ) ) {
+		const int  targetId = gameLocal.GetSpawnId( target );
+		const bool changed	= spawnArgs.GetInt( "sniperTarget", "-1" ) != targetId;
+		if ( changed || gameLocal.time >= spawnArgs.GetInt( "sniperSampleTime" ) ) {
+			const int steps = jkx::SniperLagSteps( idMath::ClampInt( 0, 5, spawnArgs.GetInt( "aim" ) ),
+												   idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ) );
+			idVec3	  spot	= static_cast<idActor *>( target )->GetEyePosition( );
+			spot.z -= 2.0f + 14.0f * gameLocal.random.RandomFloat( );
+			for ( int i = steps; i > 0; --i ) {
+				const idVec3 position = changed ? spot : spawnArgs.GetVector( va( "enemyLaggedPos%d", i - 1 ) );
+				spawnArgs.SetVector( va( "enemyLaggedPos%d", i ), position );
+			}
+			spawnArgs.SetVector( "enemyLaggedPos0", spot );
+			spawnArgs.SetVector( "sniperAim", spawnArgs.GetVector( va( "enemyLaggedPos%d", steps ) ) );
+			spawnArgs.SetInt( "sniperTarget", targetId );
+			spawnArgs.SetInt( "sniperSampleTime", gameLocal.time + 100 );
+		}
+	}
+	if ( order == jkx::infantryOrder_t::Pursue || ( aim && !enemy.fl.visible ) ) {
+		if ( RangedChaseEnabled( ) && !IsHoldingPosition( ) && !spawnArgs.GetInt( "cp_point" ) &&
+			 move.moveCommand != MOVE_TO_ENEMY ) {
+			MoveToEnemy( );
+		}
+		return true;
+	}
+	if ( move.moveCommand == MOVE_TO_ENEMY ) {
+		StopMove( MOVE_STATUS_DONE );
+		if ( aim ) {
+			const int bias = 6 - idMath::ClampInt( 0, 5, spawnArgs.GetInt( "aim" ) );
+			spawnArgs.SetInt( "attackDelay", gameLocal.time + DecisionDelay( bias * 50, bias * 100 ) );
+			spawnArgs.SetInt( "roamTime", gameLocal.time + DecisionDelay( 1000, 4000 ) );
+		}
+	}
+	UpdateAction( );
+	return true;
+}
+
 // AI_Tusken.cpp selects a staff strike or rifle butt at close range. The
 // command's alternate button is transient, unlike the script's sniper flag.
 bool jkxStormtrooper::TuskenAttackJK3( ) {
@@ -473,7 +551,8 @@ stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
 			return SRESULT_WAIT;
 		}
 	}
-	if ( AcademyBehavior( ) && !ForcedMarch( ) && TuskenAttackJK3( ) ) {
+	if ( AcademyBehavior( ) && !ForcedMarch( ) && !spawnArgs.GetBool( "force_fire" ) &&
+		 ( RangedAttackJK3( ) || TuskenAttackJK3( ) ) ) {
 		return SRESULT_WAIT;
 	}
 	if ( CheckSurrender( ) || UpdateWeaponGoal( ) ) {

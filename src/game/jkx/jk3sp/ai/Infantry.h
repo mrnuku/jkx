@@ -20,6 +20,50 @@ constexpr infantryAttack_t TuskenAttack( bool rifle, bool altFire, float enemyDi
 	return enemyDist > boundsMin + 40.0f ? infantryAttack_t::Alternate : infantryAttack_t::Strike;
 }
 
+// NPC_RunBehavior and AI_Sniper / AI_Grenadier use squared world distances.
+enum class infantryOrder_t {
+	Ordinary,
+	Aim,
+	Close,
+	Scope,
+	Punch,
+	Throw,
+	Pursue,
+	Hold
+};
+
+constexpr infantryOrder_t RangedOrderJK3( weapon_t weapon, bool altFire, float distanceSquared, bool clearPath,
+										  bool activeSaber, bool hasThermal, bool hasMelee, bool visible,
+										  float horizontalSquared ) {
+	if ( weapon == weapon_t::WP_DISRUPTOR || ( weapon == weapon_t::WP_TUSKEN_RIFLE && altFire ) ) {
+		if ( altFire && distanceSquared < 128 * 128 && clearPath ) {
+			return infantryOrder_t::Close;
+		}
+		if ( !altFire && distanceSquared > 256 * 256 ) {
+			return infantryOrder_t::Scope;
+		}
+		return altFire ? infantryOrder_t::Aim : infantryOrder_t::Ordinary;
+	}
+	if ( weapon == weapon_t::WP_THERMAL ) {
+		if ( !activeSaber && hasMelee && distanceSquared < 128 * 128 && clearPath ) {
+			return infantryOrder_t::Punch;
+		}
+		return visible && horizontalSquared < 1024 * 1024 ? infantryOrder_t::Hold : infantryOrder_t::Pursue;
+	}
+	if ( weapon == weapon_t::WP_MELEE ) {
+		if ( hasThermal && ( activeSaber || distanceSquared > 256 * 256 ) ) {
+			return infantryOrder_t::Throw;
+		}
+		return visible && distanceSquared <= 64 * 64 ? infantryOrder_t::Hold : infantryOrder_t::Pursue;
+	}
+	return infantryOrder_t::Ordinary;
+}
+
+constexpr int SniperLagSteps( int aim, int skill ) {
+	const int steps = 8 - ( aim + skill ) * 3;
+	return steps > 0 ? steps : 0;
+}
+
 constexpr bool NoghriMelee( float enemyDistSquared ) {
 	return enemyDistSquared < 48 * 48;
 }
