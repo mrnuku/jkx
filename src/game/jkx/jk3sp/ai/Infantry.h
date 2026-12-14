@@ -74,6 +74,11 @@ constexpr int TroopSide( int index, bool hazard ) {
 	return index == 0 ? 0 : ( index % 2 ? 1 : -1 ) * ( hazard ? 50 : 20 );
 }
 
+constexpr bool RocketShotSafe( weapon_t weapon, bool alt, float distanceSqr ) {
+	return distanceSqr >= 128 * 128 ||
+		   ( weapon != weapon_t::WP_ROCKET_LAUNCHER && ( weapon != weapon_t::WP_CONCUSSION || alt ) &&
+			 ( weapon != weapon_t::WP_FLECHETTE || !alt ) );
+}
 constexpr int SniperLagSteps( int aim, int skill ) {
 	const int steps = 8 - ( aim + skill ) * 3;
 	return steps > 0 ? steps : 0;

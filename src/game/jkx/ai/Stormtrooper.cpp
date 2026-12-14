@@ -118,6 +118,10 @@ bool jkxStormtrooper::CheckActions( ) {
 	if ( AcademyBehavior( ) && spawnArgs.FindKey( "staff_move" ) ) {
 		return false;
 	}
+	if ( AcademyBehavior( ) && gameLocal.time < spawnArgs.GetInt( "weapon_next_rocket" ) &&
+		 jkxWeaponFire::Equipped( *this ) == jkx::weapon_t::WP_ROCKET_LAUNCHER ) {
+		return false;
+	}
 	return PerformAction( &actionRangedAttack, static_cast<checkAction_t>( &jkxStormtrooper::CheckAction_RangedAttack ),
 						  &actionTimerRangedAttack );
 }
@@ -130,6 +134,11 @@ bool jkxStormtrooper::CheckAction_RangedAttack( rvAIAction *action, int animNum 
 	}
 	if ( !GetEnemy( ) || !GetEnemy( )->IsType( idActor::Type ) ) {
 		return CanAimInfantryWeapon( ) && jkxNPC::CheckAction_RangedAttack( action, animNum );
+	}
+	if ( AcademyBehavior( ) && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "rockettrooper" ) &&
+		 !jkx::RocketShotSafe( jkxWeaponFire::Equipped( *this ), spawnArgs.GetBool( "alt_fire" ),
+							   ( enemy.lastKnownPosition - physicsObj.GetOrigin( ) ).LengthSqr( ) ) ) {
+		return false;
 	}
 	return InfantryShotAvailable( *static_cast<idActor *>( GetEnemy( ) ) );
 }
@@ -418,6 +427,7 @@ bool jkxStormtrooper::CheckSurrender( ) {
 }
 
 #include "../jk3sp/ai/Troop.inl"
+#include "../jk3sp/ai/RocketTrooper.inl"
 
 // Re-evaluate the equipped weapon each tick, including after disarm and scripted changes.
 bool jkxStormtrooper::RangedAttackJK3( ) {
@@ -554,7 +564,7 @@ stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
 		}
 	}
 	if ( AcademyBehavior( ) && !ForcedMarch( ) && !spawnArgs.GetBool( "force_fire" ) &&
-		 ( TrooperThinkJK3( ) || RangedAttackJK3( ) || TuskenAttackJK3( ) ) ) {
+		 ( RocketTrooperJK3( ) || TrooperThinkJK3( ) || RangedAttackJK3( ) || TuskenAttackJK3( ) ) ) {
 		return SRESULT_WAIT;
 	}
 	if ( CheckSurrender( ) || UpdateWeaponGoal( ) ) {

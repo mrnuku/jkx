@@ -382,3 +382,7 @@ Native profile fixture verifies 12 infantry profiles over seven meshes including
 ### Academy hazard troop
 
 AI_HazardTrooper.cpp → State_Trooper and TrooperThinkJK3. Yavin1b medium, heavy fixture, 420 units. Removing the extra generic spread before WP_FireRepeater’s 1.4 degrees changed the stationary target from 500 remaining to 460. Concussion left 470. The wing received slot 1 (75 back and 50 lateral) and acquired slot 0 on leader removal. Arrival, kneeling and suppression remain unverified.
+
+### Rocket troopers
+
+NPC_BSRT_Default → RocketTrooperJK3. Yavin1b medium officer rose from 900.25 to 947.60, advanced and reduced the target to 404. The crewman stayed grounded, with four requests and four launches at 704 ms intervals, leaving 380. Previously the 128 ms animation requests repeated before weapon readiness. Grounded chase jumps, airborne homing selection and jet effects remain open. No MP changes.
