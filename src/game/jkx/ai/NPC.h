@@ -66,6 +66,8 @@ protected:
 	void ActivatePainBehavior( idEntity *attacker ) override;
 	void UpdateFleeOrder( );
 	virtual bool CheckSurrender( );
+	bool TrySurrender( );
+	bool CanSurrenderJK3( ) const;
 	bool Surrender( );
 	void Disarm( );
 	using idAI::PerformAction;

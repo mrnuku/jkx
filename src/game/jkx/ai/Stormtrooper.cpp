@@ -410,59 +410,8 @@ void jkxStormtrooper::Investigate( ) {
 
 // ST_Commander defaults to asynchronous group AI. One member receives a
 // decision per NPC think, even when several members think in this frame.
-// NPC_CheckSurrender is an optional Outcast SP decision. Trapped, disarmed
-// actors can also request the same pose from NPC_BSFlee with this disabled.
-static idCVar g_AIsurrender( "g_AIsurrender", "0", CVAR_GAME | CVAR_BOOL | CVAR_CHEAT,
-							 "Allow isolated Outcast troopers to surrender" );
-
-static bool SurrenderFOV( idActor &observer, idActor &subject, float yaw ) {
-	idVec3 eyes;
-	idMat3 axis;
-	observer.GetViewPos( eyes, axis );
-	return jk2::ActorInFOV( observer, subject, axis[ 0 ], yaw, 30.0f );
-}
-
 bool jkxStormtrooper::CheckSurrender( ) {
-	if ( !g_AIsurrender.GetBool( ) || aifl.action || !physicsObj.HasGroundContacts( ) ||
-		 spawnArgs.GetInt( "navgoal_riding_goal" ) || !enemy.ent || !enemy.ent->IsType( idActor::Type ) ||
-		 jk2::CurrentSquadSize( *this ) != 1 ||
-		 jk2::InKnockdown( *animator.CurrentAnim( ANIMCHANNEL_LEGS ), gameLocal.time ) ) {
-		return false;
-	}
-	idActor	  &other	   = *static_cast<idActor *>( enemy.ent.GetEntity( ) );
-	idPlayer  *player	   = gameLocal.GetLocalPlayer( );
-	const bool playerEnemy = &other == player;
-	if ( !player ||
-		 ( playerEnemy ? player->spawnArgs.GetInt( "opponentSpawnId" ) != gameLocal.GetSpawnId( this )
-					   : ( !other.IsType( idAI::Type ) || static_cast<idAI &>( other ).GetEnemy( ) != this ) ) ) {
-		return false;
-	}
-	const jkx::weapon_t threat = jkxWeaponFire::Equipped( other );
-	if ( threat == jkx::weapon_t::WP_NONE || other.health <= 20 ||
-		 other.GetPainDebounceTime( ) >= gameLocal.time - 3000 ||
-		 other.spawnArgs.GetInt( "saberDefenseDebounce" ) >= gameLocal.time - 1000 ) {
-		return false;
-	}
-	const bool			targeted = UnderPlayerCrosshair( *player );
-	const jkx::weapon_t weapon	 = jkxWeaponFire::Equipped( *this );
-	// NPC.cpp dispatches grenadiers and scoped disruptor users before surrender.
-	if ( weapon == jkx::weapon_t::WP_THERMAL ||
-		 ( weapon == jkx::weapon_t::WP_DISRUPTOR && UsesAlternateFire( "disruptor" ) ) ) {
-		return false;
-	}
-	const float playerDistance = ( physicsObj.GetOrigin( ) - player->GetPhysics( )->GetOrigin( ) ).LengthSqr( );
-	const bool	playerInPVS	   = SharesPVS( *player );
-	if ( !jk2::CanYieldWeapon( weapon, health, spawnArgs.GetInt( "health" ),
-							   targeted && GetPainDebounceTime( ) > gameLocal.time, SurrenderFOV( *this, *player, 60 ),
-							   playerDistance, playerInPVS ) ) {
-		return false;
-	}
-	const float distance = ( physicsObj.GetOrigin( ) - other.GetPhysics( )->GetOrigin( ) ).LengthSqr( );
-	return jk2::SurrenderToOpponent( 1, weapon != jkx::weapon_t::WP_NONE, playerEnemy, jkx::HasActiveSaber( other ),
-									 jk2::CurrentSquadSize( other ), targeted, threat == jkx::weapon_t::WP_SABER,
-									 SurrenderFOV( other, *this, playerEnemy ? 60.0f : 30.0f ), distance,
-									 playerEnemy ? playerInPVS : SharesPVS( other ) ) &&
-		   Surrender( );
+	return TrySurrender( );
 }
 
 // The SDK schedules this state after wake-up and after releasing an ICARUS

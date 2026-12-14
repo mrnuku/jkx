@@ -4021,11 +4021,22 @@
           "reference": "jkx-npc-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/NPC_behavior.cpp:NPC_CheckSurrender", "game/NPC_behavior.cpp:NPC_Surrender"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"disarm": "open"},
-          "reference": "jkx-npc-source-inventory.md"
+          "source": [
+            "game/NPC_behavior.cpp:NPC_CheckSurrender",
+            "game/NPC_behavior.cpp:NPC_Surrender"
+          ],
+          "classification": "specialized",
+          "notes": "N08 Class and role gates, civilian exceptions and hold timer. Cower clips and specialist equipment depend on actor assets.",
+          "status": {
+            "disarm": "partial"
+          },
+          "reference": "jkx-npc-source-inventory.md",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::CanSurrenderJK3",
+          "reviewed": [
+            "game/NPC_behavior.cpp:NPC_CheckSurrender",
+            "game/NPC_behavior.cpp:NPC_Surrender"
+          ]
         },
         "jk3mp": {
           "source": ["game/NPC_behavior.c:NPC_CheckSurrender", "game/NPC_behavior.c:NPC_Surrender"],
