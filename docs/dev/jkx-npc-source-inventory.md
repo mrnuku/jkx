@@ -266,3 +266,5 @@ Academy humanoids terminate at ltalus and rtalus. The native walk solver samples
 ### Academy humanoid skeleton qualification
 
 Rosh and Academy Reborn request native terrain placement through the same validated walk_ik declaration used by playable Jaden. Cinematic NPCs retain scripted movement. The staged fixture compares joint names and parents for 33 roles, 25 meshes and 1,393 distinct MD5 animation files including 1,417 library aliases. This establishes skeletal compatibility only. Ragdoll definitions remain absent.
+
+[Academy movement](jkx-player-source-inventory.md#academy-movement) is scoped to human player commands. NPC rank, script flags, and live-enemy exceptions in PM_TryRoll remain separate decisions. The title-switch regression exercised an Academy resident and an Outcast visitor in one Yavin1b session. This does not qualify Jan’s entire route.

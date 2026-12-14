@@ -39,13 +39,30 @@
             "game/bg_pmove.cpp:PM_GrabWallForJump"
           ],
           "status": {
-            "leap": "missing",
-            "vertical": "missing",
-            "rebound": "missing",
-            "cartwheel": "missing",
-            "interrupt": "missing"
+            "leap": "implemented",
+            "vertical": "partial",
+            "rebound": "partial",
+            "cartwheel": "implemented",
+            "interrupt": "partial"
           },
-          "notes": "Initial movement call chain treats both campaigns as Outcast."
+          "notes": "Single saber left cartwheel and right aerial. Speed launch and strike, vertical run and timed rebounds. Multi-wall sequences, obstruction and lifecycle combinations remain open.",
+          "owner": "src/game/jkx/jk3sp/Acrobatics.inl:CheckJumpJK3",
+          "decisionOwner": "JKX",
+          "fixture": "tools/tests/jkx_academy_movement.py",
+          "reviewed": [
+            "game/bg_pmove.cpp:PM_CheckJump",
+            "game/bg_pangles.cpp:PM_AdjustAngleForWallRunUp",
+            "game/bg_pangles.cpp:PM_AdjustAngleForWallJump",
+            "game/bg_pmove.cpp:PM_GrabWallForJump"
+          ],
+          "gameplay": {
+            "leap": "recorded",
+            "vertical": "recorded",
+            "rebound": "recorded",
+            "cartwheel": "recorded"
+          },
+          "revision": "ab494778b",
+          "evidence": "jkx-sp-parity.md#academy-movement-qualification"
         }
       }
     },
@@ -153,9 +170,39 @@
           "gameplay":{"ascent":"recorded"}, "revision":"2553c3136",
           "evidence":"jkx-mp-parity.md#ranked-saber-flight-and-held-jump",
           "fixture":"tools/tests/jkx_mp_prediction.py",
-          "notes":"Server and owner exercised ranks 1–3. Mode restrictions remain open."
+          "notes":"Server and owner exercised ranks 1Ã¢â‚¬â€œ3. Mode restrictions remain open."
         },
-        "jk3sp":{"source":["game/bg_pmove.cpp:PM_CheckJump", "game/bg_pmove.cpp:PM_ForceJumpAnimForJumpAnim", "game/bg_pmove.cpp:PM_JumpForDir", "game/bg_pmove.cpp:PM_ForceJumpingUp", "game/bg_pmove.cpp:PM_CrashLand"],"classification":"unresolved","reference":"jkx-player-source-inventory.md#four-way-source-candidates","status":{"ascent":"open","restrictions":"open"},"notes":"Compare Academy acrobatics and jump gates."},
+        "jk3sp":{
+          "source": [
+            "game/bg_pmove.cpp:PM_CheckJump",
+            "game/bg_pmove.cpp:PM_ForceJumpAnimForJumpAnim",
+            "game/bg_pmove.cpp:PM_JumpForDir",
+            "game/bg_pmove.cpp:PM_ForceJumpingUp",
+            "game/bg_pmove.cpp:PM_CrashLand"
+          ],
+          "classification": "specialized",
+          "reference": "jkx-player-source-inventory.md#academy-movement",
+          "status": {
+            "ascent": "partial",
+            "restrictions": "partial"
+          },
+          "notes": "Ranks zero through three and late direction sampled in Yavin1b. Interruption combinations remain open.",
+          "owner": "src/game/jkx/sp/ForceJump.inl:ExtendForceJump",
+          "decisionOwner": "JKX",
+          "fixture": "tools/tests/jkx_academy_movement.py",
+          "reviewed": [
+            "game/bg_pmove.cpp:PM_CheckJump",
+            "game/bg_pmove.cpp:PM_ForceJumpAnimForJumpAnim",
+            "game/bg_pmove.cpp:PM_JumpForDir",
+            "game/bg_pmove.cpp:PM_ForceJumpingUp",
+            "game/bg_pmove.cpp:PM_CrashLand"
+          ],
+          "gameplay": {
+            "ascent": "recorded"
+          },
+          "revision": "ab494778b",
+          "evidence": "jkx-sp-parity.md#academy-movement-qualification"
+        },
         "jk3mp":{"source":["game/bg_pmove.c:PM_CheckJump", "game/bg_pmove.c:PM_JumpForDir", "game/bg_pmove.c:PM_ForceJumpingUp", "game/bg_pmove.c:PM_CrashLand"],"classification":"unresolved","reference":"jkx-player-source-inventory.md#four-way-source-candidates","status":{"ascent":"open","restrictions":"open"},"notes":"Review prediction and vehicle restrictions."}
       }
     },
@@ -1075,11 +1122,28 @@
           "reference": "jkx-player-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/bg_pmove.cpp:PM_TryRoll"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"admit": "open", "clear": "open", "enemy": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pmove.cpp:PM_TryRoll"
+          ],
+          "classification": "specialized",
+          "notes": "Running roll, landing roll and no_rolls observed. Native clearance and retail door and glass decisions. NPC enemy exception stays outside human qualification.",
+          "status": {
+            "admit": "partial",
+            "clear": "implemented",
+            "enemy": "open"
+          },
+          "reference": "jkx-player-source-inventory.md#academy-movement",
+          "owner": "src/game/jkx/sp/Roll.inl:TryRoll",
+          "decisionOwner": "JKX",
+          "fixture": "tools/tests/jkx_academy_movement.py",
+          "reviewed": [
+            "game/bg_pmove.cpp:PM_TryRoll"
+          ],
+          "gameplay": {
+            "admit": "recorded"
+          },
+          "revision": "ab494778b",
+          "evidence": "jkx-sp-parity.md#academy-movement-qualification"
         },
         "jk3mp": {
           "source": ["game/bg_pmove.c:PM_TryRoll"],
@@ -3061,7 +3125,7 @@
     },
     {
       "id": "force.team-heal", "weight": 1, "area": "force",
-      "outcomes": {"activate": "Restore nearby teammates’ health"},
+      "outcomes": {"activate": "Restore nearby teammatesÃ¢â‚¬â„¢ health"},
       "variants": {
         "jk2sp": {
           "excluded": "This responsibility concerns multiplayer match rules only.",
@@ -3090,7 +3154,7 @@
     },
     {
       "id": "force.team-energy", "weight": 1, "area": "force",
-      "outcomes": {"activate": "Replenish teammates’ Force energy"},
+      "outcomes": {"activate": "Replenish teammatesÃ¢â‚¬â„¢ Force energy"},
       "variants": {
         "jk2sp": {
           "excluded": "This responsibility concerns multiplayer match rules only.",
@@ -5804,7 +5868,7 @@
           "decisionOwner": "JKX",
           "source": ["game/AI_Jedi.cpp:Jedi_Aggression"],
           "classification": "specialized",
-          "notes": "M084 Adjust mutable aggression within the actor’s allowed range.",
+          "notes": "M084 Adjust mutable aggression within the actorÃ¢â‚¬â„¢s allowed range.",
           "status": {"decision": "implemented"},
           "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::Aggression",
           "reference": "jkx-jedi-source-inventory.md",
@@ -6212,7 +6276,7 @@
           "decisionOwner": "JKX",
           "source": ["game/AI_Jedi.cpp:Jedi_ReCalcParryTime"],
           "classification": "specialized",
-          "notes": "M101 Choose a delay, then store the actor’s defensive deadlines.",
+          "notes": "M101 Choose a delay, then store the actorÃ¢â‚¬â„¢s defensive deadlines.",
           "status": {"decision": "implemented"},
           "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::SetDefenseTimers",
           "reference": "jkx-jedi-source-inventory.md",
@@ -7429,7 +7493,7 @@
           "decisionOwner": "JKX",
           "source": ["game/wp_saber.cpp:WP_SaberReturn"],
           "classification": "specialized",
-          "notes": "M049 The wall fixture exhausted Desann’s return on contact 300.",
+          "notes": "M049 The wall fixture exhausted DesannÃ¢â‚¬â„¢s return on contact 300.",
           "status": {"exhaust": "implemented"},
           "evidence": "jkx-sp-parity.md#returning-saber-against-a-solid-wall",
           "revision": "20583a745",
@@ -7738,11 +7802,26 @@
           "reviewed": ["game/bg_pmove.c:PM_CheckDuck"]
         },
         "jk3sp": {
-          "source": ["game/bg_pmove.cpp:PM_CheckDuck"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"native": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pmove.cpp:PM_CheckDuck"
+          ],
+          "classification": "native",
+          "notes": "Q4 uses 40 and 64 unit campaign hulls and native collision on stand and aerial tuck.",
+          "status": {
+            "native": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#academy-movement",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::CheckDuck",
+          "decisionOwner": "Q4",
+          "fixture": "tools/tests/jkx_academy_movement.py",
+          "reviewed": [
+            "game/bg_pmove.cpp:PM_CheckDuck"
+          ],
+          "revision": "ab494778b",
+          "evidence": "jkx-sp-parity.md#academy-movement-qualification",
+          "gameplay": {
+            "native": "recorded"
+          }
         },
         "jk3mp": {
           "source": ["game/bg_pmove.c:PM_CheckDuck"],
@@ -10321,11 +10400,26 @@
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::AdjustAngleForWallRun"
         },
         "jk3sp": {
-          "source": ["game/bg_pangles.cpp:PM_AdjustAngleForWallRun"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "game/bg_pangles.cpp:PM_AdjustAngleForWallRun"
+          ],
+          "classification": "specialized",
+          "notes": "Side run observed. Additional Academy forward obstruction test. Exact view timing is open.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-player-source-inventory.md#academy-movement",
+          "owner": "src/game/jkx/sp/ForceJump.inl:UpdateAcrobatics",
+          "decisionOwner": "JKX",
+          "fixture": "tools/tests/jkx_academy_movement.py",
+          "reviewed": [
+            "game/bg_pangles.cpp:PM_AdjustAngleForWallRun"
+          ],
+          "gameplay": {
+            "rule": "recorded"
+          },
+          "revision": "ab494778b",
+          "evidence": "jkx-sp-parity.md#academy-movement-qualification"
         },
         "jk3mp": {
           "source": ["game/bg_pmove.c:PM_AdjustAngleForWallRun"],
@@ -10352,7 +10446,7 @@
           "decisionOwner": "JKX",
           "source": ["game/bg_saber.c:PM_SaberKataDone"],
           "classification": "specialized",
-          "notes": "Strong chain test uses angle and count. MP uses command draws for strong 0–1 and medium 2–5. Verify reach per successor branch.",
+          "notes": "Strong chain test uses angle and count. MP uses command draws for strong 0Ã¢â‚¬â€œ1 and medium 2Ã¢â‚¬â€œ5. Verify reach per successor branch.",
           "status": {"rule": "partial"},
           "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["game/bg_saber.c:PM_SaberKataDone"],
@@ -10609,7 +10703,7 @@
           "decisionOwner": "JKX",
           "source": ["game/bg_panimate.cpp:PM_KnockawayForParry", "game/wp_saber.cpp:WP_SaberKnockaway"],
           "classification": "specialized",
-          "notes": "The later bridge run covers a special attack. Luke knocked away Tavion’s lunge at 37248 ms and both reactions began on the same tick.",
+          "notes": "The later bridge run covers a special attack. Luke knocked away TavionÃ¢â‚¬â„¢s lunge at 37248 ms and both reactions began on the same tick.",
           "status": {"rule": "implemented"},
           "reference": "jkx-saber-source-inventory.md",
           "owner": "src/game/jkx/weapon/SaberMoveData.h:KnockAwayParry",
