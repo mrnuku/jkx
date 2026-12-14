@@ -13188,7 +13188,7 @@ idPlayer::Move
 ==============
 */
 #include "jkx/movement/Movement.h"
-#include "jkx/gamesys/Roll.inl"
+#include "jkx/sp/Roll.inl"
 
 void idPlayer::Move( void ) {
 	idVec3 oldOrigin;
@@ -13231,7 +13231,7 @@ void idPlayer::Move( void ) {
 		forceJumpRank		   = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "force_jump_level" ) );
 		const float gravityMagnitude = physicsObj.GetGravity( ).Length( );
 		jumpHeight = gravityMagnitude > 0.0f ? Square( JK2_JUMP_VELOCITY ) / ( 2.0f * gravityMagnitude ) : 0.0f;
-		jk2::ExtendForceJump( *this, physicsObj, forceJumpRank, forceJumpEnergy,
+		jkx::ExtendForceJump( *this, physicsObj, forceJumpRank, forceJumpEnergy,
 							  CanUseJK2Force( this ) && !pfl.objectiveFailed && influenceActive != INFLUENCE_LEVEL2,
 							  viewAngles );
 	}
@@ -13328,7 +13328,7 @@ void idPlayer::Move( void ) {
 			moveInput.upmove = 0;
 		}
 		if ( !wasGrounded ) {
-			jk2::UpdateAcrobatics( *this, physicsObj, moveInput, viewAngles, forceJumpRank, false, jumpPressed,
+			jkx::UpdateAcrobatics( *this, physicsObj, moveInput, viewAngles, forceJumpRank, false, jumpPressed,
 								   acrobaticsAllowed, oldOrigin );
 		}
 	}
@@ -13396,7 +13396,7 @@ void idPlayer::Move( void ) {
 			}
 		} else if ( grounded ) {
 			const int direction = JK2MoveDirectionIndex( spawnArgs, "air_direction" );
-			jk2::LandFromJump( *this, direction );
+			jkx::LandFromJump( *this, direction );
 			if ( rollAllowed && usercmd.upmove < 0 && gameLocal.time - spawnArgs.GetInt( "last_ground" ) > 500 ) {
 				TryRoll( *this, physicsObj, animator, usercmd, viewAngles, spawnArgs );
 			}
@@ -13408,7 +13408,7 @@ void idPlayer::Move( void ) {
 		spawnArgs.SetFloat( "jump_start_height", oldOrigin * -physicsObj.GetGravityNormal( ) );
 		spawnArgs.Delete( "jump_played_cue" );
 		spawnArgs.Delete( "jump_drain_at" );
-		jk2::UpdateAcrobatics(
+		jkx::UpdateAcrobatics(
 			*this, physicsObj, usercmd, viewAngles, forceJumpRank, true, jumpPressed,
 			acrobaticsAllowed && wasGrounded &&
 				( usercmd.forwardmove >= 0 || oldVelocity * -physicsObj.GetGravityNormal( ) >= 0.0f ),
