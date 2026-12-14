@@ -23,6 +23,12 @@ idEntity *Resolve( int spawnId ) {
 }
 
 bool Eligible( const jkxNPC &actor ) {
+	if ( jkx::GameVariant( actor.GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP ) {
+		const jkx::weapon_t weapon = jkxWeaponFire::Equipped( actor );
+		if ( weapon == jkx::weapon_t::WP_TUSKEN_STAFF || weapon == jkx::weapon_t::WP_TUSKEN_RIFLE ) {
+			return false;
+		}
+	}
 	// The specialized flying droids have their own AI and do not join infantry squads.
 	const char *const excluded[] = { "atst",		 "probe",		"seeker", "remote", "sentry",
 									 "interrogator", "minemonster", "howler", "mark1",	"mark2" };

@@ -5,8 +5,10 @@
 #include "../weapon/DeployedCharge.h"
 #include "NPC.h"
 #include "Jedi.h"
+#include "Stormtrooper.h"
 #include "../weapon/WeaponSaber.h"
 #include "../jk3sp/weapon/Combat.h"
+#include "../jk3sp/ai/Infantry.h"
 #include "../jk3sp/weapon/WeaponMelee.h"
 #include "../OutcastRandom.h"
 #include "Squad.h"
@@ -133,6 +135,22 @@ bool jkxNPC::GetFollowerAim( idVec3 &direction ) const {
 bool jkxNPC::UsesAlternateFire( const char *attackName ) const {
 	if ( spawnArgs.FindKey( "controlledAlt" ) ) {
 		return spawnArgs.GetBool( "controlledAlt" );
+	}
+	if ( enemy.ent && AcademyBehavior( ) && !aifl.scripted && !spawnArgs.GetBool( "force_fire" ) &&
+		 IsType( jkxStormtrooper::Type ) ) {
+		const jkx::weapon_t weapon = jkxWeaponFire::FromAttack( attackName );
+		const idPhysics	   *other  = enemy.ent->GetPhysics( );
+		const idVec3		delta  = other->GetOrigin( ) - physicsObj.GetOrigin( );
+		if ( weapon == jkx::weapon_t::WP_NOGHRI_STICK && jkx::NoghriMelee( delta.LengthSqr( ) ) ) {
+			return true;
+		}
+		if ( weapon == jkx::weapon_t::WP_TUSKEN_STAFF || weapon == jkx::weapon_t::WP_TUSKEN_RIFLE ) {
+			const float					boundsMin = physicsObj.GetBounds( )[ 1 ].x + other->GetBounds( )[ 1 ].x;
+			const jkx::infantryAttack_t request =
+				jkx::TuskenAttack( weapon == jkx::weapon_t::WP_TUSKEN_RIFLE, spawnArgs.GetBool( "alt_fire" ),
+								   delta.Length( ), boundsMin, gameLocal.time - enemy.lastVisibleTime );
+			return request == jkx::infantryAttack_t::Alternate || request == jkx::infantryAttack_t::Sniper;
+		}
 	}
 	if ( spawnArgs.FindKey( "alt_fire" ) ) {
 		return spawnArgs.GetBool( "alt_fire" );
