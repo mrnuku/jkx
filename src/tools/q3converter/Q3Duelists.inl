@@ -58,6 +58,9 @@ static void DuelistDefinition( const char *role, const idStr &mesh, const idDict
 )def";
 	idStr npcClass = profile.GetString( "class" );
 	npcClass.StripLeading( "class_" );
+	if ( !idStr::Icmp( role, "kyle_boss" ) ) {
+		out += "\"spawnflags\" \"1\"\n";
+	}
 	out += va( "\"npc_class\" \"%s\"\n\"npc_type\" \"%s\"\n\"model\" \"%s_model\"\n", npcClass.c_str( ), role,
 			   mesh.c_str( ) );
 	if ( !idStr::Icmp( role, "alora_dual" ) || !idStr::Icmp( role, "tavion_scepter" ) ) {

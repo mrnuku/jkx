@@ -1551,6 +1551,10 @@ int main( ) {
 		 jkx::JediSaberStyleJK3( 2, 3, 14, 0 ) != 3 || jkx::JediSaberStyleJK3( 2, 3, 14, 1 ) != 1 ) {
 		return 1;
 	}
+	if ( !jkx::KyleGrabRange( 10000, -8, 72 ) || jkx::KyleGrabRange( 10001, 0, 0 ) || jkx::KyleGrabRange( 900, 9, 0 ) ||
+		 jkx::KyleGrabRange( 900, 0, 73 ) ) {
+		return 1;
+	}
 	if ( jkx::JediPowerScaleJK3( jk2::RANK_ENSIGN, 2, true, true, false ) != 4 ||
 		 jkx::JediPowerScaleJK3( jk2::RANK_LT_JG, 1, false, true, true ) != 6 ||
 		 jkx::JediPowerScaleJK3( jk2::RANK_ENSIGN, 1, false, false, false ) != 2 ||

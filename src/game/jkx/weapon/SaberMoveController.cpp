@@ -2560,6 +2560,50 @@ static bool RejectLock( const idActor &actor, const idActor &peer, const char *r
 	return false;
 }
 
+// Academy WP_SabersCheckLock2 uses paired, uninterrupted clips rather than a button contest.
+bool jkxSaberMoveController::BeginKyleGrab( idActor &attacker, idActor &victim, bool throwGrab ) {
+	idActor				   *actors[] = { &attacker, &victim };
+	jkxSaberMoveController *sides[]	 = { HeldController( &attacker ), HeldController( &victim ) };
+	const char			   *clips[]	 = { throwGrab ? "BOTH_KYLE_PA_3" : "BOTH_KYLE_PA_1",
+										 throwGrab ? "BOTH_PLAYER_PA_3" : "BOTH_PLAYER_PA_1" };
+	int						animations[ 2 ];
+	if ( gameLocal.isMultiplayer || attacker.GetGameTitle( ) != GAME_JK3 || &attacker == &victim ) {
+		return false;
+	}
+	for ( int i = 0; i < 2; ++i ) {
+		animations[ i ] = actors[ i ]->GetAnimator( )->GetAnim( clips[ i ] );
+		if ( !animations[ i ] || !sides[ i ] || sides[ i ]->Paired( ) || actors[ i ]->health <= 0 ||
+			 actors[ i ]->IsHidden( ) || !actors[ i ]->spawnArgs.GetBool( "saber_active", "1" ) ) {
+			return false;
+		}
+	}
+	for ( int i = 0; i < 2; ++i ) {
+		idActor	   &actor = *actors[ i ];
+		idActor	   &other = *actors[ 1 - i ];
+		idVec3		dir	  = other.GetPhysics( )->GetOrigin( ) - actor.GetPhysics( )->GetOrigin( );
+		const float gap	  = dir.Normalize( ) - 46.0f;
+		AlignLock( actor, other, dir, i ? gap : gap * 0.5f, idAngles( 0, dir.ToYaw( ), 0 ) );
+		jkxSaberMoveController &side = *sides[ i ];
+		side.Reset( );
+		side.SetSaberMove( LS_NONE );
+		side.ClearBladeHistory( );
+		side.partner		= &other;
+		side.lockPose		= i ? LOCK_BF2 : LOCK_BF1;
+		side.lockClipJK3	= clips[ i ];
+		side.nextPress		= 0;
+		side.lockBlendStart = gameLocal.time;
+		idAnimator &anim	= *actor.GetAnimator( );
+		side.saberLockTime	= gameLocal.time + anim.AnimLength( animations[ i ] ) + ( i ? 200 : 0 );
+		anim.PlayAnim( ANIMCHANNEL_TORSO, animations[ i ], gameLocal.time, 0 );
+		anim.PlayAnim( ANIMCHANNEL_LEGS, animations[ i ], gameLocal.time, 0 );
+	}
+	if ( d_saberBattleLog.GetBool( ) ) {
+		gameLocal.Printf( "JEDI_GRAB t=%d actors=%s,%s clips=%s,%s\n", gameLocal.time, attacker.GetName( ),
+						  victim.GetName( ), clips[ 0 ], clips[ 1 ] );
+	}
+	return true;
+}
+
 bool jkxSaberMoveController::BeginSaberLock( idActor &a, idActor &b, saberMoveName_t cut ) {
 	jkxSaberMoveController *controllers[] = { HeldController( &a ), HeldController( &b ) };
 	float					fraction;
@@ -3092,6 +3136,73 @@ bool jkxSaberMoveController::UpdateSaberLock( idActor &actor, bool interrupted )
 	idActor				   *other  = partner.GetEntity( );
 	jkxSaberMoveController *peer   = HeldController( other );
 	const bool				linked = peer && peer->Paired( ) && peer->partner.GetEntity( ) == &actor;
+	if ( !gameLocal.isMultiplayer &&
+		 ( lockClipJK3.Find( "BOTH_KYLE_PA_" ) == 0 || lockClipJK3.Find( "BOTH_PLAYER_PA_" ) == 0 ) ) {
+		const bool victim	 = lockPose == LOCK_BF2;
+		const bool throwGrab = lockClipJK3 == "BOTH_PLAYER_PA_3";
+		if ( interrupted || !linked || actor.health <= 0 || other->health <= 0 || other->IsHidden( ) ||
+			 gameLocal.inCinematic ) {
+			if ( linked ) {
+				peer->BreakSaberLock( *other, LOCK_STALEMATE, false, false );
+			}
+			BreakSaberLock( actor, LOCK_STALEMATE, false, false );
+			return false;
+		}
+		idAnimator &anim = *actor.GetAnimator( );
+		const int	clip = anim.GetAnim( lockClipJK3 );
+		for ( int index = 0; index < 2; ++index ) {
+			const int channel = index ? ANIMCHANNEL_TORSO : ANIMCHANNEL_LEGS;
+			if ( anim.CurrentAnim( channel )->AnimNum( ) != clip ) {
+				anim.PlayAnim( channel, clip, gameLocal.time, 0 );
+				anim.CurrentAnim( channel )->SetStartTime( lockBlendStart );
+			}
+		}
+		if ( !victim ) {
+			return true;
+		}
+		// Academy g_active.cpp. Only the victim advances damage, once per authored window.
+		const int  remaining = saberLockTime - gameLocal.time;
+		const int  beats[]	 = { throwGrab ? 3800 : 3150, throwGrab ? 3100 : 1150, throwGrab ? 1650 : 100 };
+		const bool player	 = actor.IsType( idPlayer::Type );
+		for ( int i = 0; i < 3; ++i ) {
+			if ( remaining > beats[ i ] || remaining <= beats[ i ] - 100 || gameLocal.time < nextPress ) {
+				continue;
+			}
+			// The saved input deadline serves as grappleDamageDebounce during a non-contested pair.
+			nextPress		  = gameLocal.time + 150;
+			const int low[]	  = { player ? 1 : 3, player ? 3 : 5, player ? 5 : 10 };
+			const int high[]  = { player ? 3 : 5, player ? 5 : 8, player ? 8 : 20 };
+			const int minimum = throwGrab ? ( i == 2 ? ( player ? 3 : 7 ) : ( player ? 2 : 5 ) ) : low[ i ];
+			const int maximum = throwGrab ? ( i == 2 ? ( player ? 6 : 12 ) : ( player ? 5 : 8 ) ) : high[ i ];
+			int		  damage  = minimum + gameLocal.random.RandomInt( maximum - minimum + 1 );
+			if ( throwGrab || i != 2 ) {
+				damage = Min( damage, actor.health - 1 );
+			}
+			if ( damage > 0 ) {
+				actor.Damage( other, other, vec3_zero, "academy_melee_damage", damage, INVALID_JOINT );
+			}
+			if ( actor.health <= 0 || !Paired( ) ) {
+				return false;
+			}
+		}
+		if ( remaining <= 100 ) {
+			idVec3 dir = actor.GetPhysics( )->GetOrigin( ) - other->GetPhysics( )->GetOrigin( );
+			dir.Normalize( );
+			const int finish = other->GetAnimator( )->GetAnim( peer->HeldLockClip( ) );
+			peer->BreakSaberLock( *other, LOCK_STALEMATE, false, false );
+			if ( finish && peer->saberLockTime > gameLocal.time ) {
+				peer->releaseAnim = finish;
+				peer->releaseEnd  = peer->saberLockTime;
+			}
+			BreakSaberLock( actor, LOCK_STALEMATE, false, false );
+			actor.GetPhysics( )->SetLinearVelocity( dir * 100.0f );
+			lockRelease_t release = LockRelease( LOCK_BF2, LOCK_STALEMATE, false );
+			release.clip		  = throwGrab ? "BOTH_PLAYER_PA_3_FLY" : "BOTH_KNOCKDOWN2";
+			release.move		  = LS_NONE;
+			PlayLockRelease( actor, release );
+		}
+		return true;
+	}
 	if ( interrupted || actor.health <= 0 || !linked || other->health <= 0 || other->IsHidden( ) ||
 		 !other->spawnArgs.GetBool( "saber_active", "1" ) ) {
 		if ( d_saberBattleLog.GetBool( ) ) {

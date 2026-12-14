@@ -31,6 +31,16 @@ def roster():
             for action in (f"FLIP_{side}", f"RUN_{side}", f"RUN_{side}_STOP", f"RUN_{side}_FLIP"):
                 path = re.search(rf'^anim BOTH_WALL_{action} "([^"]+)"', decl, re.M)[1]
                 assert (game / path).is_file(), (name, action)
+        for clip in ("SABERPULL", "FORCEPUSH", "FORCEPULL", "RESISTPUSH", "FORCEGRIP_HOLD",
+                     "FORCEGRIP_RELEASE", "FORCELIGHTNING", "FORCELIGHTNING_START",
+                     "FORCELIGHTNING_HOLD", "FORCELIGHTNING_RELEASE", "PLAYER_PA_1", "PLAYER_PA_3",
+                     "PLAYER_PA_3_FLY"):
+            paths = re.findall(rf'^anim BOTH_{clip} "([^"]+)"', decl, re.M)
+            assert len(paths) == 1 and (game / paths[0]).is_file(), (name, clip)
+        if name == "kyle_boss":
+            assert int(fields["spawnflags"]) & 1
+            for clip in ("GRAB", "MISS", "PA_1", "PA_3"):
+                assert f"anim BOTH_KYLE_{clip} " in decl
         models.add(mesh)
         for gait in ("walk", "run"):
             path = re.search(rf'^anim {gait} "([^"]+)"', decl, re.M)[1]
@@ -117,6 +127,14 @@ def exchange(q4, role, skill, reload, matrix, mixed):
                 "waitMsec 19000" if role == "cultist_destroyer" else "waitMsec 9500", "quit"]
     if not mixed and not matrix:
         commands[-4:-4] = ["god", "noclip", "setviewpos 363 -4660 678 0 0 0"]
+        if role == "kyle_boss":
+            # Multiple independent close starts. Leave the retail 1-in-31 choice untouched.
+            commands = commands[:-4]
+            for trial in range(5):
+                commands += ['spawn academy_luke name teacher team 0 origin "304 -4800 475" angle 270 neverDormant 1',
+                             'spawn academy_kyle_boss name pupil team 1 origin "304 -4860 475" angle 90 neverDormant 1',
+                             "waitMsec 10000", "remove pupil", "remove teacher", "waitMsec 600"]
+            commands.append("quit")
         if reload:
             commands[-2:-1] = ["waitMsec 1350", "saveGame jedi_rage", "wait 15", "loadGame jedi_rage", "waitMsec 5400"]
     if matrix:
@@ -158,6 +176,12 @@ def exchange(q4, role, skill, reload, matrix, mixed):
         check_matrix(log)
         return
     assert "JEDI_OPENING_STYLE actor=teacher" in log and "JEDI_OPENING_STYLE actor=pupil" in log
+    if role == "kyle_boss":
+        assert log.count("JEDI_OPENING_STYLE actor=pupil") == 5
+        choices = re.findall(r"JEDI_SPECIAL .*actor=pupil clip=BOTH_KYLE_(GRAB|MISS)", log)
+        pairs = re.findall(r"JEDI_GRAB .*clips=BOTH_KYLE_PA_([13]),BOTH_PLAYER_PA_([13])", log)
+        assert all(attacker == victim for attacker, victim in pairs)
+        print(name, "requests", choices, "pairs", pairs)
     if role in {"reborn_dual", "alora_dual", "reborn_staff"}:
         style, index = (7, 1) if role == "reborn_staff" else (6, 8)
         assert f"actor=pupil style={style} index={index} " in log, name
@@ -180,7 +204,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--q4", type=Path)
     parser.add_argument("--role", choices=("reborn_new", "reborn_dual", "reborn_staff", "alora_dual",
-                                          "tavion_scepter", "tavion_sith_sword", "cultist_destroyer"), default="reborn_new")
+                                          "kyle_boss", "tavion_scepter", "tavion_sith_sword", "cultist_destroyer"), default="reborn_new")
     parser.add_argument("--skill", type=int, choices=range(3), default=1)
     parser.add_argument("--reload", action="store_true", help="restore the committed Destroyer before detonation")
     parser.add_argument("--matrix", action="store_true", help="two Jedi opponents and one player trial per style")
