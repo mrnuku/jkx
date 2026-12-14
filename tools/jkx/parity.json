@@ -6551,9 +6551,12 @@
         },
         "jk3sp": {
           "source": ["game/AI_Jedi.cpp:Jedi_SetEnemyInfo"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"decision": "open"},
+          "classification": "common",
+          "notes": "300 ms velocity projection and hull-relative reach use native physics. Full striking-range FOV and closing-speed gates remain unverified.",
+          "status": {"decision": "partial"},
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::EnemyDistance",
+          "reviewed": ["game/AI_Jedi.cpp:Jedi_SetEnemyInfo"],
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3mp": {

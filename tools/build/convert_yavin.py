@@ -636,14 +636,23 @@ def publish_duelists(base, run):
     plan, = campaign_assets(base, run, "duelists-plan")
     jobs = []
     sounds = []
-    for command in read_jobs(game / plan, {"skeletal-skin", "sound"}):
-        if command[0] == "sound":
+    clips = []
+    for command in read_jobs(game / plan, {"skeletal-skin", "sound", "skeletal-clip"}):
+        if command[0] == "skeletal-clip":
+            clips.append(command)
+        elif command[0] == "sound":
             sounds.append(command)
         else:
             jobs.append(command)
     keys = []
     failures = []
     commands = []
+    for operation, model, skeleton, stem, clip, speed in clips:
+        key = f"models/jk3/{stem}.md5anim"
+        if key not in previous:
+            if not (game / key).exists():
+                commands.extend(CONVERT + [operation, str(base), model, skeleton, stem, clip, speed, "anatomical"])
+            keys.append(key)
     for _, source, stem in sounds:
         key = f"sound/jk3/{stem}.wav"
         if key not in previous:
