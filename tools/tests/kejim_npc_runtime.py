@@ -1720,6 +1720,10 @@ void startRaisedJump() {
                 or float(samples[1].split()[0]) > float(samples[0].split()[0])
                 or min(float(sample.split()[0]) for sample in samples[:11]) >= 210):
             raise RuntimeError("No retreat away from nearby threat")
+        retries = re.findall(r"NPC_ESCAPE actor=scout retry=1 point=(\S+) pass=(\d+) distance=([\d.]+)", flee)
+        if not retries or any(point != "none" and (stage != "0" or float(distance) > 512)
+                              for point, stage, distance in retries):
+            raise RuntimeError(f"Invalid cover re-evaluation {retries}")
         if "ORDER_EXIT bs_wait" not in flee:
             raise RuntimeError("Flee order failed to release")
         return

@@ -12,7 +12,7 @@ Pending means the responsibility register is incomplete. Only reviewed scope unl
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | JK2SP | 1,607 | 496 | 254 / 3,487 | 523 | 2,964 | Pending | Pending | Pending | — | Pending |
 | JK2MP | 838 | 255 | 277 / 3,382 | 343 | 3,039 | Pending | Pending | Pending | — | Pending |
-| JK3SP | 1,596 | — | 65 / 4,649 | 534 | 4,115 | Pending | Pending | Pending | — | Pending |
+| JK3SP | 1,598 | — | 65 / 4,649 | 534 | 4,115 | Pending | Pending | Pending | — | Pending |
 | JK3MP | 1,558 | — | 4 / 6,006 | 537 | 5,469 | Pending | Pending | Pending | — | Pending |
 
 ¹ Cross-linked counts distinct Outcast definitions listed with JKX functions in numbered SP rows or MP decision, partial and native mappings. This includes adjacent responsibilities and partial ports. Each definition counts once even when several reports cite it. Academy lacks this structured pairing import. Cited includes name candidates. Assigned counts distinct source definitions attached to registered responsibilities, including unresolved candidates. Reviewed counts semantic dispositions imported from the JK2MP crosswalk plus explicit definition reviews, counted once. Other prose findings await indexing. An unassigned definition may already have working code.
@@ -30,7 +30,7 @@ Each cell shows raw citations · reviewed / eligible definitions by primary sour
 | [World](jkx-world-source-inventory.md) | 19 | 136 · 18/291 · 16.33/27 | 124 · 0/160 · 0/17 | 151 · 3/385 · 4.5/30 | 131 · 0/316 · 0/19 |
 | [Presentation](jkx-presentation-source-inventory.md) | 27 | 271 · 18/817 · 11/19 | 232 · 35/687 · 3/28 | 271 · 7/896 · 2/19 | 234 · 0/875 · 0/28 |
 | [Systems](jkx-systems-source-inventory.md) | 7 | 81 · 7/214 · 6.5/10 | 50 · 0/1060 · 0/5 | 118 · 1/776 · 1.5/10 | 63 · 0/1288 · 0/6 |
-| [Npc](jkx-npc-source-inventory.md) | 41 | 613 · 64/713 · 39.5/51 | 0 · N/A · 0/1 | 547 · 17/908 · 7.83/48 | 609 · 0/726 · 0/51 |
+| [Npc](jkx-npc-source-inventory.md) | 41 | 613 · 64/713 · 39.5/51 | 0 · N/A · 0/1 | 549 · 17/908 · 7.83/48 | 609 · 0/726 · 0/51 |
 | [Jedi](jkx-jedi-source-inventory.md) | 38 | 56 · 39/56 · 39/41 | 0 · N/A · 0/1 | 52 · 0/84 · 0/41 | 0 · N/A · 0/41 |
 | [Saber](jkx-saber-source-inventory.md) | 58 | 65 · 30/65 · 34.5/62 | 23 · 36/46 · 24.5/73 | 86 · 7/307 · 4/64 | 51 · 1/326 · 0/75 |
 | [Weapon](jkx-weapon-source-inventory.md) | 36 | 94 · 25/174 · 27/36 | 76 · 45/120 · 18/45 | 90 · 6/194 · 0/44 | 77 · 0/164 · 0/45 |

@@ -65,6 +65,12 @@ void jkxNPC::UpdateWanderJK3( ) {
 	}
 }
 
+bool jkxNPC::FleeingJK3( ) const {
+	return AcademyBehavior( ) &&
+		   ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_flee" ) ||
+			 ( spawnArgs.GetBool( "weapon_none" ) && spawnArgs.GetInt( "flee" ) > gameLocal.time ) );
+}
+
 void jkxNPC::UpdateFleeJK3( ) {
 	CheckForEnemy( true, false );
 	idEntity *threat = enemy.ent;
@@ -142,7 +148,7 @@ void jkxNPC::UpdateFleeJK3( ) {
 	if ( !evade && ( !escape || reached ) && now >= spawnArgs.GetInt( "findNewEscapePointDebounce" ) ) {
 		spawnArgs.SetInt( "findNewEscapePointDebounce", now + 2500 );
 		ReleaseCombatPoint( );
-		if ( MoveToRetreatPoint( ) ) {
+		if ( MoveToRetreatPoint( true ) ) {
 			spawnArgs.SetInt( "fleeGoalEntity", spawnArgs.GetInt( "cp_point" ) );
 		}
 	}
