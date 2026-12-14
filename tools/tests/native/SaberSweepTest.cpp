@@ -222,6 +222,11 @@ static bool CheckLockFinishers( ) {
 #include "../../../src/game/jkx/sp/Roll.h"
 
 int main( ) {
+	if ( !jkx::CanDoKataJK3( true, false, 1, 0, 0, 50 ) || jkx::CanDoKataJK3( true, false, 0, 0, 0, 49 ) ||
+		 jkx::CanDoKataJK3( true, true, 0, 0, 0, 100 ) || jkx::CanDoKataJK3( false, false, 0, 0, 0, 100 ) ||
+		 jkx::CanDoKataJK3( true, false, 0, 1, 0, 100 ) ) {
+		return 1;
+	}
 	if ( jkx::SaberPowerJK3( jkx::LS_A_R2L, 6, 50, 90 ) != 2 || jkx::SaberPowerJK3( jkx::LS_A_T2B, 7, 100, 100 ) != 2 ||
 		 jkx::SaberPowerJK3( jkx::KataJK3( 7 ), 7, 599, 700 ) != 0 ||
 		 jkx::SaberPowerJK3( jkx::KataJK3( 7 ), 7, 600, 650 ) != 3 ||
