@@ -2297,3 +2297,11 @@ static_assert( jkx::TeamPowerCost( 2 ) == 33 && jkx::CanUseTeamPower( 3, 25, 1, 
 static_assert( jkx::SpawnSaberStyleJK3MP( 0, 3 ) == 1 && jkx::SpawnSaberStyleJK3MP( 7, 3 ) == 1 );
 static_assert( jkx::SpawnSaberStyleJK3MP( 2, 3 ) == 2 && jkx::SpawnSaberStyleJK3MP( 3, 3 ) == 3 );
 static_assert( jkx::SpawnSaberStyleJK3MP( 3, 1 ) == 1 && jkx::SpawnSaberStyleJK3MP( 3, 0 ) == 1 );
+
+#include "src/game/jkx/mp/Pickup.h"
+static_assert( jkx::ArenaWeaponQuantity( 0, 100, true ) == 100 );
+static_assert( jkx::ArenaWeaponQuantity( 0, 100, false ) == 50 );
+static_assert( jkx::ArenaWeaponQuantity( 11, 5, false ) == 6 );
+static_assert( jkx::ArenaWeaponQuantity( -1, 0, true ) == 0 );
+static_assert( jkx::ArenaAmmoLimit( 5, 400 ) == 300 && jkx::ArenaAmmoLimit( 7, 400 ) == 300 );
+static_assert( jkx::ArenaAmmoLimit( 9, 10 ) == 10 );

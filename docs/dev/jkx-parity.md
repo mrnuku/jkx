@@ -69,9 +69,9 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 | Variant | Budget | Implemented | Partial | Missing | Blocked | Open | Recorded | Verified | Failed | Stale |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 367 | 244.83 | 32 | 0 | 1.5 | 88.67 | 55 | 0 | 0 | 0 |
-| JK2MP | 286 | 91.5 | 64.5 | 15 | 0 | 115 | 55.5 | 0 | 0 | 0 |
+| JK2MP | 286 | 91.5 | 65.5 | 15 | 0 | 114 | 55.5 | 0 | 0 | 0 |
 | JK3SP | 423 | 215.74 | 66.42 | 2 | 1 | 137.83 | 42.93 | 0 | 0 | 0 |
-| JK3MP | 454 | 9 | 10 | 19 | 0 | 416 | 1 | 0 | 0 | 0 |
+| JK3MP | 454 | 9 | 11 | 19 | 0 | 415 | 1 | 0 | 0 | 0 |
 
 ## Academy SP outcome audit
 
@@ -107,14 +107,14 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 | Npc | 0 | 0 | 0 | 0 | 68 | 0 | 0 |
 | Jedi | 0 | 0 | 0 | 0 | 41 | 0 | 0 |
 | Saber | 1 | 4 | 3 | 0 | 66 | 0 | 0 |
-| Weapon | 2 | 1 | 0 | 0 | 42 | 0 | 0 |
+| Weapon | 2 | 2 | 0 | 0 | 41 | 0 | 0 |
 | Force | 2 | 2 | 0 | 0 | 28 | 0 | 0 |
 | Mission | 0 | 0 | 0 | 0 | 35 | 0 | 0 |
 | Network | 1 | 2 | 2 | 0 | 10 | 1 | 0 |
 | Modes | 0 | 1 | 1 | 0 | 13 | 0 | 0 |
 | Bots | 1 | 0 | 3 | 0 | 25 | 0 | 0 |
 | Vehicle | 0 | 0 | 4 | 0 | 0 | 0 | 0 |
-| Total | 9 | 10 | 13 | 0 | 424 | 1 | 0 |
+| Total | 9 | 11 | 13 | 0 | 423 | 1 | 0 |
 
 ## Decision ownership
 
@@ -123,9 +123,9 @@ Count each registered outcome once, including partial work. Q4 owns inherited de
 | Variant | Q4 | Q4+JKX | JKX | Missing | Unresolved | Retain | Extract | SDK share |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 20 | 14 | 252 | 0 | 93 | 14 | 0 | 11.9% |
-| JK2MP | 25 | 6 | 128 | 14 | 116 | 3 | 3 | 19.5% |
+| JK2MP | 25 | 6 | 129 | 14 | 115 | 3 | 3 | 19.4% |
 | JK3SP | 20 | 19 | 266 | 2 | 145 | 19 | 0 | 12.8% |
-| JK3MP | 1 | 0 | 18 | 13 | 424 | 0 | 0 | 5.3% |
+| JK3MP | 1 | 0 | 19 | 13 | 423 | 0 | 0 | 5.0% |
 
 Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+JKX / JKX counts. A dash means no attributed outcomes.
 
@@ -144,7 +144,7 @@ Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+
 | [Saber](jkx-saber-source-inventory.md) | 0 / 0 / 41 | 0 / 0 / 40 | 0 / 0 / 40 | 0 / 0 / 5 |
 | [Systems](jkx-systems-source-inventory.md) | 3 / 2 / 1 | — | 1 / 3 / 0 | — |
 | [Vehicle](jkx-vehicle-source-inventory.md) | 0 / 0 / 2 | — | 0 / 1 / 7 | — |
-| [Weapon](jkx-weapon-source-inventory.md) | 0 / 0 / 28 | 0 / 0 / 21 | 0 / 0 / 40 | 0 / 0 / 3 |
+| [Weapon](jkx-weapon-source-inventory.md) | 0 / 0 / 28 | 0 / 0 / 22 | 0 / 0 / 40 | 0 / 0 / 4 |
 | [World](jkx-world-source-inventory.md) | 3 / 0 / 16 | — | 3 / 4 / 3 | — |
 
 ### Academy ownership planning

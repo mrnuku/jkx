@@ -9151,10 +9151,12 @@
         },
         "jk2mp": {
           "source": ["game/g_items.c:Pickup_Weapon"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"grant": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "classification": "common",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::PickupArenaItem",
+          "notes": "Four placed weapon types resolve MP ammo pools. Team DM grants full quantities. Other weapon families and retail comparison-index differences remain open.",
+          "status": {"grant": "partial"},
+          "reference": "jkx-weapon-source-inventory.md#multiplayer-placed-weapons"
         },
         "jk3sp": {
           "source": [
@@ -9172,10 +9174,12 @@
         },
         "jk3mp": {
           "source": ["game/g_items.c:Pickup_Weapon"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"grant": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "classification": "common",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::PickupArenaItem",
+          "notes": "Four placed weapon types resolve MP ammo pools. Team DM grants full quantities. Other weapon families and retail comparison-index differences remain open.",
+          "status": {"grant": "partial"},
+          "reference": "jkx-weapon-source-inventory.md#multiplayer-placed-weapons"
         }
       }
     },
