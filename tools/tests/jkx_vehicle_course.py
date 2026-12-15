@@ -713,6 +713,47 @@ def herd(q4, restore):
             raise RuntimeError(f"No movement for {actor}")
 
 
+def traffic(q4, restore):
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                "set g_skill 1", "devmap jk3/vehicle_course", "waitMsec 1200", "god",
+                "setviewpos -2150 -768 72 0 180 0",
+                'spawn jk3_vehicle_swoop name ride angle 0 origin "-2600 -768 3" trace_vehicle 1 neverDormant 1',
+                'spawn academy_hazardtrooper name scout team 1 origin "-2812 -768 4" angle 0 neverDormant 1',
+                'spawn info_map_marker name marker navgoal_name crossing navgoal_radius 32 origin "-1160 -380 3"',
+                'spawn academy_droid_atst name sentry angle 90 origin "-1160 -1190 3" trace_vehicle 1 look_for_enemies 0 neverDormant 1',
+                "waitMsec 3600", "testMission call crossLane", "waitMsec 400", "setviewpos 1450 -768 72 0 180 0",
+                "waitMsec 850"]
+    if restore:
+        commands += ["saveGame course_traffic", "wait 15", "loadGame course_traffic"]
+    commands += ["waitMsec 6000", "quit"]
+    script = PROFILE / "jkx/maps/jk3/vehicle_course.script"
+    with script.open("x", encoding="ascii") as output:
+        output.write('scriptEvent float jkxStartNavGoal( string goal );\n'
+                     'void crossLane() { sys.println("crossing=" + $sentry.jkxStartNavGoal("crossing")); }\n')
+    try:
+        log = run_course(q4, "vehicle-course-traffic", commands)
+    finally:
+        script.unlink()
+    if restore and "loading a v" not in log:
+        raise RuntimeError("Crossing traffic did not reload")
+    if not re.search(r"^walkerGoal \d+ sentry crossing status=1", log, re.M):
+        raise RuntimeError("Crossing walker failed to complete patrol")
+    frames = [(int(t), float(v), float(x)) for t, v, x in re.findall(
+        r"^drive (\d+) ride speed=(\S+) origin=(\S+)", log, re.M)]
+    yields = re.findall(r"^pilotYield (\d+) ride to=sentry origin=(\S+)", log, re.M)
+    if len(yields) != 1 or float(yields[0][1]) >= -1224 or "trafficContact " in log:
+        raise RuntimeError(f"Expected a single pre-contact yield, got {yields}")
+    start = int(yields[0][0])
+    approach = [v for t, v, x in frames if t >= start and x < -1224]
+    print(yields, approach)
+    if not approach or min(approach) >= approach[0] or approach[-1] <= min(approach):
+        raise RuntimeError("Pilot failed to brake and resume before the crossing")
+    if restore and not re.search(r"pilotYield .*?loading a v.*?walkerGoal ", log, re.S):
+        raise RuntimeError("Did not restore during traffic yielding")
+    if not any(x > 1200 for _, _, x in frames):
+        raise RuntimeError("Pilot failed to resume pursuit after traffic")
+
+
 def pursuit_gates(q4, restore):
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
                 "set g_skill 1", "devmap jk3/vehicle_course", "waitMsec 1200", "god",
@@ -1005,6 +1046,7 @@ if __name__ == "__main__":
     parser.add_argument("--gate", choices=("jk2", "jk3"))
     parser.add_argument("--patrol", choices=("jk2", "jk3"))
     parser.add_argument("--autonomous", choices=("jk2", "jk3"))
+    parser.add_argument("--traffic", action="store_true")
     parser.add_argument("--gates", action="store_true")
     parser.add_argument("--detour", action="store_true")
     parser.add_argument("--interrupt-boarding", action="store_true")
@@ -1053,6 +1095,8 @@ if __name__ == "__main__":
         reactions(args.q4, args.restore)
     elif args.herd:
         herd(args.q4, args.restore)
+    elif args.traffic:
+        traffic(args.q4, args.restore)
     elif args.gates:
         pursuit_gates(args.q4, args.restore)
     elif args.loss or args.detour:
