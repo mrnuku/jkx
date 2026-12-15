@@ -423,6 +423,7 @@ static idVec3 PlayerThrowForward( const idPlayer &player ) {
 	return aim.ToForward( );
 }
 
+#include "SaberEquipment.h"
 #include "../jk3sp/weapon/Saber.inl"
 
 namespace jkx {
