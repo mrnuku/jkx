@@ -1,5 +1,6 @@
 """Autonomous Academy specialist attacks against a stationary actor in Yavin1b."""
 import argparse
+import math
 import re
 from pathlib import Path
 
@@ -111,7 +112,7 @@ def run(q4, skill, group):
             commands.append(f'spawn func_static name {name} combat_point 1 solid 0 origin "{x} {y} {z}"')
         for index, (x, y) in enumerate(((502, -4656), (552, -4716), (552, -4596), (607, -4716), (607, -4596))):
             commands.append(f'spawn academy_hazardtrooper name squad{index} no_groups 1 team 1 origin "{x} {y} 412" angle 180 neverDormant 1')
-        commands += ["waitMsec 5500", "testMission squad4", "remove squad0", "waitMsec 1000", "testMission squad4"]
+        commands += ["waitMsec 5500", "testMission squad4", "waitMsec 5000", "testMission squad4", "waitMsec 10000", "testMission squad4", "remove squad0", "waitMsec 1000", "testMission squad4"]
     if group == "shove":
         commands += [
             'spawn rosh_penin_noforce name mark team 0 ignore_enemies 1 health 5000 origin "600 -4643 905" angle 180 passive 1 neverDormant 1',
@@ -177,7 +178,14 @@ def run(q4, skill, group):
     if group == "flank":
         print(*re.findall(r"JK3_(?:FLANK|TROOP) actor=squad4.*", log), sep="\n")
         assert re.search(r"JK3_FLANK actor=squad4 goal=(?:perch3|south|north|west) ", log)
-        assert "JK3_TROOP actor=squad4 head=squad1 slot=3" in log
+        before, after = log.split("JK3_TROOP actor=squad4 head=squad1 slot=3", 1)
+        approach = before.rsplit("JK3_FLANK actor=squad4", 1)[1]
+        goal = re.findall(r"squad4: move MOVE_TO_POSITION .*? dest (-?\d+ -?\d+ -?\d+)", approach)[-1]
+        origin = re.findall(r"testMission: name=squad4 .*?origin=\(([^)]+)", approach)[-1]
+        # Movement diagnostics truncate each destination coordinate.
+        assert math.dist(list(map(float, goal.split())), list(map(float, origin.split()))) <= 10 + math.sqrt(3)
+        assert "WEAPON_SHOT actor=squad4 " in approach.split("squad4: move MOVE_NONE st0 done", 1)[1]
+        assert "testMission: name=squad4 " in after
     if group == "shove":
         start = re.search(r"JK3_SMACK_START actor=guard t=(\d+) deadline=(\d+)", log)
         hit = re.search(r"JK3_SMACK actor=guard target=mark distance=([\d.]+) t=(\d+)", log)
