@@ -19,3 +19,24 @@ entityDef player_humanoid
 "joint_rightEye" "reye"
 "sound_bone" "cranium"
 }
+
+entityDef player_academy_mp {
+	"inherit" "player_jaden"
+	"spawnclass" "jkxMultiplayerPlayer"
+	"custom_character" "0"
+	"def_weapon3" "weapon_disruptor"
+	"def_weapon4" "weapon_bowcaster"
+	"def_weapon5" "weapon_repeater"
+	"def_weapon6" "weapon_demp2"
+	"def_weapon7" "weapon_flechette"
+	"def_weapon8" "weapon_rocket"
+	"def_weapon9" "weapon_thermal"
+	"def_weapon10" "weapon_tripmine"
+	"def_weapon11" "weapon_detpack"
+	"def_weapon12" "weapon_melee"
+	"weapon_bits" "5"
+	"current_weapon" "2"
+	"ammo_blaster" "100"
+	"force_jump_level" "1"
+	"joint_neckLean" "cervical"
+}
