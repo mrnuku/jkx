@@ -771,7 +771,10 @@ def publish_followup_cast(base, run, ceremony=False, portraits=False):
         key = f"models/jk3/{name}." + ("md5anim" if clip else "md5mesh")
         expected.append(key)
         if key not in previous and not (game / key).exists():
-            commands.append(CONVERT + [job[0], str(base), *job[1:]])
+            command = CONVERT + [job[0], str(base), *job[1:]]
+            if clip and job[2] == "models/players/_humanoid/_humanoid.gla":
+                command.append("anatomical")
+            commands.append(command)
     for i in range(0, len(commands), 6):
         run(f"academy-{task}-{i}", [arg for cmd in commands[i:i+6] for arg in cmd] + ["+quit"])
     for key in expected:

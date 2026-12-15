@@ -14,7 +14,8 @@ def commands():
                 'spawn func_static name startmark solid 0 origin "1712 -1780 -62"',
                 'spawn func_static name newgoal navgoal_name reached navgoal_radius 230 solid 0 origin "1712 -2160 -64"',
                 "waitMsec 500"]
-    for actor, definition in [("q3_jan_347", None), ("strideguard", "stormtrooper"), ("striderosh", "rosh_penin_noforce")]:
+    for actor, definition in [("q3_jan_347", None), ("strideguard", "stormtrooper"),
+                              ("strideacademy", "academy_stormtrooper"), ("striderosh", "rosh_penin_noforce")]:
         if definition:
             yield f'spawn {definition} name {actor} origin "1712 -1780 -62" angle 270 look_for_enemies 0 spawnflags 32 behavior bs_default'
             yield "waitMsec 600"
@@ -30,10 +31,9 @@ def commands():
                 yield f"""script '${actor}.jkxStartNavGoal("reached")'"""
             yield "wait 2"
             yield f"testMission {actor}"
-        if definition:
-            yield "remove " + actor
-        else:
-            yield "script '$q3_jan_347.setOrigin($q3_navgoal_339.getOrigin())'"
+        # Despawn after sampling. Returning Jan to the shuttle exposes her to
+        # guards during subsequent trials and her death aborts the mission.
+        yield "remove " + actor
     yield "quit"
 
 
@@ -70,5 +70,5 @@ if __name__ == "__main__":
                          150, visible=True)
     finally:
         cfg.unlink()
-    for actor, speed in [("q3_jan_347", 200), ("strideguard", 200), ("striderosh", 300)]:
+    for actor, speed in [("q3_jan_347", 200), ("strideguard", 200), ("strideacademy", 200), ("striderosh", 300)]:
         check(log, actor, speed)
