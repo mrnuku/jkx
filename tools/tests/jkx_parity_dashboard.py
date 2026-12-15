@@ -51,6 +51,17 @@ class DashboardTest(unittest.TestCase):
         self.evaluate(audit)
         self.data["approvedScope"]["jk2sp"] = audit["jk2sp"]["scope"]
 
+    def test_academy_audit_counts_outcomes_without_promoting_old_runs(self):
+        row = self.parent["variants"]["jk3sp"]
+        row.update(revision="def5678", evidence="jkx-sp-parity.md",
+                   gameplay={"a": "recorded", "b": "recorded"})
+        audit = self.report().split("## Academy SP outcome audit")[1].split("## Decision ownership")[0]
+        self.assertIn("| Player | 1 | 1 | 0 | 0 | 0 | 1 | 0 |", audit)
+        row.update(revision=self.data["baseline"], gameplay={"a": "passed"})
+        self.assertIn("| Total | 1 | 1 | 0 | 0 | 0 | 0 | 1 |", self.report())
+        self.parent["variants"]["jk3sp"] = {"excluded": "No Academy jump", "reference": "jkx-sp-parity.md"}
+        self.assertIn("| Total | 0 | 0 | 0 | 0 | 0 | 0 | 0 |", self.report())
+
     def test_forecast_does_not_change_coverage(self):
         row = self.parent["variants"]["jk3mp"]
         row.pop("owner")

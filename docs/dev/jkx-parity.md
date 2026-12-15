@@ -73,6 +73,26 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 | JK3SP | 423 | 215.74 | 65.42 | 2 | 1 | 138.83 | 42.93 | 0 | 0 | 0 |
 | JK3MP | 437 | 0 | 0 | 20 | 0 | 417 | 0 | 0 | 0 | 0 |
 
+## Academy SP outcome audit
+
+These are unweighted counts of individual JK3SP outcomes. Open means the comparison is unresolved. Recorded and verified are evidence counts within the implemented column. Neither adds implementation credit. Exclusions and multiplayer forecasts are omitted.
+
+| Subsystem | Implemented | Partial | Missing | Blocked | Open | Recorded | Verified |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Player | 26 | 8 | 0 | 0 | 8 | 9 | 0 |
+| Combat | 2 | 1 | 0 | 0 | 4 | 0 | 0 |
+| World | 9 | 1 | 0 | 0 | 20 | 4 | 0 |
+| Presentation | 9 | 2 | 0 | 1 | 8 | 2 | 0 |
+| Systems | 3 | 1 | 0 | 0 | 5 | 1 | 0 |
+| Npc | 31 | 6 | 0 | 0 | 39 | 0 | 0 |
+| Jedi | 19 | 8 | 0 | 0 | 14 | 0 | 0 |
+| Saber | 29 | 11 | 2 | 0 | 21 | 3 | 0 |
+| Weapon | 32 | 8 | 0 | 0 | 4 | 6 | 0 |
+| Force | 13 | 14 | 0 | 0 | 1 | 5 | 0 |
+| Mission | 57 | 6 | 0 | 0 | 21 | 14 | 0 |
+| Vehicle | 6 | 2 | 0 | 0 | 0 | 1 | 0 |
+| Total | 236 | 68 | 2 | 1 | 145 | 45 | 0 |
+
 ## Decision ownership
 
 Count each registered outcome once, including partial work. Q4 owns inherited decisions, JKX owns mod decisions even when calling native services, and Q4+JKX means both supply rules. Retain and extract subdivide the mixed column. SDK share counts Q4 and mixed among attributed outcomes only. Missing and unresolved stay visible. Exclusions are omitted. These unweighted counts measure neither code volume nor parity.
