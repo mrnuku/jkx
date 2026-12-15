@@ -254,3 +254,7 @@ The Kejim Post → Yavin1b → reload → Pit → Pit2 run rejected restoring th
 [AuditCampaignExits](../../src/tools/q3converter/Q3Convert.cpp "AuditCampaignExits") records map entity identities, transition names, targets, metadata and use scripts in the isolated reports directory. All 57 Academy and 45 Outcast BSPs opened. Their 33 and 25 exits include Yavin1b entity 403 to academy1, Yavin2 to +ingameGotoTier with story 1, all fifteen optional missions to +ingameMissionSelect with ++, and separate saber and equipment menus. The native writer preserves an explicit +menu destination and the tier_storyinfo, storyhead, weapon_menu, saber_menu and spawnflags arguments. The ordinary compiled path retains its namespace. The native map fixture exercised both output forms.
 
 Outcast target_level_change_use bit 2 suppresses mission information. Academy uses that bit for story sound and tracks tier completion. G_ChangeMap shares the death guard but dispatches + destinations to menus. Emitting a menu route does not establish execution or availability of its destination.
+
+### Campaign selection strings
+
+[Presentation](../../src/tools/q3converter/Q3Academy.cpp "Presentation") exports the fifteen optional mission titles, eight selectable Force labels and six controls from Academy MENUS. Each of the four retail languages produced 29 keys. The reader checks duplicates within this selection because unrelated NEW entries collide in retail English. Weapon labels use academy_classic. This verifies conversion only.

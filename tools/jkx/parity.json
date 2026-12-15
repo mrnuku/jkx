@@ -6697,7 +6697,7 @@
           "ownershipPlan": {"owner": "Q4+JKX", "confidence": "Confirmed", "basis": "JKX gates campaign travel before Q4 queues the session command."},
           "source": ["game/g_target.cpp:target_level_change_use"],
           "classification": "native",
-          "notes": "Normal completion and three authored skips reached Yavin1b. See Campaign exit routes for Academy tier metadata.",
+          "notes": "Normal completion and three authored skips reached Yavin1b. See Campaign exit routes and Campaign selection strings for Academy metadata and 116 exported labels.",
           "status": {"queue": "implemented"},
           "evidence": "jkx-sp-parity.md#2026-12-12-yavin-cinematic-qualification",
           "revision": "20583a745",

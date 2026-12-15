@@ -340,7 +340,8 @@ bool NextLine( const char *&cursor, idStr &line ) {
 
 // The retail .str files contain literal embedded quotes. Preserve everything
 // between the first and last quote of each LANG line.
-bool StringTable( assetSet_t &assets, const char *language, const char *table, idDict &values ) {
+bool StringTable( assetSet_t &assets, const char *language, const char *table, idDict &values,
+				  const char *const *requested = NULL, int count = 0 ) {
 	idList<byte> bytes;
 	if ( !Source( assets, va( "strings/%s/%s.str", language, table ), bytes ) ) {
 		return false;
@@ -385,6 +386,16 @@ bool StringTable( assetSet_t &assets, const char *language, const char *table, i
 				return false;
 			}
 			ref = token;
+			// MENUS contains duplicate unrelated references. Keep duplicate detection for all consumed keys.
+			if ( requested ) {
+				ref.Clear( );
+				for ( int i = 0; i < count; ++i ) {
+					if ( !token.Icmp( requested[ i ] ) ) {
+						ref = token;
+						break;
+					}
+				}
+			}
 			english.Clear( );
 		} else if ( !ref.IsEmpty( ) && ( key == "LANG_ENGLISH" || !key.Icmp( want ) ) ) {
 			const int first = line.Find( '"' );
@@ -476,6 +487,27 @@ bool Presentation( assetSet_t &assets ) {
 					declaration += va( "\"%s_%s\" \"#str_%d\"\n", failure ? "failure" : "objective", name, key );
 				}
 			}
+		}
+		static const char *const menu[] = {
+			"MISSIONS",		   "FORCE_POWERS",	  "WEAPONS",		   "BACK_CAPS",		 "NEXT",
+			"BEGIN_MISSION",   "T1_SOUR_TITLE",	  "T1_SURPRISE_TITLE", "T1_FATAL_TITLE", "T1_DANGER_TITLE",
+			"T1_RAIL_TITLE",   "T2_RANCOR_TITLE", "T2_TRIP_TITLE",	   "T2_WEDGE_TITLE", "T2_ROGUE_TITLE",
+			"T2_DPRED_TITLE",  "T3_RIFT_TITLE",	  "T3_STAMPEDE_TITLE", "T3_HEVIL_TITLE", "T3_BYSS_TITLE",
+			"T3_BOUNTY_TITLE", "FORCE_HEAL",	  "FORCE_MINDTRICK",   "FORCE_PROTECT",	 "FORCE_ABSORB",
+			"FORCE_DRAIN",	   "FORCE_GRIP",	  "FORCE_LIGHTNING",   "DARK_RAGE" };
+		if ( !StringTable( assets, language, "menus", values, menu, sizeof( menu ) / sizeof( menu[ 0 ] ) ) ) {
+			return false;
+		}
+		int menuId = 91130000;
+		for ( const char *name : menu ) {
+			if ( !AddString( text, menuId, values.GetString( name ) ) ) {
+				common->Warning( "Missing %s campaign menu key %s", language, name );
+				return false;
+			}
+			if ( !idStr::Icmp( language, "english" ) ) {
+				declaration += va( "\"menu_%s\" \"#str_%d\"\n", name, menuId );
+			}
+			++menuId;
 		}
 		if ( !WriteText( va( "strings/%s_jk3_objectives.lang", language ), text + "}\n" ) ) {
 			return false;
