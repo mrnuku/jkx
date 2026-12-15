@@ -40,3 +40,5 @@ Generate the [local source and ownership tables](jkx-parity.md#reproduction) for
 [Academy arsenal baseline](jkx-weapon-source-inventory.md#academy-arsenal-baseline). Concussion alternate damage, Tusken strike windows and Noghri gas ticks need independent hit and interruption checks.
 
 Academy SetDefenseTimers uses class and evasion to compute duration before setting defense debounce, parry expiry and rethink time. Actual blade contact remains with the shared resolver.
+
+See [mobile vehicle ownership and outstanding dependencies](jkx-vehicle-source-inventory.md#state-and-consumers).
