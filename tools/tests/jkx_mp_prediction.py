@@ -26,7 +26,41 @@ def practice_wall(x, y, z, side, *, transpose=False):
         for a, b, c, d in planes) + "}\n}\n"
 
 
-def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars=False, sentry=False, rifle=False):
+# Test the six additional FFA2 pickups through native touches on either spawn draw.
+STORES = {"ammo_rockets": (8, 3), "weapon_disruptor": (3, 100), "weapon_demp2": (6, 100),
+          "ammo_thermal": (9, 4), "ammo_tripmine": (10, 3), "weapon_rocket_launcher": (8, 3)}
+
+
+def store_pickups():
+    arena_map = (RUNTIME / "jkx/maps/jk3/ffa2.map").read_text()
+    models = dict(re.findall(r'"arena_item" "(\w+)"\n"model" "([^"]+)"', arena_map))
+    return {name: models[name] for name in STORES}
+
+
+def check_stores(log, path):
+    server = log.read_text(errors="replace")
+    rows = re.findall(r"JKX_RESERVE slot=0 item=(\w+) before=(\d+) after=(\d+) owned=(\d)", server)
+    if sorted(row[0] for row in rows) != sorted(STORES):
+        raise RuntimeError(f"Incorrect grants {rows}")
+    for item, before, after, owned in rows:
+        if int(after) - int(before) != STORES[item][1] or (item != "ammo_rockets" and owned != "1"):
+            raise RuntimeError(f"Unexpected quantity or ownership {rows}")
+    print("Arena grants", rows)
+    for record in (log, path):
+        data = record.read_text(errors="replace")
+        shots = re.findall(r"JKX_SHOT slot=0 frame=\d+ weapon=(\d+) alt=0 cost=(\d+) remaining=(\d+)", data)
+        pools = {3: 200, 8: 6, 9: 4, 10: 3}
+        if [int(row[0]) for row in shots] != [3, 6, 8, 10, 9]:
+            raise RuntimeError(f"Missing attack in {record} {shots}")
+        for slot, cost, remaining in shots:
+            key = 3 if slot == "6" else int(slot)
+            pools[key] -= int(cost)
+            if int(remaining) != pools[key]:
+                raise RuntimeError(f"Reserve mismatch in {record} {shots}")
+        print(record.parents[2].name, shots)
+
+
+def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars=False, sentry=False, rifle=False, stores=False):
     entities = re.split(r'(?m)(?=^\{\n"classname" )', source)
     header = entities.pop(0)
     world, = [e for e in entities if e.startswith('{\n"classname" "worldspawn"')]
@@ -66,6 +100,11 @@ def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars
         result += ('{\n"classname" "info_player_deathmatch"\n'
                    f'"name" "duel_start_{i}"\n"origin" "{x+dx:g} {y+offset:g} {z:g}"\n'
                    f'{facing}\n' + '}\n')
+        if stores and i == 0:
+            for name, model in store_pickups().items():
+                result += ('{\n"classname" "arena_pickup"\n"spawnflags" "1"\n'
+                           f'"arena_item" "{name}"\n"model" "{model}"\n"name" "{name}_{i}"\n'
+                           f'"origin" "{x:g} {y:g} {z:g}"\n' + '}\n')
         if rifle:
             result += ('{\n"classname" "arena_pickup"\n"arena_item" "weapon_blaster"\n'
                        '"model" "e11_world_model"\n'
@@ -112,6 +151,8 @@ def launch(args, role, options, commands):
             allocation = f"7-1-01000000000000{args.seeing}111"
         settings.update(forcepowers=allocation, g_debugDamage=1, win_noActivate=1, com_showFPS=1,
                         com_showLightCount=1, net_clientServerTimeout=240, net_serverClientTimeout=240)
+    if getattr(args, "academy_stores", False):
+        settings.update(win_noActivate=1, com_showFPS=1, com_showLightCount=1)
     if getattr(args, "academy_pickup", False) and role != "compile":
         settings.update(si_gameType="Team DM", si_warmup=0, win_noActivate=1,
                         com_showFPS=1, com_showLightCount=1, forcepowers="7-1-032330000000001333")
@@ -1196,7 +1237,9 @@ def run(args):
         walls = "front" if args.charge_guard or args.sentry == "blocked" else args.acrobatics
         three_spawns = args.fanout or args.reconnect
         arena_name = MAP + ("_sentry_" + ("clear" if args.sentry == "reject" else args.sentry) if args.sentry else "_optics" if args.binoculars == "pickup" else "_bacta" if args.bacta else "_fanout" if three_spawns else "_rear" if rear else "_front" if walls == "front" else "_walls" if walls else "")
-        if args.academy_pickup:
+        if args.academy_stores:
+            arena_name = "jk3/pit_mp_stores"
+        elif args.academy_pickup:
             arena_name = "jk3/pit_mp_pickup"
         elif args.academy_contact:
             arena_name = "jk3/pit_mp_contact"
@@ -1212,8 +1255,8 @@ def run(args):
         if args.compile:
             directory = RUNTIME / "jkx/maps/jk2"
             fixture = arena((directory / "pit.map").read_text(), walls, rear, three_spawns, args.bacta,
-                            args.binoculars == "pickup", args.sentry, args.academy_pickup)
-            if args.academy_contact or args.academy_pickup:
+                            args.binoculars == "pickup", args.sentry, args.academy_pickup, args.academy_stores)
+            if args.academy_contact or args.academy_pickup or args.academy_stores:
                 directory = RUNTIME / "jkx/maps/jk3"
                 directory.mkdir(exist_ok=True)
                 fixture = fixture.replace('"title" "jk2"\n"predictionArsenal" "1"', '"title" "jk3"', 1)
@@ -1674,6 +1717,13 @@ def run(args):
                 (game / "hud_gate.cfg").write_text("waitMsec 500\nexec hud_gate.cfg\n")
                 (game / "hud_gate.ready").write_text("\n".join(commands[3:]))
                 (game / "actions.cfg").write_text("\n".join(commands[:3] + ["exec hud_gate.cfg", ""]))
+            if args.academy_stores:
+                commands = ["waitMsec 3000", "echo PREDICT_START", "set in_movementProbe _forward",
+                            "waitMsec 610", 'set in_movementProbe ""', "waitMsec 1000"]
+                for slot in (3, 6, 8, 10, 9):
+                    commands.extend([f"_impulse{slot}", "waitMsec 1700", "set in_presentationViewProbeAttack 1",
+                                     "waitMsec 125", "set in_presentationViewProbeAttack 0", "waitMsec 1400"])
+                (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.academy_pickup:
                 (game / "actions.cfg").write_text(
                     "waitMsec 3000\necho PREDICT_START\n_impulse1\nwaitMsec 1800\n"
@@ -1694,6 +1744,10 @@ def run(args):
             pending.write_text("force_seeing\nwaitMsec 500\nforce_seeing\nwaitMsec 2200\nforce_seeing\nwaitMsec 700\n")
             pending.replace(viewer / "seeing.cfg")
             wait(jobs[1], viewer / "logs/prediction.log", "PREDICT_END", server=server)
+        if args.academy_stores:
+            wait(proc, path, "PREDICT_END", server=server)
+            check_stores(log, path)
+            return
         if args.academy_pickup:
             wait(proc, path, "PREDICT_END", server=server)
             for record in (log, path):
@@ -2975,6 +3029,7 @@ if __name__ == "__main__":
     scenario.add_argument("--reconnect", action="store_true")
     parser.add_argument("--last-alt", action="store_true", help="Request guided fire with one remaining rocket")
     parser.add_argument("--academy-hilts", action="store_true")
+    scenario.add_argument("--academy-stores", action="store_true")
     scenario.add_argument("--academy-pickup", action="store_true")
     scenario.add_argument("--team-power", choices=("energy", "heal"))
     args = parser.parse_args()

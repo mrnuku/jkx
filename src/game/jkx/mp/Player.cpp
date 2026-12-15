@@ -365,6 +365,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 		spawnArgs.Set( "weapon", "" );
 		spawnArgs.SetInt( "ammo_blaster", 100 );
 		spawnArgs.SetInt( "ammo_rocketlauncher", 0 );
+		spawnArgs.SetInt( "max_ammo_rocketlauncher", 25 );
 		for ( const char *key : reserves ) {
 			spawnArgs.SetInt( key, 0 );
 		}
@@ -2120,6 +2121,24 @@ int jkxMultiplayerPlayer::ArenaItemSlot( const idStr &item ) {
 	if ( item == "weapon_repeater" || item == "ammo_metallic_bolts" ) {
 		return 5;
 	}
+	if ( item == "weapon_rocket_launcher" || item == "ammo_rockets" ) {
+		return 8;
+	}
+	if ( item == "ammo_thermal" ) {
+		return 9;
+	}
+	if ( item == "ammo_tripmine" ) {
+		return 10;
+	}
+	if ( item == "ammo_detpack" ) {
+		return 11;
+	}
+	if ( item == "weapon_disruptor" ) {
+		return 3;
+	}
+	if ( item == "weapon_demp2" ) {
+		return 6;
+	}
 	return item == "weapon_flechette" ? 7 : 0;
 }
 
@@ -2173,13 +2192,22 @@ bool jkxMultiplayerPlayer::PickupArenaItem( const idDict &args ) {
 		if ( isWeapon ? ( inventory.weapons & ( 1 << slot ) ) != 0 : current >= maximum ) {
 			return false;
 		}
-		int quantity = count ? count : 100;
+		int quantity = count ? count : jkx::ArenaPickupQuantity( slot );
 		if ( isWeapon ) {
-			inventory.weapons |= 1 << slot;
-			quantity = jkx::ArenaWeaponQuantity( args.GetInt( "count" ) < 0 ? -1 : count, current,
-												 gameLocal.gameType == GAME_TDM );
+			const int compare = jkx::ArenaComparisonSlot( slot, gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP );
+			quantity =
+				jkx::ArenaWeaponQuantity( args.GetInt( "count" ) < 0 ? -1 : quantity,
+										  compare ? WeaponReserve( compare ) : 0, gameLocal.gameType == GAME_TDM );
 		}
 		SetWeaponReserve( slot, Min( maximum, current + quantity ) );
+		// Touch_Item grants the matching weapon for explosive ammo, but never for loose rockets.
+		if ( isWeapon || ( slot >= 9 && slot <= 11 && WeaponReserve( slot ) > 0 ) ) {
+			inventory.weapons |= 1 << slot;
+		}
+		if ( d_predictionLog.GetBool( ) ) {
+			gameLocal.Printf( "JKX_RESERVE slot=%d item=%s before=%d after=%d owned=%d\n", entityNumber, item.c_str( ),
+							  current, WeaponReserve( slot ), int( ( inventory.weapons & ( 1 << slot ) ) != 0 ) );
+		}
 	}
 	if ( d_predictionLog.GetBool( ) ) {
 		gameLocal.Printf( "JKX_PICKUP slot=%d item=%s weapons=%d health=%d armor=%d time=%d\n", entityNumber,
