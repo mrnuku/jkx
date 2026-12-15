@@ -3363,6 +3363,37 @@
       }
     },
     {
+      "id": "modes.duel-result", "weight": 1, "area": "modes",
+      "outcomes": {"winner": "Award a Duel win and loss from the final scores and any applicable draw decision"},
+      "variants": {
+        "jk2sp": {
+          "excluded": "No tournament standings in campaign play.",
+          "reference": "jkx-modes-source-inventory.md#academy-duel-results"
+        },
+        "jk2mp": {
+          "source": ["game/g_main.c:AdjustTournamentScores"],
+          "classification": "specialized",
+          "notes": "Outcast takes the first two ranked contestants without an Academy vitality comparison. The campaign and Academy paths do not supply this rule.",
+          "status": {"winner": "missing"},
+          "reference": "jkx-modes-source-inventory.md#academy-duel-results"
+        },
+        "jk3sp": {
+          "excluded": "No tournament standings in campaign play.",
+          "reference": "jkx-modes-source-inventory.md#academy-duel-results"
+        },
+        "jk3mp": {
+          "source": ["game/g_main.c:AdjustTournamentScores", "game/g_main.c:RemoveDuelDrawLoser", "game/g_main.c:CheckExitRules"],
+          "classification": "specialized",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/jk3mp/DuelResult.h:DuelLoserJK3MP",
+          "notes": "JKX selects the result before spectator cleanup. Native transport carries the standings. Equal ranking order, disconnect handling and tournament limits still need review.",
+          "status": {"winner": "partial"},
+          "reference": "jkx-modes-source-inventory.md#academy-duel-results",
+          "fixture": "tools/tests/jkx_mp_prediction.py"
+        }
+      }
+    },
+    {
       "id": "modes.duel-rotation",
       "weight": 2,
       "area": "modes",
@@ -3397,7 +3428,7 @@
           "decisionOwner": "Q4+JKX",
           "owner": "src/game/mp/Duel.cpp:rvDuelGameState::Run",
           "boundary": {"intent": "intentional", "reason": "JKX admits challengers to vacant seats during live Academy Duel. Q4 owns waiting order, spectator enforcement and next-game promotion."},
-          "notes": "Both tournaments fill a vacant seat outside intermission. Only Academy opts into live vacancy checks here. Draws, session records and Power Duel require separate rules.",
+          "notes": "Both tournaments fill a vacant seat outside intermission. Only Academy opts into live vacancy checks here. The review result now drives turnover. Disconnects, queue history and Power Duel still need independent checks.",
           "status": {"rotation": "partial"},
           "reference": "jkx-modes-source-inventory.md#academy-duel-queue",
           "fixture": "tools/tests/jkx_mp_prediction.py"

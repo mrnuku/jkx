@@ -30,6 +30,7 @@ STUBS = r'''
 #include "idlib/containers/List.h"
 #include "idlib/containers/Pair.h"
 #include "game/mp/MatchPhase.h"
+#include "game/jkx/GameVariant.h"
 #include "game/mp/GameTypeIds.h"
 static unsigned arrayAllocations = 0;
 void *operator new[](std::size_t size) {
@@ -145,6 +146,7 @@ struct idMultiplayerGame {
     }
 };
 struct GameLocal {
+    jkx::gameVariant_t GameVariant() const { return jkx::gameVariant_t::NONE; }
     idMultiplayerGame mpGame;
     int numClients = 0, localClientNum = -1;
     gameType_t gameType = GAME_DM;

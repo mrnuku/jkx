@@ -1,0 +1,22 @@
+#pragma once
+
+namespace jkx {
+// AdjustTournamentScores and RemoveDuelDrawLoser both retain the first ranked
+// contestant when even health plus armor is tied. SortRanks starts in slot order.
+constexpr int DuelLoserJK3MP( int first, int second, int firstScore, int secondScore, int firstVitality,
+							  int secondVitality, int forfeit ) {
+	if ( first < 0 || second < 0 || first == second ) {
+		return -1;
+	}
+	if ( forfeit != -1 ) {
+		return forfeit == first || forfeit == second ? forfeit : -1;
+	}
+	if ( firstScore != secondScore ) {
+		return firstScore < secondScore ? first : second;
+	}
+	if ( firstVitality != secondVitality ) {
+		return firstVitality < secondVitality ? first : second;
+	}
+	return first < second ? second : first;
+}
+}
