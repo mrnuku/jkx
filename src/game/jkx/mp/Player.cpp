@@ -20,7 +20,7 @@
 #include "Seeing.h"
 #include "TeamForce.h"
 #include "Pickup.h"
-#include "../jk2mp/Charge.h"
+#include "Charge.h"
 #include "../jk2mp/SeekerDrone.h"
 #include "../jk2mp/PortableShield.h"
 #include "../jk2mp/ai/BotPersonality.h"

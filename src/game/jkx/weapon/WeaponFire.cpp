@@ -7,7 +7,7 @@
 #include "DeployedCharge.h"
 #include "../mp/Player.h"
 #include "../mp/Pickup.h"
-#include "../jk2mp/Charge.h"
+#include "../mp/Charge.h"
 #include "../jk3mp/Pistol.h"
 #include "ArsenalPickupPolicy.h"
 
