@@ -270,7 +270,13 @@ int main( ) {
 			}
 		}
 	}
-	if ( jkx::CampaignMoveSpeed( 250, true ) != 250 || jkx::CampaignMoveSpeed( 250, false ) != 250 * 64.0f / 127 ||
+	if ( jkx::ClientAlterSpeed( 6, true, false, true, true, true, true ) != 112 ||
+		 jkx::ClientAlterSpeed( 7, false, false, true, false, true, true ) != 212 ||
+		 jkx::ClientAlterSpeed( 7, false, true, true, false, true, true, true ) != 250 ||
+		 jkx::ClientAlterSpeed( 7, true, true, true, true, true, true, true ) != 112 ||
+		 jkx::ClientAlterSpeed( 2, false, false, true, false, true, true, false, 0.5f ) != 106 ||
+		 jkx::ClientAlterSpeed( 4, true, false, true, true, true, true ) != 187 ||
+		 jkx::CampaignMoveSpeed( 250, true ) != 250 || jkx::CampaignMoveSpeed( 250, false ) != 250 * 64.0f / 127 ||
 		 jkx::AirWishSpeed( 127, true, false ) != 127 || jkx::AirWishSpeed( 127, false, true ) != 64 * 1.35f ||
 		 jkx::groundAccelerate != 12 || jkx::airAccelerate != 4 ||
 		 jkx::ClientAlterSpeed( 0, false, false, false, true, true, true ) != 187 ||

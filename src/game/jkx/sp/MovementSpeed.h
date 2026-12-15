@@ -8,7 +8,7 @@ inline float CampaignMoveSpeed( int speed, bool running ) {
 
 // Both SP versions of PM_AirMove ignore the return value of PM_CmdScale.
 inline float AirWishSpeed( float commandLength, bool running, bool reversing ) {
-	return CampaignMoveSpeed( 127, running ) * ( commandLength / 127.0f ) * ( reversing ? 1.35f : 1.0f );
+	return commandLength * ( running ? 1.0f : 64.0f / 127.0f ) * ( reversing ? 1.35f : 1.0f );
 }
 
 constexpr float groundAccelerate = 12.0f;
@@ -16,14 +16,21 @@ constexpr float airAccelerate	 = 4.0f;
 
 // Raven g_active.cpp ClientAlterSpeed. Player speed is integral before the next modifier.
 inline int ClientAlterSpeed( int style, bool saberAttack, bool spinning, bool saberInput, bool backward, bool running,
-							 bool grounded ) {
+							 bool grounded, bool leaping = false, float saberMoveSpeed = 1.0f ) {
 	int speed = 250;
+	const bool medium = style == 2 || style == 6 || style == 7;
 	if ( saberAttack && backward ) {
-		speed = static_cast<int>( speed * ( style == 1 ? 0.75f : style == 2 ? 0.60f : 0.45f ) );
-	} else if ( spinning ) {
-		speed /= 2;
-	} else if ( saberInput && ( style == 2 || style == 3 ) ) {
-		speed = static_cast<int>( speed * ( style == 2 ? 0.85f : 0.70f ) );
+		if ( style == 1 || medium || style == 3 ) {
+			speed = static_cast<int>( speed * ( style == 1 ? 0.75f : medium ? 0.60f : 0.45f ) );
+		}
+		speed = static_cast<int>( speed * saberMoveSpeed );
+	} else if ( !leaping && spinning ) {
+		speed = static_cast<int>( ( speed / 2 ) * saberMoveSpeed );
+	} else if ( !leaping && saberInput ) {
+		if ( medium || style == 3 ) {
+			speed = static_cast<int>( speed * ( medium ? 0.85f : 0.70f ) );
+		}
+		speed = static_cast<int>( speed * saberMoveSpeed );
 	}
 	if ( backward && running && grounded ) {
 		speed = static_cast<int>( speed * 0.75f );
