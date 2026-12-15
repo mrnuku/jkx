@@ -10733,10 +10733,19 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		if ( exit ) {
 			char map[ 96 ];
 			if ( !RunnerText( entities, i, "mapname", map, sizeof( map ) ) ||
-				 !idGameDirPolicy::IsPortableSegment( map ) ) {
+				 !idGameDirPolicy::IsPortableSegment( map[ 0 ] == '+' ? map + 1 : map ) ||
+				 !RunnerText( entities, i, "tier_storyinfo", runner.tierStory, sizeof( runner.tierStory ) ) ||
+				 !RunnerText( entities, i, "storyhead", runner.storyHead, sizeof( runner.storyHead ) ) ||
+				 !RunnerText( entities, i, "saber_menu", runner.saberMenu, sizeof( runner.saberMenu ) ) ||
+				 !RunnerText( entities, i, "weapon_menu", runner.weaponMenu, sizeof( runner.weaponMenu ) ) ||
+				 !RunnerText( entities, i, "spawnflags", runner.exitFlags, sizeof( runner.exitFlags ) ) ) {
 				return false;
 			}
-			idStr::snPrintf( runner.nextMap, sizeof( runner.nextMap ), "%s/%s", outputNamespace.maps, map );
+			if ( map[ 0 ] == '+' ) {
+				idStr::Copynz( runner.nextMap, map, sizeof( runner.nextMap ) );
+			} else {
+				idStr::snPrintf( runner.nextMap, sizeof( runner.nextMap ), "%s/%s", outputNamespace.maps, map );
+			}
 			campaign.entries.Append( runner );
 			continue;
 		}
@@ -14001,6 +14010,59 @@ static bool CollectIcarusSound( const char *sample, int offset, icarusSoundMode_
 	return true;
 }
 
+// Index authored exit routes without compiling or publishing campaign geometry.
+static bool AuditCampaignExits( assetSet_t &assets, const bspSettings_t &limits ) {
+	idList<assetReference_t> maps;
+	if ( !assets.List( "maps", ".bsp", maps, limits, true ) ) {
+		return false;
+	}
+	idFileLocal report(
+		fileSystem->OpenFileWrite( outputNamespace.academy ? "reports/jk3-exits.tsv" : "reports/jk2-exits.tsv" ) );
+	if ( static_cast<idFile *>( report ) == NULL ) {
+		return false;
+	}
+	const char *fields[] = { "targetname", "mapname",	  "target",		"tier_storyinfo", "storyhead",
+							 "saber_menu", "weapon_menu", "spawnflags", "usescript" };
+	report->Printf( "map\tentity" );
+	for ( const char *field : fields ) {
+		report->Printf( "\t%s", field );
+	}
+	report->Printf( "\n" );
+	int unavailable = 0;
+	int exits		= 0;
+	for ( int f = 0; f < maps.Num( ); ++f ) {
+		idList<unsigned char> bytes;
+		bspView_t			  bsp;
+		entityView_t		  entities;
+		entitySettings_t	  settings;
+		settings.limits = limits;
+		if ( !assets.Read( maps[ f ], bytes, limits.memoryLimit ) || !bsp.Open( bytes.Ptr( ), bytes.Num( ), limits ) ||
+			 !entities.Open( bsp, settings ) ) {
+			++unavailable;
+			common->Warning( "ICARUS exit audit cannot read %s", maps[ f ].name );
+			continue;
+		}
+		for ( int i = 0; i < entities.Count( ); ++i ) {
+			const entityString_t *type = entities.Find( i, "classname" );
+			if ( !type || !entities.Equal( *type, "target_level_change" ) ) {
+				continue;
+			}
+			report->Printf( "%s\t%d", maps[ f ].name, i );
+			for ( const char *field : fields ) {
+				char value[ 512 ];
+				if ( !RunnerText( entities, i, field, value, sizeof( value ) ) ) {
+					return false;
+				}
+				report->Printf( "\t%s", value );
+			}
+			report->Printf( "\n" );
+			++exits;
+		}
+	}
+	common->Printf( "ICARUS campaign maps=%d unavailable=%d exits=%d\n", maps.Num( ), unavailable, exits );
+	return report->Sync( );
+}
+
 // Probe each effective archive program independently, including programs
 // without map runners. A successful dry translation says nothing about runtime assets.
 static void IcarusAudit( const char *base ) {
@@ -14009,6 +14071,10 @@ static void IcarusAudit( const char *base ) {
 	const bspSettings_t		 limits;
 	if ( !OpenSources( base, assets ) || !assets.List( "scripts", ".ibi", files, limits, true ) || !files.Num( ) ) {
 		common->Warning( "ICARUS audit cannot enumerate scripts" );
+		return;
+	}
+	if ( !AuditCampaignExits( assets, limits ) ) {
+		common->Warning( "Cannot write campaign exits audit" );
 		return;
 	}
 	const char *path = outputNamespace.academy ? "reports/jk3-icarus.tsv" : "reports/jk2-icarus.tsv";
