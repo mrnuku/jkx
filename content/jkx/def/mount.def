@@ -50,12 +50,14 @@ entityDef academy_atst_drivable {
 entityDef npc_droid_atst {
     "inherit" "misc_atst_drivable"
     "autonomous" "1"
+    "use_aas" "aas_walker"
     "team" "1"
 }
 
 entityDef academy_droid_atst {
     "inherit" "academy_atst_drivable"
     "autonomous" "1"
+    "use_aas" "aas_walker"
     "team" "1"
 }
 
@@ -227,4 +229,21 @@ entityDef legacy_shot_rocket_ai2 {
 	"maxs" "5 5 5"
 	"fuse" "10"
 	"def_splash_damage" "legacy_shot_rocket_ai2_splash"
+}
+
+// Legacy AT-ST and Swoop hulls. The bike rides 30 units above the floor.
+entityDef aas_walker {
+	"inherit" "aas32"
+	"mins" "-40 -40 0"
+	"maxs" "40 40 272"
+	"fileExtension" "aas_walker"
+	"playerFlood" "0"
+}
+
+entityDef aas_swoop {
+	"inherit" "aas32"
+	"mins" "-24 -24 0"
+	"maxs" "24 24 62"
+	"fileExtension" "aas_swoop"
+	"playerFlood" "0"
 }
