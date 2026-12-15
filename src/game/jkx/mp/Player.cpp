@@ -448,6 +448,7 @@ void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
 		WriteForceLoadoutJK3( spawnArgs, msg );
 		msg.WriteBits( spawnArgs.GetInt( "mp_sabers", "1" ), 14 );
+		msg.WriteBits( jkx::SecondBladeActive( spawnArgs ), 1 );
 	}
 	predicted.Write( msg );
 	msg.WriteLong( saberIdleWound );
@@ -904,6 +905,9 @@ void jkxMultiplayerPlayer::RunSaberThrow( const usercmd_t &cmd ) {
 	const bool	 log	 = d_predictionLog.GetBool( ) && gameLocal.isNewFrame;
 	const idVec3 forward = viewAngles.ToForward( );
 	if ( !flight.rank ) {
+		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && ( spawnArgs.GetInt( "sab_mask1" ) & 2 ) ) {
+			return;
+		}
 		if ( !flight.Launch( now, ForceRank( "saber_throw" ), predicted.forcePower ) ) {
 			return;
 		}
@@ -1824,10 +1828,16 @@ void jkxMultiplayerPlayer::ApplyImpulseCommand( int impulse ) {
 		return;
 	}
 	const int offense = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "saber_offense" ) );
-	if ( SaberStyle( ) >= 6 ) {
+	const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	if ( academy && ( !weapon || !weapon->IsType( jkxWeaponSaber::Type ) ) ) {
 		return;
 	}
-	predicted.style.Cycle( offense, SaberBusy( ) );
+	const int paired = academy ? jkx::PairedStyleJK3MP( spawnArgs ) : 0;
+	if ( paired ) {
+		jkx::CyclePairedSaber( *this, predicted.style, paired, SaberBusy( ), predicted.flight.rank != 0 );
+	} else {
+		predicted.style.Cycle( offense, SaberBusy( ) );
+	}
 	if ( d_predictionLog.GetBool( ) && gameLocal.isNewFrame ) {
 		gameLocal.Printf( "JKX_STYLE slot=%d time=%d style=%d queue=%d\n", entityNumber, gameLocal.time, SaberStyle( ),
 						  predicted.style.saberCycleQueue );

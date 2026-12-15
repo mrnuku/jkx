@@ -211,3 +211,5 @@ The JK2MP Pit regression at latency 100 retained the 3,084-bit baseline and matc
 Retail client info carries st, st2, c1 and c2 alongside player state. Q4 supplies player ownership and delta transport. The JKX [snapshot reader](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::ReadFromSnapshot") decodes the approved pair before restoring predicted stance. Two four-bit hilt identities and two three-bit colors are followed by the prediction payload. Academy alone widens the stance, queue and held-move style from two to three bits. A two-client FFA2 run measured 3,138 of 4,096 bits. Both peers need the same Academy build. Explicit mismatch rejection remains open.
 
 FFA2 with four clients at 100 ms also peaked at 3,138 bits. Owners matched the server's dual, staff and fast attack phases. The player without saber proficiency used the pistol. Outcast Pit retained the 3,084-bit baseline and medium → strong → fast cycle.
+
+Academy now sends one second-blade flag after the hilt pair and colors, restoring the mask before command replay. FFA2 --academy-hilts peaked at 3,139 of 4,096 bits with two clients at 100 ms. Outcast does not serialize this flag.

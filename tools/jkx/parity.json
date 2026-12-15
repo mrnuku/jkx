@@ -14790,7 +14790,7 @@
           "classification": "specialized",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::UpdateHandMount",
-          "notes": "Server admits the fifteen retail player hilt identities and sends both slots and colors. Siege restrictions and detach or catch need qualification.",
+          "notes": "Server admits the fifteen retail player hilt identities and sends both slots, colors and second blade state. Siege restrictions and detach or catch need qualification.",
           "status": {"rule": "partial"},
           "reference": "jkx-saber-source-inventory.md#academy-hilt-ownership"
         }
@@ -15340,7 +15340,7 @@
           "classification": "specialized",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ApplyImpulseCommand",
-          "notes": "New Academy sessions start fast. A respawn retains the committed single stance within the newly admitted offense limit. Siege, hilt restrictions and blade toggles remain open.",
+          "notes": "New Academy sessions start fast. A respawn retains the committed single stance within the newly admitted offense limit. Dual switches immediately to fast and back. Staff queues medium or staff while busy. Siege class restrictions remain open.",
           "status": {"rule": "partial"},
           "reference": "jkx-saber-source-inventory.md#multiplayer-stance-requests"
         }
