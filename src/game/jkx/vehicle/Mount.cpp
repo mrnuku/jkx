@@ -68,6 +68,7 @@ bool jkxMount::RemoveDriver( int position, bool force ) {
 	if ( !rvVehicleAnimated::RemoveDriver( position, force ) ) {
 		return false;
 	}
+	spawnArgs.Delete( "pilotSpeed" );
 	if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
 		gameLocal.Printf( "mount %d %s released force=%d\n", gameLocal.time, GetName( ), force );
 	}
@@ -245,9 +246,15 @@ void jkxMount::ProcessMoveCommandsJK3( const rvVehiclePosition &seat ) {
 		speedMax *= 0.275f;
 	}
 	const float speedInc = spawnArgs.GetFloat( "veh_acceleration" ) * timeModifier * ( flying ? 0.4f : 1.0f );
-	speed =
-		jkx::VehicleSpeedJK3( speed, cmd.forwardmove, speedInc, spawnArgs.GetFloat( "veh_decelIdle" ) * timeModifier,
-							  spawnArgs.GetFloat( "veh_speedIdle" ), spawnArgs.GetFloat( "veh_speedMin" ), speedMax );
+	if ( speeder && !seat.GetDriver( )->IsType( idPlayer::Type ) && spawnArgs.FindKey( "pilotSpeed" ) ) {
+		// Keep the flank request separate from achievable speed. Two pursuing pilots
+		// must not compound each other's requested speed on every server tick.
+		speed = idMath::ClampFloat( 0.0f, speedMax, spawnArgs.GetFloat( "pilotSpeed" ) );
+	} else {
+		speed = jkx::VehicleSpeedJK3(
+			speed, cmd.forwardmove, speedInc, spawnArgs.GetFloat( "veh_decelIdle" ) * timeModifier,
+			spawnArgs.GetFloat( "veh_speedIdle" ), spawnArgs.GetFloat( "veh_speedMin" ), speedMax );
+	}
 	if ( !flying ) {
 		viewAngles.yaw = seat.mInputAngles.yaw;
 		viewAxis	   = viewAngles.ToMat3( );
