@@ -161,6 +161,12 @@ bool jkxMount::StrafeRam( int rightMove, bool flying ) {
 }
 
 bool jkxMount::Collide( const trace_t &collision, const idVec3 &velocity ) {
+	if ( spawnArgs.GetBool( "trace_vehicle" ) && collision.c.entityNum < ENTITYNUM_WORLD ) {
+		const idEntity *other = gameLocal.entities[ collision.c.entityNum ];
+		if ( other && other->IsType( jkxMount::Type ) ) {
+			gameLocal.Printf( "trafficContact %d %s %s\n", gameLocal.time, GetName( ), other->GetName( ) );
+		}
+	}
 	// Use actual momentum entering the native physics step. A throttle command
 	// held against a wall cannot generate a new high speed impact every tick.
 	const bool uncontrolled = spawnArgs.FindKey( "outOfControlVelocity" ) != NULL;

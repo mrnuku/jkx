@@ -15,6 +15,47 @@ stateResult_t jkxNPC::State_PilotApproach( const stateParms_t &parms ) {
 	return SRESULT_WAIT;
 }
 
+// AAS cannot see a vehicle about to cross an otherwise clear corridor.
+// Sweep the combined hulls in relative space over one braking interval.
+// Deliberate contact with the opponent remains a tactical decision.
+static idEntity *PilotCrossingTraffic( jkxMount &ride, const idEntity &target ) {
+	const float brake  = ride.spawnArgs.GetFloat( "veh_acceleration" ) * 60.0f;
+	const float cruise = Max( ride.Speed( ), ride.spawnArgs.GetFloat( "veh_speedMax" ) );
+	if ( brake <= 0 || cruise <= 0 || ride.spawnArgs.GetInt( "ramFrames" ) || ride.spawnArgs.GetBool( "vehFlying" ) ) {
+		return NULL;
+	}
+	const float	   horizon	= cruise / brake;
+	const idBounds hull		= ride.GetPhysics( )->GetAbsBounds( );
+	const idVec3   center	= hull.GetCenter( );
+	const idVec3   forward	= ride.GetAxis( )[ 0 ];
+	const idVec3   travel	= forward * ( cruise * horizon );
+	idBounds	   corridor = hull;
+	corridor.AddBounds( hull.Translate( travel ) );
+	corridor.ExpandSelf( horizon * Max( cruise, ride.spawnArgs.GetFloat( "veh_turboSpeed" ) ) );
+	idEntity *nearby[ MAX_GENTITIES ];
+	const int count = gameLocal.EntitiesTouchingBounds( &ride, corridor, MASK_MONSTERSOLID, nearby, MAX_GENTITIES );
+	for ( int i = 0; i < count; ++i ) {
+		idEntity *other = nearby[ i ];
+		if ( other == &ride || other == &target || !other->IsType( jkxMount::Type ) || other->IsHidden( ) ) {
+			continue;
+		}
+		const idVec3 velocity = other->GetPhysics( )->GetLinearVelocity( );
+		if ( velocity.ToVec2( ).LengthSqr( ) < 1 ) {
+			continue;
+		}
+		idBounds	 obstacle = other->GetPhysics( )->GetAbsBounds( );
+		const idVec3 offset	  = obstacle.GetCenter( ) - center;
+		if ( offset * forward <= 0 ) {
+			continue;
+		}
+		obstacle.ExpandSelf( hull.Size( ) * 0.5f );
+		if ( obstacle.LineIntersection( center, center + travel - velocity * horizon ) ) {
+			return other;
+		}
+	}
+	return NULL;
+}
+
 // Test the occupied vehicle hull. The pilot's walking AAS does not guarantee clearance for the bike.
 static bool PilotAvoidObstacles( rvVehicle &ride, idEntity &target, idVec3 &direction ) {
 	const idVec3 origin	   = ride.GetPhysics( )->GetOrigin( );
@@ -194,6 +235,19 @@ void jkxNPC::PilotSteerVehicle( rvVehicle &ride, idEntity &opponent ) {
 		if ( direction == vec3_origin ) {
 			direction = ride.GetAxis( )[ 0 ];
 		}
+	}
+	idEntity *traffic = PilotCrossingTraffic( static_cast<jkxMount &>( ride ), *target );
+	if ( traffic ) {
+		attack			= jkx::pilotAttack_t::NONE;
+		cmd.buttons		= 0;
+		cmd.forwardmove = 0;
+		if ( !ride.spawnArgs.GetBool( "pilotYield" ) && ride.spawnArgs.GetBool( "trace_vehicle" ) ) {
+			gameLocal.Printf( "pilotYield %d %s to=%s origin=%s\n", gameLocal.time, ride.GetName( ),
+							  traffic->GetName( ), origin.ToString( 1 ) );
+		}
+		ride.spawnArgs.SetBool( "pilotYield", true );
+	} else {
+		ride.spawnArgs.Delete( "pilotYield" );
 	}
 	// Route the lateral attack through the infantry weapon. The vehicle
 	// receives no primary fire button and no artificial strafe command.

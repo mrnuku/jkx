@@ -346,3 +346,9 @@ Both long pursuits cleared the two gates. The standard run ended at X 2834.2 and
 ## Walker pursuit across cover
 
 In --hunt-gate the walker acquired a visible opponent before the player relocated across the low gate. No patrol marker was assigned. Both autonomous walkers crossed outside the gate's footprint and continued attacking on the far side. Outcast's last route sample was (-1651.6, 674.7) and Academy's was (-1651.5, 674.6) after a mid-hunt reload. Both first fired at 1328 ms and recorded six shots each. This checks retained pursuit and combat resumption, not target damage, continuous target tracking through occlusion or dynamic traffic.
+
+## Crossing traffic
+
+Academy SP Pilot_Goto_Vehicle calls STEER::AvoidCollisions while approaching on foot. Pilot_Steer_Vehicle drives from the tactical target and allows intentional rams. The [crossing check](../../src/game/jkx/jk3sp/vehicle/Pilot.inl "PilotCrossingTraffic") is a JKX adaptation for moving mounts absent from the compiled AAS. Q4 supplies nearby entities, current velocities and bounds intersection. The controller checks relative travel over the profile's braking interval and yields without changing the pursuit target. It excludes the opponent and committed strafe rams and leaves airborne motion alone. No Outcast or Academy MP driver policy is changed.
+
+The baseline --traffic trial held 900 at X -1224.2 for two successive samples while the walker crossed at X -1160. In --traffic --restore, yielding started at X -1888.1. Requested speed fell from 806.4 to 38.4 before returning to 900. The walker reached its patrol marker, the pilot resumed pursuit and neither reported vehicle contact. Reload during braking did not issue another yield. This covers perpendicular traffic. Multi-vehicle queues and opposing autonomous traffic remain unverified.

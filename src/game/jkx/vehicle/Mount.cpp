@@ -155,6 +155,7 @@ bool jkxMount::RemoveDriver( int position, bool force ) {
 	spawnArgs.Delete( "pilotShotPose" );
 	spawnArgs.Delete( "pilotPoseUntil" );
 	spawnArgs.Delete( "pilotAvoidSide" );
+	spawnArgs.Delete( "pilotYield" );
 	spawnArgs.Delete( "ramFrames" );
 	spawnArgs.Delete( "slideBraking" );
 	spawnArgs.Delete( "lastSlideMove" );
@@ -753,7 +754,12 @@ void jkxMount::ProcessMoveCommandsJK3( const rvVehiclePosition &seat ) {
 		speedMax *= 0.275f;
 	}
 	const float speedInc = spawnArgs.GetFloat( "veh_acceleration" ) * timeModifier * ( flying ? 0.4f : 1.0f );
-	if ( speeder && !seat.GetDriver( )->IsType( idPlayer::Type ) && spawnArgs.FindKey( "pilotSpeed" ) ) {
+	const bool	pilot	 = speeder && !seat.GetDriver( )->IsType( idPlayer::Type );
+	if ( pilot && spawnArgs.GetBool( "pilotYield" ) ) {
+		// The negative input branch would also request a banked slide.
+		// Apply the same braking increment without reversing or sliding.
+		speed = Max( 0.0f, speed - speedInc );
+	} else if ( pilot && spawnArgs.FindKey( "pilotSpeed" ) ) {
 		// Keep the flank request separate from achievable speed. Two pursuing pilots
 		// must not compound each other's requested speed on every server tick.
 		speed = idMath::ClampFloat( 0.0f, speedMax, spawnArgs.GetFloat( "pilotSpeed" ) );
