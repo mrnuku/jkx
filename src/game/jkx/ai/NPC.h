@@ -28,6 +28,8 @@ public:
 	bool ApplySaberShoveDelta( idVec3 &delta, float speedScale );
 	static void RecordPlayerOpponent( idEntity *attacker, idEntity &victim, const char *damageDef );
 	bool ReadSightPose( idVec3 &eyes, idVec3 *forward, bool centerOnHull = true );
+	static idEntity *FindNavGoal( idEntity &owner, const char *goalName );
+	static bool NavGoalOverlapsAt( const idPhysics &physics, const idEntity &goal, const idVec3 &origin );
 	CLASS_PROTOTYPE( jkxNPC );
 	CLASS_STATES_PROTOTYPE( jkxNPC );
 	void Spawn( );
@@ -166,9 +168,7 @@ private:
 	void CancelWeaponCharge( );
 	bool StartFallbackMove( idEntity &goal, float minDist ) override;
 	bool SetActorWidth( float halfWidth );
-	idEntity *FindNavGoal( const char *goalName );
 	bool ReachedGoal( const idEntity &goal ) const;
-	bool NavGoalOverlapsAt( const idEntity &goal, const idVec3 &origin ) const;
 	bool NavGoalOverlapDestination( const idEntity &goal, idVec3 &destination, int &destinationArea ) const;
 	bool DirectNavGoalDestination( const idEntity &goal, idVec3 &destination ) const;
 	stateResult_t State_Torso_Surrender( const stateParms_t &parms );

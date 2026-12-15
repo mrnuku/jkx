@@ -496,3 +496,7 @@ Academy pilots relinquish control during the [moving seat handoff](jkx-vehicle-s
 ## Academy animal reactions and Mind Trick
 
 Academy AI_Animal.cpp and g_navigator.cpp prioritize charm approach, confusion stop, then investigation flight before normal steering. JKX consumes these deadlines on unoccupied animals, shares the leader's trailing point, separates neighbours and slows near the goal. Retail disables automatic proximity fear. The course verified herd travel after reload and a player-induced stop. Alert and charm triggers remain unverified. Neither Outcast path supplies this mount behavior. Academy MP is separate.
+
+### N07 marker lookup and overlap
+
+[FindNavGoal](../../src/game/jkx/ai/NPC.cpp "jkxNPC::FindNavGoal") now accepts the task owner explicitly. [NavGoalOverlapsAt](../../src/game/jkx/ai/NPC.cpp "jkxNPC::NavGoalOverlapsAt") uses the supplied native physics bounds. NPCs still supply their own actor and physics for both actual and candidate positions. This makes the same SP marker semantics available to autonomous walkers without sharing humanoid steering.

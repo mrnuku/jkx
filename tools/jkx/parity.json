@@ -5266,7 +5266,7 @@
           "decisionOwner": "JKX",
           "source": ["game/NPC_goal.cpp:NPC_ReachedGoal", "game/g_nav.cpp:NAV_HitNavGoal", "game/NPC_move.cpp:NPC_MoveToGoal"],
           "classification": "native",
-          "notes": "N07 The AAS destination and the authored completion radius are distinct.",
+          "notes": "N07 The AAS destination and the authored completion radius are distinct. See N07 marker lookup and overlap for explicit owner and hull inputs.",
           "status": {"radius": "implemented"},
           "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::NavGoalOverlapsAt",
           "reference": "jkx-npc-source-inventory.md",
