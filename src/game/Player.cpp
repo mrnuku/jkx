@@ -20,6 +20,7 @@
 #include "jkx/mp/hud/HudState.h"
 #include "jkx/jk2mp/hud/ClassicHud.h"
 #include "jkx/sp/hud/Datapad.h"
+#include "jkx/sp/script/ActorPolicy.h"
 #include "jkx/weapon/Blaster.h"
 #include "jkx/weapon/DeployedCharge.h"
 #include "jkx/weapon/WeaponFire.h"
@@ -15775,6 +15776,12 @@ void idPlayer::DamageAtContact( idEntity *inflictor, idEntity *attacker, const i
 		gameDebugLogDamage( "idPlayer", this, inflictor, attacker, &damageDef->dict, damageDefName, dir, damageScale, location,
 			damage, armorSave, oldHealth, oldHealth - damage, debugMethodOfDeath );
 		health -= damage;
+		if ( health <= 0 && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET &&
+			 jkx::ScriptSurvives( oldHealth, health, spawnArgs.GetBool( "script_undying" ),
+								  damageDef->dict.GetBool( "noGod" ) ||
+									  ( inflictor && inflictor->spawnArgs.GetBool( "walkway_hurt" ) ) ) ) {
+			health = 1;
+		}
 		if ( oldHealth > 0 && health <= 0 && damageDef->dict.GetBool( "saberNoKill" ) && IsJK2ForceWorld( ) ) {
 			health = 1;
 		}

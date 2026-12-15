@@ -290,3 +290,9 @@ The native audit now translates 641/1011 Academy and 883/1356 Outcast programs. 
 The [exit fixture](../../tools/tests/jkx_campaign_angles.py) converted the actual outro_skip IBI and invoked its callback with the staged preoutro runner as owner. After its fade, first-person request and 250 ms wait, USE at 203 reached the end_level target and rejected missing jk3/academy1. The callback returned. This verifies the exit branch in isolation. The natural encounter sequence and full outro remain open. The live log also showed an unresolved howlerwaitspawn target from runner 94 at 144. No campaign maps were rewritten.
 
 After the menu integration the single-process Kejim Post → Yavin1b → reload → Pit → Pit2 run passed, including mixed-title damage, actor visibility and restored identity. Pit and Pit2 reported 0 and 100 armor respectively.
+
+### Scripted actor stats
+
+Both SP setters accept aggression 1 through 5 and ignore invalid values. [Event_SetActor](../../src/game/jkx/ai/NPC.cpp "jkxNPC::Event_SetActor") sets the stat read by the Jedi controller. FL_UNDYING differs from Q4 AI undying, which suppresses ordinary damage. [CheckScriptDeath](../../src/game/Actor.cpp "CheckScriptDeath") processes the post-damage threshold, retaining Rosh's earlier linked-partner check. Players use the same floor. Native noGod and walkway hazards bypass protection. Multiplayer does not dispatch these campaign commands.
+
+Native fixtures checked translation, range limits, surviving a lethal hit, bypass, nonlethal damage and already dead actors. Generic translations reached 656 Academy and 885 Outcast. No map playback or callback timing qualification in this pass.

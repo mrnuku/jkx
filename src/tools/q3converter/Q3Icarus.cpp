@@ -1227,7 +1227,7 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 			}
 		}
 	} else if ( AsciiEqual( field, "set_dyaw" ) || AsciiEqual( field, "set_dpitch" ) ||
-				AsciiEqual( field, "set_shootdist" ) ) {
+				AsciiEqual( field, "set_aggression" ) || AsciiEqual( field, "set_shootdist" ) ) {
 		if ( operand.type != TK_FLOAT ) {
 			return false;
 		}
@@ -1391,10 +1391,10 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 				 !AsciiEqual( field, "set_fire_weapon" ) && !AsciiEqual( field, "set_forced_march" ) &&
 				 !AsciiEqual( field, "set_face_movedir" ) && !AsciiEqual( field, "set_dont_flee" ) &&
 				 !AsciiEqual( field, "set_ignorepain" ) && !AsciiEqual( field, "set_invincible" ) &&
-				 !AsciiEqual( field, "set_player_locked" ) && !AsciiEqual( field, "set_alt_fire" ) &&
-				 !AsciiEqual( field, "set_player_usable" ) && !AsciiEqual( field, "set_locked_enemy" ) &&
-				 !AsciiEqual( field, "set_no_groups" ) && !AsciiEqual( field, "set_notarget" ) &&
-				 !AsciiEqual( field, "set_use_cp_nearest" ) ) {
+				 !AsciiEqual( field, "set_undying" ) && !AsciiEqual( field, "set_player_locked" ) &&
+				 !AsciiEqual( field, "set_alt_fire" ) && !AsciiEqual( field, "set_player_usable" ) &&
+				 !AsciiEqual( field, "set_locked_enemy" ) && !AsciiEqual( field, "set_no_groups" ) &&
+				 !AsciiEqual( field, "set_notarget" ) && !AsciiEqual( field, "set_use_cp_nearest" ) ) {
 				return false;
 			}
 			const bool fleeDefault = AsciiEqual( field, "set_dont_flee" ) && AsciiEqual( text, "default" );
