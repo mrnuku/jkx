@@ -302,3 +302,9 @@ Native fixtures checked translation, range limits, surviving a lethal hit, bypas
 Both SP sequencers interrupt and resume on INSERT. Academy translation now permits bounded nested insertions and joins an earlier DO on the same actor across callbacks. Outcast keeps its existing narrower admission rules. Q4 actor threads own suspension and restoration. Neither MP variant uses this campaign path.
 
 The native fixture exercises a companion → speaker → companion callback and rejects an unknown task. The archive scan moved from 656 to 671 translated Academy programs out of 1,011. Outcast stayed at 885 of 1,356. Loops, FLUSH inside INSERT and arbitrary cross-thread task results remain restricted. Live continuation remains unverified.
+
+### Academy skip cancellation
+
+M06 follow-up. Both SP sequencers retain the current sequence during FLUSH. Academy skip callbacks can issue FLUSH after a voice stop on their affected actor. The converter emits a channel 1 stop for a standalone null voice cue, then uses the existing actor callback cancellation. Root, nested task and branch restrictions remain. The actor event still requires an AI receiver. Multiplayer has no campaign sequencer.
+
+The native fixture checks that a subsequent USE survives cancellation in generated code. Offline translation rose from 671 to 682 of 1,011 Academy programs. Outcast remained at 885 of 1,356. Live skip timing and sound are unverified.
