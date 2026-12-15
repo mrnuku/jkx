@@ -10504,7 +10504,8 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		const bool	howler	 = entities.Equal( *type, "NPC_Monster_Howler" );
 		const bool	trooper	 = entities.Equal( *type, "NPC_Stormtrooper" );
 		const bool	cultist	 = entities.Equal( *type, "NPC_Cultist_Saber" );
-		if ( followup ) {
+		const bool	ceremony = !idStr::Icmp( scene, "academy1" );
+		if ( followup || ceremony ) {
 			if ( cultist ) {
 				cast = "cin_cultist";
 			} else if ( entities.Equal( *type, "NPC_Kyle" ) ) {
@@ -10705,8 +10706,12 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				if ( !runner.scriptTargetName[ 0 ] ) {
 					return false;
 				}
-				if ( followup ) {
-					idStr::snPrintf( runner.actorSpawnDef, sizeof( runner.actorSpawnDef ), "cin_yavin1b_%s", cast + 4 );
+				if ( ceremony && !idStr::Cmp( cast, "cin_student" ) && !( bits & 4 ) ) {
+					const char *role = bits & 2 ? "master" : bits & 1 ? "trainer" : "jedi";
+					idStr::snPrintf( runner.actorSpawnDef, sizeof( runner.actorSpawnDef ), "cin_academy1_%s", role );
+				} else if ( followup || ceremony ) {
+					idStr::snPrintf( runner.actorSpawnDef, sizeof( runner.actorSpawnDef ), "cin_%s_%s", scene,
+									 cast + 4 );
 				} else {
 					idStr::Copynz( runner.actorSpawnDef, cast, sizeof( runner.actorSpawnDef ) );
 				}
@@ -10729,7 +10734,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				}
 				mapScriptRunner_t link = { };
 				link.sourceEntity	   = i;
-				if ( cinematic && !followup && j == 0 ) {
+				if ( cinematic && !followup && !ceremony && j == 0 ) {
 					if ( !CanonicalIcarusPath( callback, runner.sourceScript ) ) {
 						return false;
 					}

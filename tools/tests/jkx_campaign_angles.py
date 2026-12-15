@@ -77,8 +77,8 @@ testMission player1
 quit
 """, encoding="ascii")
         log = launch("outro-runtime", ["+exec", "configs/angles.cfg"])
-        if "configured compiled map 'jk3/academy1'" not in log or "OUTRO_SKIP_RETURNED" not in log:
-            raise RuntimeError("The authored skip did not reach the guarded Academy exit")
+        if "Map: jk3/academy1" not in log or "OUTRO_SKIP_RETURNED" not in log:
+            raise RuntimeError("The authored skip did not reach the staged Academy map")
     finally:
         for path in (cfg, fixture, generated, skip):
             path.unlink(missing_ok=True)
