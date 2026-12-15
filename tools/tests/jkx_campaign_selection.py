@@ -44,6 +44,12 @@ def check_selection():
     for path in re.findall(r"^map ([\w./-]+)$", materials, re.M):
         if path != "_white" and not (game / path).is_file():
             raise FileNotFoundError(path)
+    for group, items in (("story", range(1, 19)), ("alignment", range(10)),
+                         ("victory", [key[8:] for key in fields if key.startswith("speaker_")])):
+        for item in items:
+            key = f"{group}_{item}"
+            if not fields[key].startswith("#str_") or (game / fields["voice_" + key]).stat().st_size <= 44:
+                raise ValueError(f"Incomplete summary {key}")
     speakers = [value for key, value in entries if key.startswith("speaker_")]
     if len(speakers) != 15 or set(speakers) != {"kyle", "luke", "protocol", "wedge"}:
         raise ValueError(f"Incomplete portrait bindings {speakers}")
@@ -66,13 +72,13 @@ def check_selection():
         if len({fields[f"planet_{planet}_{i}"] for i in range(32)}) != 32:
             raise ValueError(planet)
     keys = {value for value in fields.values() if value.startswith("#str_")}
-    if len(keys) != 71 or any(f"glyph_{i}" not in fields for i in range(256)):
+    if len(keys) != 143 or any(f"glyph_{i}" not in fields for i in range(256)):
         raise ValueError("Missing menu text or glyph metrics")
     for language in ("english", "french", "german", "spanish"):
         text = (game / f"strings/{language}_jk3_selection.lang").read_text(encoding="utf-8-sig")
         if set(re.findall(r'^"(#str_\d+)"\s+".+"$', text, re.M)) != keys or r"\\n" in text:
             raise ValueError(f"Invalid menu text {language}")
-    print(len(paths), "menu materials, 14 animated planets, 15 responses and 71 strings per language")
+    print(len(paths), "menu materials, 14 animated planets, 15 responses and 143 strings per language")
 
 
 def main():
@@ -98,7 +104,7 @@ def main():
         "devmap jk3/yavin1b", "waitMsec 9300", "god", "notarget",
         'spawn post_exit name missing_exit nextMap "jk3/missing_test_exit"',
         "wait 6", "trigger missing_exit", "wait 6",
-        'spawn post_exit name tier_test nextMap "+ingameGotoTier" tier_storyinfo 1',
+        'spawn post_exit name tier_test nextMap "+ingameGotoTier" tier_storyinfo 1 storyhead luke',
         "wait 6", "trigger tier_test", "wait 6",
     ]
     # Mission, briefing, acknowledgment, allocate, Weapons, Back, Weapons, two guns,
@@ -117,6 +123,11 @@ def main():
         positions.insert(3, (315, 395))
         inputs = "A" * len(positions)
         captures = {0: "map", 4: "heal", 6: "revoked", 12: "weaponhelp", 13: "gear"}
+    captures = {index + 1: label for index, label in captures.items()}
+    captures[0] = "story"
+    inputs = "A" + inputs
+    if args.pointer:
+        positions.insert(0, (554, 450))
     for index, key in enumerate(inputs):
         if args.pointer:
             x, y = positions[index]
@@ -136,7 +147,18 @@ def main():
     commands += ["testMission player1", "testMission call jk3::redirect configs/campaign_check.script",
                  "wait 10", "openq4_testInput 120 attack", "waitMsec 12000", "openq4_testInput 0",
                  "testMission player1", "testMission call jk3::verify configs/campaign_check.script",
-                 "wait 10", "echo SELECTION_DONE", "quit", ""]
+                 "wait 10", 'spawn post_exit name finale nextMap "+ingameMissionSelect" tier_storyinfo 6 storyhead t1_sour',
+                 "wait 8", "trigger finale", "wait 10"]
+    shots = ("victory", "tier-end", "alignment")
+    if args.pointer:
+        # Tier two has Wedge on the mission report and the protocol droid on the next story.
+        commands[-4] = 'spawn post_exit name finale nextMap "+ingameMissionSelect" tier_storyinfo 8 storyhead t2_wedge'
+        shots = ("wedge", "protocol")
+    for shot in shots:
+        if args.captures:
+            commands += ["waitMsec 420", f'screenshot "screenshots/academy-{shot}.png"', "wait 4"]
+        commands += ["openq4_testInput 100 attack", "waitMsec 160", "openq4_testInput 0", "waitMsec 200"]
+    commands += ["echo SELECTION_DONE", "quit", ""]
     if cfg.exists() or fixture.exists():
         raise FileExistsError(cfg)
     (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
@@ -170,7 +192,15 @@ void verify() {
     dismissed = re.findall(r"JKX campaign dismissed help page=(\d+)", log)
     if dismissed != (["2", "2", "3"] if args.pointer else ["2", "2"]):
         raise ValueError(f"Tutorial input leaked or missing {dismissed}")
-    if pages != list("1562323434"):
+    if args.pointer:
+        if re.findall(r"JKX campaign page=(\d+) tier=1 story=8", log) != list("781"):
+            raise ValueError("Missing tier two story")
+        for speaker in ("wedge", "protocol"):
+            if f"JKX campaign portrait {speaker} head" not in log:
+                raise ValueError(f"Missing animated speaker {speaker}")
+    elif re.findall(r"JKX campaign page=(\d+) tier=0 story=6", log) != list("789"):
+        raise ValueError("Missing tier completion sequence")
+    if pages != list("81562323434"):
         raise ValueError("Unexpected menu navigation")
     for marker in ["configured compiled map 'jk3/missing_test_exit'", "campaign destination unavailable: t1_sour",
                    "SELECTION_REJECT_OK", "campaign restored story=1 weapons=8718 heal=1 powercell=300",
