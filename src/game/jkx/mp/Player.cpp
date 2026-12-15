@@ -373,10 +373,11 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 		InitForcePowersJK3( *this );
 		predicted.style.saberAnimLevel = jkx::SpawnSabersJK3MP( *this, saberLevel );
 	}
-	const bool teamFfa = gameLocal.gameType == GAME_TDM && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
-	const bool ffa	   = ( gameLocal.gameType == GAME_DM || teamFfa ) && gameLocal.world &&
-						 !gameLocal.world->spawnArgs.GetBool( "predictionArsenal" );
-	if ( ffa ) {
+	const bool academyMatch = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
+							  ( gameLocal.gameType == GAME_TDM || gameLocal.gameType == GAME_DUEL );
+	const bool arenaLoadout = ( gameLocal.gameType == GAME_DM || academyMatch ) && gameLocal.world &&
+							  !gameLocal.world->spawnArgs.GetBool( "predictionArsenal" );
+	if ( arenaLoadout ) {
 		const jkx::gameVariant_t variant = gameLocal.GameVariant( );
 		if ( variant == jkx::gameVariant_t::JK2MP ) {
 			jkxBotPersonality::ApplyForceRanks( *this );
@@ -395,9 +396,19 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 		}
 	}
 	idPlayer::SpawnToPoint( origin, angles );
-	if ( ffa && gameLocal.isServer && !spectating ) {
-		health			  = inventory.maxHealth * 5 / 4;
-		inventory.armor	  = inventory.maxHealth / 4;
+	if ( arenaLoadout && gameLocal.isServer && !spectating ) {
+		if ( academyMatch && gameLocal.gameType == GAME_DUEL ) {
+			inventory.maxHealth = 100;
+			health				= 100;
+			inventory.armor		= 0;
+			if ( d_predictionLog.GetBool( ) ) {
+				gameLocal.Printf( "JKX_DUEL_LOADOUT slot=%d life=%d health=%d max=%d armor=%d\n", entityNumber,
+								  predicted.life, health, inventory.maxHealth, inventory.armor );
+			}
+		} else {
+			health			= inventory.maxHealth * 5 / 4;
+			inventory.armor = inventory.maxHealth / 4;
+		}
 		inventory.weapons = spawnArgs.GetInt( "weapon_bits" );
 		SetWeaponReserve( 1, 100 );
 		SetWeaponReserve( 8, 0 );

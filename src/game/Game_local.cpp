@@ -10,6 +10,7 @@
 
 #include "jkx/ai/AlertEvents.h"
 #include "jkx/mp/Pickup.h"
+#include "jkx/jk3mp/Duel.inl"
 #include "jkx/jk3sp/script/Campaign.h"
 #include "jkx/ai/Squad.h"
 #include "jkx/weapon/SaberMoveController.h"
@@ -10622,6 +10623,12 @@ idEntity* idGameLocal::SelectSpawnPoint( idPlayer* player ) {
 		}
 	}
 
+	const bool				academyDuel = gameType == GAME_DUEL && GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	idList<idPlayerStart *> duelStarts;
+	if ( academyDuel ) {
+		jkx::DuelStarts( player, duelStarts );
+		spawnArray = &duelStarts;
+	}
 	if ( spawnArray == NULL || spawnArray->Num() == 0 ) {
 		spawnArray = &spawnSpots;
 	}
@@ -10632,7 +10639,8 @@ idEntity* idGameLocal::SelectSpawnPoint( idPlayer* player ) {
 	}
 
 	idVec3 refPos;
-	if ( player->lastKiller != NULL && !player->lastKiller->spectating && player->lastKiller->GetInstance() == player->GetInstance() ) {
+	if ( !academyDuel && player->lastKiller != NULL && !player->lastKiller->spectating &&
+		 player->lastKiller->GetInstance( ) == player->GetInstance( ) ) {
 		refPos = player->lastKiller->GetPhysics()->GetOrigin();
 	} else {
 		refPos = player->GetPhysics()->GetOrigin();
@@ -10641,7 +10649,7 @@ idEntity* idGameLocal::SelectSpawnPoint( idPlayer* player ) {
 	for ( int i = 0; i < spawnArray->Num(); i++ ) {
 		idPlayerStart* spot = (*spawnArray)[i];
 
-		if ( spot->GetInstance() != player->GetInstance() || SpotWouldTelefrag( player, spot ) ) {
+		if ( !academyDuel && ( spot->GetInstance( ) != player->GetInstance( ) || SpotWouldTelefrag( player, spot ) ) ) {
 			continue;
 		}
 
@@ -10664,6 +10672,10 @@ idEntity* idGameLocal::SelectSpawnPoint( idPlayer* player ) {
 	qsort( ( void * )weightedSpawns.Ptr(), weightedSpawns.Num(), sizeof( spawnSpot_t ), ( int (*)(const void *, const void *) )sortSpawnPoints );
 
 	int rnd = rvRandom::flrand( 0.0, 1.0 ) * (weightedSpawns.Num() / 2);
+	if ( academyDuel && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		Printf( "JKX_DUEL_START slot=%d source=%d candidates=%d\n", player->entityNumber,
+				weightedSpawns[ rnd ].ent->spawnArgs.GetInt( "q3_source_entity", "-1" ), weightedSpawns.Num( ) );
+	}
 	return weightedSpawns[ rnd ].ent;
 }
 /*
