@@ -274,7 +274,7 @@ def ram(q4, side, restore):
                 "waitMsec 600", 'script "sys.println($victim.getOrigin())"', "waitMsec 200", "quit"]
     if restore:
         at = commands.index("waitMsec 600")
-        commands[at:at] = ["waitMsec 160", "saveGame course_ram", "wait 15", "loadGame course_ram"]
+        commands[at:at] = ["waitMsec 208", "saveGame course_ram", "wait 15", "loadGame course_ram"]
     script = PROFILE / "jkx/maps/jk3/vehicle_course.script"
     with script.open("x", encoding="ascii") as output:
         output.write(f"void placeVehicle() {{ $victim.setOrigin($ride.getOrigin() + '144 {-96*sign} 0'); }}\n")
@@ -284,6 +284,8 @@ def ram(q4, side, restore):
         script.unlink()
     if restore and ("loading a v" not in log or "could not restore saved state" in log):
         raise RuntimeError("Ram save failed to load")
+    if restore and "ramHit " not in log.partition("Saved 'course_ram'")[0]:
+        raise RuntimeError("Save must follow the first contact to test duplicate suppression")
     launches = re.findall(r"^ram (\d+) ride right=(\d) speed=(\S+)", log, re.M)
     hits = re.findall(r"^ramHit (\d+) ride victim=victim", log, re.M)
     positions = re.findall(r"^[-\d.]+ ([-\d.]+) [-\d.]+$", log, re.M)
@@ -292,6 +294,24 @@ def ram(q4, side, restore):
     print(side, launches, hits, positions)
     if len(launches) != 1 or int(launches[0][1]) != int(sign > 0) or len(hits) != 1:
         raise RuntimeError(f"Check lateral contact {launches} {hits}")
+
+
+def crash(q4):
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                "set g_skill 1", "devmap jk3/vehicle_course", "waitMsec 1200",
+                'spawn jk3_vehicle_swoop name ride angle 0 origin "-2500 -768 3" trace_vehicle 1 neverDormant 1 focusLength_enter 80',
+                "waitMsec 450", "setviewpos -2552 -768 72 32 0 0", "waitMsec 400",
+                "openq4_testInput 160 use", "waitMsec 1000", "openq4_testInput 7240 run forward 127",
+                "waitMsec 7700", 'script "sys.println($ride.getHealth())"', "waitMsec 200", "openq4_viewReport", "quit"]
+    log = run_course(q4, "vehicle-course-crash", commands)
+    hits = re.findall(r"^impact (\d+) ride speed=(\S+) hit=(\S+) damage=(\d+) health=(\d+)", log, re.M)
+    land = re.findall(r"^rider (\d+) ride pose=BOTH_VS_LAND clip=\d+ end=(\d+)", log, re.M)
+    idle = re.findall(r"^rider (\d+) ride pose=BOTH_VS_IDLE ", log, re.M)
+    print("crash", hits, land, idle)
+    if len(hits) != 1 or hits[0][1:] != ("900.0", "1.000", "30", "1970") or not re.search(r"^1970$", log, re.M):
+        raise RuntimeError("Expected one head-on impact without repeat damage at rest")
+    if len(land) != 1 or not idle or not int(hits[0][0]) <= int(land[0][0]) < int(land[0][1]) <= int(idle[-1]):
+        raise RuntimeError("Impact animation did not finish and release")
 
 
 def ramp(q4):
@@ -548,6 +568,7 @@ if __name__ == "__main__":
     parser.add_argument("--saber", action="store_true")
     parser.add_argument("--jump-off", action="store_true")
     parser.add_argument("--ram", choices=("left", "right"))
+    parser.add_argument("--crash", action="store_true")
     parser.add_argument("--ramp", action="store_true")
     parser.add_argument("--components", choices=("jk2", "jk3"))
     parser.add_argument("--impact", action="store_true")
@@ -567,6 +588,8 @@ if __name__ == "__main__":
         jump_off(args.q4, args.family)
     elif args.ram:
         ram(args.q4, args.ram, args.restore)
+    elif args.crash:
+        crash(args.q4)
     elif args.ramp:
         ramp(args.q4)
     elif args.impact:

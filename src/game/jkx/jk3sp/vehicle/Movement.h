@@ -58,6 +58,18 @@ constexpr float PilotFlankSpeed( float maximum, bool turbo, float distance, floa
 	return speed;
 }
 
+// Academy DoImpact, occupied speeder against world geometry.
+constexpr float SpeederImpact( float magnitude, float hitPercent, float normalZ, float toughness, bool turbo ) {
+	if ( magnitude < 80.0f ) {
+		return 0.0f;
+	}
+	magnitude *= toughness > 0.0f ? hitPercent / toughness : hitPercent;
+	if ( turbo ) {
+		return magnitude * 5.0f;
+	}
+	return normalZ > 0.75f && hitPercent < 0.2f ? magnitude / 10.0f : magnitude;
+}
+
 constexpr bool CanStrafeRam( int held, float speed ) {
 	return held >= 0 && held < 300 && speed > 400.0f;
 }
