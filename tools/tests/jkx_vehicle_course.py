@@ -690,6 +690,29 @@ def herd(q4, restore):
             raise RuntimeError(f"No movement for {actor}")
 
 
+def pursuit_gates(q4, restore):
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                "set g_skill 1", "devmap jk3/vehicle_course", "waitMsec 1200", "god",
+                "setviewpos -2150 -270 72 0 180 0",
+                'spawn jk3_vehicle_swoop name ride angle 0 origin "-2600 -270 3" trace_vehicle 1 neverDormant 1',
+                'spawn academy_hazardtrooper name scout team 1 origin "-2812 -270 4" angle 0 neverDormant 1',
+                "waitMsec 4000", "setviewpos 2600 -270 72 0 180 0", "waitMsec 800"]
+    if restore:
+        commands += ["saveGame course_route", "wait 15", "loadGame course_route"]
+    commands += ["waitMsec 9500", "quit"]
+    log = run_course(q4, "vehicle-course-gates", commands)
+    positions = [(float(x), float(y)) for x, y in re.findall(r"^drive \d+ ride speed=\S+ origin=(\S+) (\S+)", log, re.M)]
+    print("gates", len(positions), positions[-1:])
+    if "vehicleRoute " not in log or not all(
+            any(start < x < start + 384 and (y < -328 or y > -216) for x, y in positions)
+            for start in (-1792, 1152)):
+        raise RuntimeError("Missing pilot navigation or clearance at a gate")
+    if restore and "loading a v" not in log:
+        raise RuntimeError("Pilot route did not reload")
+    if not any(x > 2400 and abs(y + 270) < 150 for x, y in positions):
+        raise RuntimeError("Pilot did not resume pursuit beyond both gates")
+
+
 def pilot_loss(q4, restore, detour):
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
                 "set g_skill 1", "devmap jk3/vehicle_course", "waitMsec 1200", "god",
@@ -958,6 +981,7 @@ if __name__ == "__main__":
     parser.add_argument("--gate", choices=("jk2", "jk3"))
     parser.add_argument("--patrol", choices=("jk2", "jk3"))
     parser.add_argument("--autonomous", choices=("jk2", "jk3"))
+    parser.add_argument("--gates", action="store_true")
     parser.add_argument("--detour", action="store_true")
     parser.add_argument("--interrupt-boarding", action="store_true")
     parser.add_argument("--sound", action="store_true")
@@ -1005,6 +1029,8 @@ if __name__ == "__main__":
         reactions(args.q4, args.restore)
     elif args.herd:
         herd(args.q4, args.restore)
+    elif args.gates:
+        pursuit_gates(args.q4, args.restore)
     elif args.loss or args.detour:
         pilot_loss(args.q4, args.restore, args.detour)
     elif args.pair:

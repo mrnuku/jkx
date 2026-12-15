@@ -18,14 +18,39 @@ stateResult_t jkxNPC::State_PilotApproach( const stateParms_t &parms ) {
 // Test the occupied vehicle hull. The pilot's walking AAS does not guarantee clearance for the bike.
 static bool PilotAvoidObstacles( rvVehicle &ride, idEntity &target, idVec3 &direction ) {
 	const idVec3 origin	   = ride.GetPhysics( )->GetOrigin( );
-	idVec3		 goal	   = target.GetPhysics( )->GetOrigin( );
-	goal.z				   = origin.z;
+	const idVec3 goal	   = target.GetPhysics( )->GetOrigin( );
+	idVec3		 ahead	   = goal - origin;
+	ahead.z				   = 0;
+	// Beyond CM_MAX_TRACE_DIST the native sweep returns a zero normal.
+	// Keep the full destination for the navigation query.
+	ahead.Truncate( CM_MAX_TRACE_DIST - 1.0f );
 	const idBounds &bounds = ride.GetPhysics( )->GetBounds( );
 	trace_t			wall;
-	gameLocal.TraceBounds( &ride, wall, origin, goal, bounds, MASK_SOLID, &ride );
-	if ( wall.fraction >= 1.0f || wall.c.entityNum == target.entityNumber || wall.c.normal.z > 0.7f ) {
+	gameLocal.TraceBounds( &ride, wall, origin, origin + ahead, bounds, MASK_SOLID, &ride );
+	// The narrower opponent can stand closer to a wall than the bike's
+	// center. Contact with the wall behind an already reached target is
+	// not an obstruction between the pilot and that target.
+	const idVec3 planarTarget( goal.x, goal.y, origin.z );
+	if ( wall.fraction >= 1.0f || wall.c.entityNum == target.entityNumber || wall.c.normal.z > 0.7f ||
+		 bounds.Translate( wall.endpos ).ContainsPoint( planarTarget ) ) {
 		ride.spawnArgs.Delete( "pilotAvoidSide" );
 		return false;
+	}
+	// AAS routes around static obstacles, including successive blind corners.
+	// The actual hover hull still has to clear the next leg. Use local
+	// steering for traffic or an obstacle absent from the compiled map.
+	idVec3 waypoint;
+	if ( static_cast<jkxMount &>( ride ).RouteToGoal( goal, waypoint ) ) {
+		idVec3 leg = waypoint - origin;
+		leg.z	   = 0;
+		leg.Truncate( CM_MAX_TRACE_DIST - 1.0f );
+		trace_t path;
+		gameLocal.TraceBounds( &ride, path, origin, origin + leg, bounds, MASK_SOLID, &ride );
+		if ( path.fraction >= 1.0f && leg.Normalize( ) > 0 ) {
+			ride.spawnArgs.Delete( "pilotAvoidSide" );
+			direction = leg;
+			return true;
+		}
 	}
 	idVec3 tangent = wall.c.normal.Cross( idVec3( 0, 0, 1 ) );
 	if ( !tangent.Normalize( ) ) {
