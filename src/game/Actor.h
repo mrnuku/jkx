@@ -38,6 +38,7 @@ extern const idEventDef AI_ScriptedStop;
 extern const idEventDef AI_Flashlight;
 extern const idEventDef AI_EnterVehicle;
 extern const idEventDef AI_ExitVehicle;
+extern const idEventDef AI_PostExitVehicle;
 // nmckenzie:
 extern const idEventDef AI_OverrideAnim;
 extern const idEventDef AI_IdleAnim;

@@ -14,7 +14,7 @@ FAMILIES = {
 }
 
 
-def run(q4, family, restore):
+def run(q4, family, restore, destroy):
     profile, radius = FAMILIES[family]
     label = "vehicle-course-" + family
     cfg = PROFILE / "jkx/configs" / (label + ".cfg")
@@ -31,7 +31,15 @@ def run(q4, family, restore):
                 "openq4_testInput 160 use", "waitMsec 500", "openq4_viewReport",
                 "openq4_testInput 2400 run forward 127", "waitMsec 2600", "openq4_viewReport",
                 "openq4_testInput 100 jump", "waitMsec 800", "openq4_viewReport", "quit"]
-    if restore:
+    if destroy:
+        if legacy:
+            raise ValueError("This ejection test requires a configurable mount")
+        at = commands.index("openq4_testInput 100 jump")
+        commands[at:] = ["damage ride 10000"]
+        if restore and family != "animal":
+            commands.extend(["waitMsec 600", "saveGame course_dying", "wait 15", "loadGame course_dying"])
+        commands.extend(["waitMsec 5700", "openq4_viewReport", "quit"])
+    elif restore:
         at = commands.index("waitMsec 2600")
         commands[at:at+1] = ["waitMsec 1400", "saveGame course_driver", "wait 15",
                               "loadGame course_driver", "wait 3", "openq4_testInput 1000 run forward 127", "waitMsec 1200"]
@@ -47,7 +55,7 @@ def run(q4, family, restore):
     reports = re.findall(r"openq4_viewReport: \d+ origin ([-\d.]+).*? vehicle (\d+)", log)
     if [v for _, v in reports] != ["0", "1", "1", "0"]:
         raise RuntimeError(f"Unexpected seat sequence {reports}")
-    if restore and not re.search(r"loading a v\d+ savegame", log):
+    if restore and not (destroy and family == "animal") and not re.search(r"loading a v\d+ savegame", log):
         raise RuntimeError("Driver reload did not run")
     if float(reports[2][0]) - float(reports[1][0]) < 200:
         raise RuntimeError(f"No forward travel {reports}")
@@ -58,6 +66,19 @@ def run(q4, family, restore):
         if len(cruise) < 3 or min(cruise) <= 0 or max(cruise) - min(cruise) > 2:
             raise RuntimeError(f"Unstable flat-lane hover {cruise}")
     print(family, [line for line in log.splitlines() if "openq4_viewReport:" in line or "mount " in line][-6:])
+    if destroy:
+        fatal = family == "walker"  # ATST_vehicle.veh explicitly sets killRiderOnDeath.
+        events = re.findall(r"mount (\d+) ride destroyed occupied=(\d+)", log)
+        if len(events) != 1 or "ride released force=1" not in log:
+            raise RuntimeError(f"Check ejection and destruction {events}")
+        final = log.split("openq4_viewReport:")[-1]
+        if bool(int(events[0][1])) != fatal or ("weapon none" if fatal else "weapon weapon_saber") not in final:
+            raise RuntimeError(f"Unexpected rider outcome {events} {final[:160]}")
+        if family != "animal":
+            start, end = re.findall(r"mount (\d+) ride destruction deadline=(\d+)", log)[0]
+            if not 4000 <= int(end) - int(start) <= 5500 or not 0 <= int(events[0][0]) - int(end) <= 16:
+                raise RuntimeError(f"Unexpected deadline {start} {end} {events}")
+        return
     if not re.search(r"mount \d+ ride driver ", log) or not re.search(r"mount \d+ ride released force=0", log):
         raise RuntimeError(f"Check {label}.log")
 
@@ -67,5 +88,6 @@ if __name__ == "__main__":
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--family", choices=FAMILIES, default="walker")
     parser.add_argument("--restore", action="store_true")
+    parser.add_argument("--destroy", action="store_true")
     args = parser.parse_args()
-    run(args.q4, args.family, args.restore)
+    run(args.q4, args.family, args.restore, args.destroy)

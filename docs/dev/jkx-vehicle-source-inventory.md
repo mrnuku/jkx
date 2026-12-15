@@ -69,3 +69,9 @@ The course now supplies only an entity definition, placement and diagnostic keys
 ## Flat hover correction
 
 Academy's PM_Friction scales vertical momentum too, and PM_AirMove clears wish velocity above support. Friction alone still produced 13.2 to 30.0 units at cruise. Applying Q4's vertical hoverpad damping to the support trace before lift settled at 27.2 units. Seven samples at 900 units/sec spanned 25.4 to 27.2. The course now rejects more than two units of variation at cruise. This qualifies the flat lane only.
+
+## Destruction and driver restoration
+
+[Academy damage](../../references/OpenJK/code/game/g_combat.cpp#L6390) rolls a 4000–5500 ms armor-depletion deadline. [EjectAll](../../references/OpenJK/code/game/g_vehicles.cpp#L1315) honors killRiderOnDeath. [Killed](../../src/game/jkx/vehicle/Mount.cpp "jkxMount::Killed") posts the deadline through Q4's saved event queue. Survivors complete the native exit before normal Q4 vehicle teardown. Legacy walkers retain Q4 destruction pending separate review.
+
+With --destroy --restore, the Swoop fired once at 9456 ms (deadline 9454), releasing the rider with the saber equipped. The configurable AT-ST fired once at 9408 (deadline 9395), correctly retaining the driver for lethal teardown per its explicit flag. The original unconditional survival expectation was wrong. Tauntaun death at 5152 ms immediately released a surviving rider. These tests cover direct lethal damage, without blast damage, component loss or fire effects.
