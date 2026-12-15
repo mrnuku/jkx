@@ -187,6 +187,9 @@
             "points": "implemented",
             "side": "implemented"
           },
+          "revision": "5f0a139b1",
+          "gameplay": {"side": "recorded"},
+          "evidence": "jkx-force-source-inventory.md#team-ffa-alignment",
           "reference": "jkx-force-source-inventory.md#academy-multiplayer-specialization"
         }
       }
@@ -274,6 +277,9 @@
           "status": {
             "pose": "implemented"
           },
+          "revision": "9dc3a2a03",
+          "gameplay": {"pose": "recorded"},
+          "evidence": "jkx-presentation-source-inventory.md#multiplayer-pickup-poses",
           "reference": "jkx-presentation-source-inventory.md#multiplayer-pickup-poses",
           "fixture": "tools/tests/jkx_mp_prediction.py"
         }
@@ -2129,6 +2135,9 @@
           "owner": "src/game/jkx/mp/Armor.h:CheckArmorMP",
           "notes": "Ordinary Academy MP shield absorption precedes health loss. The two-client fixture checks actual hits and authoritative and replicated health separately.",
           "status": {"split": "implemented"},
+          "revision": "4ec362205",
+          "gameplay": {"split": "recorded"},
+          "evidence": "jkx-combat-source-inventory.md#academy-multiplayer-shields",
           "reference": "jkx-combat-source-inventory.md#academy-multiplayer-shields"
         }
       }
@@ -4487,6 +4496,9 @@
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ForceTelepathy",
           "notes": "Academy uses the direct trace, 180 degree box and doubled full arc box. Explicit cancellation restores visibility. Seeing removes an active victim. Team and flag interactions require separate checks.",
           "status": {"rank": "implemented", "cancel": "implemented", "counters": "partial"},
+          "revision": "c4da0e873",
+          "gameplay": {"rank": "recorded", "cancel": "recorded"},
+          "evidence": "jkx-force-source-inventory.md#academy-multiplayer-mind-trick",
           "reference": "jkx-force-source-inventory.md#academy-multiplayer-mind-trick",
           "fixture": "tools/tests/jkx_mp_prediction.py",
           "reviewed": ["game/w_force.c:ForceTelepathy"]
@@ -4985,6 +4997,9 @@
           "decisionOwner": "JKX",
           "notes": "Free primary and charged release at 800 ms. Verified local presentation, authoritative handoff and a remote player's matching primary and charged projectile IDs.",
           "status": {"release": "implemented", "remote": "implemented"},
+          "revision": "6b9bf9d5b",
+          "gameplay": {"release": "recorded", "remote": "recorded"},
+          "evidence": "jkx-weapon-source-inventory.md#academy-multiplayer-pistol",
           "reference": "jkx-weapon-source-inventory.md#academy-multiplayer-pistol"
         }
       }
@@ -6196,6 +6211,9 @@
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ApplyForceImpulse",
           "notes": "Academy spends 20 points and predicts the rank deadline. The server removes the viewer from the caster mask. Shells, audio and dodge decisions are separate responsibilities.",
           "status": {"activate": "implemented"},
+          "revision": "6b9bf9d5b",
+          "gameplay": {"activate": "recorded"},
+          "evidence": "jkx-force-source-inventory.md#academy-multiplayer-seeing",
           "reference": "jkx-force-source-inventory.md#academy-multiplayer-seeing",
           "fixture": "tools/tests/jkx_mp_prediction.py",
           "reviewed": ["game/w_force.c:ForceSeeing"]
@@ -10345,6 +10363,9 @@
           "decisionOwner": "JKX",
           "notes": "Academy multiplayer uses its admitted offense rank to start a single-saber cut. Chain arbitration remains open.",
           "status": {"start": "implemented", "chain": "open"},
+          "revision": "c8145321c",
+          "gameplay": {"start": "recorded"},
+          "evidence": "jkx-saber-source-inventory.md#academy-multiplayer-single-saber",
           "reference": "jkx-saber-source-inventory.md#academy-multiplayer-single-saber"
         }
       }
