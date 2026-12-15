@@ -15,6 +15,7 @@
 #include "../weapon/ThermalProjectile.h"
 #include "Player.h"
 #include "PlayerDefinition.h"
+#include "ForceLoadout.h"
 #include "../jk2mp/Charge.h"
 #include "../jk2mp/SeekerDrone.h"
 #include "../jk2mp/PortableShield.h"
@@ -23,7 +24,7 @@
 #include "../weapon/ArsenalPickupPolicy.h"
 
 static idCVar g_weaponDisable( "g_weaponDisable", "0", CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO,
-							   "JK2MP disabled weapon mask" );
+							   "Multiplayer disabled weapon mask" );
 
 static idCVar d_predictionForceRank( "d_predictionForceRank", "0",
 									 CVAR_GAME | CVAR_INTEGER | CVAR_CHEAT | CVAR_SERVERINFO,
@@ -38,6 +39,8 @@ static idCVar
 static idCVar d_rejectFirstInput(
 	"d_rejectFirstInput", "0", CVAR_GAME | CVAR_BOOL | CVAR_CHEAT,
 	"Reject initial jump and attack holds and a first sentry impulse on the JKX prediction test server" );
+
+#include "../jk3mp/ForceLoadout.inl"
 
 // Q4 already transmits the blaster and rocket inventory slots.
 static const char *const reserves[] = { "ammo_powercell", "ammo_metal_bolts", "ammo_thermal", "ammo_tripmine",
@@ -329,6 +332,10 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	droneUntil				 = 0;
 	boonUntil				 = 0;
 	prePower				 = 0;
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+		InitForcePowersJK3( *this );
+		predicted.style.saberAnimLevel = idMath::ClampInt( 1, 2, spawnArgs.GetInt( "saber_offense" ) );
+	}
 	const bool ffa =
 		gameLocal.gameType == GAME_DM && gameLocal.world && !gameLocal.world->spawnArgs.GetBool( "predictionArsenal" );
 	if ( ffa ) {
@@ -430,6 +437,9 @@ bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitM
 
 void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 	idPlayer::WriteToSnapshot( msg );
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+		WriteForceLoadoutJK3( spawnArgs, msg );
+	}
 	predicted.Write( msg );
 	msg.WriteLong( saberIdleWound );
 	msg.WriteLong( saberAttackWound );
@@ -469,7 +479,19 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	const int life = predicted.life;
 	const int previousShock = predicted.electrifyTime;
 	const int previousSequence = predicted.impulseSequence;
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+		ReadForceLoadoutJK3( spawnArgs, msg );
+	}
 	predicted.Read( msg );
+	if ( d_predictionLog.GetBool( ) && life != predicted.life &&
+		 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+		idStr levels;
+		for ( const char *key : forceKeysJK3 ) {
+			levels += char( '0' + spawnArgs.GetInt( key ) );
+		}
+		gameLocal.Printf( "JKX_LOADOUT_ACK slot=%d side=%d powers=%s\n", entityNumber, spawnArgs.GetInt( "force_side" ),
+						  levels.c_str( ) );
+	}
 	if ( d_predictionLog.GetBool( ) && predicted.impulseSequence != previousSequence ) {
 		gameLocal.Printf( "JKX_ITEM_ACK slot=%d life=%d seq=%d medpac=%d hp=%d binoculars=%d active=%d\n", entityNumber,
 						  predicted.life, predicted.impulseSequence, int( predicted.medpac ), health,
@@ -2125,7 +2147,8 @@ void jkxMultiplayerPlayer::ApplyThrow( jkxMultiplayerPlayer &target, int rank, b
 int jkxMultiplayerPlayer::ForceRank( const char *key ) const {
 	// Test loadouts come from the server, including during command replay.
 	const int rank = gameLocal.serverInfo.GetInt( "d_predictionForceRank" );
-	return rank > 0 && rank <= 3 ? rank : spawnArgs.GetInt( key );
+	return gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && rank > 0 && rank <= 3 ? rank
+																						  : spawnArgs.GetInt( key );
 }
 
 void jkxMultiplayerPlayer::ForceTelepathy( int rank ) {

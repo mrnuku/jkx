@@ -34,10 +34,10 @@
           "classification": "exclusive",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::SpawnToPoint",
-          "notes": "Academy MP uses its own player definition and FFA equipment priority. Loadout validation, roster selection and Academy-specific replay fields remain open.",
+          "notes": "Academy MP uses its own player definition and FFA equipment priority. Replicates alignment and all 18 legalized ranks before prediction replay. Character, saber and other Academy action state remain incomplete.",
           "status": {
             "definition": "partial",
-            "replay": "open"
+            "replay": "partial"
           },
           "reference": "jkx-network-source-inventory.md#academy-multiplayer-specialization"
         }
@@ -180,10 +180,12 @@
             "game/bg_misc.c:BG_LegalizedForcePowers"
           ],
           "classification": "exclusive",
-          "notes": "Academy MP admission and behavior require independent qualification.",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::SpawnToPoint",
+          "notes": "Academy consumes MP point costs, server rank, alignment, team and disabled power rules on spawn. Team enforcement awaits live team qualification.",
           "status": {
-            "points": "open",
-            "side": "open"
+            "points": "implemented",
+            "side": "partial"
           },
           "reference": "jkx-force-source-inventory.md#academy-multiplayer-specialization"
         }

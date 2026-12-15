@@ -306,3 +306,7 @@ The [Academy initializer](../../references/OpenJK/code/game/wp_saber.cpp#L14386)
 ## Academy multiplayer specialization
 
 BG_LegalizedForcePowers validates rank, point cost and side before player initialization. Neither campaign ranks nor Outcast MP loadout defaults establish Academy legality.
+
+[Spawn admission](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::SpawnToPoint") applies the server mastery budget to the requested 18 digits before deciding saber ownership. Both multiplayer bg_misc implementations use cumulative costs, progressively removing low ranks and draining throw or defense before offense. The shared calculation in ForceLoadout.h is only wired into Academy. Campaign initialization in both titles uses authored player ranks instead. Q4 transports userinfo and snapshots. JKX owns validation and the spawn boundary.
+
+Native assertions cover alignment, team powers, disabled Speed, an over-budget rank-one allocation, malformed input, free saber and offense prerequisites. These checks do not qualify the configuration menu or activation of every power.
