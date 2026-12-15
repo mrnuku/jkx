@@ -26,6 +26,7 @@ public:
 	void ControlCommand( const idAngles &angles, const usercmd_t &cmd );
 	void RespondToMindTrick( idPlayer &caster );
 	bool ApplySaberShoveDelta( idVec3 &delta, float speedScale );
+	void UpdateGait( idVec3 &delta );
 	static void RecordPlayerOpponent( idEntity *attacker, idEntity &victim, const char *damageDef );
 	bool ReadSightPose( idVec3 &eyes, idVec3 *forward, bool centerOnHull = true );
 	static idEntity *FindNavGoal( idEntity &owner, const char *goalName );
