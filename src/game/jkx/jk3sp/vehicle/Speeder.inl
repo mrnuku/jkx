@@ -117,7 +117,8 @@ bool jkxMount::StrafeRam( int rightMove, bool flying ) {
 bool jkxMount::Collide( const trace_t &collision, const idVec3 &velocity ) {
 	// Use actual momentum entering the native physics step. A throttle command
 	// held against a wall cannot generate a new high speed impact every tick.
-	if ( collision.c.entityNum == ENTITYNUM_WORLD && HasDrivers( ) && health > 0 &&
+	const bool uncontrolled = spawnArgs.FindKey( "outOfControlVelocity" ) != NULL;
+	if ( collision.c.entityNum == ENTITYNUM_WORLD && ( HasDrivers( ) || uncontrolled ) && health > 0 &&
 		 !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_SPEEDER" ) ) {
 		const float closing	  = -( approachVelocity * collision.c.normal );
 		const float vehSpeed  = approachVelocity.Length( );
@@ -128,9 +129,12 @@ bool jkxMount::Collide( const trace_t &collision, const idVec3 &velocity ) {
 			const bool	player	   = pilot && pilot->IsType( idPlayer::Type );
 			const bool	turbo	   = gameLocal.time < turboTime;
 			const float hitPercent = closing / vehSpeed;
-			const float toughness  = spawnArgs.GetFloat( "veh_toughness" ) * ( player ? 1.5f : 1.0f );
+			const float toughness  = spawnArgs.GetFloat( "veh_toughness" ) * ( uncontrolled ? 0.01f
+																			   : player		? 1.5f
+																							: 1.0f );
 			float		damage = jkx::SpeederImpact( magnitude, hitPercent, collision.c.normal.z, toughness, turbo );
-			if ( hitPercent > 0.9f && vehSpeed > 300 && gameLocal.time - spawnArgs.GetInt( "lastImpact" ) > 2000 ) {
+			if ( !uncontrolled && hitPercent > 0.9f && vehSpeed > 300 &&
+				 gameLocal.time - spawnArgs.GetInt( "lastImpact" ) > 2000 ) {
 				spawnArgs.SetInt( "lastImpact", gameLocal.time );
 				idPlayer *local = gameLocal.GetLocalPlayer( );
 				if ( player ? ( hitPercent > 0.99f && vehSpeed > 1000 && !gameLocal.random.RandomInt( 31 ) ) ||
@@ -145,8 +149,15 @@ bool jkxMount::Collide( const trace_t &collision, const idVec3 &velocity ) {
 				spawnArgs.SetBool( "vehCrashing", true );
 			}
 			if ( damage >= 1 ) {
+				const bool impactDie =
+					uncontrolled && ( hitPercent > 0.5f || collision.c.normal.z < 0.5f || approachVelocity.z < -50.0f );
 				Damage( gameLocal.world, gameLocal.world, collision.c.normal, "damage_moverCrush", damage,
 						INVALID_JOINT );
+				if ( impactDie && health <= 0 ) {
+					CancelEvents( &EV_MountDeathUpdate );
+					PostEventMS( &EV_MountDeathUpdate, 0, gameLocal.world, gameLocal.world, int( damage ),
+								 collision.c.normal, INVALID_JOINT );
+				}
 				if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
 					gameLocal.Printf( "impact %d %s speed=%.1f hit=%.3f damage=%d health=%d\n", gameLocal.time,
 									  GetName( ), vehSpeed, hitPercent, int( damage ), health );

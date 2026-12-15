@@ -312,6 +312,7 @@ def jump_off(q4, family):
 
 def transfer(q4, side, restore):
     offset = 58 if side == "left" else -58
+    direction = "left" if side == "away" else side
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
                 "set g_skill 1", "devmap jk3/vehicle_course", "waitMsec 1200", "god",
                 'spawn jk3_vehicle_swoop name ride angle 0 origin "-2500 -768 3" trace_vehicle 1 neverDormant 1 focusLength_enter 80',
@@ -320,7 +321,15 @@ def transfer(q4, side, restore):
                 f'spawn jk3_vehicle_swoop name rival angle 0 origin "-2480 {-768+offset} 3" trace_vehicle 1 neverDormant 1',
                 f'spawn academy_saboteursniper pilot 1 name scout team 1 origin "-2540 {-768+offset} 4" angle 0 neverDormant 1 pilotFlankUntil 30000 ramCheck 30000',
                 "waitMsec 512", "openq4_testInput 2000 run forward 127", "waitMsec 1650",
-                f"openq4_testInput 80 jump run forward 127 {side} 127", "waitMsec 400"]
+                f"openq4_testInput 80 jump run forward 127 {direction} 127", "waitMsec 400"]
+    if side == "away":
+        log = run_course(q4, "vehicle-course-transfer-away", commands + ["openq4_viewReport", "quit"])
+        check = re.search(r"^jumpCheck \d+ ride target=rival distance=(\S+).* side=(\S+)", log, re.M)
+        if not check or float(check[1]) >= 70 or float(check[2]) <= 0.2:
+            raise RuntimeError("Did not reach the rejection window")
+        if re.search(r"^(transfer |jumpOff |mount \d+ \w+ released)", log, re.M):
+            raise RuntimeError("Wrong direction changed seats")
+        return
     if restore:
         commands += ["saveGame course_transfer", "wait 15", "loadGame course_transfer"]
     commands += ["waitMsec 2200", "openq4_viewReport", "openq4_testInput 240 run forward 127",
@@ -342,8 +351,19 @@ def transfer(q4, side, restore):
         raise RuntimeError("Incorrect directional throw clip or deadline")
     if len(re.findall(r"^mount \d+ rival driver player1$", log, re.M)) != 1:
         raise RuntimeError("Repeated transfer of the rival seat")
-    if int(throws[0][1]) > 0 or int(throws[0][0]) < int(events[0][1]) or int(destroyed[0]) - int(events[0][0]) < 10000:
-        raise RuntimeError("Incorrect throw or destruction deadline")
+    if int(throws[0][1]) > 0 or int(throws[0][0]) < int(events[0][1]):
+        raise RuntimeError("Incorrect pilot throw deadline")
+    if restore and not log.index("\ntransfer ") < log.index("Saved 'course_transfer'") < log.index("pilotThrown "):
+        raise RuntimeError("Save did not capture the paired animation")
+    travel = [(int(t), float(x)) for t, x in re.findall(r"^drive (\d+) rival speed=\S+ origin=(\S+)", log, re.M)]
+    before = [x for t, x in travel if t < int(events[0][0])]
+    after = [x for t, x in travel if t >= int(boarding[2])]
+    if not before or not after or after[0] - before[-1] < 1700:
+        raise RuntimeError(f"Lost boarding momentum {travel}")
+    impact = re.findall(r"^impact (\d+) ride speed=\S+ hit=\S+ damage=(\d+) health=(-?\d+)", log, re.M)
+    if len(impact) != 1 or int(impact[0][2]) > 0 or not 0 <= int(destroyed[0]) - int(impact[0][0]) <= 16:
+        raise RuntimeError(f"Abandoned Swoop should expire at the terminal wall impact {impact}")
+    print("boarding travel", after[0] - before[-1], "impact", impact)
 
 
 def ram(q4, side, restore):
@@ -693,7 +713,7 @@ if __name__ == "__main__":
     parser.add_argument("--reticle", action="store_true")
     parser.add_argument("--saber", action="store_true")
     parser.add_argument("--jump-off", action="store_true")
-    parser.add_argument("--transfer", choices=("left", "right"))
+    parser.add_argument("--transfer", choices=("left", "right", "away"))
     parser.add_argument("--ram", choices=("left", "right"))
     parser.add_argument("--crash", action="store_true")
     parser.add_argument("--armed-crash", choices=("right", "left", "cut"))
