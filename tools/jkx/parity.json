@@ -13317,10 +13317,13 @@
         },
         "jk3mp": {
           "source": ["cgame/cg_predict.c:CG_EntityStateToPlayerState"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-network-source-inventory.md"
+          "classification": "native",
+          "decisionOwner": "Q4+JKX",
+          "boundary": {"intent": "intentional", "reason": "Q4 restores native player fields. JKX reconciles Academy equipment and replay state."},
+          "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ReadFromSnapshot",
+          "notes": "Q4 restores the inherited player snapshot. JKX restores Academy allocations, hilts and stance before replay. Retain the native base and separate Academy extension. Complete remote state and version negotiation remain open.",
+          "status": {"rule": "partial"},
+          "reference": "jkx-network-source-inventory.md#academy-hilt-snapshots"
         }
       }
     },
@@ -14783,11 +14786,13 @@
           "reference": "jkx-saber-source-inventory.md#academy-controller-outcomes"
         },
         "jk3mp": {
-          "source": ["game/NPC_spawn.c:WP_SetSaberModel"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": ["game/g_cmds.c:G_SetSaber", "game/bg_saberLoad.c:WP_SetSaber", "game/g_client.c:ClientSpawn"],
+          "classification": "specialized",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::UpdateHandMount",
+          "notes": "Server admits the fifteen retail player hilt identities and sends both slots and colors. Siege restrictions and detach or catch need qualification.",
+          "status": {"rule": "partial"},
+          "reference": "jkx-saber-source-inventory.md#academy-hilt-ownership"
         }
       }
     },

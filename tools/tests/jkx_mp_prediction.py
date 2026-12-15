@@ -997,7 +997,7 @@ def academy_spawn(args):
     combat = (
         'waitMsec 1000\nset in_presentationViewProbeAttack 1\nwaitMsec 110\n'
         'set in_presentationViewProbeAttack 0\nwaitMsec 1500\n_impulse0\nwaitMsec 1400\n'
-        'set in_presentationViewProbeAttack 1\nwaitMsec 1100\nset in_presentationViewProbeAttack 0\n'
+        'set in_presentationViewProbeAttack 1\nwaitMsec 1350\nset in_presentationViewProbeAttack 0\n'
         'waitMsec 1100\nset in_presentationViewProbeZoom 1\nwaitMsec 740\n'
         'set in_presentationViewProbeZoom 0\nwaitMsec 1300\n')
     if args.team_power:
@@ -1011,6 +1011,8 @@ def academy_spawn(args):
     clients = []
     settings = dict(win_noActivate=1, com_showFPS=1, com_showLightCount=1, r_useLightGrid=1,
                     net_clientServerTimeout=240, net_serverClientTimeout=240, si_warmup=0)
+    if args.academy_hilts:
+        settings["developer"] = 1
     if args.academy_teams:
         settings["si_gameType"] = "Team DM"
     if args.team_power:
@@ -1041,7 +1043,11 @@ def academy_spawn(args):
                             ('_impulse56\nwaitMsec 5000\n' * 8 if args.team_power == 'energy' else 'waitMsec 7000\n')) +
                            'waitMsec 1800\necho ACADEMY_SPAWN_END\n')
             (game / "academy_spawn.cfg").write_text(actions)
-            client, path = launch(args, role, dict(settings, net_port=28990+i, ui_name=role, ui_spectate="Play",
+            equipment = (("single_2", "single_3", 3, 5), ("dual_1", "single_1", 2, 1),
+                         ("tavion", "dual_2", 4, 5), ("SINGLE_9", "remove", 0, 3))
+            first, second, color, other = equipment[i-1] if args.academy_hilts else ("Kyle", "none", 4, 4)
+            client, path = launch(args, role, dict(settings, net_port=28990+i, saber1=first, saber2=second,
+                                  color1=color, color2=other, ui_name=role, ui_spectate="Play",
                                   forcepowers=allocations[i - 1][0], ui_team="Marine" if i % 2 else "Strogg",
                                   net_forceLatency=args.latency, net_forceJitter=args.jitter,
                                   net_forceDrop=args.drop, net_forceSeed=40708,
@@ -1086,6 +1092,18 @@ def academy_spawn(args):
                 raise RuntimeError(f"Missing or oversized snapshot for slot {slot}")
             print(f"Slot {slot} largest baseline {max(sizes)}")
             local = path.read_text(errors="replace")
+            if args.academy_hilts:
+                profile = ("single_2 secondary=single_3 masks=1/1 colors=green/purple",
+                           "dual_1 secondary=none masks=3/0 colors=yellow/orange",
+                           "kyle secondary=none masks=1/0 colors=blue/purple",
+                           "single_9 secondary=none masks=1/0 colors=red/green")[slot]
+                line = f"JKX_HILTS slot={slot} primary={profile}"
+                if line not in authority or any(line not in peer.read_text(errors="replace") for peer in clients):
+                    raise RuntimeError(f"Missing replicated loadout {line}")
+                if slot < 2:
+                    extra = ("SABER_EXTRA slot=2 blade=1", "SABER_EXTRA slot=1 blade=2")[slot]
+                    if extra not in local or extra not in authority:
+                        raise RuntimeError(f"Missing blade {extra}")
             if args.academy_combat:
                 if weapons & (1 << 2):
                     cut = rf"JKX_CUT slot={slot} frame=\d+ move=(\d+) start=(\d+) end=(\d+) phase=(\d+) style=(\d+) clip=(\w+)"
@@ -1093,16 +1111,23 @@ def academy_spawn(args):
                     predicted = list(dict.fromkeys(re.findall(cut, local)))
                     if phases != predicted or [row[3] for row in phases] != ["1", "2", "4"]:
                         raise RuntimeError(f"Saber sequence mismatch {phases} vs {predicted}")
-                    style = 1  # Fresh Academy sessions start fast even at offense rank three.
+                    style = (6, 7, 1, 1)[slot] if args.academy_hilts else 1
                     if any(int(row[4]) != style or not row[5].startswith(f"BOTH_{prefix}{style}_")
                            for prefix, row in zip("SAR", phases)):
                         raise RuntimeError(f"Saber pose mismatch for style {style} in {phases}")
+                    if args.academy_hilts and slot == 1:
+                        observer = clients[0].read_text(errors="replace")
+                        move, _, end, _, style, clip = phases[1]
+                        if f"JKX_REMOTE slot=1 move={move} end={end} style={style} clip={clip}" not in observer:
+                            raise RuntimeError("Staff strike was not replicated to observer")
                     print(f"Slot {slot} saber windup, strike and recovery {phases}")
                 pattern = rf"JKX_SHOT slot={slot} frame=(\d+) weapon=0 alt=(\d) cost=0 remaining=100 projectiles=1"
                 shots = re.findall(pattern, authority)
-                if [alt for _, alt in shots] != ["0", "0", "1"] or shots != re.findall(pattern, local):
+                # A player without saber offense already has the pistol out for the first attack.
+                expected_fire = ["0", "0", "1"] if weapons & (1 << 2) else ["0", "0", "0", "1"]
+                if [alt for _, alt in shots] != expected_fire or shots != re.findall(pattern, local):
                     raise RuntimeError(f"Academy pistol prediction mismatch {shots} vs {re.findall(pattern, local)}")
-                if int(shots[1][0]) - int(shots[0][0]) != 50:
+                if int(shots[-2][0]) - int(shots[-3][0]) != 50:
                     raise RuntimeError(f"Expected an 800 ms pistol interval at 16 ms ticks, got {shots}")
                 check_bolt_graphics(log, path, slot)
                 print(f"Slot {slot} pistol primary and charged frames {shots}")
@@ -2891,9 +2916,14 @@ if __name__ == "__main__":
     scenario.add_argument("--respawn", action="store_true")
     scenario.add_argument("--reconnect", action="store_true")
     parser.add_argument("--last-alt", action="store_true", help="Request guided fire with one remaining rocket")
+    parser.add_argument("--academy-hilts", action="store_true")
     scenario.add_argument("--academy-pickup", action="store_true")
     scenario.add_argument("--team-power", choices=("energy", "heal"))
     args = parser.parse_args()
+    if args.academy_hilts:
+        if not args.academy_spawn or args.academy_teams:
+            parser.error("--academy-hilts requires --academy-spawn in FFA")
+        args.academy_combat = True
     if args.team_power:
         args.clients = 2
         args.academy_spawn = "pit_mp_contact"
