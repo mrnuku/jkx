@@ -1,5 +1,6 @@
 #pragma once
 class rvVehicle;
+class jkxMount;
 static constexpr int WEAPON_SWITCH_DELAY		= 150;
 static constexpr int CLASSIC_SELECTOR_HOLD_TIME = 1400;
 
@@ -49,6 +50,7 @@ public:
 	static int MissionInfoFlashTime( );
 	static void DrawClassicHud( idPlayer &player, int selected, int switchTime, bool datapad,
 								const idEntity *boss = NULL );
+	static void DrawVehicleHud( const idPlayer &player, const jkxMount &mount );
 	static void DrawClassicEmplaced( const idPlayer &player, const rvVehicle &mount );
 	static const char *WeaponHudIcon( const idDict &definition );
 	static void ClassicPic( float x, float y, float width, float height, const char *material, bool centered = false,

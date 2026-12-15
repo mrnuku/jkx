@@ -1509,6 +1509,9 @@ bool ExportLegacyWalker( ) {
 
 bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 	const idStr task = args.Argv( 3 );
+	if ( task == "vehicle-hud" ) {
+		return VehicleHUD( assets );
+	}
 	if ( task == "vehicles" || task == "vehicle-plan" || task == "vehicle-models" || task == "vehicle-actors" ) {
 		return Vehicles( assets, task );
 	}

@@ -2,6 +2,7 @@
 #include "../../Weapon.h"
 #include "../gamesys/ForceBindings.h"
 #include "ClassicHud.h"
+#include "../vehicle/Mount.h"
 #include "../jk2mp/hud/ClassicHud.h"
 #include "../weapon/ArsenalPickupPolicy.h"
 
@@ -242,6 +243,10 @@ static void DrawSelection( idPlayer &player, const idDict &layout, int selected,
 }
 
 void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, const idEntity *boss ) {
+	idUserInterface *playerHud = player.IsInVehicle( ) ? player.hud : player.GetHud( );
+	if ( !playerHud ) {
+		return;
+	}
 	const idDict *layout = gameLocal.FindEntityDefDict( "academy_classic", false );
 	if ( !layout ) {
 		return;
@@ -272,11 +277,11 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 	}
 	DrawAmmo( player, *layout );
 	if ( boss && boss->health > 0 ) {
-		DrawClassicHealthMeter( boss->health, player.GetHud( )->GetStateInt( "boss_maxhealth" ), true );
+		DrawClassicHealthMeter( boss->health, playerHud->GetStateInt( "boss_maxhealth" ), true );
 	}
 	DrawSelection( player, *layout, selected, switchTime );
-	const int	pickup = player.GetHud( )->State( ).GetInt( "pickup_until" ) - gameLocal.time;
-	const char *icon   = player.GetHud( )->State( ).GetString( "itemicon" );
+	const int	pickup = playerHud->State( ).GetInt( "pickup_until" ) - gameLocal.time;
+	const char *icon   = playerHud->State( ).GetString( "itemicon" );
 	if ( pickup > 0 && icon[ 0 ] ) {
 		renderSystem->SetColor4( 1, 1, 1, Min( 1.0f, pickup / 200.0f ) );
 		ClassicPic( 573, 320, 48, 48, icon );
@@ -285,6 +290,54 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 	if ( battery > 0 ) {
 		renderSystem->SetColor4( 1, 1, 1, Min( 1.0f, battery / 1000.0f ) );
 		ClassicPic( 605, 295, 24, 32, "jk3/classic/battery" );
+	}
+	renderSystem->SetColor( colorWhite );
+	renderSystem->SetUseUIViewportFor2D( viewport );
+}
+
+static void VehicleTics( int x, int y, int count, float fraction, const char *material ) {
+	const bool wide = count == 12;
+	renderSystem->SetColor( colorWhite );
+	jkxClassicHud::ClassicPic( x - ( wide ? 13 : 1 ), y, wide ? 256 : 115, 16,
+							   wide ? "jk3/classic/vehicle_grid" : "jk3/classic/vehicle_grid2", true );
+	const float filled = fraction * count;
+	for ( int i = 0; i < count && i < filled; ++i ) {
+		renderSystem->SetColor4( 1, 1, 1, Min( 1.0f, filled - i ) );
+		jkxClassicHud::ClassicPic( x + i * ( wide ? 18 : 12 ), y, wide ? 31 : 14, 16, material, true );
+	}
+}
+
+void jkxClassicHud::DrawVehicleHud( const idPlayer &player, const jkxMount &mount ) {
+	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
+	renderSystem->SetUseUIViewportFor2D( false );
+	const idDict &args	 = mount.spawnArgs;
+	const bool	  legacy = args.GetBool( "legacy_walker" );
+	if ( mount.GetGameTitle( ) == jkx::GAME_JK2 ) {
+		const float fraction = idMath::ClampFloat(
+			0, 1, float( player.health + mount.health ) / Max( 1, player.inventory.maxHealth + mount.MaxHealth( ) ) );
+		renderSystem->SetColor4( 0, 0, 0, 0.3f );
+		ClassicPic( 14, 430, 94, 32, "_white" );
+		renderSystem->SetColor4( 0, 0.25f, 1, 0.5f );
+		ClassicPic( 18, 439, 87 * fraction, 19, "_white" );
+		renderSystem->SetColor( colorWhite );
+		ClassicPic( 2, 416, 128, 64, "jk2/classic/atst_health_frame" );
+	} else {
+		const bool animal	= !idStr::Icmp( args.GetString( "veh_type" ), "VH_ANIMAL" );
+		const int  recharge = args.GetInt( "veh_turboRecharge" );
+		if ( recharge > 0 ) {
+			const int elapsed = gameLocal.time - mount.TurboTime( );
+			renderSystem->SetColor( elapsed > recharge ? colorGreen : colorRed );
+			ClassicPic( 207, 470, 3, -14 * idMath::ClampFloat( 0, 1, float( elapsed ) / recharge ), "_white", true );
+		}
+		renderSystem->SetColor( colorWhite );
+		ClassicPic( 200, 430, 16, 64, "jk3/classic/vehicle_frame", true );
+		ClassicPic( 436, 430, -16, 64, "jk3/classic/vehicle_frame", true );
+		VehicleTics( 203, 432, 12, float( mount.health ) / Max( 1, mount.MaxHealth( ) ),
+					 "jk3/classic/vehicle_health_tick" );
+		if ( !legacy ) {
+			VehicleTics( animal ? 286 : 216, 455, 5, mount.Speed( ) / Max( 1, args.GetInt( "veh_speedMax" ) ),
+						 "jk3/classic/vehicle_turbo_tick" );
+		}
 	}
 	renderSystem->SetColor( colorWhite );
 	renderSystem->SetUseUIViewportFor2D( viewport );
