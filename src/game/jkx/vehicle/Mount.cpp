@@ -446,8 +446,8 @@ void jkxMount::FireVehicleWeapon( const rvVehiclePosition &seat, int slot, const
 		const bool scaled =
 			driver->IsType( idPlayer::Type ) && !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_SPEEDER" );
 		const idStr	 name = va( scaled ? "mount_player_%s" : "mount_%s", weapon );
-		const idVec3 forward =
-			spawnArgs.GetBool( va( "veh_weap%dAim", slot ) ) ? seat.mInputAngles.ToForward( ) : viewAxis[ 0 ];
+		// SP FireVehicleWeapon leaves the mount direction intact. Its camera and lead hooks are stubs.
+		const idVec3 forward = viewAxis[ 0 ];
 		idVec3 muzzle;
 		if ( !LaunchShot( driver, index, name, forward, NULL, muzzle ) ) {
 			return;
@@ -480,6 +480,25 @@ bool jkxMount::LaunchShot( idEntity *owner, int index, const char *name, const i
 		return false;
 	}
 	idVec3 forward = direction;
+	if ( !spawnArgs.GetBool( "legacy_walker" ) ) {
+		// Academy CG_Player uses the bolt's negative Y axis. Pose the two other tag vertices too.
+		idVec3 first;
+		idVec3 second;
+		if ( !TagPoint( va( "muzzle%dVertex0", index ), first ) ||
+			 !TagPoint( va( "muzzle%dVertex1", index ), second ) ) {
+			return false;
+		}
+		idVec3 side = first - offset;
+		if ( !side.Normalize( ) ) {
+			return false;
+		}
+		forward = first - second;
+		forward -= side * ( side * forward );
+		if ( !forward.Normalize( ) ) {
+			return false;
+		}
+		forward *= viewAxis;
+	}
 	if ( target ) {
 		forward = *target - muzzle;
 		if ( !forward.Normalize( ) ) {
