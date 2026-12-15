@@ -20,6 +20,7 @@ def audit(q4, base, title):
                      ["+jkxQ3Convert", "--title", title, "icarus-audit", str(base.resolve(strict=True)), "+quit"], 240)
     totals = Counter()
     seen = set()
+    spawn_only = set()
     dispositions = {}
     offsets = {}
     with report.open(encoding="utf-8", errors="replace", newline="") as stream:
@@ -29,6 +30,11 @@ def audit(q4, base, title):
             totals[kind] += 1
             if kind in {"translated", "blocked", "invalid"}:
                 dispositions[name] = (kind, row["offset"])
+            if kind == "actor-spawn":
+                if title != "jk3" or name in spawn_only or name in seen or row["opcode"] != "27":
+                    raise RuntimeError(f"Bad actor lifetime result {row}")
+                spawn_only.add(name)
+                continue
             if kind == "op":
                 offset = int(row["offset"])
                 if offset <= offsets.get(name, 0) or name in seen:
@@ -38,6 +44,12 @@ def audit(q4, base, title):
                 raise RuntimeError(f"Unexpected result {row}")
             else:
                 seen.add(name)
+    if any(dispositions.get(name, ("",))[0] != "blocked" for name in spawn_only):
+        raise RuntimeError("Actor-only result must retain its generic blocker")
+    if title == "jk3":
+        yavin = {name for name in seen if name.startswith("scripts/yavin1/")}
+        unresolved = sorted(name for name in yavin if dispositions[name][0] != "translated" and name not in spawn_only)
+        print("Actor-spawn candidates", len(spawn_only), "Yavin", len(yavin & spawn_only), "unresolved", unresolved)
     summary = (f"programs={len(seen)} instructions={totals['op']} "
                f"translated={totals['translated']} invalid={totals['invalid']}")
     if not seen or not offsets.keys() <= seen or summary not in log:

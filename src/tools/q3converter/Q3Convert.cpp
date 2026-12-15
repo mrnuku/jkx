@@ -10389,7 +10389,8 @@ static bool LinkAcademyRunner( campaignRunContext_t &context, campaignRunners_t 
 	const int			   firstSound = campaign.sounds.Num( );
 	campaignSoundContext_t sound	  = { context.assets, scene, campaign.sounds };
 	if ( !WriteIcarusScriptWithRuns( script, runner.sourceScript, stem, &translated, result, failurePath, context.work,
-									 LoadCampaignIcarusRun, &context, CollectCampaignSound, &sound ) ) {
+									 LoadCampaignIcarusRun, &context, CollectCampaignSound, &sound,
+									 role && !idStr::Icmp( role, "spawn" ) ) ) {
 		campaign.sounds.SetNum( firstSound );
 		common->Warning( "Academy entity %d unsupported %s (opcode %u at byte %d)", runner.sourceEntity,
 						 failurePath[ 0 ] ? failurePath : runner.sourceScript, result.opcode, result.offset );
@@ -14141,6 +14142,18 @@ static void IcarusAudit( const char *base ) {
 		campaignSoundContext_t	   audio = { assets, "audit", sounds };
 		const bool ok = WriteIcarusScriptWithRuns( view, file.name, "audit", NULL, result, failure, work,
 												   LoadCampaignIcarusRun, &context, CollectCampaignSound, &audio );
+		// Keep the foreground failure. Only an authored spawn callback
+		// may use this second disposition, never an arbitrary RUN dependency.
+		if ( !ok && view.AcademySource( ) && result.opcode == ravenIcarus::ID_LOOP ) {
+			icarusTranslation_t spawnResult;
+			char				spawnFailure[ 512 ];
+			sounds.Clear( );
+			if ( WriteIcarusScriptWithRuns( view, file.name, "spawn", NULL, spawnResult, spawnFailure, work,
+											LoadCampaignIcarusRun, &context, CollectCampaignSound, &audio, true ) ) {
+				report->Printf( "actor-spawn\t%s\t%d\t%u\t\t%d\n", file.name, result.offset, result.opcode,
+								view.Count( ) );
+			}
+		}
 		report->Printf( "%s\t%s\t%d\t%u\t%s\t%d\n", ok ? "translated" : "blocked", file.name, result.offset,
 						result.opcode, failure, view.Count( ) );
 		if ( ok ) {
@@ -14192,18 +14205,19 @@ static void IcarusTranslate( const char *base, const char *member, const char *s
 				  file->Sync( );
 	}
 	icarusInstruction_t unresolved;
-	const bool callback = !success && view.AcademySource( ) && !actorSpawn && result.opcode == ravenIcarus::ID_SET &&
-						  view.ReadInstruction( result.offset, unresolved ) &&
-						  view.LiteralDependency( unresolved ) != NULL;
+	const bool			callback = !success && view.AcademySource( ) && result.opcode == ravenIcarus::ID_SET &&
+								   view.ReadInstruction( result.offset, unresolved ) &&
+								   view.LiteralDependency( unresolved ) != NULL;
 	if ( !success && !result.writeFailed && ( result.opcode == ravenIcarus::ID_RUN || callback ) ) {
 		sounds.entries.Clear( );
 		sounds.linked					= true;
 		campaignRunContext_t runContext = { assets, workBudget };
 		idFileLocal			 file( fileSystem->OpenFileWrite( pending ) );
-		success = static_cast<idFile *>( file ) != NULL &&
-				  WriteIcarusScriptWithRuns( view, reference.name, stem, file, result, failurePath, workBudget,
-											 LoadCampaignIcarusRun, &runContext, CollectIcarusSound, &sounds ) &&
-				  file->Sync( );
+		success =
+			static_cast<idFile *>( file ) != NULL &&
+			WriteIcarusScriptWithRuns( view, reference.name, stem, file, result, failurePath, workBudget,
+									   LoadCampaignIcarusRun, &runContext, CollectIcarusSound, &sounds, actorSpawn ) &&
+			file->Sync( );
 	}
 	uint64_t	  outputBudget = 128u * 1024u * 1024u;
 	idList<idStr> published;

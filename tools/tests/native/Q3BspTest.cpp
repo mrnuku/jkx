@@ -6247,6 +6247,19 @@ static void TestIcarusActorSignals( ) {
 	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && !WriteIcarusScript( view, "student", NULL, result ),
 		   "unbounded foreground loop accepted" );
 	Check( WriteIcarusScript( view, "student", &output, result, NULL, NULL, true ), "actor spawn loop rejected" );
+	icarusRunFixture_t fixture = { bytes, offset, 0 };
+	char			   failure[ 512 ];
+	uint64_t		   work = 100000;
+	Check( WriteIcarusScriptWithRuns( view, "scenes/start", "start", NULL, result, failure, work, LoadIcarusRunFixture,
+									  &fixture, NULL, NULL, true ),
+		   "linked spawn rejected" );
+	unsigned char root[ 128 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	const int	  length	  = AddIcarusRunFixtureText( root, 8, 32, "scenes/end" );
+	Check( view.Open( root, length, bspSettings_t( ), true ) &&
+			   !WriteIcarusScriptWithRuns( view, "scenes/start", "start", NULL, result, failure, work,
+										   LoadIcarusRunFixture, &fixture, NULL, NULL, true ) &&
+			   fixture.loads == 1 && !strcmp( failure, "scripts/scenes/end.ibi" ),
+		   "child RUN inherited spawn lifetime" );
 	output.bytes.Append( 0 );
 	const char *text = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( text, "owner.jkxScriptSignal( \"Student Line\", 1 )" ) &&
