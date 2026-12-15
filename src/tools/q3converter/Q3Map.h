@@ -400,6 +400,8 @@ struct mapSettings_t {
 	bool					  jk2Campaign		 = false;
 };
 
+const char *PlayerStartClass( const entityView_t &entities, int index, bool academyArena );
+
 struct mapStart_t {
 	int	  sourceEntity;
 	float origin[ 3 ];

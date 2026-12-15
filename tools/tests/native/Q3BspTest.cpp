@@ -694,13 +694,14 @@ static void TestEntities( ) {
 		   "source start identity/pose changed" );
 	Check( strstr( mapText, "\"classname\" \"info_player_start\"" ) != NULL, "single-player spawn lost" );
 	const char			  mixed[]	 = "{ classname worldspawn }\n{ classname info_player_start }\n"
-									   "{ classname info_player_deathmatch }\n";
+									   "{ classname info_player_deathmatch }\n{ classname info_player_duel }\n"
+									   "{ classname info_player_duel1 }\n{ classname info_player_duel2 }\n";
 	idList<unsigned char> mixedBytes = EntityFixture( mixed, sizeof( mixed ) );
 	bspView_t			  mixedBsp;
 	entityView_t		  mixedEntities;
 	Check( mixedBsp.Open( mixedBytes.Ptr( ), mixedBytes.Num( ) ) && mixedEntities.Open( mixedBsp ),
 		   "mixed start fixture invalid" );
-	mapStart_t markers[]	  = { start, start };
+	mapStart_t markers[]	  = { start, start, start, start, start };
 	markers[ 1 ].sourceEntity = 2;
 	mapSettings_t arena		  = mapSettings;
 	arena.entities			  = &mixedEntities;
@@ -719,14 +720,23 @@ static void TestEntities( ) {
 			   strstr( arenaText, "\"info_player_deathmatch\"\n\"name\" \"q3_start_2\"" ) != NULL,
 		   "mixed start classes lost their source identities" );
 	arena.academyScene = true;
+	arena.startCount   = 5;
+	for ( int i = 2; i < 5; ++i ) {
+		markers[ i ].sourceEntity = i + 1;
+		Check( !PlayerStartClass( mixedEntities, i + 1, false ), "Duel start leaked into a different variant" );
+	}
 	testFile_t academyMap;
-	Check( WriteCollisionMap( mixedBsp, 0, academyMap, arena, report ) && report.playerStarts == 2,
+	Check( WriteCollisionMap( mixedBsp, 0, academyMap, arena, report ) && report.playerStarts == 5,
 		   "Academy multiplayer starts lost" );
 	academyMap.bytes.Append( 0 );
 	const char *academyText = reinterpret_cast<const char *>( academyMap.bytes.Ptr( ) );
 	Check( strstr( academyText, "\"title\" \"jk3\"" ) && !strstr( academyText, "player_jaden" ) &&
 			   !strstr( academyText, "\"title\" \"jk2\"" ),
 		   "Arena leaked campaign or Outcast player identity" );
+	Check( strstr( academyText, "\"info_player_duel\"\n\"name\" \"q3_start_3\"" ) &&
+			   strstr( academyText, "\"info_player_duel1\"\n\"name\" \"q3_start_4\"" ) &&
+			   strstr( academyText, "\"info_player_duel2\"\n\"name\" \"q3_start_5\"" ),
+		   "Duel role starts lost" );
 	const char vehicles[] =
 		"{ classname worldspawn }\n{ classname NPC_Vehicle origin \"1 2 32\" NPC_type TaunTaun angle 90 }\n"
 		"{ classname NPC_Droid_ATST origin \"4 5 24\" }\n{ classname misc_atst_drivable origin \"7 8 24\" health 1200 "

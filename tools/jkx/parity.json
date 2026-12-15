@@ -71,7 +71,7 @@
             "game/g_main.c:RemovePowerDuelLosers"
           ],
           "classification": "exclusive",
-          "notes": "Academy MP admission and behavior require independent qualification.",
+          "notes": "Converted duel1 and duel2 player-start classes retain lone and paired locations. Admission, seat selection and role health remain open.",
           "status": {
             "roles": "open",
             "rotation": "open",
