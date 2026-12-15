@@ -59,3 +59,9 @@ In the driver course both configurations moved 332 units under 2400 ms of forwar
 [Profile commands](../../src/game/jkx/vehicle/Mount.cpp "jkxMount::ProcessMoveCommandsJK3") scale acceleration and deceleration by the [SP time modifier](../../references/OpenJK/code/game/bg_pmove.cpp), 60 times seconds per tick. Player yaw follows the SP rider. Academy MP angle interpolation remains separate. [Native checks](../../tools/tests/native/JK2CombatPolicyTest.cpp) cover acceleration, reverse, coast, caps and the strict turbo recharge boundary.
 
 The staged course fixture passed Use, 2400 ms of run-forward and Jump on the Academy walker, Swoop and Tauntaun. Camera X advanced 714.2, 1777.3 and 995.7 units respectively. A separate walker run reloaded a moving save, continued driving and exited normally. This checks seat survival only. The first Swoop trace exposed oscillating height (0.3 to 39.2 units on a flat lane). Landing, mount animation, combat and non-player steering remain unqualified.
+
+## Independent Academy spawns
+
+The native vehicle-actors task joins the eight retained profiles to CLASS_VEHICLE NPC records by identifier. NPC width sets the radius and height sets the total vertical extent. The Swoop uses 24 by 32, the walker 80 by 272 and both Tauntauns inherit 16 by 64. The Swoop exposes seven skin choices selected at spawn. Use convert_vehicles.py with --academy to publish the actor batch separately from the meshes.
+
+The course now supplies only an entity definition, placement and diagnostic keys. Use, travel and normal release passed on Swoop, Tauntaun and the configurable walker (including reload). The fixture did not select a mesh or inject a hull. The walker resumed with reduced speed during the input gap. Matching command replay across that gap is unverified.

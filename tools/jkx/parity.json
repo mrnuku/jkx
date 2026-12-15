@@ -113,7 +113,7 @@
           "classification": "specialized",
           "owner": "src/tools/q3converter/Q3Vehicles.inl:Vehicles",
           "decisionOwner": "JKX",
-          "notes": "Native profile import resolves equipment and shadowed identifiers. Runtime consumers and asset binding remain open.",
+          "notes": "Native profiles resolve equipment, actor definitions, NPC hulls and model choices. Sound and effect dependencies remain open.",
           "status": {
             "behavior": "partial"
           }

@@ -16,6 +16,11 @@ void jkxMount::Spawn( ) {
 		PostEventMS( &EV_Remove, 0 );
 		return;
 	}
+	if ( spawnArgs.FindKey( "vehicleModel_0" ) ) {
+		const char *model = spawnArgs.RandomPrefix( "vehicleModel_", gameLocal.random );
+		SetModel( model );
+		spawnArgs.Set( "model", model );
+	}
 	health		  = legacy ? spawnArgs.GetInt( "health" ) : spawnArgs.GetInt( "veh_armor" );
 	healthMax	  = health;
 	fl.takedamage = health > 0;
