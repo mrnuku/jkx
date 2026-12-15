@@ -11,6 +11,11 @@ FAMILIES = {
     "walker": ("atst_vehicle", 80),
     "speeder": ("swoop", 24),
     "animal": ("tauntaun", 16),
+    "wild": ("wildtauntaun", 16),
+    "cin": ("swoop_cin", 24),
+    "mp": ("swoop_mp", 24),
+    "mp2": ("swoop_mp2", 24),
+    "red": ("swoop_red", 24),
 }
 
 
@@ -72,7 +77,9 @@ def run(q4, family, restore, destroy, hud, fire):
     legacy = family in {"legacy", "academy"}
     entity = profile if legacy else "jk3_vehicle_" + profile
     spawn = f"spawn {entity} name ride"
-    angles = "32 0 0" if family == "speeder" else "0"
+    speeder = profile.startswith("swoop")
+    animal = profile in {"tauntaun", "wildtauntaun"}
+    angles = "32 0 0" if speeder else "0"
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
                 f"devmap {title}/vehicle_course", "waitMsec 1200",
                 f'{spawn} angle 0 origin "-2500 -768 3" trace_vehicle 1 neverDormant 1 focusLength_enter 80',
@@ -81,8 +88,11 @@ def run(q4, family, restore, destroy, hud, fire):
                 "openq4_testInput 160 use", "waitMsec 500", "openq4_viewReport",
                 "openq4_testInput 2400 run forward 127", "waitMsec 2600", "openq4_viewReport",
                 "openq4_testInput 100 jump", "waitMsec 800", "openq4_viewReport", "quit"]
+    if legacy and fire:
+        at = commands.index("waitMsec 1200") + 1
+        commands[at:at] = ["give weapons", "give ammo"]
     if fire:
-        if family == "animal":
+        if animal:
             raise ValueError("Select an armed Academy profile")
         at = commands.index("openq4_testInput 2400 run forward 127")
         commands[at:at] = ["openq4_testInput 850 attack", "waitMsec 950"]
@@ -96,7 +106,7 @@ def run(q4, family, restore, destroy, hud, fire):
             raise ValueError("This ejection test requires a configurable mount")
         at = commands.index("openq4_testInput 100 jump")
         commands[at:] = ["damage ride 10000"]
-        if restore and family != "animal":
+        if restore and not animal:
             commands.extend(["waitMsec 600", "saveGame course_dying", "wait 15", "loadGame course_dying"])
         commands.extend(["waitMsec 5700", "openq4_viewReport", "quit"])
     elif restore:
@@ -112,6 +122,10 @@ def run(q4, family, restore, destroy, hud, fire):
     log = run_course(q4, label, commands)
     if fire and legacy:
         guns = re.findall(r"walkerShot \d+ ride legacy_shot_\w+ muzzle=(\d+)", log)
+        expected_weapon = "weapon_e11" if family == "academy" else "weapon_bryar"
+        final = log.split("openq4_viewReport:")[-1]
+        if "weapon " + expected_weapon not in final:
+            raise RuntimeError(f"Walker exit expected {expected_weapon}: {final[:160]}")
         print("guns", guns)
         if set(guns) != set("1234"):
             raise RuntimeError("Check legacy walker weapon switch")
@@ -122,7 +136,7 @@ def run(q4, family, restore, destroy, hud, fire):
         if [shot[2] for shot in shots] != expected:
             raise RuntimeError(f"Unexpected muzzle order {shots}")
         for i, (start, name, _, ammo) in enumerate(shots):
-            if name != ("mount_player_swoop_laser" if family == "speeder" else
+            if name != ("mount_player_swoop_laser" if speeder else
                         "mount_atst_rocket" if i == 4 else "mount_atst_laser"):
                 raise RuntimeError(name)
             if i and i < (4 if family == "walker" else 8):
@@ -131,7 +145,7 @@ def run(q4, family, restore, destroy, hud, fire):
     reports = re.findall(r"openq4_viewReport: \d+ origin ([-\d.]+).*? vehicle (\d+)", log)
     if [v for _, v in reports] != ["0", "1", "1", "0"]:
         raise RuntimeError(f"Unexpected seat sequence {reports}")
-    if restore and not (destroy and family == "animal") and not re.search(r"loading a v\d+ savegame", log):
+    if restore and not (destroy and animal) and not re.search(r"loading a v\d+ savegame", log):
         raise RuntimeError("Driver reload did not run")
     if float(reports[2][0]) - float(reports[1][0]) < 200:
         raise RuntimeError(f"No forward travel {reports}")
@@ -153,7 +167,7 @@ def run(q4, family, restore, destroy, hud, fire):
         final = log.split("openq4_viewReport:")[-1]
         if bool(int(events[0][1])) != fatal or ("weapon none" if fatal else "weapon weapon_saber") not in final:
             raise RuntimeError(f"Unexpected rider outcome {events} {final[:160]}")
-        if family != "animal":
+        if not animal:
             start, end = re.findall(r"mount (\d+) ride destruction deadline=(\d+)", log)[0]
             if not 4000 <= int(end) - int(start) <= 5500 or not 0 <= int(events[0][0]) - int(end) <= 16:
                 raise RuntimeError(f"Unexpected deadline {start} {end} {events}")
