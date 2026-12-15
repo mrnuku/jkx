@@ -11,6 +11,7 @@
 #include "../weapon/WeaponSaber.h"
 #include "../weapon/SaberSweep.h"
 #include "../weapon/WeaponFire.h"
+#include "../weapon/ForcePresentation.h"
 #include "AlertEvents.h"
 #include "StormtrooperTactics.h"
 #include "SightGrid.h"
@@ -626,6 +627,18 @@ void jkxNPC::Present( ) {
 #include "../jk3sp/vehicle/Pilot.inl"
 
 void jkxNPC::Think( ) {
+	// Academy consumes a forced pull once on the next actor update. The
+	// sequence owns subsequent USE commands, independently of this cast.
+	if ( spawnArgs.GetBool( "script_force_pull" ) ) {
+		spawnArgs.Delete( "script_force_pull" );
+		const bool upperOnly = physicsObj.GetLinearVelocity( ).LengthSqr( ) > 0.0f || move.fl.crouching;
+		if ( AcademyBehavior( ) && health > 0 && spawnArgs.GetInt( "force_pull_level" ) > 0 &&
+			 PlayAnimation( "BOTH_FORCEPULL", upperOnly ) ) {
+			const int clip = GetAnim( ANIMCHANNEL_TORSO, "BOTH_FORCEPULL" );
+			spawnArgs.SetInt( "forcePushUntil", gameLocal.time + animator.AnimLength( clip ) + 500 );
+			jkx::PlayForceCue( *this, "snd_pull" );
+		}
+	}
 	if ( spawnArgs.FindKey( "throwPilotUntil" ) && PilotThrown( ) ) {
 		return;
 	}
@@ -2566,7 +2579,15 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 		idThread::ReturnInt( 0 );
 		return;
 	}
-	if ( idStr::Icmp( field, "SET_SABERACTIVE" ) == 0 && value == 0.0f ) {
+	if ( idStr::Icmp( field, "SET_FORCE_PULL" ) == 0 && AcademyBehavior( ) ) {
+		if ( value != 0 &&
+			 ( !GetAnim( ANIMCHANNEL_TORSO, "BOTH_FORCEPULL" ) || spawnArgs.GetInt( "force_pull_level" ) <= 0 ) ) {
+			gameLocal.Warning( "ICARUS SET_FORCE_PULL unavailable on %s", GetName( ) );
+			idThread::ReturnInt( 0 );
+			return;
+		}
+		spawnArgs.SetBool( "script_force_pull", value != 0 );
+	} else if ( idStr::Icmp( field, "SET_SABERACTIVE" ) == 0 && value == 0.0f ) {
 		// In the Academy opening this follows WP_NONE on a cinematic actor.
 		spawnArgs.SetBool( "saber_active", false );
 	} else if ( idStr::Icmp( field, "SET_FORCE_PULL_LEVEL" ) == 0 && value >= 0 && value <= 3 &&

@@ -2399,6 +2399,51 @@
       }
     },
     {
+      "id": "mission.forced-pull",
+      "weight": 1,
+      "area": "mission",
+      "outcomes": {
+        "cast": "Consume and cancel the scripted companion pull request once",
+        "effect": "Check receiver displacement and subsequent door activation"
+      },
+      "variants": {
+        "jk2sp": {
+          "excluded": "Academy-only campaign adapter.",
+          "reference": "jkx-mission-source-inventory.md"
+        },
+        "jk2mp": {
+          "excluded": "No SP campaign scripting.",
+          "reference": "jkx-mission-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": [
+            "game/Q3_Interface.cpp:Q3_SetForcePower"
+          ],
+          "decisionOwner": "JKX",
+          "classification": "exclusive",
+          "notes": "JKX consumes the SP forced pull request before ordinary companion behavior and Q4 plays the bound cast.",
+          "status": {
+            "cast": "implemented",
+            "effect": "open"
+          },
+          "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::Think",
+          "reference": "jkx-mission-source-inventory.md#academy-companion-pull",
+          "reviewed": [
+            "game/Q3_Interface.cpp:Q3_SetForcePower"
+          ],
+          "ownershipPlan": {
+            "owner": "JKX",
+            "confidence": "Confirmed",
+            "basis": "JKX consumes the SP forced pull request before ordinary companion behavior and Q4 plays the bound cast."
+          }
+        },
+        "jk3mp": {
+          "excluded": "No SP campaign scripting.",
+          "reference": "jkx-mission-source-inventory.md"
+        }
+      }
+    },
+    {
       "id": "mission.alignment", "weight": 1, "area": "mission",
       "outcomes": {"silent": "Complete an objective without notification", "status": "Expose alignment status to ICARUS", "team": "Apply the dark-side allegiance and saber policy"},
       "variants": {

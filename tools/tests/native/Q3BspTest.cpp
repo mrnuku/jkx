@@ -7855,6 +7855,28 @@ static void TestIcarusRandomUseScript( ) {
 		   "ICARUS accepted inverted random bounds" );
 }
 
+static void TestAcademyForcePull( ) {
+	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = 8;
+	for ( int i = 0; i < 2; ++i ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+		offset = AddCameraFixtureText( bytes, offset, "SET_FORCE_PULL" );
+		offset = AddCameraFixtureText( bytes, offset, i ? "false" : "true" );
+	}
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && WriteIcarusScript( view, "pull", &output, result ),
+		   "Academy scripted pull" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *start  = strstr( script, "owner.jkxSetActor( \"SET_FORCE_PULL\", 1 )" );
+	Check( start && strstr( start, "owner.jkxSetActor( \"SET_FORCE_PULL\", 0 )" ), "scripted pull cancellation" );
+	testFile_t rejected;
+	Check( view.Open( bytes, offset ) && !WriteIcarusScript( view, "pull", &rejected, result ),
+		   "Academy forced pull leaked into Outcast" );
+}
+
 static void TestAcademyFrameRange( ) {
 	unsigned char bytes[ 256 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
 	int			  offset	   = 8;
@@ -8619,6 +8641,7 @@ int main( int argc, char **argv ) {
 	TestIcarusLiteralRotation( );
 	TestIcarusTimedBodyHold( );
 	TestIcarusRandomUseScript( );
+	TestAcademyForcePull( );
 	TestAcademyFrameRange( );
 	TestAcademySkipFlush( );
 	TestIcarusAffectEntryFlush( );
