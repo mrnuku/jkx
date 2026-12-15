@@ -39,14 +39,16 @@ def main():
         return
     if not args.q4:
         parser.error("--q4 is required for runtime checks")
-    for name in ("academy1", "t1_sour"):
+    for name in ("missing_test_exit", "t1_sour"):
         if (RUNTIME / f"jkx/maps/jk3/{name}.proc").exists():
             raise ValueError(f"{name} is staged, cannot test missing destination")
     cfg = PROFILE / "jkx/configs/campaign_check.cfg"
     label = "campaign-selection"
     commands = [
         "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1", "developer 1",
-        "devmap jk3/yavin1b", "waitMsec 9300", "god", "notarget", "trigger q3_exit_403",
+        "devmap jk3/yavin1b", "waitMsec 9300", "god", "notarget",
+        'spawn post_exit name missing_exit nextMap "jk3/missing_test_exit"',
+        "wait 6", "trigger missing_exit", "wait 6",
         'spawn post_exit name tier_test nextMap "+ingameGotoTier" tier_storyinfo 1',
         "wait 6", "trigger tier_test", "wait 6",
     ]
@@ -91,7 +93,7 @@ void verify() {
     print("Campaign pages", pages)
     if pages != list("12323434"):
         raise ValueError("Unexpected menu navigation")
-    for marker in ["configured compiled map 'jk3/academy1'", "campaign destination unavailable: t1_sour",
+    for marker in ["configured compiled map 'jk3/missing_test_exit'", "campaign destination unavailable: t1_sour",
                    "SELECTION_REJECT_OK", "campaign restored story=1 weapons=8718 heal=1 powercell=300",
                    "SELECTION_COMMIT_OK", "SELECTION_DONE"]:
         if marker not in log:

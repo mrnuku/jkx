@@ -2870,6 +2870,10 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 			spawnArgs.SetBool( "actor_invincible", enabled );
 		} else if ( idStr::Icmp( field, "SET_PLAYER_USABLE" ) == 0 ) {
 			spawnArgs.SetBool( "actor_player_usable", enabled );
+		} else if ( idStr::Icmp( field, "SET_NO_ACROBATICS" ) == 0 ) {
+			spawnArgs.SetBool( "no_acrobatics", enabled );
+		} else if ( idStr::Icmp( field, "SET_NOAVOID" ) == 0 ) {
+			move.fl.ignoreObstacles = enabled;
 		} else if ( idStr::Icmp( field, "SET_NO_FORCE" ) == 0 ) {
 			spawnArgs.SetBool( "force_immune", enabled );
 		} else if ( idStr::Icmp( field, "SET_NO_MINDTRICK" ) == 0 ) {
@@ -2910,6 +2914,15 @@ idEntity *jkxNPC::FindNavGoal( idEntity &owner, const char *goalName ) {
 }
 
 bool jkxNPC::ReachedGoal( const idEntity &goal ) const {
+	// Academy STEER::Reached accepts the target inside the actor even
+	// when its authored radius is smaller than the feet-to-waist offset.
+	const float radius = goal.spawnArgs.GetFloat( "navgoal_radius" );
+	if ( radius > 0.0f && AcademyBehavior( ) ) {
+		const idVec3 &target = goal.GetPhysics( )->GetOrigin( );
+		const idVec3  origin = physicsObj.GetOrigin( ) - physicsObj.GetGravityNormal( ) * 24.0f;
+		return physicsObj.GetAbsBounds( ).ContainsPoint( target ) ||
+			   ( target - origin ).LengthSqr( ) < Square( radius );
+	}
 	return NavGoalOverlapsAt( physicsObj, goal, physicsObj.GetOrigin( ) );
 }
 

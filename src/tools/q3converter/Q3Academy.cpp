@@ -563,10 +563,11 @@ bool ReadGenerated( const idStr &path, idStr &text, bool scratchOnly = false ) {
 	return true;
 }
 
-bool Script( const idCmdArgs &args, bool link ) {
+bool Script( assetSet_t &assets, const idCmdArgs &args, bool link ) {
 	const idStr stem = args.Argv( 4 );
 	idStr		script;
-	if ( ( stem != "yavin1" && stem != "yavin1b" ) || !ReadGenerated( "maps/jk3/" + stem + ".script", script, link ) ) {
+	if ( ( stem != "yavin1" && stem != "yavin1b" && ( link || stem != "academy1" ) ) ||
+		 !ReadGenerated( "maps/jk3/" + stem + ".script", script, link ) ) {
 		return false;
 	}
 	if ( link ) {
@@ -592,6 +593,28 @@ bool Script( const idCmdArgs &args, bool link ) {
 	idStr		line;
 	idStr		output;
 	idDict		seen;
+	idDict		ceremony;
+	if ( stem == "academy1" ) {
+		if ( !StringTable( assets, "english", "academy1", ceremony ) ) {
+			return false;
+		}
+		for ( const char *language : languages ) {
+			idDict translations;
+			if ( !StringTable( assets, language, "academy1", translations ) ) {
+				return false;
+			}
+			idStr text = "{\n";
+			for ( int i = 0; i < ceremony.GetNumKeyVals( ); ++i ) {
+				const char *key = ceremony.GetKeyVal( i )->GetKey( );
+				if ( !AddString( text, 91101000 + i, translations.GetString( key ) ) ) {
+					return false;
+				}
+			}
+			if ( !WriteText( va( "strings/%s_jk3_academy1.lang", language ), text + "}\n" ) ) {
+				return false;
+			}
+		}
+	}
 	const idStr prefix = "sound/jk3/" + stem + "_cue_";
 	while ( NextLine( cursor, line ) ) {
 		if ( line.Find( "// ICARUS sample " ) != 0 ) {
@@ -604,7 +627,16 @@ bool Script( const idCmdArgs &args, bool link ) {
 		}
 		const idStr shader = line.Left( split );
 		const idStr ref	   = line.Mid( split + 1, line.Length( ) - split - 1 );
-		int			slot   = 91100000;
+		if ( stem == "academy1" ) {
+			const int index = ceremony.FindKeyIndex( ref );
+			if ( index < 0 || seen.FindKey( shader ) ) {
+				return false;
+			}
+			seen.Set( shader, "1" );
+			output += va( "lipSync %s\n{\ntext \"#str_%d\"\n}\n", shader.c_str( ), 91101000 + index );
+			continue;
+		}
+		int slot = 91100000;
 		for ( const caption_t &entry : captions ) {
 			if ( !ref.Icmp( entry.ref ) ) {
 				if ( seen.FindKey( shader ) ) {
@@ -664,6 +696,7 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 			const idDict *gaits = NULL, bool infantry = false, bool armored = false,
 			const char *armoredAttack = "BOTH_ATTACK1" ) {
 	const bool	cinematic = extras != NULL;
+	const bool	ceremony  = role.Find( "cin_academy1_" ) == 0;
 	const bool	family	  = actor.Find( "jedi_" ) == 0;
 	const bool	companion = !cinematic && actor == "rosh_penin";
 	const idStr mesh	  = "models/jk3/" + actor + ".md5mesh";
@@ -711,7 +744,8 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 		idStr path = library.GetString( entry[ 1 ] );
 		if ( gaits && gaits->FindKey( alias ) ) {
 			path = gaits->GetString( alias );
-		} else if ( ( companion || role.Find( "cin_yavin1b_" ) == 0 ) && ( alias == "run" || alias == "walk" ) ) {
+		} else if ( ( companion || ceremony || role.Find( "cin_yavin1b_" ) == 0 ) &&
+					( alias == "run" || alias == "walk" ) ) {
 			// The second scene uses scripted navigation. These standard humanoid
 			// gaits carry the default NPC root travel (walk 90, run 300 units/s).
 			path = "models/jk3/rosh_penin_" + alias + ".md5anim";
@@ -759,7 +793,10 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 			const idStr &name = ( *extras )[ i ];
 			idStr		 path = library.GetString( name );
 			if ( name.Find( "BOTH_CIN_" ) == 0 ) {
-				path = ( role.Find( "cin_yavin1b_" ) == 0 ? "models/jk3/y1b_" : "models/jk3/cin_" ) + name + ".md5anim";
+				path = ( ceremony							? "models/jk3/academy1_"
+						 : role.Find( "cin_yavin1b_" ) == 0 ? "models/jk3/y1b_"
+															: "models/jk3/cin_" ) +
+					   name + ".md5anim";
 				path.ToLower( );
 			}
 			if ( !BindClip( out, name, path ) ) {
@@ -789,11 +826,17 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 			   "\"cinematic_hand_left_joint\" \"lhang_tag_bone\"\n"
 			   "\"cinematic_hand_left_offset\" \"0 0 0\"\n"
 			   "\"cinematic_hand_left_angles\" \"0 -90 0\"\n";
+		if ( ceremony ) {
+			out += "\"use_aas\" \"aas32\"\n";
+		}
+		if ( role == "cin_academy1_jaden" ) {
+			out += "\"cinematic_model_prefix\" \"cin_academy1_\"\n";
+		}
 		if ( role == "cin_yavin1b_jaden" ) {
 			out += "\"use_aas\" \"aas32\"\n";
 			out += "\"cinematic_model_prefix\" \"cin_yavin1b_\"\n";
 		}
-		if ( role == "cin_jaden" || role == "cin_yavin1b_jaden" ) {
+		if ( role == "cin_jaden" || role == "cin_yavin1b_jaden" || role == "cin_academy1_jaden" ) {
 			out += "\"custom_character\" \"1\"\n";
 		}
 		if ( role == "cin_tavion" ) {
@@ -1033,26 +1076,13 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 	return true;
 }
 
-bool Animations( assetSet_t &assets, bool students, idStrList &clips, bool followup = false ) {
-	const char *scripts[] = { "opening",
-							  "intro",
-							  "intro2",
-							  "intro_skip",
-							  "intro_skip_b",
-							  "intro2_skip",
-							  "jedi_stud_leaning",
-							  "jedi_stud_sitting1",
-							  "jedi_stud_sitting2",
-							  "jedi_stud_standing",
-							  "getdown",
-							  "outro",
-							  "rosh_puzzle" };
-	idStrList	cinematic;
-	const int	end = followup ? 13 : ( students ? 10 : 6 );
-	for ( int i = followup ? 10 : ( students ? 6 : 0 ); i < end; ++i ) {
+bool ReadSceneAnimations( assetSet_t &assets, const char *directory, const char *const *scripts, int count,
+						  idStrList &clips ) {
+	idStrList cinematic;
+	for ( int i = 0; i < count; ++i ) {
 		idList<byte> bytes;
 		icarusView_t view;
-		if ( !Source( assets, va( "scripts/yavin1/%s.ibi", scripts[ i ] ), bytes ) ||
+		if ( !Source( assets, va( "scripts/%s/%s.ibi", directory, scripts[ i ] ), bytes ) ||
 			 !view.Open( bytes.Ptr( ), bytes.Num( ) - 1, bspSettings_t( ), true ) ) {
 			return false;
 		}
@@ -1081,6 +1111,25 @@ bool Animations( assetSet_t &assets, bool students, idStrList &clips, bool follo
 	cinematic.Sort( );
 	clips.Append( cinematic );
 	return clips.Num( ) > 0;
+}
+
+bool Animations( assetSet_t &assets, bool students, idStrList &clips, bool followup = false ) {
+	const char *scripts[] = { "opening",
+							  "intro",
+							  "intro2",
+							  "intro_skip",
+							  "intro_skip_b",
+							  "intro2_skip",
+							  "jedi_stud_leaning",
+							  "jedi_stud_sitting1",
+							  "jedi_stud_sitting2",
+							  "jedi_stud_standing",
+							  "getdown",
+							  "outro",
+							  "rosh_puzzle" };
+	const int	first	  = followup ? 10 : students ? 6 : 0;
+	const int	end		  = followup ? 13 : students ? 10 : 6;
+	return ReadSceneAnimations( assets, "yavin1", scripts + first, end - first, clips );
 }
 
 #include "Q3Duelists.inl"
@@ -1129,6 +1178,9 @@ bool SkinJob( assetSet_t &assets, const idList<assetReference_t> &sources, const
 			idStr directory = "models/players/" + model + "/";
 			directory.ToLower( );
 			skin.ToLower( );
+			if ( skin.Find( "|" ) < 0 && skin.Find( "model_" ) != 0 ) {
+				skin = "model_" + skin;
+			}
 			skin.Replace( "|", ".skin|" + directory );
 			jobs += "skeletal-skin " + directory + "model.glm models/players/_humanoid/_humanoid.gla " + directory +
 					skin + ".skin " + actor + " actor-fill\n";
@@ -1226,6 +1278,60 @@ static bool Character( assetSet_t &assets, const idStr &model ) {
 #include "Q3Sabers.inl"
 
 // The second map reuses BOTH_CIN numbers with an independent animation bank.
+bool CeremonyCast( assetSet_t &assets, bool plan ) {
+	const char *scripts[] = { "intro",		   "intro_skip",   "students_stand", "studentspawn", "studentspawn2",
+							  "studentspawn3", "teacherspawn", "teacherspawn2",	 "kylespawn",	 "invisiblenonsolid" };
+	idStrList	clips;
+	if ( !ReadSceneAnimations( assets, "academy1", scripts, sizeof( scripts ) / sizeof( scripts[ 0 ] ), clips ) ) {
+		return false;
+	}
+	idStr out;
+	if ( plan ) {
+		for ( int i = 0; i < clips.Num( ); ++i ) {
+			if ( clips[ i ].Find( "BOTH_CIN_" ) == 0 ) {
+				idStr stem = "academy1_" + clips[ i ];
+				stem.ToLower( );
+				out += "skeletal-clip models/players/rosh_penin/model.glm "
+					   "models/players/_humanoid_academy1/_humanoid_academy1.gla " +
+					   stem + " " + clips[ i ] + " anatomical\n";
+			}
+		}
+		idList<assetReference_t> sources;
+		if ( !assets.List( "ext_data/npcs", ".npc", sources, bspSettings_t( ), true ) ||
+			 !SkinJob( assets, sources, "jedimaster", "academy1_master", out ) ||
+			 !SkinJob( assets, sources, "jeditrainer", "academy1_trainer", out ) ||
+			 !SkinJob( assets, sources, "jedi2", "academy1_jedi2", out ) ) {
+			return false;
+		}
+		return WriteText( "jobs/academy1.txt", out );
+	}
+	const char *roles[][ 2 ] = {
+		{ "jaden", "jaden" },		  { "kyle", "duelist_kyle" },	   { "luke", "cin_luke" },
+		{ "rosh", "rosh_penin" },	  { "master", "academy1_master" }, { "trainer", "academy1_trainer" },
+		{ "jedi_1", "duelist_jedi" }, { "jedi_2", "academy1_jedi2" } };
+	const idStr prefix = "cin_academy1_";
+	for ( const char *const( &role )[ 2 ] : roles ) {
+		if ( !Actor( prefix + role[ 0 ], role[ 1 ], out, &clips ) ) {
+			return false;
+		}
+	}
+	const char *families[] = { "jedi_hm", "jedi_hf", "jedi_kdm", "jedi_rm", "jedi_tf", "jedi_zf" };
+	for ( const char *family : families ) {
+		if ( !Actor( prefix + family, family, out, &clips ) ) {
+			return false;
+		}
+	}
+	out += "entityDef cin_academy1_jedi\n{\n\"spawn_variants\" \"2\"\n}\n"
+		   "entityDef cin_academy1_student\n{\n\"spawn_variants\" \"12\"\n}\n";
+	for ( int i = 1; i <= 12; ++i ) {
+		const idStr suffix = va( "student_%d", i );
+		if ( !Actor( prefix + suffix, "cin_" + suffix, out, &clips ) ) {
+			return false;
+		}
+	}
+	return WriteText( "def/jk3_academy1_cast.def", out );
+}
+
 bool FollowupCast( assetSet_t &assets, bool plan ) {
 	idStrList clips;
 	if ( !Animations( assets, false, clips, true ) ) {
@@ -1740,6 +1846,9 @@ bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert: campaign output %s\n", path.c_str( ) );
 		return true;
 	}
+	if ( task == "ceremony" || task == "ceremony-plan" ) {
+		return CeremonyCast( assets, task == "ceremony-plan" );
+	}
 	if ( task == "followup" || task == "followup-plan" ) {
 		return FollowupCast( assets, task == "followup-plan" );
 	}
@@ -1757,7 +1866,7 @@ bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 		return Presentation( assets );
 	}
 	if ( task == "link" || task == "captions" ) {
-		return Script( args, task == "link" );
+		return Script( assets, args, task == "link" );
 	}
 	return task == "environment" && Environment( assets );
 }

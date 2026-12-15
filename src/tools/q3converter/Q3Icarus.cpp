@@ -1406,7 +1406,8 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 				 !AsciiEqual( field, "set_dontshoot" ) && !AsciiEqual( field, "set_ignoreenemies" ) &&
 				 !AsciiEqual( field, "set_ignorealerts" ) && !AsciiEqual( field, "set_no_combat_talk" ) &&
 				 !AsciiEqual( field, "set_no_alert_talk" ) && !AsciiEqual( field, "set_no_mindtrick" ) &&
-				 !AsciiEqual( field, "set_no_force" ) &&
+				 !AsciiEqual( field, "set_no_force" ) && !AsciiEqual( field, "set_no_acrobatics" ) &&
+				 !AsciiEqual( field, "set_noavoid" ) &&
 				 !( script.AcademySource( ) && AsciiEqual( field, "set_force_pull" ) ) &&
 				 !( script.AcademySource( ) && AsciiEqual( field, "set_no_impact_damage" ) ) &&
 				 !( script.AcademySource( ) && AsciiEqual( field, "set_no_pvs_cull" ) ) &&
@@ -2583,9 +2584,14 @@ static bool IsSingleRoffTask( const icarusView_t &script, const scriptBlock_t &t
 static bool IsVoiceOnlyTask( const icarusView_t &script, const scriptBlock_t &task ) {
 	icarusInstruction_t sound;
 	icarusMember_t		channel;
-	return script.ReadInstruction( task.begin, sound ) && sound.opcode == ID_SOUND && sound.flags == 0 &&
-		   sound.nextOffset == task.end && sound.memberCount == 2 && script.ReadMember( sound, 0, channel ) &&
-		   IsVoiceChannel( channel.Text( ) );
+	// Diagnostic PRINTs do not add a timed operation to a voice task.
+	int cursor = task.begin;
+	while ( cursor < task.end && script.ReadInstruction( cursor, sound ) && sound.opcode == ID_PRINT ) {
+		cursor = sound.nextOffset;
+	}
+	return cursor < task.end && script.ReadInstruction( cursor, sound ) && sound.opcode == ID_SOUND &&
+		   sound.flags == 0 && sound.nextOffset == task.end && sound.memberCount == 2 &&
+		   script.ReadMember( sound, 0, channel ) && IsVoiceChannel( channel.Text( ) );
 }
 
 static const char *SingleBodyAnimationTask( const icarusView_t &script, const scriptBlock_t &task ) {

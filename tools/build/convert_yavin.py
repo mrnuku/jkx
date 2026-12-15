@@ -27,7 +27,8 @@ def source_members(base):
             seen = set()
             for name in archive.namelist():
                 key = name.casefold()
-                if key.startswith(("ui/hud.menu", "maps/yavin1", "maps/academy1.bsp", "scripts/yavin1", "scripts/common/", "strings/", "menu/video/tc_",
+                if key.startswith(("ui/hud.menu", "maps/yavin1", "maps/academy1.bsp", "scripts/academy1/",
+                                       "scripts/yavin1", "scripts/common/", "strings/", "menu/video/tc_",
                                        "sound/chars/rosh/misc/", "effects/env/", "gfx/effects/", "gfx/misc/", "ext_data/npcs/",
                                        "ext_data/sabers/single_1.sab")):
                     if key in seen:
@@ -135,7 +136,6 @@ def native_programs(stem, maps, report):
             missing.append((row["index"], actor["usescript"]))
     if missing:
         print("Unresolved Academy runners", missing)
-    if missing:
         raise RuntimeError(f"{stem} missing required script runner")
     for path in set(re.findall(r'sys\.jkxRegisterCinematicSkip\( "([^"]+)"', text)):
         if scene.count(f'"source_script" "{path}"') != 1:
@@ -159,7 +159,7 @@ def inventory(stem, members, maps):
     for index, entity in enumerate(entities):
         actors[dict(entity["pairs"])["classname"]].append(index)
     scripts = {key: script_inventory(read_member(item)) for key, item in members.items()
-               if key.startswith("scripts/yavin1/") and key.endswith(".ibi")}
+               if key.startswith("scripts/academy1/" if stem == "academy1" else "scripts/yavin1/") and key.endswith(".ibi")}
     references = collections.defaultdict(list)
     for index, entity in enumerate(entities):
         for key, value in entity["pairs"]:
@@ -322,25 +322,38 @@ def publish_dependencies():
     print("Verified", len(required), "model dependencies, published", additions)
 
 
-def publish_followup(game, refreshing=False):
-    """Publish Yavin1b geometry separately, retaining Yavin1 ownership of shared dependencies."""
+def publish_followup(game, refreshing=False, *, stem="yavin1b"):
+    """Publish a compiled Academy scene separately, retaining Yavin1 ownership of shared dependencies."""
     installed = RUNTIME / "jkx"
-    receipt = ROOT / ".tmp/jkx/yavin1b-published.json"
+    receipt = ROOT / f".tmp/jkx/{stem}-published.json"
     first = json.loads(PUBLICATION.read_text(encoding="utf-8"))
     maps = game / "maps/jk3"
     for suffix in ("map", "entities.json", "proc", "cm", "aas32", "lightgrid", "lightgridpack"):
-        require_file(maps / f"yavin1b.{suffix}")
-    if (maps / "yavin1b.lin").exists():
+        require_file(maps / f"{stem}.{suffix}")
+    if (maps / f"{stem}.lin").exists():
         raise ValueError("Unresolved leak")
-    scene = (maps / "yavin1b.map").read_text(encoding="utf-8")
-    models = set(re.findall(r'^"model" "(models/jk3/map_objects/[\w./-]+\.(?:lwo|md3))"', scene, re.M))
+    scene = (maps / f"{stem}.map").read_text(encoding="utf-8")
+    models = set(re.findall(r'^"model" "(models/jk3/(?:map_objects|items)/[\w./-]+\.(?:lwo|md3))"', scene, re.M))
     keys = {path.relative_to(game).as_posix() for directory in ("maps", "materials", "textures")
             for path in (game / directory / "jk3").rglob("*") if path.is_file()
-            and re.match(r"^yavin1b[_.]", path.relative_to(game / directory / "jk3").parts[0])}
+            and re.match(rf"^{re.escape(stem)}[_.]", path.relative_to(game / directory / "jk3").parts[0])}
     for key in models:
         if ".." in Path(key).parts:
             raise ValueError(key)
-    keys.update(campaign_audio(game, "yavin1b"))
+    keys.update(campaign_audio(game, stem))
+    if stem == "academy1":
+        require_file(maps / "academy1.script")
+        cast = ROOT / ".tmp/jkx/academy1-cast.json"
+        require_file(cast)
+        assets = json.loads(cast.read_text(encoding="utf-8"))
+        if "def/jk3_academy1_cast.def" not in assets:
+            raise ValueError("Missing Academy cast definition")
+        for key, digest in assets.items():
+            dest = installed / key
+            if (not dest.resolve().is_relative_to(installed.resolve()) or
+                    sha256(dest.read_bytes()).hexdigest() != digest):
+                raise ValueError(f"Changed cast asset {key}")
+        keys.update(f"strings/{lang}_jk3_academy1.lang" for lang in ("english", "french", "german", "spanish"))
     keys.update(models)
     keys.update(model_dependencies(game, (installed / k if k in first else game / k for k in models), installed))
     for key in keys:
@@ -356,14 +369,14 @@ def publish_followup(game, refreshing=False):
             if dest.exists():
                 raise FileExistsError(dest)
     if receipt.exists() != refreshing or len({k.casefold() for k in keys}) != len(keys):
-        raise FileExistsError("Check existing Yavin1b ownership")
+        raise FileExistsError("Check existing Academy scene ownership")
     shared = {}
     if refreshing:
         for key, value in json.loads(receipt.read_text()).items():
             if key.startswith("textures/jkx/"):
                 shared[key] = value
     promote_scene(game, installed, sorted(keys - first.keys()), shared, receipt)
-    print("Yavin1b scene published", len(keys - first.keys()), "new,", len(keys & first.keys()), "shared")
+    print(stem, "scene published", len(keys - first.keys()), "new,", len(keys & first.keys()), "shared")
 
 
 def promote_scene(game, installed, keys, previous, publication=PUBLICATION):
@@ -736,15 +749,17 @@ def publish_duelists(base, run, *, gaits_only=False):
     print("Academy duelist skins", len(jobs), "published files", len(keys))
 
 
-def publish_followup_cast(base, run):
+def publish_followup_cast(base, run, ceremony=False):
+    task = "ceremony" if ceremony else "followup"
+    prefix = "academy1" if ceremony else "y1b"
     game = PROFILE / "jkx"
     installed = RUNTIME / "jkx"
-    receipt = ROOT / ".tmp/jkx/yavin-followup-cast.json"
+    receipt = ROOT / ".tmp/jkx" / ("academy1-cast.json" if ceremony else "yavin-followup-cast.json")
     previous = json.loads(receipt.read_text()) if receipt.exists() else {}
     for key, digest in previous.items():
         if sha256((installed / key).read_bytes()).hexdigest() != digest:
             raise ValueError(f"Changed cast asset {key}")
-    plan, = campaign_assets(base, run, "followup-plan")
+    plan, = campaign_assets(base, run, task + "-plan")
     commands = []
     expected = []
     for job in read_jobs(game / plan, {"skeletal-skin", "skeletal-clip"}):
@@ -755,18 +770,21 @@ def publish_followup_cast(base, run):
         if key not in previous and not (game / key).exists():
             commands.append(CONVERT + [job[0], str(base), *job[1:]])
     for i in range(0, len(commands), 6):
-        run(f"academy-followup-{i}", [arg for cmd in commands[i:i+6] for arg in cmd] + ["+quit"])
+        run(f"academy-{task}-{i}", [arg for cmd in commands[i:i+6] for arg in cmd] + ["+quit"])
     for key in expected:
         require_file((installed if key in previous else game) / key)
-    definition, = campaign_assets(base, run, "followup")
+    definition, = campaign_assets(base, run, task)
     keys = [definition]
-    for folder, pattern in (("models/jk3", "y1b_*"), ("materials/jk3", "y1b_*"),
-                            ("textures/jk3", "y1b_*"), ("def", "jk3_sight_y1b_*.def")):
+    for folder, pattern in (("models/jk3", f"{prefix}_*"), ("materials/jk3", f"{prefix}_*"),
+                            ("textures/jk3", f"{prefix}_*"), ("def", f"jk3_sight_{prefix}_*.def")):
         for path in (game / folder).glob(pattern):
+            if ceremony and folder.startswith(("materials", "textures")) and not path.name.startswith(
+                    ("academy1_master", "academy1_trainer", "academy1_jedi2")):
+                continue
             for item in (path.rglob("*") if path.is_dir() else [path]):
                 if item.is_file():
                     keys.append(item.relative_to(game).as_posix())
-    for pointer in (game / "models/jk3").glob("y1b_*.q3anims"):
+    for pointer in (game / "models/jk3").glob(f"{prefix}_*.q3anims"):
         index = pointer.read_text().strip().strip('"')
         if not re.fullmatch(r"models/jk3/anims/[\w]+/clips", index):
             raise ValueError(index)
@@ -781,7 +799,7 @@ def publish_followup_cast(base, run):
         if (game / key).resolve() != game / key or ((installed / key).exists() and key not in previous):
             raise FileExistsError(key)
     promote_scene(game, installed, keys, previous, receipt)
-    print("Published followup cast", len(previous), "files")
+    print("Published", task, "cast", len(previous), "files")
 
 
 def publish_cast(base, run, *, students_only=False):
@@ -973,13 +991,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", type=Path, required=True, help="GameData/base")
-    parser.add_argument("step", choices=("followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
+    parser.add_argument("step", choices=("ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
     args = parser.parse_args()
-    if args.map == "academy1" and args.step not in ("scene", "compile", "grid"):
-        parser.error("academy1 currently supports geometry and lighting only")
+    if args.map == "academy1" and args.step not in ("scene", "compile", "grid", "ceremony-cast", "inventory", "publish"):
+        parser.error("unsupported academy1 operation")
     base = args.academy.resolve(strict=True)
     members = source_members(base)
     maps = PROFILE / "jkx/maps/jk3"
@@ -1205,7 +1223,7 @@ def main():
         return
     if args.step == "publish":
         if args.map != "yavin1":
-            publish_followup(PROFILE / "jkx")
+            publish_followup(PROFILE / "jkx", stem=args.map)
             return
         publish(PROFILE / "jkx")
         return
@@ -1213,6 +1231,9 @@ def main():
         if args.map != "yavin1":
             raise ValueError("Student cast belongs to yavin1")
         refresh_students(base, run)
+        return
+    if args.step == "ceremony-cast":
+        publish_followup_cast(base, run, ceremony=True)
         return
     if args.step == "followup-cast":
         publish_followup_cast(base, run)
@@ -1358,8 +1379,6 @@ def main():
         run(f"{stem}-scene", CONVERT + ["scene", str(src), "0", stem, str(base), "trim-lights", "8",
                                         "64", "surface-lights", "group-points", "brush-world"])
         require_file(maps / f"{stem}.map")
-        if stem == "academy1":
-            return
         require_file(maps / f"{stem}.script")
         native_programs(stem, maps, inventory(stem, members, maps))
         campaign_assets(base, run, "captions", stem)

@@ -59,7 +59,7 @@ def audit(q4, base, title):
     if not exits or f"unavailable=0 exits={len(exits)}" not in log:
         raise RuntimeError(f"Incomplete {title} transition inventory")
     if title == "jk3":
-        for stem in ("yavin1", "yavin1b"):
+        for stem in ("yavin1", "yavin1b", "academy1"):
             directory = RUNTIME / "jkx/maps/jk3"
             manifest = directory / f"{stem}.entities.json"
             if not manifest.is_file():
@@ -84,6 +84,7 @@ def audit(q4, base, title):
             print(stem, "linked", total - len(missing), "/", total, "unbound", [e["entity"] for e in missing])
         routes = {(e["map"], e["mapname"], e["tier_storyinfo"]) for e in exits}
         if (("maps/yavin1b.bsp", "academy1", "") not in routes
+                or ("maps/academy1.bsp", "yavin2", "") not in routes
                 or ("maps/yavin2.bsp", "+ingameGotoTier", "1") not in routes
                 or sum(route[1:] == ("+ingameMissionSelect", "++") for route in routes) != 15):
             raise RuntimeError("Unexpected Academy tier routing")

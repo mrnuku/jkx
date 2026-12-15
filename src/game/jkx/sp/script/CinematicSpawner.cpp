@@ -16,7 +16,10 @@ void jkxCinematicSpawner::Spawn( ) {
 		return;
 	}
 	if ( spawnArgs.GetBool( "spawn_on_start" ) ) {
-		PostEventMS( &EV_Activate, 50, this );
+		// Map-spawned cinematic actors must register their aliases before the
+		// player start can run its opening ICARUS affects on the first frame.
+		const bool cast = gameLocal.CampaignTitle( ) == jkx::GAME_JK3 && !spawnArgs.GetBool( "combat_spawn" );
+		PostEventMS( &EV_Activate, cast ? 0 : 50, this );
 	}
 }
 
