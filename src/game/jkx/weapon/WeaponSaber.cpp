@@ -465,7 +465,7 @@ static idVec3 SaberTint( const idPlayer &player, int slot = 1, int blade = 1 ) {
 											{ "orange", idVec3( 1.0f, 0.40f, 0.09f ) },
 											{ "yellow", idVec3( 1.0f, 0.84f, 0.16f ) },
 											{ "purple", idVec3( 0.70f, 0.30f, 1.0f ) } };
-	const char				 *name = jkx::AcademySaber( &player )
+	const char				 *name = jkx::EquippedSaber( &player )
 										 ? player.spawnArgs.GetString( va( "sab_color%d_%d", slot, blade ), "yellow" )
 										 : saberColor.GetString( );
 	if ( idStr::Icmp( name, "default" ) == 0 ) {
@@ -1522,7 +1522,7 @@ void jkxWeaponSaber::WriteHeldMove( idBitMsgDelta &msg ) const {
 	static_assert( jkx::LS_MOVE_MAX <= 256 );
 	saberMoves.WriteLock( msg );
 	msg.WriteBits( saberMoves.Current( ), 8 );
-	msg.WriteBits( moveStyle, 2 );
+	msg.WriteBits( moveStyle, jkx::SaberStyleBits( ) );
 	msg.WriteLong( saberMoves.StartTime( ) );
 	msg.WriteLong( saberMoves.EndTime( ) );
 	msg.WriteBits( Min( 255, saberMoves.ChainCount( ) ), 8 );
@@ -1535,7 +1535,7 @@ void jkxWeaponSaber::ReadHeldMove( jkxWeaponSaber *saber, const idBitMsgDelta &m
 	const bool locked =
 		jkxSaberMoveController::ReadLock( msg, saber ? &saber->saberMoves : NULL, saber ? saber->owner : NULL );
 	const int	index = msg.ReadBits( 8 );
-	const int	style = msg.ReadBits( 2 );
+	const int	style = msg.ReadBits( jkx::SaberStyleBits( ) );
 	const int	start = msg.ReadLong( );
 	const int	end	  = msg.ReadLong( );
 	const int	chain = msg.ReadBits( 8 );

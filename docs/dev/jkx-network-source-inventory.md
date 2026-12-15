@@ -205,3 +205,9 @@ At 226c3c4f9 the extended four-client test (latency 150, jitter 10, drop 1) matc
 
 FFA2 with four clients at latency 100, jitter 10, drop 1 matched all four authoritative allocations on their owning clients. Default, mixed dark, no offense and mixed light requests produced weapon masks 5, 5, 4097 and 5. Largest observed baseline was 3,121 of 4,096 bits. Jump frames 992, 2238, 3539 and 4824 agreed with their clients, including the measured apex for each. This covers admission and rank transport, not remote power execution.
 The JK2MP Pit regression at latency 100 retained the 3,084-bit baseline and matched jump frame 593, Speed energy 25, E-11 ammo 294 and move 6 at 18,720–19,020 ms.
+
+### Academy hilt snapshots
+
+Retail client info carries st, st2, c1 and c2 alongside player state. Q4 supplies player ownership and delta transport. The JKX [snapshot reader](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::ReadFromSnapshot") decodes the approved pair before restoring predicted stance. Two four-bit hilt identities and two three-bit colors are followed by the prediction payload. Academy alone widens the stance, queue and held-move style from two to three bits. A two-client FFA2 run measured 3,138 of 4,096 bits. Both peers need the same Academy build. Explicit mismatch rejection remains open.
+
+FFA2 with four clients at 100 ms also peaked at 3,138 bits. Owners matched the server's dual, staff and fast attack phases. The player without saber proficiency used the pistol. Outcast Pit retained the 3,084-bit baseline and medium → strong → fast cycle.

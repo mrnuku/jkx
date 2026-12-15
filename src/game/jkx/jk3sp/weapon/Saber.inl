@@ -12,7 +12,7 @@ static bool AcademySaber( const idPlayer *player ) {
 }
 
 static const idDict *EquippedSaber( const idPlayer *player, int slot = 1 ) {
-	if ( !AcademySaber( player ) ) {
+	if ( !player || ( !AcademySaber( player ) && !player->spawnArgs.FindKey( "mp_sabers" ) ) ) {
 		return NULL;
 	}
 	return SaberDefinition( player->spawnArgs.GetString( slot == 1 ? "sab_primary" : "sab_secondary" ) );

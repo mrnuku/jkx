@@ -3,6 +3,7 @@
 #include "../../ai/AI.h"
 #include "../gamesys/ForceBindings.h"
 #include "../weapon/WeaponSaber.h"
+#include "../weapon/SaberEquipment.h"
 #include "../weapon/SaberBlade.h"
 #include "../weapon/SaberClash.h"
 #include "../weapon/SaberSweep.h"
@@ -43,6 +44,7 @@ static idCVar d_rejectFirstInput(
 	"Reject initial jump and attack holds and a first sentry impulse on the JKX prediction test server" );
 
 #include "../jk3mp/ForceLoadout.inl"
+#include "../jk3mp/SaberLoadout.inl"
 
 // Q4 already transmits the blaster and rocket inventory slots.
 static const char *const reserves[] = { "ammo_powercell", "ammo_metal_bolts", "ammo_thermal", "ammo_tripmine",
@@ -120,8 +122,8 @@ void jkx::predictionState_t::Write( idBitMsgDelta &msg ) const {
 	msg.WriteBits( usingBinoculars, 1 );
 	msg.WriteBits( sentry, 1 );
 	msg.WriteBits( sentryDeployed, 1 );
-	msg.WriteBits( style.saberAnimLevel, 2 );
-	msg.WriteBits( style.saberCycleQueue, 2 );
+	msg.WriteBits( style.saberAnimLevel, SaberStyleBits( ) );
+	msg.WriteBits( style.saberCycleQueue, SaberStyleBits( ) );
 	msg.WriteBits( scope.active, 1 );
 	msg.WriteBits( scope.locked, 1 );
 	msg.WriteBits( scope.held, 1 );
@@ -195,8 +197,8 @@ void jkx::predictionState_t::Read( const idBitMsgDelta &msg ) {
 	usingBinoculars		  = msg.ReadBits( 1 ) != 0;
 	sentry				  = msg.ReadBits( 1 ) != 0;
 	sentryDeployed		  = msg.ReadBits( 1 ) != 0;
-	style.saberAnimLevel  = msg.ReadBits( 2 );
-	style.saberCycleQueue = msg.ReadBits( 2 );
+	style.saberAnimLevel  = msg.ReadBits( SaberStyleBits( ) );
+	style.saberCycleQueue = msg.ReadBits( SaberStyleBits( ) );
 	scope.active	= msg.ReadBits( 1 ) != 0;
 	scope.locked	= msg.ReadBits( 1 ) != 0;
 	scope.held		= msg.ReadBits( 1 ) != 0;
@@ -339,7 +341,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	prePower				 = 0;
 	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
 		InitForcePowersJK3( *this );
-		predicted.style.saberAnimLevel = jkx::SpawnSaberStyleJK3MP( saberLevel, spawnArgs.GetInt( "saber_offense" ) );
+		predicted.style.saberAnimLevel = jkx::SpawnSabersJK3MP( *this, saberLevel );
 	}
 	const bool teamFfa = gameLocal.gameType == GAME_TDM && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
 	const bool ffa	   = ( gameLocal.gameType == GAME_DM || teamFfa ) && gameLocal.world &&
@@ -445,6 +447,7 @@ void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 	idPlayer::WriteToSnapshot( msg );
 	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
 		WriteForceLoadoutJK3( spawnArgs, msg );
+		msg.WriteBits( spawnArgs.GetInt( "mp_sabers", "1" ), 14 );
 	}
 	predicted.Write( msg );
 	msg.WriteLong( saberIdleWound );
@@ -487,6 +490,7 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	const int previousSequence = predicted.impulseSequence;
 	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
 		ReadForceLoadoutJK3( spawnArgs, msg );
+		jkx::ReadSabersJK3MP( *this, msg );
 	}
 	predicted.Read( msg );
 	if ( d_predictionLog.GetBool( ) && life != predicted.life &&
@@ -1820,6 +1824,9 @@ void jkxMultiplayerPlayer::ApplyImpulseCommand( int impulse ) {
 		return;
 	}
 	const int offense = idMath::ClampInt( 0, 3, spawnArgs.GetInt( "saber_offense" ) );
+	if ( SaberStyle( ) >= 6 ) {
+		return;
+	}
 	predicted.style.Cycle( offense, SaberBusy( ) );
 	if ( d_predictionLog.GetBool( ) && gameLocal.isNewFrame ) {
 		gameLocal.Printf( "JKX_STYLE slot=%d time=%d style=%d queue=%d\n", entityNumber, gameLocal.time, SaberStyle( ),
