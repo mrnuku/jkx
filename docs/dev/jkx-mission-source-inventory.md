@@ -274,3 +274,19 @@ The two SP Q3_SetAngles implementations distinguish client view angles, NPC desi
 [Runtime fixture](../../tools/tests/jkx_campaign_angles.py) converted Academy pregetdown, compiled the generated program on Pit and observed player angles 0 21 0, then restored the view. Pit has no preloaded campaign helpers. Loading another standalone translation into an already linked Yavin script namespace redeclared the existing tagged-origin helper. This test checks the generated helper, not the original cinematic. A top-level INSERT with only instantaneous NOTARGET and INVISIBLE booleans now reaches the insert event. Arbitrary task insertion remains restricted.
 
 The native audit now translates 641/1011 Academy and 883/1356 Outcast programs. Yavin passes 26/32 generic translations. Remaining blockers include getdown weapon assignment at 599, rosh_door frame control at 163, rosh_puzzle nested affect at 1105 and three student loops. No new map geometry was generated.
+
+### Authored Academy exit qualification
+
+[Staged runner check](../../tools/tests/jkx_campaign_audit.py) joins the native inventory with staged entity identities and callback definitions. It found 2/2 Yavin1 script runners and 11/16 Yavin1b runners. The three student loops rejected by the generic scan already have actor-specific functions in Yavin1. Generic translation success and a live scene binding are independent.
+
+| Yavin1b entity | Program | Current limitation |
+|---|---|---|
+| 42 | rosh_puzzle | Nested affect at 1105 blocks the companion puzzle. |
+| 59 | Rosh_door | Start-frame control at 163 blocks the lever sequence. |
+| 230 | outro | The program translates. Its runner and cinematic actors including 234 and 238 are absent from this stage. |
+| 319 | getDown | Saber assignment at 599 and missing actors 321 and 322 block the scene. |
+| 320 | preGetDown | The insertion now translates. The existing map still lacks this binding and its downstream scene. |
+
+The [exit fixture](../../tools/tests/jkx_campaign_angles.py) converted the actual outro_skip IBI and invoked its callback with the staged preoutro runner as owner. After its fade, first-person request and 250 ms wait, USE at 203 reached the end_level target and rejected missing jk3/academy1. The callback returned. This verifies the exit branch in isolation. The natural encounter sequence and full outro remain open. The live log also showed an unresolved howlerwaitspawn target from runner 94 at 144. No campaign maps were rewritten.
+
+After the menu integration the single-process Kejim Post → Yavin1b → reload → Pit → Pit2 run passed, including mixed-title damage, actor visibility and restored identity. Pit and Pit2 reported 0 and 100 armor respectively.
