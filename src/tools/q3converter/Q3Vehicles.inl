@@ -177,8 +177,54 @@ static void VehicleShot( const idStr &key, const idDict &fields, int scale, idSt
 				  halfWidth, halfHeight );
 }
 
+// G_VehicleBoard starts one positional loop and an independent boarding cue.
+// A profile may reuse a sample, but loop and one-shot shader identities differ.
+static bool VehicleSounds( assetSet_t &assets, const idDict &fields, idDict &seen, idStr &sounds, idStr &actor ) {
+	const char *const keys[] = { "soundOn", "soundLoop", "soundTurbo" };
+	for ( const char *key : keys ) {
+		const char *member = fields.GetString( key );
+		if ( !*member ) {
+			continue;
+		}
+		char path[ 512 ];
+		if ( !archiveView_t::Normalize( member, path ) || idStr::Cmpn( path, "sound/", 6 ) ) {
+			return false;
+		}
+		idStr stem = path + 6;
+		stem.StripFileExtension( );
+		const idStr sample = "sound/jk3/mounts/" + stem + ".wav";
+		if ( !seen.FindKey( sample ) ) {
+			assetReference_t source;
+			if ( !assets.Find( "sound/" + stem + ".wav", source ) &&
+				 !assets.Find( "sound/" + stem + ".mp3", source ) ) {
+				common->Printf( "jkxQ3Convert: missing optional vehicle cue %s %s\n", key, path );
+				continue;
+			}
+			idFile_Memory audio;
+			if ( !BuildCampaignSound( assets, path, audio ) ||
+				 !WriteAsset( sample, audio.GetDataPtr( ), audio.Length( ) ) ) {
+				common->Warning( "jkxQ3Convert: unresolved vehicle sound %s", path );
+				return false;
+			}
+			seen.Set( sample, path );
+		}
+		const bool	loop   = !idStr::Icmp( key, "soundLoop" );
+		const idStr shader = "jk3/mounts/" + stem + ( loop ? "_loop" : "_once" );
+		if ( !seen.FindKey( shader ) ) {
+			sounds += shader + "\n{\n";
+			if ( loop ) {
+				sounds += "looping\n";
+			}
+			sounds += sample + "\n}\n";
+			seen.Set( shader, sample );
+		}
+		actor += va( "\"snd_%s\" \"%s\"\n", key, shader.c_str( ) );
+	}
+	return true;
+}
+
 static bool VehicleActor( assetSet_t &assets, const idList<assetReference_t> &sources, const idStr &key,
-						  const idDict &fields, idStr &output ) {
+						  const idDict &fields, idDict &seen, idStr &sounds, idStr &output ) {
 	idDict npc;
 	if ( !ReadActorProfile( assets, sources, key, npc, true ) ) {
 		common->Warning( "jkxQ3Convert: missing vehicle NPC %s", key.c_str( ) );
@@ -197,7 +243,7 @@ static bool VehicleActor( assetSet_t &assets, const idList<assetReference_t> &so
 	output += "\"title\" \"jk3\"\n\"spawnclass\" \"jkxMount\"\n\"use_combat_bbox\" \"1\"\n\"sound_bone\" \"origin\"\n";
 	output += va( "\"def_position\" \"mount_%s_position\"\n\"mins\" \"-%d -%d 0\"\n\"maxs\" \"%d %d %d\"\n", seat,
 				  radius, radius, radius, radius, height );
-	if ( !VehicleTags( assets, model, fields, output ) ) {
+	if ( !VehicleSounds( assets, fields, seen, sounds, output ) || !VehicleTags( assets, model, fields, output ) ) {
 		return false;
 	}
 	skins += "|";
@@ -248,6 +294,7 @@ static bool VehicleRecords( assetSet_t &assets, bool equipment, idDict &weapons,
 		return false;
 	}
 	idDict seen;
+	idStr  sounds;
 	idDict primary;
 	idDict declarations;
 	for ( int i = 0; i < sources.Num( ); ++i ) {
@@ -286,7 +333,7 @@ static bool VehicleRecords( assetSet_t &assets, bool equipment, idDict &weapons,
 			if ( equipment ) {
 				weapons.Set( key, source );
 			} else {
-				if ( actors && !VehicleActor( assets, npcs, key, fields, *actors ) ) {
+				if ( actors && !VehicleActor( assets, npcs, key, fields, seen, sounds, *actors ) ) {
 					return false;
 				}
 				if ( models && !VehicleModels( assets, fields, seen, plan, *models ) ) {
@@ -320,7 +367,7 @@ static bool VehicleRecords( assetSet_t &assets, bool equipment, idDict &weapons,
 			return false;
 		}
 	}
-	return declarations.GetNumKeyVals( ) > 0;
+	return declarations.GetNumKeyVals( ) > 0 && ( sounds.IsEmpty( ) || WriteText( "sound/jk3_mounts.sndshd", sounds ) );
 }
 
 static bool Vehicles( assetSet_t &assets, const idStr &task ) {

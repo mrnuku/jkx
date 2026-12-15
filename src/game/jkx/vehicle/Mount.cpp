@@ -52,6 +52,18 @@ void jkxMount::Event_Mount( idEntity *activator ) {
 	}
 }
 
+static void PlayMountSound( jkxMount &ride, const char *key, s_channelType channel ) {
+	if ( !ride.spawnArgs.FindKey( key ) ) {
+		return;
+	}
+	int		   length  = 0;
+	const bool started = ride.StartSound( key, channel, 0, false, &length );
+	if ( ride.spawnArgs.GetBool( "trace_vehicle" ) ) {
+		gameLocal.Printf( "mountSound %d %s %s started=%d length=%d\n", gameLocal.time, ride.GetName( ), key, started,
+						  length );
+	}
+}
+
 int jkxMount::AddDriver( int position, idActor *driver ) {
 	if ( spawnArgs.GetBool( "autonomous" ) ||
 		 !jkx::CanBoardDriverSeat( position, driver && !driver->IsInVehicle( ), driver ? driver->health : 0, health,
@@ -66,6 +78,10 @@ int jkxMount::AddDriver( int position, idActor *driver ) {
 	const int added = rvVehicleAnimated::AddDriver( position, driver );
 	if ( added >= 0 && spawnArgs.GetBool( "legacy_walker" ) ) {
 		spawnArgs.SetBool( "sideGuns", false );
+	}
+	if ( added >= 0 ) {
+		PlayMountSound( *this, "snd_soundLoop", SND_CHANNEL_AMBIENT );
+		PlayMountSound( *this, "snd_soundOn", SND_CHANNEL_BODY );
 	}
 	if ( added >= 0 && !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" ) ) {
 		speed = 0;
@@ -116,6 +132,12 @@ bool jkxMount::RemoveDriver( int position, bool force ) {
 	}
 	if ( saber ) {
 		saber->EndRiderAttack( );
+	}
+	if ( spawnArgs.FindKey( "snd_soundLoop" ) ) {
+		StopSound( SND_CHANNEL_AMBIENT, false );
+		if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
+			gameLocal.Printf( "mountSound %d %s stopLoop\n", gameLocal.time, GetName( ) );
+		}
 	}
 	spawnArgs.Delete( "riderSaber" );
 	spawnArgs.Delete( "pilotSpeed" );
@@ -426,6 +448,7 @@ void jkxMount::ProcessMoveCommandsJK3( const rvVehiclePosition &seat ) {
 	if ( ( cmd.buttons & BUTTON_ZOOM ) &&
 		 jkx::VehicleTurboReadyJK3( gameLocal.time, turboTime, spawnArgs.GetInt( "veh_turboRecharge" ), duration,
 									turboSpeed ) ) {
+		PlayMountSound( *this, "snd_soundTurbo", SND_CHANNEL_ITEM );
 		turboTime = gameLocal.time + duration;
 		speed	  = turboSpeed;
 	}
