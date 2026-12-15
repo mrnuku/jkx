@@ -94,24 +94,37 @@ def pursuit(q4, restore):
                 raise RuntimeError(f"Check pilot cooldown across restore {name}: {prior}, {resumed[:2]}")
 
 
-def pilot_loss(q4, restore):
+def pilot_loss(q4, restore, detour):
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
                 "set g_skill 1", "devmap jk3/vehicle_course", "waitMsec 1200", "god",
                 "setviewpos -1600 -450 72 0 270 0",
                 'spawn jk3_vehicle_swoop name ride angle 90 origin "-1600 -768 3" trace_vehicle 1 neverDormant 1',
                 'spawn academy_hazardtrooper name scout team 1 origin "-1600 -980 4" angle 90 neverDormant 1',
-                "waitMsec 4000", "setviewpos -1600 1150 72 0 270 0", "waitMsec 7000"]
+                "waitMsec 4000"]
+    if detour:
+        commands += ["setviewpos -1600 1150 72 0 270 0", "waitMsec 900"]
+    else:
+        # Keep the target beyond a solid perimeter for the full occlusion deadline.
+        commands += ["noclip", "setviewpos -1600 3000 72 0 270 0", "waitMsec 7000"]
     if restore:
         commands += ["saveGame course_loss", "wait 15", "loadGame course_loss"]
-    commands += ["waitMsec 15000", "getviewpos", "quit"]
-    log = run_course(q4, "vehicle-course-loss", commands)
+    commands += ["waitMsec 4500" if detour else "waitMsec 15000", "getviewpos", "quit"]
+    log = run_course(q4, "vehicle-course-detour" if detour else "vehicle-course-loss", commands)
     if restore and "loading a v" not in log:
         raise RuntimeError("Pilot loss save did not load")
+    if detour:
+        positions = [(float(x), float(y)) for x, y in re.findall(r"^drive \d+ ride speed=\S+ origin=(\S+) (\S+)", log, re.M)]
+        if not any(abs(y) < 240 and (x < -1816 or x > -1384) for x, y in positions):
+            raise RuntimeError("Pilot failed to clear the gate")
+        if not any(abs(x + 1600) < 150 and y > 1000 for x, y in positions):
+            raise RuntimeError("Pilot did not resume pursuit")
+        print("detour", len(positions), positions[-1])
+        return
     losses = re.findall(r"pilot (\d+) scout lost contact ride owned=1", log)
     releases = re.findall(r"mount (\d+) ride released force=1", log)
     print("loss", losses, "release", releases)
     if len(losses) != 1 or releases != losses or not 23000 <= int(losses[0]) <= 25300:
-        raise RuntimeError("Pilot did not retire after losing sight behind the low gate")
+        raise RuntimeError("Pilot did not retire after losing sight beyond the perimeter")
 
 
 def pilot(q4, skill):
@@ -262,11 +275,12 @@ if __name__ == "__main__":
     parser.add_argument("--skill", type=int, choices=(0, 1, 2), default=1)
     parser.add_argument("--fire", action="store_true")
     parser.add_argument("--autonomous", choices=("jk2", "jk3"))
+    parser.add_argument("--detour", action="store_true")
     parser.add_argument("--loss", action="store_true")
     parser.add_argument("--pair", action="store_true")
     args = parser.parse_args()
-    if args.loss:
-        pilot_loss(args.q4, args.restore)
+    if args.loss or args.detour:
+        pilot_loss(args.q4, args.restore, args.detour)
     elif args.pair:
         pursuit(args.q4, args.restore)
     elif args.autonomous:
