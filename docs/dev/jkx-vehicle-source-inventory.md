@@ -25,3 +25,9 @@ The SP parser misses conditional movement bodies for [walker](../../references/O
 ## Seat ownership
 
 [CanBoardDriverSeat](../../src/game/jkx/vehicle/Boarding.h) preserves the stationary gun's live driver, enabled vehicle and seat-zero checks. [AddDriver](../../src/game/jkx/vehicle/Emplaced.cpp "jkxEmplaced::AddDriver") retains the local-player restriction and seat attachment. Native Q4 rejects flipped vehicles and arbitrates occupancy. The mixed-title fixture resolves the vehicle override independently of the driver. This extraction confers no mobile boarding credit.
+
+## Native profile batch
+
+[Vehicles](../../src/tools/q3converter/Q3Vehicles.inl "Vehicles") reads effective archive entries, retains authored properties under the veh_ prefix and resolves both equipment slots. [Archive fixture](../../tools/tests/jkx_vehicle_profiles.py) ran the staged client with the installed Academy base. Eight in-scope records, thirteen equipment records and nine deferred records were emitted. The eighteen vehicle files include one comment-only template, seven actual fighters and two deferred creature mounts. Both Swoop records survive. Archive order selects swoop.veh for Swoop and the shadowed record has a distinct export key swoop_red. This does not establish a second selectable retail identifier.
+
+The fixture checks the seven random skins, negative minimum speed, turbo duration and equipment references. These data declarations alone do not spawn actors or qualify movement.
