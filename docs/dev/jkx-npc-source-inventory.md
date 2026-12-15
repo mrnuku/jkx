@@ -430,3 +430,7 @@ The prior gap was the model declaration. The native armored GLA library already 
 ### Weighted jet and flame attachments
 
 Native conversion retains three weighted GLM vertices per bolt. The staged Yavin1b rocket and bounty fixtures sampled both moving exhausts and the wrist flame with no BSE parser warnings after removing sprite rotation from line primitives. Boba registered 27 flame ticks over 2912 ms. The officer and crewman left 420 and 180 health from 500, with two guided launches. These traces verify attachment and effect submission only. Native linear envelopes approximate Raven's particle curves and visual equivalence remains unverified.
+
+### Rocket approach and close retreat
+
+Academy RT_Flying_Hunt distinguishes visible approach impulses from distant occluded AAS pursuit. Strafe gets first refusal. Delay counts decisions and the active retreat deadline is in milliseconds. Native tests cover 50 versus 51 health, countdown and active retreat. The staged Yavin1b backoff fixture observed eight retreat requests on medium and horizontal separation grew from 56 to 137 units after two seconds. The normal officer and crewman left 388 and 140 health respectively, with two guided launches. Kejim Post escort passed at 165.7 units. Frame cadence and native collision integration can affect displacement.

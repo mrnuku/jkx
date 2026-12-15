@@ -75,6 +75,8 @@ bool jkxStormtrooper::FlyStartJK3( int duration ) {
 void jkxStormtrooper::FlyStopJK3( ) {
 	spawnArgs.Delete( "jetPackTime" );
 	spawnArgs.Delete( "jetStrafeTime" );
+	spawnArgs.Delete( "jetBackoffDelay" );
+	spawnArgs.Delete( "backoffTime" );
 	StopSound( SND_CHANNEL_BODY, false );
 	if ( health > 0 && !IsHidden( ) && !CinematicOwnsBehavior( ) ) {
 		StartSound( "snd_land", SND_CHANNEL_ITEM, 0, false, NULL );
@@ -93,9 +95,13 @@ void jkxStormtrooper::AdjustFlySpeed( idVec3 &velocity ) {
 		return;
 	}
 	float strafeLift = 0;
-	if ( enemy.fl.visible && !IsHoldingPosition( ) && !aifl.scripted &&
-		 !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "rockettrooper" ) &&
-		 gameLocal.time > spawnArgs.GetInt( "jetStrafeTime" ) ) {
+	const bool	 rocket		= !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "rockettrooper" );
+	const bool	 hunt		= rocket && RangedChaseEnabled( ) && !IsHoldingPosition( ) && !aifl.scripted &&
+							  gameLocal.time > spawnArgs.GetInt( "forcePushTime" );
+	const idVec3 delta		= enemy.lastKnownPosition - physicsObj.GetOrigin( );
+	const bool	 advance	= delta.ToVec2( ).LengthSqr( ) > 256 * 256;
+	if ( hunt && enemy.fl.visible && gameLocal.time > spawnArgs.GetInt( "jetStrafeTime" ) ) {
+		spawnArgs.Delete( "jetBackoffDelay" );
 		const bool	 regular = gameLocal.random.RandomFloat( ) > 0.7f || !GetEnemy( )->IsType( idActor::Type );
 		const float	 side	 = DecisionDelay( 0, 1 ) ? -1.0f : 1.0f;
 		const idVec3 origin	 = physicsObj.GetOrigin( );
@@ -125,6 +131,31 @@ void jkxStormtrooper::AdjustFlySpeed( idVec3 &velocity ) {
 								  velocity.ToString( ) );
 			}
 		}
+	} else if ( hunt && ( enemy.fl.visible || !advance ) ) {
+		idVec3 forward = delta;
+		forward.z *= 0.1f;
+		const float distance = forward.Normalize( );
+		const int	skill	 = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
+		const float speed	 = 50 + 10 * skill;
+		int			delay	 = 0;
+		if ( advance && distance < 256 + gameLocal.random.RandomFloat( ) * 2840 ) {
+			velocity += forward * speed;
+		} else if ( distance < gameLocal.random.RandomFloat( ) * 128 ) {
+			const bool backing	= gameLocal.time < spawnArgs.GetInt( "backoffTime" );
+			const int  previous = spawnArgs.GetInt( "jetBackoffDelay" );
+			const int  roll = health > 50 && !backing && !previous ? DecisionDelay( 0, 10 + 20 * ( 2 - skill ) ) : 0;
+			delay			= jkx::RocketBackoffDelay( health, backing, previous, roll );
+			if ( !delay ) {
+				spawnArgs.SetInt( "backoffTime", gameLocal.time + DecisionDelay( 2000, 5000 ) );
+				velocity -= forward * ( 2 * speed );
+				if ( DebugActions( ) ) {
+					gameLocal.Printf( "JK3_BACKOFF actor=%s distance=%.1f speed=%.1f\n", GetName( ), distance, speed );
+				}
+			}
+		}
+		spawnArgs.SetInt( "jetBackoffDelay", delay );
+	} else if ( rocket ) {
+		spawnArgs.Delete( "jetBackoffDelay" );
 	}
 	if ( gameLocal.time >= spawnArgs.GetInt( "heightChange" ) ) {
 		const int height = int( enemy.ent->GetPhysics( )->GetBounds( )[ 1 ].z );
@@ -210,8 +241,8 @@ bool jkxStormtrooper::RocketTrooperJK3( ) {
 	}
 	TurnToward( enemy.lastKnownPosition );
 	const idVec3 delta = enemy.lastKnownPosition - physicsObj.GetOrigin( );
-	if ( RangedChaseEnabled( ) && !IsHoldingPosition( ) &&
-		 ( !enemy.fl.visible || delta.ToVec2( ).LengthSqr( ) > 256 * 256 ) ) {
+	if ( RangedChaseEnabled( ) && !IsHoldingPosition( ) && !enemy.fl.visible &&
+		 delta.ToVec2( ).LengthSqr( ) > 256 * 256 ) {
 		if ( move.moveCommand != MOVE_TO_ENEMY ) {
 			MoveToEnemy( );
 		}

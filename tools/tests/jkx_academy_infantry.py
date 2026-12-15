@@ -14,6 +14,7 @@ GROUPS = {
     "bounty": (("boba_fett", 420), ("boba_fett", 100)),
     "rocket": (("rockettrooper2officer", 420), ("rockettrooper2", 420)),
     "lane": (),
+    "backoff": (),
     "heavy": (("hazardtrooper", 420), ("hazardtrooperconcussion", 420)),
     "cloak": (("saboteursniper", 420),),
     "ranged": (("saboteursniper", 420), ("gran2", 53), ("gran", 380)),
@@ -42,6 +43,12 @@ def run(q4, skill, group):
                      "waitMsec 500", "testMission victim",
                      f'spawn academy_{role} name hunter {flags} team 1 origin "{600-gap} -4643 905" angle 0 neverDormant 1',
                      f"waitMsec {duration}", "testMission hunter", "testMission victim", "remove hunter", "remove victim", "waitMsec 2000"]
+    if group == "backoff":
+        commands += [
+            'spawn rosh_penin_noforce name victim team 0 ignore_enemies 1 health 500 origin "600 -4643 905" angle 180 passive 1 neverDormant 1',
+            "waitMsec 500",
+            'spawn academy_rockettrooper2officer name officer team 1 health 50 origin "544 -4643 905" angle 0 neverDormant 1',
+            "waitMsec 2000", "testMission officer"]
     if group == "heavy":
         commands += [
             'spawn rosh_penin_noforce name partner team 0 ignore_enemies 1 health 5000 origin "600 -4643 905" angle 180 passive 1 neverDormant 1',
@@ -92,6 +99,11 @@ def run(q4, skill, group):
     finally:
         cfg.unlink(missing_ok=True)
     assert not re.search(r"WARNING: .*file effects/jk3/(?:boba|rockettrooper)/.*\.fx, line", log)
+    if group == "backoff":
+        impulses = re.findall(r"JK3_BACKOFF actor=officer distance=([\d.]+) speed=([\d.]+)", log)
+        print("retreat", impulses)
+        assert impulses and all(float(d) < 128 and float(v) == 50 + 10 * skill for d, v in impulses)
+        assert "JK3_JET actor=officer" in log
     if group == "routes":
         print(*re.findall(r"(?:JK3_RELOCATE|testMission: name=scout).*", log), sep="\n")
         for sniper in (0, 1):

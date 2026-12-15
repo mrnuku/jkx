@@ -82,6 +82,11 @@ constexpr int TroopSide( int index, bool hazard ) {
 	return index == 0 ? 0 : ( index % 2 ? 1 : -1 ) * ( hazard ? 50 : 20 );
 }
 
+// RT_Flying_Hunt counts decisions, not milliseconds. Roll only when starting a delay.
+constexpr int RocketBackoffDelay( int health, bool backing, int delay, int roll ) {
+	return health <= 50 || backing ? 0 : ( delay > 0 ? delay - 1 : roll );
+}
+
 constexpr bool JetJumpRange( bool rocket, float span, float height ) {
 	return span > 0 && span <= ( rocket ? 1200 : 750 ) && height >= ( rocket ? -1000 : -450 ) &&
 		   ( span >= 256 || height <= -32 || height >= 32 );
