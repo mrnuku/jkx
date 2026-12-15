@@ -1037,6 +1037,8 @@ def academy_spawn(args):
                 'waitMsec 6000\nset in_movementProbe _moveUp\nwaitMsec 100\nset in_movementProbe ""\n'
                 'waitMsec 1800\nset in_movementProbe _forward\nwaitMsec 500\nset in_movementProbe ""\n'
                 + (combat if args.academy_combat else 'waitMsec 1000\n') + 'echo ACADEMY_SPAWN_END\n')
+            if args.academy_hilts and i <= 2:
+                actions = actions.replace("_impulse0", "_impulse59\nwaitMsec 850\n_impulse59\nwaitMsec 850\n_impulse0")
             if args.team_power:
                 command = 'force_healother' if args.team_power == 'heal' else 'force_forcepowerother'
                 prepare = ('set in_presentationViewProbeAttack 1\nwaitMsec 4500\nset in_presentationViewProbeAttack 0\n'
@@ -1104,6 +1106,16 @@ def academy_spawn(args):
                 if line not in authority or any(line not in peer.read_text(errors="replace") for peer in clients):
                     raise RuntimeError(f"Missing replicated loadout {line}")
                 if slot < 2:
+                    expected = (["1", "6"], ["2", "7"])[slot]
+                    for trace in (authority, local):
+                        toggles = re.findall(rf"JKX_STYLE slot={slot} time=\d+ style=(\d+) queue=0", trace)
+                        if toggles != expected:
+                            raise RuntimeError(f"Blade toggle styles {toggles} vs {expected}")
+                    for trace in [authority, local] + ([clients[0].read_text(errors="replace")] if slot else []):
+                        disabled = f"JKX_BLADE slot={slot} active=0 masks=1/0"
+                        enabled = f"JKX_BLADE slot={slot} active=1 masks=" + ("1/1", "3/0")[slot]
+                        if disabled not in trace or enabled not in trace.split(disabled, 1)[1]:
+                            raise RuntimeError(f"Missing blade mask cycle for slot {slot}")
                     extra = ("SABER_EXTRA slot=2 blade=1", "SABER_EXTRA slot=1 blade=2")[slot]
                     if extra not in local or extra not in authority:
                         raise RuntimeError(f"Missing blade {extra}")
