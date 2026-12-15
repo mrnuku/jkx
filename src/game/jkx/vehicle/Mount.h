@@ -52,6 +52,9 @@ private:
 	void AttachRiders( );
 	void RunPrePhysics( ) override;
 	void DriveATST( const usercmd_t &cmd, const idAngles &angles );
+	void Event_StartNavGoal( const char *goalName );
+	void Event_NavGoalStatus( const char *goalName );
+	void ATSTPatrol( );
 	void ATSTAttack( );
 	jkxMount *AnimalUpdateLeader( );
 	void AnimalDefault( );

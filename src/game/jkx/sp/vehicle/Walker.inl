@@ -68,6 +68,65 @@ bool jkxMount::FireATST( idEntity *owner, int index, const idVec3 &aim ) {
 	return true;
 }
 
+// Both SP behavior sets walk to assigned markers during patrol and idle.
+// A pending task belongs to one marker instance, even if a name is reused.
+void jkxMount::Event_StartNavGoal( const char *goalName ) {
+	idEntity *goal = jkxNPC::FindNavGoal( *this, goalName );
+	if ( !spawnArgs.GetBool( "autonomous" ) || health <= 0 || !goal ) {
+		gameLocal.Warning( "JKX_NAVGOAL_INVALID %s: '%s'", GetName( ), goalName );
+		idThread::ReturnInt( -1 );
+		return;
+	}
+	spawnArgs.Set( "walkerGoalName", goalName );
+	spawnArgs.SetInt( "walkerGoal", gameLocal.GetSpawnId( goal ) );
+	spawnArgs.SetInt( "walkerGoalStatus",
+					  jkxNPC::NavGoalOverlapsAt( physicsObj, *goal, physicsObj.GetOrigin( ) ) ? 1 : 0 );
+	spawnArgs.Delete( "walkerDistance" );
+	Event_NavGoalStatus( goalName );
+}
+
+void jkxMount::Event_NavGoalStatus( const char *goalName ) {
+	const bool current = health > 0 && !idStr::Icmp( spawnArgs.GetString( "walkerGoalName" ), goalName );
+	idThread::ReturnInt( current ? spawnArgs.GetInt( "walkerGoalStatus", "-1" ) : -1 );
+}
+
+void jkxMount::ATSTPatrol( ) {
+	usercmd_t cmd = { };
+	if ( spawnArgs.GetInt( "walkerGoalStatus", "-1" ) ) {
+		DriveATST( cmd, viewAngles );
+		return;
+	}
+	idEntityPtr<idEntity> marker;
+	marker.SetSpawnId( spawnArgs.GetInt( "walkerGoal" ) );
+	idEntity	*goal	= marker.GetEntity( );
+	const idVec3 origin = physicsObj.GetOrigin( );
+	int			 status = -1;
+	if ( goal && jkxNPC::NavGoalOverlapsAt( physicsObj, *goal, origin ) ) {
+		status = 1;
+	} else if ( goal ) {
+		const idVec3 delta	  = goal->GetPhysics( )->GetOrigin( ) - origin;
+		const float	 distance = delta.ToVec2( ).Length( );
+		if ( !spawnArgs.FindKey( "walkerDistance" ) || distance < spawnArgs.GetFloat( "walkerDistance" ) - 1.0f ) {
+			spawnArgs.SetFloat( "walkerDistance", distance );
+			spawnArgs.SetInt( "walkerProgress", gameLocal.time );
+		}
+		const float timeout = ai_scriptedMoveTimeout.GetFloat( );
+		if ( timeout <= 0 || gameLocal.time - spawnArgs.GetInt( "walkerProgress" ) < SEC2MS( timeout ) ) {
+			if ( distance > 0 ) {
+				cmd.forwardmove = 127;
+			}
+			DriveATST( cmd, distance > 0 ? delta.ToAngles( ) : viewAngles );
+			return;
+		}
+	}
+	spawnArgs.SetInt( "walkerGoalStatus", status );
+	DriveATST( cmd, viewAngles );
+	if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
+		gameLocal.Printf( "walkerGoal %d %s %s status=%d origin=%s\n", gameLocal.time, GetName( ),
+						  spawnArgs.GetString( "walkerGoalName" ), status, origin.ToString( 1 ) );
+	}
+}
+
 void jkxMount::ATSTAttack( ) {
 	idEntityPtr<idActor> enemy;
 	enemy.SetSpawnId( spawnArgs.GetInt( "walkerEnemy" ) );
@@ -77,7 +136,7 @@ void jkxMount::ATSTAttack( ) {
 	idActor		*target = enemy.GetEntity( );
 	if ( !target || target->health <= 0 || target->IsHidden( ) || target->fl.notarget || target->team == team ) {
 		target = NULL;
-		if ( gameLocal.time >= spawnArgs.GetInt( "nextScan" ) ) {
+		if ( spawnArgs.GetBool( "look_for_enemies", "1" ) && gameLocal.time >= spawnArgs.GetInt( "nextScan" ) ) {
 			spawnArgs.SetInt( "nextScan", gameLocal.time + 250 );
 			float best = Square( spawnArgs.GetFloat( "visrange", "4096" ) );
 			for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent; ent = ent->spawnNode.Next( ) ) {
@@ -102,8 +161,12 @@ void jkxMount::ATSTAttack( ) {
 	}
 	usercmd_t cmd = { };
 	if ( !target ) {
-		DriveATST( cmd, viewAngles );
+		ATSTPatrol( );
 		return;
+	}
+	// Do not count time spent fighting against the no-progress timeout.
+	if ( !spawnArgs.GetInt( "walkerGoalStatus", "-1" ) ) {
+		spawnArgs.Delete( "walkerDistance" );
 	}
 	const idVec3 aim   = target->GetEyePosition( );
 	const idVec3 delta = aim - eye;
