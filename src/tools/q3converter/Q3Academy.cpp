@@ -976,6 +976,7 @@ bool Animations( assetSet_t &assets, bool students, idStrList &clips ) {
 }
 
 #include "Q3Duelists.inl"
+#include "Q3Vehicles.inl"
 
 bool SkinJob( assetSet_t &assets, const idList<assetReference_t> &sources, const char *role, const char *actor,
 			  idStr &jobs ) {
@@ -1489,6 +1490,9 @@ bool Arsenal( assetSet_t &assets ) {
 
 bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 	const idStr task = args.Argv( 3 );
+	if ( task == "vehicles" ) {
+		return Vehicles( assets );
+	}
 	if ( task == "sabers" ) {
 		idStr definitions;
 		idStr jobs;
