@@ -16,6 +16,7 @@
 #include "Player.h"
 #include "PlayerDefinition.h"
 #include "ForceLoadout.h"
+#include "TeamForce.h"
 #include "../jk2mp/Charge.h"
 #include "../jk2mp/SeekerDrone.h"
 #include "../jk2mp/PortableShield.h"
@@ -287,6 +288,7 @@ void jkxMultiplayerPlayer::Spawn( ) {
 
 void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &angles ) {
 	predictedBolts.Clear( );
+	teamPowerReady = 0;
 	if ( shockDeadline ) {
 		shockDeadline = gameLocal.time;
 	}
@@ -1819,6 +1821,57 @@ void jkxMultiplayerPlayer::ApplyImpulseCommand( int impulse ) {
 	if ( d_predictionLog.GetBool( ) && gameLocal.isNewFrame ) {
 		gameLocal.Printf( "JKX_STYLE slot=%d time=%d style=%d queue=%d\n", entityNumber, gameLocal.time, SaberStyle( ),
 						  predicted.style.saberCycleQueue );
+	}
+}
+
+// Both titles select every eligible teammate before computing the per-player share.
+// The legalized alignment allows only one team power per life.
+void jkxMultiplayerPlayer::ForceTeamPower( bool heal ) {
+	if ( gameLocal.isClient || !gameLocal.IsTeamGame( ) || health <= 0 || spectating || noclip ||
+		 gameLocal.mpGame.ArenaCampaignLocksPlayers( ) || IsInVehicle( ) ) {
+		return;
+	}
+	const int rank = ForceRank( heal ? "force_team_heal_level" : "force_team_force_level" );
+	if ( !jkx::CanUseTeamPower( rank, predicted.forcePower, gameLocal.time, teamPowerReady ) ) {
+		return;
+	}
+	const idVec3									  origin = GetPhysics( )->GetOrigin( );
+	const int										  radius = jkx::TeamPowerRadius( rank );
+	const pvsHandle_t								  pvs	 = gameLocal.pvs.SetupCurrentPVS( origin );
+	idStaticList<jkxMultiplayerPlayer *, MAX_CLIENTS> recipients;
+	for ( int i = 0; i < gameLocal.numClients; ++i ) {
+		idPlayer *other = gameLocal.GetClientByNum( i );
+		if ( !other || other == this || !other->IsType( jkxMultiplayerPlayer::Type ) || other->team != team ||
+			 other->GetInstance( ) != GetInstance( ) || other->spectating || other->health <= 0 ) {
+			continue;
+		}
+		jkxMultiplayerPlayer *target = static_cast<jkxMultiplayerPlayer *>( other );
+		if ( heal ? target->health >= target->inventory.maxHealth : target->predicted.forcePower >= 100 ) {
+			continue;
+		}
+		const idVec3 position = target->GetPhysics( )->GetOrigin( );
+		if ( ( position - origin ).LengthSqr( ) <= Square( radius ) && gameLocal.pvs.InCurrentPVS( pvs, position ) ) {
+			recipients.Append( target );
+		}
+	}
+	gameLocal.pvs.FreeCurrentPVS( pvs );
+	const int amount = jkx::TeamPowerAmount( recipients.Num( ) );
+	if ( !amount ) {
+		return;
+	}
+	predicted.forcePower -= jkx::TeamPowerCost( rank );
+	teamPowerReady = gameLocal.time + 2000;
+	for ( int i = 0; i < recipients.Num( ); ++i ) {
+		jkxMultiplayerPlayer &target   = *recipients[ i ];
+		int					 &resource = heal ? target.health : target.predicted.forcePower;
+		const int			  before   = resource;
+		resource					   = Min( heal ? target.inventory.maxHealth : 100, before + amount );
+		if ( d_predictionLog.GetBool( ) ) {
+			gameLocal.Printf(
+				"JKX_TEAM_POWER slot=%d target=%d heal=%d time=%d energy=%d before=%d after=%d count=%d\n",
+				entityNumber, target.entityNumber, int( heal ), gameLocal.time, predicted.forcePower, before, resource,
+				recipients.Num( ) );
+		}
 	}
 }
 

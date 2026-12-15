@@ -314,3 +314,11 @@ Native assertions cover alignment, team powers, disabled Speed, an over-budget r
 ### Team FFA alignment
 
 Academy WP_InitForcePowers forces red to dark and blue to light when g_forceBasedTeams is enabled. Q4 MPMatchCommandSide identifies Marine as red and Strogg as blue. FFA2 with --academy-teams and latency 100 reversed the requested alignment on each client. The server and respective owners agreed on red 011110111000111111 and blue 111111000111001111, retaining only the matching team power. This tests allocation independently of activation.
+
+### Academy multiplayer team powers
+
+Both MP variants dispatch `ForceTeamHeal` and `ForceTeamForceReplenish` from game/w_force.c. Neither SP campaign uses this team allocation. Both MP tables in bg_pmove.c charge 50/33/25 points by rank. The radius is 256/384/512 world units by rank. Independently, one, two or more recipients get 50/33/25 each, capped at maximum. Academy rejects another cast through the 2,000 ms deadline. Outcast lacks that debounce and its activation remains unported.
+
+[ForceTeamPower](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::ForceTeamPower") owns Academy approval on the server. Q4 carries the input and snapshots and supplies the PVS. The server filters by instance, team, life, capacity and radius before spending once. No eligible player means no cost or deadline. Alignment makes the two commands mutually exclusive per life. Recipient audiovisual events and exclusions such as private duels and Ysalamiri remain open.
+
+Two-client Team DM, staged Academy Pit contact arena, 2026-12-15. The --team-power heal fixture raised 35 HP to 85. The energy fixture with 100 ms latency raised 23 Force to 73. Both recipients observed the server result in local state. Each rank-one caster retained 50 Force and the second request 500 ms later produced no second transfer. Empty selection and larger groups have policy checks only.

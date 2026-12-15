@@ -100,6 +100,7 @@ public:
 										lastImpulseBit );
 	}
 	void PredictImpulse( int impulse );
+	void ForceTeamPower( bool heal );
 	void AcknowledgeSaberSelection( );
 
 	void PredictBladeState( ) {
@@ -276,6 +277,7 @@ private:
 	void PresentBinoculars( idInterpolate<float> &viewFov );
 	void ApplyImpulseCommand( int impulse );
 	void ApplyForceImpulse( int impulse );
+	int teamPowerReady = 0;
 	void RunSaberThrow( const usercmd_t &cmd );
 	void CheckThrownSaberDamage( int touched, float distance );
 	bool BlockThrownSaber( const idVec3 &point );

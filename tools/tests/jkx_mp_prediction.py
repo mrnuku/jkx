@@ -993,6 +993,8 @@ def academy_spawn(args):
         'set in_presentationViewProbeAttack 1\nwaitMsec 1100\nset in_presentationViewProbeAttack 0\n'
         'waitMsec 1100\nset in_presentationViewProbeZoom 1\nwaitMsec 740\n'
         'set in_presentationViewProbeZoom 0\nwaitMsec 1300\n')
+    if args.team_power:
+        allocations = (allocations[0 if args.team_power == "heal" else 1],) * 2
     arena_name = "jk3/" + args.academy_spawn
     if not (RUNTIME / f"jkx/maps/{arena_name}.proc").is_file():
         raise FileNotFoundError(arena_name)
@@ -1002,9 +1004,11 @@ def academy_spawn(args):
                     net_clientServerTimeout=240, net_serverClientTimeout=240, si_warmup=0)
     if args.academy_teams:
         settings["si_gameType"] = "Team DM"
+    if args.team_power:
+        settings.update(si_autoBalance=0, si_teamDamage=1)
     try:
         server, log = launch(args, "server", dict(settings, net_port=28990, net_serverDedicated=1,
-                             g_forceBasedTeams=int(args.academy_teams),
+                             g_forceBasedTeams=int(args.academy_teams and not args.team_power),
                              si_pure=0, si_maxPlayers=4, si_countDown=4, si_mapCycle=arena_name,
                              g_mapRotation=0, g_mapQueue=0, g_mapPick=0, bot_minPlayers=0),
                              ["+spawnServer", arena_name])
@@ -1015,10 +1019,19 @@ def academy_spawn(args):
             role = f"client{i}"
             game = OUT / role / "jkx"
             game.mkdir(parents=True, exist_ok=True)
-            (game / "academy_spawn.cfg").write_text(
+            actions = (
                 'waitMsec 6000\nset in_movementProbe _moveUp\nwaitMsec 100\nset in_movementProbe ""\n'
                 'waitMsec 1800\nset in_movementProbe _forward\nwaitMsec 500\nset in_movementProbe ""\n'
                 + (combat if args.academy_combat else 'waitMsec 1000\n') + 'echo ACADEMY_SPAWN_END\n')
+            if args.team_power:
+                command = 'force_healother' if args.team_power == 'heal' else 'force_forcepowerother'
+                prepare = ('set in_presentationViewProbeAttack 1\nwaitMsec 4500\nset in_presentationViewProbeAttack 0\n'
+                           if args.team_power == 'heal' else 'waitMsec 2500\n')
+                actions = ('waitMsec 2500\nset ui_team Marine\nwaitMsec 4500\n_impulse0\nwaitMsec 2000\n' +
+                           (prepare + f'{command}\nwaitMsec 500\n{command}\n' if i == 2 else
+                            ('_impulse56\nwaitMsec 5000\n' * 8 if args.team_power == 'energy' else 'waitMsec 7000\n')) +
+                           'waitMsec 1800\necho ACADEMY_SPAWN_END\n')
+            (game / "academy_spawn.cfg").write_text(actions)
             client, path = launch(args, role, dict(settings, net_port=28990+i, ui_name=role, ui_spectate="Play",
                                   forcepowers=allocations[i - 1][0], ui_team="Marine" if i % 2 else "Strogg",
                                   net_forceLatency=args.latency, net_forceJitter=args.jitter,
@@ -1027,8 +1040,25 @@ def academy_spawn(args):
                                   ["+connect", "127.0.0.1:28990"])
             jobs.append(client)
             clients.append(path)
-            wait(client, path, "ACADEMY_SPAWN_END", timeout=420, server=server)
+            token = "JKX_MOVE client=0" if args.team_power and i == 1 else "ACADEMY_SPAWN_END"
+            wait(client, path, token, timeout=420, server=server)
         authority = log.read_text(errors="replace")
+        if args.team_power:
+            heal = int(args.team_power == "heal")
+            events = re.findall(rf"JKX_TEAM_POWER slot=1 target=0 heal={heal} time=(\d+) energy=(\d+) before=(\d+) after=(\d+) count=1", authority)
+            if len(events) != 1:
+                raise RuntimeError(f"Expected one team cast, got {events}")
+            time_ms, remaining, before, after = map(int, events[0])
+            if remaining != 50 or before >= after or after != min(100, before + 50):
+                raise RuntimeError(events)
+            key = "hp" if heal else "energy"
+            recipient = clients[0].read_text(errors="replace")
+            samples = re.findall(rf"JKX_MOVE client=0 .*?frame=(\d+) replay=0 .*?{key}=(\d+)", recipient)
+            if not any(time_ms <= int(frame) * 16 <= time_ms + 1400 and int(value) == after
+                       for frame, value in samples):
+                raise RuntimeError(f"No replicated {key}={after} after {time_ms}")
+            print(args.team_power, events)
+            return
         for slot, path in enumerate(clients):
             _, side, powers, weapons = allocations[slot]
             expected = f"slot={slot} side={side} powers={powers}"
@@ -2830,7 +2860,12 @@ if __name__ == "__main__":
     scenario.add_argument("--respawn", action="store_true")
     scenario.add_argument("--reconnect", action="store_true")
     parser.add_argument("--last-alt", action="store_true", help="Request guided fire with one remaining rocket")
+    scenario.add_argument("--team-power", choices=("energy", "heal"))
     args = parser.parse_args()
+    if args.team_power:
+        args.clients = 2
+        args.academy_spawn = "pit_mp_contact"
+        args.academy_teams = True
     if args.academy_contact and not (args.contact or args.idle_blade):
         parser.error("--academy-contact requires --contact or --idle-blade")
     if (args.academy_teams or args.academy_combat) and not args.academy_spawn:
