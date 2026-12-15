@@ -380,3 +380,5 @@ The two campaign paths retain their existing scripted ammo and charge rules. JK2
 
 The FFA2 baseline at latency 100 drained blaster ammo down to 94 before release. After correcting that rule, the client expired all three previews before authoritative frames arrived 17 to 19 ticks later. [Preview expiry](../../src/game/jkx/mp/BoltPrediction.cpp "jkxBoltPrediction::Update") now waits for Q4's snapshot clock to reach launch, bounded by the native prediction limit. A repeat matched server and owner frames 1352, 1402 and 1529 with 100 ammo throughout, three previews, three handoffs and three rendered server entities. Charge levels were 1, 1 and 3. Remote spectator presentation and damage remain separate checks.
 The JK2MP Pit two-client regression at latency 100 rendered the close shot on both clients and matched target and authority at 89 HP.
+
+The subsequent two-client Academy combat check at latency 100 matched three server launches from slot 1 to the remote client's render records. Spawn IDs 944039, 948135 and 952231 drew three, three and seven layers respectively.

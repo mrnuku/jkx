@@ -225,6 +225,7 @@ static_assert( jkx::BotWeaponCanLead( 3 ) == 0 );
 #include "src/game/jkx/mp/PlayerDefinition.h"
 #include "src/game/jkx/mp/ForceLoadout.h"
 #include "src/game/jkx/jk3mp/Pistol.h"
+#include "src/game/jkx/jk3mp/SaberContact.h"
 #include "src/game/jkx/vehicle/Boarding.h"
 #include "src/game/jkx/sp/script/ActorPolicy.h"
 #include "src/game/jkx/sp/script/FramePolicy.h"
@@ -2248,3 +2249,30 @@ static_assert( jkx::PistolDamageJK3MP( false, 1 ) == 10 );
 static_assert( jkx::PistolDamageJK3MP( true, 1 ) == 15 );
 static_assert( jkx::PistolDamageJK3MP( true, 3 ) == 51 );
 static_assert( jkx::PistolDamageJK3MP( true, 5 ) == 85 );
+
+static_assert( jkx::SaberTraceDamageJK3MP( jkx::LS_READY, 2, 351, 0, 0, 100, 350 ) == 1 );
+static_assert( jkx::SaberTraceDamageJK3MP( jkx::LS_READY, 2, 350, 0, 0, 100, 350 ) == 0 );
+static_assert( jkx::SaberTraceDamageJK3MP( jkx::LS_A_T2B, 3, 250, 100, 400, 0, 350 ) == 120 );
+static_assert( jkx::SaberTraceDamageJK3MP( jkx::LS_A_T2B, 3, 175, 100, 400, 0, 350 ) == 60 );
+static_assert( jkx::SaberBodyDamageJK3MP( jkx::LS_A_T2B, 35, true ) == 24 );
+static_assert( jkx::SaberBodyDamageJK3MP( jkx::LS_A_T2B, 60, true ) == 30 );
+static_assert( jkx::SaberBodyDamageJK3MP( jkx::LS_A_T2B, 60, false ) == 60 );
+
+static_assert( jkx::SaberTraceDamageJK3MP( jkx::LS_A_FLIP_STAB, 2, 250, 100, 400, 0, 0 ) == 85 );
+static_assert( jkx::SaberTraceDamageJK3MP( jkx::LS_A_FLIP_STAB, 2, 280, 100, 400, 0, 0 ) == 2 );
+static_assert( jkx::SaberTraceDamageJK3MP( jkx::LS_A_LUNGE, 1, 280, 100, 400, 0, 0 ) == 2 );
+
+constexpr bool AcademyWoundRecovery( ) {
+	int idle   = 0;
+	int attack = 0;
+	jkx::RecordSaberWoundJK3MP( 50, jkx::saberContact_t::MISS, idle, attack );
+	if ( idle || attack ) {
+		return false;
+	}
+	jkx::RecordSaberWoundJK3MP( 100, jkx::saberContact_t::HIT, idle, attack );
+	return idle == 450 && attack == 200 &&
+		   !jkx::SaberTraceDamageJK3MP( jkx::LS_A_T2B, 2, 200, 100, 400, attack, idle ) &&
+		   jkx::SaberTraceDamageJK3MP( jkx::LS_A_T2B, 2, 201, 100, 400, attack, idle ) == 60;
+}
+
+static_assert( AcademyWoundRecovery( ) );

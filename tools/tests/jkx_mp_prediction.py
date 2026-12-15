@@ -1030,6 +1030,17 @@ def academy_spawn(args):
             print(f"Slot {slot} largest baseline {max(sizes)}")
             local = path.read_text(errors="replace")
             if args.academy_combat:
+                if weapons & (1 << 2):
+                    cut = rf"JKX_CUT slot={slot} frame=\d+ move=(\d+) start=(\d+) end=(\d+) phase=(\d+) style=(\d+) clip=(\w+)"
+                    phases = list(dict.fromkeys(re.findall(cut, authority)))
+                    predicted = list(dict.fromkeys(re.findall(cut, local)))
+                    if phases != predicted or [row[3] for row in phases] != ["1", "2", "4"]:
+                        raise RuntimeError(f"Saber sequence mismatch {phases} vs {predicted}")
+                    style = min(int(powers[15]), 2)
+                    if any(int(row[4]) != style or not row[5].startswith(f"BOTH_{prefix}{style}_")
+                           for prefix, row in zip("SAR", phases)):
+                        raise RuntimeError(f"Saber pose mismatch for style {style} in {phases}")
+                    print(f"Slot {slot} saber windup, strike and recovery {phases}")
                 pattern = rf"JKX_SHOT slot={slot} frame=(\d+) weapon=0 alt=(\d) cost=0 remaining=100 projectiles=1"
                 shots = re.findall(pattern, authority)
                 if [alt for _, alt in shots] != ["0", "0", "1"] or shots != re.findall(pattern, local):
