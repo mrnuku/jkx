@@ -4003,8 +4003,8 @@ void idPlayer::SpawnToPoint( const idVec3 &spawn_origin, const idAngles &spawn_a
 		}
 	}
 
-	// JK2MP traces the posed player. A solid combat box would block the wrist as world geometry.
-	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+	// JK multiplayer traces the posed player. A solid combat box would block the wrist as world geometry.
+	if ( IsType( jkxMultiplayerPlayer::Type ) ) {
 		use_combat_bbox = false;
 		LinkCombat( );
 	} else if ( gameLocal.isMultiplayer ) {
@@ -4463,8 +4463,8 @@ composite model.
 ==============
 */
 void idPlayer::UpdateModelSetup( bool forceReload ) {
-	// The Outcast body and its joint bindings come from the network entity definition.
-	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+	// The multiplayer body and its joint bindings come from the network entity definition.
+	if ( IsType( jkxMultiplayerPlayer::Type ) ) {
 		return;
 	}
 	const idDict* dict;
@@ -16556,7 +16556,7 @@ idVec3 idPlayer::GetEyePosition( void ) const {
  
 	if ( WantSmoothing() ) {
 		org = predictedOrigin;
-		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+		if ( IsType( jkxMultiplayerPlayer::Type ) ) {
 			// PredictionErrorDecay smooths the model origin. Eye height is
 			// measured from the physics origin on both sides of the network.
 			org -= modelOffset * ( viewAxis * GetPhysics( )->GetAxis( ) );

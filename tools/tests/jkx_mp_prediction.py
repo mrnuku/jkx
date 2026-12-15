@@ -1,4 +1,4 @@
-"""Build the JK2MP Pit fixture and run isolated native loopback sessions."""
+"""Run isolated native loopback sessions on Pit fixtures and staged Academy arenas."""
 import argparse
 import os
 from pathlib import Path
@@ -97,7 +97,7 @@ def launch(args, role, options, commands):
                     r_borderless=0, r_borderlessDefaultMigrated=1, r_mode=-1, r_screen=1,
                     r_customWidth=1280, r_customHeight=720, r_windowWidth=1280, r_windowHeight=720,
                     win_xpos=args.x + (1320 if role in ('client2', 'client3') else 0),
-                    win_ypos=845 if role == 'client3' else 80,
+                    win_ypos=845 if role in ('client3', 'client4') else 80,
                     d_predictionLog=1, r_swapInterval=0, com_maxfps=60)
     if args.hud_arena:
         settings.update(developer=1, r_useLightGrid=1)
@@ -959,6 +959,56 @@ def check_hud(data, slot, clients, mode):
     if f"JKX_MP_HUD local={slot} " not in after_stock:
         raise AssertionError("Classic did not resume after Stock")
     print(mode, slot, samples, "HUD samples matched", captures)
+
+
+def academy_spawn(args):
+    """Check authoritative FFA loadouts and receipt of local player commands for every slot."""
+    arena_name = "jk3/" + args.academy_spawn
+    if not (RUNTIME / f"jkx/maps/{arena_name}.proc").is_file():
+        raise FileNotFoundError(arena_name)
+    jobs = []
+    clients = []
+    settings = dict(win_noActivate=1, com_showFPS=1, com_showLightCount=1, r_useLightGrid=1,
+                    net_clientServerTimeout=240, net_serverClientTimeout=240, si_warmup=0)
+    try:
+        server, log = launch(args, "server", dict(settings, net_port=28990, net_serverDedicated=1,
+                             si_pure=0, si_maxPlayers=4, si_countDown=4, si_mapCycle=arena_name,
+                             g_mapRotation=0, g_mapQueue=0, g_mapPick=0, bot_minPlayers=0),
+                             ["+spawnServer", arena_name])
+        jobs.append(server)
+        position_server_console(server, args.x)
+        wait(server, log, "Server spawned on port 28990", timeout=420)
+        for i in range(1, args.clients + 1):
+            role = f"client{i}"
+            game = OUT / role / "jkx"
+            game.mkdir(parents=True, exist_ok=True)
+            (game / "academy_spawn.cfg").write_text(
+                'waitMsec 6000\nset in_movementProbe _forward\nwaitMsec 500\nset in_movementProbe ""\n'
+                'waitMsec 1000\necho ACADEMY_SPAWN_END\n')
+            client, path = launch(args, role, dict(settings, net_port=28990+i, ui_name=role, ui_spectate="Play",
+                                  net_forceLatency=args.latency, net_forceJitter=args.jitter,
+                                  net_forceDrop=args.drop, net_forceSeed=40708,
+                                  g_autoExecAfterMapLoad="academy_spawn.cfg", g_autoExecAfterMapLoadDelayMs=500),
+                                  ["+connect", "127.0.0.1:28990"])
+            jobs.append(client)
+            clients.append(path)
+            wait(client, path, "ACADEMY_SPAWN_END", timeout=420, server=server)
+        authority = log.read_text(errors="replace")
+        for slot, path in enumerate(clients):
+            if not re.search(rf"JKX_FFA_START slot={slot} life=\d+ weapons=5 ammo=100\b", authority):
+                raise RuntimeError(f"Incorrect Academy loadout for {slot} in {log}")
+            for data in (authority, path.read_text(errors="replace")):
+                samples = re.findall(rf"JKX_MOVE client={slot} life=\d+ frame=\d+ replay=0 .*? x=([-\d.]+) y=([-\d.]+)", data)
+                if len(set(samples)) < 2:
+                    raise RuntimeError(f"No movement for slot {slot} in {path} or {log}")
+        if any(job.poll() is not None for job in jobs):
+            raise RuntimeError("Loopback process exited before all clients joined")
+        print(f"{arena_name} passed spawn and movement for {args.clients} clients")
+    finally:
+        for job in reversed(jobs):
+            if job.poll() is None:
+                job.terminate()
+                job.wait(timeout=10)
 
 
 def run(args):
@@ -2612,11 +2662,12 @@ if __name__ == "__main__":
     parser.add_argument("--compile", action="store_true")
     parser.add_argument("--hud-arena", help="Use an already converted JK2 arena for HUD loopback")
     parser.add_argument("--hud", choices=("ffa","duel"))
-    parser.add_argument("--clients", type=int, choices=[1, 2], default=1)
+    parser.add_argument("--clients", type=int, choices=[1, 2, 3, 4], default=1)
     parser.add_argument("--x", type=int, required=True, help="Secondary display window X")
     for option in ("latency", "jitter", "drop"):
         parser.add_argument("--" + option, type=int, default=0)
     scenario = parser.add_mutually_exclusive_group()
+    scenario.add_argument("--academy-spawn", choices=("ffa3", "ffa1", "ffa2", "ffa4", "ffa5"))
     scenario.add_argument("--lock", nargs="?", const="taps", choices=("taps", "cw", "ccw", "timeout", "push", "disconnect"))
     scenario.add_argument("--guard", choices=("held", "release", "approach", "mutual"))
     scenario.add_argument("--contact", action="store_true")
@@ -2665,6 +2716,13 @@ if __name__ == "__main__":
     scenario.add_argument("--reconnect", action="store_true")
     parser.add_argument("--last-alt", action="store_true", help="Request guided fire with one remaining rocket")
     args = parser.parse_args()
+    if args.academy_spawn:
+        if args.compile or args.hud or args.hud_arena:
+            parser.error("--academy-spawn uses an existing staged map without Pit or HUD setup")
+        academy_spawn(args)
+        raise SystemExit(0)
+    if args.clients > 2:
+        parser.error("More than two explicit clients requires --academy-spawn")
     if (args.expiry or args.mobility) and args.clients != 1:
         parser.error("--expiry and --mobility measure a single local player")
     if args.last_alt and args.empty != 8:

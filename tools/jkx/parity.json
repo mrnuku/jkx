@@ -32,9 +32,11 @@
             "cgame/cg_predict.c:CG_PredictPlayerState"
           ],
           "classification": "exclusive",
-          "notes": "Academy MP admission and behavior require independent qualification.",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::SpawnToPoint",
+          "notes": "Academy MP uses its own player definition and FFA equipment priority. Loadout validation, roster selection and Academy-specific replay fields remain open.",
           "status": {
-            "definition": "open",
+            "definition": "partial",
             "replay": "open"
           },
           "reference": "jkx-network-source-inventory.md#academy-multiplayer-specialization"

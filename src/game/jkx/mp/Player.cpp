@@ -332,11 +332,15 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	const bool ffa =
 		gameLocal.gameType == GAME_DM && gameLocal.world && !gameLocal.world->spawnArgs.GetBool( "predictionArsenal" );
 	if ( ffa ) {
-		jkxBotPersonality::ApplyForceRanks( *this );
-		const int  melee = ForceRank( "saber_offense" ) ? 2 : 12;
-		const bool bryar = !( gameLocal.serverInfo.GetInt( "g_weaponDisable" ) & ( 1 << 3 ) );
+		const jkx::gameVariant_t variant = gameLocal.GameVariant( );
+		if ( variant == jkx::gameVariant_t::JK2MP ) {
+			jkxBotPersonality::ApplyForceRanks( *this );
+		}
+		const bool saber = ForceRank( "saber_offense" ) != 0;
+		const int  melee = saber ? 2 : 12;
+		const bool bryar = jkx::StartWithBryar( variant, gameLocal.serverInfo.GetInt( "g_weaponDisable" ) );
 		spawnArgs.SetInt( "weapon_bits", ( 1 << melee ) | int( bryar ) );
-		spawnArgs.SetInt( "current_weapon", bryar ? 0 : melee );
+		spawnArgs.SetInt( "current_weapon", jkx::SpawnWeaponSlot( variant, saber, bryar ) );
 		spawnArgs.Set( "weapon", "" );
 		spawnArgs.SetInt( "ammo_blaster", 100 );
 		spawnArgs.SetInt( "ammo_rocketlauncher", 0 );

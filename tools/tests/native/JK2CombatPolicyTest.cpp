@@ -222,7 +222,7 @@ static_assert( !jkx::BotIsAChickenWuss( 40, 2, true, true, 64 ) );
 static_assert( jkx::BotIsAChickenWuss( 100, 2, false, false, 256 ) );
 static_assert( !jkx::BotIsAChickenWuss( 100, 1, false, true, 512 ) );
 static_assert( jkx::BotWeaponCanLead( 3 ) == 0 );
-#include "src/game/jkx/GameVariant.h"
+#include "src/game/jkx/mp/PlayerDefinition.h"
 #include "src/game/jkx/vehicle/Boarding.h"
 #include "src/game/jkx/sp/script/ActorPolicy.h"
 #include "src/game/jkx/sp/script/FramePolicy.h"
@@ -2217,3 +2217,10 @@ int main( ) {
 			   ? 0
 			   : 1;
 }
+
+static_assert( jkx::StartWithBryar( jkx::gameVariant_t::JK3MP, 8 ) );
+static_assert( !jkx::StartWithBryar( jkx::gameVariant_t::JK3MP, 16 ) );
+static_assert( !jkx::StartWithBryar( jkx::gameVariant_t::JK2MP, 8 ) );
+static_assert( jkx::SpawnWeaponSlot( jkx::gameVariant_t::JK3MP, true, true ) == 2 );
+static_assert( jkx::SpawnWeaponSlot( jkx::gameVariant_t::JK2MP, true, true ) == 0 );
+static_assert( jkx::SpawnWeaponSlot( jkx::gameVariant_t::JK3MP, false, false ) == 12 );
