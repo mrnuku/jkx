@@ -56,7 +56,7 @@ def arena(title):
     return "\n".join(rows) + "\n"
 
 
-def build(q4, title):
+def build(q4, title, navigation_only=False):
     folder = Path("jkx/maps") / title
     maps = PROFILE / folder
     maps.mkdir(exist_ok=True, parents=True)
@@ -76,14 +76,34 @@ def build(q4, title):
     text = arena(title)
     if source.exists() and source.read_text() != text:
         raise FileExistsError(f"Preserving edited {source}")
-    source.write_text(text)
-    for suffix in (".proc", ".cm", ".aas32", *GRID_SUFFIXES):
-        (maps / (name + suffix)).unlink(missing_ok=True)
-    log = run(name, ["+dmap", "savePath", "shadowOpt", "1", scene])
-    if re.search(r"\*{3,}\s+leaked|ERROR:|AAS navigation for .* was not fully rebuilt", log, re.I):
-        raise RuntimeError(f"Check {title}-{name}.log")
-    if len({compiled_geometry_crc(maps / (name + ext)) for ext in (".proc", ".cm", ".aas32")}) != 1:
+    if not navigation_only:
+        source.write_text(text)
+        for suffix in (".proc", ".cm", ".aas32", *GRID_SUFFIXES):
+            (maps / (name + suffix)).unlink(missing_ok=True)
+        log = run(name, ["+dmap", "savePath", "shadowOpt", "1", scene])
+        if re.search(r"\*{3,}\s+leaked|ERROR:|AAS navigation for .* was not fully rebuilt", log, re.I):
+            raise RuntimeError(f"Check {title}-{name}.log")
+    if not source.exists() or len({compiled_geometry_crc(maps / (name + ext)) for ext in (".proc", ".cm", ".aas32")}) != 1:
         raise ValueError(f"Inconsistent geometry {scene}")
+    # Vehicles are spawned at test time. Flood their hulls from the existing course start.
+    types = ["aas_walker"] + (["aas_swoop"] if title == "jk3" else [])
+    # Standalone runAAS writes to fs_cdpath. Only publish validated course hulls.
+    commands = []
+    outputs = [RUNTIME / folder / f"{name}.{hull}" for hull in types]
+    for hull, path in zip(types, outputs):
+        if path.exists():
+            raise FileExistsError(f"Preserving existing {path}")
+        commands += ["+runAAS", "-type", hull, "-playerFlood", scene]
+    run("vehicle-nav", commands + ["+quit"])
+    for hull, path in zip(types, outputs):
+        areas = re.search(r"^areas (\d+)", path.read_text(), re.M)
+        if not areas or int(areas[1]) < 2 or compiled_geometry_crc(path) != compiled_geometry_crc(maps / (name + ".proc")):
+            raise ValueError(f"Invalid navigation {path}")
+        print(scene, hull, areas[1], "areas")
+    for path in outputs:
+        path.replace(maps / path.name)
+    if navigation_only:
+        return
     print(scene, bake_scene_grid(run, PROFILE, name, bounces=1, map_dir=folder))
 
 
@@ -91,6 +111,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--title", choices=("jk2", "jk3", "both"), default="both")
+    parser.add_argument("--navigation-only", action="store_true")
     args = parser.parse_args()
     for variant in (("jk2", "jk3") if args.title == "both" else (args.title,)):
-        build(args.q4.resolve(strict=True), variant)
+        build(args.q4.resolve(strict=True), variant, args.navigation_only)

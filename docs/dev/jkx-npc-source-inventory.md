@@ -91,7 +91,7 @@ The roster audit counted 78 named definitions across 42 class values, including 
 - Imperial officer uses [`jkxStormtrooper`](../../src/tools/q3converter/Q3Convert.cpp).
 - Gonk uses [`jkxGonk`](../../content/jkx/def/gonk.def#L2).
 - Mouse uses [`jkxMouseDroid`](../../src/tools/q3converter/Q3Convert.cpp).
-- Probe uses [`jkxImperialProbe`](../../content/jkx/def/probe_runtime.def#L23).
+- Probe uses [`jkxImperialProbe`](../../content/jkx/def/probe_runtime.def#L25).
 - Interrogator uses [`jkxInterrogator`](../../content/jkx/def/interrogator_runtime.def#L3).
 - Sentry uses [`jkxSentry`](../../content/jkx/def/sentry.def#L3).
 - Galak Mech uses [`jkxGalakMech`](../../content/jkx/def/galak_mech.def#L15).

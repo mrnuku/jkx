@@ -303,6 +303,9 @@ static bool VehicleActor( assetSet_t &assets, const idList<assetReference_t> &so
 		return false;
 	}
 	output += "entityDef jk3_vehicle_" + key + " {\n\"inherit\" \"jk3_vehicle_profile_" + key + "\"\n";
+	if ( !type.Icmp( "VH_SPEEDER" ) ) {
+		output += "\"use_aas\" \"aas_swoop\"\n";
+	}
 	output += "\"title\" \"jk3\"\n\"spawnclass\" \"jkxMount\"\n\"use_combat_bbox\" \"1\"\n\"sound_bone\" \"origin\"\n";
 	output += va( "\"def_position\" \"mount_%s_position\"\n\"mins\" \"-%d -%d 0\"\n\"maxs\" \"%d %d %d\"\n", seat,
 				  radius, radius, radius, radius, height );
