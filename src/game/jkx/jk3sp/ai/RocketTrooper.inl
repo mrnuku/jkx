@@ -127,6 +127,10 @@ void jkxStormtrooper::AdjustFlySpeed( idVec3 &velocity ) {
 	if ( !enemy.ent->GetPhysics( )->HasGroundContacts( ) && enemy.ent->spawnArgs.GetBool( "jump_played_cue" ) &&
 		 enemy.ent->spawnArgs.FindKey( "jump_start_height" ) ) {
 		height = enemy.ent->spawnArgs.GetFloat( "jump_start_height" );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "JK3_HOVER_JUMP actor=%s t=%d target=%.1f takeoff=%.1f\n", GetName( ), gameLocal.time,
+							  enemy.lastKnownPosition.z, height );
+		}
 	}
 	if ( gameLocal.time >= spawnArgs.GetInt( "heightChange" ) ) {
 		spawnArgs.SetInt( "heightChange", gameLocal.time + DecisionDelay( 1000, 3000 ) );
