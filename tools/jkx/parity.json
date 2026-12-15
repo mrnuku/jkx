@@ -315,9 +315,11 @@
             "game/AI_GalakMech.cpp:Pilot_MasterUpdate"
           ],
           "classification": "exclusive",
-          "notes": "Acquire a seat, pursue and disengage on enemy loss. No mobile runtime owner qualified.",
+          "owner": "src/game/jkx/jk3sp/vehicle/Pilot.inl:jkxNPC::PilotMasterUpdate",
+          "decisionOwner": "JKX",
+          "notes": "Nearest free speeder within 1000 and same AAS route, retain target, board at 80 and steer through native input. Flank combat, avoidance and loss recovery are incomplete.",
           "status": {
-            "behavior": "missing"
+            "behavior": "partial"
           }
         },
         "jk3mp": {

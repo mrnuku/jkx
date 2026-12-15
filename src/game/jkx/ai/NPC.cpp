@@ -2,6 +2,8 @@
 #include "../../Target.h"
 #include "../../ai/AI_Manager.h"
 #include "NPC.h"
+#include "../vehicle/Mount.h"
+#include "../jk3sp/vehicle/Movement.h"
 #include "../sp/ai/Companion.h"
 #include "CeilingTurret.h"
 #include "Jedi.h"
@@ -136,6 +138,9 @@ void jkxNPC::RestoreCharm( ) {
 }
 
 void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	if ( IsInVehicle( ) && vehicleController.GetVehicle( )->IsType( jkxMount::Type ) ) {
+		ExitVehicle( true );
+	}
 	RestoreCharm( );
 	if ( !aifl.dead ) {
 		spawnArgs.SetInt( "deathTime", gameLocal.time );
@@ -144,6 +149,14 @@ void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const 
 }
 
 void jkxNPC::Spawn( ) {
+	if ( AcademyBehavior( ) && !spawnArgs.FindKey( "pilot" ) ) {
+		const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
+		if ( weapon == jkx::weapon_t::WP_BLASTER || weapon == jkx::weapon_t::WP_BLASTER_PISTOL ||
+			 weapon == jkx::weapon_t::WP_BOWCASTER || weapon == jkx::weapon_t::WP_REPEATER ||
+			 weapon == jkx::weapon_t::WP_FLECHETTE ) {
+			spawnArgs.SetBool( "pilot", true );
+		}
+	}
 	// Actors can be visible before their first AI or cinematic command. Seed the
 	// split channels so those commands can replace either half independently.
 	const idDeclModelDef *model = animator.ModelDef( );
@@ -609,6 +622,8 @@ void jkxNPC::Present( ) {
 	renderEntity.bounds = animated;
 }
 
+#include "../jk3sp/vehicle/Pilot.inl"
+
 void jkxNPC::Think( ) {
 	if ( spawnArgs.FindKey( "staffFall" ) && UpdateStaffFall( ) ) {
 		idAnimatedEntity::Think( );
@@ -621,6 +636,10 @@ void jkxNPC::Think( ) {
 	if ( health > 0 && spawnArgs.GetBool( "playerControlled" ) ) {
 		idAnimatedEntity::Think( );
 		TouchTriggers( );
+		return;
+	}
+	if ( AcademyBehavior( ) && health > 0 && !aifl.dead && !aifl.scripted && !CinematicOwnsBehavior( ) &&
+		 !IsFrozenSolid( ) && ( thinkFlags & TH_THINK ) && PilotMasterUpdate( ) ) {
 		return;
 	}
 	// Academy checks door triggers even while cinematic actors hold their marks.
@@ -989,6 +1008,7 @@ STATE( "Legs_MarchHold", jkxNPC::State_Legs_MarchHold )
 STATE( "Torso_ForcedMarch", jkxNPC::State_Torso_ForcedMarch )
 STATE( "State_Combat", jkxNPC::State_DefaultCombat )
 STATE( "State_WaitOrder", jkxNPC::State_WaitOrder )
+STATE( "State_PilotApproach", jkxNPC::State_PilotApproach )
 STATE( "Torso_Surrender", jkxNPC::State_Torso_Surrender )
 END_CLASS_STATES
 

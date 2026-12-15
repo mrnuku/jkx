@@ -480,3 +480,7 @@ Boba_StopKnockdown assigns a direction and a 1000–2000 ms movement timer. The 
 The staged Yavin1b air fixture provides an upward velocity opportunity and leaves jet activation to the AI. Boba entered flight at 16880 ms. A rank-three pull spent 15 Force and reached Boba_StopKnockdown in flight. Both channels stayed out of knockdown. In the separate player jump RT_Flying_MaintainHeight held the takeoff reference at 900.2 for 20 decisions while the sampled player height rose to 1277.1 and returned to ground. These are Academy SP decisions using native Q4 movement. The previous grounded pull was insufficient evidence. Jan rounded the Kejim shuttle crates and finished 165.6 units from Kyle.
 
 See [mobile vehicle ownership and outstanding dependencies](jkx-vehicle-source-inventory.md#state-and-consumers).
+
+### Academy pilot handoff
+
+The [pilot course](jkx-vehicle-source-inventory.md#pilot-acquisition-and-control) exercises the hazard trooper acquiring a player through ordinary perception before requesting a vehicle. Pilot approach retains native movement under a separate wait state. Mounted steering submits driver commands instead of issuing infantry goals.
