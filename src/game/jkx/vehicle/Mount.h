@@ -9,10 +9,12 @@ public:
 	bool RemoveDriver( int position, bool force = false ) override;
 	void GetEyePosition( int position, idVec3 &origin, idMat3 &axis ) override;
 	void Think( ) override;
+	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
 
 private:
+	void Event_DeathUpdate( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location );
 	void Event_Mount( idEntity *activator );
 	void RunPrePhysics( ) override;
 	void DriveATST( const rvVehiclePosition &seat );

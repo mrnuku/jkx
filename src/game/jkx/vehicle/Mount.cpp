@@ -3,8 +3,11 @@
 #include "Boarding.h"
 #include "../jk3sp/vehicle/Movement.h"
 
+static const idEventDef EV_MountDeathUpdate( "<mountDeathUpdate>", "EEdvd" );
+
 CLASS_DECLARATION( rvVehicleAnimated, jkxMount )
 EVENT( EV_Activate, jkxMount::Event_Mount )
+EVENT( EV_MountDeathUpdate, jkxMount::Event_DeathUpdate )
 END_CLASS
 
 void jkxMount::Spawn( ) {
@@ -209,6 +212,41 @@ void jkxMount::ProcessMoveCommandsJK3( const rvVehiclePosition &seat ) {
 	if ( clip && animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) != clip ) {
 		animator.CycleAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, 80 );
 	}
+}
+
+void jkxMount::Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	if ( vfl.dead || EventIsPosted( &EV_MountDeathUpdate ) ) {
+		return;
+	}
+	fl.takedamage = false;
+	health		  = 0;
+	if ( spawnArgs.GetBool( "legacy_walker" ) || !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" ) ) {
+		Event_DeathUpdate( inflictor, attacker, damage, dir, location );
+		return;
+	}
+	// SP G_Damage rolls the armor depletion delay once. Q4 saves the event and its entity handles.
+	const int delay = 4000 + gameLocal.random.RandomInt( 1501 );
+	PostEventMS( &EV_MountDeathUpdate, delay, inflictor, attacker, damage, dir, location );
+	if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
+		gameLocal.Printf( "mount %d %s destruction deadline=%d\n", gameLocal.time, GetName( ), gameLocal.time + delay );
+	}
+}
+
+void jkxMount::Event_DeathUpdate( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir,
+								  int location ) {
+	if ( !spawnArgs.GetBool( "legacy_walker" ) && !spawnArgs.GetBool( "veh_killRiderOnDeath" ) ) {
+		// Destruction must finish the exit before rvVehicle::Killed visits the seat.
+		idActor *driver = GetPosition( 0 )->GetDriver( );
+		if ( driver ) {
+			OnExit( );
+			driver->CancelEvents( &AI_PostExitVehicle );
+			driver->ProcessEvent( &AI_PostExitVehicle, true );
+		}
+	}
+	if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
+		gameLocal.Printf( "mount %d %s destroyed occupied=%d\n", gameLocal.time, GetName( ), HasDrivers( ) );
+	}
+	rvVehicleAnimated::Killed( inflictor ? inflictor : this, attacker ? attacker : this, damage, dir, location );
 }
 
 void jkxMount::Save( idSaveGame *savefile ) const {
