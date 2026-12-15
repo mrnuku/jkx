@@ -13,6 +13,7 @@
 #include "jkx/jk3sp/MovementReset.h"
 #include "jkx/sp/Roll.h"
 #include "jkx/jk3sp/Movement.h"
+#include "jkx/sp/MovementSpeed.h"
 #include "jkx/mp/Player.h"
 #include "jkx/gamesys/ForceBindings.h"
 #include "jkx/force/Powers.h"
@@ -12841,11 +12842,11 @@ void idPlayer::AdjustSpeed( void ) {
 		const bool	attack	= ( move >= jkx::LS_A_TL2BR && move <= jkx::LS_A_FLIP_SLASH ) ||
 							  ( move >= jkx::LS_JUMPATTACK_CART_LEFT && move <= jkx::LS_LEAP_ATTACK );
 		const bool	running = ( usercmd.buttons & BUTTON_RUN ) != 0;
-		const float limit	= jkx::ClientAlterSpeedJK3(
-			spawnArgs.GetInt( "sab_style", "2" ), attack,
-			jkx::SpinningSaberAnim( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) ),
-			saber && ( usercmd.buttons & BUTTON_ATTACK ), usercmd.forwardmove < 0, running,
-			physicsObj.HasWalkableSupport( ) );
+		const float limit =
+			jkx::ClientAlterSpeed( spawnArgs.GetInt( "sab_style", "2" ), attack,
+								   jkx::SpinningSaberAnim( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) ),
+								   saber && ( usercmd.buttons & BUTTON_ATTACK ), usercmd.forwardmove < 0, running,
+								   physicsObj.HasWalkableSupport( ) );
 		crouchSpeed = limit * 0.5f;
 		speed		= running ? limit : Min( speed, limit );
 	}
