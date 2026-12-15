@@ -3379,11 +3379,17 @@
           "reference": "jkx-world-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/g_utils.cpp:G_UseTargets"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"targets": "open"},
-          "reference": "jkx-world-source-inventory.md"
+          "source": [
+            "game/g_utils.cpp:G_UseTargets"
+          ],
+          "classification": "common",
+          "notes": "The named receiver is resolved again after its signal. Activation retains the original activator handle.",
+          "status": {
+            "targets": "implemented"
+          },
+          "reference": "jkx-world-source-inventory.md#academy-campaign-paths",
+          "owner": "src/game/jkx/sp/script/AffectEvents.inl:idEntity::ActivateNamedTargets",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/g_utils.c:G_UseTargets"],
@@ -3416,11 +3422,19 @@
           "reference": "jkx-world-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/g_mover.cpp:Use_BinaryMover", "game/g_mover.cpp:SP_func_door"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"reverse": "open", "wait": "open"},
-          "reference": "jkx-world-source-inventory.md"
+          "source": [
+            "game/g_mover.cpp:Use_BinaryMover",
+            "game/g_mover.cpp:SP_func_door"
+          ],
+          "classification": "native",
+          "notes": "Native binary movers reverse travel and reschedule the return at the upper stop except when wait is minus one.",
+          "status": {
+            "reverse": "implemented",
+            "wait": "implemented"
+          },
+          "reference": "jkx-world-source-inventory.md#academy-campaign-paths",
+          "owner": "src/game/Mover.cpp:idMover_Binary::Use_BinaryMover",
+          "decisionOwner": "Q4"
         },
         "jk3mp": {
           "source": ["game/g_mover.c:Use_BinaryMover", "game/g_mover.c:SP_func_door"],
@@ -3534,11 +3548,20 @@
           "reference": "jkx-mission-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/g_target.cpp:target_scriptrunner_use", "icarus/Sequencer.cpp:CSequencer::Run", "game/g_target.cpp:scriptrunner_run"],
-          "classification": "unresolved",
-          "notes": "See Campaign program audit for generic RUN closure coverage. Runner delay and invocation limits need independent runtime evidence.",
-          "status": {"delay": "open", "limits": "open"},
-          "reference": "jkx-mission-source-inventory.md"
+          "source": [
+            "game/g_target.cpp:target_scriptrunner_use",
+            "icarus/Sequencer.cpp:CSequencer::Run",
+            "game/g_target.cpp:scriptrunner_run"
+          ],
+          "classification": "common",
+          "notes": "Campaign runner retains the activator and rejects pending, exhausted and cooling-down uses before scheduling.",
+          "status": {
+            "delay": "implemented",
+            "limits": "implemented"
+          },
+          "reference": "jkx-mission-source-inventory.md#academy-campaign-paths",
+          "owner": "src/game/jkx/sp/script/ScriptRunner.cpp:jkxScriptRunner::Event_Run",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/g_target.c:target_scriptrunner_use", "icarus/GameInterface.cpp:ICARUS_RunScript", "icarus/Sequencer.cpp:CSequencer::Run", "game/g_target.c:scriptrunner_run"],
@@ -3571,11 +3594,18 @@
           "reference": "jkx-mission-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/g_target.cpp:target_relay_use", "game/g_target.cpp:target_counter_use"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"forward": "open"},
-          "reference": "jkx-mission-source-inventory.md"
+          "source": [
+            "game/g_target.cpp:target_relay_use",
+            "game/g_target.cpp:target_counter_use"
+          ],
+          "classification": "common",
+          "notes": "The campaign relay passes its activator to the named receiver.",
+          "status": {
+            "forward": "implemented"
+          },
+          "reference": "jkx-mission-source-inventory.md#academy-campaign-paths",
+          "owner": "src/game/jkx/sp/script/Relay.cpp:jkxRelay::Event_UseGo",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/g_target.c:target_relay_use", "game/g_target.c:target_counter_use"],
@@ -3605,11 +3635,19 @@
           "reference": "jkx-mission-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["icarus/Sequencer.cpp:CSequencer::Affect", "icarus/Sequencer.cpp:CSequencer::Flush"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"receiver": "open", "insert": "open"},
-          "reference": "jkx-mission-source-inventory.md"
+          "source": [
+            "icarus/Sequencer.cpp:CSequencer::Affect",
+            "icarus/Sequencer.cpp:CSequencer::Flush"
+          ],
+          "classification": "common",
+          "notes": "Alias resolution precedes callback admission. INSERT suspends the previous callback for the same actor generation.",
+          "status": {
+            "receiver": "implemented",
+            "insert": "implemented"
+          },
+          "reference": "jkx-mission-source-inventory.md#academy-campaign-paths",
+          "owner": "src/game/jkx/sp/script/AffectEvents.inl:idEntity::Event_InsertAffect",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["icarus/Sequencer.cpp:CSequencer::Affect", "game/g_ICARUScb.c:Q3_Use", "icarus/Sequencer.cpp:CSequencer::Flush"],
@@ -7183,11 +7221,18 @@
           "reference": "jkx-mission-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/NPC_spawn.cpp:NPC_Spawn_Go", "game/NPC_utils.cpp:G_ActivateBehavior"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"spawn": "open"},
-          "reference": "jkx-mission-source-inventory.md"
+          "source": [
+            "game/NPC_spawn.cpp:NPC_Spawn_Go",
+            "game/NPC_utils.cpp:G_ActivateBehavior"
+          ],
+          "classification": "specialized",
+          "notes": "Yavin cinematic and combat spawners bind source aliases separately from actor behavior.",
+          "status": {
+            "spawn": "implemented"
+          },
+          "reference": "jkx-mission-source-inventory.md#academy-campaign-paths",
+          "owner": "src/game/jkx/sp/script/CinematicSpawner.cpp:jkxCinematicSpawner::Event_Activate",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/NPC_spawn.c:NPC_Spawn_Go", "game/NPC_utils.c:G_ActivateBehavior"],
@@ -7217,11 +7262,23 @@
           "reference": "jkx-mission-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["icarus/TaskManager.cpp:CTaskManager::Wait", "icarus/TaskManager.cpp:CTaskManager::Completed", "game/Q3_Interface.cpp:Q3_TaskIDComplete"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"wait": "open", "tasks": "open"},
-          "reference": "jkx-mission-source-inventory.md"
+          "source": [
+            "icarus/TaskManager.cpp:CTaskManager::Wait",
+            "icarus/TaskManager.cpp:CTaskManager::Completed",
+            "game/Q3_Interface.cpp:Q3_TaskIDComplete"
+          ],
+          "classification": "common",
+          "notes": "Native thread timing handles seconds. Completion of every asynchronous actor task remains partial.",
+          "status": {
+            "wait": "implemented",
+            "tasks": "partial"
+          },
+          "reference": "jkx-mission-source-inventory.md#academy-campaign-paths",
+          "owner": "src/game/script/Script_Thread.cpp:idThread::WaitSec",
+          "decisionOwner": {
+            "wait": "Q4",
+            "tasks": "JKX"
+          }
         },
         "jk3mp": {
           "source": ["icarus/TaskManager.cpp:CTaskManager::Wait", "icarus/TaskManager.cpp:CTaskManager::Completed", "icarus/Q3_Interface.cpp:Q3_TaskIDComplete"],
@@ -7251,11 +7308,18 @@
           "reference": "jkx-mission-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/Q3_Interface.cpp:Q3_SetParm", "icarus/TaskManager.cpp:CTaskManager::Set"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"slot": "open"},
-          "reference": "jkx-mission-source-inventory.md"
+          "source": [
+            "game/Q3_Interface.cpp:Q3_SetParm",
+            "icarus/TaskManager.cpp:CTaskManager::Set"
+          ],
+          "classification": "common",
+          "notes": "Source parameters use the converter slot path separately from named float variables.",
+          "status": {
+            "slot": "implemented"
+          },
+          "reference": "jkx-mission-source-inventory.md#academy-campaign-paths",
+          "owner": "src/tools/q3converter/Q3Icarus.cpp:FormatSourceParmSet",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/g_ICARUScb.c:Q3_SetParm", "icarus/TaskManager.cpp:CTaskManager::Set"],
@@ -7285,11 +7349,17 @@
           "reference": "jkx-mission-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/Q3_Interface.cpp:Q3_SetNavGoal"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"goal": "open"},
-          "reference": "jkx-mission-source-inventory.md"
+          "source": [
+            "game/Q3_Interface.cpp:Q3_SetNavGoal"
+          ],
+          "classification": "common",
+          "notes": "The actor receives a named navigation goal. Yavin control and camera ownership are recorded separately.",
+          "status": {
+            "goal": "implemented"
+          },
+          "reference": "jkx-mission-source-inventory.md#academy-campaign-paths",
+          "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::Event_StartNavGoal",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/g_ICARUScb.c:Q3_SetNavGoal"],
@@ -7319,11 +7389,17 @@
           "reference": "jkx-mission-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/Q3_Interface.cpp:Q3_SetAnimUpper"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"upper": "open"},
-          "reference": "jkx-mission-source-inventory.md"
+          "source": [
+            "game/Q3_Interface.cpp:Q3_SetAnimUpper"
+          ],
+          "classification": "common",
+          "notes": "An upper animation request binds the actor channel. Completion requires an explicit task or wait.",
+          "status": {
+            "upper": "implemented"
+          },
+          "reference": "jkx-mission-source-inventory.md#academy-campaign-paths",
+          "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::Event_PlayUpperAnim",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/g_ICARUScb.c:Q3_SetAnimUpper"],
@@ -7353,11 +7429,17 @@
           "reference": "jkx-mission-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/Q3_Interface.cpp:Q3_LookTarget"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"watch": "open"},
-          "reference": "jkx-mission-source-inventory.md"
+          "source": [
+            "game/Q3_Interface.cpp:Q3_LookTarget"
+          ],
+          "classification": "common",
+          "notes": "The actor retains a script-selected look target independently of its movement goal.",
+          "status": {
+            "watch": "implemented"
+          },
+          "reference": "jkx-mission-source-inventory.md#academy-campaign-paths",
+          "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::Event_LookTarget",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/g_ICARUScb.c:Q3_LookTarget"],
@@ -7387,11 +7469,21 @@
           "reference": "jkx-mission-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["icarus/TaskManager.cpp:CTaskManager::Play", "game/g_roff.cpp:G_LoadRoff", "game/g_roff.cpp:G_Roff", "game/g_roff.cpp:G_RoffNotetrackCallback"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"move": "open", "events": "open"},
-          "reference": "jkx-mission-source-inventory.md"
+          "source": [
+            "icarus/TaskManager.cpp:CTaskManager::Play",
+            "game/g_roff.cpp:G_LoadRoff",
+            "game/g_roff.cpp:G_Roff",
+            "game/g_roff.cpp:G_RoffNotetrackCallback"
+          ],
+          "classification": "common",
+          "notes": "Native mover updates consume the active transform track. Complete notetrack delivery remains unqualified.",
+          "status": {
+            "move": "implemented",
+            "events": "partial"
+          },
+          "reference": "jkx-mission-source-inventory.md#academy-campaign-paths",
+          "owner": "src/game/Mover.cpp:idMover::UpdateRoff",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["icarus/TaskManager.cpp:CTaskManager::Play", "game/g_ICARUScb.c:Q3_Play"],
@@ -7421,11 +7513,18 @@
           "reference": "jkx-mission-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/Q3_Interface.cpp:Q3_SetMusicState", "game/g_main.cpp:G_DynamicMusicUpdate"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"policy": "open"},
-          "reference": "jkx-mission-source-inventory.md"
+          "source": [
+            "game/Q3_Interface.cpp:Q3_SetMusicState",
+            "game/g_main.cpp:G_DynamicMusicUpdate"
+          ],
+          "classification": "common",
+          "notes": "The common ICARUS formatter emits the forced music state request. Asset availability is separate.",
+          "status": {
+            "policy": "implemented"
+          },
+          "reference": "jkx-mission-source-inventory.md#academy-campaign-paths",
+          "owner": "src/tools/q3converter/Q3Icarus.cpp:FormatMusicStateSet",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/g_ICARUScb.c:Q3_SetMusicState"],
@@ -7489,11 +7588,17 @@
           "reference": "jkx-mission-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["cgame/cg_camera.cpp:CGCam_Fade"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"fade": "open"},
-          "reference": "jkx-mission-source-inventory.md"
+          "source": [
+            "cgame/cg_camera.cpp:CGCam_Fade"
+          ],
+          "classification": "common",
+          "notes": "Camera formatting handles the fade instruction independently of an enclosing task.",
+          "status": {
+            "fade": "implemented"
+          },
+          "reference": "jkx-mission-source-inventory.md#academy-campaign-paths",
+          "owner": "src/tools/q3converter/Q3Icarus.cpp:FormatCamera",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "excluded": "The scoped campaign interaction is outside the Academy multiplayer match interface.",
@@ -7586,11 +7691,23 @@
           "reference": "jkx-mission-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["icarus/Sequencer.cpp:CSequencer::Save", "icarus/Sequencer.cpp:CSequencer::Load"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"restore": "open", "pending": "open"},
-          "reference": "jkx-mission-source-inventory.md"
+          "source": [
+            "icarus/Sequencer.cpp:CSequencer::Save",
+            "icarus/Sequencer.cpp:CSequencer::Load"
+          ],
+          "classification": "common",
+          "notes": "Thread restore includes ICARUS task data. Nested callback restoration remains partial.",
+          "status": {
+            "restore": "implemented",
+            "pending": "partial"
+          },
+          "reference": "jkx-mission-source-inventory.md#academy-campaign-paths",
+          "owner": "src/game/script/Script_Thread.cpp:idThread::Restore",
+          "decisionOwner": "Q4+JKX",
+          "boundary": {
+            "intent": "intentional",
+            "reason": "Q4 restores the executing thread. JKX restores additional script task state."
+          }
         },
         "jk3mp": {
           "source": ["icarus/Sequencer.cpp:CSequencer::Save", "icarus/Sequencer.cpp:CSequencer::Load"],
@@ -7624,11 +7741,22 @@
           "reference": "jkx-mission-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/g_trigger.cpp:Touch_Multi", "game/g_trigger.cpp:multi_trigger_run"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"touch": "open"},
-          "reference": "jkx-mission-source-inventory.md"
+          "source": [
+            "game/g_trigger.cpp:Touch_Multi",
+            "game/g_trigger.cpp:multi_trigger_run"
+          ],
+          "classification": "common",
+          "notes": "Touch activation checks eligibility before dispatching script targets.",
+          "status": {
+            "touch": "implemented"
+          },
+          "reference": "jkx-mission-source-inventory.md#academy-campaign-paths",
+          "owner": "src/game/Trigger.cpp:idTrigger_Multi::Event_Touch",
+          "decisionOwner": "Q4+JKX",
+          "boundary": {
+            "intent": "intentional",
+            "reason": "Q4 enforces trigger timing. JKX filters script actors."
+          }
         },
         "jk3mp": {
           "source": ["game/g_trigger.c:Touch_Multi", "game/g_trigger.c:multi_trigger_run"],
@@ -8025,11 +8153,19 @@
           "reference": "jkx-presentation-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["cgame/cg_draw.cpp:CG_ScanForCrosshairEntity", "cgame/cg_draw.cpp:CG_DrawCrosshair"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"project": "open", "color": "open"},
-          "reference": "jkx-presentation-source-inventory.md"
+          "source": [
+            "cgame/cg_draw.cpp:CG_ScanForCrosshairEntity",
+            "cgame/cg_draw.cpp:CG_DrawCrosshair"
+          ],
+          "classification": "common",
+          "notes": "The common SP ray feeds screen projection. Academy target categories remain incomplete.",
+          "status": {
+            "project": "implemented",
+            "color": "partial"
+          },
+          "reference": "jkx-presentation-source-inventory.md#academy-campaign-paths",
+          "owner": "src/game/jkx/gamesys/Crosshair.inl:idPlayer::DrawReticle",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["cgame/cg_draw.c:CG_ScanForCrosshairEntity", "cgame/cg_draw.c:CG_DrawCrosshair"],
@@ -8059,11 +8195,19 @@
           "reference": "jkx-presentation-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["cgame/cg_consolecmds.cpp:CG_ToggleLAGoggles", "cgame/cg_draw.cpp:CG_DrawBatteryCharge"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"ownership": "open", "empty": "open"},
-          "reference": "jkx-presentation-source-inventory.md"
+          "source": [
+            "cgame/cg_consolecmds.cpp:CG_ToggleLAGoggles",
+            "cgame/cg_draw.cpp:CG_DrawBatteryCharge"
+          ],
+          "classification": "common",
+          "notes": "The equipment command checks the inventory item. PresentGoggles removes powered illumination at zero charge.",
+          "status": {
+            "ownership": "implemented",
+            "empty": "implemented"
+          },
+          "reference": "jkx-presentation-source-inventory.md#academy-campaign-paths",
+          "owner": "src/game/jkx/gamesys/LightAmpGoggles.inl:idPlayerView::UpdateGogglesBattery",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "excluded": "The scoped campaign interaction is outside the Academy multiplayer match interface.",
@@ -8085,13 +8229,15 @@
             "cgame/cg_ents.cpp:CG_Missile",
             "cgame/FX_BryarPistol.cpp:FX_BryarProjectileThink"
           ],
-          "classification": "unresolved",
-          "notes": "Review the title-specific flight and charge paths independently of impact effects.",
+          "classification": "common",
+          "notes": "The live bolt updates its own layers and reads bolt_charge. All charge and observer combinations remain unqualified.",
           "status": {
-            "flight": "open",
-            "charge": "open"
+            "flight": "implemented",
+            "charge": "partial"
           },
-          "reference": "jkx-presentation-source-inventory.md"
+          "reference": "jkx-presentation-source-inventory.md#academy-campaign-paths",
+          "owner": "src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::Present@1",
+          "decisionOwner": "JKX"
         },
         "jk2mp": {
           "source": [
@@ -8117,13 +8263,15 @@
             "cgame/cg_ents.cpp:CG_Missile",
             "cgame/FX_BryarPistol.cpp:FX_BryarProjectileThink"
           ],
-          "classification": "unresolved",
-          "notes": "Review the title-specific flight and charge paths independently of impact effects.",
+          "classification": "common",
+          "notes": "The live bolt updates its own layers and reads bolt_charge. All charge and observer combinations remain unqualified.",
           "status": {
-            "flight": "open",
-            "charge": "open"
+            "flight": "implemented",
+            "charge": "partial"
           },
-          "reference": "jkx-presentation-source-inventory.md"
+          "reference": "jkx-presentation-source-inventory.md#academy-campaign-paths",
+          "owner": "src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::Present@1",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": [
@@ -8162,11 +8310,24 @@
           "reference": "jkx-presentation-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["cgame/cg_marks.cpp:CG_ImpactMark", "cgame/cg_event.cpp:CG_EntityEvent", "cgame/cg_weapons.cpp:CG_MissileHitWall", "cgame/cg_weapons.cpp:CG_MissileHitPlayer", "cgame/FX_Blaster.cpp:FX_BlasterWeaponHitWall", "cgame/FX_BryarPistol.cpp:FX_BryarAltHitWall", "cgame/FX_Bowcaster.cpp:FX_BowcasterHitWall", "cgame/FX_HeavyRepeater.cpp:FX_RepeaterHitWall"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"decal": "open"},
-          "reference": "jkx-presentation-source-inventory.md"
+          "source": [
+            "cgame/cg_marks.cpp:CG_ImpactMark",
+            "cgame/cg_event.cpp:CG_EntityEvent",
+            "cgame/cg_weapons.cpp:CG_MissileHitWall",
+            "cgame/cg_weapons.cpp:CG_MissileHitPlayer",
+            "cgame/FX_Blaster.cpp:FX_BlasterWeaponHitWall",
+            "cgame/FX_BryarPistol.cpp:FX_BryarAltHitWall",
+            "cgame/FX_Bowcaster.cpp:FX_BowcasterHitWall",
+            "cgame/FX_HeavyRepeater.cpp:FX_RepeaterHitWall"
+          ],
+          "classification": "common",
+          "notes": "Shared shot marks project along the contact normal. Coverage does not extend to every effect asset.",
+          "status": {
+            "decal": "implemented"
+          },
+          "reference": "jkx-presentation-source-inventory.md#academy-campaign-paths",
+          "owner": "src/game/jkx/weapon/WeaponFire.cpp:ProjectWeaponMark",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["cgame/cg_marks.c:CG_ImpactMark", "cgame/cg_event.c:CG_EntityEvent", "cgame/cg_weapons.c:CG_MissileHitWall", "cgame/cg_weapons.c:CG_MissileHitPlayer", "cgame/fx_blaster.c:FX_BlasterWeaponHitWall", "cgame/fx_bryarpistol.c:FX_BryarAltHitWall", "cgame/fx_bowcaster.c:FX_BowcasterHitWall", "cgame/fx_heavyrepeater.c:FX_RepeaterHitWall"],
@@ -8199,11 +8360,18 @@
           "reference": "jkx-presentation-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["cgame/cg_drawtools.cpp:CG_DrawPic", "cgame/cg_drawtools.cpp:CG_DrawStringExt"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"draw": "open"},
-          "reference": "jkx-presentation-source-inventory.md"
+          "source": [
+            "cgame/cg_drawtools.cpp:CG_DrawPic",
+            "cgame/cg_drawtools.cpp:CG_DrawStringExt"
+          ],
+          "classification": "common",
+          "notes": "Classic HUD submits a material in its scaled screen rectangle.",
+          "status": {
+            "draw": "implemented"
+          },
+          "reference": "jkx-presentation-source-inventory.md#academy-campaign-paths",
+          "owner": "src/game/jkx/hud/ClassicHud.cpp:jkxClassicHud::ClassicPic",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["cgame/cg_drawtools.c:CG_DrawPic", "cgame/cg_drawtools.c:CG_DrawStringExt"],
@@ -11485,11 +11653,17 @@
           "reference": "jkx-world-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/g_spawn.cpp:G_SpawnGEntityFromSpawnVars"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-world-source-inventory.md"
+          "source": [
+            "game/g_spawn.cpp:G_SpawnGEntityFromSpawnVars"
+          ],
+          "classification": "native",
+          "notes": "Native definition lookup selects the spawn class separately from the retained BSP index.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-world-source-inventory.md#academy-campaign-paths",
+          "owner": "src/game/Game_local.cpp:idGameLocal::SpawnEntityDef@1",
+          "decisionOwner": "Q4"
         },
         "jk3mp": {
           "source": ["game/g_spawn.c:G_SpawnGEntityFromSpawnVars"],
@@ -12217,11 +12391,19 @@
           "reference": "jkx-mission-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/Q3_Interface.cpp:CQuake3GameInterface::DeclareVariable", "game/Q3_Interface.cpp:CQuake3GameInterface::GetFloatVariable", "game/Q3_Interface.cpp:CQuake3GameInterface::SetFloatVariable"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-mission-source-inventory.md"
+          "source": [
+            "game/Q3_Interface.cpp:CQuake3GameInterface::DeclareVariable",
+            "game/Q3_Interface.cpp:CQuake3GameInterface::GetFloatVariable",
+            "game/Q3_Interface.cpp:CQuake3GameInterface::SetFloatVariable"
+          ],
+          "classification": "common",
+          "notes": "Named float storage is present. Complete variable types and cleanup remain unqualified.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-mission-source-inventory.md#academy-campaign-paths",
+          "owner": "src/game/jkx/sp/script/VariableEvents.inl:idEntity::Event_FloatVar",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "excluded": "This outcome concerns campaign actors or script state.",
@@ -15005,11 +15187,17 @@
           "reference": "jkx-saber-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["cgame/cg_ents.cpp:CG_General"],
-          "classification": "unresolved",
-          "notes": "Check the moving hilt sound owner and return-state selection in this variant.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "cgame/cg_ents.cpp:CG_General"
+          ],
+          "classification": "common",
+          "notes": "The airborne saber selects and updates travel or return sound independently of the held loop.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-presentation-source-inventory.md#academy-campaign-paths",
+          "owner": "src/game/jkx/weapon/SaberBlade.h:UpdateFlightSound",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["cgame/cg_ents.c:CG_General"],
