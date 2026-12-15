@@ -7899,6 +7899,28 @@ static void TestAcademyDisplayHilt( ) {
 		   "blade-specific change was treated as a display hilt" );
 }
 
+static void TestScriptedIgnition( ) {
+	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = 8;
+	for ( int i = 0; i < 2; ++i ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+		offset = AddCameraFixtureText( bytes, offset, "SET_SABERACTIVE" );
+		offset = AddCameraFixtureText( bytes, offset, i ? "false" : "true" );
+	}
+	for ( int title = 0; title < 2; ++title ) {
+		icarusView_t		view;
+		icarusTranslation_t result;
+		testFile_t			output;
+		Check( view.Open( bytes, offset, bspSettings_t( ), title != 0 ) &&
+				   WriteIcarusScript( view, "ignite", &output, result ),
+			   "SP scripted saber" );
+		output.bytes.Append( 0 );
+		const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+		const char *start  = strstr( script, "owner.jkxSetActor( \"SET_SABERACTIVE\", 1 )" );
+		Check( start && strstr( start, "owner.jkxSetActor( \"SET_SABERACTIVE\", 0 )" ), "SP explicit blade state" );
+	}
+}
+
 static void TestAcademyForcePull( ) {
 	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = 8;
@@ -8687,6 +8709,7 @@ int main( int argc, char **argv ) {
 	TestIcarusRandomUseScript( );
 	TestAcademyDisplayHilt( );
 	TestAcademyForcePull( );
+	TestScriptedIgnition( );
 	TestAcademyFrameRange( );
 	TestAcademySkipFlush( );
 	TestIcarusAffectEntryFlush( );

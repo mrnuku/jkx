@@ -13543,23 +13543,45 @@
       "outcomes": {"rule": "Accept a scripted blade activation"},
       "variants": {
         "jk2sp": {
-          "source": ["game/Q3_Interface.cpp:Q3_SetSaberActive"],
-          "classification": "unresolved",
-          "notes": "Check whether scripted activation obeys blade ownership and held state.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md",
-          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::IgniteBlade"
+          "source": [
+            "game/Q3_Interface.cpp:Q3_SetSaberActive"
+          ],
+          "classification": "specialized",
+          "notes": "JKX applies explicit held state through the existing weapon and Jedi owners. Outcast requires the equipped saber.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-mission-source-inventory.md#scripted-blade-state",
+          "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::SetSaberActive",
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "game/Q3_Interface.cpp:Q3_SetSaberActive"
+          ]
         },
         "jk2mp": {
           "excluded": "This outcome concerns campaign actors or script state.",
           "reference": "jkx-saber-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/Q3_Interface.cpp:Q3_SetSaberActive"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "game/Q3_Interface.cpp:Q3_SetSaberActive"
+          ],
+          "classification": "specialized",
+          "notes": "JKX applies explicit held state through the existing weapon and Jedi owners. Academy can select an owned player saber first. NPC inventory switching remains open.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-mission-source-inventory.md#scripted-blade-state",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::SetSaberActive",
+          "reviewed": [
+            "game/Q3_Interface.cpp:Q3_SetSaberActive"
+          ],
+          "ownershipPlan": {
+            "owner": "JKX",
+            "confidence": "Confirmed",
+            "basis": "JKX applies explicit held state through the existing weapon and Jedi owners. Academy can select an owned player saber first. NPC inventory switching remains open."
+          }
         },
         "jk3mp": {
           "excluded": "This outcome concerns campaign actors or script state.",

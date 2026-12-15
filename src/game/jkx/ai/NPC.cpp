@@ -2587,7 +2587,15 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 			return;
 		}
 		spawnArgs.SetBool( "script_force_pull", value != 0 );
-	} else if ( idStr::Icmp( field, "SET_SABERACTIVE" ) == 0 && value == 0.0f ) {
+	} else if ( idStr::Icmp( field, "SET_SABERACTIVE" ) == 0 && ( value == 0.0f || value == 1.0f ) ) {
+		if ( IsType( jkxJedi::Type ) ) {
+			idThread::ReturnInt( static_cast<jkxJedi *>( this )->SetSaberActive( value != 0.0f ) );
+			return;
+		}
+		if ( value != 0.0f ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
 		// In the Academy opening this follows WP_NONE on a cinematic actor.
 		spawnArgs.SetBool( "saber_active", false );
 	} else if ( idStr::Icmp( field, "SET_FORCE_PULL_LEVEL" ) == 0 && value >= 0 && value <= 3 &&

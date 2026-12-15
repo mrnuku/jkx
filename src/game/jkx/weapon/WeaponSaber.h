@@ -52,6 +52,7 @@ public:
 	void WriteHeldMove( idBitMsgDelta &msg ) const;
 	static void ReadHeldMove( jkxWeaponSaber *saber, const idBitMsgDelta &msg, int snapshotTime, bool rejected );
 	void InterruptMoveForForceThrow( );
+	bool SetSaberActive( bool active );
 	bool ToggleSaber( ) override;
 	void ExtinguishForMeditation( );
 	static void StorePlayerStyle( idDict &state );
