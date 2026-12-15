@@ -2444,6 +2444,53 @@
       }
     },
     {
+      "id": "mission.display-hilt",
+      "weight": 1,
+      "area": "mission",
+      "outcomes": {
+        "hilt": "Resolve the consecutive cinematic equip and extinguish commands",
+        "scene": "Verify spawned actors and hand transforms during getdown"
+      },
+      "variants": {
+        "jk2sp": {
+          "excluded": "Academy-only campaign adapter.",
+          "reference": "jkx-mission-source-inventory.md"
+        },
+        "jk2mp": {
+          "excluded": "No SP campaign scripting.",
+          "reference": "jkx-mission-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": [
+            "game/Q3_Interface.cpp:Q3_SetSaberActive",
+            "game/Q3_Interface.cpp:Q3_SetSaberBladeActive"
+          ],
+          "decisionOwner": "JKX",
+          "classification": "exclusive",
+          "notes": "JKX recognizes the unlit cinematic state and binds a configured hilt through the Q4 actor attachment system.",
+          "status": {
+            "hilt": "implemented",
+            "scene": "open"
+          },
+          "owner": "src/game/Actor.cpp:idActor::Event_CinematicHandProp",
+          "reference": "jkx-mission-source-inventory.md#academy-unlit-cinematic-hilt",
+          "reviewed": [
+            "game/Q3_Interface.cpp:Q3_SetSaberActive",
+            "game/Q3_Interface.cpp:Q3_SetSaberBladeActive"
+          ],
+          "ownershipPlan": {
+            "owner": "JKX",
+            "confidence": "Confirmed",
+            "basis": "JKX recognizes the unlit cinematic state and binds a configured hilt through the Q4 actor attachment system."
+          }
+        },
+        "jk3mp": {
+          "excluded": "No SP campaign scripting.",
+          "reference": "jkx-mission-source-inventory.md"
+        }
+      }
+    },
+    {
       "id": "mission.alignment", "weight": 1, "area": "mission",
       "outcomes": {"silent": "Complete an objective without notification", "status": "Expose alignment status to ICARUS", "team": "Apply the dark-side allegiance and saber policy"},
       "variants": {
