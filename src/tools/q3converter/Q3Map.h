@@ -415,6 +415,8 @@ struct mapReport_t {
 	int					 sourceAreaPortals	 = 0;
 	int					 nonCollisionBrushes = 0;
 	int					 playerStarts		 = 0;
+	int					 vehicleCount			= 0;
+	int					 deferredVehicles		= 0;
 	int					 sourceEntities		 = 0;
 	int					 structuralBrushes	 = 0;
 	int					 surfaceLightsRefreshed = 0;

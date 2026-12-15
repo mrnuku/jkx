@@ -8780,6 +8780,10 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			settings.geometry.limits.maximumReferences -= materialReport.references;
 		} else if ( i == 1 ) {
 			success = WriteCollisionMap( bsp, modelIndex, *static_cast<idFile *>( file ), settings, mapReport );
+			if ( success && ( mapReport.vehicleCount || mapReport.deferredVehicles ) ) {
+				common->Printf( "jkxQ3Convert: mobile actors %d deferred %d\n", mapReport.vehicleCount,
+								mapReport.deferredVehicles );
+			}
 			if ( success && bakedEntities != NULL ) {
 				const int length = bakedEntities->Length( );
 				success			 = uint64_t( length ) <= remainingOutput - mapReport.bytesWritten &&
