@@ -788,6 +788,7 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 			   "\"cinematic_hand_left_offset\" \"0 0 0\"\n"
 			   "\"cinematic_hand_left_angles\" \"0 -90 0\"\n";
 		if ( role == "cin_yavin1b_jaden" ) {
+			out += "\"use_aas\" \"aas32\"\n";
 			out += "\"cinematic_model_prefix\" \"cin_yavin1b_\"\n";
 		}
 		if ( role == "cin_jaden" || role == "cin_yavin1b_jaden" ) {

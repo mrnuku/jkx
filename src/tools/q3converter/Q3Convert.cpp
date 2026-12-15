@@ -10499,7 +10499,21 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		if ( type == NULL ) {
 			continue;
 		}
+		const bool	followup = !idStr::Icmp( scene, "yavin1b" );
 		const char *cast = AcademyCinematicCast( entities, *type );
+		const bool	howler	 = entities.Equal( *type, "NPC_Monster_Howler" );
+		const bool	trooper	 = entities.Equal( *type, "NPC_Stormtrooper" );
+		const bool	cultist	 = entities.Equal( *type, "NPC_Cultist_Saber" );
+		if ( followup ) {
+			if ( cultist ) {
+				cast = "cin_cultist";
+			} else if ( entities.Equal( *type, "NPC_Kyle" ) ) {
+				cast = "cin_kyle";
+			} else if ( entities.Equal( *type, "NPC_Kothos" ) ) {
+				cast = "cin_kothos";
+			}
+		}
+		const bool counter = entities.Equal( *type, "target_counter" );
 		// Animated and usable props need their own model states, not a rigid cinematic mover.
 		const bool cinematicProp = entities.Equal( *type, "misc_model_breakable" ) &&
 								   entities.Find( i, "script_targetname" ) && !entities.Find( i, "spawnflags" );
@@ -10530,8 +10544,8 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		const bool hurt		  = entities.Equal( *type, "trigger_hurt" );
 		const bool door			= entities.Equal( *type, "func_door" );
 		const bool brush		= usable || mover || trigger || breakable || hurt || door;
-		if ( !cast && !fx && !brush && !activate && !checkpoint && !rosh && !placed && !tag && !exit && !goal &&
-			 !entities.Equal( *type, "target_scriptrunner" ) ) {
+		if ( !cast && !counter && !howler && !trooper && !fx && !brush && !activate && !checkpoint && !rosh &&
+			 !placed && !tag && !exit && !goal && !entities.Equal( *type, "target_scriptrunner" ) ) {
 			continue;
 		}
 		mapScriptRunner_t runner = { };
@@ -10561,9 +10575,22 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			campaign.entries.Append( runner );
 			continue;
 		}
-		if ( checkpoint || activate || brush ) {
+		if ( checkpoint || activate || counter || brush ) {
 			if ( !RunnerText( entities, i, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ) {
 				return false;
+			}
+			if ( counter ) {
+				float count;
+				if ( !entities.Scalar( i, "count", count, found ) || count < 0 || count > 100000 ||
+					 count != int( count ) || !runner.relayTarget[ 0 ] || entities.Find( i, "bounceCount" ) ||
+					 !RunnerText( entities, i, "target2", runner.counterTarget2, sizeof( runner.counterTarget2 ) ) ) {
+					return false;
+				}
+				runner.counter = true;
+				runner.count   = found && count > 0 ? int( count ) : 2;
+				runner.wait	   = -1;
+				campaign.entries.Append( runner );
+				continue;
 			}
 			if ( activate || checkpoint ) {
 				runner.changesActiveState = activate;
@@ -10586,8 +10613,8 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				flags = 0;
 			}
 			if ( door ) {
-				// Autonomous SP doors only. Locked and scripted variants need their own activation rules.
-				if ( flags != 0 || runner.targetName[ 0 ] || runner.scriptTargetName[ 0 ] || runner.relayTarget[ 0 ] ||
+				runner.doorToggle = flags == 8;
+				if ( ( flags != 0 && !runner.doorToggle ) || runner.scriptTargetName[ 0 ] || runner.relayTarget[ 0 ] ||
 					 entities.Find( i, "team" ) || entities.Find( i, "angles" ) ) {
 					common->Printf( "Academy deferred door %d (activation or team)\n", i );
 					continue;
@@ -10610,7 +10637,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				runner.slidingDoor = true;
 				runner.usableModel = modelIndex;
 			} else if ( trigger ) {
-				if ( ( flags != 1 && flags != 129 ) || !runner.relayTarget[ 0 ] ) {
+				if ( ( flags != 0 && flags != 1 && flags != 129 ) || !runner.relayTarget[ 0 ] ) {
 					continue;
 				}
 				runner.triggerModel = modelIndex;
@@ -10652,59 +10679,44 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			campaign.entries.Append( runner );
 			continue;
 		}
-		if ( cast && !runner.targetName[ 0 ] ) {
+		if ( cast || howler || trooper || rosh ) {
 			float flags;
 			if ( !entities.Scalar( i, "spawnflags", flags, found ) ) {
 				return false;
 			}
-			if ( found && flags >= 32 && flags <= 255 && ( int( flags ) & 32 ) ) {
-				char callback[ 512 ];
-				if ( !RunnerText( entities, i, "NPC_targetname", runner.scriptTargetName,
-								  sizeof( runner.scriptTargetName ) ) ||
-					 !runner.scriptTargetName[ 0 ] || !entities.Scalar( i, "angle", runner.actorYaw, found ) ||
-					 !RunnerText( entities, i, "spawnscript", callback, sizeof( callback ) ) ) {
-					return false;
-				}
-				runner.actorSpawnOnStart = true;
-				runner.checkSpawnFloor	 = ( int( flags ) & 128 ) == 0; // SFB_STARTINSOLID
-				idStr::Copynz( runner.actorSpawnDef, cast, sizeof( runner.actorSpawnDef ) );
-				if ( callback[ 0 ] ) {
-					if ( !CanonicalIcarusPath( callback, runner.sourceScript ) ) {
-						return false;
-					}
-					idStr function = callback;
-					function.ToLower( );
-					function.Replace( "/", "_" );
-					if ( !idGameDirPolicy::IsPortableSegment( function ) ||
-						 function.Length( ) + 13 >= int( sizeof( runner.actorSpawnFunction ) ) ) {
-						return false;
-					}
-					idStr::snPrintf( runner.actorSpawnFunction, sizeof( runner.actorSpawnFunction ), "jk3::icarus_%s",
-									 function.c_str( ) );
-				}
-				campaign.entries.Append( runner );
-				continue;
-			}
-		}
-		if ( cast && !rosh ) {
-			continue;
-		}
-		if ( rosh ) {
-			float flags;
-			if ( !entities.Scalar( i, "spawnflags", flags, found ) ) {
-				return false;
-			}
-			if ( !found || flags != 2 ) {
+			const int  bits		 = found ? int( flags ) : 0;
+			const bool cinematic = cast && ( bits & 32 );
+			if ( !cinematic && !howler && !trooper && !cultist && !( rosh && bits == 2 ) ) {
 				continue;
 			}
 			if ( !RunnerText( entities, i, "NPC_targetname", runner.scriptTargetName,
 							  sizeof( runner.scriptTargetName ) ) ||
-				 !entities.Scalar( i, "angle", runner.actorYaw, found ) ) {
+				 !entities.Scalar( i, "angle", runner.actorYaw, found ) ||
+				 !RunnerText( entities, i, "NPC_target", runner.relayTarget, sizeof( runner.relayTarget ) ) ) {
 				return false;
 			}
-			runner.actorSpawnCombat	 = true;
 			runner.actorSpawnOnStart = !runner.targetName[ 0 ];
-			idStr::Copynz( runner.actorSpawnDef, "rosh_penin_noforce", sizeof( runner.actorSpawnDef ) );
+			runner.checkSpawnFloor	 = cinematic && !( bits & 128 );
+			runner.actorSpawnCombat	 = !cinematic;
+			if ( cinematic ) {
+				if ( !runner.scriptTargetName[ 0 ] ) {
+					idStr::Copynz( runner.scriptTargetName, runner.targetName, sizeof( runner.scriptTargetName ) );
+				}
+				if ( !runner.scriptTargetName[ 0 ] ) {
+					return false;
+				}
+				if ( followup ) {
+					idStr::snPrintf( runner.actorSpawnDef, sizeof( runner.actorSpawnDef ), "cin_yavin1b_%s", cast + 4 );
+				} else {
+					idStr::Copynz( runner.actorSpawnDef, cast, sizeof( runner.actorSpawnDef ) );
+				}
+			} else {
+				const char *definition = howler	   ? "academy_howler"
+										 : trooper ? "academy_stormtrooper"
+										 : cultist ? "academy_cultist_saber"
+												   : "rosh_penin_noforce";
+				idStr::Copynz( runner.actorSpawnDef, definition, sizeof( runner.actorSpawnDef ) );
+			}
 			campaignRunContext_t context = { assets, work, NULL };
 			const char			*roles[] = { "spawn", "death" };
 			for ( int j = 0; j < 2; ++j ) {
@@ -10717,8 +10729,30 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				}
 				mapScriptRunner_t link = { };
 				link.sourceEntity	   = i;
-				if ( !CanonicalIcarusPath( callback, link.sourceScript ) ||
-					 !LinkAcademyRunner( context, campaign, scene, link, roles[ j ] ) ) {
+				if ( cinematic && !followup && j == 0 ) {
+					if ( !CanonicalIcarusPath( callback, runner.sourceScript ) ) {
+						return false;
+					}
+					idStr function = callback;
+					function.ToLower( );
+					function.Replace( "/", "_" );
+					if ( !idGameDirPolicy::IsPortableSegment( function ) ||
+						 function.Length( ) + 13 >= int( sizeof( runner.actorSpawnFunction ) ) ) {
+						return false;
+					}
+					idStr::snPrintf( runner.actorSpawnFunction, sizeof( runner.actorSpawnFunction ), "jk3::icarus_%s",
+									 function.c_str( ) );
+					continue;
+				}
+				if ( !CanonicalIcarusPath( callback, link.sourceScript ) ) {
+					return false;
+				}
+				assetReference_t program;
+				if ( !assets.Find( link.sourceScript, program ) ) {
+					common->Printf( "Academy entity %d missing source callback %s\n", i, link.sourceScript );
+					continue;
+				}
+				if ( !LinkAcademyRunner( context, campaign, scene, link, roles[ j ] ) ) {
 					return false;
 				}
 				if ( j == 0 ) {
