@@ -336,8 +336,9 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 		InitForcePowersJK3( *this );
 		predicted.style.saberAnimLevel = idMath::ClampInt( 1, 2, spawnArgs.GetInt( "saber_offense" ) );
 	}
-	const bool ffa =
-		gameLocal.gameType == GAME_DM && gameLocal.world && !gameLocal.world->spawnArgs.GetBool( "predictionArsenal" );
+	const bool teamFfa = gameLocal.gameType == GAME_TDM && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	const bool ffa	   = ( gameLocal.gameType == GAME_DM || teamFfa ) && gameLocal.world &&
+						 !gameLocal.world->spawnArgs.GetBool( "predictionArsenal" );
 	if ( ffa ) {
 		const jkx::gameVariant_t variant = gameLocal.GameVariant( );
 		if ( variant == jkx::gameVariant_t::JK2MP ) {

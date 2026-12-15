@@ -980,6 +980,13 @@ def academy_spawn(args):
         ("7-1-010000000000000033", "1", "010000000000000000", 4097),
         ("7-1-111111111111111111", "1", "111111000110001111", 5),
     )
+    if args.academy_teams:
+        # MPMatchCommandSide maps Marine to red and Strogg to blue. Request the opposite
+        # side on purpose and include both team powers to exercise the server filter.
+        allocations = (
+            ("7-1-111111111111111111", "2", "011110111000111111", 5),
+            ("7-2-111111111111111111", "1", "111111000111001111", 5),
+        ) * 2
     combat = (
         'waitMsec 1000\nset in_presentationViewProbeAttack 1\nwaitMsec 110\n'
         'set in_presentationViewProbeAttack 0\nwaitMsec 1500\n_impulse0\nwaitMsec 1400\n'
@@ -993,8 +1000,11 @@ def academy_spawn(args):
     clients = []
     settings = dict(win_noActivate=1, com_showFPS=1, com_showLightCount=1, r_useLightGrid=1,
                     net_clientServerTimeout=240, net_serverClientTimeout=240, si_warmup=0)
+    if args.academy_teams:
+        settings["si_gameType"] = "Team DM"
     try:
         server, log = launch(args, "server", dict(settings, net_port=28990, net_serverDedicated=1,
+                             g_forceBasedTeams=int(args.academy_teams),
                              si_pure=0, si_maxPlayers=4, si_countDown=4, si_mapCycle=arena_name,
                              g_mapRotation=0, g_mapQueue=0, g_mapPick=0, bot_minPlayers=0),
                              ["+spawnServer", arena_name])
@@ -1010,7 +1020,7 @@ def academy_spawn(args):
                 'waitMsec 1800\nset in_movementProbe _forward\nwaitMsec 500\nset in_movementProbe ""\n'
                 + (combat if args.academy_combat else 'waitMsec 1000\n') + 'echo ACADEMY_SPAWN_END\n')
             client, path = launch(args, role, dict(settings, net_port=28990+i, ui_name=role, ui_spectate="Play",
-                                  forcepowers=allocations[i - 1][0],
+                                  forcepowers=allocations[i - 1][0], ui_team="Marine" if i % 2 else "Strogg",
                                   net_forceLatency=args.latency, net_forceJitter=args.jitter,
                                   net_forceDrop=args.drop, net_forceSeed=40708,
                                   g_autoExecAfterMapLoad="academy_spawn.cfg", g_autoExecAfterMapLoadDelayMs=500),
@@ -1022,6 +1032,8 @@ def academy_spawn(args):
         for slot, path in enumerate(clients):
             _, side, powers, weapons = allocations[slot]
             expected = f"slot={slot} side={side} powers={powers}"
+            if args.academy_teams and f"JKX_LOADOUT {expected} team={slot % 2}" not in authority:
+                raise RuntimeError(f"Incorrect Academy team assignment for {expected}")
             if f"JKX_LOADOUT {expected}" not in authority or f"JKX_LOADOUT_ACK {expected}" not in path.read_text(errors="replace"):
                 raise RuntimeError(f"Allocation mismatch for {expected} in {path} or {log}")
             if not re.search(rf"JKX_FFA_START slot={slot} life=\d+ weapons={weapons} ammo=100\b", authority):
@@ -2767,6 +2779,7 @@ if __name__ == "__main__":
     for option in ("latency", "jitter", "drop"):
         parser.add_argument("--" + option, type=int, default=0)
     scenario = parser.add_mutually_exclusive_group()
+    parser.add_argument("--academy-teams", action="store_true", help="Check Team FFA spawns and forced alignment")
     parser.add_argument("--academy-combat", action="store_true", help="Exercise saber and pistol after Academy spawn")
     scenario.add_argument("--academy-spawn", choices=("ffa3", "ffa1", "ffa2", "ffa4", "ffa5"))
     scenario.add_argument("--lock", nargs="?", const="taps", choices=("taps", "cw", "ccw", "timeout", "push", "disconnect"))
@@ -2820,8 +2833,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.academy_contact and not (args.contact or args.idle_blade):
         parser.error("--academy-contact requires --contact or --idle-blade")
-    if args.academy_combat and not args.academy_spawn:
-        parser.error("--academy-combat requires --academy-spawn")
+    if (args.academy_teams or args.academy_combat) and not args.academy_spawn:
+        parser.error("--academy-teams and --academy-combat require --academy-spawn")
     if args.academy_spawn:
         if args.compile or args.hud or args.hud_arena:
             parser.error("--academy-spawn uses an existing staged map without Pit or HUD setup")
