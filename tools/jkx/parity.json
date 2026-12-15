@@ -3192,7 +3192,7 @@
           "notes": "P06 separates stride from leg clips and AI hearing. An alert does not establish audible timing.",
           "status": {"cycle": "implemented", "audio": "open"},
           "owner": "src/game/Player.cpp:idPlayer::BobCycle",
-          "reference": "jkx-player-source-inventory.md",
+          "reference": "jkx-player-source-inventory.md#campaign-stopping-decisions",
           "reviewed": ["game/bg_pmove.cpp:PM_Footsteps"]
         },
         "jk2mp": {
@@ -3205,9 +3205,9 @@
         "jk3sp": {
           "source": ["game/bg_pmove.cpp:PM_Footsteps"],
           "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "notes": "P06. Direct SP stance recovery verified on Yavin1b. Stride and audio remain separate checks.",
           "status": {"cycle": "open", "audio": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "reference": "jkx-player-source-inventory.md#campaign-stopping-decisions"
         },
         "jk3mp": {
           "source": ["game/bg_pmove.c:PM_Footsteps"],
