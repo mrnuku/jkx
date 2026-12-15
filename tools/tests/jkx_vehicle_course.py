@@ -713,6 +713,36 @@ def herd(q4, restore):
             raise RuntimeError(f"No movement for {actor}")
 
 
+def pilot_brake(q4, restore):
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                "set g_skill 1", "devmap jk3/vehicle_course", "waitMsec 1200", "god",
+                "setviewpos -2150 -768 72 0 180 0",
+                'spawn jk3_vehicle_swoop name ride angle 0 origin "-2600 -768 3" trace_vehicle 1 neverDormant 1',
+                'spawn academy_hazardtrooper name scout team 1 origin "-2812 -768 4" angle 0 neverDormant 1',
+                "waitMsec 4000", "setviewpos 1800 -768 72 0 180 0", "waitMsec 2000",
+                "echo pilot_reverse", "setviewpos -2550 -768 72 0 0 0", "waitMsec 150"]
+    if restore:
+        commands += ["saveGame course_brake", "wait 15", "loadGame course_brake"]
+    commands += ["waitMsec 5000", "quit"]
+    log = run_course(q4, "vehicle-course-brake", commands)
+    if restore and "loading a v" not in log:
+        raise RuntimeError("Pilot brake did not reload")
+    before, after = log.split("pilot_reverse", 1)
+    samples = r"^drive (\d+) ride speed=(\S+) origin=(\S+) (\S+)"
+    frames = [tuple(map(float, sample)) for sample in re.findall(samples, after, re.M)]
+    approach = re.findall(samples, before, re.M)
+    braking = re.findall(r"^pilotBrake (\d+) ride alignment=([-\d.]+) speed=(\S+)", after, re.M)
+    print(approach[-1:], braking, frames[:4], frames[-1:])
+    if not approach or float(approach[-1][1]) != 900 or not braking or float(braking[0][1]) >= 0:
+        raise RuntimeError("Pilot failed to brake from cruise on reversing pursuit")
+    if not frames or min(v for _, v, _, _ in frames[:3]) >= 900 or min(v for _, v, _, _ in frames) < 0:
+        raise RuntimeError("Turn did not slow the pilot without reversing")
+    if not any(x < -1500 and v == 900 for _, v, x, _ in frames):
+        raise RuntimeError("Pilot failed to reacquire the opponent at cruise")
+    if restore and not re.search(r"pilotBrake .*?loading a v.*?drive ", after, re.S):
+        raise RuntimeError("Missing restoration during reversal")
+
+
 def traffic(q4, restore):
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
                 "set g_skill 1", "devmap jk3/vehicle_course", "waitMsec 1200", "god",
@@ -1046,6 +1076,7 @@ if __name__ == "__main__":
     parser.add_argument("--gate", choices=("jk2", "jk3"))
     parser.add_argument("--patrol", choices=("jk2", "jk3"))
     parser.add_argument("--autonomous", choices=("jk2", "jk3"))
+    parser.add_argument("--pilot-brake", action="store_true")
     parser.add_argument("--traffic", action="store_true")
     parser.add_argument("--gates", action="store_true")
     parser.add_argument("--detour", action="store_true")
@@ -1095,6 +1126,8 @@ if __name__ == "__main__":
         reactions(args.q4, args.restore)
     elif args.herd:
         herd(args.q4, args.restore)
+    elif args.pilot_brake:
+        pilot_brake(args.q4, args.restore)
     elif args.traffic:
         traffic(args.q4, args.restore)
     elif args.gates:

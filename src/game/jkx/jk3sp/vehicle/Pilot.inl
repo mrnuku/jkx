@@ -226,7 +226,8 @@ void jkxNPC::PilotSteerVehicle( rvVehicle &ride, idEntity &opponent ) {
 	if ( attack == jkx::pilotAttack_t::FORWARD ) {
 		cmd.buttons |= BUTTON_ATTACK;
 	}
-	if ( PilotAvoidObstacles( ride, *target, direction ) ) {
+	const bool avoiding = PilotAvoidObstacles( ride, *target, direction );
+	if ( avoiding ) {
 		attack				  = jkx::pilotAttack_t::NONE;
 		const float alignment = Max( 0.0f, direction * ride.GetAxis( )[ 0 ] );
 		ride.spawnArgs.SetFloat( "pilotSpeed", alignment * ride.spawnArgs.GetFloat( "veh_speedMax" ) );
@@ -248,6 +249,20 @@ void jkxNPC::PilotSteerVehicle( rvVehicle &ride, idEntity &opponent ) {
 		ride.spawnArgs.SetBool( "pilotYield", true );
 	} else {
 		ride.spawnArgs.Delete( "pilotYield" );
+	}
+	const float alignment = direction.ToVec2( ) * ride.GetAxis( )[ 0 ].ToVec2( );
+	if ( !traffic &&
+		 jkx::PilotBrakeForTurn( alignment, hold != 0, flank, avoiding, ride.spawnArgs.GetBool( "vehFlying" ),
+								 ride.spawnArgs.GetInt( "ramFrames" ) != 0 ) ) {
+		cmd.buttons &= ~BUTTON_ZOOM;
+		cmd.forwardmove = 0;
+		if ( !ride.spawnArgs.GetBool( "pilotBrake" ) && ride.spawnArgs.GetBool( "trace_vehicle" ) ) {
+			gameLocal.Printf( "pilotBrake %d %s alignment=%.2f speed=%.1f\n", gameLocal.time, ride.GetName( ),
+							  alignment, static_cast<jkxMount &>( ride ).Speed( ) );
+		}
+		ride.spawnArgs.SetBool( "pilotBrake", true );
+	} else {
+		ride.spawnArgs.Delete( "pilotBrake" );
 	}
 	// Route the lateral attack through the infantry weapon. The vehicle
 	// receives no primary fire button and no artificial strafe command.

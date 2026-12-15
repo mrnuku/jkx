@@ -156,6 +156,7 @@ bool jkxMount::RemoveDriver( int position, bool force ) {
 	spawnArgs.Delete( "pilotPoseUntil" );
 	spawnArgs.Delete( "pilotAvoidSide" );
 	spawnArgs.Delete( "pilotYield" );
+	spawnArgs.Delete( "pilotBrake" );
 	spawnArgs.Delete( "ramFrames" );
 	spawnArgs.Delete( "slideBraking" );
 	spawnArgs.Delete( "lastSlideMove" );
@@ -755,7 +756,7 @@ void jkxMount::ProcessMoveCommandsJK3( const rvVehiclePosition &seat ) {
 	}
 	const float speedInc = spawnArgs.GetFloat( "veh_acceleration" ) * timeModifier * ( flying ? 0.4f : 1.0f );
 	const bool	pilot	 = speeder && !seat.GetDriver( )->IsType( idPlayer::Type );
-	if ( pilot && spawnArgs.GetBool( "pilotYield" ) ) {
+	if ( pilot && ( spawnArgs.GetBool( "pilotYield" ) || spawnArgs.GetBool( "pilotBrake" ) ) ) {
 		// The negative input branch would also request a banked slide.
 		// Apply the same braking increment without reversing or sliding.
 		speed = Max( 0.0f, speed - speedInc );
