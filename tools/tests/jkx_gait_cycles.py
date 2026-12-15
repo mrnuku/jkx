@@ -1,0 +1,99 @@
+"""Check joint continuity across SP gait loops at a fixed 16 ms tick."""
+import argparse
+import math
+import re
+import statistics
+from pathlib import Path
+
+from jkx_player_gait import PROFILE, ROOT, RUNTIME, native_run
+
+
+def check(segment, gait, period):
+    rows = re.findall(
+        r"testMission: name=player1 .*?origin=\(([^)]+)\).*?"
+        r"testMissionAnim: name=player1 .*?time=(\d+) .*?legsClip=(\S+) torsoClip=(\S+).*?"
+        r"side=1 gait=\S+ .*?foot=\(([^)]+)\).*?side=2 gait=\S+ .*?foot=\(([^)]+)\)",
+        segment, re.S)
+    samples = []
+    for origin, time, legs, torso, left, right in rows:
+        if legs != gait:
+            continue
+        root = list(map(float, origin.split()))
+        feet = [tuple(x - y for x, y in zip(map(float, foot.split()), root)) for foot in (left, right)]
+        samples.append((int(time), root, feet))
+    assert samples, gait
+    assert all(b[0] - a[0] == 16 for a, b in zip(samples, samples[1:])), gait
+    samples = samples[16:]  # exclude acceleration and initial blend
+    assert len(samples) * 16 > period * 2, gait
+    assert max(s[1][2] for s in samples) - min(s[1][2] for s in samples) < 0.1, gait
+
+    def error(lag):
+        return statistics.mean(math.dist(a[2][i], b[2][i]) for a, b in zip(samples, samples[lag:]) for i in (0, 1))
+
+    ticks = round(period / 16)
+    observed = min(range(ticks - 5, ticks + 6), key=error) * 16
+    peak = max(math.dist(a[2][i], b[2][i]) for a, b in zip(samples, samples[1:]) for i in (0, 1))
+    print(gait, observed, "ms, peak joint step", round(peak, 2), flush=True)
+    assert abs(observed - period) <= 8, (gait, observed, period)
+
+
+def run(q4, academy):
+    name = "academycycles" if academy else "kejimcycles"
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "g_autoSkipCinematics 1",
+                "com_skipLoadingContinue 1", "com_loadingContinueAutoAdvance 1"]
+    if academy:
+        commands += ["devmap jk3/yavin1b", "waitMsec 10800", "notarget",
+                     'spawn func_static name floor_probe angle 0 origin "294 -4843 900" '
+                     'mins "-1200 -1200 -10" maxs "1200 1700 0" solid 1']
+        position = "294 -4843 990 0 90 0"
+        cases = [("saber single_1", "run forward", "BOTH_RUN2", 650),
+                 ("", "forward", "BOTH_WALK2", 1200),
+                 ("saber single_1 single_2", "run forward", "BOTH_RUN_DUAL", 650),
+                 ("saber dual_1", "run forward", "BOTH_RUN_STAFF", 700),
+                 ("", "run back", "BOTH_RUNBACK2", 500)]
+    else:
+        commands += ["devmap jk2/kejim_post", "waitMsec 6500", "notarget"]
+        position = "1712 -1780 32 0 270 0"
+        cases = [("", "run forward", "BOTH_RUN2", 650), ("", "forward", "BOTH_WALK1", 1300),
+                 ("", "run back", "BOTH_RUNBACK1", 500), ("testWeaponScope weapon_bryar", "run forward", "BOTH_RUN1", 650)]
+    commands += ["god", "give all", "testWeaponScope weapon_saber", "pm_thirdPerson 1", "waitMsec 800"]
+    files = []
+
+    def write(label, lines):
+        cfg = PROFILE / "jkx/configs" / (label + ".cfg")
+        with cfg.open("x", encoding="ascii") as stream:
+            files.append(cfg)
+            stream.write("\n".join(lines) + "\n")
+        return cfg.name
+
+    try:
+        for index, (setup, keys, gait, period) in enumerate(cases):
+            start = position.replace("270", "90") if "back" in keys else position
+            ticks = (period * 3 + 400) // 16
+            lines = ["openq4_testInput 0", setup, "setviewpos " + start, "waitMsec 1250",
+                     "echo CYCLE_START " + gait, f"openq4_testInput {ticks * 16} {keys} 127"]
+            lines += ["wait 1", "testMission player1", "testMission feet player1"] * (ticks + 25)
+            commands.append("exec configs/" + write(name + str(index), lines))
+        main = write(name, commands + ["quit"])
+        (PROFILE / (name + "-process.log")).unlink(missing_ok=True)
+        log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(strict=True),
+                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", name,
+                         ["+set", "s_noSound", "1", "+set", "com_fixedTic", "1", "+exec", "configs/" + main],
+                         180, visible=True)
+    finally:
+        for cfg in files:
+            cfg.unlink()
+    segments = log.split("CYCLE_START ")[1:]
+    assert len(segments) == len(cases), len(segments)
+    for segment, (_, _, gait, period) in zip(segments, cases):
+        check(segment, gait, period)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("q4", type=Path)
+    parser.add_argument("--title", choices=["jk2", "jk3"])
+    args = parser.parse_args()
+    for title in ("jk2", "jk3"):
+        if args.title in (None, title):
+            run(args.q4, title == "jk3")

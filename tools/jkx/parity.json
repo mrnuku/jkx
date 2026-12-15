@@ -10610,9 +10610,9 @@
           "decisionOwner": "Q4",
           "source": ["game/NPC_stats.cpp:G_ParseAnimationFile", "game/bg_panimate.cpp:PM_SetAnim"],
           "classification": "native",
-          "notes": "PX02. Native animation equivalent. The lazy loader supplies sourceLoopFrames. Infinite cycles with a nonnegative loop count repeat the tail, with zero meaning the whole clip. Source frame counts and playback time in milliseconds are different quantities.",
+          "notes": "PX02. Native animation equivalent. Matching explicit and lazy clips receive sourceLoopFrames. Kejim verified four complete gait cycles. Infinite cycles with a nonnegative loop count repeat the tail, with zero meaning the whole clip. Source frame counts and playback time in milliseconds are different quantities.",
           "status": {"rule": "implemented"},
-          "reference": "jkx-player-source-inventory.md",
+          "reference": "jkx-player-source-inventory.md#authored-gait-cycles",
           "reviewed": ["game/NPC_stats.cpp:G_ParseAnimationFile"],
           "owner": "src/game/anim/Anim.cpp:idMD5Anim::ConvertTimeToFrame"
         },
@@ -10626,9 +10626,9 @@
         "jk3sp": {
           "source": ["game/NPC_stats.cpp:G_ParseAnimationFile", "game/bg_panimate.cpp:PM_SetAnim"],
           "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
+          "notes": "Yavin1b verified five whole-clip loops on Jaden. Partial-loop semantics remain unresolved.",
           "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "reference": "jkx-player-source-inventory.md#authored-gait-cycles"
         },
         "jk3mp": {
           "source": ["game/bg_panimate.c:PM_SetAnim"],

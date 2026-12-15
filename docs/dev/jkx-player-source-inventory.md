@@ -209,3 +209,9 @@ Academy follow-up. Yavin1b on a controlled level support measured 250 running, 1
 ## Player gait verification
 
 Run [jkx_player_gait.py](../../tools/tests/jkx_player_gait.py) with the Quake 4 install directory as its argument. Both campaigns passed eight cases each on the staged Release DLL with three consecutive grounded intervals per case. The final Pit track faces away from the earlier obstruction. Speeds matched the campaign gait table above. Yavin1b included single, dual and staff movement on a flat fixture, with the correct leg clips during attacks. See [channel evidence](jkx-presentation-source-inventory.md#campaign-locomotion).
+
+## Authored gait cycles
+
+PX02, 2026-12-15. Both SP animation tables supply loopFrames. Both MP clients also test for -1 before enabling looping. These checks cover full cycles (0), leaving positive suffixes and multiplayer playback unqualified. [SetLibraryAnim](../../src/game/anim/Anim_Blend.cpp "idAnim::SetLibraryAnim") now supplies the original loop metadata to an explicit single clip matching the library name and file. Kyle retains his footstep commands. Lazy Academy bindings already had the metadata. Q4 owns interpolation and IK.
+
+Run [jkx_gait_cycles.py](../../tools/tests/jkx_gait_cycles.py) with the Quake 4 install directory. On level Kejim Post ground, the closest repeating poses at 16 ms ticks for RUN2, WALK1, RUNBACK1 and RUN1 were 656, 1296, 496 and 656 ms. The corresponding JK2 periods are 650, 1300, 500 and 650 ms. Before correction the explicit clips wrapped after 625, 1250, 450 and 625 ms. On the Yavin1b fixture Jaden repeated RUN2, WALK2, RUN_DUAL, RUN_STAFF and RUNBACK2 at 656, 1200, 656, 704 and 496 ms. All nine agree with the source within half a sample.
