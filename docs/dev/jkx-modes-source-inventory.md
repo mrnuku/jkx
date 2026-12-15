@@ -25,3 +25,9 @@ The approved emission fallback selected ylight_red.jpg on FFA1. The next blocker
 Run tools/build/convert_jk3_arena.py with --academy pointing to GameData/base, --q4 pointing to the Q4 install, --map ffa2 and the steps scene, compile, grid and publish in order. Publication refuses an existing installed map. The native converter expects unused output paths.
 
 The three MD3 pickup reflections reference cubeMap stems without extensions. Arena publication now includes their 18 native face images and checks local logs for missing Academy textures, cubemaps and light images. A zero-impairment client passed this check. All 502 published file hashes matched the FFA2 receipt.
+
+## Academy Team FFA starts
+
+Academy ClientSpawn gives non-Siege Team FFA players the same ordinary equipment as free-for-all. [SpawnToPoint](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::SpawnToPoint") extends the inventory reset to GAME_TDM only for Academy. Both SP loadouts, Outcast MP and the prediction arsenal keep their earlier behavior. Q4 owns the native Team DM session and player slots. JKX owns the starting inventory and Force restrictions.
+
+FFA2 with two clients at latency 100 produced mask 5 and 100 ammo for both players in lives 2 and 4 across the match start. Server and client agreed on jump frames 1005 and 2192. This does not qualify scoring, death or match completion.

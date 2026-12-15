@@ -21,7 +21,7 @@ static void InitForcePowersJK3( jkxMultiplayerPlayer &player ) {
 	const idDict &server  = gameLocal.serverInfo;
 	const bool	  teams	  = gameLocal.IsTeamGame( );
 	const bool	  aligned = teams && server.GetBool( "g_forceBasedTeams" );
-	const int	  side	  = !aligned ? 0 : ( player.team == TEAM_STROGG ? 2 : player.team == TEAM_MARINE ? 1 : 0 );
+	const int	  side	  = !aligned ? 0 : ( player.team == TEAM_MARINE ? 2 : player.team == TEAM_STROGG ? 1 : 0 );
 	// HasSetSaberOnly examines every retail weapon except WP_NONE and WP_SABER.
 	const int				  otherWeapons = ( ( 1 << 19 ) - 1 ) & ~( 1 | ( 1 << 3 ) );
 	const bool				  freeSaber	   = ( server.GetInt( "g_weaponDisable" ) & otherWeapons ) == otherWeapons;
@@ -36,8 +36,8 @@ static void InitForcePowersJK3( jkxMultiplayerPlayer &player ) {
 		levels += char( '0' + powers.level[ i ] );
 	}
 	if ( d_predictionLog.GetBool( ) && gameLocal.isServer ) {
-		gameLocal.Printf( "JKX_LOADOUT slot=%d side=%d powers=%s\n", player.entityNumber, powers.side,
-						  levels.c_str( ) );
+		gameLocal.Printf( "JKX_LOADOUT slot=%d side=%d powers=%s team=%d\n", player.entityNumber, powers.side,
+						  levels.c_str( ), player.team );
 	}
 }
 
