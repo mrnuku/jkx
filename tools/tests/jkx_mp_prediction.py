@@ -1150,6 +1150,14 @@ def academy_spawn(args):
                 check_bolt_graphics(log, path, slot)
                 print(f"Slot {slot} pistol primary and charged frames {shots}")
             check_pickup_joints(local)
+            if args.academy_spawn == "ffa2":
+                expected_items = {"weapon_blaster", "weapon_bowcaster", "weapon_repeater", "weapon_flechette",
+                                  "weapon_disruptor", "weapon_demp2", "weapon_rocket_launcher",
+                                  "ammo_tripmine", "ammo_thermal", "ammo_rockets"}
+                sampled = set(re.findall(r"JKX_ITEM_POSE id=\d+ item=(\w+)", local))
+                if expected_items - sampled:
+                    raise RuntimeError(f"Missing FFA2 pose samples {expected_items - sampled}")
+                print(f"FFA2 rendered pickup types {len(sampled)}")
             missing = re.search(r"Couldn't load (?:cube )?image: (?:lights|textures)/jk3/[^\r\n]+", local)
             if missing:
                 raise RuntimeError(f"{path}: {missing[0]}")

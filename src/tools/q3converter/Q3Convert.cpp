@@ -11758,7 +11758,7 @@ static bool PublishArenaDecl( const idStr &path, const idStr &text, idStrList &o
 	return true;
 }
 
-// Outcast MP bg_itemlist. Keep the retail identity for bot goal association.
+// Outcast and Academy MP bg_itemlist. Keep the retail identity for bot goal association.
 static bool ExportArenaItems( const bspView_t &bsp, const char *base, idStr &output, idStrList &owned ) {
 	struct pickup_t {
 		const char *name;
@@ -11775,6 +11775,13 @@ static bool ExportArenaItems( const bspView_t &bsp, const char *base, idStr &out
 										{ "item_shield", "models/map_objects/mp/shield.md3", 60 },
 										{ "item_sentry_gun", "psgun", 60 },
 										{ "weapon_blaster", "e11_world_model", 5 },
+										{ "weapon_disruptor", "disruptor_world_model", 5 },
+										{ "weapon_demp2", "demp2_world_model", 5 },
+										{ "weapon_rocket_launcher", "rocket_world_model", 5 },
+										{ "ammo_rockets", "models/items/rockets.md3", 40 },
+										{ "ammo_thermal", "models/weapons2/thermal/thermal_pu.md3", 40 },
+										{ "ammo_tripmine", "models/weapons2/laser_trap/laser_trap_pu.md3", 40 },
+										{ "ammo_detpack", "models/weapons2/detpack/det_pack_pu.md3", 40 },
 										{ "weapon_bowcaster", "models/jk2/bowcaster_world.md5mesh", 5 },
 										{ "weapon_repeater", "models/jk2/repeater_world.md5mesh", 5 },
 										{ "weapon_flechette", "models/jk2/flechette_world.md5mesh", 5 },

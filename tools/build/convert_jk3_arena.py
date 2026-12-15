@@ -1,5 +1,9 @@
 """Build Academy MP scenes with the native converter in the existing isolated profile."""
 import argparse
+from hashlib import sha256
+import json
+import subprocess
+import sys
 import re
 from pathlib import Path
 from zipfile import ZipFile
@@ -89,12 +93,80 @@ def publish(stem):
     print(f"Published {len(fresh)} arena files for jk3/{stem} plus shared images")
 
 
+def refresh(args):
+    """Park only hash-verified generated content. Restore the playable arena on a failed build."""
+    stem = args.map
+    receipt = ROOT / ".tmp/jkx" / f"{stem}-published.json"
+    previous = json.loads(receipt.read_text(encoding="utf-8"))
+    installed = RUNTIME / "jkx"
+    game = PROFILE / "jkx"
+    pending = PROFILE / f"{stem}-refresh"
+    if pending.exists() or f"maps/jk3/{stem}.map" not in previous:
+        raise ValueError(f"Check arena ownership and pending refresh at {pending}")
+    paths = []
+    for key, digest in previous.items():
+        path = installed / key
+        if not path.resolve().is_relative_to(installed) or path.resolve() != path or not path.is_file():
+            raise ValueError(path)
+        if sha256(path.read_bytes()).hexdigest() != digest:
+            raise FileExistsError(f"Edited arena asset {path}")
+        if not key.startswith("textures/jkx/"):
+            if (game / key).exists():
+                raise FileExistsError(game / key)
+            paths.append((path, pending / "published" / key))
+    for key in previous:
+        if key.startswith("materials/jk3/md3_") and key.endswith(".mtr"):
+            for ext in (".image", ".shader"):
+                path = game / "source/jk3" / (Path(key).stem + ext)
+                if path.is_file() and path.resolve() == path:
+                    paths.append((path, pending / "metadata" / path.relative_to(game)))
+    for directory, pattern in (("source/jk3", f"{stem}_*"), ("reports/jk3", f"{stem}.*"),
+                               ("maps/jk3", f"{stem}.entities.json"), ("maps/jk3", f"{stem}.aas*")):
+        for path in (game / directory).glob(pattern):
+            if not path.is_file() or path.resolve() != path:
+                raise ValueError(path)
+            paths.append((path, pending / "metadata" / path.relative_to(game)))
+    parked = []
+    try:
+        for path, target in paths:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            path.replace(target)
+            parked.append((path, target))
+        for step in ("scene", "compile", "grid"):
+            subprocess.run([sys.executable, __file__, "--q4", str(args.q4), "--academy", str(args.academy),
+                            "--map", stem, step], check=True)
+        for key in previous:
+            if key.startswith("textures/jkx/") or key.startswith(("maps/", "env/", "lights/")):
+                continue
+            if not (game / key).is_file():
+                raise FileNotFoundError(f"Refusing to remove a previously published asset: {key}")
+        publish(stem)
+    except BaseException:
+        for path, target in reversed(parked):
+            if path.exists():
+                if path.is_relative_to(installed):
+                    raise FileExistsError(f"Unexpected installed file {path}, original at {target}")
+                failed = pending / "failed" / path.relative_to(game)
+                failed.parent.mkdir(parents=True, exist_ok=True)
+                path.replace(failed)
+            target.replace(path)
+        raise
+    else:
+        for _, target in parked:
+            target.unlink()
+    finally:
+        if pending.exists() and not any(p.is_file() for p in pending.rglob("*")):
+            for folder in sorted(pending.rglob("*"), reverse=True):
+                folder.rmdir()
+            pending.rmdir()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", type=Path, required=True)
     parser.add_argument("--map", choices=["ffa3", "ffa1", "ffa2", "ffa4", "ffa5"], default="ffa3")
-    parser.add_argument("step", choices=["scene", "compile", "grid", "publish"])
+    parser.add_argument("step", choices=["scene", "compile", "grid", "publish", "refresh"])
     args = parser.parse_args()
     base = args.academy.resolve(strict=True)
     stem = args.map
@@ -110,7 +182,9 @@ def main():
                                         "+set", "com_showLightCount", "1", *command], 1800,
                           visible=True, cinematics=args.step == "grid")
 
-    if args.step == "scene":
+    if args.step == "refresh":
+        refresh(args)
+    elif args.step == "scene":
         run(f"{stem}-scene", CONVERT + ["scene", str(source(base, stem)), "0", stem, str(base),
                                         "trim-lights", "8", "64", "surface-lights", "group-points", "brush-world"])
         require_file(maps / f"{stem}.map")
