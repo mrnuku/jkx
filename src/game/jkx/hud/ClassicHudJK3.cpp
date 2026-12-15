@@ -337,6 +337,13 @@ void jkxClassicHud::DrawVehicleHud( const idPlayer &player, const jkxMount &moun
 		if ( !legacy ) {
 			VehicleTics( animal ? 286 : 216, 455, 5, mount.Speed( ) / Max( 1, args.GetInt( "veh_speedMax" ) ),
 						 "jk3/classic/vehicle_turbo_tick" );
+			// SP CG_DrawVehicleHud draws the primary bank only, even on dual-bank walkers.
+			const int capacity = args.GetInt( "veh_weap1AmmoMax" );
+			if ( !animal && capacity > 0 && *args.GetString( "veh_weap1" ) ) {
+				int rounds = capacity;
+				args.GetInt( "rounds1", va( "%d", capacity ), rounds );
+				VehicleTics( 358, 455, 5, float( rounds ) / capacity, "jk3/classic/vehicle_ammo_tick" );
+			}
 		}
 	}
 	renderSystem->SetColor( colorWhite );
