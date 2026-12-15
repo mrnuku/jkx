@@ -2094,7 +2094,7 @@
     },
     {
       "id": "mission.selection", "weight": 2, "area": "mission",
-      "outcomes": {"route": "Choose a tier or mandatory loadout", "edit": "Allocate Force and choose weapons with Back", "commit": "Validate and transfer a confirmed loadout", "story": "Present tier story, briefings and alignment summary"},
+      "outcomes": {"route": "Choose a tier or mandatory loadout", "edit": "Allocate Force and choose weapons with Back", "commit": "Validate and transfer a confirmed loadout", "briefing": "Present the selected mission briefing in the retail languages", "story": "Present tier story and alignment summary"},
       "variants": {
         "jk2sp": {"excluded": "Outcast has linear exits.", "reference": "jkx-mission-source-inventory.md"},
         "jk2mp": {"excluded": "No campaign tier menu.", "reference": "jkx-mission-source-inventory.md"},
@@ -2103,8 +2103,8 @@
           "decisionOwner": "JKX",
           "ownershipPlan": {"owner": "JKX", "confidence": "Confirmed", "basis": "JKX decides tier, allowed choices and transition. Q4 provides input, rendering and map load services."},
           "classification": "exclusive",
-          "notes": "Staged Back, rejection and confirmed transfer to Yavin1b passed. Later campaign maps are absent.",
-          "status": {"route": "implemented", "edit": "implemented", "commit": "implemented", "story": "open"},
+          "notes": "Staged Back, rejection and confirmed transfer to Yavin1b passed. Offline checks resolve 21 mission and return briefings per retail language. Later campaign maps are absent.",
+          "status": {"route": "implemented", "edit": "implemented", "commit": "implemented", "briefing": "implemented", "story": "open"},
           "owner": "src/game/jkx/jk3sp/script/Campaign.cpp:jkxCampaign::Open",
           "reference": "jkx-mission-source-inventory.md#academy-mission-selection",
           "reviewed": ["game/g_target.cpp:target_level_change_use", "game/g_utils.cpp:G_ChangeMap"]

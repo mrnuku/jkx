@@ -2,14 +2,43 @@
 import argparse
 from pathlib import Path
 import re
+import textwrap
 
 from jkx_title_runtime import PROFILE, ROOT, RUNTIME, native_run
 
 
+def check_briefings():
+    """Check staged declarations and line budgets without entering a map."""
+    content = RUNTIME / "jkx"
+    decl = (content / "def/jk3_presentation.def").read_text(encoding="utf-8-sig")
+    keys = dict(re.findall(r'"briefing_(\w+)"\s+"(#str_\d+)"', decl))
+    tiers = "T1_SOUR T1_SURPRISE T1_FATAL T1_DANGER T1_RAIL T2_RANCOR T2_TRIP T2_WEDGE T2_ROGUE T2_DPRED T3_RIFT T3_STAMP T3_HEVIL T3_BYSS T3_BOUNTY"
+    mandatory = {"HOTH2", "VJUN1", "TASPIR1"}
+    if set(keys) != set(tiers.split()) | mandatory | {"ACADEMY2", "ACADEMY4", "ACADEMY6"}:
+        raise ValueError("Unexpected briefing roster")
+    if len(set(keys.values())) != len(keys):
+        raise ValueError("Duplicate briefing identifiers")
+    for language in ("english", "french", "german", "spanish"):
+        path = content / f"strings/{language}_jk3_objectives.lang"
+        values = dict(re.findall(r'^"(#str_\d+)"\s+"(.*)"$', path.read_text(encoding="utf-8-sig"), re.M))
+        for name, key in keys.items():
+            lines = textwrap.wrap(values[key], 60, break_on_hyphens=False)
+            limit = 6 if name in mandatory else 14
+            if not lines or len(lines) > limit:
+                raise ValueError((language, name, len(lines)))
+        print(language, len(keys), "briefings")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--q4", type=Path, required=True)
+    parser.add_argument("--q4", type=Path)
+    parser.add_argument("--briefings-only", action="store_true")
     args = parser.parse_args()
+    check_briefings()
+    if args.briefings_only:
+        return
+    if not args.q4:
+        parser.error("--q4 is required for runtime checks")
     for name in ("academy1", "t1_sour"):
         if (RUNTIME / f"jkx/maps/jk3/{name}.proc").exists():
             raise ValueError(f"{name} is staged, cannot test missing destination")

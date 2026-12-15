@@ -313,6 +313,34 @@ bool jkxCampaign::HandleInput( idPlayer &player, const usercmd_t &cmd ) {
 	return true;
 }
 
+static void DrawBriefing( const idDict &strings, const char *map, const idMaterial *font, int y ) {
+	const char *key = strings.GetString( va( "briefing_%s", map ) );
+	if ( !key[ 0 ] ) {
+		return;
+	}
+	const idStr text	= common->GetLocalizedString( key );
+	const int	columns = 480 / SMALLCHAR_WIDTH;
+	int			first	= 0;
+	while ( first < text.Length( ) && y + SMALLCHAR_HEIGHT <= 448 ) {
+		int end = Min( text.Length( ), first + columns );
+		if ( end < text.Length( ) ) {
+			while ( end > first && text[ end ] != ' ' ) {
+				--end;
+			}
+			if ( end == first ) {
+				end = first + columns;
+			}
+		}
+		const idStr line = text.Mid( first, end - first );
+		renderSystem->DrawSmallStringExt( 80, y, line, colorWhite, true, font );
+		y += SMALLCHAR_HEIGHT;
+		first = end;
+		while ( first < text.Length( ) && text[ first ] == ' ' ) {
+			++first;
+		}
+	}
+}
+
 void jkxCampaign::Draw( const idPlayer &player ) {
 	const idDict &state = player.spawnArgs;
 	const int	  page	= state.GetInt( "selection_page" );
@@ -342,7 +370,7 @@ void jkxCampaign::Draw( const idPlayer &player ) {
 			label					= strings->GetString( va( "menu_%s", mission.label ) );
 			chosen					= idStr( state.GetString( "selection_complete" ) ).Find( mission.key ) >= 0;
 		} else if ( page == MISSIONS ) {
-			label = academy[ state.GetInt( "selection_tier" ) ];
+			label = strings->GetString( "menu_RETURN_TO_ACADEMY" );
 		} else if ( i == rows - 1 ) {
 			label = strings->GetString( "menu_BACK_CAPS" );
 		} else if ( page == FORCE ) {
@@ -356,9 +384,14 @@ void jkxCampaign::Draw( const idPlayer &player ) {
 		}
 		const bool cursor = i == state.GetInt( "selection_cursor" );
 		renderSystem->DrawSmallStringExt(
-			84, 88 + 25 * i,
+			84, 88 + ( page == MISSIONS ? 19 : 25 ) * i,
 			va( "%s %s %s", cursor ? ">" : " ", chosen ? "[x]" : "[ ]", common->GetLocalizedString( label ) ),
 			cursor ? colorYellow : colorWhite, true, font );
+	}
+	if ( page == MISSIONS ) {
+		const int tier	 = state.GetInt( "selection_tier" );
+		const int cursor = state.GetInt( "selection_cursor" );
+		DrawBriefing( *strings, cursor == 5 ? academy[ tier ] : missions[ tier * 5 + cursor ].key, font, 220 );
 	}
 	if ( page == CONFIRM ) {
 		int y = 210;
@@ -379,7 +412,19 @@ void jkxCampaign::Draw( const idPlayer &player ) {
 				}
 			}
 		}
-		renderSystem->DrawSmallStringExt( 84, 185, state.GetString( "selection_map" ), colorWhite, true, font );
+		const char *map	  = state.GetString( "selection_map" );
+		const char *title = state.GetBool( "selection_return" ) ? strings->GetString( "menu_RETURN_TO_ACADEMY" ) : NULL;
+		for ( const option_t &mission : missions ) {
+			if ( !idStr::Icmp( mission.key, map ) ) {
+				title = strings->GetString( va( "menu_%s", mission.label ) );
+				break;
+			}
+		}
+		if ( title && title[ 0 ] ) {
+			renderSystem->DrawSmallStringExt( 84, 165, common->GetLocalizedString( title ), colorWhite, true, font );
+		} else {
+			DrawBriefing( *strings, map, font, 310 );
+		}
 	}
 	if ( page == WEAPONS ) {
 		const int selection = state.GetInt( "selection_weapons" );

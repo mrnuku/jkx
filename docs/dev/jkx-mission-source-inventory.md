@@ -326,3 +326,9 @@ Both SP SET_ORIGIN cases relocate an entity directly. [FormatSpatialSet](../../s
 Native fixtures check tagged and literal origin emission, angle validation and independent boolean flags. No maps were played.
 
 Offline archive translation reached 713/1,011 Academy programs and 888/1,356 Outcast programs. No invalid inputs were reported. Translation does not confirm runtime behavior.
+
+### Academy mission briefings
+
+Retail ingamemissionselect1.menu and its tier siblings use BRIEFINGS references selected by mission. The [campaign panel](../../src/game/jkx/jk3sp/script/Campaign.cpp "jkxCampaign::Draw") looks these up by map key, including T3_STAMP. The native converter now emits 15 tier entries, three Academy returns and three mandatory destinations per retail language. Return and confirmation labels use localized keys where available. Outcast uses linear exits and MP has no tier interface.
+
+The [offline selection check](../../tools/tests/jkx_campaign_selection.py) with --briefings-only confirmed 84 nonempty staged briefing values and checked line budgets for English, French, German and Spanish. Actual rendered glyphs, tier-victory variants, alignment presentation and narrated summaries remain unverified or outstanding. No map was opened.
