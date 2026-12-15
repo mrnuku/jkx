@@ -2597,3 +2597,11 @@ Mounted Academy cuts retain priority over a grounded impact. See [armed Swoop re
 ## Campaign saber speed
 
 SP g_active.cpp applies backward strike before spin and held attack. [MovementSpeed](../../src/game/jkx/weapon/WeaponSaber.cpp "jkxWeaponSaber::MovementSpeed") reads the committed style, separate from a pending switch. Outcast uses its original strike set. Academy includes the additional attacks through hilt bash, six exempt leaping transitions and 33 additional spinning transitions. Dual and staff take medium penalties. Rage recovery precedes each equipped hilt's moveSpeedScale with integer truncation. Yavin1b verified both 212 forward cases, while the backward, leap and multiplier cases have native fixture coverage. Non-unit hilt declarations and held-client movement remain unverified. MP does not call this policy.
+
+### Academy controller outcomes
+
+The [move controller](../../src/game/jkx/weapon/SaberMoveController.cpp "jkxSaberMoveController::SetSaberMove") owns playback after input selection. Academy’s inclusive transition range ends at `LS_T1_BL__L`. Its two broken-parry ranges are contiguous in the [shared enumeration](../../src/game/jkx/weapon/SaberMoveData.h "SaberInBrokenParry"). The two comparisons establish range membership only.
+
+[Attack power](../../src/game/jkx/jk3sp/weapon/SaberCombat.h "SaberPowerJK3") feeds the sampled blade. Posed body intervals and per-victim accumulation precede damage. Earlier powered samples do not demonstrate final health loss or simultaneous reactions across both hilts. The paired lock reload above supports pose restoration and bilateral release. Orientation exceptions, every contest frame and interruption precedence remain partial.
+
+The [Jedi flight review](jkx-jedi-source-inventory.md#academy-duel-outcomes) supersedes the earlier offhand caveat for mounting. Academy throws only the primary hilt. Disarm permutations remain separate.

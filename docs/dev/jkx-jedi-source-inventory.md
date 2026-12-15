@@ -552,3 +552,9 @@ Staged Yavin1b, medium, `tools/tests/jkx_academy_jedi.py --twins` with the Q4 pa
 ### Forward locomotion and saber state
 
 2026-12-15. [SaberGait](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::SaberGait") reads the current style, independent of the requested next combat style. See the [SP gait comparison](jkx-npc-source-inventory.md#saber-dependent-forward-gait) for Kejim evidence. Player command and multiplayer gait owners are unchanged.
+
+### Academy duel outcomes
+
+[Combat](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::Combat") exits after a successful blocked-path hunt. In ordinary combat, [CombatTimersUpdate](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::CombatTimersUpdate") refreshes roam and strafe deadlines and consumes saber events before distance selection. The distance phase can request an attack. The caller samples Grip again before facing and attack arbitration. Scripted movement retains ownership over lateral steps.
+
+The register now distinguishes a 300 ms enemy projection from complete field-of-view decisions, a lateral request from a successful sidestep, and attack requests from playback admission. Style restrictions apply to the actor’s equipment. Only the primary hilt flies, as established above. Full random ordering, special evasions and boss hit exceptions remain unqualified. These are source conclusions without a new duel run.
