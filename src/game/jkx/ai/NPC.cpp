@@ -2837,7 +2837,7 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 	idThread::ReturnInt( 1 );
 }
 
-idEntity *jkxNPC::FindNavGoal( const char *goalName ) {
+idEntity *jkxNPC::FindNavGoal( idEntity &owner, const char *goalName ) {
 	if ( goalName[ 0 ] == '\0' || gameLocal.world == NULL || gameLocal.isMultiplayer ||
 		 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ) {
 		return NULL;
@@ -2848,17 +2848,17 @@ idEntity *jkxNPC::FindNavGoal( const char *goalName ) {
 			return entity;
 		}
 	}
-	if ( idStr::Icmp( spawnArgs.GetString( "source_targetname" ), goalName ) == 0 ) {
-		return this;
+	if ( idStr::Icmp( owner.spawnArgs.GetString( "source_targetname" ), goalName ) == 0 ) {
+		return &owner;
 	}
 	return NULL;
 }
 
 bool jkxNPC::ReachedGoal( const idEntity &goal ) const {
-	return NavGoalOverlapsAt( goal, physicsObj.GetOrigin( ) );
+	return NavGoalOverlapsAt( physicsObj, goal, physicsObj.GetOrigin( ) );
 }
 
-bool jkxNPC::NavGoalOverlapsAt( const idEntity &goal, const idVec3 &origin ) const {
+bool jkxNPC::NavGoalOverlapsAt( const idPhysics &physics, const idEntity &goal, const idVec3 &origin ) {
 	const idVec3 &point	 = goal.GetPhysics( )->GetOrigin( );
 	const float	  radius = goal.spawnArgs.GetFloat( "navgoal_radius" );
 	if ( radius > 0.0f ) {
@@ -2866,7 +2866,7 @@ bool jkxNPC::NavGoalOverlapsAt( const idEntity &goal, const idVec3 &origin ) con
 	}
 	const float	   width	   = goal.spawnArgs.GetFloat( "navgoal_half_width" );
 	const idBounds bounds	   = idBounds( point ).Expand( width == 16.0f ? 12.0f : width );
-	const idBounds actorBounds = physicsObj.GetAbsBounds( ).Translate( origin - physicsObj.GetOrigin( ) );
+	const idBounds actorBounds = physics.GetAbsBounds( ).Translate( origin - physics.GetOrigin( ) );
 	return actorBounds.IntersectsBounds( bounds );
 }
 
@@ -2898,7 +2898,7 @@ bool jkxNPC::NavGoalOverlapDestination( const idEntity &goal, idVec3 &destinatio
 					continue;
 				}
 				const idVec3 candidate = floor.endpos + idVec3( 0.0f, 0.0f, 0.25f );
-				if ( !NavGoalOverlapsAt( goal, candidate ) ) {
+				if ( !NavGoalOverlapsAt( physicsObj, goal, candidate ) ) {
 					continue;
 				}
 				const int area = aas->PointAreaNum( candidate );
@@ -3030,7 +3030,7 @@ void jkxNPC::Event_StartNavGoal( const char *goalName ) {
 	spawnArgs.Delete( "navgoal_platform" );
 	spawnArgs.Delete( "navgoal_landing_retry" );
 	spawnArgs.Delete( "navgoal_riding_until" );
-	idEntity *goal = FindNavGoal( goalName );
+	idEntity *goal = FindNavGoal( *this, goalName );
 	if ( goal == NULL || aifl.dead ) {
 		gameLocal.Warning( "JKX_NAVGOAL_INVALID %s: '%s'", GetName( ), goalName );
 		idThread::ReturnInt( -1 );
@@ -3097,7 +3097,7 @@ void jkxNPC::Event_StartNavGoal( const char *goalName ) {
 }
 
 void jkxNPC::Event_NavGoalStatus( const char *goalName ) {
-	idEntity *goal		 = FindNavGoal( goalName );
+	idEntity *goal = FindNavGoal( *this, goalName );
 	if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_jump" ) ) {
 		if ( !goal || aifl.dead ) {
 			idThread::ReturnInt( -1 );
