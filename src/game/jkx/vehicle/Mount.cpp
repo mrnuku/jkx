@@ -156,6 +156,8 @@ bool jkxMount::RemoveDriver( int position, bool force ) {
 	spawnArgs.Delete( "pilotPoseUntil" );
 	spawnArgs.Delete( "pilotAvoidSide" );
 	spawnArgs.Delete( "pilotYield" );
+	spawnArgs.Delete( "pilotSpeedLimit" );
+	spawnArgs.Delete( "pilotLeader" );
 	spawnArgs.Delete( "pilotPass" );
 	spawnArgs.Delete( "pilotPassForward" );
 	spawnArgs.Delete( "pilotPassLane" );
@@ -771,6 +773,10 @@ void jkxMount::ProcessMoveCommandsJK3( const rvVehiclePosition &seat ) {
 		speed = jkx::VehicleSpeedJK3(
 			speed, cmd.forwardmove, speedInc, spawnArgs.GetFloat( "veh_decelIdle" ) * timeModifier,
 			spawnArgs.GetFloat( "veh_speedIdle" ), spawnArgs.GetFloat( "veh_speedMin" ), speedMax );
+	}
+	if ( pilot && spawnArgs.FindKey( "pilotSpeedLimit" ) ) {
+		const float limit = spawnArgs.GetFloat( "pilotSpeedLimit" );
+		speed			  = Min( speed, Max( prevSpeed - speedInc, limit ) );
 	}
 	const float halfMaxSpeed = spawnArgs.GetFloat( "veh_speedMax" ) * 0.5f;
 	if ( gameLocal.time > turboTime && gameLocal.time > spawnArgs.GetInt( "vehSoundDebounce" ) &&
