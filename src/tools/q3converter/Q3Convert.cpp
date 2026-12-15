@@ -14001,6 +14001,82 @@ static bool CollectIcarusSound( const char *sample, int offset, icarusSoundMode_
 	return true;
 }
 
+// Probe each effective archive program independently, including programs
+// without map runners. A successful dry translation says nothing about runtime assets.
+static void IcarusAudit( const char *base ) {
+	assetSet_t				 assets;
+	idList<assetReference_t> files;
+	const bspSettings_t		 limits;
+	if ( !OpenSources( base, assets ) || !assets.List( "scripts", ".ibi", files, limits, true ) || !files.Num( ) ) {
+		common->Warning( "ICARUS audit cannot enumerate scripts" );
+		return;
+	}
+	const char *path = outputNamespace.academy ? "reports/jk3-icarus.tsv" : "reports/jk2-icarus.tsv";
+	idFileLocal report( fileSystem->OpenFileWrite( path ) );
+	if ( static_cast<idFile *>( report ) == NULL ) {
+		common->Warning( "Cannot write %s", path );
+		return;
+	}
+	int translated	 = 0;
+	int malformed	 = 0;
+	int instructions = 0;
+	report->Printf( "kind\tprogram\toffset\topcode\tdependency\toperands\n" );
+	for ( int f = 0; f < files.Num( ); ++f ) {
+		const assetReference_t &file = files[ f ];
+		idList<unsigned char>	bytes;
+		icarusView_t			view;
+		if ( !assets.Read( file, bytes, icarusView_t::MAX_BYTES ) ||
+			 !view.Open( bytes.Ptr( ), bytes.Num( ), limits, outputNamespace.academy ) ) {
+			++malformed;
+			report->Printf( "invalid\t%s\t%d\t0\t\t%d\n", file.name, view.ErrorOffset( ), int( view.Error( ) ) );
+			continue;
+		}
+		int					offset = icarusView_t::FIRST_INSTRUCTION;
+		icarusInstruction_t op;
+		while ( view.ReadInstruction( offset, op ) ) {
+			const char *dependency = view.LiteralDependency( op );
+			idStr		operands;
+			for ( int i = 0; i < op.memberCount; ++i ) {
+				icarusMember_t member;
+				if ( view.ReadMember( op, i, member ) && member.Text( ) ) {
+					if ( operands.Length( ) ) {
+						operands += " | ";
+					}
+					operands += member.Text( );
+				}
+			}
+			idStr row = dependency ? dependency : "";
+			row += "\t";
+			operands.Replace( "\t", " " );
+			row += operands;
+			row.Replace( "\r", " " );
+			row.Replace( "\n", " " );
+			report->Printf( "op\t%s\t%d\t%u\t%s\n", file.name, offset, op.opcode, row.c_str( ) );
+			offset = op.nextOffset;
+			++instructions;
+		}
+		icarusTranslation_t		   result;
+		char					   failure[ 512 ] = { };
+		uint64_t				   work			  = limits.maximumReferences;
+		campaignRunContext_t	   context		  = { assets, work };
+		idList<icarusSoundEntry_t> sounds;
+		campaignSoundContext_t	   audio = { assets, "audit", sounds };
+		const bool ok = WriteIcarusScriptWithRuns( view, file.name, "audit", NULL, result, failure, work,
+												   LoadCampaignIcarusRun, &context, CollectCampaignSound, &audio );
+		report->Printf( "%s\t%s\t%d\t%u\t%s\t%d\n", ok ? "translated" : "blocked", file.name, result.offset,
+						result.opcode, failure, view.Count( ) );
+		if ( ok ) {
+			++translated;
+		}
+	}
+	if ( !report->Sync( ) ) {
+		common->Warning( "ICARUS report write failed" );
+		return;
+	}
+	common->Printf( "ICARUS audit %s programs=%d instructions=%d translated=%d invalid=%d\n", path, files.Num( ),
+					instructions, translated, malformed );
+}
+
 static void IcarusTranslate( const char *base, const char *member, const char *stem, bool actorSpawn ) {
 	if ( !idGameDirPolicy::IsPortableSegment( stem ) ) {
 		common->Warning( "jkxQ3Convert: invalid ICARUS output stem" );
@@ -25812,6 +25888,10 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		IcarusTranslate( args.Argv( 2 ), args.Argv( 3 ), args.Argv( 4 ), args.Argc( ) == 6 );
 		return;
 	}
+	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "icarus-audit" ) == 0 ) {
+		IcarusAudit( args.Argv( 2 ) );
+		return;
+	}
 	if ( args.Argc( ) == 4 && idStr::Icmp( args.Argv( 1 ), "icarus-map-info" ) == 0 ) {
 		IcarusMapInfo( args.Argv( 2 ), args.Argv( 3 ) );
 		return;
@@ -26082,6 +26162,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert skeletal-tags <retail base directory> <GLM member> <GLA member|*default>\n" );
 		common->Printf(
 			"jkxQ3Convert skeletal-mesh <retail base directory> <GLM member> <GLA member|*default> <output stem>\n" );
+		common->Printf( "jkxQ3Convert icarus-audit <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert icarus-map-info <retail base directory> <logical BSP member>\n" );
 		common->Printf( "jkxQ3Convert icarus-info <retail base directory> <logical IBI member>\n" );
 		common->Printf( "jkxQ3Convert icarus-translate <retail base directory> <logical IBI member> <output stem> "
