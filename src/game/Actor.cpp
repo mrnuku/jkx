@@ -8,6 +8,8 @@
 
 #include "Game_local.h"
 #include "jkx/ai/ActorShock.h"
+#include "jkx/sp/script/ActorPolicy.h"
+#include "Target.h"
 #include "jkx/force/Powers.h"
 #include "jkx/weapon/ForcePresentation.h"
 #include "jkx/weapon/Blaster.h"
@@ -3135,6 +3137,23 @@ void idActor::CheckDeathObjectives( void )
 		player->CompleteObjective( spawnArgs.GetString( "objectivetitle_completed" ) );
 	}
 }
+
+static void CheckScriptDeath( idActor &actor, int before, bool bypass ) {
+	if ( actor.health > 0 || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || !actor.IsType( jkxNPC::Type ) ||
+		 !jkx::ScriptSurvives( before, actor.health, actor.spawnArgs.GetBool( "script_undying" ), bypass ) ) {
+		return;
+	}
+	// The linked Rosh phase already prevented lethal damage in AdjustHealthByDamage.
+	actor.health		 = 1;
+	const idStr callback = actor.spawnArgs.GetString( "death_function" );
+	if ( !callback.IsEmpty( ) ) {
+		const function_t *function = FindTargetScript( callback, actor );
+		if ( function ) {
+			RunTargetScript( function, &actor, callback, actor );
+		}
+	}
+}
+
 /*
 ============
 idActor::Damage
@@ -3323,6 +3342,8 @@ void idActor::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir
 	if ( damage > 0 ) {
 		int oldHealth = health;
 		AdjustHealthByDamage ( damage );
+		CheckScriptDeath( *this, oldHealth,
+						  damageDef->GetBool( "noGod" ) || inflictor->spawnArgs.GetBool( "walkway_hurt" ) );
 		// openQ4 MP-26: hit feedback (hitmarkers, hit sounds, damage numbers)
 		// and Vampiric Damage when a fighter hits a living Horde monster
 		if ( hordeMonsterHit && oldHealth > 0 && health < oldHealth && attacker->IsType( idPlayer::GetClassType() ) ) {
@@ -3430,7 +3451,9 @@ void idActor::ApplyDamage( idEntity *inflictor, idEntity *attacker, const idVec3
 		attacker = gameLocal.world;
 	}
 
+	const int oldHealth = health;
 	AdjustHealthByDamage( damage );
+	CheckScriptDeath( *this, oldHealth, false );
 	if ( health <= 0 ) {
 		if ( health < -999 ) {
 			health = -999;
