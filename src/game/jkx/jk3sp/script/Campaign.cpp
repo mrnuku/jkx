@@ -457,6 +457,85 @@ void MenuQuad( float x, float y, float w, float h, float s, float t, float s2, f
 								  material );
 }
 
+idRenderWorld *portraitWorld;
+idAnimator	  *portraitAnimator;
+int			   portraitHandle;
+idVec3		   portraitCamera;
+idStr		   portraitName;
+
+void Portrait( const idVec4 &rect, const char *speaker ) {
+	if ( rect.z <= 0 || !speaker[ 0 ] ) {
+		return;
+	}
+	if ( portraitName != speaker ) {
+		jkxCampaign::FreePortrait( );
+		portraitName	 = speaker;
+		portraitAnimator = new idAnimator;
+		if ( !portraitAnimator->SetModel( va( "portrait_%s", speaker ) ) || !portraitAnimator->GetAnim( "talk" ) ) {
+			gameLocal.Warning( "Missing Academy portrait %s", speaker );
+			return;
+		}
+		portraitAnimator->CycleAnim( ANIMCHANNEL_ALL, portraitAnimator->GetAnim( "talk" ), gameLocal.time, 0 );
+		portraitWorld = renderSystem->AllocRenderWorld( );
+		portraitWorld->InitFromMap( NULL );
+		idDict args;
+		args.Set( "classname", "light" );
+		args.Set( "origin", "-55 20 55" );
+		args.Set( "light_radius", "200 200 200" );
+		args.Set( "_color", "0.55 0.55 0.55" );
+		renderLight_t light = { };
+		gameEdit->ParseSpawnArgsToRenderLight( &args, &light );
+		portraitWorld->AddLightDef( &light );
+		portraitHandle = -1;
+		idVec3				head;
+		idMat3				axis;
+		const jointHandle_t joint = portraitAnimator->GetJointHandle( "cranium" );
+		if ( joint == INVALID_JOINT || !portraitAnimator->GetJointTransform( joint, gameLocal.time, head, axis ) ) {
+			gameLocal.Warning( "Missing portrait head %s", speaker );
+			jkxCampaign::FreePortrait( );
+			return;
+		}
+		portraitCamera.Set( -head.x - 104, -head.y, head.z + 1 );
+		gameLocal.DPrintf( "JKX campaign portrait %s head %s\n", speaker, head.ToString( ) );
+	}
+	if ( !portraitWorld ) {
+		return;
+	}
+	renderEntity_t entity = { };
+	entity.origin.Zero( );
+	entity.shaderParms[ 10 ] = 0.22f;
+	entity.hModel			 = portraitAnimator->ModelHandle( );
+	entity.axis				 = idAngles( 0, 180, 0 ).ToMat3( );
+	entity.noShadow			 = true;
+	portraitAnimator->CreateFrame( gameLocal.time, true );
+	portraitAnimator->GetJoints( &entity.numJoints, &entity.joints );
+	portraitAnimator->GetBounds( gameLocal.time, entity.bounds );
+	renderView_t view = { };
+	for ( int i = 0; i < 4; ++i ) {
+		entity.shaderParms[ i ] = 1;
+		view.shaderParms[ i ]	= 1;
+	}
+	if ( portraitHandle < 0 ) {
+		portraitHandle = portraitWorld->AddEntityDef( &entity );
+	} else {
+		portraitWorld->UpdateEntityDef( portraitHandle, &entity );
+	}
+	const float ratio = ( 640.0f * Max( 1, renderSystem->GetScreenHeight( ) ) ) /
+						( 480.0f * Max( 1, renderSystem->GetScreenWidth( ) ) );
+	view.x			  = 320 + ( rect.x - 320 ) * Min( 1.0f, ratio );
+	view.y			  = 240 + ( Max( 316.0f, rect.y ) - 240 ) * Min( 1.0f, 1.0f / ratio );
+	view.width		  = rect.z * Min( 1.0f, ratio );
+	view.height		  = ( rect.w + rect.y - Max( 316.0f, rect.y ) ) * Min( 1.0f, 1.0f / ratio );
+	view.fov_x		  = 10;
+	view.fov_y		  = 10;
+	view.fov_y *= ( rect.w + rect.y - Max( 316.0f, rect.y ) ) / rect.w;
+	view.vieworg = portraitCamera;
+	view.viewaxis.Identity( );
+	view.time = gameLocal.time;
+	portraitWorld->PushMarkedDefs( );
+	portraitWorld->RenderScene( &view, RF_NO_GUI | RF_INDEPENDENT_VIEW );
+}
+
 void Picture( const idVec4 &r, const char *path, const idVec4 &tint = colorWhite ) {
 	if ( path[ 0 ] && r.z > 0 && r.w > 0 ) {
 		renderSystem->SetColor( tint );
@@ -640,6 +719,8 @@ struct selectionView_t {
 				Label( idVec4( 192, 250, 256, 20 ), Localized( layout, names[ location ] ), menuBlue );
 			}
 			if ( page == ACKNOWLEDGMENT ) {
+				const idStr speaker = layout.GetString( va( "speaker_%s", state.GetString( "selection_map" ) ) );
+				Portrait( layout.GetVec4( group + ( speaker == "protocol" ? "prot" : speaker.c_str( ) ) ), speaker );
 				Paragraph( idVec4( 34, 313, 320, 116 ),
 						   Localized( layout, va( "accept_%s", state.GetString( "selection_map" ) ) ), colorWhite );
 				Button( layout.GetVec4( group + "backbut" ), "menu_BACK_CAPS", cursor == 1 );
@@ -744,9 +825,22 @@ struct selectionView_t {
 };
 }
 
+void jkxCampaign::FreePortrait( ) {
+	if ( portraitWorld ) {
+		renderSystem->FreeRenderWorld( portraitWorld );
+		portraitWorld = NULL;
+	}
+	delete portraitAnimator;
+	portraitAnimator = NULL;
+	portraitName.Clear( );
+}
+
 void jkxCampaign::Draw( const idPlayer &player ) {
 	const idDict &state = player.spawnArgs;
 	const int	  page	= state.GetInt( "selection_page" );
+	if ( portraitAnimator && page != ACKNOWLEDGMENT ) {
+		FreePortrait( );
+	}
 	if ( !page || gameLocal.CampaignTitle( ) != jkx::GAME_JK3 ) {
 		return;
 	}

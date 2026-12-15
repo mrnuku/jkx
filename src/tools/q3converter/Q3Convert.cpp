@@ -15495,7 +15495,8 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 							skeletalAttachment_t *attachment = NULL, const char *hiddenSurface = NULL,
 							const char *entityModeShader = NULL, int attachmentCount = 1, bool rigidModel = false,
 							idVec3 *weaponMuzzle = NULL, bool anatomicalHumanoid = false, bool libraryOnly = false,
-							bool refreshMesh = false, bool markersOnly = false, bool contactTag = false ) {
+							bool refreshMesh = false, bool markersOnly = false, bool contactTag = false,
+							bool portrait = false ) {
 	if ( stem != NULL && !idGameDirPolicy::IsPortableSegment( stem ) ) {
 		common->Warning( "jkxQ3Convert: invalid skeletal output stem" );
 		return;
@@ -15695,7 +15696,7 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 			written = written && file->Sync( );
 		}
 	}
-	if ( written && actorLibrary && anatomicalHumanoid && materials.Num( ) && !character ) {
+	if ( written && actorLibrary && anatomicalHumanoid && materials.Num( ) && !character && !portrait ) {
 		written = ExportLimbMeshes( assets, mesh, skeleton, stem, materials, held, actorFill, owned, skin );
 		if ( !written ) {
 			common->Warning( "jkxQ3Convert: could not export limb meshes for %s", stem );
@@ -15707,7 +15708,7 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 		written = ExportNpcAnimationLibrary( assets, mesh, skeleton, skeletonBytes, skeletonReference.name, stem,
 											 anatomicalHumanoid );
 	}
-	if ( written && actorLibrary && anatomicalHumanoid && materials.Num( ) && !character ) {
+	if ( written && actorLibrary && anatomicalHumanoid && materials.Num( ) && !character && !portrait ) {
 		// WP_SaberDamageForTrace requests Ghoul2 LOD 10. Keep the display and attachment meshes at LOD 0.
 		const idStr tracePath	 = outputNamespace.Assets( "models" ) + stem + "_saber_trace.md5mesh";
 		const idStr tracePending = tracePath + ".pending";
@@ -25977,8 +25978,9 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 	}
 	if ( ( args.Argc( ) == 7 || args.Argc( ) == 8 ) && idStr::Icmp( args.Argv( 1 ), "skeletal-skin" ) == 0 ) {
 		const bool contactTag = args.Argc( ) == 8 && !idStr::Icmp( args.Argv( 7 ), "contact-tag" );
+		const bool portrait	  = args.Argc( ) == 8 && !idStr::Icmp( args.Argv( 7 ), "portrait" );
 		const bool actorFill  = args.Argc( ) == 8 && !contactTag;
-		if ( actorFill && idStr::Icmp( args.Argv( 7 ), "actor-fill" ) != 0 ) {
+		if ( actorFill && !portrait && idStr::Icmp( args.Argv( 7 ), "actor-fill" ) != 0 ) {
 			common->Warning( "jkxQ3Convert: expected actor-fill skeletal skin option" );
 			return;
 		}
@@ -25986,7 +25988,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 						0.0f, actorFill, NULL, NULL, NULL, NULL, 1, false, NULL,
 						outputNamespace.academy &&
 							!idStr::Icmp( args.Argv( 4 ), "models/players/_humanoid/_humanoid.gla" ),
-						false, false, false, contactTag );
+						false, false, false, contactTag, portrait );
 		return;
 	}
 	if ( args.Argc( ) >= 7 && args.Argc( ) <= 9 && idStr::Icmp( args.Argv( 1 ), "skeletal-clip" ) == 0 ) {
@@ -26305,7 +26307,7 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert skeletal-anim <retail base directory> <GLM member> <GLA member> <output stem> "
 						"<first frame> <count> <fps>\n" );
 		common->Printf( "jkxQ3Convert skeletal-skin <retail base directory> <GLM member> <GLA member|*default> <skin "
-						"member|-> <output stem> [actor-fill]\n" );
+						"member|-> <output stem> [actor-fill|portrait|contact-tag]\n" );
 		common->Printf(
 			"jkxQ3Convert skeletal-markers <retail base directory> <GLM member> <GLA member> <actor stem>\n" );
 		common->Printf( "jkxQ3Convert skeletal-tags <retail base directory> <GLM member> <GLA member|*default>\n" );

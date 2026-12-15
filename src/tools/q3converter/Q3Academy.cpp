@@ -694,6 +694,32 @@ bool BindClip( idStr &output, const char *name, const idStr &path ) {
 	return true;
 }
 
+bool Portraits( bool plan ) {
+	idStr		output;
+	const char *speakers[] = { "kyle", "luke", "protocol", "wedge" };
+	for ( const char *speaker : speakers ) {
+		const bool	protocol = !idStr::Cmp( speaker, "protocol" );
+		const bool	pilot	 = !idStr::Cmp( speaker, "wedge" );
+		const idStr actor	 = idStr( "portrait_" ) + speaker;
+		if ( plan ) {
+			const idStr folder = va( "models/players/%s/", pilot ? "rebel_pilot" : speaker );
+			output +=
+				"skeletal-skin " + folder + "model.glm " +
+				( protocol ? "models/players/protocol/protocol.gla " : "models/players/_humanoid/_humanoid.gla " ) +
+				folder + ( pilot ? "model_default.skin " : "model_menu.skin " ) + actor + " portrait\n";
+			continue;
+		}
+		idDict clips;
+		output += "model " + actor + "\n{\nmesh models/jk3/" + actor + ".md5mesh\n";
+		if ( !ReadLibrary( actor, clips ) ||
+			 !BindClip( output, "talk", clips.GetString( protocol ? "BOTH_TALK1" : "BOTH_STAND1_TALK2" ) ) ) {
+			return false;
+		}
+		output += "}\n";
+	}
+	return WriteText( plan ? "jobs/portraits.txt" : "def/jk3_portraits.def", output );
+}
+
 bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *extras = NULL,
 			const idDict *gaits = NULL, bool infantry = false, bool armored = false,
 			const char *armoredAttack = "BOTH_ATTACK1" ) {
@@ -1863,6 +1889,9 @@ bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 	}
 	if ( task == "movies" ) {
 		return Movies( assets );
+	}
+	if ( task == "portraits" || task == "portraits-plan" ) {
+		return Portraits( task == "portraits-plan" );
 	}
 	if ( task == "selection" ) {
 		return Selection( assets );
