@@ -23,4 +23,13 @@ constexpr float VehicleSpeedJK3( float speed, int forward, float speedInc, float
 constexpr bool VehicleTurboReadyJK3( int now, int turboTime, int recharge, int duration, float turboSpeed ) {
 	return turboSpeed > 0.0f && duration > 0 && now - turboTime > recharge;
 }
+
+constexpr bool PilotAccelerate( float distance, float enemySpeed, float accuracy, bool riding ) {
+	return ( !riding && accuracy > 0.99f && distance < 500.0f ) || ( distance > 500.0f && enemySpeed > 20.0f ) ||
+		   distance > 1000.0f;
+}
+
+constexpr bool PilotTurbo( float distance, float enemySpeed ) {
+	return distance > 3000.0f && enemySpeed > 20.0f;
+}
 } // namespace jkx
