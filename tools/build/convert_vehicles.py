@@ -6,7 +6,7 @@ from pathlib import Path
 import re
 
 from convert_yavin import (CONVERT, PROFILE, ROOT, RUNTIME, campaign_assets, native_run,
-                           promote_scene, read_jobs, require_file)
+                           promote_scene, publish_campaign, read_jobs, require_file)
 
 
 def collect_mesh(game, installed, keys, mesh, stem, title):
@@ -99,7 +99,10 @@ def main():
             raise RuntimeError(f"Check {label} diagnostics")
         return log
 
-    stage((args.academy or args.outcast).resolve(strict=True), run, bool(args.outcast))
+    base = (args.academy or args.outcast).resolve(strict=True)
+    stage(base, run, bool(args.outcast))
+    if args.academy:
+        publish_campaign(base, run, "vehicle-actors", "vehicle-actors.json")
 
 
 if __name__ == "__main__":

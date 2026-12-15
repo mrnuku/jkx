@@ -6,23 +6,22 @@ from pathlib import Path
 from jkx_academy_force import PROFILE, ROOT, RUNTIME, native_run
 
 FAMILIES = {
-    "legacy": ("misc_atst_drivable", "", 40, 272),
-    "academy": ("academy_atst_drivable", "", 40, 272),
-    "walker": ("atst_vehicle", "atst_default", 40, 272),
-    "speeder": ("swoop", "swoop_default", 16, 32),
-    "animal": ("tauntaun", "tauntaun_default", 24, 96),
+    "legacy": ("misc_atst_drivable", 40),
+    "academy": ("academy_atst_drivable", 40),
+    "walker": ("atst_vehicle", 80),
+    "speeder": ("swoop", 24),
+    "animal": ("tauntaun", 16),
 }
 
 
 def run(q4, family, restore):
-    profile, model, radius, height = FAMILIES[family]
+    profile, radius = FAMILIES[family]
     label = "vehicle-course-" + family
     cfg = PROFILE / "jkx/configs" / (label + ".cfg")
     title = "jk2" if family == "legacy" else "jk3"
-    spawn = f'spawn {profile} name ride' if not model else (
-        f'spawn jk3_vehicle_profile_{profile} spawnclass jkxMount model vehicle_{model} '
-        f'name ride def_position mount_{family}_position mins "-{radius} -{radius} 0" '
-        f'maxs "{radius} {radius} {height}" use_combat_bbox 1 sound_bone origin')
+    legacy = family in {"legacy", "academy"}
+    entity = profile if legacy else "jk3_vehicle_" + profile
+    spawn = f"spawn {entity} name ride"
     angles = "32 0 0" if family == "speeder" else "0"
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
                 f"devmap {title}/vehicle_course", "waitMsec 1200",
@@ -52,7 +51,7 @@ def run(q4, family, restore):
         raise RuntimeError("Driver reload did not run")
     if float(reports[2][0]) - float(reports[1][0]) < 200:
         raise RuntimeError(f"No forward travel {reports}")
-    if not model and not restore and not 300 <= float(reports[2][0]) - float(reports[1][0]) <= 360:
+    if legacy and not restore and not 300 <= float(reports[2][0]) - float(reports[1][0]) <= 360:
         raise RuntimeError(f"Check walker run-start displacement {reports}")
     print(family, [line for line in log.splitlines() if "openq4_viewReport:" in line or "mount " in line][-6:])
     if not re.search(r"mount \d+ ride driver ", log) or not re.search(r"mount \d+ ride released force=0", log):

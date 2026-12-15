@@ -1509,7 +1509,7 @@ bool ExportLegacyWalker( ) {
 
 bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 	const idStr task = args.Argv( 3 );
-	if ( task == "vehicles" || task == "vehicle-plan" || task == "vehicle-models" ) {
+	if ( task == "vehicles" || task == "vehicle-plan" || task == "vehicle-models" || task == "vehicle-actors" ) {
 		return Vehicles( assets, task );
 	}
 	if ( task == "sabers" ) {

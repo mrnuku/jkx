@@ -1,6 +1,6 @@
 // Raven Academy NPC_stats.cpp. Keep repeated saberStyle and weapon entries.
-static bool ReadDuelist( assetSet_t &assets, const idList<assetReference_t> &sources, const char *role,
-						 idDict &profile ) {
+static bool ReadActorProfile( assetSet_t &assets, const idList<assetReference_t> &sources, const char *role,
+							  idDict &profile, bool vehicle = false ) {
 	for ( int i = 0; i < sources.Num( ); ++i ) {
 		idList<byte> bytes;
 		if ( !Source( assets, sources[ i ].name, bytes ) ) {
@@ -31,7 +31,9 @@ static bool ReadDuelist( assetSet_t &assets, const idList<assetReference_t> &sou
 				profile.Set( token, value );
 				lex.SkipRestOfLine( );
 			}
-			return token == "}" && profile.FindKey( "playerModel" ) && profile.FindKey( "class" );
+			return token == "}" && profile.FindKey( "class" ) &&
+				   ( vehicle ? !idStr::Icmp( profile.GetString( "class" ), "class_vehicle" )
+							 : profile.FindKey( "playerModel" ) != NULL );
 		}
 	}
 	return false;
@@ -329,7 +331,7 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 			continue;
 		}
 		idDict profile;
-		if ( !ReadDuelist( assets, sources, role, profile ) ) {
+		if ( !ReadActorProfile( assets, sources, role, profile ) ) {
 			common->Warning( "jkxQ3Convert: missing Academy combat profile %s", role );
 			return false;
 		}

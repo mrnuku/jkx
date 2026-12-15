@@ -87,8 +87,53 @@ static bool VehicleModels( assetSet_t &assets, const idDict &fields, idDict &see
 	return true;
 }
 
+static bool VehicleActor( assetSet_t &assets, const idList<assetReference_t> &sources, const idStr &key,
+						  const idDict &fields, idStr &output ) {
+	idDict npc;
+	if ( !ReadActorProfile( assets, sources, key, npc, true ) ) {
+		common->Warning( "jkxQ3Convert: missing vehicle NPC %s", key.c_str( ) );
+		return false;
+	}
+	const int	radius = npc.GetInt( "width", "16" );
+	const int	height = npc.GetInt( "height", "64" );
+	const idStr type   = fields.GetString( "type" );
+	const char *seat   = !type.Icmp( "VH_WALKER" ) ? "walker" : !type.Icmp( "VH_ANIMAL" ) ? "animal" : "speeder";
+	const idStr model  = fields.GetString( "model" );
+	idStr		skins  = fields.GetString( "skin", "default" );
+	if ( radius <= 0 || height <= 0 || !idGameDirPolicy::IsPortableSegment( model ) ) {
+		return false;
+	}
+	output += "entityDef jk3_vehicle_" + key + " {\n\"inherit\" \"jk3_vehicle_profile_" + key + "\"\n";
+	output += "\"title\" \"jk3\"\n\"spawnclass\" \"jkxMount\"\n\"use_combat_bbox\" \"1\"\n\"sound_bone\" \"origin\"\n";
+	output += va( "\"def_position\" \"mount_%s_position\"\n\"mins\" \"-%d -%d 0\"\n\"maxs\" \"%d %d %d\"\n", seat,
+				  radius, radius, radius, radius, height );
+	skins += "|";
+	int start = 0;
+	int count = 0;
+	for ( int i = 0; i < skins.Length( ); ++i ) {
+		if ( skins[ i ] != '|' ) {
+			continue;
+		}
+		const idStr skin = skins.Mid( start, i - start );
+		if ( !idGameDirPolicy::IsPortableSegment( skin ) ) {
+			return false;
+		}
+		const idStr mesh = "vehicle_" + model + "_" + skin;
+		if ( !start ) {
+			output += "\"model\" \"" + mesh + "\"\n";
+		}
+		if ( skins.Find( '|' ) != skins.Length( ) - 1 ) {
+			output += va( "\"vehicleModel_%d\" \"%s\"\n", count, mesh.c_str( ) );
+		}
+		++count;
+		start = i + 1;
+	}
+	output += "}\n\n";
+	return true;
+}
+
 static bool VehicleRecords( assetSet_t &assets, bool equipment, idDict &weapons, idStr &output, idStr &audit,
-							idStr *models, bool plan ) {
+							idStr *models, bool plan, idStr *actors = NULL ) {
 	idList<assetReference_t> sources;
 	if ( !assets.List( equipment ? "ext_data/vehicles/weapons" : "ext_data/vehicles", equipment ? ".vwp" : ".veh",
 					   sources ) ) {
@@ -104,6 +149,10 @@ static bool VehicleRecords( assetSet_t &assets, bool equipment, idDict &weapons,
 			--j;
 		}
 		sources[ j ] = item;
+	}
+	idList<assetReference_t> npcs;
+	if ( actors && !assets.List( "ext_data/npcs", ".npc", npcs, bspSettings_t( ), true ) ) {
+		return false;
 	}
 	idDict seen;
 	idDict primary;
@@ -144,6 +193,9 @@ static bool VehicleRecords( assetSet_t &assets, bool equipment, idDict &weapons,
 			if ( equipment ) {
 				weapons.Set( key, source );
 			} else {
+				if ( actors && !VehicleActor( assets, npcs, key, fields, *actors ) ) {
+					return false;
+				}
 				if ( models && !VehicleModels( assets, fields, seen, plan, *models ) ) {
 					return false;
 				}
@@ -176,10 +228,15 @@ static bool Vehicles( assetSet_t &assets, const idStr &task ) {
 	idStr	   audit;
 	idStr	   models;
 	idDict weapons;
+	idStr	   actors;
 	const bool plan = task == "vehicle-plan";
 	if ( !VehicleRecords( assets, true, weapons, output, audit, NULL, false ) ||
-		 !VehicleRecords( assets, false, weapons, output, audit, task == "vehicles" ? NULL : &models, plan ) ) {
+		 !VehicleRecords( assets, false, weapons, output, audit, plan || task == "vehicle-models" ? &models : NULL,
+						  plan, task == "vehicle-actors" ? &actors : NULL ) ) {
 		return false;
+	}
+	if ( !actors.IsEmpty( ) ) {
+		return WriteText( "def/jk3_vehicle_actors.def", actors );
 	}
 	if ( !models.IsEmpty( ) ) {
 		return WriteText( plan ? "jobs/vehicle-models.txt" : "def/jk3_vehicle_models.def", models );
