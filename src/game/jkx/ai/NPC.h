@@ -62,7 +62,7 @@ protected:
 	void FollowLeaderUpdateLeaderJK3( );
 	void StandGuardWithoutLeader( );
 	bool AcademyBehavior( ) const;
-	static void StaffKnockdown( idActor &victim, const idVec3 &direction );
+	static void StaffKnockdown( idActor &victim, const idVec3 &direction, bool force = false );
 	bool DoDormantTests( ) override;
 	virtual bool UsesDefaultSleep( ) const;
 	bool ActivateBehaviorSlot( const char *key );

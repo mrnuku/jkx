@@ -34,6 +34,7 @@
 
 #include "ai/AI.h"
 #include "jkx/ai/Jedi.h"
+#include "jkx/ai/Stormtrooper.h"
 #include "jkx/ai/AlertEvents.h"
 #include "jkx/ai/GroundDroid.h"
 #include "jkx/ai/ImperialProbe.h"

@@ -450,3 +450,7 @@ Trooper_SmackAway uses BOTH_MELEE1 on both channels and checks reach after one q
 ### CTroop flank orders and membership
 
 The fifth through seventh members in formation now query nearby free combat points. Retry removes flank, approach and cover in that order while retaining clear sight and avoidance. Q4 routes, floor and hull traces test the candidate. A center-only floor trace placed the hull in a slope. Settling the full bounds from the marker fixed that rejection. Yavin1b observed squad4 reserve south then perch3 with pass 1 and return to slot 3 under squad1 after removal of squad0. It did not reach the first point in 5.5 seconds. Orders and reassignment verified, arrival behind moving allies still open. Heavy and kneeling checks passed.
+
+### Boba knockdown counters
+
+The shared Force filter previously excluded this living actor. Academy Boba now receives push and pull through his own handler. Boba_StopKnockdown separates flight immunity, the two-in-three evasion draw and the Force-only resistance alternative. The initial crouch request reset the selected roll to idle. The corrected Yavin1b run matched both animation channels to all six player push decisions, including forward and left flips, resistance and three backward rolls. First cast consumed 15 energy. Native checks cover all directions and fall eligibility. The separate escape reload restored 400 health once and the close attack recorded 27 flame hits. Exact roll displacement, pull, flight immunity under contact and mid-roll restoration remain unqualified.
