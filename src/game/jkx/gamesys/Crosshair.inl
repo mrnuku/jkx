@@ -51,12 +51,15 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 	rvVehicle	*vehicle = vehicleController.GetVehicle( );
 	jkxEmplaced *mounted =
 		vehicle != NULL && vehicle->IsType( jkxEmplaced::Type ) ? static_cast<jkxEmplaced *>( vehicle ) : NULL;
+	jkxMount  *ride	  = vehicle && vehicle->IsType( jkxMount::Type ) && jkxClassicHud::ClassicHudActive( )
+							? static_cast<jkxMount *>( vehicle )
+							: NULL;
+	const bool seated = mounted || ride;
 	if ( cg_drawCrosshair.GetInteger( ) == 0 || health <= 0 || disableHud || !g_showHud.GetBool( ) || spectating ||
 		 influenceActive != INFLUENCE_NONE || objectiveSystemOpen || gameDebug.IsHudActive( DBGHUD_ANY ) ||
 		 GuiActive( ) || privateCameraView || gameLocal.GetCamera( ) || gameLocal.inCinematic || IsVRHandAiming( ) ||
 		 weaponWheelBlend > 0.01f ||
-		 ( mounted == NULL &&
-		   ( vehicleController.IsDriving( ) || zoomed || !weapon || !weaponEnabled || hiddenWeapon ) ) ) {
+		 ( !seated && ( vehicleController.IsDriving( ) || zoomed || !weapon || !weaponEnabled || hiddenWeapon ) ) ) {
 		return;
 	}
 	const idMaterial *material = ReticleMaterial( );
@@ -69,14 +72,15 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 	}
 	idVec3	   start;
 	idVec3	   direction;
-	const bool hasShotRay = mounted != NULL ? mounted->GetNominalShotRay( start, direction )
-											: weapon->GetNominalShotRay( start, direction );
+	const bool hasShotRay = ride	  ? ride->GetNominalShotRay( start, direction )
+							: mounted ? mounted->GetNominalShotRay( start, direction )
+									  : weapon->GetNominalShotRay( start, direction );
 	if ( !hasShotRay ) {
 		return;
 	}
-	const int		mask			 = mounted != NULL ? MASK_SHOT_BOUNDINGBOX : MASK_SHOT_RENDERMODEL;
-	const idEntity *passEntity		 = mounted != NULL ? static_cast<const idEntity *>( mounted ) : this;
-	const idEntity *secondPassEntity = mounted != NULL ? this : NULL;
+	const int		mask			 = seated ? MASK_SHOT_BOUNDINGBOX : MASK_SHOT_RENDERMODEL;
+	const idEntity *passEntity		 = seated ? static_cast<const idEntity *>( vehicle ) : this;
+	const idEntity *secondPassEntity = seated ? this : NULL;
 	trace_t			hit;
 	clip->Translation( hit, start, start + direction * 4096.0f, NULL, mat3_identity, mask, passEntity,
 					   secondPassEntity );
@@ -85,7 +89,7 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 		target = gameLocal.GetTraceEntity( hit );
 	}
 	// Ceiling turrets use a body clip model. Limit the trace to the first opaque hit.
-	if ( mounted == NULL && hit.fraction > 0.0f ) {
+	if ( !seated && hit.fraction > 0.0f ) {
 		trace_t bodyHit;
 		clip->Translation( bodyHit, start, hit.endpos, NULL, mat3_identity, CONTENTS_BODY, passEntity,
 						   secondPassEntity );
@@ -161,6 +165,12 @@ void idPlayer::DrawReticle( const renderView_t &view ) {
 	renderSystem->SetColor( colorWhite );
 	renderSystem->SetUseUIViewportFor2D( viewport );
 	if ( debug ) {
+		if ( ride && ride->spawnArgs.GetBool( "trace_vehicle" ) &&
+			 gameLocal.time / 250 != ( gameLocal.time - gameLocal.GetMSec( ) ) / 250 ) {
+			gameLocal.Printf( "riderAim %d %s start=%s direction=%s hit=%s screen=%.1f %.1f\n", gameLocal.time,
+							  ride->GetName( ), start.ToString( 1 ), direction.ToString( 2 ),
+							  target ? target->GetName( ) : "-", screen.x, screen.y );
+		}
 		spawnArgs.SetBool( "crosshair_visible", true );
 		spawnArgs.SetVector( "crosshair_hit", hit.endpos );
 		spawnArgs.SetVector( "crosshair_screen", idVec3( screen.x, screen.y, 0.0f ) );

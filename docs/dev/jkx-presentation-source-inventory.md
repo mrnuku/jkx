@@ -193,3 +193,7 @@ The native combat plan deduplicates NPC snd profiles. The existing voice importe
 See [mobile vehicle ownership and outstanding dependencies](jkx-vehicle-source-inventory.md#state-and-consumers).
 
 Academy SP [mounted primary reserve](jkx-vehicle-source-inventory.md#primary-ammunition-feedback) follows the active single-row branch.
+
+### Campaign vehicle targeting
+
+[DrawReticle](../../src/game/jkx/gamesys/Crosshair.inl) projects Classic mobile mount aim and leaves Stock to the native cursor. See the [five profile switching checks](jkx-vehicle-source-inventory.md#classic-mounted-reticle).
