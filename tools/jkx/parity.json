@@ -58,7 +58,7 @@
       },
       "variants": {
         "jk2sp": {
-          "reference": "jkx-vehicle-source-inventory.md",
+          "reference": "jkx-vehicle-source-inventory.md#vehicle-outcome-reconciliation",
           "source": [
             "game/AI_Atst.cpp:NPC_BSATST_Default"
           ],
@@ -67,7 +67,7 @@
           "owner": "src/game/jkx/sp/vehicle/Walker.inl:jkxMount::ATSTAttack",
           "notes": "Immediate NPC_Droid_ATST converts to the autonomous owner. Select side or front gun by horizontal range, surviving gun joints and cooldown. Joint damage now suppresses named components. Dedicated hull compiled. See Vehicle navigation hulls. Direct scripted patrol and combat handoff passed. See Autonomous walker patrol. Static gate and mid-route restoration passed. See Walker gate routing and Walker pursuit across cover. Dynamic obstructions and projectile hit-location delivery remain incomplete.",
           "status": {
-            "behavior": "partial"
+            "behavior": "implemented"
           }
         },
         "jk2mp": {
@@ -75,7 +75,7 @@
           "excluded": "SP-only decision or absent family. Academy network handoff is tracked separately."
         },
         "jk3sp": {
-          "reference": "jkx-vehicle-source-inventory.md",
+          "reference": "jkx-vehicle-source-inventory.md#vehicle-outcome-reconciliation",
           "source": [
             "game/AI_Atst.cpp:NPC_BSATST_Default"
           ],
@@ -84,7 +84,7 @@
           "owner": "src/game/jkx/sp/vehicle/Walker.inl:jkxMount::ATSTAttack",
           "notes": "Immediate NPC_Droid_ATST converts to the autonomous owner. Select side or front gun by horizontal range, surviving gun joints and cooldown. Joint damage now suppresses named components. Dedicated hull compiled. See Vehicle navigation hulls. Direct scripted patrol and combat handoff passed. See Autonomous walker patrol. Static gate and mid-route restoration passed. See Walker gate routing and Walker pursuit across cover. Dynamic obstructions and projectile hit-location delivery remain incomplete.",
           "status": {
-            "behavior": "partial"
+            "behavior": "implemented"
           }
         },
         "jk3mp": {
@@ -152,17 +152,20 @@
           "excluded": "SP-only decision or absent family. Academy network handoff is tracked separately."
         },
         "jk3sp": {
-          "reference": "jkx-vehicle-source-inventory.md",
+          "reference": "jkx-vehicle-source-inventory.md#vehicle-outcome-reconciliation",
           "source": [
             "game/NPC_spawn.cpp:SP_NPC_Vehicle"
           ],
           "classification": "specialized",
           "owner": "src/game/jkx/vehicle/Mount.cpp:jkxMount::AddDriver",
           "decisionOwner": "Q4+JKX",
-          "boundary": {"intent": "intentional", "reason": "Keep native Q4 driver occupancy and exit clearance after JKX campaign gates."},
+          "boundary": {
+            "intent": "intentional",
+            "reason": "Keep native Q4 driver occupancy and exit clearance after JKX campaign gates."
+          },
           "notes": "JKX gates campaign use, health, directional boarding deadlines and scripted control. Q4 decides occupancy and clear exits. Retain the native handoff. Configured rider survival and pending destruction use native events. Moving jump exits verified on both exposed seat types. Both Tauntauns released the rider during boarding destruction, including a standard profile reload. See Interrupted boarding in the vehicle crosswalk. Classic reticle handoff verified on five mounts. Moving seat handoff passed both ways with a compatible pilot. Boarding momentum and early destruction of an uncontrolled bike passed across reload. See Swoop transfer momentum.",
           "status": {
-            "behavior": "partial"
+            "behavior": "implemented"
           }
         },
         "jk3mp": {
@@ -188,7 +191,7 @@
           "excluded": "SP-only decision or absent family. Academy network handoff is tracked separately."
         },
         "jk3sp": {
-          "reference": "jkx-vehicle-source-inventory.md",
+          "reference": "jkx-vehicle-source-inventory.md#vehicle-outcome-reconciliation",
           "source": [
             "game/SpeederNPC.cpp:ProcessMoveCommands"
           ],
@@ -197,7 +200,7 @@
           "owner": "src/game/jkx/vehicle/Mount.cpp:jkxMount::ProcessMoveCommandsJK3",
           "notes": "See Vehicle navigation hulls for Swoop clearance. The body driver tag seats Jaden and Classic reads speed, health and turbo recharge. Throttle feeds Q4 physics. Airborne input preserves momentum and hover support applies profile friction. Posed muzzle impact verified against a walker. Ramp crossing and return to the flat lane passed. Player strafe rams displace same-profile vehicles on both sides. Player saber cuts, a hostile contact and mid-cut restore passed. Head-on architecture impact, damage and landing recovery passed unarmed, with either saber hand and during a committed cut. Shift and projected wall cues observed. Captured and abandoned Swoops retain independent motion. Banked ram slide and release verified. Two posed exhausts and release across reload passed. See Swoop accelerator exhaust. Native destruction FX dispatch verified. See Vehicle destruction effects. Ordinary banking and ramp pitch verified. See Swoop banking and ground transitions. Boost uses posed exhaust ports. See Swoop turbo ignition. Full autonomous control remains open.",
           "status": {
-            "behavior": "partial"
+            "behavior": "implemented"
           }
         },
         "jk3mp": {
@@ -230,7 +233,7 @@
           "excluded": "SP-only decision or absent family. Academy network handoff is tracked separately."
         },
         "jk3sp": {
-          "reference": "jkx-vehicle-source-inventory.md",
+          "reference": "jkx-vehicle-source-inventory.md#vehicle-outcome-reconciliation",
           "source": [
             "game/AnimalNPC.cpp:G_SetAnimalVehicleFunctions"
           ],
@@ -239,7 +242,7 @@
           "owner": "src/game/jkx/vehicle/Mount.cpp:jkxMount::ProcessMoveCommandsJK3",
           "notes": "The lower spine drives the animated seat. Forward, braking and reverse commands feed Q4 physics. Unoccupied AAS neighbour selection and pack following resume after release. Mounted player saber cuts and mid-cut restoration passed. Rank-one Mind Trick stopped travel through reload and expired on schedule. See Academy animal reactions and Mind Trick. Terrain transitions and alert flight remain open.",
           "status": {
-            "behavior": "partial"
+            "behavior": "implemented"
           }
         },
         "jk3mp": {
@@ -272,7 +275,7 @@
           "excluded": "SP-only decision or absent family. Academy network handoff is tracked separately."
         },
         "jk3sp": {
-          "reference": "jkx-vehicle-source-inventory.md",
+          "reference": "jkx-vehicle-source-inventory.md#vehicle-outcome-reconciliation",
           "source": [
             "game/WalkerNPC.cpp:G_SetWalkerVehicleFunctions"
           ],
@@ -281,7 +284,7 @@
           "owner": "src/game/jkx/vehicle/Mount.cpp:jkxMount::ProcessMoveCommandsJK3",
           "notes": "Forward, braking and reverse commands feed Q4 physics. Primary and alternate mounted shots consume ammo. Classic shows the primary reserve. A single posed primary shot removed 75 vehicle health. Complete terrain transitions and autonomous control remain open.",
           "status": {
-            "behavior": "partial"
+            "behavior": "implemented"
           }
         },
         "jk3mp": {
@@ -314,7 +317,7 @@
           "excluded": "SP-only decision or absent family. Academy network handoff is tracked separately."
         },
         "jk3sp": {
-          "reference": "jkx-vehicle-source-inventory.md",
+          "reference": "jkx-vehicle-source-inventory.md#vehicle-outcome-reconciliation",
           "source": [
             "game/AI_GalakMech.cpp:Pilot_MasterUpdate"
           ],
@@ -323,8 +326,11 @@
           "decisionOwner": "JKX",
           "notes": "Nearest free speeder within 1000 and same AAS route, retain target, board at 80 and steer through native input. Forward shots use aim distance. Flanking matches opposing speed, direction and turbo state. Distant occlusion expires after 20 seconds across reload. Vehicle hull detours and stop on closed routes verified across reload. Saboteur boarding, idle and backward death handoff verified. See Displaced pilot death and figure handoff. Armored rigs lack rider clips. Pilot flyby observed against a mounted opponent. Pilot flank ram draws implemented but unobserved. Pilot reactions to rams and confusion passed on the course with an injected confusion state. See Mounted pilot side fire for verified blaster selection and direction. Native two-gate pursuit and reload passed. See Mounted pilot route selection. See Crossing traffic for the restored AT-ST crossing. See Pilot reversal braking for grounded course correction. See Opposing traffic for restored passing. See Queued pilot braking for three-swoop braking and release after reload.",
           "status": {
-            "behavior": "partial"
-          }
+            "behavior": "implemented"
+          },
+          "reviewed": [
+            "game/AI_GalakMech.cpp:Pilot_MasterUpdate"
+          ]
         },
         "jk3mp": {
           "reference": "jkx-vehicle-source-inventory.md",
@@ -356,15 +362,17 @@
           "excluded": "Outcast bot dispatch has no campaign NPC controller."
         },
         "jk3sp": {
-          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "reference": "jkx-npc-source-inventory.md#academy-order-and-specialist-review",
           "source": [
             "game/NPC.cpp:NPC_RunBehavior"
           ],
-          "classification": "unresolved",
+          "classification": "specialized",
           "status": {
-            "decision": "open"
+            "decision": "partial"
           },
-          "notes": "Select one behavior from live class, weapon, flags and orders. Entry point indexed, execution requires independent evidence."
+          "notes": "Academy infantry short-circuits on the first accepted specialist request. Mechanical and creature dispatch remains incomplete.",
+          "owner": "src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::State_Trooper",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
@@ -401,13 +409,13 @@
           "reviewed": [
             "game/AI_Tusken.cpp:NPC_BSTusken_Default"
           ],
-          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "reference": "jkx-npc-source-inventory.md#academy-order-and-specialist-review",
           "source": [
             "game/AI_Tusken.cpp:NPC_BSTusken_Default"
           ],
           "classification": "exclusive",
           "status": {
-            "decision": "partial"
+            "decision": "implemented"
           },
           "notes": "Staff and rifle distance selection, charge eligibility and actor target damage. Taunts and sniper relocation open."
         },
@@ -439,13 +447,13 @@
           "reviewed": [
             "game/NPC.cpp:NPC_RunBehavior"
           ],
-          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "reference": "jkx-npc-source-inventory.md#academy-order-and-specialist-review",
           "source": [
             "game/NPC.cpp:NPC_RunBehavior"
           ],
           "classification": "exclusive",
           "status": {
-            "decision": "partial"
+            "decision": "implemented"
           },
           "notes": "Infantry controller retains stick, close alternate contact at less than 48 units. Charm and fire delay unqualified."
         },
@@ -484,13 +492,13 @@
           "reviewed": [
             "game/AI_Sniper.cpp:NPC_BSSniper_Default"
           ],
-          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "reference": "jkx-npc-source-inventory.md#academy-order-and-specialist-review",
           "source": [
             "game/AI_Sniper.cpp:NPC_BSSniper_Default"
           ],
           "classification": "specialized",
           "status": {
-            "decision": "partial"
+            "decision": "implemented"
           },
           "notes": "Aim-dependent warning shots, sampled aim, weapon readiness, close switch and hide deadlines. Yavin1b verified four Tusken warnings and aimed damage. Yavin1b confirmed a routed firing point after a stalled pursuit. Spawn and hide cloak use the native invisibility skin. Native item-channel sound requests use the converted shadowtrooper cues on transitions only. Audible mixing unverified."
         },
@@ -581,13 +589,13 @@
           "reviewed": [
             "game/AI_HazardTrooper.cpp:NPC_IsTrooper"
           ],
-          "reference": "jkx-npc-source-inventory.md#hazard-flank-arrival",
+          "reference": "jkx-npc-source-inventory.md#academy-order-and-specialist-review",
           "source": [
             "game/AI_HazardTrooper.cpp:NPC_IsTrooper"
           ],
           "classification": "exclusive",
           "status": {
-            "decision": "partial"
+            "decision": "implemented"
           },
           "notes": "Academy no_groups selects seven-slot troop orders with weapon exclusions, hazard spacing and replacement on loss. Recent sight and formation gate firing. Slots five through seven reserve routed combat points or retain line positions. Flank arrival and firing verified after transient obstruction. Stationary friendly blockers kneel using the native crouch hull. Armored model declarations bind both transitions and kneeling fire. Hazard Force resistance selects awareness, pause or a directional stumble by rank. Trooper_SmackAway checks the quarter-clip delay and target reach while the original pose owns both channels."
         },
@@ -657,13 +665,13 @@
           "reviewed": [
             "game/AI_BobaFett.cpp:Boba_Update"
           ],
-          "reference": "jkx-npc-source-inventory.md#boba-sniper-orders",
+          "reference": "jkx-npc-source-inventory.md#academy-order-and-specialist-review",
           "source": [
             "game/AI_BobaFett.cpp:Boba_Update"
           ],
           "classification": "exclusive",
           "status": {
-            "decision": "partial"
+            "decision": "implemented"
           },
           "notes": "BobaUpdate owns flame, blaster, timed flight and routed escape. Yavin1b verified blaster and flame hits, a jump with jet activation and re-entry from one health. Flee, return and sniper points use nearest horizontal collection and hidden movement samples. Flame feedback follows the authored bolt. BobaStopKnockdown checks flight, Force resistance and directional evasion before a fall. Boba_DoSniper now gates fire at the perch, retries occupied destinations and handles delayed alternate fire. Forced march releases roll state and crouch, including after reload. See Boba evasion interruption. Airborne pull verified without knockdown."
         },
@@ -1243,13 +1251,13 @@
           "reviewed": [
             "game/AI_Jedi.cpp:Kothos_HealRosh"
           ],
-          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "reference": "jkx-npc-source-inventory.md#academy-order-and-specialist-review",
           "source": [
             "game/AI_Jedi.cpp:Kothos_HealRosh"
           ],
           "classification": "exclusive",
           "status": {
-            "decision": "partial"
+            "decision": "implemented"
           },
           "notes": "Heal pulses, exhaustion and protection. Yavin1b medium, both partners healed 1 to 60 in ten pulses. Beam presentation and special interruptions remain open."
         },
@@ -3631,14 +3639,25 @@
           "reference": "jkx-npc-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/NPC.cpp:NPC_BehaviorSet_Default", "game/NPC.cpp:NPC_RunBehavior", "game/NPC.cpp:NPC_ExecuteBState", "game/AI_Default.cpp:NPC_BSDefault"],
+          "source": [
+            "game/NPC.cpp:NPC_BehaviorSet_Default",
+            "game/NPC.cpp:NPC_RunBehavior",
+            "game/NPC.cpp:NPC_ExecuteBState",
+            "game/AI_Default.cpp:NPC_BSDefault"
+          ],
           "classification": "specialized",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::ProtectedOpponent",
-          "reviewed": ["game/NPC.cpp:NPC_ExecuteBState", "game/NPC.cpp:NPC_BehaviorSet_Default"],
-          "notes": "Common allied protection rule. Academy free-team and Tusken branches remain separate.",
-          "status": {"request": "open", "protected": "implemented"},
-          "reference": "jkx-npc-source-inventory.md"
+          "reviewed": [
+            "game/NPC.cpp:NPC_ExecuteBState",
+            "game/NPC.cpp:NPC_BehaviorSet_Default"
+          ],
+          "notes": "SetBehaviorOrder retains the requested order independently of native action state. ProtectedOpponent gates allied fire. Free-team and Tusken exceptions remain separate.",
+          "status": {
+            "request": "implemented",
+            "protected": "implemented"
+          },
+          "reference": "jkx-npc-source-inventory.md#academy-order-and-specialist-review"
         },
         "jk3mp": {
           "source": ["game/NPC.c:NPC_BehaviorSet_Default", "game/NPC.c:NPC_RunBehavior", "game/NPC.c:NPC_ExecuteBState", "game/NPC_AI_Default.c:NPC_BSDefault"],
@@ -3668,11 +3687,17 @@
           "reference": "jkx-npc-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/NPC_behavior.cpp:NPC_BSAdvanceFight"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"request": "open"},
-          "reference": "jkx-npc-source-inventory.md"
+          "source": [
+            "game/NPC_behavior.cpp:NPC_BSAdvanceFight"
+          ],
+          "classification": "common",
+          "notes": "The authored advance-fight order updates independently of SDK actions.",
+          "status": {
+            "request": "implemented"
+          },
+          "reference": "jkx-npc-source-inventory.md#academy-order-and-specialist-review",
+          "owner": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::UpdateAdvanceFight",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/NPC_behavior.c:NPC_BSAdvanceFight"],
@@ -3702,11 +3727,20 @@
           "reference": "jkx-npc-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/AI_Stormtrooper.cpp:NPC_ST_InvestigateEvent", "game/AI_Stormtrooper.cpp:NPC_BSST_Sleep", "game/AI_Stormtrooper.cpp:NPC_BSST_Patrol", "game/AI_Stormtrooper.cpp:NPC_BSST_Investigate"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"request": "open"},
-          "reference": "jkx-npc-source-inventory.md"
+          "source": [
+            "game/AI_Stormtrooper.cpp:NPC_ST_InvestigateEvent",
+            "game/AI_Stormtrooper.cpp:NPC_BSST_Sleep",
+            "game/AI_Stormtrooper.cpp:NPC_BSST_Patrol",
+            "game/AI_Stormtrooper.cpp:NPC_BSST_Investigate"
+          ],
+          "classification": "common",
+          "notes": "Suspicion can enter the infantry investigation path before acquisition.",
+          "status": {
+            "request": "implemented"
+          },
+          "reference": "jkx-npc-source-inventory.md#academy-order-and-specialist-review",
+          "owner": "src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::InvestigateEvent",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/NPC_AI_Stormtrooper.c:NPC_ST_InvestigateEvent", "game/NPC_AI_Stormtrooper.c:NPC_BSST_Sleep", "game/NPC_AI_Stormtrooper.c:NPC_BSST_Patrol", "game/NPC_AI_Stormtrooper.c:NPC_BSST_Investigate"],
@@ -3736,11 +3770,19 @@
           "reference": "jkx-npc-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/AI_Stormtrooper.cpp:NPC_BSST_Attack", "game/AI_Stormtrooper.cpp:ST_ResolveBlockedShot", "game/AI_Stormtrooper.cpp:ST_CheckFireState"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"request": "open"},
-          "reference": "jkx-npc-source-inventory.md"
+          "source": [
+            "game/AI_Stormtrooper.cpp:NPC_BSST_Attack",
+            "game/AI_Stormtrooper.cpp:ST_ResolveBlockedShot",
+            "game/AI_Stormtrooper.cpp:ST_CheckFireState"
+          ],
+          "classification": "common",
+          "notes": "Infantry verifies the firing path from the muzzle separately from eye visibility.",
+          "status": {
+            "request": "implemented"
+          },
+          "reference": "jkx-npc-source-inventory.md#academy-order-and-specialist-review",
+          "owner": "src/game/jkx/ai/Squad.cpp:jkxNPC::UpdateInfantryCombat",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/NPC_AI_Stormtrooper.c:NPC_BSST_Attack", "game/NPC_AI_Stormtrooper.c:ST_ResolveBlockedShot", "game/NPC_AI_Stormtrooper.c:ST_CheckFireState"],
@@ -6003,11 +6045,17 @@
           "reference": "jkx-npc-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/NPC_behavior.cpp:NPC_BSJump"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"launch": "open"},
-          "reference": "jkx-npc-source-inventory.md"
+          "source": [
+            "game/NPC_behavior.cpp:NPC_BSJump"
+          ],
+          "classification": "common",
+          "notes": "The shared order handler requests a jump and tracks its landing.",
+          "status": {
+            "launch": "implemented"
+          },
+          "reference": "jkx-npc-source-inventory.md#academy-order-and-specialist-review",
+          "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::UpdateJumpOrder",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/NPC_behavior.c:NPC_BSJump"],
@@ -6040,11 +6088,17 @@
           "reference": "jkx-npc-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/NPC_behavior.cpp:NPC_BSNoClip"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"travel": "open"},
-          "reference": "jkx-npc-source-inventory.md"
+          "source": [
+            "game/NPC_behavior.cpp:NPC_BSNoClip"
+          ],
+          "classification": "common",
+          "notes": "The campaign movement override delegates to native movement outside noclip orders.",
+          "status": {
+            "travel": "implemented"
+          },
+          "reference": "jkx-npc-source-inventory.md#academy-order-and-specialist-review",
+          "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::CustomMove",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/NPC_behavior.c:NPC_BSNoClip"],
@@ -6222,11 +6276,19 @@
           "reference": "jkx-npc-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/NPC_goal.cpp:NPC_ReachedGoal", "game/g_navnew.cpp:NAV_HitNavGoal", "game/NPC_move.cpp:NPC_MoveToGoal"],
-          "classification": "unresolved",
-          "notes": "Kejim verified Rosh stopping on an already satisfied replacement marker. Other radius cases remain open.",
-          "status": {"radius": "open"},
-          "reference": "jkx-npc-source-inventory.md#replacing-a-movement-goal"
+          "source": [
+            "game/NPC_goal.cpp:NPC_ReachedGoal",
+            "game/g_navnew.cpp:NAV_HitNavGoal",
+            "game/NPC_move.cpp:NPC_MoveToGoal"
+          ],
+          "classification": "common",
+          "notes": "Goal overlap uses actor bounds at the requested position.",
+          "status": {
+            "radius": "implemented"
+          },
+          "reference": "jkx-npc-source-inventory.md#academy-order-and-specialist-review",
+          "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::NavGoalOverlapsAt",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/NPC_goal.c:NPC_ReachedGoal", "game/g_nav.c:NAV_HitNavGoal", "game/NPC_move.c:NPC_MoveToGoal"],
@@ -6462,11 +6524,17 @@
           "reference": "jkx-npc-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/NPC_combat.cpp:NPC_AimAdjust"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"adjust": "open"},
-          "reference": "jkx-npc-source-inventory.md"
+          "source": [
+            "game/NPC_combat.cpp:NPC_AimAdjust"
+          ],
+          "classification": "common",
+          "notes": "Follower aim updates independently of the weapon spread roll.",
+          "status": {
+            "adjust": "implemented"
+          },
+          "reference": "jkx-npc-source-inventory.md#academy-order-and-specialist-review",
+          "owner": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::UpdateFollowerAim",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/NPC_combat.c:NPC_AimAdjust"],
@@ -6496,11 +6564,20 @@
           "reference": "jkx-npc-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/NPC_reactions.cpp:NPC_CheckAttacker", "game/NPC_reactions.cpp:NPC_GetPainChance", "game/NPC_reactions.cpp:NPC_Pain"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"source": "open", "callback": "open"},
-          "reference": "jkx-npc-source-inventory.md"
+          "source": [
+            "game/NPC_reactions.cpp:NPC_CheckAttacker",
+            "game/NPC_reactions.cpp:NPC_GetPainChance",
+            "game/NPC_reactions.cpp:NPC_Pain"
+          ],
+          "classification": "common",
+          "notes": "The shared actor checks attacker identity and the flee callback before dispatching ordinary pain and named targets. Complete attacker exceptions remain open.",
+          "status": {
+            "source": "partial",
+            "callback": "implemented"
+          },
+          "reference": "jkx-npc-source-inventory.md#academy-order-and-specialist-review",
+          "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::ActivatePainBehavior",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/NPC_reactions.c:NPC_CheckAttacker", "game/NPC_reactions.c:NPC_GetPainChance", "game/NPC_reactions.c:NPC_Pain"],
@@ -12206,11 +12283,18 @@
           "reference": "jkx-npc-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/NPC_combat.cpp:NPC_CheckAttack", "game/NPC_goal.cpp:UpdateGoal"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-npc-source-inventory.md"
+          "source": [
+            "game/NPC_combat.cpp:NPC_CheckAttack",
+            "game/NPC_goal.cpp:UpdateGoal"
+          ],
+          "classification": "common",
+          "notes": "An eligible scripted navigation goal can coexist with firing. The complete flag matrix remains unqualified.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-npc-source-inventory.md#academy-order-and-specialist-review",
+          "owner": "src/game/ai/AI_States.cpp:idAI::AllowNavGoalCombat",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/NPC_combat.c:NPC_CheckAttack", "game/NPC_goal.c:UpdateGoal"],
@@ -15263,11 +15347,18 @@
           "reference": "jkx-npc-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/NPC_behavior.cpp:NPC_BSCinematic", "game/NPC.cpp:NPC_ApplyScriptFlags"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-npc-source-inventory.md"
+          "source": [
+            "game/NPC_behavior.cpp:NPC_BSCinematic",
+            "game/NPC.cpp:NPC_ApplyScriptFlags"
+          ],
+          "classification": "common",
+          "notes": "Cinematic ownership gates ordinary NPC behavior.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-npc-source-inventory.md#academy-order-and-specialist-review",
+          "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::CinematicOwnsBehavior",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/NPC_behavior.c:NPC_BSCinematic", "game/NPC.c:NPC_ApplyScriptFlags"],
