@@ -224,6 +224,7 @@ static_assert( !jkx::BotIsAChickenWuss( 100, 1, false, true, 512 ) );
 static_assert( jkx::BotWeaponCanLead( 3 ) == 0 );
 #include "src/game/jkx/mp/PlayerDefinition.h"
 #include "src/game/jkx/mp/ForceLoadout.h"
+#include "src/game/jkx/mp/Armor.h"
 #include "src/game/jkx/jk3mp/Pistol.h"
 #include "src/game/jkx/jk3mp/SaberContact.h"
 #include "src/game/jkx/vehicle/Boarding.h"
@@ -2276,3 +2277,10 @@ constexpr bool AcademyWoundRecovery( ) {
 }
 
 static_assert( AcademyWoundRecovery( ) );
+
+static_assert( jkx::CheckArmorMP( 1, 25, false, false ).healthDamage == 0 );
+static_assert( jkx::CheckArmorMP( 1, 25, false, false ).shieldSpent == 1 );
+static_assert( jkx::CheckArmorMP( 60, 24, false, false ).healthDamage == 36 );
+static_assert( jkx::CheckArmorMP( 35, 0, false, false ).healthDamage == 35 );
+static_assert( jkx::CheckArmorMP( 7, 25, true, false ).shieldSpent == 4 );
+static_assert( jkx::CheckArmorMP( 7, 25, false, true ).shieldSpent == 3 );

@@ -50,3 +50,10 @@ See [mobile vehicle ownership and outstanding dependencies](jkx-vehicle-source-i
 ### Academy runtime ownership
 
 The campaign branch of [player damage](../../src/game/Player.cpp) calls [SplitShieldDamage](../../src/game/jkx/weapon/JK2CombatPolicy.h "SplitShieldDamage") after Force mitigation when armor is allowed. Both campaigns use full protection above half maximum health and round 40% upward otherwise. Native actor damage groups map the supplied joint to a region. This comparison excludes vehicle armor, exceptional droids and complete per-model coverage. Death cleanup remains partial.
+
+## Academy multiplayer shields
+
+Both MP g_combat.c CheckArmor implementations absorb the full ordinary hit up to remaining armor. The half absorption flag rounds up and the half reduction flag halves shield expenditure after clamping. The two SP titles instead use the campaign threshold and one-point exception. [Damage calculation](../../src/game/Player.cpp "idPlayer::CalcDamagePoints") selects the MP rule for Academy after the noArmor bypass. JK2MP retains its previous implementation pending independent regression work. The native fixture checks low, depleted and odd shield values. Half reduction has no current Academy on-foot caller.
+
+The separate jk3/pit_mp_contact fixture uses the existing prediction arena geometry with Academy title and FFA starting gear. Earlier FFA2 trials left the archived dark configuration on client two. The fixture explicitly selects the retail default for both participants to isolate medium cuts. With latency 100, a 60-point hit at 24288 ms spent 25 armor and 35 health. The second at 25424 ms spent 60 health. The target matched the server at 109, 74 and 14 health. Neither client applied damage locally. The FFA spawn bonus decays independently before combat.
+The sustained idle test at latency 100 observed eight consecutive server contacts 352 ms apart. Each spent one shield and zero health, replacing the previous one-point health leak. The 16 ms tick puts the next eligible contact just beyond the 350 ms deadline.
