@@ -262,7 +262,7 @@
           "status": {
             "decision": "partial"
           },
-          "notes": "Academy no_groups selects seven-slot troop orders with weapon exclusions, hazard spacing and replacement on loss. Recent sight and formation gate firing. Stationary friendly blockers kneel using the native crouch hull. Armored model declarations bind both transitions and kneeling fire. Trooper_SmackAway checks the quarter-clip delay and target reach while the original pose owns both channels."
+          "notes": "Academy no_groups selects seven-slot troop orders with weapon exclusions, hazard spacing and replacement on loss. Recent sight and formation gate firing. Slots five through seven reserve routed combat points or retain line positions. Stationary friendly blockers kneel using the native crouch hull. Armored model declarations bind both transitions and kneeling fire. Trooper_SmackAway checks the quarter-clip delay and target reach while the original pose owns both channels."
         },
         "jk3mp": {
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
