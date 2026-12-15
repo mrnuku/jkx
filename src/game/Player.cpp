@@ -1597,6 +1597,9 @@ idInventory::HasAmmo
 ===============
 */
 int idInventory::HasAmmo( const char *weapon_classname ) {
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && !idStr::Icmp( weapon_classname, "weapon_bryar" ) ) {
+		return -1;
+	}
 	int ammoRequired;
 	int index;
 	index = AmmoIndexForWeaponClass( weapon_classname, &ammoRequired );

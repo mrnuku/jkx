@@ -2,6 +2,7 @@
 #include "../../Projectile.h"
 #include "../weapon/WeaponFire.h"
 #include "BoltPrediction.h"
+#include "../jk3mp/Pistol.h"
 
 jkxBoltPrediction::~jkxBoltPrediction( ) {
 	Clear( );
@@ -28,6 +29,9 @@ void jkxBoltPrediction::Start( idPlayer &player, const idDict &projectile, const
 						  ? projectile.GetString( "def_bolt_charged" )
 						  : profile.c_str( );
 	speed			= projectile.GetBool( "demp2_alt" ) ? 4096.0f : idProjectile::GetVelocity( &projectile ).Length( );
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && !profile.Icmp( "bolt_bryar" ) ) {
+		speed = jkx::pistolSpeedJK3MP;
+	}
 	start			= muzzle;
 	startTime		= gameLocal.time;
 	for ( int i = 0; i < count; ++i ) {
@@ -44,7 +48,11 @@ void jkxBoltPrediction::Update( idPlayer &player ) {
 		return;
 	}
 	const int elapsed = gameLocal.time - startTime;
-	if ( player.health <= 0 || player.spectating || elapsed < 0 || elapsed > 250 ) {
+	// Do not expire an unacknowledged shot while the server clock is still behind its launch.
+	// Retain the short rejection timeout once snapshots catch up, bounded by Q4's replay horizon.
+	const bool expired = elapsed > 250 && ( gameLocal.clientSnapshotTime >= startTime ||
+											elapsed > cvarSystem->GetCVarInteger( "net_clientMaxPrediction" ) );
+	if ( player.health <= 0 || player.spectating || elapsed < 0 || expired ) {
 		Clear( );
 		return;
 	}
