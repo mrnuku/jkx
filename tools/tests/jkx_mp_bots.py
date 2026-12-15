@@ -10,6 +10,31 @@ from pathlib import Path
 from jkx_mp_prediction import OUT, RUNTIME, launch, position_server_console, wait
 
 
+def check_gait(text, bots):
+    rows = re.findall(r"JKX_GAIT slot=(\d+) time=(\d+) forward=(-?\d+) right=(-?\d+) ground=(\d) "
+                      r"speed=([\d.]+) legs=(\S+) frame=(\d+)", text)
+    coast = stops = wraps = 0
+    for slot in range(bots):
+        samples = [row for row in rows if int(row[0]) == slot]
+        assert samples, slot
+        for a, b in zip(samples, samples[1:]):
+            if int(b[1]) - int(a[1]) != 16 or a[4] != "1" or b[4] != "1":
+                continue
+            if a[6] not in ("BOTH_RUN1", "BOTH_RUN2", "BOTH_RUNBACK1"):
+                continue
+            if a[6] == b[6] and int(a[7]) == (10 if a[6] == "BOTH_RUNBACK1" else 26) and b[7] == "1":
+                wraps += 1
+            if b[2:4] != ("0", "0"):
+                continue
+            if float(b[5]) >= 5:
+                assert not b[6].startswith("BOTH_WALK"), (a, b)
+                coast += int(a[6] == b[6])
+            else:
+                stops += int(b[6].startswith(("BOTH_STAND", "BOTH_SABER")))
+    print("Gait wraps, coasting ticks, stops", wraps, coast, stops)
+    assert wraps and coast and stops
+
+
 def check_destinations(text):
     deadlines = {}
     goals = {}
@@ -320,6 +345,7 @@ def main():
     parser.add_argument("--bots", type=int, choices=(2, 4), default=2)
     parser.add_argument("--seconds", type=int, default=25)
     parser.add_argument("--observe", action="store_true")
+    parser.add_argument("--gait", action="store_true", help="Release bot input twice to check gait recovery")
     parser.add_argument("--route-fixture", choices=("stand", "crouch", "blocked", "jump", "hazard", "shield"))
     parser.add_argument("--latency", type=int, choices=(0, 100, 150), default=0)
     parser.add_argument("--names", nargs="+")
@@ -335,6 +361,13 @@ def main():
     options = dict(net_port=28990, net_serverDedicated=1, si_pure=0, si_maxPlayers=args.bots + 2, si_timeLimit=0, si_fragLimit=999, si_warmup=0,
                    bot_enable=1, bot_minPlayers=0 if args.names else args.bots, bot_chat=1, bot_debug=1, g_mapRotation=0, g_mapQueue=0, g_mapPick=0)
     commands = ["+spawnServer", "jk2/ffa_raven"]
+    if args.gait:
+        if args.names or args.route_fixture or args.seconds < 16:
+            parser.error("--gait requires automatic population, no route fixture and at least 16 seconds")
+        cfg = OUT / "server/jkx/ffa_gait.cfg"
+        cfg.parent.mkdir(exist_ok=True, parents=True)
+        cfg.write_text("waitMsec 5000\nbot_pause 1\nwaitMsec 1600\nbot_pause 0\n" * 2)
+        commands += ["+exec", cfg.name]
     if args.names:
         cfg = OUT / "server/jkx/ffa_roster.cfg"
         cfg.parent.mkdir(exist_ok=True, parents=True)
@@ -409,6 +442,9 @@ def main():
         counts["hits"] = text.count("JKX_DUELIST_HIT ")
         counts["frames"] = int(frames[-1]) - start
         print(json.dumps(counts))
+        if args.gait:
+            check_gait(text, args.bots)
+            return
         check_destinations(text)
         if args.route_fixture:
             check_route_fixture(text, args.route_fixture)

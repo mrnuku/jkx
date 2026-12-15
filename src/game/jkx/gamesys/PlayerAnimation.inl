@@ -31,10 +31,10 @@ static int JK2MoveDirectionIndex( const idDict &args, const char *key ) {
 
 static bool PlayerGaitActive( const usercmd_t &cmd, const idVec3 &velocity ) {
 	// Both SP versions of PM_Footsteps return to stance as soon as lateral input ends.
-	if ( !gameLocal.isMultiplayer ) {
-		return cmd.forwardmove != 0 || cmd.rightmove != 0;
+	if ( cmd.forwardmove || cmd.rightmove ) {
+		return true;
 	}
-	return velocity.ToVec2( ).LengthSqr( ) > 25.0f;
+	return gameLocal.isMultiplayer && velocity.ToVec2( ).LengthSqr( ) >= 25.0f;
 }
 
 const char *idPlayer::BodyLegClip( ) const {
@@ -56,6 +56,16 @@ const char *idPlayer::BodyLegClip( ) const {
 	}
 	if ( gameLocal.time < spawnArgs.GetInt( "landing_until" ) ) {
 		return spawnArgs.GetString( "landing_pose", jk2LandClips[ airDirection ] );
+	}
+	// MP PM_Footsteps leaves the current gait alone while coasting. A released
+	// run button or reverse command must not manufacture a forward walk.
+	if ( moving && !usercmd.forwardmove && !usercmd.rightmove ) {
+		const char *previous = spawnArgs.GetString( "body_legs" );
+		if ( !idStr::Cmpn( previous, "BOTH_RUN", 8 ) || !idStr::Cmpn( previous, "BOTH_WALK", 9 ) ||
+			 !idStr::Cmpn( previous, "BOTH_CROUCH1WALK", 16 ) ) {
+			return previous;
+		}
+		return physicsObj.IsCrouching( ) ? "BOTH_CROUCH1IDLE" : "BOTH_STAND1";
 	}
 	if ( physicsObj.IsCrouching( ) ) {
 		if ( !moving ) {
@@ -378,6 +388,13 @@ void idPlayer::UpdateAnimState( ) {
 				animator.SetFrame( channel, animation, held );
 			}
 		}
+	}
+	if ( networkPlayer && gameLocal.isNewFrame && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		const idAnimBlend *lower = animator.CurrentAnim( ANIMCHANNEL_LEGS );
+		gameLocal.Printf( "JKX_GAIT slot=%d time=%d forward=%d right=%d ground=%d speed=%.3f legs=%s frame=%d\n",
+						  entityNumber, gameLocal.time, int( usercmd.forwardmove ), int( usercmd.rightmove ),
+						  int( physicsObj.HasWalkableSupport( ) ), physicsObj.GetLinearVelocity( ).ToVec2( ).Length( ),
+						  lower->AnimFullName( ), lower->GetFrameNumber( gameLocal.time ) );
 	}
 	if ( handPose && gameLocal.isNewFrame && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 		gameLocal.Printf( "JKX_HAND slot=%d pose=%s legs=%s\n", entityNumber,
