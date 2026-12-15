@@ -243,24 +243,15 @@ void jkxMount::AttachRiders( ) {
 	if ( crash ) {
 		spawnArgs.Delete( "vehCrashing" );
 	}
-	if ( !animal && !spawnArgs.GetBool( "vehFlying" ) && gameLocal.time >= turboTime ) {
-		idAnimator &anim = *driver->GetAnimator( );
-		if ( crash && !spawnArgs.GetBool( "riderSaber" ) ) {
-			const int land = anim.GetAnim( "BOTH_VS_LAND" );
-			if ( land ) {
-				anim.ClearAllAnims( gameLocal.time, 0 );
-				anim.PlayAnim( ANIMCHANNEL_ALL, land, gameLocal.time, 100 );
-				const int end = anim.CurrentAnim( ANIMCHANNEL_ALL )->GetEndTime( );
-				spawnArgs.SetInt( "riderLanding", end );
-				if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
-					gameLocal.Printf( "rider %d %s pose=BOTH_VS_LAND clip=%d end=%d\n", gameLocal.time, GetName( ),
-									  land, end );
-				}
-			}
-		}
-		if ( gameLocal.time < spawnArgs.GetInt( "riderLanding" ) ) {
-			return;
-		}
+	const char *pose = animal ? "BOTH_VT_IDLE1" : "BOTH_VS_IDLE";
+	if ( gameLocal.time < turboTime ) {
+		pose = animal ? "BOTH_VT_TURBO" : "BOTH_VS_TURBO";
+	} else if ( !animal && spawnArgs.GetBool( "vehFlying" ) ) {
+		pose = "BOTH_VS_AIR";
+	} else if ( !animal && crash ) {
+		pose = "BOTH_VS_LAND";
+	} else if ( !animal && idMath::Fabs( viewAngles.roll ) >= 20.0f ) {
+		pose = viewAngles.roll < 0 ? "BOTH_VS_LEANL" : "BOTH_VS_LEANR";
 	}
 	if ( jkxWeaponSaber *saber = RiderSaber( driver ) ) {
 		const usercmd_t &input = seat->mInputCmd;
@@ -268,8 +259,8 @@ void jkxMount::AttachRiders( ) {
 			( ( input.flags ^ seat->mOldInputFlags ) & UCF_IMPULSE_SEQUENCE ) && input.impulse == IMPULSE_2;
 		const bool active = spawnArgs.GetBool( "riderSaber" );
 		if ( active != toggle && gameLocal.time >= turboTime && health > 0 &&
-			 saber->RiderAttack( animal, IsShootingEnabled( ) && ( input.buttons & BUTTON_ATTACK ), input.rightmove,
-								 spawnArgs.GetBool( "trace_vehicle" ) ) ) {
+			 saber->RiderAttack( animal, pose, IsShootingEnabled( ) && ( input.buttons & BUTTON_ATTACK ),
+								 input.rightmove, spawnArgs.GetBool( "trace_vehicle" ) ) ) {
 			if ( !active ) {
 				spawnArgs.SetBool( "riderSaber", true );
 			}
@@ -280,19 +271,29 @@ void jkxMount::AttachRiders( ) {
 			spawnArgs.Delete( "riderSaber" );
 		}
 	}
-	const char *pose	= animal ? "BOTH_VT_IDLE1" : "BOTH_VS_IDLE";
+	idAnimator *rider = driver->GetAnimator( );
+	if ( !animal && !idStr::Icmp( pose, "BOTH_VS_LAND" ) ) {
+		const int land = rider->GetAnim( pose );
+		if ( land ) {
+			rider->ClearAllAnims( gameLocal.time, 0 );
+			rider->PlayAnim( ANIMCHANNEL_ALL, land, gameLocal.time, 100 );
+			const int end = rider->CurrentAnim( ANIMCHANNEL_ALL )->GetEndTime( );
+			spawnArgs.SetInt( "riderLanding", end );
+			if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
+				gameLocal.Printf( "rider %d %s pose=BOTH_VS_LAND clip=%d end=%d\n", gameLocal.time, GetName( ), land,
+								  end );
+			}
+		}
+	}
+	if ( !animal && !spawnArgs.GetBool( "vehFlying" ) && gameLocal.time >= turboTime &&
+		 gameLocal.time < spawnArgs.GetInt( "riderLanding" ) ) {
+		return;
+	}
 	if ( !animal && speed < -0.018f * spawnArgs.GetFloat( "veh_speedMax" ) ) {
 		pose = "BOTH_VS_REV";
-	} else if ( gameLocal.time < turboTime ) {
-		pose = animal ? "BOTH_VT_TURBO" : "BOTH_VS_TURBO";
-	} else if ( !animal && spawnArgs.GetBool( "vehFlying" ) ) {
-		pose = "BOTH_VS_AIR";
-	} else if ( !animal && idMath::Fabs( viewAngles.roll ) >= 20.0f ) {
-		pose = viewAngles.roll < 0 ? "BOTH_VS_LEANL" : "BOTH_VS_LEANR";
-	} else if ( animal && speed > 0 ) {
+	} else if ( animal && speed > 0 && gameLocal.time >= turboTime ) {
 		pose = speed > spawnArgs.GetFloat( "veh_speedMax" ) * 0.275f ? "BOTH_VT_RUN_FWD" : "BOTH_VT_WALK_FWD";
 	}
-	idAnimator *rider = driver->GetAnimator( );
 	const int	clip  = rider->GetAnim( pose );
 	if ( clip && rider->CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) != clip ) {
 		rider->ClearAllAnims( gameLocal.time, 0 );

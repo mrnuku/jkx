@@ -1995,7 +1995,7 @@ void jkxWeaponSaber::PresentAdditionalBlades( float extension, int viewID ) {
 
 // Academy AnimateRiders selects a hand change before PM_CheckInVehicleSaberAttackAnim
 // can claim a damaging move. Keep the hand change outside the strike window.
-bool jkxWeaponSaber::RiderAttack( bool animal, bool attack, int rightMove, bool trace ) {
+bool jkxWeaponSaber::RiderAttack( bool animal, const char *pose, bool attack, int rightMove, bool trace ) {
 	if ( !owner || !owner->IsInVehicle( ) || flight != FLIGHT_HELD || owner->health <= 0 ||
 		 !jkx::AcademySaber( owner ) || !GetWorldModel( ) || saberMoves.Paired( ) ) {
 		return false;
@@ -2054,10 +2054,20 @@ bool jkxWeaponSaber::RiderAttack( bool animal, bool attack, int rightMove, bool 
 			}
 		}
 		if ( !change && !saberMoves.Committed( ) ) {
-			const int idle = rider.GetAnim( va( "BOTH_V%s_IDLE_S%s", animal ? "T" : "S", inLeft ? "L" : "R" ) );
-			if ( idle && rider.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) != idle ) {
+			// A committed slash or hand switch consumes the crash request, as in AnimateRiders.
+			idAnimBlend *current   = rider.CurrentAnim( ANIMCHANNEL_ALL );
+			const bool	 landing   = !animal && !idStr::Icmp( pose, "BOTH_VS_LAND" );
+			const bool	 airborne  = !animal && !idStr::Icmp( pose, "BOTH_VS_AIR" );
+			const bool	 finishing = !animal && current->GetEndTime( ) > gameLocal.time &&
+									 !idStr::Icmpn( current->AnimFullName( ), "BOTH_VS_LAND_", 13 );
+			const int	 clip = rider.GetAnim( va( "%s_S%s", animal ? "BOTH_VT_IDLE" : pose, inLeft ? "L" : "R" ) );
+			if ( clip && current->AnimNum( ) != clip && ( !finishing || airborne ) ) {
 				rider.ClearAllAnims( gameLocal.time, 0 );
-				rider.CycleAnim( ANIMCHANNEL_ALL, idle, gameLocal.time, 100 );
+				if ( landing || airborne ) {
+					rider.PlayAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, landing ? 100 : 800 );
+				} else {
+					rider.CycleAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, animal ? 100 : 300 );
+				}
 			}
 		}
 	}
