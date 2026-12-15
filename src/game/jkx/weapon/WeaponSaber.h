@@ -29,7 +29,8 @@ public:
 		return moveStyle;
 	}
 
-	int MovementSpeed( const char *legs, bool attack, bool backward, bool running, bool grounded ) const;
+	int MovementSpeed( const char *legs, bool attack, bool backward, bool running, bool grounded,
+					   bool recovering ) const;
 	bool CanGuardHeldBlade( ) const;
 	bool HoldingGuard( ) const;
 	bool PlayParryKnockdown( );

@@ -2593,3 +2593,7 @@ Boss Kyle grabs use the saved controller partner, clip, deadline and 150 ms dama
 The four mounted moves use the held controller and blade resolver. The current seat is excluded from its own rider's victim list. See [hand changes, reload and contact evidence](jkx-vehicle-source-inventory.md#exposed-rider-saber).
 
 Mounted Academy cuts retain priority over a grounded impact. See [armed Swoop recovery](jkx-vehicle-source-inventory.md#armed-swoop-recovery) for both hand variants and the interrupted terrain request.
+
+## Campaign saber speed
+
+SP g_active.cpp applies backward strike before spin and held attack. [MovementSpeed](../../src/game/jkx/weapon/WeaponSaber.cpp "jkxWeaponSaber::MovementSpeed") reads the committed style, separate from a pending switch. Outcast uses its original strike set. Academy includes the additional attacks through hilt bash, six exempt leaping transitions and 33 additional spinning transitions. Dual and staff take medium penalties. Rage recovery precedes each equipped hilt's moveSpeedScale with integer truncation. Yavin1b verified both 212 forward cases, while the backward, leap and multiplier cases have native fixture coverage. Non-unit hilt declarations and held-client movement remain unverified. MP does not call this policy.
