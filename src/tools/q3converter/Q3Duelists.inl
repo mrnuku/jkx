@@ -208,6 +208,9 @@ static void InfantryDefinition( const char *role, const idStr &binding, const id
 	out += va( "\"npc_type\" \"%s\"\n\"model\" \"%s_model\"\n", role, binding.c_str( ) );
 	out += va( "\"npc_class\" \"%s\"\n", profile.GetString( "class" ) + 6 );
 	out += va( "\"maxs\" \"16 16 %d\"\n", profile.GetInt( "height", "64" ) );
+	if ( !idStr::Icmp( profile.GetString( "class" ), "class_saboteur" ) ) {
+		out += "\"snd_cloak\" \"duelist_cloak\"\n\"snd_decloak\" \"duelist_decloak\"\n";
+	}
 	const char *attack = profile.GetString( "weapon" ) + 3;
 	if ( !idStr::Icmp( attack, "rocket_launcher" ) ) {
 		attack = "rocket";
@@ -421,7 +424,9 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 		}
 	}
 	if ( plan ) {
-		out += "sound sound/chars/boba/bf_blast-off.mp3 duelist_takeoff\n"
+		out += "sound sound/chars/shadowtrooper/cloak.wav duelist_cloak\n"
+			   "sound sound/chars/shadowtrooper/decloak.wav duelist_decloak\n"
+			   "sound sound/chars/boba/bf_blast-off.mp3 duelist_takeoff\n"
 			   "sound sound/chars/boba/bf_jetpack_lp.wav duelist_jet\n"
 			   "sound sound/chars/boba/bf_land.mp3 duelist_land\n"
 			   "sound sound/weapons/boba/bf_flame.mp3 duelist_flame\n"
@@ -444,6 +449,8 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 			   "entityDef damage_cultist_destroyer\n{\n\"damage\" \"1000\"\n\"radius\" "
 			   "\"384\"\n\"noDifficultyScale\" \"1\"\n}\n";
 		return WriteText( "sound/jk3_duelists.sndshd",
+						  "duelist_cloak\n{\nsound/jk3/duelist_cloak.wav\n}\n"
+						  "duelist_decloak\n{\nsound/jk3/duelist_decloak.wav\n}\n"
 						  "duelist_takeoff\n{\nsound/jk3/duelist_takeoff.wav\n}\n"
 						  "duelist_jet\n{\nlooping\nsound/jk3/duelist_jet.wav\n}\n"
 						  "duelist_land\n{\nsound/jk3/duelist_land.wav\n}\n"

@@ -634,6 +634,19 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 			return false;
 		}
 	}
+	if ( infantry && library.FindKey( "BOTH_MELEE1" ) &&
+		 !BindClip( out, "BOTH_MELEE1", library.GetString( "BOTH_MELEE1" ) ) ) {
+		return false;
+	}
+	if ( role == "duelist_boba_fett" ) {
+		const char *reactions[] = { "BOTH_FLIP_F", "BOTH_FLIP_B", "BOTH_FLIP_L", "BOTH_FLIP_R",
+									"BOTH_ROLL_F", "BOTH_ROLL_B", "BOTH_ROLL_L", "BOTH_ROLL_R" };
+		for ( const char *clip : reactions ) {
+			if ( !BindClip( out, clip, library.GetString( clip ) ) ) {
+				return false;
+			}
+		}
+	}
 	if ( armored ) {
 		if ( library.FindKey( "BOTH_KNEELATTACK" ) ) {
 			const char *kneeling[] = { "BOTH_STAND_TO_KNEEL", "BOTH_KNEEL_TO_STAND", "BOTH_KNEELATTACK" };

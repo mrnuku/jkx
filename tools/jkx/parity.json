@@ -165,7 +165,7 @@
           "status": {
             "decision": "partial"
           },
-          "notes": "Aim-dependent warning shots, sampled aim, weapon readiness, close switch and hide deadlines. Yavin1b verified four Tusken warnings and aimed damage. Yavin1b confirmed a routed firing point after a stalled pursuit. Spawn and hide cloak use the native invisibility skin. Transition sound unverified."
+          "notes": "Aim-dependent warning shots, sampled aim, weapon readiness, close switch and hide deadlines. Yavin1b verified four Tusken warnings and aimed damage. Yavin1b confirmed a routed firing point after a stalled pursuit. Spawn and hide cloak use the native invisibility skin. Native item-channel sound requests use the converted shadowtrooper cues on transitions only. Audible mixing unverified."
         },
         "jk3mp": {
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
