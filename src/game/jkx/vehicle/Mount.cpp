@@ -1,13 +1,16 @@
 #include "../../Game_local.h"
 #include "Mount.h"
+#include "../ai/NPC.h"
 #include "../../Projectile.h"
 #include "Boarding.h"
 #include "../weapon/WeaponSaber.h"
 #include "../jk3sp/vehicle/Movement.h"
 
+static const idEventDef EV_MountTransfer( "<mountTransfer>", "eed" );
 static const idEventDef EV_MountDeathUpdate( "<mountDeathUpdate>", "EEdvd" );
 
 CLASS_DECLARATION( rvVehicleAnimated, jkxMount )
+EVENT( EV_MountTransfer, jkxMount::Event_Transfer )
 EVENT( EV_Activate, jkxMount::Event_Mount )
 EVENT( EV_MountDeathUpdate, jkxMount::Event_DeathUpdate )
 END_CLASS
@@ -90,13 +93,15 @@ int jkxMount::AddDriver( int position, idActor *driver ) {
 	}
 	if ( added >= 0 && GetPosition( 0 )->fl.driverVisible ) {
 		const bool	animal	   = !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" );
-		const char *pose	   = jkx::BoardingAnimJK3( animal, rightDot );
+		const int	transfer   = spawnArgs.GetInt( "mountThrow" );
+		const char *pose	   = transfer ? ( transfer > 0 ? "BOTH_VS_MOUNTTHROW_L" : "BOTH_VS_MOUNTTHROW_R" )
+										  : jkx::BoardingAnimJK3( animal, rightDot );
 		idAnimator *rider	   = driver->GetAnimator( );
 		const int	clip	   = rider->GetAnim( pose );
 		const int	animalClip = animal ? animator.GetAnim( pose ) : 0;
 		if ( clip && ( !animal || animalClip ) ) {
 			const int length = animal ? animator.AnimLength( animalClip ) : rider->AnimLength( clip );
-			const int until	 = gameLocal.time + jkx::BoardingDurationJK3( animal, length );
+			const int until	 = gameLocal.time + ( transfer ? length : jkx::BoardingDurationJK3( animal, length ) );
 			spawnArgs.SetInt( "boardingUntil", until );
 			rider->ClearAllAnims( gameLocal.time, 0 );
 			rider->PlayAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, 0 );
@@ -306,6 +311,7 @@ void jkxMount::AttachRiders( ) {
 }
 
 #include "../jk3sp/vehicle/Animal.inl"
+#include "../jk3sp/vehicle/Transfer.inl"
 
 void jkxMount::RunPrePhysics( ) {
 	approachVelocity = vec3_origin;
@@ -342,6 +348,10 @@ void jkxMount::RunPrePhysics( ) {
 	if ( seat->fl.driverVisible && seat->mInputCmd.upmove > 0 && !IsLocked( ) && health > 0 ) {
 		seat->mInputCmd.upmove = 0;
 		idActor *driver		   = seat->GetDriver( );
+		if ( driver && seat->mInputCmd.rightmove && driver->IsType( idPlayer::Type ) &&
+			 JumpToEnemyVeh( *driver, seat->mInputCmd.rightmove ) ) {
+			return;
+		}
 		if ( driver && ( !seat->mInputCmd.rightmove || speed < 10.0f ) ) {
 			idVec3 launch = physicsObj.GetLinearVelocity( ) * 0.5f;
 			launch.z += 225.0f;

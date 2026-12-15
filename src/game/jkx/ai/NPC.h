@@ -204,6 +204,7 @@ private:
 	void CustomMove( ) override;
 	void Event_CheckRemoval( );
 	bool WaitingForOrder( ) const;
+	bool PilotThrown( );
 	bool PilotMasterUpdate( );
 	void PilotUpdateEnemy( idEntity &opponent, rvVehicle &ride );
 	void PilotSteerVehicle( rvVehicle &ride, idEntity &opponent );

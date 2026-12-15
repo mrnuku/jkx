@@ -29,6 +29,14 @@ constexpr bool PilotAccelerate( float distance, float enemySpeed, float accuracy
 		   distance > 1000.0f;
 }
 
+// SP G_CanJumpToEnemyVeh. All limits are strict.
+constexpr bool CanJumpToEnemyVeh( float distance, float height, float speed, float otherSpeed, int side, float rightDot,
+								  float alignment ) {
+	return height < 50 && height > -50 && distance < 70 && speed > 100 && speed - otherSpeed < 100 &&
+		   otherSpeed - speed < 100 && alignment > 0.2f &&
+		   ( ( side > 0 && rightDot > 0.2f ) || ( side < 0 && rightDot < -0.2f ) );
+}
+
 // G_ValidateBoard uses the right vector. Q4 axis 1 points left.
 constexpr const char *BoardingAnimJK3( bool animal, float rightDot ) {
 	if ( rightDot >= 0.5f ) {

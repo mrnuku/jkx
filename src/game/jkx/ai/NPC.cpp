@@ -625,6 +625,9 @@ void jkxNPC::Present( ) {
 #include "../jk3sp/vehicle/Pilot.inl"
 
 void jkxNPC::Think( ) {
+	if ( spawnArgs.FindKey( "throwPilotUntil" ) && PilotThrown( ) ) {
+		return;
+	}
 	if ( spawnArgs.FindKey( "staffFall" ) && UpdateStaffFall( ) ) {
 		idAnimatedEntity::Think( );
 		TouchTriggers( );
