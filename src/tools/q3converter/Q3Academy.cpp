@@ -712,7 +712,7 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 		out += "}\n";
 		return true;
 	}
-	if ( family || role == "jaden" ) {
+	if ( family || role == "jaden" || infantry ) {
 		for ( int i = 0; i < library.GetNumKeyVals( ); ++i ) {
 			const idKeyValue *entry = library.GetKeyVal( i );
 			const idStr		 &name	= entry->GetKey( );

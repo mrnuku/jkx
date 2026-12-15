@@ -489,14 +489,22 @@ def pilot_loss(q4, restore, detour):
         raise RuntimeError("Pilot did not retire after losing sight beyond the perimeter")
 
 
-def pilot(q4, skill):
+def pilot(q4, skill, mounted_clips):
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
                 f"set g_skill {skill}", "devmap jk3/vehicle_course", "waitMsec 1200", "god",
                 "setviewpos -1250 -768 72 0 180 0",
                 'spawn jk3_vehicle_swoop name ride angle 0 origin "-1700 -768 3" trace_vehicle 1 neverDormant 1',
                 'spawn academy_hazardtrooper name scout team 1 origin "-1980 -768 4" angle 0 neverDormant 1',
                 "waitMsec 1800", "listSpawnArgs scout", "setviewpos 150 -768 72 0 180 0", "waitMsec 7200", "getviewpos", "quit"]
+    if mounted_clips:
+        commands = [cmd.replace("spawn academy_hazardtrooper", "spawn academy_saboteursniper pilot 1")
+                    for cmd in commands]
     log = run_course(q4, "vehicle-course-pilot", commands)
+    if mounted_clips:
+        entry = re.search(r"^boarding (\d+) ride BOTH_VS_MOUNT\w+ until=(\d+)", log, re.M)
+        idle = re.search(r"^rider (\d+) ride pose=BOTH_VS_IDLE ", log, re.M)
+        if not entry or not idle or not int(entry[1]) < int(entry[2]) <= int(idle[1]):
+            raise RuntimeError("Pilot failed to finish the mounted entry pose")
     selected = re.findall(r"pilot (\d+) scout approach ride enemy (\w+)", log)
     mounted = re.findall(r"mount (\d+) ride driver scout", log)
     travel = [float(x) for x in re.findall(r"^drive \d+ ride speed=\S+ origin=(\S+)", log, re.M)]
@@ -639,6 +647,7 @@ if __name__ == "__main__":
     parser.add_argument("--destroy", action="store_true")
     parser.add_argument("--hud", action="store_true")
     parser.add_argument("--pilot", action="store_true")
+    parser.add_argument("--pilot-clips", action="store_true")
     parser.add_argument("--skill", type=int, choices=(0, 1, 2), default=1)
     parser.add_argument("--fire", action="store_true")
     parser.add_argument("--autonomous", choices=("jk2", "jk3"))
@@ -686,7 +695,7 @@ if __name__ == "__main__":
         pursuit(args.q4, args.restore)
     elif args.autonomous:
         autonomous(args.q4, args.autonomous, args.skill)
-    elif args.pilot:
-        pilot(args.q4, args.skill)
+    elif args.pilot or args.pilot_clips:
+        pilot(args.q4, args.skill, args.pilot_clips)
     else:
         run(args.q4, args.family, args.restore, args.destroy, args.hud, args.fire)
