@@ -121,6 +121,34 @@ def components(q4, title, restore):
         raise RuntimeError(f"Walker component state failed {events} {shots}")
 
 
+def reticle(q4, family):
+    profile, radius = FAMILIES[family]
+    title = "jk2" if family == "legacy" else "jk3"
+    entity = profile if family in ("legacy", "academy") else "jk3_vehicle_" + profile
+    angles = "32 0 0" if profile.startswith("swoop") else "0"
+    label = "vehicle-course-reticle-" + family
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                "set cg_crosshairDebug 1", "set cg_drawCrosshair 1", "set cg_hudStyle classic",
+                f"devmap {title}/vehicle_course", "waitMsec 1200",
+                f'spawn {entity} name ride angle 0 origin "-2500 -768 3" trace_vehicle 1 neverDormant 1 focusLength_enter 80',
+                "waitMsec 450", f"setviewpos {-2500-radius-28} -768 72 {angles}", "waitMsec 400",
+                "openq4_testInput 160 use", "waitMsec 2200", "openq4_viewReport",
+                "set cg_hudStyle stock", "waitMsec 850", "openq4_viewReport",
+                "set cg_hudStyle classic", "set cg_drawCrosshair 0", "waitMsec 850", "openq4_viewReport",
+                "set cg_drawCrosshair 1", "waitMsec 1000", "openq4_viewReport", "quit"]
+    log = run_course(q4, label, commands)
+    times = [int(x) for x in re.findall(r"openq4_viewReport: (\d+) .*? vehicle 1", log)]
+    rays = re.findall(r"^riderAim (\d+) ride start=(.+?) direction=(.+?) hit=(\S+) screen=(\S+) (\S+)", log, re.M)
+    print(family, times, rays[:1], rays[-1:])
+    if len(times) != 4 or not any(int(r[0]) < times[0] for r in rays) or not any(int(r[0]) > times[2] for r in rays):
+        raise RuntimeError("Missing Classic projection before or after HUD switching")
+    for time, origin, direction, hit, x, y in rays:
+        if times[0] + 50 < int(time) < times[2] or hit in ("player1", "ride"):
+            raise RuntimeError("Unexpected projection during Stock, disabled mode or self contact")
+        if not (0 <= float(x) <= 640 and 0 <= float(y) <= 480):
+            raise RuntimeError("Invalid screen projection")
+
+
 def rider_saber(q4, family, restore, impact):
     profile, radius = FAMILIES[family]
     if family not in ("animal", "speeder"):
@@ -516,6 +544,7 @@ if __name__ == "__main__":
     parser.add_argument("--autonomous", choices=("jk2", "jk3"))
     parser.add_argument("--detour", action="store_true")
     parser.add_argument("--interrupt-boarding", action="store_true")
+    parser.add_argument("--reticle", action="store_true")
     parser.add_argument("--saber", action="store_true")
     parser.add_argument("--jump-off", action="store_true")
     parser.add_argument("--ram", choices=("left", "right"))
@@ -530,6 +559,8 @@ if __name__ == "__main__":
         components(args.q4, args.components, args.restore)
     elif args.interrupt_boarding:
         interrupt_boarding(args.q4, args.family, args.restore)
+    elif args.reticle:
+        reticle(args.q4, args.family)
     elif args.saber:
         rider_saber(args.q4, args.family, args.restore, args.impact)
     elif args.jump_off:
