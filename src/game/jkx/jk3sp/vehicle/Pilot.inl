@@ -64,6 +64,22 @@ static bool PilotAvoidObstacles( rvVehicle &ride, idEntity &target, idVec3 &dire
 	return true;
 }
 
+// A pilot may draw the blaster independently of the infantry loadout.
+void jkxNPC::FinishPilotSidearm( ) {
+	if ( !spawnArgs.FindKey( "pilotSide" ) ) {
+		return;
+	}
+	spawnArgs.Delete( "pilotSide" );
+	spawnArgs.Delete( "pilotShotUntil" );
+	for ( int i = 0; i < attachments.Num( ); ++i ) {
+		idEntity *item = attachments[ i ].ent.GetEntity( );
+		if ( item && item->spawnArgs.GetBool( "weapon_attachment" ) &&
+			 !idStr::Icmp( item->spawnArgs.GetString( "muzzle_attack" ), "e11" ) ) {
+			item->Hide( );
+		}
+	}
+}
+
 void jkxNPC::PilotSteerVehicle( rvVehicle &ride, idEntity &opponent ) {
 	const idVec3 origin = ride.GetPhysics( )->GetOrigin( );
 	idEntity	*target = &opponent;
@@ -80,11 +96,14 @@ void jkxNPC::PilotSteerVehicle( rvVehicle &ride, idEntity &opponent ) {
 	idVec3		  aim		 = target->GetPhysics( )->GetOrigin( ) - origin;
 	idVec3		  direction	 = aim + forward * 20.0f;
 	const bool	  flank		 = mounted && enemySpeed > 10 && gameLocal.time < spawnArgs.GetInt( "pilotFlankUntil" );
+	// LRTest uses the opponent's projected heading in the horizontal plane.
+	// EnemyAngles clears roll even when the target is banking.
+	const idVec3 enemyLeft = idAngles( 0, targetAxis[ 0 ].ToYaw( ), 0 ).ToMat3( )[ 1 ];
+	const float	 enemySide = aim * enemyLeft;
 	if ( flank ) {
-		const idVec3 side = targetAxis[ 1 ];
-		direction += side * ( aim * side > 0 ? -60.0f : 60.0f );
+		direction += enemyLeft * ( enemySide > 0 ? -60.0f : 60.0f );
 	}
-	const float distance = direction.Normalize( );
+	const float distance	= direction.Normalize( );
 	const float aimDistance = aim.Normalize( );
 	const float accuracy = aim * ride.GetAxis( )[ 0 ];
 	if ( !flank && gameLocal.time >= spawnArgs.GetInt( "flankAttackCheck" ) ) {
@@ -123,7 +142,7 @@ void jkxNPC::PilotSteerVehicle( rvVehicle &ride, idEntity &opponent ) {
 			if ( gameLocal.time >= spawnArgs.GetInt( "ramCheck" ) ) {
 				spawnArgs.SetInt( "ramCheck", gameLocal.time + 1000 + gameLocal.random.RandomInt( 2001 ) );
 				if ( distance < 150 && !gameLocal.random.RandomInt( 3 ) ) {
-					static_cast<jkxMount &>( ride ).StartStrafeRam( aim * targetAxis[ 1 ] < 0 );
+					static_cast<jkxMount &>( ride ).StartStrafeRam( enemySide < 0 );
 				}
 			}
 		}
@@ -137,10 +156,12 @@ void jkxNPC::PilotSteerVehicle( rvVehicle &ride, idEntity &opponent ) {
 						  : jkx::PilotTurbo( distance, enemySpeed ) ) ) {
 		cmd.buttons |= BUTTON_ZOOM;
 	}
-	if ( aimDistance < 2000.0f && accuracy > 0.95f ) {
+	jkx::pilotAttack_t attack = jkx::PilotAttack( aimDistance, accuracy );
+	if ( attack == jkx::pilotAttack_t::FORWARD ) {
 		cmd.buttons |= BUTTON_ATTACK;
 	}
 	if ( PilotAvoidObstacles( ride, *target, direction ) ) {
+		attack				  = jkx::pilotAttack_t::NONE;
 		const float alignment = Max( 0.0f, direction * ride.GetAxis( )[ 0 ] );
 		ride.spawnArgs.SetFloat( "pilotSpeed", alignment * ride.spawnArgs.GetFloat( "veh_speedMax" ) );
 		cmd.buttons		= 0;
@@ -148,6 +169,29 @@ void jkxNPC::PilotSteerVehicle( rvVehicle &ride, idEntity &opponent ) {
 		if ( direction == vec3_origin ) {
 			direction = ride.GetAxis( )[ 0 ];
 		}
+	}
+	// Route the lateral attack through the infantry weapon. The vehicle
+	// receives no primary fire button and no artificial strafe command.
+	const bool ready = gameLocal.time >= ride.spawnArgs.GetInt( "boardingUntil" ) && ride.IsShootingEnabled( ) &&
+					   health > 0 && !spawnArgs.GetBool( "weapon_none" ) && !spawnArgs.GetBool( "no_ranged_fire" );
+	if ( ready && ( attack == jkx::pilotAttack_t::AIM_SIDE || attack == jkx::pilotAttack_t::FIRE_SIDE ) ) {
+		const int side = enemySide < 0 ? 1 : -1;
+		if ( spawnArgs.FindKey( "pilotSide" ) || EnsureWeaponAttachment( "e11" ) ) {
+			if ( gameLocal.time >= spawnArgs.GetInt( "pilotShotUntil" ) ) {
+				spawnArgs.SetInt( "pilotSide", side );
+			}
+			if ( attack == jkx::pilotAttack_t::FIRE_SIDE && gameLocal.time >= spawnArgs.GetInt( "pilotShotUntil" ) &&
+				 Attack( "e11", INVALID_JOINT, &opponent, vec3_origin ) ) {
+				const int refire = jkxWeaponFire::Profile( *this, jkx::weapon_t::WP_BLASTER, false ).fireTime;
+				spawnArgs.SetInt( "pilotShotUntil", gameLocal.time + refire );
+				if ( ride.spawnArgs.GetBool( "trace_vehicle" ) ) {
+					gameLocal.Printf( "pilotShot %d %s side=%d alignment=%.3f refire=%d\n", gameLocal.time, GetName( ),
+									  side, accuracy, refire );
+				}
+			}
+		}
+	} else if ( !ready || gameLocal.time >= spawnArgs.GetInt( "pilotShotUntil" ) ) {
+		FinishPilotSidearm( );
 	}
 	// NPC_UpdateAngles excludes mounted pilots from the infantry aim multiplier.
 	const idAngles desired = direction.ToAngles( );
