@@ -62,6 +62,7 @@ void jkxMount::Event_Transfer( idEntity *rider, idEntity *pilot, int side ) {
 		return;
 	}
 	const idVec3 velocity = physicsObj.GetLinearVelocity( );
+	const idVec3 boardingVelocity = target->physicsObj.GetLinearVelocity( );
 	idVec3		 away	  = physicsObj.GetOrigin( ) - target->physicsObj.GetOrigin( );
 	away.Normalize( );
 	rider->CancelEvents( &AI_PostExitVehicle );
@@ -78,6 +79,9 @@ void jkxMount::Event_Transfer( idEntity *rider, idEntity *pilot, int side ) {
 	}
 	OnExit( );
 	spawnArgs.SetBool( "inactive", true );
+	target->spawnArgs.SetVector( "boardingVelocity", boardingVelocity );
+	target->speed = boardingVelocity.Length( );
+	spawnArgs.SetVector( "outOfControlVelocity", velocity + away * 50.0f );
 	physicsObj.SetLinearVelocity( velocity + away * 50.0f );
 	PostEventMS( &EV_MountDeathUpdate, 10000, rider, rider, health, away, INVALID_JOINT );
 	// The displaced pilot is a temporary animated attachment, never a second driver.

@@ -34,6 +34,8 @@ public:
 
 private:
 	void Event_DeathUpdate( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location );
+	bool HoverSupport( float hoverHeight, float &lift );
+	void MoveSpeeder( bool flying, float lift, const idVec3 &wishVelocity );
 	bool JumpToEnemyVeh( idActor &driver, int side );
 	void Event_Transfer( idEntity *rider, idEntity *pilot, int side );
 	void Event_Mount( idEntity *activator );
