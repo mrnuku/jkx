@@ -4485,7 +4485,7 @@
           "classification": "specialized",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ForceTelepathy",
-          "notes": "Academy uses the direct trace, 180 degree box and doubled full arc box. Explicit cancellation restores visibility. Team, Sight and flag interactions require separate checks.",
+          "notes": "Academy uses the direct trace, 180 degree box and doubled full arc box. Explicit cancellation restores visibility. Seeing removes an active victim. Team and flag interactions require separate checks.",
           "status": {"rank": "implemented", "cancel": "implemented", "counters": "partial"},
           "reference": "jkx-force-source-inventory.md#academy-multiplayer-mind-trick",
           "fixture": "tools/tests/jkx_mp_prediction.py",
@@ -6191,10 +6191,14 @@
         },
         "jk3mp": {
           "source": ["game/w_force.c:ForceSeeing"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"activate": "open"},
-          "reference": "jkx-force-source-inventory.md"
+          "classification": "parameterized",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ApplyForceImpulse",
+          "notes": "Academy spends 20 points and predicts the rank deadline. The server removes the viewer from the caster mask. Shells, audio and dodge decisions are separate responsibilities.",
+          "status": {"activate": "implemented"},
+          "reference": "jkx-force-source-inventory.md#academy-multiplayer-seeing",
+          "fixture": "tools/tests/jkx_mp_prediction.py",
+          "reviewed": ["game/w_force.c:ForceSeeing"]
         }
       }
     },

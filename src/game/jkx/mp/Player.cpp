@@ -17,6 +17,7 @@
 #include "Player.h"
 #include "PlayerDefinition.h"
 #include "ForceLoadout.h"
+#include "Seeing.h"
 #include "TeamForce.h"
 #include "Pickup.h"
 #include "../jk2mp/Charge.h"
@@ -117,6 +118,9 @@ void jkx::predictionState_t::Write( idBitMsgDelta &msg ) const {
 	msg.WriteLong( trickTargets );
 	msg.WriteLong( trickCancelTime );
 	msg.WriteLong( trickUntil );
+	if ( gameLocal.GameVariant( ) == gameVariant_t::JK3MP ) {
+		msg.WriteLong( seeingUntil );
+	}
 	msg.WriteLong( impulseSequence );
 	msg.WriteBits( medpac, 1 );
 	msg.WriteBits( binoculars, 1 );
@@ -192,6 +196,7 @@ void jkx::predictionState_t::Read( const idBitMsgDelta &msg ) {
 	trickTargets		  = msg.ReadLong( );
 	trickCancelTime		  = msg.ReadLong( );
 	trickUntil		= msg.ReadLong( );
+	seeingUntil			  = gameLocal.GameVariant( ) == gameVariant_t::JK3MP ? msg.ReadLong( ) : 0;
 	impulseSequence		  = msg.ReadLong( );
 	medpac				  = msg.ReadBits( 1 ) != 0;
 	binoculars			  = msg.ReadBits( 1 ) != 0;
@@ -1120,6 +1125,7 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		predicted.hand			 = jkx::handExtend_t::None;
 		predicted.handUntil		 = 0;
 		predicted.throwReady	 = 0;
+		predicted.seeingUntil	 = 0;
 		predicted.speedUntil	 = 0;
 		return;
 	}
@@ -1211,6 +1217,9 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 			return;
 		}
 	}
+	if ( predicted.seeingUntil < gameLocal.time ) {
+		predicted.seeingUntil = 0;
+	}
 	if ( !jkx::SpeedActive( gameLocal.time, predicted.speedUntil ) ) {
 		predicted.speedUntil = 0;
 	}
@@ -1227,8 +1236,8 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		jkx::DrainJump( rank, gameLocal.time, predicted.forcePower, predicted.jumpDrainTime );
 		return;
 	}
-	if ( !predicted.levitating && predicted.trickUntil <= gameLocal.time && !predicted.speedUntil &&
-		 !predicted.flight.rank && predicted.gripUntil == 0 && predicted.lightningUntil == 0 &&
+	if ( !predicted.levitating && predicted.trickUntil <= gameLocal.time && !predicted.seeingUntil &&
+		 !predicted.speedUntil && !predicted.flight.rank && predicted.gripUntil == 0 && predicted.lightningUntil == 0 &&
 		 predicted.forcePower < 100 && predicted.forceRegenTime < gameLocal.time ) {
 		predicted.forcePower	 = Min( 100, predicted.forcePower + ( boonUntil > gameLocal.time ? 6 : 1 ) );
 		predicted.forceRegenTime = gameLocal.time + 200;
@@ -1930,6 +1939,14 @@ void jkxMultiplayerPlayer::ApplyForceImpulse( int impulse ) {
 			}
 			break;
 		}
+		case jkx::seeingImpulse:
+			if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
+				 jkx::ForceSeeingJK3MP( ForceRank( "force_sight_level" ), now, energy, predicted.seeingUntil ) &&
+				 d_predictionLog.GetBool( ) && gameLocal.isNewFrame ) {
+				gameLocal.Printf( "JKX_SEE slot=%d time=%d until=%d energy=%d\n", entityNumber, now,
+								  predicted.seeingUntil, energy );
+			}
+			break;
 		case 58:
 			ForceTelepathy( ForceRank( "force_mindtrick_level" ) );
 			return;
@@ -2337,6 +2354,14 @@ void jkxMultiplayerPlayer::UpdateMindTrickEnts( ) {
 		idPlayer *viewer = gameLocal.GetClientByNum( i );
 		bool stop = !viewer || viewer->health <= 0 || viewer->spectating || viewer->GetInstance( ) != GetInstance( ) ||
 					gameLocal.GetSpawnId( viewer ) != trickSpawnIds[ i ];
+		if ( !stop && viewer->IsType( jkxMultiplayerPlayer::Type ) &&
+			 static_cast<jkxMultiplayerPlayer *>( viewer )->predicted.seeingUntil >= gameLocal.time &&
+			 gameLocal.time > 0 ) {
+			stop = true;
+			if ( d_predictionLog.GetBool( ) ) {
+				gameLocal.Printf( "JKX_SEE_COUNTER caster=%d viewer=%d time=%d\n", entityNumber, i, gameLocal.time );
+			}
+		}
 		if ( !stop && reveal && gameLocal.pvs.InCurrentPVS( pvs, viewer->GetPhysics( )->GetOrigin( ) ) ) {
 			trace_t sight;
 			gameLocal.TracePoint( this, sight, viewer->GetPhysics( )->GetOrigin( ), GetPhysics( )->GetOrigin( ),
