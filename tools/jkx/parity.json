@@ -182,10 +182,10 @@
           "classification": "exclusive",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::SpawnToPoint",
-          "notes": "Academy consumes MP point costs, server rank, alignment, team and disabled power rules on spawn. Team enforcement awaits live team qualification.",
+          "notes": "Academy consumes MP point costs, server rank, alignment, team and disabled power rules on spawn. Team FFA forced opposing requests to dark red and light blue with the corresponding team power.",
           "status": {
             "points": "implemented",
-            "side": "partial"
+            "side": "implemented"
           },
           "reference": "jkx-force-source-inventory.md#academy-multiplayer-specialization"
         }
@@ -15903,10 +15903,12 @@
         },
         "jk3mp": {
           "source": ["game/g_client.c:ClientSpawn"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-modes-source-inventory.md"
+          "classification": "specialized",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::SpawnToPoint",
+          "notes": "Initial FFA and Team FFA spawns and round restart grant the admitted weapons and reset resources. Full death and reconnect coverage remains open.",
+          "status": {"rule": "partial"},
+          "reference": "jkx-modes-source-inventory.md#academy-team-ffa-starts"
         }
       }
     },
