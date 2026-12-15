@@ -10,6 +10,7 @@ GROUPS = {
     "staff": (("tusken", 47), ("noghri", 43), ("tuskensniper", 320)),
     "pursuit": (),
     "routes": (),
+    "wide": (),
     "restore": (),
     "bounty": (("boba_fett", 420), ("boba_fett", 100)),
     "rocket": (("rockettrooper2officer", 420), ("rockettrooper2", 420)),
@@ -70,7 +71,8 @@ def run(q4, skill, group):
             "testMission fett", "waitMsec 16000", "testMission fett"]
         if group == "restore":
             commands[-2:-2] = ["saveGame academy_boba_escape", "wait 15", "loadGame academy_boba_escape"]
-    if group == "routes":
+    if group in ("routes", "wide"):
+        width = 40 if group == "wide" else 28
         commands += ["setviewpos 294 -4843 510 90", "waitMsec 1000",
                      'spawn func_static name perch combat_point 1 solid 0 origin "470 -4740 370"',
                      'spawn func_static name perch2 combat_point 1 solid 0 origin "460 -4572 370"',
@@ -80,7 +82,7 @@ def run(q4, skill, group):
                          'spawn rosh_penin_noforce name mark team 0 ignore_enemies 1 follow_distance 900 health 5000 origin "224 -4656 315" angle 0 passive 1 neverDormant 1',
                          f'spawn academy_{role} name scout spawnflags 2 team 1 no_enemy_chase 0 origin "502 -4656 360" angle 180 neverDormant 1',
                          "waitMsec 2200", "testMission scout",
-                         'spawn func_static name barrier angle 0 origin "406 -4656 320" mins "-10 -28 -40" maxs "10 28 150" solid 1', "testMission barrier",
+                         f'spawn func_static name barrier angle 0 origin "406 -4656 320" mins "-10 -{width} -40" maxs "10 {width} 150" solid 1', "testMission barrier",
                          "waitMsec 6000", "testMission scout", "remove barrier", "remove mark", "remove scout", "waitMsec 1000"]
     if group == "lane":
         commands += [
@@ -104,12 +106,14 @@ def run(q4, skill, group):
         print("retreat", impulses)
         assert impulses and all(float(d) < 128 and float(v) == 50 + 10 * skill for d, v in impulses)
         assert "JK3_JET actor=officer" in log
-    if group == "routes":
+    if group in ("routes", "wide"):
         print(*re.findall(r"(?:JK3_RELOCATE|testMission: name=scout).*", log), sep="\n")
         for sniper in (0, 1):
             after_move = log.split(f"JK3_RELOCATE actor=scout goal=perch3 sniper={sniper}", 1)[1].split("ROUTE_")[0]
             assert re.search(r"JK3_RANGED actor=scout t=\d+ los=1", after_move)
             assert "scout: attack " in after_move
+            weapon = "disruptor" if sniper else "thermal"
+            assert f"WEAPON_SHOT actor=scout weapon=weapon_{weapon} " in after_move
     if group == "lane":
         assert "JK3_KNEEL actor=rear blocker=front" in log
         assert "legsClip=BOTH_STAND_TO_KNEEL" in log
