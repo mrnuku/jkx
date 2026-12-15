@@ -75,6 +75,12 @@ constexpr pilotAttack_t PilotAttack( float distance, float accuracy ) {
 	return accuracy > -0.20f && accuracy < 0.20f ? pilotAttack_t::FIRE_SIDE : pilotAttack_t::AIM_SIDE;
 }
 
+// Keep tactical throttle independent of a native heading reversal. A
+// flanking pilot already owns a speed match and a ram owns the heading.
+constexpr bool PilotBrakeForTurn( float alignment, bool hold, bool flank, bool avoiding, bool flying, bool ramming ) {
+	return alignment < 0 && !hold && !flank && !avoiding && !flying && !ramming;
+}
+
 constexpr bool PilotAccelerate( float distance, float enemySpeed, float accuracy, bool riding ) {
 	return ( !riding && accuracy > 0.99f && distance < 500.0f ) || ( distance > 500.0f && enemySpeed > 20.0f ) ||
 		   distance > 1000.0f;
