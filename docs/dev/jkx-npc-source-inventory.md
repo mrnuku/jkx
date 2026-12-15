@@ -488,3 +488,5 @@ The [pilot course](jkx-vehicle-source-inventory.md#pilot-acquisition-and-control
 ### Autonomous walker
 
 [Both SP walkers](jkx-vehicle-source-inventory.md#legacy-walker-combat) now exercise visible enemy acquisition, approach and range-dependent attack requests. The autonomous definition rejects rider boarding. Native movement executes the single controller request. Patrol and blocked navigation remain open.
+
+Academy [unoccupied animal decisions](jkx-vehicle-source-inventory.md#unoccupied-animals) belong to the mount. Driver input and scripted movement preempt them.

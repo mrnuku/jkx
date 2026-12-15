@@ -159,3 +159,9 @@ The former loss fixture now fails its old expiry assertion because pursuit succe
 ### Primary ammunition feedback
 
 [DrawVehicleHud](../../src/game/jkx/hud/ClassicHudJK3.cpp "jkxClassicHud::DrawVehicleHud") uses the first bank capacity until the first shot writes rounds1, then reads the same saved count as UpdateWeapons. [CG_DrawVehicleHud](../../references/OpenJK/code/cgame/cg_draw.cpp#L1120) leaves the upper and lower dual rows disabled. The active five-tick primary row uses partial opacity. Staged Classic --hud --fire checks passed on Swoop and walker. The walker trace recorded 48 primary and 19 secondary rounds after firing. The lower right row was visible on the mounted capture. Depletion to zero and targeting indicators remain unqualified.
+
+### Unoccupied animals
+
+[AnimalDefault](../../src/game/jkx/jk3sp/vehicle/Animal.inl "jkxMount::AnimalDefault") and [AnimalUpdateLeader](../../src/game/jkx/jk3sp/vehicle/Animal.inl "jkxMount::AnimalUpdateLeader") follow Academy [AI_Animal](../../references/OpenJK/code/game/AI_Animal.cpp#L158) for the unoccupied decision. Join below 800, leave beyond 1000 and follow to 100 units. Of eleven leader outcomes eight choose a walk neighbour, one wanders and two wait. Movement orders last 3 to 10 seconds and waits 2 to 6. JKX starts with a standing interval before the first choice. Native aas32 neighbours, local hull checks and floor support replace Raven's waypoint and steering services. Direct follower steering, initial idle and fixed wander distance differ from retail. Long-route recovery, separation, charm and threat handling remain incomplete.
+
+The --herd --restore trace showed 68 samples per animal and traversed areas 10, 41 and 28. The follower moved from -2000 -768 to 1044.3 -377.5 and the leader from -1650 -768 to 1120.9 -390.7. The mounted restore trace released at 5456 ms and resumed autonomous sampling at 5504 ms. Both standard and wild variants passed boarding and exit.
