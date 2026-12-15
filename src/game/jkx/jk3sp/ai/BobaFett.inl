@@ -28,6 +28,10 @@ bool jkxStormtrooper::BobaPoint( bool sniper, bool respawn ) {
 	int			 bestArea	  = 0;
 	idVec3		 goal;
 	for ( idEntity *point = gameLocal.spawnedEntities.Next( ); point; point = point->spawnNode.Next( ) ) {
+		// NPC_CollectCombatPoints excludes even our own occupied perch.
+		if ( sniper && gameLocal.GetSpawnId( point ) == spawnArgs.GetInt( "cp_point" ) ) {
+			continue;
+		}
 		if ( !point->spawnArgs.GetBool( "combat_point" ) || !( point->spawnArgs.GetInt( "spawnflags" ) & flag ) ) {
 			continue;
 		}
@@ -87,7 +91,16 @@ bool jkxStormtrooper::BobaPoint( bool sniper, bool respawn ) {
 	if ( !best ) {
 		return false;
 	}
-	ReleaseCombatPoint( );
+	if ( !respawn && !StartMove( MOVE_TO_POSITION, goal, bestArea, best, NULL, sniper ? 20 : 8 ) ) {
+		return false;
+	}
+	if ( spawnArgs.GetInt( "cp_point" ) != gameLocal.GetSpawnId( best ) ) {
+		ReleaseCombatPoint( );
+	}
+	if ( !sniper ) {
+		spawnArgs.Delete( "bobaPerch" );
+		spawnArgs.Delete( "PickNewSniperPoint" );
+	}
 	if ( respawn ) {
 		StopMove( MOVE_STATUS_DONE );
 		SetOrigin( goal );
@@ -97,8 +110,11 @@ bool jkxStormtrooper::BobaPoint( bool sniper, bool respawn ) {
 		spawnArgs.Delete( "Boba_TacticsSelect" );
 		spawnArgs.Delete( "averageEnemyDirection" );
 		spawnArgs.Delete( "averageEnemyDirectionSamples" );
-	} else if ( !StartMove( MOVE_TO_POSITION, goal, bestArea, best, NULL, sniper ? 20 : 8 ) ) {
-		return false;
+	}
+	if ( sniper ) {
+		spawnArgs.SetVector( "bobaPerch", goal );
+		spawnArgs.Delete( "bobaArrived" );
+		spawnArgs.Delete( "perchBlocked" );
 	}
 	if ( DebugActions( ) ) {
 		gameLocal.Printf( "JK3_BOBA_POINT actor=%s goal=%s respawn=%d sniper=%d health=%d\n", GetName( ),
@@ -196,13 +212,23 @@ void jkxStormtrooper::BobaTacticsSelect( float distance, int count ) {
 				now >= spawnArgs.GetInt( "Boba_NoSniperTime" ) && spawnArgs.GetBool( "owns_disruptor" ) &&
 				BobaPoint( true, false ) ) {
 		attack = "disruptor";
+		spawnArgs.SetInt( "PickNewSniperPoint", now + DecisionDelay( 15000, 25000 ) );
 		spawnArgs.SetInt( "Boba_NoSniperTime", now + 120000 );
 		spawnArgs.SetInt( "Boba_TacticsSelect", now + DecisionDelay( 35000, 45000 ) );
 	} else if ( jkx::BobaRocketRange( distance ) && DecisionDelay( 0, count ) > 0 &&
 				spawnArgs.GetBool( "owns_rocket_launcher" ) ) {
 		attack = "rocket";
 	}
+	if ( idStr::Icmp( attack, "disruptor" ) && spawnArgs.FindKey( "bobaPerch" ) ) {
+		ReleaseCombatPoint( );
+		spawnArgs.Delete( "bobaPerch" );
+		spawnArgs.Delete( "PickNewSniperPoint" );
+		if ( move.moveCommand == MOVE_TO_POSITION ) {
+			StopMove( MOVE_STATUS_DONE );
+		}
+	}
 	if ( idStr::Icmp( attack, spawnArgs.GetString( "weapon_attack" ) ) ) {
+		spawnArgs.Delete( "bobaFireDelay" );
 		spawnArgs.Set( "weapon_attack", attack );
 		SetAlternateFire( false );
 	}
@@ -359,10 +385,44 @@ bool jkxStormtrooper::BobaUpdate( ) {
 		spawnArgs.Delete( "flameTime" );
 		StopSound( SND_CHANNEL_WEAPON, false );
 	}
-	if ( !flee && CheckJetJump( false ) ) {
+	if ( !flee && spawnArgs.FindKey( "bobaPerch" ) ) {
+		idEntityPtr<idEntity> point;
+		point.SetSpawnId( spawnArgs.GetInt( "cp_point" ) );
+		const bool valid = point.GetEntity( ) &&
+						   spawnArgs.GetInt( "cp_enemy" ) == gameLocal.GetSpawnId( GetEnemy( ) ) &&
+						   point.GetEntity( )->spawnArgs.GetInt( "cp_occupant" ) == gameLocal.GetSpawnId( this );
+		if ( !valid || now >= spawnArgs.GetInt( "PickNewSniperPoint" ) ) {
+			spawnArgs.SetInt( "PickNewSniperPoint", now + DecisionDelay( 15000, 25000 ) );
+			if ( !BobaPoint( true, false ) && !valid ) {
+				spawnArgs.Delete( "Boba_TacticsSelect" );
+				return true;
+			}
+		}
+		const idVec3 perch = spawnArgs.GetVector( "bobaPerch" );
+		const float	 range = ( perch - physicsObj.GetOrigin( ) ).Length( );
+		if ( DebugActions( ) && range < 50 && !spawnArgs.GetBool( "bobaArrived" ) ) {
+			gameLocal.Printf( "JK3_BOBA_PERCH actor=%s range=%.1f t=%d until=%d\n", GetName( ), range, now,
+							  spawnArgs.GetInt( "PickNewSniperPoint" ) );
+			spawnArgs.SetBool( "bobaArrived", true );
+		}
+		if ( range > 20 && !move.fl.moving && !IsHoldingPosition( ) && RangedChaseEnabled( ) ) {
+			MoveTo( perch, 20 );
+		}
+		if ( !move.fl.moving || !move.fl.blocked ) {
+			spawnArgs.Delete( "perchBlocked" );
+		} else if ( !spawnArgs.FindKey( "perchBlocked" ) ) {
+			spawnArgs.SetInt( "perchBlocked", now );
+		} else if ( now - spawnArgs.GetInt( "perchBlocked" ) > 3000 && CheckJetJump( false, &perch ) ) {
+			spawnArgs.Delete( "perchBlocked" );
+			return true;
+		}
+		if ( !jkx::BobaSniperReady( range, now - enemy.lastVisibleTime ) ) {
+			return true;
+		}
+	} else if ( !flee && CheckJetJump( false ) ) {
 		return true;
 	}
-	if ( !flee && !physicsObj.OnGround( ) && !spawnArgs.GetInt( "jetPackTime" ) &&
+	if ( !flee && !spawnArgs.FindKey( "bobaPerch" ) && !physicsObj.OnGround( ) && !spawnArgs.GetInt( "jetPackTime" ) &&
 		 physicsObj.GetLinearVelocity( ).z > 0 && now >= spawnArgs.GetInt( "jetRecharge" ) &&
 		 !DecisionDelay( 0, 10 ) ) {
 		FlyStartJK3( DecisionDelay( 3000, 10000 ) );

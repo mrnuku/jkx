@@ -140,6 +140,10 @@ constexpr int BobaDirection( float forward, float right ) {
 	return forward >= 0.4f ? 0 : forward <= -0.4f ? 1 : right > 0 ? 3 : 2;
 }
 
+constexpr bool BobaSniperReady( float range, int unseen ) {
+	return range < 50 && unseen < 1000;
+}
+
 constexpr bool BobaRocketRange( float distance ) {
 	return distance > 300 && distance < 2000;
 }
