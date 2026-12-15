@@ -321,6 +321,17 @@ void idPlayer::ClearJK2MindTrick( ) {
 	}
 }
 
+// WP_ForceTelepathy consults the SP pilot registry before converting an armed enemy.
+static bool PilotAnyVehiclesRegistered( ) {
+	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent; ent = ent->spawnNode.Next( ) ) {
+		if ( ent->IsType( jkxMount::Type ) && ent->health > 0 && !static_cast<jkxMount *>( ent )->HasDrivers( ) &&
+			 !idStr::Icmp( ent->spawnArgs.GetString( "veh_type" ), "VH_SPEEDER" ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 void idPlayer::ForceTelepathy( ) {
 	const int powerLevel = idMath::ClampInt( 0, 4, spawnArgs.GetInt( "force_mindtrick_level" ) );
 	const int energy	 = GetForcePower( spawnArgs );
@@ -352,8 +363,17 @@ void idPlayer::ForceTelepathy( ) {
 	const char *gesture		   = "BOTH_MINDTRICK1";
 	const bool	organic		   = target->IsType( jkxNPC::Type ) && !target->IsType( jkxGroundDroid::Type ) &&
 								 !target->IsType( jkxImperialProbe::Type ) && !target->IsType( jkxGalakMech::Type );
-	if ( organic || ( target->IsType( idAI::Type ) && !target->IsType( jkxNPC::Type ) &&
-					  target->spawnArgs.GetBool( "mind_trickable" ) ) ) {
+	const bool academy	= GetGameTitle( ) == jkx::GAME_JK3 && !gameLocal.isMultiplayer;
+	const int  duration = academy ? ( powerLevel == 1 ? 10000 : powerLevel == 2 ? 15000 : 30000 ) : 5000 * powerLevel;
+	if ( academy && powerLevel <= 3 && target->IsType( jkxMount::Type ) && target->health > 0 &&
+		 !target->spawnArgs.GetBool( "no_mind_trick" ) &&
+		 !idStr::Icmp( target->spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" ) ) {
+		target->spawnArgs.SetInt( "mind_trick_until", gameLocal.time + duration );
+		target->spawnArgs.SetInt( "mind_trick_owner", gameLocal.GetSpawnId( this ) );
+		spawnArgs.SetInt( "mind_trick_target", gameLocal.GetSpawnId( target ) );
+		playTouch = true;
+	} else if ( organic || ( target->IsType( idAI::Type ) && !target->IsType( jkxNPC::Type ) &&
+							 target->spawnArgs.GetBool( "mind_trickable" ) ) ) {
 		idAI *actor = static_cast<idAI *>( target );
 		if ( actor->health <= 0 || actor->IsHidden( ) ) {
 			return;
@@ -371,17 +391,21 @@ void idPlayer::ForceTelepathy( ) {
 			}
 		} else if ( actor->IsType( jkxJedi::Type ) && jkxWeaponFire::Equipped( *actor ) == jkx::weapon_t::WP_SABER ) {
 			static_cast<jkxJedi *>( actor )->ResistMindTrick( );
-		} else if ( powerLevel == 3 && actor->IsType( jkxNPC::Type ) ) {
+		} else if ( powerLevel == 3 && actor->IsType( jkxNPC::Type ) &&
+					( !academy || ( jkxWeaponFire::Equipped( *actor ) != jkx::weapon_t::WP_NONE &&
+									idStr::Icmp( actor->spawnArgs.GetString( "npc_class" ), "tusken" ) &&
+									idStr::Icmp( actor->spawnArgs.GetString( "npc_class" ), "noghri" ) &&
+									!PilotAnyVehiclesRegistered( ) ) ) ) {
 			cost = 50;
 			if ( energy < cost ) {
 				return;
 			}
 			if ( jkxWeaponFire::Equipped( *actor ) != jkx::weapon_t::WP_NONE ) {
-				static_cast<jkxNPC *>( actor )->Charm( *this, 15000 );
+				static_cast<jkxNPC *>( actor )->Charm( *this, duration );
 			}
 		} else {
 			actor->spawnArgs.SetInt( "mind_trick_owner", gameLocal.GetSpawnId( this ) );
-			actor->spawnArgs.SetInt( "mind_trick_until", gameLocal.time + 5000 * powerLevel );
+			actor->spawnArgs.SetInt( "mind_trick_until", gameLocal.time + duration );
 			spawnArgs.SetInt( "mind_trick_target", gameLocal.GetSpawnId( actor ) );
 			actor->ClearEnemy( );
 		}

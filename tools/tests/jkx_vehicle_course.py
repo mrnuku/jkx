@@ -517,6 +517,36 @@ def impact(q4, family):
         raise RuntimeError(f"Check driver launch and target health {shots} {health}")
 
 
+def reactions(q4, restore):
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                "set g_skill 1", "devmap jk3/vehicle_course", "waitMsec 1200",
+                "setviewpos -1800 -450 72 6 270 0",
+                'spawn jk3_vehicle_tauntaun name animal angle 0 origin "-1800 -768 3" trace_vehicle 1 neverDormant 1',
+                "waitMsec 320", "testMission call prepareTrick", "waitMsec 160", "ai_debugActions *",
+                "force mindtrick", "waitMsec 480", "listSpawnArgs animal", "ai_debugActions 0"]
+    if restore:
+        commands += ["saveGame course_docile", "wait 15", "loadGame course_docile"]
+    commands += ["waitMsec 11000", "quit"]
+    script = PROFILE / "jkx/maps/jk3/vehicle_course.script"
+    with script.open("x", encoding="ascii") as output:
+        output.write('void prepareTrick() { $player1.setKey("force_mindtrick_level","1"); $player1.setKey("forcePower","100"); }\n')
+    try:
+        log = run_course(q4, "vehicle-course-reactions", commands)
+    finally:
+        script.unlink()
+    if restore and "loading a v" not in log:
+        raise RuntimeError("No docile save loaded")
+    rows = re.findall(r"^herd (\d+) animal .*speed=(\S+) origin=(\S+) .* reaction=(\d+)", log, re.M)
+    stopped = [(int(t), float(speed), float(x)) for t, speed, x, state in rows if state == "1"]
+    if not stopped or not 9600 <= stopped[-1][0] - stopped[0][0] <= 10000:
+        raise RuntimeError(f"Incorrect confusion duration {stopped[:1]} {stopped[-1:]}")
+    if any(speed != 0 or x != stopped[0][2] for _, speed, x in stopped):
+        raise RuntimeError("Confused animal wandered")
+    if rows[-1][-1] != "3":
+        raise RuntimeError("Animal did not return to normal")
+    print("docile", stopped[0], stopped[-1], rows[-1])
+
+
 def herd(q4, restore):
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
                 "set g_skill 1", "devmap jk3/vehicle_course", "waitMsec 1200",
@@ -748,6 +778,7 @@ if __name__ == "__main__":
     parser.add_argument("--ramp", action="store_true")
     parser.add_argument("--components", choices=("jk2", "jk3"))
     parser.add_argument("--impact", action="store_true")
+    parser.add_argument("--reactions", action="store_true")
     parser.add_argument("--herd", action="store_true")
     parser.add_argument("--loss", action="store_true")
     parser.add_argument("--pair", action="store_true")
@@ -774,6 +805,8 @@ if __name__ == "__main__":
         ramp(args.q4)
     elif args.impact:
         impact(args.q4, args.family)
+    elif args.reactions:
+        reactions(args.q4, args.restore)
     elif args.herd:
         herd(args.q4, args.restore)
     elif args.loss or args.detour:
