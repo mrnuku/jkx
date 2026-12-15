@@ -2,6 +2,7 @@
 #include "../../vehicle/VehicleStatic.h"
 #include "../../Projectile.h"
 #include "Emplaced.h"
+#include "Boarding.h"
 #include "WeaponEmplaced.h"
 
 
@@ -54,8 +55,8 @@ void jkxEmplaced::SetPowered( bool powered ) {
 }
 
 int jkxEmplaced::AddDriver( int position, idActor *driver ) {
-	if ( position != 0 || driver == NULL || driver != gameLocal.GetLocalPlayer( ) || driver->health <= 0 ||
-		 health <= 0 || spawnArgs.GetBool( "inactive" ) ) {
+	if ( !jkx::CanBoardDriverSeat( position, driver != NULL && driver == gameLocal.GetLocalPlayer( ),
+								   driver ? driver->health : 0, health, spawnArgs.GetBool( "inactive" ) ) ) {
 		return -1;
 	}
 	const int added = rvVehicleStatic::AddDriver( position, driver );

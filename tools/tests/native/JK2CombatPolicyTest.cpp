@@ -223,6 +223,18 @@ static_assert( jkx::BotIsAChickenWuss( 100, 2, false, false, 256 ) );
 static_assert( !jkx::BotIsAChickenWuss( 100, 1, false, true, 512 ) );
 static_assert( jkx::BotWeaponCanLead( 3 ) == 0 );
 #include "src/game/jkx/GameVariant.h"
+#include "src/game/jkx/vehicle/Boarding.h"
+
+static_assert( jkx::VehicleVariant( jkx::GAME_JK2, jkx::GAME_JK3, false ) == jkx::gameVariant_t::JK3SP );
+static_assert( jkx::VehicleVariant( jkx::GAME_JK3, jkx::TITLE_UNSET, true ) == jkx::gameVariant_t::JK3MP );
+static_assert( jkx::VehicleVariant( jkx::GAME_JK3, jkx::GAME_JK2, false ) == jkx::gameVariant_t::JK2SP );
+static_assert( jkx::CanBoardDriverSeat( 0, true, 1, 1, false ) );
+static_assert( !jkx::CanBoardDriverSeat( 1, true, 1, 1, false ) );
+static_assert( !jkx::CanBoardDriverSeat( 0, false, 1, 1, false ) );
+static_assert( !jkx::CanBoardDriverSeat( 0, true, 0, 1, false ) );
+static_assert( !jkx::CanBoardDriverSeat( 0, true, 1, 0, false ) );
+static_assert( !jkx::CanBoardDriverSeat( 0, true, 1, 1, true ) );
+
 #include "src/game/jkx/jk3sp/force/Policy.h"
 #include "src/game/jkx/jk2mp/Movement.h"
 using jkx::gameVariant_t;
