@@ -11,9 +11,9 @@ Pending means the responsibility register is incomplete. Only reviewed scope unl
 | Variant | Cited | Cross-linked¹ | Reviewed / eligible | Assigned | Unassigned | Implementation | Verified / implemented | Verified / scope | Change | 60% score |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | JK2SP | 1,607 | 496 | 265 / 3,487 | 542 | 2,945 | Pending | Pending | Pending | — | Pending |
-| JK2MP | 838 | 255 | 278 / 3,382 | 347 | 3,035 | Pending | Pending | Pending | — | Pending |
+| JK2MP | 838 | 255 | 278 / 3,382 | 348 | 3,034 | Pending | Pending | Pending | — | Pending |
 | JK3SP | 1,598 | — | 129 / 4,649 | 574 | 4,075 | Pending | Pending | Pending | — | Pending |
-| JK3MP | 1,558 | — | 7 / 6,006 | 572 | 5,434 | Pending | Pending | Pending | — | Pending |
+| JK3MP | 1,558 | — | 7 / 6,006 | 573 | 5,433 | Pending | Pending | Pending | — | Pending |
 
 ¹ Cross-linked counts distinct Outcast definitions listed with JKX functions in numbered SP rows or MP decision, partial and native mappings. This includes adjacent responsibilities and partial ports. Each definition counts once even when several reports cite it. Academy lacks this structured pairing import. Cited includes name candidates. Assigned counts distinct source definitions attached to registered responsibilities, including unresolved candidates. Reviewed counts semantic dispositions imported from the JK2MP crosswalk plus explicit definition reviews, counted once. Other prose findings await indexing. An unassigned definition may already have working code.
 
