@@ -29,6 +29,14 @@ The regenerated Duel arena has 2,277 reachable AAS areas. The initial campaign d
 
 The first seven failures occurred before dmap. Each has a separate scene log. Abandoned City has 84 converted route points. Its 69 breakables and two speakers still require gameplay conversion. Retaining spawn markers does not establish Power Duel admission or rotation.
 
+### Academy Duel starts
+
+Neither SP client spawn path has competitive Duel roles. Outcast MP uses its normal spawn pool and grants 125% health and 25% armor. Academy ClientSpawn selects regular Duel starts and grants exactly 100 health with zero armor. The first Abandoned City control trace showed 125 HP at frame 552, inherited from FFA.
+
+[SelectSpawnPoint](../../src/game/Game_local.cpp "idGameLocal::SelectSpawnPoint") retains Q4 spectator routing, instance checks, hull occupancy and distance sorting. [DuelStarts](../../src/game/jkx/jk3mp/Duel.inl) tries the authored regular Duel points before deathmatch points, using the player's previous origin rather than the killer. The native spawn-height adjustment remains. No bot or human exclusion flags occur on duel8. Their conversion is outstanding. [SpawnToPoint](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::SpawnToPoint") applies the Duel weapon mask and resources independently of FFA. This does not cover Power Duel health, team admission or round rotation.
+
+Two staged Duel clients at 100 ms selected distinct source starts 5 and 6 from two candidates. Both began with 100 health, no armor and no pistol under a Duel-only pistol restriction. Client and server jump frames matched at 903 and 2045. FFA2 retained selective filtering and the Outcast charge regression matched all three release frames.
+
 ### Tatooine City conversion
 
 The native converter now resolves the mp/ prefix inside Academy archives, verifies BSP identity and emits DM and Team DM declarations. Academy arena worldspawn carries the title without SP player substitution. Existing pickup coverage yielded 29 items on FFA3. Additional item classes, moving platforms and complete mode filtering still require review.

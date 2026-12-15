@@ -3334,6 +3334,35 @@
       }
     },
     {
+      "id": "modes.duel-start", "weight": 1, "area": "modes",
+      "outcomes": {"location": "Prefer authored Duel positions before falling back to deathmatch starts"},
+      "variants": {
+        "jk2sp": {
+          "excluded": "No competitive Duel spawns in campaign play.",
+          "reference": "jkx-modes-source-inventory.md#academy-duel-starts"
+        },
+        "jk2mp": {
+          "excluded": "Outcast tournament play uses the deathmatch spawn pool without dedicated Duel starts.",
+          "reference": "jkx-modes-source-inventory.md#academy-duel-starts"
+        },
+        "jk3sp": {
+          "excluded": "No competitive Duel spawns in campaign play.",
+          "reference": "jkx-modes-source-inventory.md#academy-duel-starts"
+        },
+        "jk3mp": {
+          "source": ["game/g_client.c:SelectDuelSpawnPoint", "game/g_client.c:ClientSpawn"],
+          "classification": "exclusive",
+          "decisionOwner": "Q4+JKX",
+          "owner": "src/game/Game_local.cpp:idGameLocal::SelectSpawnPoint",
+          "boundary": {"intent": "intentional", "reason": "JKX selects the role pool and fallback while Q4 selects a start from the further half using native occupancy and distance ordering."},
+          "notes": "JKX selects the regular Duel pool and reference position. Retain the Q4 occupied hull test, furthest-half selection and SDK spawn height. The converter does not yet retain bot and human restrictions.",
+          "status": {"location": "partial"},
+          "reference": "jkx-modes-source-inventory.md#academy-duel-starts",
+          "fixture": "tools/tests/jkx_mp_prediction.py"
+        }
+      }
+    },
+    {
       "id": "modes.duel-rotation",
       "weight": 2,
       "area": "modes",
@@ -15988,7 +16017,7 @@
           "classification": "specialized",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::SpawnToPoint",
-          "notes": "Initial FFA and Team FFA spawns and round restart grant the admitted weapons and reset resources. Full death and reconnect coverage remains open.",
+          "notes": "FFA and Team FFA starts grant arena resources. Academy Duel starts grant the admitted weapons, 100 health and no armor. Full death and reconnect coverage remains open.",
           "status": {"rule": "partial"},
           "reference": "jkx-modes-source-inventory.md#academy-team-ffa-starts"
         }
