@@ -12834,6 +12834,7 @@ void idPlayer::AdjustSpeed( void ) {
 	}
 
 	float crouchSpeed = pm_crouchspeed.GetFloat( );
+	bool				   recovering  = !noclip && !spectating && jkx::RageRecoveryActive( *this );
 	const jkx::gameTitle_t campaign	   = jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer );
 	if ( campaign != jkx::TITLE_UNSET && !spectating && !noclip && !physicsObj.OnLadder( ) && !IsInVehicle( ) ) {
 		const bool running	= ( usercmd.buttons & BUTTON_RUN ) != 0;
@@ -12843,7 +12844,8 @@ void idPlayer::AdjustSpeed( void ) {
 		if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
 			limit = static_cast<jkxWeaponSaber *>( weapon )->MovementSpeed(
 				animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ), ( usercmd.buttons & BUTTON_ATTACK ) != 0,
-				backward, running, grounded );
+				backward, running, grounded, recovering );
+			recovering = false;
 		}
 		crouchSpeed = limit * 0.5f;
 		speed		= jkx::CampaignMoveSpeed( limit, running );
@@ -12870,7 +12872,7 @@ void idPlayer::AdjustSpeed( void ) {
 		crouchSpeed *= OPENQ4_TURBO_MOVE_SCALE;
 	}
 
-	if ( !noclip && !spectating && jkx::RageRecoveryActive( *this ) ) {
+	if ( recovering ) {
 		speed *= 0.75f;
 		crouchSpeed *= 0.75f;
 	}

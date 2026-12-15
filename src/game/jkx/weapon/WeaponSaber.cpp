@@ -20,6 +20,9 @@
 static idCVar saberStyle( "saberStyle", "2", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
 						  "JK2 saber stance: 1 fast, 2 medium, 3 strong", 1, 3 );
 
+static idCVar g_saberMoveSpeed( "g_saberMoveSpeed", "1", CVAR_GAME | CVAR_FLOAT | CVAR_CHEAT,
+								"Campaign movement multiplier during saber attacks and spins" );
+
 static idCVar g_saberAutoBlocking( "g_saberAutoBlocking", "1", CVAR_GAME | CVAR_BOOL | CVAR_ARCHIVE | CVAR_CHEAT,
 								   "Automatically block incoming saber attacks and blaster bolts" );
 
@@ -536,13 +539,28 @@ void jkxWeaponSaber::CleanupWeapon( ) {
 	StopSwing( );
 }
 
-int jkxWeaponSaber::MovementSpeed( const char *legs, bool attack, bool backward, bool running, bool grounded ) const {
+int jkxWeaponSaber::MovementSpeed( const char *legs, bool attack, bool backward, bool running, bool grounded,
+								   bool recovering ) const {
+	const bool				   academy = jkx::AcademySaber( owner );
 	const jkx::saberMoveName_t move = saberMoves.Current( );
-	const bool				   strike =
-		( move >= jkx::LS_A_TL2BR && move <= jkx::LS_A_FLIP_SLASH ) ||
-		( jkx::AcademySaber( owner ) && move >= jkx::LS_JUMPATTACK_CART_LEFT && move <= jkx::LS_HILT_BASH );
-	return jkx::ClientAlterSpeed( MoveStyle( ), strike, jkx::SpinningSaberAnim( legs ), attack, backward, running,
-								  grounded );
+	const bool strike	= ( move >= jkx::LS_A_TL2BR && move <= jkx::LS_A_FLIP_SLASH ) ||
+						  ( academy && move >= jkx::LS_JUMPATTACK_CART_LEFT && move <= jkx::LS_HILT_BASH );
+	const bool spinning = jkx::SpinningSaberAnim( legs ) || ( academy && jkx::SpinningTransitionJK3( legs ) );
+	const bool leaping	= academy && jkx::LeapingSaberAnim( legs );
+	int speed = jkx::ClientAlterSpeed( MoveStyle( ), strike, spinning, attack, backward, running, grounded, leaping,
+									   g_saberMoveSpeed.GetFloat( ) );
+	if ( academy ) {
+		if ( recovering ) {
+			speed = static_cast<int>( speed * 0.75f );
+		}
+		for ( int slot = 1; slot <= 2; ++slot ) {
+			const idDict *def = jkx::EquippedSaber( owner, slot );
+			if ( def ) {
+				speed = static_cast<int>( speed * def->GetFloat( "moveSpeedScale", "1" ) );
+			}
+		}
+	}
+	return speed;
 }
 
 void jkxWeaponSaber::Think( ) {

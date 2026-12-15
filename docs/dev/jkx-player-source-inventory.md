@@ -203,3 +203,5 @@ P04 runtime evidence. [Pit and Yavin1b](jkx-sp-parity.md#shared-campaign-roll-ve
 [Academy arsenal baseline](jkx-weapon-source-inventory.md#academy-arsenal-baseline). Native inventory slot, selected weapon and retail command number have distinct meanings. Check acquisition and restoration separately.
 
 See [mobile vehicle ownership and outstanding dependencies](jkx-vehicle-source-inventory.md#state-and-consumers).
+
+Academy follow-up. Yavin1b on a controlled level support measured 250 running, 126 walking and 212 attacking forward with both paired single hilts and dual_1 (staff). Both styles still selected BOTH_RUN2 for legs at this stage. See the [saber speed audit](jkx-saber-source-inventory.md#campaign-saber-speed).
