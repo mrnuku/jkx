@@ -223,3 +223,9 @@ Staged Pit verified Kyle's RUN1 (Bryar), RUN2 (saber), WALK1, CROUCH1WALK and RU
 ### Foot motion at loop boundaries
 
 2026-12-15 [PX02 measurements](jkx-player-source-inventory.md#authored-gait-cycles). Peak displacement of either tarsal joint relative to the player origin per 16 ms of steady motion fell from 7.91 to 3.95 units for Kyle's saber run, 6.59 to 1.68 walking, 7.76 to 2.04 running backwards and 7.92 to 3.94 running with the Bryar. OpenJK Outcast measured 3.93, 1.67, 2.00 and 3.92 respectively on the same Kejim line. These peaks measure pose continuity. Some world-space foot drift remains in both games.
+
+### Campaign release and actor scope
+
+2026-12-15. Kejim Post RUN2, WALK1 and RUNBACK1 returned directly to Kyle's strong stance. RUN1 returned to STAND1 with TORSO_WEAPONIDLE2. Yavin1b single run and walk returned to STAND2, dual run to SABERDUAL_STANCE and staff run in both directions to SABERSTAFF_STANCE. The [release check](jkx-player-source-inventory.md#campaign-stopping-decisions) observes selected clips during the blend.
+
+Asset inspection only for other actors. All 28 staged JK2MP bot definitions inherit Kyle's explicit gait bindings through kyle_saber_style_model and share his clip index. The loop correction reaches those bindings. Ordinary Jan, stormtrooper and Luke walk/run aliases reference separate MD5 files outside the matching library entries. Their locomotion and NPC movement orders need independent qualification. The SP player release decision excludes bots and NPCs.

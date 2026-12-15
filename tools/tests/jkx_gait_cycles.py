@@ -8,12 +8,19 @@ from pathlib import Path
 from jkx_player_gait import PROFILE, ROOT, RUNTIME, native_run
 
 
-def check(segment, gait, period):
+def check(segment, gait, period, ticks):
     rows = re.findall(
         r"testMission: name=player1 .*?origin=\(([^)]+)\).*?"
         r"testMissionAnim: name=player1 .*?time=(\d+) .*?legsClip=(\S+) torsoClip=(\S+).*?"
         r"side=1 gait=\S+ .*?foot=\(([^)]+)\).*?side=2 gait=\S+ .*?foot=\(([^)]+)\)",
         segment, re.S)
+    assert len(rows) == ticks + 25, (gait, len(rows), ticks)
+    # Input expires at the tick boundary. Both channels must settle without an
+    # intermediate walking clip, including the independent Bryar ready torso.
+    idle = rows[-1][2:4]
+    assert idle[0].startswith(("BOTH_STAND", "BOTH_SABER")), idle
+    assert idle[1] == ("TORSO_WEAPONIDLE2" if gait == "BOTH_RUN1" else idle[0]), idle
+    assert all(row[2:4] == idle for row in rows[ticks:]), (gait, rows[ticks][2:4], idle)
     samples = []
     for origin, time, legs, torso, left, right in rows:
         if legs != gait:
@@ -86,7 +93,7 @@ def run(q4, academy):
     segments = log.split("CYCLE_START ")[1:]
     assert len(segments) == len(cases), len(segments)
     for segment, (_, _, gait, period) in zip(segments, cases):
-        check(segment, gait, period)
+        check(segment, gait, period, (period * 3 + 400) // 16)
 
 
 if __name__ == "__main__":

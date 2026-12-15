@@ -29,8 +29,16 @@ static int JK2MoveDirectionIndex( const idDict &args, const char *key ) {
 
 #include "../sp/ForceJump.inl"
 
+static bool PlayerGaitActive( const usercmd_t &cmd, const idVec3 &velocity ) {
+	// Both SP versions of PM_Footsteps return to stance as soon as lateral input ends.
+	if ( !gameLocal.isMultiplayer ) {
+		return cmd.forwardmove != 0 || cmd.rightmove != 0;
+	}
+	return velocity.ToVec2( ).LengthSqr( ) > 25.0f;
+}
+
 const char *idPlayer::BodyLegClip( ) const {
-	const bool moving  = physicsObj.GetLinearVelocity( ).ToVec2( ).LengthSqr( ) > 25.0f;
+	const bool moving  = PlayerGaitActive( usercmd, physicsObj.GetLinearVelocity( ) );
 	const bool running = ( usercmd.buttons & BUTTON_RUN ) != 0;
 	if ( gameLocal.time < spawnArgs.GetInt( "roll_until" ) ) {
 		return jk2RollClips[ JK2MoveDirectionIndex( spawnArgs, "roll_direction" ) ];
@@ -291,7 +299,7 @@ void idPlayer::UpdateAnimState( ) {
 		const bool busy = attackInput || scoped || physicsObj.IsCrouching( ) || ( sameWeaponShot && shotAge < 3000 );
 		const bool locomotion =
 			!physicsObj.HasGroundContacts( ) ||
-			( !physicsObj.IsCrouching( ) && physicsObj.GetLinearVelocity( ).ToVec2( ).LengthSqr( ) > 25.0f );
+			( !physicsObj.IsCrouching( ) && PlayerGaitActive( usercmd, physicsObj.GetLinearVelocity( ) ) );
 		if ( thermal && attackInput && weapon->IsReady( ) ) {
 			torso = "BOTH_THERMAL_READY";
 		} else if ( busy || !locomotion || heavy ) {
