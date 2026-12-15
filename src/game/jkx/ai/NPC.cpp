@@ -728,6 +728,40 @@ bool jkxNPC::AcademyBehavior( ) const {
 	return jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP;
 }
 
+void jkxNPC::UpdateGait( idVec3 &delta ) {
+	if ( !AcademyBehavior( ) || !move.fl.allowAnimMove || !move.fl.moving || health <= 0 ||
+		 animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) ||
+		 animator.GetJointHandle( "lower_lumbar" ) == INVALID_JOINT ) {
+		return;
+	}
+	idAnimBlend *legs	 = animator.CurrentAnim( ANIMCHANNEL_LEGS );
+	const bool	 walking = !idStr::Icmp( legs->AnimFullName( ), "walk" );
+	if ( !walking && idStr::Icmp( legs->AnimFullName( ), "run" ) ) {
+		return;
+	}
+	const idAnim *gait = legs->Anim( );
+	if ( !gait || gait->Length( ) <= 0 || gait->TotalMovementDelta( ).x <= 0.0f ) {
+		return;
+	}
+
+	// The converter authors linear travel in units per cycle. Keep the movement
+	// clock independent of the visible stride, including at a blocked wall.
+	delta.x = gait->TotalMovementDelta( ).x * gameLocal.msec / gait->Length( );
+
+	// Academy PM_SetAnimFinal expresses playback relative to Ghoul2's 20 Hz.
+	const bool	hazard			= !idStr::Icmpn( spawnArgs.GetString( "npc_type" ), "hazardtrooper", 13 );
+	const float moveSpeedOfAnim = walking || hazard ? 50.0f : 150.0f;
+	const float resultSpeed		= physicsObj.GetLinearVelocity( ).Length( );
+	const float baseSpeed		= gait->MD5Anim( 0 )->FrameRate( ) / 20.0f;
+	const float animSpeed		= idMath::ClampFloat( 0.01f, 1.5f, baseSpeed * resultSpeed / moveSpeedOfAnim );
+	const float rate			= animSpeed / baseSpeed;
+	legs->SetPlaybackRate( gameLocal.time, rate );
+	idAnimBlend *torso = animator.CurrentAnim( ANIMCHANNEL_TORSO );
+	if ( torso->AnimNum( ) == legs->AnimNum( ) && torso->GetStartTime( ) == legs->GetStartTime( ) ) {
+		torso->SetPlaybackRate( gameLocal.time, rate );
+	}
+}
+
 // In Academy losing the leader ends the follow order. Outcast keeps
 // the authored state underneath the temporary stand-guard behavior.
 void jkxNPC::FollowLeaderUpdateLeaderJK3( ) {

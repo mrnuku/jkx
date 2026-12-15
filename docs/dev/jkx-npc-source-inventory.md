@@ -516,3 +516,7 @@ N07, 2026-12-15. Both SP Q3_SetNavGoal implementations call NPC_SetMoveGoal for 
 ### Academy trooper root travel
 
 2026-12-15. The last walkSpeed and runSpeed in StormTrooper's Academy NPC definition are 55 and 200. The Yavin1b cast now uses those speeds with the same anatomical hierarchy as the actor-fill mesh. Previously both orders cycled in place for 265 frames. On the flat Kejim lane the mixed-title Academy trooper now covers 190 and 613 units and settles in BOTH_STAND3. The [replacement fixture](../../tools/tests/jkx_npc_gait.py) measured Jan and both troopers at 200 units/s and Rosh at 300. Both troopers and Rosh stop at sample 55. Despawn Jan after her trial to prevent unrelated mission failure.
+
+### Academy stride playback
+
+2026-12-15. JK3SP PM_SetAnimFinal scales forward humanoid playback against resultspeed. [UpdateGait](../../src/game/jkx/ai/NPC.cpp "jkxNPC::UpdateGait") uses native monster velocity, the converted linear root, and leg and synchronized torso playback. Cap the Ghoul2 rate at 1.5 before converting to the MD5 rate. A first pass capped the multiplier instead, producing a 976 ms run. On Kejim both Luke and Tavion now repeat in 864 ms at 200 units/s and 1184 ms at 55 units/s with sabers off, previously 656 and 1296 ms sampled. Instrumented OpenJK Academy measured 860–863 and 1183–1184 ms. [Joint fixture](../../tools/tests/jkx_npc_stride.py) resolves periods to 16 ms. This comparison covers straight travel. JK2SP uses the clip rate and MP player prediction is separate.
