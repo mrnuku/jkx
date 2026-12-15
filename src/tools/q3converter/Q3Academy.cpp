@@ -661,7 +661,8 @@ bool BindClip( idStr &output, const char *name, const idStr &path ) {
 }
 
 bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *extras = NULL,
-			const idDict *gaits = NULL, bool infantry = false, bool armored = false ) {
+			const idDict *gaits = NULL, bool infantry = false, bool armored = false,
+			const char *armoredAttack = "BOTH_ATTACK1" ) {
 	const bool	cinematic = extras != NULL;
 	const bool	family	  = actor.Find( "jedi_" ) == 0;
 	const bool	companion = !cinematic && actor == "rosh_penin";
@@ -745,7 +746,7 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 			}
 			out += "{\nframe 2 ai_attack weapon rhand\n}\n";
 		}
-		if ( !BindClip( out, "ranged_attack", library.GetString( "BOTH_ATTACK1" ) ) ) {
+		if ( !BindClip( out, "ranged_attack", library.GetString( armoredAttack ) ) ) {
 			return false;
 		}
 		out += "{\nframe 2 ai_attack weapon rhand\n}\n}\n";
@@ -756,7 +757,7 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 			const idStr &name = ( *extras )[ i ];
 			idStr		 path = library.GetString( name );
 			if ( name.Find( "BOTH_CIN_" ) == 0 ) {
-				path = "models/jk3/cin_" + name + ".md5anim";
+				path = ( role.Find( "cin_yavin1b_" ) == 0 ? "models/jk3/y1b_" : "models/jk3/cin_" ) + name + ".md5anim";
 				path.ToLower( );
 			}
 			if ( !BindClip( out, name, path ) ) {
@@ -786,7 +787,10 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 			   "\"cinematic_hand_left_joint\" \"lhang_tag_bone\"\n"
 			   "\"cinematic_hand_left_offset\" \"0 0 0\"\n"
 			   "\"cinematic_hand_left_angles\" \"0 -90 0\"\n";
-		if ( role == "cin_jaden" ) {
+		if ( role == "cin_yavin1b_jaden" ) {
+			out += "\"cinematic_model_prefix\" \"cin_yavin1b_\"\n";
+		}
+		if ( role == "cin_jaden" || role == "cin_yavin1b_jaden" ) {
 			out += "\"custom_character\" \"1\"\n";
 		}
 		if ( role == "cin_tavion" ) {
@@ -1026,7 +1030,7 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 	return true;
 }
 
-bool Animations( assetSet_t &assets, bool students, idStrList &clips ) {
+bool Animations( assetSet_t &assets, bool students, idStrList &clips, bool followup = false ) {
 	const char *scripts[] = { "opening",
 							  "intro",
 							  "intro2",
@@ -1036,9 +1040,13 @@ bool Animations( assetSet_t &assets, bool students, idStrList &clips ) {
 							  "jedi_stud_leaning",
 							  "jedi_stud_sitting1",
 							  "jedi_stud_sitting2",
-							  "jedi_stud_standing" };
+							  "jedi_stud_standing",
+							  "getdown",
+							  "outro",
+							  "rosh_puzzle" };
 	idStrList	cinematic;
-	for ( int i = students ? 6 : 0; i < ( students ? 10 : 6 ); ++i ) {
+	const int	end = followup ? 13 : ( students ? 10 : 6 );
+	for ( int i = followup ? 10 : ( students ? 6 : 0 ); i < end; ++i ) {
 		idList<byte> bytes;
 		icarusView_t view;
 		if ( !Source( assets, va( "scripts/yavin1/%s.ibi", scripts[ i ] ), bytes ) ||
@@ -1213,6 +1221,92 @@ static bool Character( assetSet_t &assets, const idStr &model ) {
 }
 
 #include "Q3Sabers.inl"
+
+// The second map reuses BOTH_CIN numbers with an independent animation bank.
+bool FollowupCast( assetSet_t &assets, bool plan ) {
+	idStrList clips;
+	if ( !Animations( assets, false, clips, true ) ) {
+		return false;
+	}
+	idStr out;
+	if ( plan ) {
+		for ( int i = 0; i < clips.Num( ); ++i ) {
+			if ( clips[ i ].Find( "BOTH_CIN_" ) == 0 ) {
+				idStr stem = "y1b_" + clips[ i ];
+				stem.ToLower( );
+				out += "skeletal-clip models/players/rosh_penin/model.glm "
+					   "models/players/_humanoid_yavin1b/_humanoid_yavin1b.gla " +
+					   stem + " " + clips[ i ] + " anatomical\n";
+			}
+		}
+		idList<assetReference_t> sources;
+		if ( !assets.List( "ext_data/npcs", ".npc", sources, bspSettings_t( ), true ) ||
+			 !SkinJob( assets, sources, "stormtrooper", "y1b_trooper", out ) ) {
+			return false;
+		}
+		out += "skeletal-skin models/players/howler/model.glm models/players/howler/howler.gla "
+			   "models/players/howler/model_default.skin y1b_howler\n";
+		const char *poses[] = { "BOTH_STAND1", "BOTH_WALK1", "BOTH_RUN1", "BOTH_PAIN1", "BOTH_DEATH1", "BOTH_ATTACK1" };
+		for ( const char *pose : poses ) {
+			idStr stem = "y1b_howler_";
+			stem += pose;
+			stem.ToLower( );
+			out += va( "skeletal-clip models/players/howler/model.glm models/players/howler/howler.gla %s %s 0\n",
+					   stem.c_str( ), pose );
+		}
+		return WriteText( "jobs/yavin1b.txt", out );
+	}
+
+	static const struct role_t {
+		const char *name;
+		const char *mesh;
+	} roles[] = { { "jaden", "jaden" },
+				  { "rosh", "rosh_penin" },
+				  { "luke", "cin_luke" },
+				  { "kyle", "duelist_kyle" },
+				  { "kothos", "duelist_dkothos" },
+				  { "cultist", "duelist_cultist_saber" },
+				  { "tavion", "duelist_tavion_new" },
+				  { "alora", "cin_alora" } };
+
+	for ( const role_t &role : roles ) {
+		if ( !Actor( idStr( "cin_yavin1b_" ) + role.name, role.mesh, out, &clips ) ) {
+			common->Warning( "Academy followup binding failed for %s", role.mesh );
+			return false;
+		}
+	}
+	const char *families[] = { "jedi_hm", "jedi_hf", "jedi_kdm", "jedi_rm", "jedi_tf", "jedi_zf" };
+	for ( const char *family : families ) {
+		if ( !Actor( idStr( "cin_yavin1b_" ) + family, family, out, &clips ) ) {
+			return false;
+		}
+	}
+	out += "entityDef cin_yavin1b_student\n{\n\"spawn_variants\" \"12\"\n}\n";
+	for ( int i = 1; i <= 12; ++i ) {
+		const idStr mesh = va( "cin_student_%d", i );
+		if ( !Actor( "cin_yavin1b_student_" + idStr( va( "%d", i ) ), mesh, out, &clips ) ) {
+			return false;
+		}
+	}
+	if ( !Actor( "y1b_trooper", "y1b_trooper", out, NULL, NULL, true, true, "BOTH_ATTACK3" ) ) {
+		return false;
+	}
+	out += "entityDef academy_stormtrooper\n{\n\"inherit\" \"stormtrooper\"\n\"title\" \"jk3\"\n"
+		   "\"model\" \"y1b_trooper_model\"\n\"ragdoll\" \"\"\n}\n";
+	out += "model y1b_howler_model\n{\nmesh models/jk3/y1b_howler.md5mesh\n"
+		   "anim idle models/jk3/y1b_howler_both_stand1.md5anim\n"
+		   "anim ik_pose models/jk3/y1b_howler_both_stand1.md5anim\n"
+		   "anim walk models/jk3/y1b_howler_both_walk1.md5anim\n"
+		   "anim run models/jk3/y1b_howler_both_run1.md5anim\n"
+		   "anim pain models/jk3/y1b_howler_both_pain1.md5anim\n"
+		   "anim death models/jk3/y1b_howler_both_death1.md5anim\n"
+		   "anim melee_attack models/jk3/y1b_howler_both_attack1.md5anim\n}\n"
+		   "entityDef academy_howler\n{\n\"spawnclass\" \"jkxNPC\"\n\"title\" \"jk3\"\n"
+		   "\"model\" \"y1b_howler_model\"\n\"npc_class\" \"howler\"\n\"team\" \"1\"\n"
+		   "\"health\" \"60\"\n\"use_aas\" \"aas32\"\n\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 32\"\n"
+		   "\"ik_numLegs\" \"0\"\n\"walk_speed\" \"100\"\n\"run_speed\" \"300\"\n}\n";
+	return WriteText( "def/jk3_yavin1b_cast.def", out );
+}
 
 bool Cast( assetSet_t &assets, bool students, bool plan ) {
 	idStrList clips;
@@ -1642,6 +1736,9 @@ bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 		}
 		common->Printf( "jkxQ3Convert: campaign output %s\n", path.c_str( ) );
 		return true;
+	}
+	if ( task == "followup" || task == "followup-plan" ) {
+		return FollowupCast( assets, task == "followup-plan" );
 	}
 	if ( task == "cast" || task == "students" || task == "cast-plan" || task == "students-plan" ) {
 		return Cast( assets, task.Find( "students" ) == 0, task.Find( "-plan" ) > 0 );
