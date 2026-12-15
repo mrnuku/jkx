@@ -12,6 +12,7 @@ GROUPS = {
     "routes": (),
     "wide": (),
     "restore": (),
+    "counter": (),
     "bounty": (("boba_fett", 420), ("boba_fett", 100)),
     "rocket": (("rockettrooper2officer", 420), ("rockettrooper2", 420)),
     "lane": (),
@@ -32,6 +33,13 @@ def run(q4, skill, group):
                 "devmap jk3/yavin1b", "waitMsec 10000", "god", "notarget",
                 'spawn func_static name floor_probe angle 0 origin "294 -4843 900" mins "-1200 -1200 -10" maxs "1200 1700 0" solid 1',
                 "setviewpos 294 -4843 978 3 0 0"]
+    if group == "counter":
+        commands += ["setviewpos 300 -4643 971 0 0 0", "waitMsec 500",
+                     f'testMission call preparePush "configs/{label}.script"', "waitMsec 500", "testMission player1", "testMission call readPush"]
+        for index, yaw in enumerate((0, 90, 180, 270, 180, 180)):
+            commands += [f'spawn academy_boba_fett name receiver team 1 ignore_enemies 1 origin "440 -4643 905" angle {yaw} neverDormant 1',
+                         "waitMsec 550", "openq4_testInput 100 impulse 54 aim receiver", "waitMsec 280",
+                         "testMission receiver", "testMission player1", "testMission call readPush", "waitMsec 1200", "remove receiver", "waitMsec 700"]
     for role, gap in GROUPS[group]:
         flags = "no_groups 1" if group == "heavy" else ""
         if group == "cloak":
@@ -110,6 +118,9 @@ def run(q4, skill, group):
     commands += ["quit"]
     with cfg.open("x", encoding="ascii") as output:
         output.write("\n".join(commands) + "\n")
+    if group == "counter":
+        with cfg.with_suffix(".script").open("x", encoding="ascii") as script:
+            script.write('void preparePush() { $player1.setKey("force_push_level","3"); $player1.setKey("forcePower","100"); }\nvoid readPush() { sys.println("PUSH_TEST rank=" + $player1.getKey("force_push_level") + " energy=" + $player1.getKey("forcePower") + " ready=" + $player1.getKey("force_throw_ready")); }\n')
     try:
         (PROFILE / (label + "-process.log")).unlink(missing_ok=True)
         log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(strict=True),
@@ -117,6 +128,8 @@ def run(q4, skill, group):
                          180, visible=True)
     finally:
         cfg.unlink(missing_ok=True)
+        if group == "counter":
+            cfg.with_suffix(".script").unlink(missing_ok=True)
     assert not re.search(r"WARNING: .*file effects/jk3/(?:boba|rockettrooper)/.*\.fx, line", log)
     if group == "backoff":
         impulses = re.findall(r"JK3_BACKOFF actor=officer distance=([\d.]+) speed=([\d.]+)", log)
@@ -131,6 +144,17 @@ def run(q4, skill, group):
             assert "scout: attack " in after_move
             weapon = "disruptor" if sniper else "thermal"
             assert f"WEAPON_SHOT actor=scout weapon=weapon_{weapon} " in after_move
+    if group == "counter":
+        requests = re.findall(r"JK3_BOBA_COUNTER actor=receiver force=1 side=(\d+) evade=(\d+) choice=(\d+)", log)
+        print("Boba counters", requests)
+        poses = re.findall(r"testMissionAnim: name=receiver .*?legsClip=(\S+) torsoClip=(\S+)", log)
+        assert len(requests) == len(poses) == 6 and "PUSH_TEST rank=3 energy=85" in log
+        for (side, evade, choice), (legs, torso) in zip(requests, poses):
+            if evade != "0":
+                expected = ("BOTH_ROLL_" if choice == "1" else "BOTH_FLIP_") + "FBLR"[int(side)]
+            else:
+                expected = "BOTH_RESISTPUSH" if choice == "0" else "BOTH_KNOCKDOWN"
+            assert legs.startswith(expected) and legs == torso, (expected, legs, torso)
     if group == "flank":
         print(*re.findall(r"JK3_(?:FLANK|TROOP) actor=squad4.*", log), sep="\n")
         assert re.search(r"JK3_FLANK actor=squad4 goal=(?:perch3|south|north|west) ", log)

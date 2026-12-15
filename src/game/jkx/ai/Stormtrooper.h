@@ -8,6 +8,11 @@ public:
 	CLASS_PROTOTYPE( jkxStormtrooper );
 	CLASS_STATES_PROTOTYPE( jkxStormtrooper );
 
+public:
+	bool BobaReceiver( ) const;
+	bool BobaStopKnockdown( const idVec3 &direction, bool force );
+	void ReceiveBobaThrow( idActor &caster, bool pull, int rank );
+
 protected:
 	bool UsesDefaultSleep( ) const override;
 	bool Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &direction, int location ) override;
