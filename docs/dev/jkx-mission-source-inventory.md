@@ -217,3 +217,16 @@ The JKX package supplies language-specific lowpixel faces for Chinese, Japanese 
 Generate the [local source and ownership tables](jkx-parity.md#reproduction) for this subsystem. Name matches require semantic review.
 
 Yavin Jaden lines use the active selection and retain their script owner, attenuation and caption key. Native conversion reads the ICARUS sample references for the two staged maps. The original Jaden audio remains the male variant. Other speakers have no remap.
+
+## Campaign program audit
+
+Run `tools/tests/jkx_campaign_audit.py --q4 <installation> --academy <base> --outcast <base>`. The native [IcarusAudit](../../src/tools/q3converter/Q3Convert.cpp "IcarusAudit") enumerates effective IBI files under scripts, including orphaned and actor-owned programs. The isolated profile's reports directory contains one TSV per title with instruction offsets, opcode, literal dependencies, text arguments and the first translation blocker per root. Each root uses the campaign sound resolver and recursive literal RUN linker. Results measure generic translation, excluding actor-specific entry adapters, runtime task execution, level reachability and asset staging.
+
+December 15 baseline before extending objectives
+
+| Source | Programs | Instructions | Dry translations | Blocked | Invalid |
+|---|---:|---:|---:|---:|---:|
+| Academy SP | 1011 | 25987 | 560 | 451 | 0 |
+| Outcast SP | 1356 | 33776 | 873 | 483 | 0 |
+
+Academy has 272 first failures at SET and 70 at AFFECT. Yavin1 has 22 dry translations among 32 roots. JK2MP lacks this campaign flow. Academy MP exposes ICARUS but rejects campaign objective operations in g_ICARUScb.c. No multiplayer implementation credit follows from these counts.
