@@ -2591,3 +2591,5 @@ Boss Kyle grabs use the saved controller partner, clip, deadline and 150 ms dama
 ### Academy rider attacks
 
 The four mounted moves use the held controller and blade resolver. The current seat is excluded from its own rider's victim list. See [hand changes, reload and contact evidence](jkx-vehicle-source-inventory.md#exposed-rider-saber).
+
+Mounted Academy cuts retain priority over a grounded impact. See [armed Swoop recovery](jkx-vehicle-source-inventory.md#armed-swoop-recovery) for both hand variants and the interrupted terrain request.
