@@ -61,7 +61,7 @@ Build on existing Yavin and Classic HUD work. Start each row by identifying what
 | 7 | Common NPC behavior | Actor-specific alerts, escort spacing, protected targets and native Academy search are integrated. Follower attack ownership, disarm eligibility, dropped-item pursuit and flight scoring now have fixtures. Qualify specialist actors and campaign animation dependencies. See [NPC evidence](../jkx-npc-source-inventory.md). |
 | 8 | Jedi AI | Trace requested tactics separately from accepted moves and completed attacks for Academy duelists. |
 | 9 | Specialized actors | Exercise Cultist, Reborn, bounty hunter, creature, droid and boss overrides where applicable. |
-| 10 | Vehicles | Verify mounting, control, combat and dismount with native collision. Record prediction requirements. |
+| 10 | Vehicles | [Course qualification](../jkx-vehicle-source-inventory.md#integrated-course-results) covers both SP walkers and eight Academy profiles. Close mounted combat, handling, autonomous behavior and lifecycle gaps. MP prediction remains separate. |
 | 11 | Mission scripting | Extend ICARUS tasks, objectives, cameras, transitions and persistence through playable Academy mission sequences. |
 | 12 | Multiplayer specialization | Check Academy prediction, loadouts, bots, scoring, Siege objectives and Power Duel roles in local sessions. |
 

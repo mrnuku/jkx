@@ -135,3 +135,17 @@ The seat reserves occupancy immediately. Academy player input waits for the clip
 [PilotUpdateEnemy](../../src/game/jkx/jk3sp/vehicle/Pilot.inl "jkxNPC::PilotUpdateEnemy") follows [Pilot_Update_Enemy](../../references/OpenJK/code/game/AI_GalakMech.cpp#L369) after steering or approaching. The first update installs the 20 s deadline. Checks every 1000 to 2000 ms renew it within 1000 units or on a clear shot trace to the distant opponent or their mount. Q4 accepts a clear segment to the endpoint even if a seated target has suppressed collision. Expiry queues pilot removal. Only an occupied, matching ride is released and removed. An unowned approach target is excluded by the current controller test, reviewed in source only.
 
 The staged --loss --restore run recorded approach at 1344 ms and boarding at 3664 ms. After moving the target behind the low gate and reloading mid-timeout, loss and forced release both occurred once at 24112 ms. The pilot continued requesting 900 units/s at Y -328.2 against the gate until timeout. This verifies expiry and exposes the remaining blocked steering case. The printed speed is the command, not measured displacement.
+
+## Integrated course results
+
+The current disposition below supersedes earlier open questions only where a later test exercised the same condition. The dashboard tracks eight partial responsibilities across ten applicable SP cases. Nine decisions belong to JKX and one combines the campaign gate with Q4 driver admission and exit clearance. Both SP titles share the legacy seat and autonomous walker paths. Academy specializes profile movement, animal and speeder decisions and pilot tactics. Q4 provides native driver binding, collision, AAS, animation and saved events. No vehicle MP implementation or campaign qualification is claimed.
+
+| Area | Staged evidence | Still open |
+|---|---|---|
+| Import | Five Swoops, two Tauntauns, configurable walker, separate Outcast walker assets. Six Jaden libraries resolve 57 rider aliases each. | Scripted spawns, variant skin selection, equipment effects and nonstandard pilot rigs. |
+| Control | Use, forward and Jump on both legacy walkers and eight Academy profiles. Swoop flat cruise, directional entry deadlines and selected save/reload cases passed. | Banks, ramps, obstructed exits, moving transfers, interruption during boarding, mounted saber actions and unoccupied animal behavior. |
+| Combat | Both legacy banks, configurable walker and Swoop launches. Three medium autonomous walker runs per title. Paired pilots continued shooting after reload. | Verify damage at the target, component visuals, ramming, autonomous avoidance, extended pilot tactics and loss of control. |
+| Presentation | Seated rider and camera checks on four profiles, Classic gauges. | Ammo and targeting feedback, audio, exhaust, damage effects, Stock and full camera transitions. |
+| Regression | Native policy, material and synthetic map checks. Shared controller stayed in the unified module. | Live stationary gun, mixed-title occupants and multiplayer regression. No campaign or stock maps tested. |
+
+After adding contact expiry, the medium solo pilot boarded at 4704 ms and reached X 114.5. In the paired reload run the two drivers boarded at 2976 and 2992 ms and the trace contained 56 and 50 launches. These are requests accepted by the launch path. They do not measure hits. The course remains deliberately strict about single seat assignment and cooldown continuity across reload.
