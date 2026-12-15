@@ -135,8 +135,7 @@ def native_programs(stem, maps, report):
             missing.append((row["index"], actor["usescript"]))
     if missing:
         print("Unresolved Academy runners", missing)
-    required = {"yavin1/opening", "yavin1/player_setup", "yavin1/roshhelp", "yavin1/treefall1", "yavin1/treefall3"}
-    if any(path.lower() in required for _, path in missing):
+    if missing:
         raise RuntimeError(f"{stem} missing required script runner")
     for path in set(re.findall(r'sys\.jkxRegisterCinematicSkip\( "([^"]+)"', text)):
         if scene.count(f'"source_script" "{path}"') != 1:

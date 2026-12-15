@@ -2583,6 +2583,55 @@
       }
     },
     {
+      "id": "mission.yavin-sequence",
+      "weight": 1,
+      "area": "mission",
+      "outcomes": {
+        "bindings": "Link every Yavin1b source runner and its available actor callbacks",
+        "puzzle": "Reach the lever, move the door and start the next encounter",
+        "encounter": "Activate the cultist on two trooper deaths and request academy1 after the outro"
+      },
+      "variants": {
+        "jk2sp": {
+          "excluded": "Academy-only campaign adapter.",
+          "reference": "jkx-mission-source-inventory.md"
+        },
+        "jk2mp": {
+          "excluded": "No SP campaign scripting.",
+          "reference": "jkx-mission-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": [
+            "game/NPC_spawn.cpp:NPC_Spawn_Go",
+            "game/g_target.cpp:target_counter_use"
+          ],
+          "decisionOwner": "JKX",
+          "classification": "exclusive",
+          "notes": "JKX maps actor aliases, script callbacks and death counters onto Q4 activation.",
+          "status": {
+            "bindings": "implemented",
+            "puzzle": "partial",
+            "encounter": "implemented"
+          },
+          "owner": "src/game/jkx/sp/script/CinematicSpawner.cpp:jkxCinematicSpawner::Event_Activate",
+          "reference": "jkx-mission-source-inventory.md#yavin-mission-sequence",
+          "reviewed": [
+            "game/NPC_spawn.cpp:NPC_Spawn_Go",
+            "game/g_target.cpp:target_counter_use"
+          ],
+          "ownershipPlan": {
+            "owner": "JKX",
+            "confidence": "Confirmed",
+            "basis": "JKX maps actor aliases, script callbacks and death counters onto Q4 activation."
+          }
+        },
+        "jk3mp": {
+          "excluded": "No SP campaign scripting.",
+          "reference": "jkx-mission-source-inventory.md"
+        }
+      }
+    },
+    {
       "id": "mission.alignment", "weight": 1, "area": "mission",
       "outcomes": {"silent": "Complete an objective without notification", "status": "Expose alignment status to ICARUS", "team": "Apply the dark-side allegiance and saber policy"},
       "variants": {
