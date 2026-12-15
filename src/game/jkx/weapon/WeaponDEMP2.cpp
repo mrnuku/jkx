@@ -42,8 +42,7 @@ void jkxWeaponDEMP2::ProcessTrigger( bool altFire ) {
 	}
 	if ( altFire ) {
 		if ( gameLocal.time >= nextAttackTime &&
-			 AmmoAvailable( ) >=
-				 ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ? 6 : FireProfile( true ).energyPerShot ) ) {
+			 AmmoAvailable( ) >= ( gameLocal.isMultiplayer ? 6 : FireProfile( true ).energyPerShot ) ) {
 			weaponChargeTime = gameLocal.time;
 			StartSound( "snd_charge", SND_CHANNEL_WEAPON, 0, false, NULL );
 			if ( !jkxWeaponFire::HoldCharge( *owner, weaponChargeTime ) ) {

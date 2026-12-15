@@ -47,9 +47,8 @@ void jkxWeapon::PresentRemoteShot( bool altFire ) {
 
 void jkxWeapon::FireShot( bool altFire, const fireProfile_t &profile, float power ) {
 	const jkx::weapon_t		type	= jkxWeaponFire::FromClass( GetClassname( ) );
-	const jkx::chargeRule_t rule	= jkx::ChargeRule( type );
-	const bool				charged = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && rule.chargeSub &&
-									  jkxWeaponFire::Charges( type, altFire );
+	const jkx::chargeRule_t rule	= jkx::ChargeRule( type, owner->GetGameTitle( ) == jkx::GAME_JK3 );
+	const bool charged = gameLocal.isMultiplayer && rule.chargeSub && jkxWeaponFire::Charges( type, altFire );
 	const int				cost	= charged ? rule.energyPerShot : profile.energyPerShot;
 	if ( !AttackWithAmmoCost( altFire, profile.numProjectiles, profile.spread, 0.0f, power, cost, true ) ) {
 		return;

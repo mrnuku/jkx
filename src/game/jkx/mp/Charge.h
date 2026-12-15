@@ -1,8 +1,9 @@
 #pragma once
 #include "../weapon/JK2CombatPolicy.h"
+#include "../jk3mp/Pistol.h"
 
 namespace jkx {
-// JK2MP weaponData (bg_weapons.c). A zero interval leaves the existing
+// MP weaponData (bg_weapons.c). A zero interval leaves the existing
 // execution profile in charge, including charge-release rules below.
 struct fireRule_t {
 	int energyPerShot;
@@ -10,18 +11,18 @@ struct fireRule_t {
 	int numProjectiles = 1;
 };
 
-constexpr fireRule_t FireRule( weapon_t weapon, bool altFire ) {
+constexpr fireRule_t FireRule( weapon_t weapon, bool altFire, bool academy = false ) {
 	switch ( weapon ) {
 		case weapon_t::WP_BLASTER:
 			return altFire ? fireRule_t{ 3, 150 } : fireRule_t{ 2, 350 };
 		case weapon_t::WP_REPEATER:
-			return altFire ? fireRule_t{ 8, 800 } : fireRule_t{ 1, 100 };
+			return altFire ? fireRule_t{ academy ? 15 : 8, 800 } : fireRule_t{ 1, 100 };
 		case weapon_t::WP_FLECHETTE:
 			return altFire ? fireRule_t{ 15, 800, 2 } : fireRule_t{ 10, 700, 5 };
 		case weapon_t::WP_ROCKET_LAUNCHER:
 			return altFire ? fireRule_t{ 2, 1200 } : fireRule_t{ 1, 900 };
 		case weapon_t::WP_BRYAR_PISTOL:
-			return { 2, 400 };
+			return academy ? fireRule_t{ 0, pistolIntervalJK3MP } : fireRule_t{ 2, 400 };
 		case weapon_t::WP_BOWCASTER:
 			return altFire ? fireRule_t{ 5, 750 } : fireRule_t{ };
 		case weapon_t::WP_DEMP2:
@@ -39,7 +40,7 @@ constexpr bool AutoSwitchCandidate( weapon_t weapon, weapon_t empty, bool safe )
 	return weapon != empty && ( !safe || weapon < weapon_t::WP_ROCKET_LAUNCHER );
 }
 
-// Raven JK2MP bg_weapons.c and PM_DoChargedWeapons. The last shot is paid on release.
+// Raven MP bg_weapons.c and PM_DoChargedWeapons. The last shot is paid on release.
 struct chargeRule_t {
 	int	 energyPerShot;
 	int	 fireTime;
@@ -66,10 +67,10 @@ struct chargeRule_t {
 	}
 };
 
-constexpr chargeRule_t ChargeRule( weapon_t weapon ) {
+constexpr chargeRule_t ChargeRule( weapon_t weapon, bool academy = false ) {
 	switch ( weapon ) {
 		case weapon_t::WP_BRYAR_PISTOL:
-			return { 2, 400, 200, 1, 1500, true };
+			return academy ? chargeRule_t{ } : chargeRule_t{ 2, 400, 200, 1, 1500, true };
 		case weapon_t::WP_BOWCASTER:
 			return { 5, 1000, 400, 5, 1700, true };
 		case weapon_t::WP_DEMP2:

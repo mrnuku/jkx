@@ -50,14 +50,18 @@ def check_stores(log, path):
         data = record.read_text(errors="replace")
         shots = re.findall(r"JKX_SHOT slot=0 frame=\d+ weapon=(\d+) alt=0 cost=(\d+) remaining=(\d+)", data)
         pools = {3: 200, 8: 6, 9: 4, 10: 3}
-        if [int(row[0]) for row in shots] != [3, 6, 8, 10, 9]:
+        if [(int(w), int(c)) for w, c, _ in shots] != [(3, 5), (6, 8), (8, 1), (10, 1), (9, 1)]:
             raise RuntimeError(f"Missing attack in {record} {shots}")
         for slot, cost, remaining in shots:
             key = 3 if slot == "6" else int(slot)
             pools[key] -= int(cost)
             if int(remaining) != pools[key]:
                 raise RuntimeError(f"Reserve mismatch in {record} {shots}")
-        print(record.parents[2].name, shots)
+        drains = re.findall(r"JKX_DRAIN slot=0 weapon=6 time=\d+ cost=3 remaining=(\d+)", data)
+        release = re.findall(r"JKX_SHOT slot=0 frame=\d+ weapon=6 alt=1 cost=6 remaining=(\d+)", data)
+        if drains != ["184", "181", "178"] or release != ["172"]:
+            raise RuntimeError(f"DEMP2 charge mismatch in {record} {drains} {release}")
+        print(record.parents[2].name, shots, drains, release)
 
 
 def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars=False, sentry=False, rifle=False, stores=False):
@@ -1723,6 +1727,9 @@ def run(args):
                 for slot in (3, 6, 8, 10, 9):
                     commands.extend([f"_impulse{slot}", "waitMsec 1700", "set in_presentationViewProbeAttack 1",
                                      "waitMsec 125", "set in_presentationViewProbeAttack 0", "waitMsec 1400"])
+                    if slot == 6:
+                        commands.extend(["set in_presentationViewProbeZoom 1", "waitMsec 870",
+                                         "set in_presentationViewProbeZoom 0", "waitMsec 1400"])
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.academy_pickup:
                 (game / "actions.cfg").write_text(
