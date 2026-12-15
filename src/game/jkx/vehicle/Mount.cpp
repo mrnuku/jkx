@@ -106,6 +106,11 @@ bool jkxMount::RemoveDriver( int position, bool force ) {
 	}
 	spawnArgs.Delete( "pilotSpeed" );
 	spawnArgs.Delete( "pilotAvoidSide" );
+	spawnArgs.Delete( "ramFrames" );
+	spawnArgs.Delete( "strafeTime" );
+	spawnArgs.Delete( "ramVictim" );
+	viewAngles.roll = 0;
+	viewAxis		= viewAngles.ToMat3( );
 	spawnArgs.Delete( "boardingUntil" );
 	if ( health > 0 && !vfl.scripted ) {
 		animator.CycleAnim( ANIMCHANNEL_ALL, animator.GetAnim( "idle" ), gameLocal.time, 100 );
@@ -131,6 +136,10 @@ void jkxMount::GetEyePosition( int position, idVec3 &origin, idMat3 &axis ) {
 void jkxMount::Think( ) {
 	// Keep Q4's seat and physics tick without accumulating a second root delta.
 	rvVehicle::Think( );
+	const int frames = spawnArgs.GetInt( "ramFrames" );
+	if ( frames && !IsFrozen( ) && !vfl.scripted && IsMovementEnabled( ) ) {
+		spawnArgs.SetInt( "ramFrames", frames + ( frames < 0 ? 1 : -1 ) );
+	}
 }
 
 bool jkxMount::TagPoint( const char *prefix, idVec3 &point ) {
@@ -274,6 +283,8 @@ void jkxMount::DriveATST( const usercmd_t &cmd, const idAngles &angles ) {
 	physicsObj.SetDelta( viewAxis[ 0 ] * speed * MS2SEC( gameLocal.GetMSec( ) ) );
 }
 
+#include "../jk3sp/vehicle/Speeder.inl"
+
 void jkxMount::ProcessMoveCommandsJK3( const rvVehiclePosition &seat ) {
 	const usercmd_t &cmd		  = seat.mInputCmd;
 	const float		 seconds	  = MS2SEC( gameLocal.GetMSec( ) );
@@ -315,6 +326,9 @@ void jkxMount::ProcessMoveCommandsJK3( const rvVehiclePosition &seat ) {
 		speed = jkx::VehicleSpeedJK3(
 			speed, cmd.forwardmove, speedInc, spawnArgs.GetFloat( "veh_decelIdle" ) * timeModifier,
 			spawnArgs.GetFloat( "veh_speedIdle" ), spawnArgs.GetFloat( "veh_speedMin" ), speedMax );
+	}
+	if ( speeder && StrafeRam( cmd.rightmove, flying ) ) {
+		return;
 	}
 	if ( !flying ) {
 		viewAngles.yaw = seat.mInputAngles.yaw;

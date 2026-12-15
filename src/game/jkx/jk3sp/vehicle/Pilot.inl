@@ -102,6 +102,12 @@ void jkxNPC::PilotSteerVehicle( rvVehicle &ride, idEntity &opponent ) {
 		ride.spawnArgs.SetFloat( "pilotSpeed", desired );
 		if ( distance < 1000.0f ) {
 			direction.Lerp( direction, forward, 1.0f - distance / 1000.0f );
+			if ( gameLocal.time >= spawnArgs.GetInt( "ramCheck" ) ) {
+				spawnArgs.SetInt( "ramCheck", gameLocal.time + 1000 + gameLocal.random.RandomInt( 2001 ) );
+				if ( distance < 150 && !gameLocal.random.RandomInt( 3 ) ) {
+					static_cast<jkxMount &>( ride ).StartStrafeRam( aim * targetAxis[ 1 ] < 0 );
+				}
+			}
 		}
 	} else {
 		ride.spawnArgs.Delete( "pilotSpeed" );
