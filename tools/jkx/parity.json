@@ -5921,7 +5921,7 @@
           "notes": "N07 The AAS destination and the authored completion radius are distinct. See N07 marker lookup and overlap for explicit owner and hull inputs.",
           "status": {"radius": "implemented"},
           "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::NavGoalOverlapsAt",
-          "reference": "jkx-npc-source-inventory.md",
+          "reference": "jkx-npc-source-inventory.md#replacing-a-movement-goal",
           "reviewed": ["game/NPC_goal.cpp:NPC_ReachedGoal", "game/g_nav.cpp:NAV_HitNavGoal"]
         },
         "jk2mp": {
@@ -5931,9 +5931,9 @@
         "jk3sp": {
           "source": ["game/NPC_goal.cpp:NPC_ReachedGoal", "game/g_navnew.cpp:NAV_HitNavGoal", "game/NPC_move.cpp:NPC_MoveToGoal"],
           "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "notes": "Kejim verified Rosh stopping on an already satisfied replacement marker. Other radius cases remain open.",
           "status": {"radius": "open"},
-          "reference": "jkx-npc-source-inventory.md"
+          "reference": "jkx-npc-source-inventory.md#replacing-a-movement-goal"
         },
         "jk3mp": {
           "source": ["game/NPC_goal.c:NPC_ReachedGoal", "game/g_nav.c:NAV_HitNavGoal", "game/NPC_move.c:NPC_MoveToGoal"],
