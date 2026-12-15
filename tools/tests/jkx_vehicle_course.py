@@ -342,20 +342,46 @@ def ram(q4, side, restore):
         raise RuntimeError(f"Check lateral contact {launches} {hits}")
 
 
-def crash(q4):
+def crash(q4, hand):
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
                 "set g_skill 1", "devmap jk3/vehicle_course", "waitMsec 1200",
                 'spawn jk3_vehicle_swoop name ride angle 0 origin "-2500 -768 3" trace_vehicle 1 neverDormant 1 focusLength_enter 80',
                 "waitMsec 450", "setviewpos -2552 -768 72 32 0 0", "waitMsec 400",
                 "openq4_testInput 160 use", "waitMsec 1000", "openq4_testInput 7240 run forward 127",
                 "waitMsec 7700", 'script "sys.println($ride.getHealth())"', "waitMsec 200", "openq4_viewReport", "quit"]
-    log = run_course(q4, "vehicle-course-crash", commands)
+    label = "vehicle-course-crash"
+    if hand:
+        label += "-" + hand
+        at = commands.index("openq4_testInput 7240 run forward 127")
+        commands[at:at] = ["openq4_testInput 32 impulse 2", "waitMsec 500"]
+        if hand == "left":
+            commands[at+2:at+2] = ["openq4_testInput 128 attack left 127", "waitMsec 900"]
+        if hand == "cut":
+            at = commands.index("waitMsec 7700")
+            commands[at:at+1] = ["waitMsec 6320", "openq4_testInput 560 run forward 127 attack", "waitMsec 1380"]
+    log = run_course(q4, label, commands)
     hits = re.findall(r"^impact (\d+) ride speed=(\S+) hit=(\S+) damage=(\d+) health=(\d+)", log, re.M)
     land = re.findall(r"^rider (\d+) ride pose=BOTH_VS_LAND clip=\d+ end=(\d+)", log, re.M)
     idle = re.findall(r"^rider (\d+) ride pose=BOTH_VS_IDLE ", log, re.M)
     print("crash", hits, land, idle)
     if len(hits) != 1 or hits[0][1:] != ("900.0", "1.000", "30", "1970") or not re.search(r"^1970$", log, re.M):
         raise RuntimeError("Expected one head-on impact without repeat damage at rest")
+    if hand:
+        side = "L" if hand == "left" else "R"
+        poses = re.findall(r"^riderSaber (\d+) pose=BOTH_VS_(\w+) left=\d move=\d+ end=(\d+) length=(\S+)", log, re.M)
+        at = int(hits[0][0])
+        after = [(int(t), name) for t, name, _, length in poses if int(t) > at and float(length) > 1]
+        print(hand, after)
+        if not after or after[-1][1] != "IDLE_S" + side or land:
+            raise RuntimeError("Lost mounted blade or wrong recovery hand")
+        if hand == "cut":
+            if not any(int(t) <= at < int(end) and pose == "ATR_S" for t, pose, end, _ in poses):
+                raise RuntimeError("Strike did not span impact")
+            if after[0][1] != "ATR_S" or any("LAND" in pose for _, pose in after):
+                raise RuntimeError("Crash replaced an active strike")
+        elif len([1 for _, name in after if name == "LAND_S" + side]) < 4:
+            raise RuntimeError("Missing armed landing hold")
+        return
     if len(land) != 1 or not idle or not int(hits[0][0]) <= int(land[0][0]) < int(land[0][1]) <= int(idle[-1]):
         raise RuntimeError("Impact animation did not finish and release")
 
@@ -616,6 +642,7 @@ if __name__ == "__main__":
     parser.add_argument("--jump-off", action="store_true")
     parser.add_argument("--ram", choices=("left", "right"))
     parser.add_argument("--crash", action="store_true")
+    parser.add_argument("--armed-crash", choices=("right", "left", "cut"))
     parser.add_argument("--ramp", action="store_true")
     parser.add_argument("--components", choices=("jk2", "jk3"))
     parser.add_argument("--impact", action="store_true")
@@ -637,8 +664,8 @@ if __name__ == "__main__":
         jump_off(args.q4, args.family)
     elif args.ram:
         ram(args.q4, args.ram, args.restore)
-    elif args.crash:
-        crash(args.q4)
+    elif args.crash or args.armed_crash:
+        crash(args.q4, args.armed_crash)
     elif args.ramp:
         ramp(args.q4)
     elif args.impact:
