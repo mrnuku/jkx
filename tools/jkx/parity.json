@@ -1548,7 +1548,21 @@
           "gameplay":{"damage":"recorded"},"revision":"2553c3136","evidence":"jkx-mp-parity.md#free-for-all-saber-contact",
           "notes":"Server and victim both reached 74 HP. Speculative reactions can precede correction."
         },
-        "jk3sp":{"source":["game/wp_saber.cpp:WP_SaberDamageTrace","game/wp_saber.cpp:WP_SaberApplyDamage"],"classification":"unresolved","reference":"jkx-saber-source-inventory.md#four-way-source-candidates","status":{"damage":"open","timing":"open"},"notes":"Separate dual and staff contact rules from single saber evidence."},
+        "jk3sp":{
+          "source": [
+            "game/wp_saber.cpp:WP_SaberDamageTrace",
+            "game/wp_saber.cpp:WP_SaberApplyDamage"
+          ],
+          "classification": "specialized",
+          "reference": "jkx-saber-source-inventory.md#academy-controller-outcomes",
+          "status": {
+            "damage": "implemented",
+            "timing": "partial"
+          },
+          "notes": "Indexed sweeps enter shared contact resolution. Simultaneous multi-blade reactions remain partial.",
+          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::ResolveContacts",
+          "decisionOwner": "JKX"
+        },
         "jk3mp":{"source":["game/w_saber.c:CheckSaberDamage"],"classification":"unresolved","reference":"jkx-saber-source-inventory.md#four-way-source-candidates","status":{"damage":"open","timing":"open"},"notes":"Review authoritative multi-blade contact and prediction."}
       }
     },
@@ -3722,14 +3736,26 @@
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/AI_Jedi.cpp:Jedi_Hunt", "game/AI_Jedi.cpp:Jedi_HoldPosition", "game/AI_Jedi.cpp:Jedi_Move", "game/AI_Jedi.cpp:Jedi_CheckJumps"],
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_Hunt",
+            "game/AI_Jedi.cpp:Jedi_HoldPosition",
+            "game/AI_Jedi.cpp:Jedi_Move",
+            "game/AI_Jedi.cpp:Jedi_CheckJumps"
+          ],
           "classification": "specialized",
           "notes": "Native MoveToEnemy handles routing and status. Academy assigns a 40-unit hunt goal radius. Matching arrival and jump decisions are still open.",
-          "status": {"decision": "partial"},
+          "status": {
+            "decision": "implemented"
+          },
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::Hunt",
-          "reviewed": ["game/AI_Jedi.cpp:Jedi_Hunt", "game/AI_Jedi.cpp:Jedi_HoldPosition", "game/AI_Jedi.cpp:Jedi_Move", "game/AI_Jedi.cpp:Jedi_CheckJumps"],
-          "reference": "jkx-jedi-source-inventory.md"
+          "reviewed": [
+            "game/AI_Jedi.cpp:Jedi_Hunt",
+            "game/AI_Jedi.cpp:Jedi_HoldPosition",
+            "game/AI_Jedi.cpp:Jedi_Move",
+            "game/AI_Jedi.cpp:Jedi_CheckJumps"
+          ],
+          "reference": "jkx-jedi-source-inventory.md#academy-duel-outcomes"
         },
         "jk3mp": {
           "source": ["game/NPC_AI_Jedi.c:Jedi_Hunt", "game/NPC_AI_Jedi.c:Jedi_HoldPosition", "game/NPC_AI_Jedi.c:Jedi_Move", "game/NPC_AI_Jedi.c:Jedi_Jump", "game/NPC_AI_Jedi.c:Jedi_TryJump", "game/NPC_AI_Jedi.c:Jedi_Jumping", "game/NPC_AI_Jedi.c:Jedi_CheckJumps"],
@@ -3759,11 +3785,19 @@
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/AI_Jedi.cpp:Jedi_CombatTimersUpdate", "game/AI_Jedi.cpp:Jedi_ClearTimers", "game/NPC_spawn.cpp:NPC_SetMiscDefaultData"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"decision": "open"},
-          "reference": "jkx-jedi-source-inventory.md"
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_CombatTimersUpdate",
+            "game/AI_Jedi.cpp:Jedi_ClearTimers",
+            "game/NPC_spawn.cpp:NPC_SetMiscDefaultData"
+          ],
+          "classification": "common",
+          "notes": "Roam, strafe and saber event consumption precede ordinary distance arbitration.",
+          "status": {
+            "decision": "implemented"
+          },
+          "reference": "jkx-jedi-source-inventory.md#academy-duel-outcomes",
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::CombatTimersUpdate",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/NPC_AI_Jedi.c:Jedi_CombatTimersUpdate", "game/NPC_AI_Jedi.c:Jedi_ClearTimers", "game/NPC_spawn.c:NPC_SetMiscDefaultData"],
@@ -3793,14 +3827,24 @@
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/AI_Jedi.cpp:Jedi_CombatDistance", "game/AI_Jedi.cpp:Jedi_Retreat", "game/AI_Jedi.cpp:Jedi_Advance"],
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_CombatDistance",
+            "game/AI_Jedi.cpp:Jedi_Retreat",
+            "game/AI_Jedi.cpp:Jedi_Advance"
+          ],
           "classification": "specialized",
           "notes": "A danger spin suppresses the ordinary power decision and can request a one-second retreat. A melee Cultist Destroyer runs into predicted reach and commits at integer distance 32 or below. Other style-specific distance choices remain open.",
-          "status": {"decision": "partial"},
+          "status": {
+            "decision": "implemented"
+          },
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::CombatDistance",
-          "reviewed": ["game/AI_Jedi.cpp:Jedi_CombatDistance", "game/AI_Jedi.cpp:Jedi_Retreat", "game/AI_Jedi.cpp:Jedi_Advance"],
-          "reference": "jkx-jedi-source-inventory.md"
+          "reviewed": [
+            "game/AI_Jedi.cpp:Jedi_CombatDistance",
+            "game/AI_Jedi.cpp:Jedi_Retreat",
+            "game/AI_Jedi.cpp:Jedi_Advance"
+          ],
+          "reference": "jkx-jedi-source-inventory.md#academy-duel-outcomes"
         },
         "jk3mp": {
           "source": ["game/NPC_AI_Jedi.c:Jedi_CombatDistance", "game/NPC_AI_Jedi.c:Jedi_Retreat", "game/NPC_AI_Jedi.c:Jedi_Advance"],
@@ -3830,11 +3874,17 @@
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/AI_Jedi.cpp:Jedi_EvasionSaber"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"decision": "open"},
-          "reference": "jkx-jedi-source-inventory.md"
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_EvasionSaber"
+          ],
+          "classification": "specialized",
+          "notes": "The shared evasion path delegates Academy reactions to the actor. Complete wall and airborne choice coverage remains partial.",
+          "status": {
+            "decision": "partial"
+          },
+          "reference": "jkx-jedi-source-inventory.md#academy-duel-outcomes",
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::EvasionSaber",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/NPC_AI_Jedi.c:Jedi_EvasionSaber"],
@@ -3864,14 +3914,20 @@
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/AI_Jedi.cpp:Jedi_AttackDecide"],
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_AttackDecide"
+          ],
           "classification": "specialized",
           "notes": "Class counters and lock pressure use boss precedence. A lit dual offhand can attack while the primary is airborne. Force opportunities use class and rank, hand powers precede throw, and active casts suppress attack requests. Scepter and recharge requests exist. Boss Kyle requests paired grabs with a hand check. Kata and other special attacks remain incomplete.",
-          "status": {"decision": "partial"},
+          "status": {
+            "decision": "implemented"
+          },
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::AttackDecide",
-          "reviewed": ["game/AI_Jedi.cpp:Jedi_AttackDecide"],
-          "reference": "jkx-jedi-source-inventory.md"
+          "reviewed": [
+            "game/AI_Jedi.cpp:Jedi_AttackDecide"
+          ],
+          "reference": "jkx-jedi-source-inventory.md#academy-duel-outcomes"
         },
         "jk3mp": {
           "source": ["game/NPC_AI_Jedi.c:Jedi_AttackDecide"],
@@ -4927,11 +4983,17 @@
           "reviewed": ["game/bg_saber.c:PM_SaberLungeAttackMove"]
         },
         "jk3sp": {
-          "source": ["game/bg_panimate.cpp:PM_SaberLungeAttackMove"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"lunge": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "game/bg_panimate.cpp:PM_SaberLungeAttackMove"
+          ],
+          "classification": "specialized",
+          "notes": "Single fast crouch-forward requests the lunge and launch. Dual and staff use separate spins.",
+          "status": {
+            "lunge": "implemented"
+          },
+          "reference": "jkx-saber-source-inventory.md#academy-controller-outcomes",
+          "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::SelectSpecial",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/bg_saber.c:PM_SaberLungeAttackMove"],
@@ -5010,13 +5072,18 @@
           "reviewed": ["game/bg_saber.c:PM_SaberInTransition"]
         },
         "jk3sp": {
-          "source": ["game/bg_panimate.cpp:PM_SaberInTransition", "game/bg_panimate.cpp:PM_SaberInTransitionAny"],
-          "classification": "specialized",
+          "source": [
+            "game/bg_panimate.cpp:PM_SaberInTransition",
+            "game/bg_panimate.cpp:PM_SaberInTransitionAny"
+          ],
+          "classification": "common",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1",
-          "notes": "The 64 shared transitions agree by name. Academy-specific entry and exit predicates still need separate checks.",
-          "status": {"range": "partial"},
-          "reference": "jkx-saber-source-inventory.md"
+          "notes": "Both SP predicates include LS_T1_BR__R through LS_T1_BL__L. Starts and returns remain distinct phases.",
+          "status": {
+            "range": "implemented"
+          },
+          "reference": "jkx-saber-source-inventory.md#academy-controller-outcomes"
         },
         "jk3mp": {
           "source": ["game/bg_panimate.c:PM_SaberInTransition"],
@@ -5058,11 +5125,19 @@
           "reviewed": ["game/w_saber.c:WP_SabersCheckLock"]
         },
         "jk3sp": {
-          "source": ["game/wp_saber.cpp:WP_SabersCheckLock", "game/wp_saber.cpp:WP_SabersCheckLock2"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"admit": "open", "align": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "game/wp_saber.cpp:WP_SabersCheckLock",
+            "game/wp_saber.cpp:WP_SabersCheckLock2"
+          ],
+          "classification": "specialized",
+          "notes": "Paired style clips must resolve on both sides. Clearance and orientation exceptions remain partial.",
+          "status": {
+            "admit": "implemented",
+            "align": "partial"
+          },
+          "reference": "jkx-saber-source-inventory.md#academy-controller-outcomes",
+          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::BeginSaberLock",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/w_saber.c:WP_SabersCheckLock", "game/w_saber.c:WP_SabersCheckLock2"],
@@ -8535,14 +8610,20 @@
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/AI_Jedi.cpp:Jedi_AggressionErosion"],
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_AggressionErosion"
+          ],
           "classification": "common",
           "notes": "Roam and post-kill erosion use a separate Desann shutdown threshold. Patrol and gloat transitions still need live comparison.",
-          "status": {"decision": "partial"},
+          "status": {
+            "decision": "implemented"
+          },
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ThinkNPC",
-          "reviewed": ["game/AI_Jedi.cpp:Jedi_AggressionErosion"],
-          "reference": "jkx-jedi-source-inventory.md"
+          "reviewed": [
+            "game/AI_Jedi.cpp:Jedi_AggressionErosion"
+          ],
+          "reference": "jkx-jedi-source-inventory.md#academy-duel-outcomes"
         },
         "jk3mp": {
           "source": ["game/NPC_AI_Jedi.c:Jedi_AggressionErosion"],
@@ -8680,11 +8761,17 @@
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/AI_Jedi.cpp:NPC_MoveDirClear"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"decision": "open"},
-          "reference": "jkx-jedi-source-inventory.md"
+          "source": [
+            "game/AI_Jedi.cpp:NPC_MoveDirClear"
+          ],
+          "classification": "common",
+          "notes": "The candidate destination is checked using native actor bounds before a step request.",
+          "status": {
+            "decision": "implemented"
+          },
+          "reference": "jkx-jedi-source-inventory.md#academy-duel-outcomes",
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::StrafeDestination",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/NPC_AI_Jedi.c:NPC_MoveDirClear"],
@@ -8714,14 +8801,20 @@
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/AI_Jedi.cpp:Jedi_Strafe"],
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_Strafe"
+          ],
           "classification": "specialized",
           "notes": "Both games try the opposite side on obstruction and write walking and noStrafe deadlines. Destroyer dispatch skips normal combat. Full call-site duration and cancellation equivalence is unverified.",
-          "status": {"decision": "partial"},
+          "status": {
+            "decision": "implemented"
+          },
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::RequestStrafe",
-          "reviewed": ["game/AI_Jedi.cpp:Jedi_Strafe"],
-          "reference": "jkx-jedi-source-inventory.md"
+          "reviewed": [
+            "game/AI_Jedi.cpp:Jedi_Strafe"
+          ],
+          "reference": "jkx-jedi-source-inventory.md#academy-duel-outcomes"
         },
         "jk3mp": {
           "source": ["game/NPC_AI_Jedi.c:Jedi_Strafe"],
@@ -8751,14 +8844,22 @@
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/AI_Jedi.cpp:Jedi_AdjustSaberAnimLevel", "game/AI_Jedi.cpp:Jedi_CheckDecreaseSaberAnimLevel"],
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_AdjustSaberAnimLevel",
+            "game/AI_Jedi.cpp:Jedi_CheckDecreaseSaberAnimLevel"
+          ],
           "classification": "specialized",
           "notes": "Authored style mask limits adjustment, pain and riposte. Additional blades use contact history 1 or 8. Equipment changes still need qualification.",
-          "status": {"decision": "partial"},
+          "status": {
+            "decision": "implemented"
+          },
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::SaberStyleJK3",
-          "reviewed": ["game/AI_Jedi.cpp:Jedi_AdjustSaberAnimLevel", "game/AI_Jedi.cpp:Jedi_CheckDecreaseSaberAnimLevel"],
-          "reference": "jkx-jedi-source-inventory.md"
+          "reviewed": [
+            "game/AI_Jedi.cpp:Jedi_AdjustSaberAnimLevel",
+            "game/AI_Jedi.cpp:Jedi_CheckDecreaseSaberAnimLevel"
+          ],
+          "reference": "jkx-jedi-source-inventory.md#academy-duel-outcomes"
         },
         "jk3mp": {
           "source": ["game/NPC_AI_Jedi.c:Jedi_AdjustSaberAnimLevel", "game/NPC_AI_Jedi.c:Jedi_CheckDecreaseSaberAnimLevel"],
@@ -8788,14 +8889,20 @@
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/AI_Jedi.cpp:Jedi_SetEnemyInfo"],
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_SetEnemyInfo"
+          ],
           "classification": "common",
           "notes": "300 ms velocity projection and hull-relative reach use native physics. Full striking-range FOV and closing-speed gates remain unverified.",
-          "status": {"decision": "partial"},
+          "status": {
+            "decision": "implemented"
+          },
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::EnemyDistance",
-          "reviewed": ["game/AI_Jedi.cpp:Jedi_SetEnemyInfo"],
-          "reference": "jkx-jedi-source-inventory.md"
+          "reviewed": [
+            "game/AI_Jedi.cpp:Jedi_SetEnemyInfo"
+          ],
+          "reference": "jkx-jedi-source-inventory.md#academy-duel-outcomes"
         },
         "jk3mp": {
           "source": ["game/NPC_AI_Jedi.c:Jedi_SetEnemyInfo"],
@@ -8825,11 +8932,17 @@
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/AI_Jedi.cpp:Jedi_FaceEnemy"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"decision": "open"},
-          "reference": "jkx-jedi-source-inventory.md"
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_FaceEnemy"
+          ],
+          "classification": "common",
+          "notes": "The ordinary turn respects noturn and rechecks strong Grip after the distance decision.",
+          "status": {
+            "decision": "implemented"
+          },
+          "reference": "jkx-jedi-source-inventory.md#academy-duel-outcomes",
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::FaceDuelOpponent",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/NPC_AI_Jedi.c:Jedi_FaceEnemy"],
@@ -8859,11 +8972,18 @@
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/AI_Jedi.cpp:Jedi_DebounceDirectionChanges", "game/AI_Jedi.cpp:Jedi_TimersApply"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"decision": "open"},
-          "reference": "jkx-jedi-source-inventory.md"
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_DebounceDirectionChanges",
+            "game/AI_Jedi.cpp:Jedi_TimersApply"
+          ],
+          "classification": "common",
+          "notes": "The final strafe check cancels a rejected step outside scripted ownership.",
+          "status": {
+            "decision": "implemented"
+          },
+          "reference": "jkx-jedi-source-inventory.md#academy-duel-outcomes",
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::TimersApply",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/NPC_AI_Jedi.c:Jedi_DebounceDirectionChanges", "game/NPC_AI_Jedi.c:Jedi_TimersApply"],
@@ -9004,14 +9124,20 @@
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/AI_Jedi.cpp:Jedi_SaberBusy"],
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_SaberBusy"
+          ],
           "classification": "common",
           "notes": "Both SP guards use the 300 ms torso window, strong cut, broken parry and acrobatic pose checks. Extended Academy special-pose coverage remains incomplete.",
-          "status": {"decision": "partial"},
+          "status": {
+            "decision": "implemented"
+          },
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::SaberBlockAt",
-          "reviewed": ["game/AI_Jedi.cpp:Jedi_SaberBusy"],
-          "reference": "jkx-jedi-source-inventory.md"
+          "reviewed": [
+            "game/AI_Jedi.cpp:Jedi_SaberBusy"
+          ],
+          "reference": "jkx-jedi-source-inventory.md#academy-duel-outcomes"
         },
         "jk3mp": {
           "source": ["game/NPC_AI_Jedi.c:Jedi_SaberBusy"],
@@ -9112,11 +9238,17 @@
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/AI_Jedi.cpp:Jedi_CombatIdle"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"decision": "open"},
-          "reference": "jkx-jedi-source-inventory.md"
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_CombatIdle"
+          ],
+          "classification": "specialized",
+          "notes": "Inactivity can request speech or style changes. Complete actor exceptions remain open.",
+          "status": {
+            "decision": "partial"
+          },
+          "reference": "jkx-jedi-source-inventory.md#academy-duel-outcomes",
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::CombatIdle",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/NPC_AI_Jedi.c:Jedi_CombatIdle"],
@@ -9180,11 +9312,18 @@
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/AI_Jedi.cpp:NPC_Jedi_Pain", "game/NPC_reactions.cpp:NPC_ChoosePainAnimation"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"decision": "open"},
-          "reference": "jkx-jedi-source-inventory.md"
+          "source": [
+            "game/AI_Jedi.cpp:NPC_Jedi_Pain",
+            "game/NPC_reactions.cpp:NPC_ChoosePainAnimation"
+          ],
+          "classification": "specialized",
+          "notes": "The Jedi pain path classifies the hit and applies actor restrictions. Boss exceptions require separate review.",
+          "status": {
+            "decision": "partial"
+          },
+          "reference": "jkx-jedi-source-inventory.md#academy-duel-outcomes",
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::Pain",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/NPC_AI_Jedi.c:NPC_Jedi_Pain", "game/NPC_reactions.c:NPC_ChoosePainAnimation"],
@@ -9254,11 +9393,17 @@
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/AI_Jedi.cpp:Jedi_DodgeEvasion"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"react": "open"},
-          "reference": "jkx-jedi-source-inventory.md"
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_DodgeEvasion"
+          ],
+          "classification": "specialized",
+          "notes": "Hitscan response uses shooter and location. Complete Academy exclusions remain open.",
+          "status": {
+            "react": "partial"
+          },
+          "reference": "jkx-jedi-source-inventory.md#academy-duel-outcomes",
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::DodgeEvasion",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/w_force.c:Jedi_DodgeEvasion"],
@@ -9436,11 +9581,21 @@
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/AI_Jedi.cpp:Jedi_Combat", "game/AI_Jedi.cpp:Jedi_Attack", "game/AI_Jedi.cpp:NPC_BSJedi_Default", "game/NPC.cpp:NPC_BehaviorSet_Jedi"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"pursuit": "open", "flight": "open"},
-          "reference": "jkx-jedi-source-inventory.md"
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_Combat",
+            "game/AI_Jedi.cpp:Jedi_Attack",
+            "game/AI_Jedi.cpp:NPC_BSJedi_Default",
+            "game/NPC.cpp:NPC_BehaviorSet_Jedi"
+          ],
+          "classification": "specialized",
+          "notes": "Blocked pursuit precedes ordinary attack. Hunt can route while falling but a chase impulse requires support.",
+          "status": {
+            "pursuit": "implemented",
+            "flight": "implemented"
+          },
+          "reference": "jkx-jedi-source-inventory.md#academy-duel-outcomes",
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::Combat",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/NPC_AI_Jedi.c:Jedi_Combat", "game/NPC_AI_Jedi.c:Jedi_Attack", "game/NPC_AI_Jedi.c:NPC_BSJedi_Default", "game/NPC.c:NPC_BehaviorSet_Jedi"],
@@ -9476,11 +9631,19 @@
           "reviewed": ["game/bg_saber.c:PM_WeaponLightsaber"]
         },
         "jk3sp": {
-          "source": ["game/bg_pmove.cpp:PM_WeaponLightsaber", "game/bg_pmove.cpp:PM_AdjustAttackStates"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"start": "open", "chain": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "game/bg_pmove.cpp:PM_WeaponLightsaber",
+            "game/bg_pmove.cpp:PM_AdjustAttackStates"
+          ],
+          "classification": "specialized",
+          "notes": "Attack input reaches the controller after Academy special overrides. Complete chain exclusions remain partial.",
+          "status": {
+            "start": "implemented",
+            "chain": "partial"
+          },
+          "reference": "jkx-saber-source-inventory.md#academy-controller-outcomes",
+          "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::AdvanceSaberAttack",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/bg_saber.c:PM_WeaponLightsaber", "game/bg_pmove.c:PM_AdjustAttackStates"],
@@ -9516,11 +9679,23 @@
           "reviewed": ["game/bg_saber.c:PM_SetSaberMove"]
         },
         "jk3sp": {
-          "source": ["game/bg_pmove.cpp:PM_SetSaberMove", "game/wp_saber.cpp:WP_SetSaberMove", "game/bg_panimate.cpp:PM_InAnimForSaberMove", "game/bg_panimate.cpp:PM_TorsoAnimLightsaber", "game/bg_panimate.cpp:PM_TorsoAnimation", "game/bg_panimate.cpp:PM_SetAnimFinal"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"bind": "open", "interrupt": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "game/bg_pmove.cpp:PM_SetSaberMove",
+            "game/wp_saber.cpp:WP_SetSaberMove",
+            "game/bg_panimate.cpp:PM_InAnimForSaberMove",
+            "game/bg_panimate.cpp:PM_TorsoAnimLightsaber",
+            "game/bg_panimate.cpp:PM_TorsoAnimation",
+            "game/bg_panimate.cpp:PM_SetAnimFinal"
+          ],
+          "classification": "specialized",
+          "notes": "Accepted moves bind their resolved clip, channel, blend and deadline. Concurrent interruptions require separate coverage.",
+          "status": {
+            "bind": "implemented",
+            "interrupt": "partial"
+          },
+          "reference": "jkx-saber-source-inventory.md#academy-controller-outcomes",
+          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::SetSaberMove",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/bg_saber.c:PM_SetSaberMove", "game/bg_panimate.c:PM_SetAnimFinal"],
@@ -9559,11 +9734,22 @@
           "reviewed": ["game/bg_saber.c:PM_SaberMoveQuadrantForMovement", "game/bg_saber.c:PM_SaberAttackForMovement"]
         },
         "jk3sp": {
-          "source": ["game/bg_pmove.cpp:PM_SaberMoveQuadrantForMovement", "game/bg_panimate.cpp:PM_SaberAttackForMovement", "game/bg_pmove.cpp:PM_NPCSaberAttackFromQuad", "game/bg_panimate.cpp:PM_AttackForEnemyPos", "game/bg_panimate.cpp:PM_AttackMoveForQuad"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"direction": "open", "neutral": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "game/bg_pmove.cpp:PM_SaberMoveQuadrantForMovement",
+            "game/bg_panimate.cpp:PM_SaberAttackForMovement",
+            "game/bg_pmove.cpp:PM_NPCSaberAttackFromQuad",
+            "game/bg_panimate.cpp:PM_AttackForEnemyPos",
+            "game/bg_panimate.cpp:PM_AttackMoveForQuad"
+          ],
+          "classification": "specialized",
+          "notes": "Directional input selects a cut with Academy paired-target substitutions. Neutral fallback remains under review.",
+          "status": {
+            "direction": "implemented",
+            "neutral": "partial"
+          },
+          "reference": "jkx-saber-source-inventory.md#academy-controller-outcomes",
+          "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::AdvanceSaberAttack",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/bg_saber.c:PM_SaberMoveQuadrantForMovement", "game/bg_saber.c:PM_SaberAttackForMovement", "game/bg_saber.c:PM_AttackMoveForQuad"],
@@ -9599,11 +9785,20 @@
           "reviewed": ["game/bg_saber.c:PM_SaberInBrokenParry"]
         },
         "jk3sp": {
-          "source": ["game/bg_panimate.cpp:PM_SaberInBrokenParry"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"predicate": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "game/bg_panimate.cpp:PM_SaberInBrokenParry"
+          ],
+          "classification": "common",
+          "notes": "The retail V1 and H1 intervals are adjacent in the JKX enum. The combined inclusive range excludes D1 and K1.",
+          "status": {
+            "predicate": "implemented"
+          },
+          "reference": "jkx-saber-source-inventory.md#academy-controller-outcomes",
+          "owner": "src/game/jkx/weapon/SaberMoveData.h:SaberInBrokenParry",
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "game/bg_panimate.cpp:PM_SaberInBrokenParry"
+          ]
         },
         "jk3mp": {
           "source": ["game/bg_saber.c:PM_SaberInBrokenParry"],
@@ -9639,11 +9834,18 @@
           "reviewed": ["game/bg_saber.c:PM_BrokenParryForParry"]
         },
         "jk3sp": {
-          "source": ["game/bg_panimate.cpp:PM_BrokenParryForParry", "game/bg_panimate.cpp:PM_BrokenParryForAttack"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"reaction": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "game/bg_panimate.cpp:PM_BrokenParryForParry",
+            "game/bg_panimate.cpp:PM_BrokenParryForAttack"
+          ],
+          "classification": "common",
+          "notes": "The defending quadrant indexes the shared broken parry mapping. Contact admission is independent.",
+          "status": {
+            "reaction": "implemented"
+          },
+          "reference": "jkx-saber-source-inventory.md#academy-controller-outcomes",
+          "owner": "src/game/jkx/weapon/SaberMoveData.h:BrokenParryForParry",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/bg_saber.c:PM_BrokenParryForParry"],
@@ -9715,11 +9917,19 @@
           "reference": "jkx-saber-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/wp_saber.cpp:WP_SabersIntersect", "game/wp_saber.cpp:WP_SabersDistance", "game/wp_saber.cpp:WP_SabersIntersection"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"sweep": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "game/wp_saber.cpp:WP_SabersIntersect",
+            "game/wp_saber.cpp:WP_SabersDistance",
+            "game/wp_saber.cpp:WP_SabersIntersection"
+          ],
+          "classification": "common",
+          "notes": "The resolver tests opposing sweeps before accepting body reactions.",
+          "status": {
+            "sweep": "implemented"
+          },
+          "reference": "jkx-saber-source-inventory.md#academy-controller-outcomes",
+          "owner": "src/game/jkx/weapon/SaberSweep.h:SaberIntercepts",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/w_saber.c:WP_SabersIntersect"],
@@ -9752,11 +9962,17 @@
           "notes": "Confirm the MP damage rule before applying any SP contact-depth assumption."
         },
         "jk3sp": {
-          "source": ["game/wp_saber.cpp:WP_SaberDamageForTrace"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"depth": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "game/wp_saber.cpp:WP_SaberDamageForTrace"
+          ],
+          "classification": "native",
+          "notes": "Posed native queries recover body intervals for contact samples.",
+          "status": {
+            "depth": "implemented"
+          },
+          "reference": "jkx-saber-source-inventory.md#academy-controller-outcomes",
+          "owner": "src/game/jkx/weapon/SaberModelTrace.h:TraceSaberBody",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/w_saber.c:CheckSaberDamage"],
@@ -9792,11 +10008,17 @@
           "reference": "jkx-saber-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/wp_saber.cpp:WP_SaberDamageAdd"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"victim": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "game/wp_saber.cpp:WP_SaberDamageAdd"
+          ],
+          "classification": "common",
+          "notes": "Samples are grouped by victim within the current pass. Separate blade passes require separate arbitration.",
+          "status": {
+            "victim": "implemented"
+          },
+          "reference": "jkx-saber-source-inventory.md#academy-controller-outcomes",
+          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:AddSaberDamage",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/w_saber.c:WP_SaberDamageAdd"],
@@ -9866,11 +10088,17 @@
           "notes": "Separate guard contact from a predicted defensive request."
         },
         "jk3sp": {
-          "source": ["game/wp_saber.cpp:WP_SaberParry"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"guard": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "game/wp_saber.cpp:WP_SaberParry"
+          ],
+          "classification": "common",
+          "notes": "Confirmed interception selects a guard response. Conflicting simultaneous outcomes are tracked under contact.",
+          "status": {
+            "guard": "implemented"
+          },
+          "reference": "jkx-saber-source-inventory.md#academy-controller-outcomes",
+          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:DecideGuards",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/w_saber.c:CheckSaberDamage"],
@@ -9994,11 +10222,19 @@
           "reviewed": ["game/bg_saber.c:PM_SaberLocked"]
         },
         "jk3sp": {
-          "source": ["game/bg_pmove.cpp:PM_SaberLocked", "game/bg_pmove.cpp:G_SaberLockStrength"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"tap": "open", "sequence": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "game/bg_pmove.cpp:PM_SaberLocked",
+            "game/bg_pmove.cpp:G_SaberLockStrength"
+          ],
+          "classification": "specialized",
+          "notes": "Contest input advances paired frames according to style and orientation. Complete frame parity remains unqualified.",
+          "status": {
+            "tap": "implemented",
+            "sequence": "partial"
+          },
+          "reference": "jkx-saber-source-inventory.md#academy-controller-outcomes",
+          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::UpdateSaberLock",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/bg_saber.c:PM_SaberLocked"],
@@ -10037,11 +10273,20 @@
           "reviewed": ["game/bg_saber.c:PM_SaberLockBreak"]
         },
         "jk3sp": {
-          "source": ["game/bg_pmove.cpp:PM_SaberLockBreak", "game/bg_pmove.cpp:PM_SaberLockWinAnim", "game/bg_pmove.cpp:PM_SaberLockLoseAnim"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"release": "open", "interrupt": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "game/bg_pmove.cpp:PM_SaberLockBreak",
+            "game/bg_pmove.cpp:PM_SaberLockWinAnim",
+            "game/bg_pmove.cpp:PM_SaberLockLoseAnim"
+          ],
+          "classification": "specialized",
+          "notes": "The controller releases both partners and selects break poses. Interrupted loss cases remain partial.",
+          "status": {
+            "release": "implemented",
+            "interrupt": "partial"
+          },
+          "reference": "jkx-saber-source-inventory.md#academy-controller-outcomes",
+          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::BreakSaberLock",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/bg_saber.c:PM_SaberLockBreak", "game/bg_saber.c:PM_SaberLockWinAnim", "game/bg_saber.c:PM_SaberLockLoseAnim"],
@@ -10083,11 +10328,20 @@
           "gameplay": {"launch": "recorded"}
         },
         "jk3sp": {
-          "source": ["game/wp_saber.cpp:WP_SaberLaunch", "game/wp_saber.cpp:WP_RunSaber", "game/wp_saber.cpp:WP_SaberThrow"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"launch": "open", "optics": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "game/wp_saber.cpp:WP_SaberLaunch",
+            "game/wp_saber.cpp:WP_RunSaber",
+            "game/wp_saber.cpp:WP_SaberThrow"
+          ],
+          "classification": "specialized",
+          "notes": "Primary hilt launch rejects optical zoom. Academy can retain a bound lit offhand.",
+          "status": {
+            "launch": "implemented",
+            "optics": "implemented"
+          },
+          "reference": "jkx-saber-source-inventory.md#academy-controller-outcomes",
+          "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::LaunchSaber",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/w_saber.c:saberFirstThrown"],
@@ -10243,11 +10497,20 @@
           "reference": "jkx-saber-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/wp_saber.cpp:WP_MissileBlockForBlock", "game/wp_saber.cpp:WP_SaberBlockNonRandom", "game/wp_saber.cpp:WP_SaberStartMissileBlockCheck", "game/g_missile.cpp:G_ReflectMissile"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"bolt": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "game/wp_saber.cpp:WP_MissileBlockForBlock",
+            "game/wp_saber.cpp:WP_SaberBlockNonRandom",
+            "game/wp_saber.cpp:WP_SaberStartMissileBlockCheck",
+            "game/g_missile.cpp:G_ReflectMissile"
+          ],
+          "classification": "specialized",
+          "notes": "The common player guard maps incoming bolts to defensive requests. Complete style restrictions remain unqualified.",
+          "status": {
+            "bolt": "partial"
+          },
+          "reference": "jkx-saber-source-inventory.md#academy-controller-outcomes",
+          "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::GuardBolt",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/w_saber.c:WP_MissileBlockForBlock", "game/w_saber.c:WP_SaberBlockNonRandom", "game/w_saber.c:WP_SaberBlock", "game/w_saber.c:WP_SaberStartMissileBlockCheck", "game/g_missile.c:G_ReflectMissile"],
@@ -10325,11 +10588,18 @@
           "gameplay": {"feedback": "recorded"}
         },
         "jk3sp": {
-          "source": ["cgame/cg_view.cpp:CG_SaberClashFlare"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"feedback": "open", "visibility": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "cgame/cg_view.cpp:CG_SaberClashFlare"
+          ],
+          "classification": "common",
+          "notes": "Confirmed intercepts drive the clash effect independently of the final move. Visibility and duration remain unqualified.",
+          "status": {
+            "feedback": "implemented",
+            "visibility": "partial"
+          },
+          "reference": "jkx-saber-source-inventory.md#academy-controller-outcomes",
+          "owner": "src/game/jkx/weapon/SaberPresentation.cpp:BladeClashEffect",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["cgame/cg_draw.c:CG_SaberClashFlare"],
@@ -13203,11 +13473,17 @@
           "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Successor"
         },
         "jk3sp": {
-          "source": ["game/bg_panimate.cpp:PM_SaberStartTransAnim"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "game/bg_panimate.cpp:PM_SaberStartTransAnim"
+          ],
+          "classification": "common",
+          "notes": "The controller uses end and start quadrants to select an intervening transition before the follow-up.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-saber-source-inventory.md#academy-controller-outcomes",
+          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Chain",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/bg_saber.c:PM_SaberAnimTransitionAnim"],
@@ -13241,11 +13517,27 @@
           "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Successor"
         },
         "jk3sp": {
-          "source": ["game/bg_panimate.cpp:PM_SaberInIdle", "game/bg_panimate.cpp:PM_SaberInAttack", "game/bg_panimate.cpp:PM_SaberInTransition", "game/bg_panimate.cpp:PM_SaberInStart", "game/bg_panimate.cpp:PM_SaberInReturn", "game/bg_panimate.cpp:PM_SaberInBounce", "game/bg_panimate.cpp:PM_SaberInDeflect", "game/bg_panimate.cpp:PM_SaberInParry", "game/bg_panimate.cpp:PM_SaberInKnockaway", "game/bg_panimate.cpp:PM_SaberInReflect", "game/bg_panimate.cpp:PM_SaberInSpecial"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "game/bg_panimate.cpp:PM_SaberInIdle",
+            "game/bg_panimate.cpp:PM_SaberInAttack",
+            "game/bg_panimate.cpp:PM_SaberInTransition",
+            "game/bg_panimate.cpp:PM_SaberInStart",
+            "game/bg_panimate.cpp:PM_SaberInReturn",
+            "game/bg_panimate.cpp:PM_SaberInBounce",
+            "game/bg_panimate.cpp:PM_SaberInDeflect",
+            "game/bg_panimate.cpp:PM_SaberInParry",
+            "game/bg_panimate.cpp:PM_SaberInKnockaway",
+            "game/bg_panimate.cpp:PM_SaberInReflect",
+            "game/bg_panimate.cpp:PM_SaberInSpecial"
+          ],
+          "classification": "common",
+          "notes": "Shared move ranges distinguish recoil, cut, transition and recovery.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-saber-source-inventory.md#academy-controller-outcomes",
+          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/bg_saber.c:PM_SaberInBounce", "game/bg_panimate.c:PM_SaberInTransition", "game/bg_panimate.c:PM_SaberInStart", "game/bg_panimate.c:PM_SaberInReturn", "game/bg_panimate.c:PM_SaberInDeflect", "game/bg_panimate.c:PM_SaberInParry", "game/bg_panimate.c:PM_SaberInKnockaway", "game/bg_panimate.c:PM_SaberInReflect"],
@@ -13322,11 +13614,18 @@
           "reference": "jkx-saber-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/bg_panimate.cpp:PM_PowerLevelForSaberAnim", "game/bg_panimate.cpp:PM_AnimLevelForSaberAnim"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "game/bg_panimate.cpp:PM_PowerLevelForSaberAnim",
+            "game/bg_panimate.cpp:PM_AnimLevelForSaberAnim"
+          ],
+          "classification": "specialized",
+          "notes": "Academy derives offensive power from move, style and elapsed and remaining animation time. Special windows have separate checks.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-saber-source-inventory.md#academy-controller-outcomes",
+          "owner": "src/game/jkx/jk3sp/weapon/SaberCombat.h:SaberPowerJK3",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/w_saber.c:CheckSaberDamage"],
@@ -13467,11 +13766,17 @@
           "reference": "jkx-saber-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/bg_panimate.cpp:PM_SaberBounceForAttack"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "game/bg_panimate.cpp:PM_SaberBounceForAttack"
+          ],
+          "classification": "common",
+          "notes": "Shared recoil lookup selects a bounce from the attack direction.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-saber-source-inventory.md#academy-controller-outcomes",
+          "owner": "src/game/jkx/weapon/SaberMoveData.h:SaberBounceForAttack",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/bg_panimate.c:PM_SaberBounceForAttack"],
@@ -13502,11 +13807,17 @@
           "reference": "jkx-saber-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/wp_saber.cpp:WP_SaberDamageEffects"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "game/wp_saber.cpp:WP_SaberDamageEffects"
+          ],
+          "classification": "common",
+          "notes": "Accepted contacts reach shared impact presentation. Visual parity is separate.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-saber-source-inventory.md#academy-controller-outcomes",
+          "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::PresentContact",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/w_saber.c:CheckSaberDamage"],
@@ -13537,13 +13848,18 @@
           "reference": "jkx-saber-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/wp_saber.cpp:WP_SetSaberModel", "game/wp_saber.cpp:G_CreateG2AttachedWeaponModel"],
+          "source": [
+            "game/wp_saber.cpp:WP_SetSaberModel",
+            "game/wp_saber.cpp:G_CreateG2AttachedWeaponModel"
+          ],
           "classification": "specialized",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::UpdateHandMount",
-          "notes": "Primary mount and auxiliary blade sockets verified on Yavin1b. Offhand throw and disarm handling remain open.",
-          "status": {"rule": "partial"},
-          "reference": "jkx-saber-source-inventory.md"
+          "notes": "Primary and offhand sockets bind to the animated hands. Only saber zero flies. Independent offhand flight is not required.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-saber-source-inventory.md#academy-controller-outcomes"
         },
         "jk3mp": {
           "source": ["game/NPC_spawn.c:WP_SetSaberModel"],
@@ -13656,11 +13972,18 @@
           "reference": "jkx-saber-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/wp_saber.cpp:WP_SaberDrop", "game/wp_saber.cpp:WP_SaberLose"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "game/wp_saber.cpp:WP_SaberDrop",
+            "game/wp_saber.cpp:WP_SaberLose"
+          ],
+          "classification": "specialized",
+          "notes": "Held saber loss is present. Equipment combinations and offhand promotion remain unqualified.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-saber-source-inventory.md#academy-controller-outcomes",
+          "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::LoseHeldSaber",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/w_saber.c:saberBackToOwner"],
@@ -13773,11 +14096,18 @@
           "reference": "jkx-saber-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["cgame/cg_players.cpp:CG_DoSaber", "cgame/cg_players.cpp:CG_AddSaberBlade"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "cgame/cg_players.cpp:CG_DoSaber",
+            "cgame/cg_players.cpp:CG_AddSaberBlade"
+          ],
+          "classification": "specialized",
+          "notes": "The animated socket drives visible segments for equipped blade indices.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-saber-source-inventory.md#academy-controller-outcomes",
+          "owner": "src/game/jkx/weapon/SaberPresentation.cpp:jkxSaberPresentation::Present",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["cgame/cg_players.c:CG_DoSaber", "cgame/cg_players.c:CG_AddSaberBlade"],
