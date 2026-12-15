@@ -171,8 +171,24 @@ void jkxMount::ProcessMoveCommandsJK3( const rvVehiclePosition &seat ) {
 	}
 	physicsObj.UseFlyMove( speeder && !flying );
 	if ( speeder ) {
-		idVec3 velocity = viewAxis[ 0 ] * speed;
-		velocity.z		= physicsObj.GetLinearVelocity( ).z + lift;
+		// PM_AirMove supplies no wish velocity above the hover plane. Preserve
+		// physical momentum there and let Q4 handle gravity and impacts.
+		idVec3 velocity = physicsObj.GetLinearVelocity( );
+		if ( !flying ) {
+			// Q4 hoverpad damping projected onto this vertical support trace.
+			velocity.z *= Max( 0.0f, 1.0f - spawnArgs.GetFloat( "dampen", "10" ) * seconds );
+			velocity.z += lift;
+		}
+		const float magnitude = velocity.Length( );
+		if ( magnitude > 0.0f ) {
+			const float friction = flying ? 0.1f : spawnArgs.GetFloat( "veh_friction" );
+			const float drop	 = Max( magnitude, 100.0f ) * friction * seconds;
+			velocity *= Max( 0.0f, magnitude - drop ) / magnitude;
+		}
+		if ( !flying ) {
+			velocity.x = viewAxis[ 0 ].x * speed;
+			velocity.y = viewAxis[ 0 ].y * speed;
+		}
 		physicsObj.SetLinearVelocity( velocity );
 	} else {
 		physicsObj.SetDelta( viewAxis[ 0 ] * speed * seconds );
