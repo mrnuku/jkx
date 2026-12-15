@@ -74,3 +74,7 @@ Generate the [local source and ownership tables](jkx-parity.md#reproduction) for
 ### Yavin second tree passage
 
 The [2026-12-15 checkpoint run](jkx-mission-source-inventory.md#yavin-checkpoints-2026-12-15) verified the companion route after saber damage removed the blocking brush. Moving the visible tree alone leaves the damage brush in place. The collision fixture verifies both stop brushes after arrival.
+
+### Academy campaign paths
+
+[Named activation](../../src/game/jkx/sp/script/AffectEvents.inl "idEntity::ActivateNamedTargets") keeps the activator in a generation-checked handle and resolves each receiver again after signaling. [Binary mover use](../../src/game/Mover.cpp "idMover_Binary::Use_BinaryMover") governs reversal and the wait at the upper stop. These are separate from conversion of authored door flags. The Yavin toggle door provides a concrete use case without qualifying every door configuration.
