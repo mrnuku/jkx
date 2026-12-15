@@ -17,6 +17,7 @@
 #include "jkx/mp/Player.h"
 #include "jkx/mp/PlayerDefinition.h"
 #include "jkx/mp/Armor.h"
+#include "jkx/mp/Seeing.h"
 #include "jkx/mp/TeamForce.h"
 #include "jkx/gamesys/ForceBindings.h"
 #include "jkx/force/Powers.h"
@@ -12412,8 +12413,9 @@ void idPlayer::PerformImpulse( int impulse ) {
 		static_cast<jkxMultiplayerPlayer *>( this )->ForceTeamPower( impulse == jkx::teamHealImpulse );
 		return;
 	}
-	if ( IsType( jkxMultiplayerPlayer::GetClassType( ) ) && impulse >= jkx::useShieldImpulse &&
-		 impulse <= jkx::useSeekerImpulse ) {
+	const bool seeing = impulse == jkx::seeingImpulse && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	if ( IsType( jkxMultiplayerPlayer::GetClassType( ) ) &&
+		 ( seeing || ( impulse >= jkx::useShieldImpulse && impulse <= jkx::useSeekerImpulse ) ) ) {
 		static_cast<jkxMultiplayerPlayer *>( this )->PredictImpulse( impulse );
 		return;
 	}

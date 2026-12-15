@@ -60,6 +60,7 @@ struct predictionState_t {
 	int	  gripTarget	  = 0;
 	unsigned int	 trickTargets	 = 0;
 	int				 trickCancelTime = 0;
+	int				 seeingUntil	 = 0;
 	int	  trickUntil	  = 0;
 	int				 impulseSequence = 0;
 	bool			 medpac			 = false;

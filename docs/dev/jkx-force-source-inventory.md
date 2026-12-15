@@ -330,3 +330,11 @@ Two-client Team DM, staged Academy Pit contact arena, 2026-12-15. The --team-pow
 Two clients at 100 ms on jk3/pit_mp_contact with --academy-contact --trick 1, 2 and 3. Each legalized loadout produced one predicted and authoritative cast, spent 20 points, set 20/25/30 second deadlines and changed the viewer's concealment once each way after cancellation. The native policy test checks the angle boundaries, rear and outside-box rejection. Live players faced each other.
 
 The Outcast two-client rank-two regression also passed with a 3,084-bit baseline. Academy used 3,139 bits.
+
+## Academy multiplayer Seeing
+
+Both MP ForceSeeing implementations start a 10/20/30 second power. Outcast charges 5 and Academy charges 20. The [toggle](../../src/game/jkx/mp/Seeing.h "ForceSeeingJK3MP") applies only to Academy MP. The original force_seeing command and the force_sight binding use reliable impulse 49 with local replay. Academy SP retains its campaign power and Outcast MP still lacks Seeing. [Victim maintenance](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::UpdateMindTrickEnts") removes an active viewer on the server. Seeing prevents regeneration while active. Other Seeing behavior including dodge, sound and client shell presentation remains open.
+
+Two clients at 100 ms, --trick 3 --seeing 2. At 22,128 ms the caster hid from the viewer. At 22,416 ms the viewer activated Seeing, spent 20 points and the server cleared the viewer once. A second request at 22,912 ms was ignored. At 25,008 ms the viewer canceled with 80 remaining. Concealment stayed off. Native checks exercise the strict 1,500 ms boundary and insufficient energy.
+
+At 150 ms with 10 ms jitter and 1% drop, rank-three Seeing also removed rank-two concealment once. The server and owner set a 30-second deadline and retained 80 energy on cancellation. Outcast rank-one Mind Trick still passed at 100 ms with a 3,084-bit baseline.

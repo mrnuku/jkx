@@ -108,6 +108,8 @@ def launch(args, role, options, commands):
         if role.startswith("client"):
             settings.update(saber1="dual_1" if pair == "staff" else "Kyle", saber2="single_2" if pair == "dual" else "none")
         allocation = f"7-1-01000{args.trick}000000000111" if args.trick else "7-1-032330000000001333"
+        if args.seeing and role == "client1":
+            allocation = f"7-1-01000000000000{args.seeing}111"
         settings.update(forcepowers=allocation, g_debugDamage=1, win_noActivate=1, com_showFPS=1,
                         com_showLightCount=1, net_clientServerTimeout=240, net_serverClientTimeout=240)
     if getattr(args, "academy_pickup", False) and role != "compile":
@@ -1327,7 +1329,11 @@ def run(args):
             if args.trick:
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
                 if i == 2:
-                    commands.extend(["_impulse58", "waitMsec 4200", "_impulse58", "waitMsec 1800"])
+                    commands.extend(["_impulse58", "waitMsec 6500"] if args.seeing else
+                                    ["_impulse58", "waitMsec 4200", "_impulse58", "waitMsec 1800"])
+                elif args.seeing:
+                    (game / "seeing.cfg").write_text("waitMsec 100\nexec seeing.cfg\n")
+                    commands.append("exec seeing.cfg")
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.guard:
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
@@ -1673,6 +1679,13 @@ def run(args):
                                 ["+connect", "127.0.0.1:28990"])
             jobs.append(proc)
             wait(proc, path, "PREDICT_START", timeout=420 if args.hud else 60, server=server)
+        if args.seeing:
+            viewer = OUT / "client1/jkx"
+            wait(jobs[1], viewer / "logs/prediction.log", "JKX_TRICK_VIEW slot=1 viewer=0 hidden=1", server=server)
+            pending = viewer / "pending.cfg"
+            pending.write_text("force_seeing\nwaitMsec 500\nforce_seeing\nwaitMsec 2200\nforce_seeing\nwaitMsec 700\n")
+            pending.replace(viewer / "seeing.cfg")
+            wait(jobs[1], viewer / "logs/prediction.log", "PREDICT_END", server=server)
         if args.academy_pickup:
             wait(proc, path, "PREDICT_END", server=server)
             for record in (log, path):
@@ -2125,6 +2138,17 @@ def run(args):
             changes = re.findall(r"JKX_TRICK_VIEW slot=1 viewer=0 hidden=(\d)", victim)
             if changes != ["1", "0"]:
                 raise RuntimeError(f"Incorrect viewer transitions {changes}")
+            if args.seeing:
+                authority = log.read_text(errors="replace")
+                if authority.count("JKX_SEE_COUNTER caster=1 viewer=0 ") != 1:
+                    raise RuntimeError("Missing or repeated Seeing counter")
+                for trace in (authority, victim):
+                    casts = [tuple(map(int, row)) for row in re.findall(
+                        r"JKX_SEE slot=0 time=(\d+) until=(\d+) energy=(\d+)", trace)]
+                    if (len(casts) != 2 or casts[0][1] - casts[0][0] != args.seeing * 10000
+                            or casts[0][2] != 80 or casts[1][1:] != (0, 80) or casts[1][0] - casts[0][0] <= 1500):
+                        raise RuntimeError(f"Incorrect Seeing toggle {casts}")
+                    print("Seeing", casts)
             print("Mind Trick", args.trick, "predicted and replicated, viewer", changes)
             return
         if args.lock == "disconnect":
@@ -2911,6 +2935,7 @@ if __name__ == "__main__":
     scenario.add_argument("--bacta", action="store_true", help="Pick up and use a medpac after Lightning")
     scenario.add_argument("--fanout", action="store_true", help="Rank-three Lightning against two live players")
     scenario.add_argument("--lightning", type=int, choices=(1, 2, 3))
+    parser.add_argument("--seeing", type=int, choices=(1, 2, 3))
     scenario.add_argument("--trick", type=int, choices=(1, 2, 3))
     for power in ("--push", "--pull"):
         scenario.add_argument(power, nargs="?", const=1, type=int, choices=(1, 2, 3))
@@ -2953,6 +2978,10 @@ if __name__ == "__main__":
         args.clients = 2
         args.academy_spawn = "pit_mp_contact"
         args.academy_teams = True
+    if args.seeing:
+        if not args.trick:
+            parser.error("--seeing requires --trick")
+        args.academy_contact = True
     if args.paired_contact:
         if not args.contact:
             parser.error("--paired-contact requires --contact")

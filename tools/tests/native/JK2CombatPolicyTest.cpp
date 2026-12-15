@@ -383,6 +383,18 @@ static_assert( jkx::EffectiveTitle( jkx::TITLE_UNSET, jkx::GAME_JK3 ) == jkx::TI
 #include "src/game/jkx/jk2mp/SaberAttack.h"
 #include "src/game/jkx/jk2mp/ForcePowers.h"
 #include "src/game/jkx/jk3mp/Telepathy.h"
+#include "src/game/jkx/mp/Seeing.h"
+
+constexpr bool TestAcademySeeing( ) {
+	int energy = 20;
+	int until  = 0;
+	return !jkx::ForceSeeingJK3MP( 0, 100, energy, until ) && jkx::ForceSeeingJK3MP( 2, 100, energy, until ) &&
+		   energy == 0 && until == 20100 && !jkx::ForceSeeingJK3MP( 2, 1600, energy, until ) && until == 20100 &&
+		   jkx::ForceSeeingJK3MP( 2, 1601, energy, until ) && until == 0 &&
+		   !jkx::ForceSeeingJK3MP( 2, 1602, energy, until );
+}
+
+static_assert( TestAcademySeeing( ) );
 static_assert( jkx::MindTrickRadiusJK3MP( 2 ) == 512 && jkx::MindTrickRadiusJK3MP( 3 ) == 1024 );
 static_assert( jkx::MindTrickTargetJK3MP( 1, true, false, 0, 0 ) );
 static_assert( jkx::MindTrickTargetJK3MP( 2, false, true, -90, 90 ) );
