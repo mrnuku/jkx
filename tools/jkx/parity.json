@@ -189,9 +189,11 @@
             "game/SpeederNPC.cpp:ProcessMoveCommands"
           ],
           "classification": "exclusive",
-          "notes": "Apply throttle, steering and turbo deadlines. No mobile runtime owner qualified.",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/vehicle/Mount.cpp:jkxMount::ProcessMoveCommandsJK3",
+          "notes": "Forward, braking and reverse commands feed Q4 physics. Mounted combat, complete terrain transitions and autonomous control remain open.",
           "status": {
-            "behavior": "missing"
+            "behavior": "partial"
           }
         },
         "jk3mp": {
@@ -229,9 +231,11 @@
             "game/AnimalNPC.cpp:G_SetAnimalVehicleFunctions"
           ],
           "classification": "exclusive",
-          "notes": "Choose gait and recover after release. No mobile runtime owner qualified.",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/vehicle/Mount.cpp:jkxMount::ProcessMoveCommandsJK3",
+          "notes": "Forward, braking and reverse commands feed Q4 physics. Mounted combat, complete terrain transitions and autonomous control remain open.",
           "status": {
-            "behavior": "missing"
+            "behavior": "partial"
           }
         },
         "jk3mp": {
@@ -269,9 +273,11 @@
             "game/WalkerNPC.cpp:G_SetWalkerVehicleFunctions"
           ],
           "classification": "exclusive",
-          "notes": "Process configurable walker commands. No mobile runtime owner qualified.",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/vehicle/Mount.cpp:jkxMount::ProcessMoveCommandsJK3",
+          "notes": "Forward, braking and reverse commands feed Q4 physics. Mounted combat, complete terrain transitions and autonomous control remain open.",
           "status": {
-            "behavior": "missing"
+            "behavior": "partial"
           }
         },
         "jk3mp": {
