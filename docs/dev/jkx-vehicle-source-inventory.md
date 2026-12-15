@@ -111,3 +111,11 @@ At medium the Outcast autonomous test launched from 4 at 1328 and 3552 ms and 1 
 ### Rider weapon handoff and remaining profiles
 
 [ExitWeapon](../../src/game/jkx/sp/vehicle/Walker.inl "jkxMount::ExitWeapon") selects from the vehicle title. A successful mobile exit consumes the seat impulse sequence. With both weapons owned, cycling banks and leaving now produced Bryar in Outcast and E-11 in Academy at 8336 ms. Without the E-11 the Academy fixture retained the saber. The retail WP_NONE fallback remains open. On the staged SP course the remaining Swoop profiles (cin, mp, mp2 and red) and WildTauntaun passed the seat, forward travel and dismount gates. WildTauntaun also passed mid-travel restore. The mp suffix names an asset and gives no multiplayer credit.
+
+### Paired pilots and recovery
+
+The two-pilot fixture uses a map script to give opposing hazard troopers their enemy orders. It leaves seat selection, approach, boarding and firing to the actors. Without orders this fixture did not establish mutual hostility. A transient console script could not be recompiled by the native save loader. The fixture therefore keeps the authored order function available through reload.
+
+[PilotSteerVehicle](../../src/game/jkx/jk3sp/vehicle/Pilot.inl) distinguishes movement distance from firing distance and implements the close flank direction blend and requested speed. Applying that request directly to each bike generated positive feedback between two AI drivers (6889 units/s recorded). The native handoff now limits realized speed to the vehicle profile and updates facing at the mounted NPC turn rate. The speed bound is a deliberate execution difference from a literal SP BUTTON_VEH_SPEED override.
+
+Two normal medium runs recorded 42 and 35 launches per opposing rider, both boarding once at 2976 and 2992 ms. A save/load run also retained both riders and resumed fire without a second boarding or an early shot against the saved cooldown. The fixture checks sampled speed against 900 and 1900 units/s. The solo pilot covered X -1700 to 114.5. Opponent designation, flank and firing requests are separate from hit verification. These results do not qualify mutual damage, ram decisions, blocked pursuit or extended loss of visibility.

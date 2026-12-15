@@ -22,7 +22,8 @@ void jkxNPC::PilotSteerVehicle( rvVehicle &ride, idEntity &opponent ) {
 		target = static_cast<idActor *>( target )->GetVehicleController( ).GetVehicle( );
 	}
 	const bool	  mounted	 = target->IsType( jkxMount::Type );
-	const float	  enemySpeed = target->GetPhysics( )->GetLinearVelocity( ).Length( );
+	const float	  enemySpeed =
+		mounted ? static_cast<jkxMount *>( target )->Speed( ) : target->GetPhysics( )->GetLinearVelocity( ).Length( );
 	const idMat3 &targetAxis = mounted							 ? static_cast<jkxMount *>( target )->GetAxis( )
 							   : target->IsType( idActor::Type ) ? static_cast<idActor *>( target )->viewAxis
 																 : target->GetPhysics( )->GetAxis( );
@@ -35,7 +36,7 @@ void jkxNPC::PilotSteerVehicle( rvVehicle &ride, idEntity &opponent ) {
 		direction += side * ( aim * side > 0 ? -60.0f : 60.0f );
 	}
 	const float distance = direction.Normalize( );
-	aim.Normalize( );
+	const float aimDistance = aim.Normalize( );
 	const float accuracy = aim * ride.GetAxis( )[ 0 ];
 	if ( !flank && gameLocal.time >= spawnArgs.GetInt( "flankAttackCheck" ) ) {
 		spawnArgs.SetInt( "flankAttackCheck", gameLocal.time + 1000 + gameLocal.random.RandomInt( 2001 ) );
@@ -44,17 +45,35 @@ void jkxNPC::PilotSteerVehicle( rvVehicle &ride, idEntity &opponent ) {
 		}
 	}
 	usercmd_t cmd = { };
-	if ( flank || jkx::PilotAccelerate( distance, enemySpeed, accuracy, mounted ) ) {
+	// Raven's SP BUTTON_VEH_SPEED is an AI command, not a human input or network flag.
+	if ( flank ) {
+		const bool	turbo	= static_cast<jkxMount &>( ride ).TurboTime( ) > gameLocal.time;
+		const float desired = jkx::PilotFlankSpeed( ride.spawnArgs.GetFloat( "veh_speedMax" ), turbo, distance,
+													enemySpeed, direction * ride.GetAxis( )[ 0 ] );
+		ride.spawnArgs.SetFloat( "pilotSpeed", desired );
+		if ( distance < 1000.0f ) {
+			direction.Lerp( direction, forward, 1.0f - distance / 1000.0f );
+		}
+	} else {
+		ride.spawnArgs.Delete( "pilotSpeed" );
+	}
+	if ( !flank && jkx::PilotAccelerate( distance, enemySpeed, accuracy, mounted ) ) {
 		cmd.forwardmove = 127;
 	}
 	if ( flank ? distance > 2500 || static_cast<jkxMount *>( target )->TurboTime( ) > gameLocal.time
 			   : jkx::PilotTurbo( distance, enemySpeed ) ) {
 		cmd.buttons |= BUTTON_ZOOM;
 	}
-	if ( distance < 2000.0f && accuracy > 0.95f ) {
+	if ( aimDistance < 2000.0f && accuracy > 0.95f ) {
 		cmd.buttons |= BUTTON_ATTACK;
 	}
-	vehicleController.SetInput( cmd, direction.ToAngles( ) );
+	// NPC_UpdateAngles excludes mounted pilots from the infantry aim multiplier.
+	const idAngles desired = direction.ToAngles( );
+	idAngles	   facing  = ride.GetAxis( ).ToAngles( );
+	const float	   turn	   = ( 60.0f + 3.0f * spawnArgs.GetFloat( "yawSpeed", "90" ) ) * MS2SEC( gameLocal.GetMSec( ) );
+	facing.yaw += idMath::ClampFloat( -turn, turn, idMath::AngleDelta( desired.yaw, facing.yaw ) );
+	facing.pitch += idMath::ClampFloat( -turn, turn, idMath::AngleDelta( desired.pitch, facing.pitch ) );
+	vehicleController.SetInput( cmd, facing );
 }
 
 bool jkxNPC::PilotMasterUpdate( ) {
