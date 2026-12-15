@@ -2342,3 +2342,8 @@ static_assert( jkx::FireRule( jkx::weapon_t::WP_BRYAR_PISTOL, true, true ).fireT
 static_assert( jkx::FireRule( jkx::weapon_t::WP_DISRUPTOR, false, true ).energyPerShot == 5 );
 static_assert( jkx::ChargeRule( jkx::weapon_t::WP_BRYAR_PISTOL, true ).chargeSub == 0 );
 static_assert( jkx::ChargeRule( jkx::weapon_t::WP_DEMP2, true ).energyPerShot == 6 );
+static_assert( jkx::HasSetSaberOnly( 65530, false ) && !jkx::HasSetSaberOnly( 65530, true ) );
+static_assert( jkx::HasSetSaberOnly( 524278, true ) && !jkx::HasSetSaberOnly( 524278 ^ ( 1 << 18 ), true ) );
+static_assert( jkx::ArenaWeaponDisabled( 1 << 6, 3, true ) && !jkx::ArenaWeaponDisabled( 1 << 6, 3, false ) );
+static_assert( jkx::ArenaWeaponDisabled( 1 << 10, 8, false ) && jkx::ArenaWeaponDisabled( 1 << 11, 8, true ) );
+static_assert( !jkx::ArenaWeaponDisabled( -1, 0, true ) && !jkx::ArenaWeaponDisabled( -1, 9, true ) );

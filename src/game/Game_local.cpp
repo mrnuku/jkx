@@ -9,6 +9,7 @@
 #include "../framework/BuildVersion.h"
 
 #include "jkx/ai/AlertEvents.h"
+#include "jkx/mp/Pickup.h"
 #include "jkx/jk3sp/script/Campaign.h"
 #include "jkx/ai/Squad.h"
 #include "jkx/weapon/SaberMoveController.h"
@@ -8084,6 +8085,10 @@ idGameLocal::InhibitEntitySpawn
 ================
 */
 bool idGameLocal::InhibitEntitySpawn( idDict &spawnArgs ) {
+	if ( isMultiplayer && !idStr::Icmp( spawnArgs.GetString( "classname" ), "arena_pickup" ) &&
+		 jkx::InhibitArenaPickup( spawnArgs.GetString( "arena_item" ) ) ) {
+		return true;
+	}
 	// Server navigation reads these editor points directly from the map.
 	if ( !idStr::Icmp( spawnArgs.GetString( "classname" ), "bot_waypoint" ) ) {
 		return true;
