@@ -427,6 +427,23 @@ static bool IsInsertedLoopClear( const icarusView_t &script, const scriptBlock_t
 		   script.ReadMember( clear, 1, sample ) && sample.Text( ) != NULL && AsciiEqual( sample.Text( ), "null" );
 }
 
+// Academy can insert a continuation on a receiver already suspended by
+// another actor's AFFECT. The normal emitter still validates every operand,
+// task and nested block. Never insert an unbounded loop or flush its caller.
+static bool CanInsertJK3( const icarusView_t &script, const scriptBlock_t &block ) {
+	if ( !script.AcademySource( ) || block.begin >= block.end ) {
+		return false;
+	}
+	for ( int at = block.begin; at < block.end; ) {
+		icarusInstruction_t op;
+		if ( !script.ReadInstruction( at, op ) || op.flags || op.opcode == ID_LOOP || op.opcode == ID_FLUSH ) {
+			return false;
+		}
+		at = op.nextOffset;
+	}
+	return true;
+}
+
 // Instant concealment changes can run on the receiver without taking its task queue.
 static bool IsInsertedConcealment( const icarusView_t &script, const scriptBlock_t &block ) {
 	for ( int offset = block.begin; offset < block.end; ) {
@@ -584,7 +601,7 @@ static bool IsInsertedPresentation( const icarusView_t &script, const scriptBloc
 	return presentation;
 }
 
-static bool MatchDoorContinuationTarget( const icarusView_t &script, int &offset, uint32_t opcode, const char *name ) {
+static bool MatchNamedCommand( const icarusView_t &script, int &offset, uint32_t opcode, const char *name ) {
 	icarusInstruction_t instruction;
 	icarusMember_t		target;
 	if ( !script.ReadInstruction( offset, instruction ) || instruction.flags != 0 || instruction.opcode != opcode ||
@@ -616,9 +633,9 @@ static bool IsInsertedDoorContinuation( const icarusView_t &script, const script
 	}
 	presentation.end = offset;
 	if ( !IsInsertedPresentation( script, presentation ) ||
-		 !MatchDoorContinuationTarget( script, offset, ID_REMOVE, "finish_check" ) ||
-		 !MatchDoorContinuationTarget( script, offset, ID_USE, "tower_door" ) ||
-		 !MatchDoorContinuationTarget( script, offset, ID_USE, "spawn_tower_troops1" ) ) {
+		 !MatchNamedCommand( script, offset, ID_REMOVE, "finish_check" ) ||
+		 !MatchNamedCommand( script, offset, ID_USE, "tower_door" ) ||
+		 !MatchNamedCommand( script, offset, ID_USE, "spawn_tower_troops1" ) ) {
 		return false;
 	}
 	const scriptBlock_t *jan = DoorContinuationChild( blocks, count, offset, "jan" );
@@ -712,7 +729,7 @@ static bool IsInsertedArmContinuation( const icarusView_t &script, const scriptB
 	}
 	presentation.end = offset;
 	return IsInsertedPresentation( script, presentation ) &&
-		   MatchDoorContinuationTarget( script, offset, ID_USE, "trigger_extend" ) && offset == block.end;
+		   MatchNamedCommand( script, offset, ID_USE, "trigger_extend" ) && offset == block.end;
 }
 
 static bool IsInsertedWalkwayPlayerSafety( const icarusView_t &script, const scriptBlock_t &block ) {
@@ -927,7 +944,7 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 																		  AsciiEqual( owner->name, "imp_booth1" ) &&
 																		  IsInsertedAlarmNavigation( script, block ) );
 				if ( janRestore || doorContinuation || armContinuation || walkwaySafety || alarmJan ||
-					 ( depth == 0 && IsInsertedConcealment( script, block ) ) ||
+					 CanInsertJK3( script, block ) || ( depth == 0 && IsInsertedConcealment( script, block ) ) ||
 					 IsInsertedPresentation( script, block, blocks, count ) ) {
 					block.insertPresentation = true;
 				} else {
@@ -2493,12 +2510,12 @@ static int BoundRoffClipIndex( const icarusView_t &script, const icarusInstructi
 				continue;
 			}
 			int offset = task.after;
-			if ( MatchDoorContinuationTarget( script, offset, ID_DO, "hall2b" ) &&
-				 MatchDoorContinuationTarget( script, offset, ID_WAIT, "hall2b" ) &&
-				 MatchDoorContinuationTarget( script, offset, ID_USE, "hall2b" ) &&
-				 MatchDoorContinuationTarget( script, offset, ID_USE, "hall2_exp1" ) &&
-				 MatchDoorContinuationTarget( script, offset, ID_USE, "hall2_chunk1" ) &&
-				 MatchDoorContinuationTarget( script, offset, ID_USE, "sound1" ) && offset == affect.end ) {
+			if ( MatchNamedCommand( script, offset, ID_DO, "hall2b" ) &&
+				 MatchNamedCommand( script, offset, ID_WAIT, "hall2b" ) &&
+				 MatchNamedCommand( script, offset, ID_USE, "hall2b" ) &&
+				 MatchNamedCommand( script, offset, ID_USE, "hall2_exp1" ) &&
+				 MatchNamedCommand( script, offset, ID_USE, "hall2_chunk1" ) &&
+				 MatchNamedCommand( script, offset, ID_USE, "sound1" ) && offset == affect.end ) {
 				return 0;
 			}
 		}
@@ -2623,6 +2640,43 @@ static const scriptBlock_t *FindLocalTask( const scriptBlock_t *blocks, int coun
 		}
 		scope = enclosingScope;
 	}
+}
+
+// A named WAIT may occur in a fresh INSERT thread on the original actor.
+// Its caller's Q4 locals do not cross the thread boundary. Join only an
+// already dispatched literal goal on that receiver, without issuing DO again.
+static const char *InsertedNavGoal( const icarusView_t &script, const scriptBlock_t *blocks, int count, int scope,
+									const char *name ) {
+	const scriptBlock_t *receiver = NULL;
+	int					 before	  = 0;
+	for ( int i = count - 1; i >= 0; --i ) {
+		const scriptBlock_t &block = blocks[ i ];
+		if ( block.begin != scope ) {
+			continue;
+		}
+		scope = block.parentBegin;
+		if ( block.opcode != ID_AFFECT ) {
+			continue;
+		}
+		if ( receiver == NULL ) {
+			if ( !block.insertPresentation ) {
+				return NULL;
+			}
+			receiver = &block;
+		} else if ( idStr::Icmp( block.name, receiver->name ) == 0 ) {
+			const scriptBlock_t *task = FindLocalTask( blocks, count, block.begin, before, name );
+			if ( !task ) {
+				return NULL;
+			}
+			int start = task->after;
+			if ( !MatchNamedCommand( script, start, ID_DO, name ) || start > before ) {
+				return NULL;
+			}
+			return SingleNavGoalTask( script, *task ).literal;
+		}
+		before = block.offset;
+	}
+	return NULL;
 }
 
 struct runBinding_t {
@@ -3006,7 +3060,19 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			if ( instruction.memberCount == 1 && script.ReadMember( instruction, 0, name ) && name.Text( ) != NULL ) {
 				const scriptBlock_t *task = FindLocalTask( blocks, count, begin, instruction.offset, name.Text( ) );
 				if ( task == NULL ) {
-					return false;
+					const char *goal = script.AcademySource( ) && !taskBody
+										   ? InsertedNavGoal( script, blocks, count, begin, name.Text( ) )
+										   : NULL;
+					if ( !goal ) {
+						return false;
+					}
+					idStr::snPrintf( line, sizeof( line ),
+									 "\tif ( !jkxIcarusJoinNavGoal( owner, \"%s\", 0 ) ) { return; }\n", goal );
+					if ( !ScriptWrite( file, line, result ) ) {
+						return false;
+					}
+					++result.instructions;
+					continue;
 				}
 				const navGoalTask_t nav = SingleNavGoalTask( script, *task );
 				if ( nav.parameter ) {
