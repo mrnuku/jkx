@@ -462,3 +462,7 @@ RT_Flying_MaintainHeight now precedes hunt at the ordinary 100 ms NPC decision i
 ### Hazard Force resistance
 
 Academy's WP_ForceThrowHazardTrooper selects alert only at rank one, a firing pause at rank two and a directional stumble at rank three. The native policy checks cover both caster sides and both powers. On staged Yavin1b six casts produced no pain at rank one, a 2304 ms pause at rank two, then BOTH_PAIN1, BOTH_PAIN4, BOTH_PAIN4 and BOTH_PAIN1 on both channels. The corresponding requested speeds were -40, 80, 80 and -40. The player used notarget, so hostile acquisition remains unverified. Native impulse displacement has not been compared against Raven's friction override.
+
+### Hazard flank arrival
+
+Academy Trooper_Think uses a ten-unit arrival radius and a four-second movement timeout. JKX now tracks progress toward the reserved order across transient Q4 blocks. The earlier order was lost after only 16 ms. In staged Yavin1b the rear member stalled on south, retried at perch3 and stopped at 31040 ms within 9.7 units of its settled goal. It fired before squad0 removal and rejoined squad1 in slot three. The flank fixture checks the final approach and shot in addition to reservation and reassignment.

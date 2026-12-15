@@ -254,7 +254,7 @@
           "reviewed": [
             "game/AI_HazardTrooper.cpp:NPC_IsTrooper"
           ],
-          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "reference": "jkx-npc-source-inventory.md#hazard-flank-arrival",
           "source": [
             "game/AI_HazardTrooper.cpp:NPC_IsTrooper"
           ],
@@ -262,7 +262,7 @@
           "status": {
             "decision": "partial"
           },
-          "notes": "Academy no_groups selects seven-slot troop orders with weapon exclusions, hazard spacing and replacement on loss. Recent sight and formation gate firing. Slots five through seven reserve routed combat points or retain line positions. Stationary friendly blockers kneel using the native crouch hull. Armored model declarations bind both transitions and kneeling fire. Hazard Force resistance selects awareness, pause or a directional stumble by rank. Trooper_SmackAway checks the quarter-clip delay and target reach while the original pose owns both channels."
+          "notes": "Academy no_groups selects seven-slot troop orders with weapon exclusions, hazard spacing and replacement on loss. Recent sight and formation gate firing. Slots five through seven reserve routed combat points or retain line positions. Flank arrival and firing verified after transient obstruction. Stationary friendly blockers kneel using the native crouch hull. Armored model declarations bind both transitions and kneeling fire. Hazard Force resistance selects awareness, pause or a directional stumble by rank. Trooper_SmackAway checks the quarter-clip delay and target reach while the original pose owns both channels."
         },
         "jk3mp": {
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
