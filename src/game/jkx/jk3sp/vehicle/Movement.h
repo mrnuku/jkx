@@ -58,6 +58,10 @@ constexpr float PilotFlankSpeed( float maximum, bool turbo, float distance, floa
 	return speed;
 }
 
+constexpr bool CanStrafeRam( int held, float speed ) {
+	return held >= 0 && held < 300 && speed > 400.0f;
+}
+
 constexpr bool PilotTurbo( float distance, float enemySpeed ) {
 	return distance > 3000.0f && enemySpeed > 20.0f;
 }

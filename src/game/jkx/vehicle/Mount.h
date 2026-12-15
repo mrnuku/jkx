@@ -9,6 +9,8 @@ public:
 	void Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
 				 float damageScale, int location ) override;
 
+	bool Collide( const trace_t &collision, const idVec3 &velocity ) override;
+	bool StartStrafeRam( bool right );
 	float Speed( ) const {
 		return speed;
 	}
@@ -40,6 +42,7 @@ private:
 	void ATSTAttack( );
 	jkxMount *AnimalUpdateLeader( );
 	void AnimalDefault( );
+	bool StrafeRam( int rightMove, bool flying );
 	bool FireATST( idEntity *owner, int index, const idVec3 &aim );
 	bool LaunchShot( idEntity *owner, int index, const char *name, const idVec3 &direction, const idVec3 *target,
 					 idVec3 &muzzle );

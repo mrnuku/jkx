@@ -94,6 +94,39 @@ def pursuit(q4, restore):
                 raise RuntimeError(f"Check pilot cooldown across restore {name}: {prior}, {resumed[:2]}")
 
 
+def ram(q4, side, restore):
+    sign = 1 if side == "right" else -1
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                "set g_skill 1", "devmap jk3/vehicle_course", "waitMsec 1200",
+                'spawn jk3_vehicle_swoop name ride angle 0 origin "-2500 -768 3" trace_vehicle 1 neverDormant 1 focusLength_enter 80',
+                'spawn jk3_vehicle_swoop name victim angle 0 origin "1000 -500 3" neverDormant 1',
+                "waitMsec 450", "setviewpos -2552 -768 72 32 0 0", "waitMsec 400",
+                "openq4_testInput 160 use", "waitMsec 1000", "openq4_testInput 2000 run forward 127",
+                "waitMsec 1800", f"openq4_testInput 96 run forward 127 {side} 127",
+                "testMission call placeVehicle",
+                "waitMsec 600", 'script "sys.println($victim.getOrigin())"', "waitMsec 200", "quit"]
+    if restore:
+        at = commands.index("waitMsec 600")
+        commands[at:at] = ["waitMsec 160", "saveGame course_ram", "wait 15", "loadGame course_ram"]
+    script = PROFILE / "jkx/maps/jk3/vehicle_course.script"
+    with script.open("x", encoding="ascii") as output:
+        output.write(f"void placeVehicle() {{ $victim.setOrigin($ride.getOrigin() + '144 {-96*sign} 0'); }}\n")
+    try:
+        log = run_course(q4, "vehicle-course-ram-" + side, commands)
+    finally:
+        script.unlink()
+    if restore and ("loading a v" not in log or "could not restore saved state" in log):
+        raise RuntimeError("Ram save failed to load")
+    launches = re.findall(r"^ram (\d+) ride right=(\d) speed=(\S+)", log, re.M)
+    hits = re.findall(r"^ramHit (\d+) ride victim=victim", log, re.M)
+    positions = re.findall(r"^[-\d.]+ ([-\d.]+) [-\d.]+$", log, re.M)
+    if not positions or (-768 - float(positions[-1])) * sign <= 96:
+        raise RuntimeError(f"No lateral displacement of the struck vehicle {positions}")
+    print(side, launches, hits, positions)
+    if len(launches) != 1 or int(launches[0][1]) != int(sign > 0) or len(hits) != 1:
+        raise RuntimeError(f"Check lateral contact {launches} {hits}")
+
+
 def ramp(q4):
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
                 "set g_skill 1", "devmap jk3/vehicle_course", "waitMsec 1200",
@@ -343,13 +376,16 @@ if __name__ == "__main__":
     parser.add_argument("--fire", action="store_true")
     parser.add_argument("--autonomous", choices=("jk2", "jk3"))
     parser.add_argument("--detour", action="store_true")
+    parser.add_argument("--ram", choices=("left", "right"))
     parser.add_argument("--ramp", action="store_true")
     parser.add_argument("--impact", action="store_true")
     parser.add_argument("--herd", action="store_true")
     parser.add_argument("--loss", action="store_true")
     parser.add_argument("--pair", action="store_true")
     args = parser.parse_args()
-    if args.ramp:
+    if args.ram:
+        ram(args.q4, args.ram, args.restore)
+    elif args.ramp:
         ramp(args.q4)
     elif args.impact:
         impact(args.q4, args.family)

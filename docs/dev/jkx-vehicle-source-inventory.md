@@ -173,3 +173,9 @@ Academy [FireVehicleWeapon](../../references/OpenJK/code/game/g_weapon.cpp#L1018
 With the rider looking down 32 degrees the old Swoop spent a round but the stationary target stayed at 1500 health. The staged --impact fixture now records 1500 to 1300 on one shot and 1999 rounds. The configurable walker records 1500 to 1425 and 49 rounds. Paired reload, configured walker alternate fire and Outcast legacy firing passed. This does not establish AI hit rates.
 
 The --ramp input originally stopped at X 1046 before the downslope ended. Extending the same forward input to 5400 ms passed the elevated platform at X -514 Z 149.4 and returned to X 1719 Z 17.8. Bank handling and landing reactions remain separate.
+
+### Lateral contact
+
+[StartStrafeRam](../../src/game/jkx/jk3sp/vehicle/Speeder.inl "jkxMount::StartStrafeRam") applies the [SP speed gate](../../references/OpenJK/code/game/SpeederNPC.cpp#L121) to measured velocity. A tap under 300 ms above 400 units/s requests eight steering-locked updates. [Collide](../../src/game/jkx/jk3sp/vehicle/Speeder.inl "jkxMount::Collide") uses Q4 contact and the [same-profile lateral test](../../references/OpenJK/code/game/g_active.cpp#L799). JKX remembers the struck vehicle to suppress repeated push on continuing contact. A pilot in close flank range evaluates the 1 in 3 draw below 150 units at 1 to 3 second intervals. That AI draw is source-only.
+
+Native checks cover 299 and 300 ms and speed 400 versus 401. On the course a 96 ms tap at 900 units/s triggered one contact 48 ms after launch in each direction. The left victim moved from Y -672 to -636. The right victim moved from -864 to -900 across reload after contact, without a repeated launch or hit. Paired pilot reload still passed. Impact effects, audio, airborne cases and the zero-hover cinematic model remain open.
