@@ -284,6 +284,8 @@ static bool VehicleSounds( assetSet_t &assets, const idDict &fields, idDict &see
 	return true;
 }
 
+#include "Q3VehicleEffects.inl"
+
 static bool VehicleActor( assetSet_t &assets, const idList<assetReference_t> &sources, const idStr &key,
 						  const idDict &fields, idDict &seen, idStr &sounds, idStr &output ) {
 	idDict npc;
@@ -304,7 +306,8 @@ static bool VehicleActor( assetSet_t &assets, const idList<assetReference_t> &so
 	output += "\"title\" \"jk3\"\n\"spawnclass\" \"jkxMount\"\n\"use_combat_bbox\" \"1\"\n\"sound_bone\" \"origin\"\n";
 	output += va( "\"def_position\" \"mount_%s_position\"\n\"mins\" \"-%d -%d 0\"\n\"maxs\" \"%d %d %d\"\n", seat,
 				  radius, radius, radius, radius, height );
-	if ( !VehicleSounds( assets, fields, seen, sounds, output ) || !VehicleTags( assets, model, fields, output ) ) {
+	if ( !VehicleExplosion( assets, fields, seen, sounds, output ) ||
+		 !VehicleSounds( assets, fields, seen, sounds, output ) || !VehicleTags( assets, model, fields, output ) ) {
 		return false;
 	}
 	skins += "|";
