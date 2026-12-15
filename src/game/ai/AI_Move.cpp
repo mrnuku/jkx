@@ -2790,6 +2790,9 @@ void idAI::GetAnimMoveDelta( const idMat3 &oldaxis, const idMat3 &axis, idVec3 &
 	idVec3 modelOrigin;
 
 	animator.GetDelta( gameLocal.time - gameLocal.msec, gameLocal.time, delta );
+	if ( IsType( jkxNPC::Type ) ) {
+		static_cast<jkxNPC *>( this )->UpdateGait( delta );
+	}
 	delta = axis * delta;
 
 	if ( modelOffset != vec3_zero ) {
