@@ -106,10 +106,12 @@
           "source": [
             "game/bg_vehicleLoad.cpp:BG_VehicleGetIndex"
           ],
-          "classification": "exclusive",
-          "notes": "Resolve authored vehicle block and equipment dependencies. No mobile runtime owner qualified.",
+          "classification": "specialized",
+          "owner": "src/tools/q3converter/Q3Vehicles.inl:Vehicles",
+          "decisionOwner": "JKX",
+          "notes": "Native profile import resolves equipment and shadowed identifiers. Runtime consumers and asset binding remain open.",
           "status": {
-            "behavior": "missing"
+            "behavior": "partial"
           }
         },
         "jk3mp": {
