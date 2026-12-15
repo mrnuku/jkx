@@ -21,7 +21,7 @@
           "classification": "specialized",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/vehicle/Mount.cpp:jkxMount::RunPrePhysics",
-          "notes": "Native conversion handles immediate misc_atst_drivable. Classic displays walker health. Native seats preserve player models. Forward run start gates motion through the final 100 ms. The legacy main and side banks use four animated muzzle tags. Dismount requests the title-specific owned weapon. Unarmed fallback and complete equipment restoration remain open.",
+          "notes": "Native conversion handles immediate misc_atst_drivable. Classic displays walker health. Native seats preserve player models. Forward run start gates motion through the final 100 ms. The legacy main and side banks use four animated muzzle tags. Component masks and surviving banks verified on reload. Dismount requests the title-specific owned weapon. Unarmed fallback and complete equipment restoration remain open.",
           "status": {
             "behavior": "partial"
           }
@@ -38,7 +38,7 @@
           "classification": "specialized",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/vehicle/Mount.cpp:jkxMount::RunPrePhysics",
-          "notes": "Native conversion handles immediate misc_atst_drivable. Classic displays walker health. Native seats preserve player models. Forward run start gates motion through the final 100 ms. The legacy main and side banks use four animated muzzle tags. Dismount requests the title-specific owned weapon. Unarmed fallback and complete equipment restoration remain open.",
+          "notes": "Native conversion handles immediate misc_atst_drivable. Classic displays walker health. Native seats preserve player models. Forward run start gates motion through the final 100 ms. The legacy main and side banks use four animated muzzle tags. Component masks and surviving banks verified on reload. Dismount requests the title-specific owned weapon. Unarmed fallback and complete equipment restoration remain open.",
           "status": {
             "behavior": "partial"
           }
@@ -65,7 +65,7 @@
           "classification": "specialized",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/sp/vehicle/Walker.inl:jkxMount::ATSTAttack",
-          "notes": "Immediate NPC_Droid_ATST converts to the autonomous owner. Select side or front gun by horizontal range, surviving gun joints and cooldown. Patrol, route recovery, hit-location delivery and visible component destruction are incomplete.",
+          "notes": "Immediate NPC_Droid_ATST converts to the autonomous owner. Select side or front gun by horizontal range, surviving gun joints and cooldown. Joint damage now suppresses named components. Patrol, route recovery and projectile hit-location delivery remain incomplete.",
           "status": {
             "behavior": "partial"
           }
@@ -82,7 +82,7 @@
           "classification": "specialized",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/sp/vehicle/Walker.inl:jkxMount::ATSTAttack",
-          "notes": "Immediate NPC_Droid_ATST converts to the autonomous owner. Select side or front gun by horizontal range, surviving gun joints and cooldown. Patrol, route recovery, hit-location delivery and visible component destruction are incomplete.",
+          "notes": "Immediate NPC_Droid_ATST converts to the autonomous owner. Select side or front gun by horizontal range, surviving gun joints and cooldown. Joint damage now suppresses named components. Patrol, route recovery and projectile hit-location delivery remain incomplete.",
           "status": {
             "behavior": "partial"
           }
