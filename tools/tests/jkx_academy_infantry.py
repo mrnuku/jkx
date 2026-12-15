@@ -19,6 +19,7 @@ GROUPS = {
     "rocket": (("rockettrooper2officer", 420), ("rockettrooper2", 420)),
     "lane": (),
     "shove": (),
+    "perch": (),
     "flank": (),
     "backoff": (),
     "heavy": (("hazardtrooper", 420), ("hazardtrooperconcussion", 420)),
@@ -104,6 +105,15 @@ def run(q4, skill, group):
                          "waitMsec 2200", "testMission scout",
                          f'spawn func_static name barrier angle 0 origin "406 -4656 320" mins "-10 -{width} -40" maxs "10 {width} 150" solid 1', "testMission barrier",
                          "waitMsec 6000", "testMission scout", "remove barrier", "remove mark", "remove scout", "waitMsec 1000"]
+    if group == "perch":
+        commands += ["setviewpos 294 -4843 510 90", "waitMsec 1000",
+                     'spawn func_static name rim combat_point 1 spawnflags 32 solid 0 origin "445 -4716 390"',
+                     'spawn func_static name ridge combat_point 1 spawnflags 32 solid 0 origin "445 -4770 409"',
+                     'spawn rosh_penin_noforce name mark team 0 ignore_enemies 1 health 5000 follow_distance 900 origin "224 -4656 315" angle 0 passive 1 neverDormant 1',
+                     'spawn academy_boba_fett name fett team 1 bobaCount 5 no_enemy_chase 1 Boba_TacticsSelect 99999 no_acrobatics 1 origin "502 -4656 385" angle 180 neverDormant 1',
+                     "waitMsec 650", 'spawn func_static name screen angle 0 origin "406 -4656 318" mins "-10 -23 -40" maxs "10 23 122" solid 1',
+                     f'testMission call obscure "configs/{label}.script"', "waitMsec 2000", "testMission call releaseFett",
+                     "waitMsec 4200", "testMission fett", "remove screen", "waitMsec 22800", "testMission fett"]
     if group == "flank":
         commands += ["setviewpos 294 -4843 510 90", "waitMsec 1000",
                      'spawn func_static name perch3 combat_point 1 solid 0 origin "445 -4716 390"',
@@ -128,6 +138,10 @@ def run(q4, skill, group):
     commands += ["quit"]
     with cfg.open("x", encoding="ascii") as output:
         output.write("\n".join(commands) + "\n")
+    if group == "perch":
+        with cfg.with_suffix(".script").open("x", encoding="ascii") as script:
+            script.write('void obscure() { entity wall = sys.getEntity("screen"); wall.setContents(3); }\n')
+            script.write('void releaseFett() { entity actor = sys.getEntity("fett"); actor.setKey("no_enemy_chase","0"); actor.setKey("Boba_TacticsSelect","0"); }\n')
     if group in ("counter", "resist"):
         with cfg.with_suffix(".script").open("x", encoding="ascii") as script:
             for rank in (1, 2, 3):
@@ -140,7 +154,7 @@ def run(q4, skill, group):
                          180, visible=True)
     finally:
         cfg.unlink(missing_ok=True)
-        if group in ("counter", "resist"):
+        if group in ("counter", "resist", "perch"):
             cfg.with_suffix(".script").unlink(missing_ok=True)
     assert not re.search(r"WARNING: .*file effects/jk3/(?:boba|rockettrooper)/.*\.fx, line", log)
     if group == "backoff":
@@ -175,6 +189,23 @@ def run(q4, skill, group):
             else:
                 expected = "BOTH_RESISTPUSH" if choice == "0" else "BOTH_KNOCKDOWN"
             assert legs.startswith(expected) and legs == torso, (expected, legs, torso)
+    if group == "perch":
+        print(*re.findall(r"JK3_BOBA.*", log), sep="\n")
+        visits = log.split("JK3_BOBA_POINT actor=fett goal=")[1:]
+        assert len(visits) >= 2 and visits[0].split()[0] != visits[1].split()[0]
+        ready = re.search(r"JK3_BOBA_PERCH actor=fett range=([.\d]+) t=(\d+) until=(\d+)", visits[0])
+        assert ready and float(ready[1]) < 50
+        shot = "WEAPON_SHOT actor=fett weapon=weapon_disruptor"
+        assert shot not in visits[0][:ready.start()] and shot in visits[0][ready.end():]
+        start = int(re.search(r"weapon=disruptor flame=0 t=(\d+)", visits[0])[1])
+        assert 15000 <= int(ready[3]) - start <= 25000
+        assert "JK3_BOBA_PERCH actor=fett" in visits[1] and shot in visits[1]
+        for charge in log.split("JK3_BOBA_CHARGE actor=fett ")[1:]:
+            begin, end = map(int, re.match(r"t=(\d+) fire=(\d+)", charge).groups())
+            assert 1000 <= end - begin <= 3000
+            attack = re.search(r"(\d+) fett: attack disruptor ", charge)
+            if attack:
+                assert int(attack[1]) >= end
     if group == "flank":
         print(*re.findall(r"JK3_(?:FLANK|TROOP) actor=squad4.*", log), sep="\n")
         assert re.search(r"JK3_FLANK actor=squad4 goal=(?:perch3|south|north|west) ", log)
