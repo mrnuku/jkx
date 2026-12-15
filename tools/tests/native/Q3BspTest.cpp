@@ -2399,6 +2399,19 @@ static void TestKejimPostExit( ) {
 			   strstr( map, "\"source_targetname\" \"to_kejim_base\"" ) != NULL &&
 			   strstr( map, "\"nextMap\" \"q3convert/explicit_base\"" ) != NULL && strstr( map, "artus_mine" ) == NULL,
 		   "Post exit lost its explicit native destination or source identity" );
+	memcpy( runner.nextMap, "+ingameMissionSelect", sizeof( "+ingameMissionSelect" ) );
+	memcpy( runner.tierStory, "++", sizeof( "++" ) );
+	memcpy( runner.storyHead, "luke", sizeof( "luke" ) );
+	memcpy( runner.weaponMenu, "1", sizeof( "1" ) );
+	memcpy( runner.exitFlags, "2", sizeof( "2" ) );
+	testFile_t menu;
+	Check( WriteCollisionMap( bsp, 0, menu, settings, report ), "menu exit export failed" );
+	menu.bytes.Append( 0 );
+	const char *textMenu = reinterpret_cast<const char *>( menu.bytes.Ptr( ) );
+	Check( strstr( textMenu, "\"nextMap\" \"+ingameMissionSelect\"" ) &&
+			   strstr( textMenu, "\"tier_storyinfo\" \"++\"" ) && strstr( textMenu, "\"storyhead\" \"luke\"" ) &&
+			   strstr( textMenu, "\"weapon_menu\" \"1\"" ) && strstr( textMenu, "\"spawnflags\" \"2\"" ),
+		   "menu exit metadata changed" );
 }
 
 static void TestMaglockWriter( ) {
