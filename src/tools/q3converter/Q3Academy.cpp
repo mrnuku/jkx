@@ -1381,6 +1381,11 @@ bool FollowupCast( assetSet_t &assets, bool plan ) {
 			 !SkinJob( assets, sources, "stormtrooper", "y1b_trooper", out ) ) {
 			return false;
 		}
+		// StormTrooper's final walkSpeed and runSpeed in stormtrooper.npc.
+		out += "skeletal-clip models/players/stormtrooper/model.glm models/players/_humanoid/_humanoid.gla "
+			   "y1b_trooper_walk BOTH_WALK1 55\n"
+			   "skeletal-clip models/players/stormtrooper/model.glm models/players/_humanoid/_humanoid.gla "
+			   "y1b_trooper_run BOTH_RUN1 200\n";
 		out += "skeletal-skin models/players/howler/model.glm models/players/howler/howler.gla "
 			   "models/players/howler/model_default.skin y1b_howler\n";
 		const char *poses[] = { "BOTH_STAND1", "BOTH_WALK1", "BOTH_RUN1", "BOTH_PAIN1", "BOTH_DEATH1", "BOTH_ATTACK1" };
@@ -1425,7 +1430,10 @@ bool FollowupCast( assetSet_t &assets, bool plan ) {
 			return false;
 		}
 	}
-	if ( !Actor( "y1b_trooper", "y1b_trooper", out, NULL, NULL, true, true, "BOTH_ATTACK3" ) ) {
+	idDict trooperGaits;
+	trooperGaits.Set( "walk", "models/jk3/y1b_trooper_walk.md5anim" );
+	trooperGaits.Set( "run", "models/jk3/y1b_trooper_run.md5anim" );
+	if ( !Actor( "y1b_trooper", "y1b_trooper", out, NULL, &trooperGaits, true, true, "BOTH_ATTACK3" ) ) {
 		return false;
 	}
 	out += "entityDef academy_stormtrooper\n{\n\"inherit\" \"stormtrooper\"\n\"title\" \"jk3\"\n"
