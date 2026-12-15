@@ -713,6 +713,15 @@ def run(q4, family, restore, destroy, hud, fire):
         events = re.findall(r"^(?:drive|vehicleShot) (\d+) ride ", log, re.M)
         if deadline <= start or not events or min(map(int, events)) < deadline:
             raise RuntimeError(f"Premature vehicle control {boarding}, {events[:3]}")
+    if speeder and not destroy:
+        starts = re.findall(r"^exhaust (\d+) ride on bolts=2 start=(\S+) .* tip=(\S+) ", log, re.M)
+        stops = re.findall(r"^exhaust (\d+) ride off", log, re.M)
+        if not starts or len(starts) != len(stops) or any(float(end) >= float(base) for _, base, end in starts):
+            raise RuntimeError(f"Check both rear-facing exhaust tags and throttle release {starts} {stops}")
+        if int(starts[0][0]) < deadline or int(stops[-1]) <= int(starts[-1][0]):
+            raise RuntimeError("Exhaust escaped valid driving interval")
+        if restore and not re.search(r"loading a v.*?^exhaust \d+ ride on bolts=2", log, re.S | re.M):
+            raise RuntimeError("Exhaust failed to rebuild from restored seat input")
     if animal and not destroy:
         release = int(re.search(r"mount (\d+) ride released force=0", log)[1])
         herd_ticks = [int(t) for t in re.findall(r"^herd (\d+) ride ", log, re.M)]

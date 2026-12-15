@@ -87,6 +87,56 @@ static bool VehicleModels( assetSet_t &assets, const idDict &fields, idDict &see
 	return true;
 }
 
+// SpeederNPC::Update starts the bolted cylinder on each numbered exhaust.
+static bool VehicleBurner( assetSet_t &assets, idStr &output ) {
+	idList<byte> bytes;
+	const char	*path = "effects/ships/burner.efx";
+	if ( !Source( assets, path, bytes ) ) {
+		return false;
+	}
+	idLexer lex( ( const char * )bytes.Ptr( ), bytes.Num( ) - 1, path, lexerFlags );
+	if ( !lex.ExpectTokenString( "repeatDelay" ) ) {
+		return false;
+	}
+	const int delay = lex.ParseInt( );
+	if ( delay <= 0 || !lex.ExpectTokenString( "Cylinder" ) || !lex.ExpectTokenString( "{" ) ) {
+		return false;
+	}
+	idToken field;
+	idDict	fields;
+	while ( lex.ReadToken( &field ) && field != "shaders" ) {
+		if ( !lex.ExpectTokenString( "{" ) ) {
+			return false;
+		}
+		idToken key;
+		while ( lex.ReadToken( &key ) && key != "}" ) {
+			idStr value;
+			lex.ReadRestOfLine( value );
+			value.StripTrailingWhitespace( );
+			fields.Set( field + "." + key, value );
+		}
+	}
+	range_t size;
+	range_t tip;
+	range_t length;
+	range_t end;
+	range_t rgb;
+	range_t tint;
+	if ( !lex.ExpectTokenString( "[" ) || !lex.ExpectTokenString( "gfx/effects/fl_blue2orange" ) ||
+		 !lex.ExpectTokenString( "]" ) || !lex.ExpectTokenString( "}" ) || lex.HadError( ) ||
+		 !size.Read( fields, "size.end" ) || !tip.Read( fields, "size2.start" ) ||
+		 !length.Read( fields, "length.start" ) || !end.Read( fields, "length.end" ) ||
+		 !rgb.Read( fields, "rgb.start", 6 ) || !tint.Read( fields, "rgb.end", 6 ) ) {
+		return false;
+	}
+	output += "\"mtr_exhaust\" \"jk3/ships/burner\"\n";
+	output += va( "\"burnerDelay\" \"%d\"\n\"burnerSize\" \"%g %g %g\"\n\"burnerLength\" \"%g %g %g\"\n", delay,
+				  size.v[ 0 ], size.v[ 1 ], tip.v[ 0 ], length.v[ 0 ], end.v[ 0 ], end.v[ 1 ] );
+	output += va( "\"burnerRGB\" \"%g %g %g\"\n\"burnerEndRGB\" \"%g %g %g\"\n", rgb.v[ 0 ], rgb.v[ 1 ], rgb.v[ 2 ],
+				  tint.v[ 0 ], tint.v[ 1 ], tint.v[ 2 ] );
+	return true;
+}
+
 static bool VehicleTags( assetSet_t &assets, const idStr &model, const idDict &fields, idStr &output ) {
 	const idStr		 root = "models/players/" + model + "/";
 	assetReference_t ref;
@@ -103,12 +153,19 @@ static bool VehicleTags( assetSet_t &assets, const idStr &model, const idDict &f
 		return false;
 	}
 	const bool walker = !idStr::Icmp( fields.GetString( "type" ), "VH_WALKER" );
-	for ( int n = 0; n <= 10; ++n ) {
-		if ( n == 0 ? walker : !fields.FindKey( va( "weapMuzzle%d", n ) ) ) {
+	const bool burner = !idStr::Icmp( fields.GetString( "exhaustFX" ), "ships/burner" );
+	if ( burner && !VehicleBurner( assets, output ) ) {
+		return false;
+	}
+	for ( int n = 0; n <= ( burner ? 14 : 10 ); ++n ) {
+		const bool exhaust = n > 10;
+		if ( n == 0 ? walker : !exhaust && !fields.FindKey( va( "weapMuzzle%d", n ) ) ) {
 			continue;
 		}
-		const idStr tag	   = n ? va( walker ? "*flash%d" : "*muzzle%d", n ) : "*driver";
-		const idStr prefix = n ? va( "muzzle%d", n ) : "driver";
+		const idStr tag	   = exhaust ? va( "*exhaust%d", n - 10 )
+							 : n	 ? va( walker ? "*flash%d" : "*muzzle%d", n )
+									 : "*driver";
+		const idStr prefix = exhaust ? va( "exhaust%d", n - 10 ) : n ? va( "muzzle%d", n ) : "driver";
 		bool		found  = false;
 		for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
 			glmSurface_t surface;
@@ -132,6 +189,9 @@ static bool VehicleTags( assetSet_t &assets, const idStr &model, const idDict &f
 				}
 			}
 			found = true;
+			break;
+		}
+		if ( exhaust && !found && n > 11 ) {
 			break;
 		}
 		if ( !found ) {
@@ -384,6 +444,15 @@ static bool Vehicles( assetSet_t &assets, const idStr &task ) {
 		return false;
 	}
 	if ( !actors.IsEmpty( ) ) {
+		// fl_blue2orange uses additive scroll, a fivefold wrap and constant wave gain.
+		if ( actors.Find( "\"burnerDelay\"" ) >= 0 &&
+			 ( !CopyImage( assets, "gfx/effects/fl_blue2orange.jpg", "textures/jk3/ships/fl_blue2orange.jpg" ) ||
+			   !WriteText( "materials/jk3/vehicle_burner.mtr",
+						   "jk3/ships/burner\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend add\n"
+						   "map textures/jk3/ships/fl_blue2orange\nscale 5, 1\nscroll time * 0.03, "
+						   "0\nvertexColor\n}\n}\n" ) ) ) {
+			return false;
+		}
 		return WalkerTags( assets, "jk3", actors ) && WriteText( "def/jk3_vehicle_actors.def", actors );
 	}
 	if ( !models.IsEmpty( ) ) {

@@ -204,9 +204,128 @@ void jkxMount::GetEyePosition( int position, idVec3 &origin, idMat3 &axis ) {
 	origin = trace.endpos;
 }
 
+jkxMount::~jkxMount( ) {
+	StopExhaust( );
+}
+
+void jkxMount::StopExhaust( ) {
+	if ( exhaustHandle != -1 ) {
+		gameRenderWorld->FreeEntityDef( exhaustHandle );
+		exhaustHandle = -1;
+		if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
+			gameLocal.Printf( "exhaust %d %s off\n", gameLocal.time, GetName( ) );
+		}
+	}
+	if ( exhaustModel ) {
+		renderModelManager->FreeModel( exhaustModel );
+		exhaustModel = NULL;
+	}
+}
+
+// SpeederNPC::Update gates both bolts on longitudinal input, including reverse.
+// Render handles are transient. The seat command rebuilds them after load.
+void jkxMount::UpdateExhaust( ) {
+	const int delay = spawnArgs.GetInt( "burnerDelay" );
+	if ( delay <= 0 || !gameLocal.isNewFrame ) {
+		return;
+	}
+	if ( !HasDrivers( ) || health <= 0 || IsHidden( ) || vfl.scripted || IsFrozen( ) || !IsMovementEnabled( ) ||
+		 !GetPosition( 0 )->mInputCmd.forwardmove ) {
+		StopExhaust( );
+		return;
+	}
+	const idMaterial *shader = declManager->FindMaterial( spawnArgs.GetString( "mtr_exhaust" ), false );
+	if ( !shader ) {
+		return;
+	}
+	if ( !exhaustModel ) {
+		exhaustModel = renderModelManager->AllocModel( );
+	}
+	exhaustModel->InitEmpty( "_vehicle_exhaust" );
+	const idVec3	sizes	= spawnArgs.GetVector( "burnerSize" );
+	const idVec3	lengths = spawnArgs.GetVector( "burnerLength" );
+	const idVec3	rgb		= spawnArgs.GetVector( "burnerRGB" );
+	const idVec3	end		= spawnArgs.GetVector( "burnerEndRGB" );
+	idRandom		random( gameLocal.time / delay + entityNumber );
+	constexpr int	sides = 12;
+	constexpr int	bolts = 4;
+	srfTriangles_t *tris  = exhaustModel->AllocSurfaceTriangles( bolts * ( sides + 1 ) * 2, bolts * sides * 6 );
+	tris->numVerts		  = 0;
+	tris->numIndexes	  = 0;
+	tris->bounds.Clear( );
+	tris->tangentsCalculated = true;
+	for ( int i = 1; i <= bolts; ++i ) {
+		idVec3 base;
+		idVec3 first;
+		idVec3 second;
+		if ( !TagPoint( va( "exhaust%d", i ), base ) || !TagPoint( va( "exhaust%dVertex0", i ), first ) ||
+			 !TagPoint( va( "exhaust%dVertex1", i ), second ) ) {
+			break;
+		}
+		// FxSystem's bolt axis zero is the GLM tag's positive Y axis.
+		idVec3 side = first - base;
+		side.Normalize( );
+		idVec3 axis = second - first;
+		axis -= side * ( side * axis );
+		axis.Normalize( );
+		const float endRadius = sizes.x + random.RandomFloat( ) * ( sizes.y - sizes.x );
+		const float radius	  = 1.0f + random.RandomFloat( ) * ( endRadius - 1.0f );
+		const float endLength = lengths.y + random.RandomFloat( ) * ( lengths.z - lengths.y );
+		const float length	  = lengths.x + random.RandomFloat( ) * ( endLength - lengths.x );
+		// Constant gain from the fl_blue2orange shader wave at phase 0.6.
+		const idVec3 tint  = ( rgb + ( end - rgb ) * random.RandomFloat( ) ) * 0.524f;
+		const int	 start = tris->numVerts;
+		for ( int j = 0; j <= sides; ++j ) {
+			const float	 u		= float( j ) / sides;
+			const idVec3 radial = idRotation( vec3_origin, axis, u * 360.0f ) * side;
+			for ( int k = 0; k < 2; ++k ) {
+				idDrawVert &v = tris->verts[ tris->numVerts++ ];
+				v.Clear( );
+				v.xyz = base + ( k ? axis * length + radial * sizes.z : radial * radius );
+				v.st.Set( u, float( k ) );
+				v.SetColor( PackColor( idVec4( tint.x, tint.y, tint.z, 1 ) ) );
+				tris->bounds.AddPoint( v.xyz );
+			}
+			if ( j < sides ) {
+				const int offsets[] = { 0, 1, 2, 2, 1, 3 };
+				for ( int offset : offsets ) {
+					tris->indexes[ tris->numIndexes++ ] = start + j * 2 + offset;
+				}
+			}
+		}
+	}
+	modelSurface_t surface = { };
+	surface.shader		   = shader;
+	surface.geometry	   = tris;
+	exhaustModel->AddSurface( surface );
+	if ( !tris->numVerts ) {
+		StopExhaust( );
+		return;
+	}
+	renderEntity_t effect = { };
+	effect.entityNum	  = entityNumber;
+	effect.origin		  = renderEntity.origin;
+	effect.axis			  = renderEntity.axis;
+	effect.bounds		  = tris->bounds.Expand( 1 );
+	effect.hModel		  = exhaustModel;
+	effect.forceUpdate	  = true;
+	effect.noShadow		  = true;
+	if ( exhaustHandle == -1 ) {
+		exhaustHandle = gameRenderWorld->AddEntityDef( &effect );
+		if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
+			gameLocal.Printf( "exhaust %d %s on bolts=%d start=%s tip=%s\n", gameLocal.time, GetName( ),
+							  tris->numVerts / ( ( sides + 1 ) * 2 ), tris->verts[ 0 ].xyz.ToString( 1 ),
+							  tris->verts[ 1 ].xyz.ToString( 1 ) );
+		}
+	} else {
+		gameRenderWorld->UpdateEntityDef( exhaustHandle, &effect );
+	}
+}
+
 void jkxMount::Think( ) {
 	// Keep Q4's seat and physics tick without accumulating a second root delta.
 	rvVehicle::Think( );
+	UpdateExhaust( );
 	const int frames = spawnArgs.GetInt( "ramFrames" );
 	if ( frames && !IsFrozen( ) && !vfl.scripted && IsMovementEnabled( ) ) {
 		spawnArgs.SetInt( "ramFrames", frames + ( frames < 0 ? 1 : -1 ) );

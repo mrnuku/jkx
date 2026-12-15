@@ -4,6 +4,7 @@
 class jkxMount : public rvVehicleAnimated {
 public:
 	CLASS_PROTOTYPE( jkxMount );
+	~jkxMount( ) override;
 	void Spawn( );
 	const char *ExitWeapon( ) const;
 	bool GetNominalShotRay( idVec3 &start, idVec3 &direction );
@@ -34,6 +35,10 @@ public:
 	void Restore( idRestoreGame *savefile );
 
 private:
+	idRenderModel *exhaustModel	 = NULL;
+	int			   exhaustHandle = -1;
+	void StopExhaust( );
+	void UpdateExhaust( );
 	void Event_DeathUpdate( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location );
 	bool HoverSupport( float hoverHeight, float &lift );
 	void MoveSpeeder( bool flying, float lift, const idVec3 &wishVelocity );
