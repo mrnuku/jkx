@@ -3,6 +3,7 @@
 
 #include "../Game_local.h"
 #include "../bots/Bot.h"
+#include "../jkx/sp/MovementSpeed.h"
 
 CLASS_DECLARATION( idPhysics_Actor, idPhysics_Player )
 END_CLASS
@@ -772,10 +773,16 @@ void idPhysics_Player::AirMove( void ) {
 	wishvel -= (wishvel * gravityNormal) * gravityNormal;
 	wishdir = wishvel;
 	wishspeed = wishdir.Normalize();
-	wishspeed *= scale;
+	const bool campaign = self && !gameLocal.isMultiplayer && self->GetGameTitle( ) != jkx::TITLE_UNSET;
+	if ( campaign ) {
+		wishspeed =
+			jkx::AirWishSpeed( wishspeed, ( command.buttons & BUTTON_RUN ) != 0, current.velocity * wishdir < 0.0f );
+	} else {
+		wishspeed *= scale;
+	}
 
 	// not on ground, so little effect on velocity
-	idPhysics_Player::Accelerate( wishdir, wishspeed, Pm_AirAccelerate() );
+	idPhysics_Player::Accelerate( wishdir, wishspeed, campaign ? jkx::airAccelerate : Pm_AirAccelerate( ) );
 
 	// we may have a ground plane that is very steep, even
 	// though we don't have a groundentity
@@ -857,7 +864,11 @@ void idPhysics_Player::WalkMove( void ) {
 
 	// lower acceleration (control) when on slippery stuff or being smacked around
 	bool fLowControl = ( ( current.movementFlags & PMF_TIME_KNOCKBACK ) || ( groundMaterial && groundMaterial->GetSurfaceFlags() & SURF_SLICK ) );
-	accelerate = fLowControl ? Pm_AirAccelerate() : Pm_Accelerate();
+	if ( self && !gameLocal.isMultiplayer && self->GetGameTitle( ) != jkx::TITLE_UNSET ) {
+		accelerate = fLowControl ? jkx::airAccelerate : jkx::groundAccelerate;
+	} else {
+		accelerate = fLowControl ? Pm_AirAccelerate( ) : Pm_Accelerate( );
+	}
 	idPhysics_Player::Accelerate( wishdir, wishspeed, accelerate );
 	if ( fLowControl ) {
 		current.velocity += gravityVector * frametime;

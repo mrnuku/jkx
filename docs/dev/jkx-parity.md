@@ -12,7 +12,7 @@ Pending means the responsibility register is incomplete. Only reviewed scope unl
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | JK2SP | 1,607 | 496 | 264 / 3,487 | 542 | 2,945 | Pending | Pending | Pending | — | Pending |
 | JK2MP | 838 | 255 | 277 / 3,382 | 343 | 3,039 | Pending | Pending | Pending | — | Pending |
-| JK3SP | 1,598 | — | 118 / 4,649 | 574 | 4,075 | Pending | Pending | Pending | — | Pending |
+| JK3SP | 1,598 | — | 120 / 4,649 | 574 | 4,075 | Pending | Pending | Pending | — | Pending |
 | JK3MP | 1,558 | — | 4 / 6,006 | 553 | 5,453 | Pending | Pending | Pending | — | Pending |
 
 ¹ Cross-linked counts distinct Outcast definitions listed with JKX functions in numbered SP rows or MP decision, partial and native mappings. This includes adjacent responsibilities and partial ports. Each definition counts once even when several reports cite it. Academy lacks this structured pairing import. Cited includes name candidates. Assigned counts distinct source definitions attached to registered responsibilities, including unresolved candidates. Reviewed counts semantic dispositions imported from the JK2MP crosswalk plus explicit definition reviews, counted once. Other prose findings await indexing. An unassigned definition may already have working code.
@@ -25,7 +25,7 @@ Each cell shows raw citations · reviewed / eligible definitions by primary sour
 
 | Subsystem | Responsibilities | JK2SP | JK2MP | JK3SP | JK3MP |
 |---|---:|---:|---:|---:|---:|
-| [Player](jkx-player-source-inventory.md) | 32 | 161 · 23/243 · 10/32 | 82 · 41/203 · 21/33 | 154 · 18/361 · 5.13/37 | 89 · 0/341 · 0/33 |
+| [Player](jkx-player-source-inventory.md) | 32 | 161 · 23/243 · 10/32 | 82 · 41/203 · 21/33 | 154 · 20/361 · 7.13/37 | 89 · 0/341 · 0/33 |
 | [Combat](jkx-combat-source-inventory.md) | 6 | 25 · 4/42 · 4/7 | 14 · 1/28 · 0/7 | 25 · 1/46 · 0/7 | 17 · 0/43 · 0/7 |
 | [World](jkx-world-source-inventory.md) | 19 | 136 · 18/291 · 16.33/27 | 124 · 0/160 · 0/17 | 142 · 4/340 · 6/30 | 130 · 0/280 · 0/19 |
 | [Presentation](jkx-presentation-source-inventory.md) | 27 | 271 · 18/817 · 11/19 | 232 · 35/687 · 3/28 | 271 · 7/896 · 2/19 | 234 · 0/875 · 0/28 |
@@ -70,7 +70,7 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 366 | 229.67 | 33.5 | 0 | 1.5 | 101.33 | 55 | 0 | 0 | 0 |
 | JK2MP | 285 | 90.5 | 63.5 | 15 | 0 | 116 | 55.5 | 0 | 0 | 0 |
-| JK3SP | 422 | 55.91 | 65.09 | 2 | 1 | 298 | 24.6 | 0 | 0 | 0 |
+| JK3SP | 422 | 57.91 | 65.09 | 2 | 1 | 296 | 24.6 | 0 | 0 | 0 |
 | JK3MP | 436 | 0 | 0 | 20 | 0 | 416 | 0 | 0 | 0 | 0 |
 
 ## Decision ownership
@@ -79,9 +79,9 @@ Count each registered outcome once, including partial work. Q4 owns inherited de
 
 | Variant | Q4 | Q4+JKX | JKX | Missing | Unresolved | Retain | Extract | SDK share |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 11 | 11 | 248 | 0 | 106 | 11 | 0 | 8.1% |
+| JK2SP | 10 | 12 | 248 | 0 | 106 | 12 | 0 | 8.1% |
 | JK2MP | 25 | 6 | 126 | 14 | 117 | 3 | 3 | 19.7% |
-| JK3SP | 1 | 9 | 129 | 2 | 308 | 9 | 0 | 7.2% |
+| JK3SP | 1 | 11 | 129 | 2 | 306 | 11 | 0 | 8.5% |
 | JK3MP | 0 | 0 | 0 | 14 | 422 | 0 | 0 | — |
 
 Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+JKX / JKX counts. A dash means no attributed outcomes.
@@ -96,7 +96,7 @@ Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+
 | [Modes](jkx-modes-source-inventory.md) | — | 0 / 0 / 1 | — | — |
 | [Network](jkx-network-source-inventory.md) | — | 4 / 2 / 4 | — | — |
 | [Npc](jkx-npc-source-inventory.md) | 0 / 1 / 43 | — | 0 / 0 / 22 | — |
-| [Player](jkx-player-source-inventory.md) | 3 / 2 / 7 | 18 / 0 / 6 | 1 / 0 / 14 | — |
+| [Player](jkx-player-source-inventory.md) | 2 / 3 / 7 | 18 / 0 / 6 | 1 / 2 / 14 | — |
 | [Presentation](jkx-presentation-source-inventory.md) | 0 / 0 / 12 | 0 / 0 / 15 | 0 / 0 / 2 | — |
 | [Saber](jkx-saber-source-inventory.md) | 0 / 0 / 41 | 0 / 0 / 39 | 0 / 0 / 7 | — |
 | [Systems](jkx-systems-source-inventory.md) | 3 / 2 / 1 | — | 0 / 1 / 0 | — |

@@ -170,6 +170,12 @@ P02. Before correction, [AdjustSpeed](../../src/game/Player.cpp "idPlayer::Adjus
 
 The first extraction moves the existing Academy calculation to [ClientAlterSpeed](../../src/game/jkx/sp/MovementSpeed.h) without changing its callers or decision order. Five native regression cases cover ordinary running, backwards heavy attack, spinning, medium attack input and airborne reversal.
 
+### Campaign gait and acceleration
+
+Both SP games use 127/64 run/walk keyboard commands (cl_input.cpp), a 250 base and a half-speed duck cap. PM_AirMove discards PM_CmdScale and uses raw command length with 1.35 reversal. JKX converts Q4 run intent at the speed boundary, keeps the weapon's committed style, and supplies acceleration 12/4 on ground/air to native WalkMove and AirMove. Q4 owns integration, slopes, friction, standing clearance and step collision. JK2MP and JK3MP bg_pmove.c use their own 10/1 defaults. Neither SP setting enters prediction.
+
+Pit runtime, isolated profile, ordinary 127 commands sampled every 140 ms after settling on world support. Before the course edge, saber and Bryar runs reached 250, walk 126, crouch 125 and reverse run 187 units/s. Attack held forward yielded 250/212/175 by style. The course turns near x=944, so later X-only readings do not measure free running. Native fixture covers raw air control, reversal, attack order, walking and grounded backpedalling. Air reversal has no live measurement yet.
+
 ## Academy movement
 
 The four bg_pmove implementations contain PM_CheckJump, PM_CrashLand, PM_CheckDuck, PM_Footsteps and PM_TryRoll. Outcast SP and Academy SP agree on the 32/96/192/384 unit ascent caps. Both MP implementations predict user commands separately. Academy MP has rebound animations but lacks the SP long leap branch. SP long leap checks the Speed activation age in milliseconds. PM_AdjustAngleForWallRunUp tests view-relative forward clearance. PM_AdjustAngleForWallJump consumes the remaining animation timer and wall direction. The active single-saber lateral returns in bg_panimate select a left cartwheel and right aerial. In bg_pmove the separate ground-only player cartwheel assignment is commented out. NPC and debug-only branches are separate.
@@ -182,7 +188,7 @@ PM_GrabWallForJump records one of four view-relative directions. The normal play
 
 Both SP versions use the current running legs, unlocked doors and glass exceptions, and halve impact severity on a successful landing roll. Water scaling remains specialized. Q4 owns duck clearance. The staff SoulCal cancellation depends on staff execution.
 
-ClientAlterSpeed in Academy g_active.cpp selects 250 units/s before modifiers. This matters because the 160 Q4 default cannot reach the vertical wall approach requirement using ordinary run input. JK3SP applies single-saber backward attacks, spin slowdown, held attack, grounded backward running and a half-speed duck cap. Q4 retains walk input, integration, swimming, ladder control and the standing clearance test. Rage recovery, held victims, dual sabers, staff and custom moveSpeedScale remain dependencies.
+At the original Academy milestone, ClientAlterSpeed in Academy g_active.cpp selects 250 units/s before modifiers. This matters because the 160 Q4 default cannot reach the vertical wall approach requirement using ordinary run input. JK3SP applies single-saber backward attacks, spin slowdown, held attack, grounded backward running and a half-speed duck cap. Q4 retains walk input, integration, swimming, ladder control and the standing clearance test. Rage recovery, held victims, dual sabers, staff and custom moveSpeedScale remain dependencies.
 
 P03 and P04 ownership. The 500 ms airborne forward tap now explicitly requires JK2SP. Academy retains its takeoff and rebound decisions. Both campaigns can resolve the selected actor through sp/LookEnemy.h with spawn ID validation. Selection and debounce remain with UpdatePlayerLookEnemy (M066). RollPathClear is a common trace result policy.
 

@@ -2993,10 +2993,11 @@
       "outcomes": {"integrate": "Integrate ground movement and step across obstacles"},
       "variants": {
         "jk2sp": {
-          "decisionOwner": "Q4",
+          "decisionOwner": "Q4+JKX",
+          "boundary": {"intent": "intentional", "reason": "JKX selects 250 base, 64/127 walking and 12 ground acceleration. Q4 integrates velocity and resolves collisions."},
           "source": ["game/bg_pmove.cpp:PM_WalkMove"],
-          "classification": "native",
-          "notes": "P02 uses Q4 contacts and command axes.",
+          "classification": "common",
+          "notes": "P02 campaign movement speed. See the player crosswalk for the SP command and saber restrictions.",
           "status": {"integrate": "implemented"},
           "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::WalkMove",
           "reference": "jkx-player-source-inventory.md",
@@ -3013,10 +3014,14 @@
           "reviewed": ["game/bg_pmove.c:PM_WalkMove"]
         },
         "jk3sp": {
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::WalkMove",
+          "reviewed": ["game/bg_pmove.cpp:PM_WalkMove"],
+          "decisionOwner": "Q4+JKX",
+          "boundary": {"intent": "intentional", "reason": "JKX selects 250 base, 64/127 walking and 12 ground acceleration. Q4 integrates velocity and resolves collisions."},
           "source": ["game/bg_pmove.cpp:PM_WalkMove"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"integrate": "open"},
+          "classification": "common",
+          "notes": "P02 campaign movement speed. See the player crosswalk for the SP command and saber restrictions.",
+          "status": {"integrate": "implemented"},
           "reference": "jkx-player-source-inventory.md"
         },
         "jk3mp": {
@@ -3034,10 +3039,10 @@
       "variants": {
         "jk2sp": {
           "decisionOwner": "Q4+JKX",
-          "boundary": {"intent": "intentional", "reason": "Q4 integrates air movement. JKX permits descending steps for Jedi hulls."},
+          "boundary": {"intent": "intentional", "reason": "JKX selects raw command length, 1.35 reversal and 4 air acceleration. Q4 integrates velocity and resolves collisions."},
           "source": ["game/bg_pmove.cpp:PM_AirMove"],
-          "classification": "native",
-          "notes": "P02 uses Q4 contacts and command axes.",
+          "classification": "common",
+          "notes": "P02 campaign movement speed. See the player crosswalk for the SP command and saber restrictions.",
           "status": {"integrate": "implemented"},
           "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::AirMove",
           "reference": "jkx-player-source-inventory.md",
@@ -3054,10 +3059,14 @@
           "reviewed": ["game/bg_pmove.c:PM_AirMove"]
         },
         "jk3sp": {
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::AirMove",
+          "reviewed": ["game/bg_pmove.cpp:PM_AirMove"],
+          "decisionOwner": "Q4+JKX",
+          "boundary": {"intent": "intentional", "reason": "JKX selects raw command length, 1.35 reversal and 4 air acceleration. Q4 integrates velocity and resolves collisions."},
           "source": ["game/bg_pmove.cpp:PM_AirMove"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"integrate": "open"},
+          "classification": "common",
+          "notes": "P02 campaign movement speed. See the player crosswalk for the SP command and saber restrictions.",
+          "status": {"integrate": "implemented"},
           "reference": "jkx-player-source-inventory.md"
         },
         "jk3mp": {
