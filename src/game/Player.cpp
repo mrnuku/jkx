@@ -15,6 +15,7 @@
 #include "jkx/jk3sp/Movement.h"
 #include "jkx/sp/MovementSpeed.h"
 #include "jkx/mp/Player.h"
+#include "jkx/mp/PlayerDefinition.h"
 #include "jkx/gamesys/ForceBindings.h"
 #include "jkx/force/Powers.h"
 #include "jkx/hud/ClassicHud.h"
@@ -22980,10 +22981,7 @@ const char* idPlayer::GetSpawnClassname ( void ) {
 
 	// Multiplayer
 	if ( gameLocal.isMultiplayer ) {
-		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
-			return "player_outcast_mp";
-		}
-		return "player_marine_mp";
+		return jkx::MultiplayerPlayerDefinition( gameLocal.GameVariant( ) );
 	}
 	
 	// See if the world spawn specifies a player

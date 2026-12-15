@@ -14,6 +14,7 @@
 #include "../weapon/DeployedCharge.h"
 #include "../weapon/ThermalProjectile.h"
 #include "Player.h"
+#include "PlayerDefinition.h"
 #include "../jk2mp/Charge.h"
 #include "../jk2mp/SeekerDrone.h"
 #include "../jk2mp/PortableShield.h"
@@ -309,7 +310,8 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	saberIdleWound			  = 0;
 	saberAttackWound		  = 0;
 	saberBlockTime			  = 0;
-	const idDict *definition  = gameLocal.FindEntityDefDict( "player_outcast_mp", false );
+	const idDict *definition =
+		gameLocal.FindEntityDefDict( jkx::MultiplayerPlayerDefinition( gameLocal.GameVariant( ) ), false );
 	if ( definition ) {
 		for ( const char *key : reserves ) {
 			spawnArgs.SetInt( key, definition->GetInt( key ) );
