@@ -22,9 +22,7 @@ static void InitForcePowersJK3( jkxMultiplayerPlayer &player ) {
 	const bool	  teams	  = gameLocal.IsTeamGame( );
 	const bool	  aligned = teams && server.GetBool( "g_forceBasedTeams" );
 	const int	  side	  = !aligned ? 0 : ( player.team == TEAM_MARINE ? 2 : player.team == TEAM_STROGG ? 1 : 0 );
-	// HasSetSaberOnly examines every retail weapon except WP_NONE and WP_SABER.
-	const int				  otherWeapons = ( ( 1 << 19 ) - 1 ) & ~( 1 | ( 1 << 3 ) );
-	const bool				  freeSaber	   = ( server.GetInt( "g_weaponDisable" ) & otherWeapons ) == otherWeapons;
+	const bool				  freeSaber	   = jkx::HasSetSaberOnly( ArenaWeaponMask( ), true );
 	const char				 *request	   = player.GetUserInfo( )->GetString( "forcepowers", defaultForcePowers );
 	const jkx::forceLoadout_t powers =
 		jkx::LegalizedForcePowers( request, server.GetInt( "g_maxForceRank", "7" ), freeSaber, side, teams,

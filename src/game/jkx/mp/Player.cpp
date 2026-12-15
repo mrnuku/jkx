@@ -30,6 +30,30 @@
 static idCVar g_weaponDisable( "g_weaponDisable", "0", CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO,
 							   "Multiplayer disabled weapon mask" );
 
+static idCVar g_duelWeaponDisable( "g_duelWeaponDisable", "1", CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO,
+								   "Multiplayer duel disabled weapon mask" );
+
+static int ArenaWeaponMask( ) {
+	const bool duel = gameLocal.gameType == GAME_DUEL || gameLocal.gameType == GAME_TOURNEY;
+	return duel ? gameLocal.serverInfo.GetInt( "g_duelWeaponDisable", "1" )
+				: gameLocal.serverInfo.GetInt( "g_weaponDisable" );
+}
+
+bool jkx::InhibitArenaPickup( const char *name ) {
+	const gameVariant_t variant = gameLocal.GameVariant( );
+	const bool			academy = variant == gameVariant_t::JK3MP;
+	if ( !academy && variant != gameVariant_t::JK2MP ) {
+		return false;
+	}
+	const int	disabled = ArenaWeaponMask( );
+	const idStr item	 = name;
+	if ( item.Icmpn( "weapon_", 7 ) == 0 ) {
+		return ArenaWeaponDisabled( disabled, jkxMultiplayerPlayer::ArenaItemSlot( item ), academy );
+	}
+	return HasSetSaberOnly( disabled, academy ) && ( item.Icmpn( "ammo_", 5 ) == 0 || item == "item_seeker" ||
+													 item == "item_shield" || item == "item_sentry_gun" );
+}
+
 static idCVar d_predictionForceRank( "d_predictionForceRank", "0",
 									 CVAR_GAME | CVAR_INTEGER | CVAR_CHEAT | CVAR_SERVERINFO,
 									 "Override JK2MP Force ranks for loopback prediction checks", 0, 3 );
@@ -359,7 +383,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 		}
 		const bool saber = ForceRank( "saber_offense" ) != 0;
 		const int  melee = saber ? 2 : 12;
-		const bool bryar = jkx::StartWithBryar( variant, gameLocal.serverInfo.GetInt( "g_weaponDisable" ) );
+		const bool bryar = jkx::StartWithBryar( variant, ArenaWeaponMask( ) );
 		spawnArgs.SetInt( "weapon_bits", ( 1 << melee ) | int( bryar ) );
 		spawnArgs.SetInt( "current_weapon", jkx::SpawnWeaponSlot( variant, saber, bryar ) );
 		spawnArgs.Set( "weapon", "" );

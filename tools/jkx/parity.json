@@ -9162,6 +9162,40 @@
       }
     },
     {
+      "id": "weapon.arena-filter", "weight": 1, "area": "weapon",
+      "outcomes": {"mask": "Filter converted arena weapons and saber-only supplies at map spawn"},
+      "variants": {
+        "jk2sp": {
+          "excluded": "No multiplayer weapon masks in the campaign.",
+          "reference": "jkx-weapon-source-inventory.md#arena-equipment-restrictions"
+        },
+        "jk2mp": {
+          "source": ["game/g_items.c:FinishSpawningItem", "game/w_saber.c:HasSetSaberOnly"],
+          "classification": "parameterized",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/mp/Player.cpp:jkx::InhibitArenaPickup",
+          "notes": "Outcast has 16 weapon bits and the saber is bit two. The hook runs before Q4 places the item.",
+          "status": {"mask": "implemented"},
+          "reference": "jkx-weapon-source-inventory.md#arena-equipment-restrictions",
+          "fixture": "tools/tests/native/JK2CombatPolicyTest.cpp"
+        },
+        "jk3sp": {
+          "excluded": "No multiplayer weapon masks in the campaign.",
+          "reference": "jkx-weapon-source-inventory.md#arena-equipment-restrictions"
+        },
+        "jk3mp": {
+          "source": ["game/g_items.c:G_SpawnItem", "game/g_items.c:FinishSpawningItem", "game/w_saber.c:HasSetSaberOnly"],
+          "classification": "parameterized",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/mp/Player.cpp:jkx::InhibitArenaPickup",
+          "notes": "Academy has 19 weapon bits and the saber is bit three. The server mask also controls the free saber allocation.",
+          "status": {"mask": "implemented"},
+          "reference": "jkx-weapon-source-inventory.md#arena-equipment-restrictions",
+          "fixture": "tools/tests/jkx_mp_prediction.py"
+        }
+      }
+    },
+    {
       "id": "weapon.pickup", "weight": 1, "area": "weapon",
       "outcomes": {"grant": "Map a weapon pickup to the inventory ammo class"},
       "variants": {

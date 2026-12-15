@@ -1,6 +1,23 @@
 #pragma once
 
 namespace jkx {
+bool InhibitArenaPickup( const char *name );
+
+// HasSetSaberOnly includes the non-selectable emplacement and turret bits.
+constexpr bool HasSetSaberOnly( int disabled, bool academy ) {
+	const int weapons = ( 1 << ( academy ? 19 : 16 ) ) - 1;
+	const int others  = weapons & ~( 1 | ( 1 << ( academy ? 3 : 2 ) ) );
+	return ( disabled & others ) == others;
+}
+
+constexpr int ArenaWeaponTag( int slot, bool academy ) {
+	return ( slot == 1 ? 4 : slot + 2 ) + int( academy );
+}
+
+constexpr bool ArenaWeaponDisabled( int disabled, int slot, bool academy ) {
+	return ( slot == 1 || ( slot >= 3 && slot <= 8 ) ) && ( disabled & ( 1 << ArenaWeaponTag( slot, academy ) ) );
+}
+
 // Both MP ammoData tables cap blaster cells, power cells and metal bolts at 300.
 constexpr int ArenaAmmoLimit( int slot, int maximum ) {
 	if ( slot == 8 ) {
@@ -16,7 +33,7 @@ constexpr int ArenaAmmoLimit( int slot, int maximum ) {
 // weaponData[giTag].ammoIndex. Translate those distinct retail indexes separately.
 // Unused and emplacement reserves are zero in an on-foot match.
 constexpr int ArenaComparisonSlot( int slot, bool academy ) {
-	const int tag = ( slot == 1 ? 4 : slot + 2 ) + int( academy );
+	const int tag = ArenaWeaponTag( slot, academy );
 	switch ( tag ) {
 		case 4:
 			return 5; // AMMO_METAL_BOLTS
