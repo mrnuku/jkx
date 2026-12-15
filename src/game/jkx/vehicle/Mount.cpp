@@ -669,6 +669,21 @@ void jkxMount::ProcessMoveCommandsJK3( const rvVehiclePosition &seat ) {
 		 jkx::VehicleTurboReadyJK3( gameLocal.time, turboTime, spawnArgs.GetInt( "veh_turboRecharge" ), duration,
 									turboSpeed ) ) {
 		PlayMountSound( *this, "snd_soundTurbo", SND_CHANNEL_ITEM );
+		if ( speeder && spawnArgs.FindKey( "fx_turboStart" ) ) {
+			for ( int i = 1; i <= 4; ++i ) {
+				idVec3 port;
+				if ( !TagPoint( va( "exhaust%d", i ), port ) ) {
+					break;
+				}
+				const idVec3 origin = renderEntity.origin + port * renderEntity.axis;
+				PlayEffect( "fx_turboStart", origin, renderEntity.axis );
+				if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
+					gameLocal.Printf( "turboPort %d %s %d origin=%s\n", gameLocal.time, GetName( ), i,
+									  origin.ToString( 1 ) );
+				}
+			}
+			PlayMountSound( *this, "snd_turboStart", SND_CHANNEL_BODY );
+		}
 		turboTime = gameLocal.time + duration;
 		speed	  = turboSpeed;
 	}

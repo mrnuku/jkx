@@ -1,4 +1,4 @@
-// Media referenced by ships/swoop_explosion and ships/ship_explosion2.
+// Media referenced by Academy vehicle destruction and boost effects.
 // The two one-shot sequences use the Academy shader frame rates.
 static const image_t vehicleImages[] = { { "gfx/effects/plume1", "gfx/effects/plume1.jpg" },
 										 { "gfx/effects/plume2", "gfx/effects/plume2.jpg" },
@@ -17,6 +17,9 @@ static const image_t vehicleImages[] = { { "gfx/effects/plume1", "gfx/effects/pl
 										 { "gfx/misc/exp01_1", "gfx/misc/exp01_1.jpg" },
 										 { "gfx/misc/exp01_2", "gfx/misc/exp01_2.jpg" },
 										 { "gfx/misc/steam", "gfx/misc/steam.jpg" },
+										 { "gfx/effects/caustic1", "gfx/effects/caustic2.tga" },
+										 { "gfx/misc/fxflare", "gfx/misc/flare.jpg" },
+										 { "gfx/effects/gcircle", "gfx/effects/gcircle.tga" },
 										 { "gfx/misc/steam2", "gfx/misc/steam2.jpg" } };
 
 static bool VehicleExplosionImages( assetSet_t &assets ) {
@@ -42,7 +45,9 @@ static bool VehicleExplosionImages( assetSet_t &assets ) {
 				materials +=
 					va( "if ( ( time * %d ) %% 7 >= %d ) && ( ( time * %d ) %% 7 < %d )\n", rate, i, rate, i + 1 );
 			}
-			materials += source.Find( ".tga" ) >= 0 && name != "burst" ? "blend blend\n" : "blend add\n";
+			materials += source.Find( ".tga" ) >= 0 && name != "burst" && name != "caustic1" && name != "gcircle"
+							 ? "blend blend\n"
+							 : "blend add\n";
 			materials += "map " + path + "\nclamp\nvertexColor\n}\n";
 		}
 		materials += "}\n";
@@ -107,17 +112,26 @@ static bool VehicleFlash( idLexer &lex, bool shake, idStr &output ) {
 	return true;
 }
 
-static bool VehicleExplosion( assetSet_t &assets, const idDict &fields, idDict &seen, idStr &sounds, idStr &actor ) {
-	const idStr effect = fields.GetString( "explodeFX" );
+static bool VehicleBurst( assetSet_t &assets, const idDict &fields, idDict &seen, idStr &sounds, idStr &actor,
+						  bool turbo ) {
+	const idStr effect = fields.GetString( turbo ? "turboStartFX" : "explodeFX" );
 	if ( effect.IsEmpty( ) ) {
 		return true;
 	}
-	if ( effect != "ships/swoop_explosion" && effect != "ships/ship_explosion2" ) {
-		common->Warning( "jkxQ3Convert: unsupported vehicle destruction %s", effect.c_str( ) );
+	if ( turbo ? effect != "ships/swoop_turbo_start"
+			   : ( effect != "ships/swoop_explosion" && effect != "ships/ship_explosion2" ) ) {
+		common->Warning( "jkxQ3Convert: unsupported vehicle burst %s", effect.c_str( ) );
 		return false;
 	}
-	const idStr shader = "jk3/mounts/tieexplode";
-	actor += "\"fx_death\" \"effects/jk3/" + effect + "\"\n\"snd_death\" \"" + shader + "\"\n";
+	const char *key	   = turbo ? "turboStart" : "death";
+	const idStr shader = turbo ? "jk3/mounts/fireburst" : "jk3/mounts/tieexplode";
+	actor += va( "\"fx_%s\" \"effects/jk3/%s\"\n\"snd_%s\" \"%s\"\n", key, effect.c_str( ), key, shader.c_str( ) );
+	if ( !seen.FindKey( "vehicleImages" ) ) {
+		if ( !VehicleExplosionImages( assets ) ) {
+			return false;
+		}
+		seen.SetBool( "vehicleImages", true );
+	}
 	if ( seen.FindKey( effect ) ) {
 		return true;
 	}
@@ -145,19 +159,25 @@ static bool VehicleExplosion( assetSet_t &assets, const idDict &fields, idDict &
 				return false;
 			}
 		} else if ( token == "Sound" ) {
-			if ( !lex.ExpectTokenString( "{" ) || !lex.ExpectTokenString( "sounds" ) || !lex.ExpectTokenString( "[" ) ||
-				 !lex.ExpectTokenString( "sound/weapons/tie_fighter/tieexplode.wav" ) ||
-				 !lex.ExpectTokenString( "]" ) || !lex.ExpectTokenString( "}" ) ) {
+			const char *source = turbo ? "sound/effects/fireburst.mp3" : "sound/weapons/tie_fighter/tieexplode.wav";
+			if ( !lex.ExpectTokenString( "{" ) ) {
+				return false;
+			}
+			if ( lex.CheckTokenString( "name" ) ) {
+				lex.SkipRestOfLine( );
+			}
+			if ( !lex.ExpectTokenString( "sounds" ) || !lex.ExpectTokenString( "[" ) ||
+				 !lex.ExpectTokenString( source ) || !lex.ExpectTokenString( "]" ) || !lex.ExpectTokenString( "}" ) ) {
 				return false;
 			}
 			if ( !seen.FindKey( shader ) ) {
+				const idStr	  dest = "sound/" + shader + ".wav";
 				idFile_Memory sample;
-				if ( !BuildCampaignSound( assets, "sound/weapons/tie_fighter/tieexplode.wav", sample ) ||
-					 !WriteAsset( "sound/jk3/mounts/tieexplode.wav", sample.GetDataPtr( ), sample.Length( ) ) ||
-					 !VehicleExplosionImages( assets ) ) {
+				if ( !BuildCampaignSound( assets, source, sample ) ||
+					 !WriteAsset( dest, sample.GetDataPtr( ), sample.Length( ) ) ) {
 					return false;
 				}
-				sounds += shader + "\n{\nsound/jk3/mounts/tieexplode.wav\n}\n";
+				sounds += shader + "\n{\n" + dest + "\n}\n";
 				seen.SetBool( shader, true );
 			}
 			audio = true;
