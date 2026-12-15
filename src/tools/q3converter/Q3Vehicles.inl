@@ -180,7 +180,8 @@ static void VehicleShot( const idStr &key, const idDict &fields, int scale, idSt
 // G_VehicleBoard starts one positional loop and an independent boarding cue.
 // A profile may reuse a sample, but loop and one-shot shader identities differ.
 static bool VehicleSounds( assetSet_t &assets, const idDict &fields, idDict &seen, idStr &sounds, idStr &actor ) {
-	const char *const keys[] = { "soundOn", "soundLoop", "soundTurbo" };
+	const char *const keys[] = { "soundOn",		"soundLoop",   "soundTurbo",  "soundFlyBy", "soundFlyBy2",
+								 "soundShift1", "soundShift2", "soundShift3", "soundShift4" };
 	for ( const char *key : keys ) {
 		const char *member = fields.GetString( key );
 		if ( !*member ) {

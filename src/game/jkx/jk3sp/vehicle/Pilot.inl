@@ -93,6 +93,9 @@ void jkxNPC::PilotSteerVehicle( rvVehicle &ride, idEntity &opponent ) {
 			spawnArgs.SetInt( "pilotFlankUntil", gameLocal.time + 8000 + gameLocal.random.RandomInt( 6001 ) );
 		}
 	}
+	if ( mounted ) {
+		static_cast<jkxMount &>( ride ).PilotFlyBy( *this, distance, enemySpeed, forward * ride.GetAxis( )[ 0 ] );
+	}
 	usercmd_t cmd = { };
 	// Raven's SP BUTTON_VEH_SPEED is an AI command, not a human input or network flag.
 	if ( flank ) {
