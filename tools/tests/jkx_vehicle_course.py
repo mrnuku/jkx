@@ -94,6 +94,26 @@ def pursuit(q4, restore):
                 raise RuntimeError(f"Check pilot cooldown across restore {name}: {prior}, {resumed[:2]}")
 
 
+def pilot_loss(q4, restore):
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                "set g_skill 1", "devmap jk3/vehicle_course", "waitMsec 1200", "god",
+                "setviewpos -1600 -450 72 0 270 0",
+                'spawn jk3_vehicle_swoop name ride angle 90 origin "-1600 -768 3" trace_vehicle 1 neverDormant 1',
+                'spawn academy_hazardtrooper name scout team 1 origin "-1600 -980 4" angle 90 neverDormant 1',
+                "waitMsec 4000", "setviewpos -1600 1150 72 0 270 0", "waitMsec 7000"]
+    if restore:
+        commands += ["saveGame course_loss", "wait 15", "loadGame course_loss"]
+    commands += ["waitMsec 15000", "getviewpos", "quit"]
+    log = run_course(q4, "vehicle-course-loss", commands)
+    if restore and "loading a v" not in log:
+        raise RuntimeError("Pilot loss save did not load")
+    losses = re.findall(r"pilot (\d+) scout lost contact ride owned=1", log)
+    releases = re.findall(r"mount (\d+) ride released force=1", log)
+    print("loss", losses, "release", releases)
+    if len(losses) != 1 or releases != losses or not 23000 <= int(losses[0]) <= 25300:
+        raise RuntimeError("Pilot did not retire after losing sight behind the low gate")
+
+
 def pilot(q4, skill):
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
                 f"set g_skill {skill}", "devmap jk3/vehicle_course", "waitMsec 1200", "god",
@@ -242,9 +262,12 @@ if __name__ == "__main__":
     parser.add_argument("--skill", type=int, choices=(0, 1, 2), default=1)
     parser.add_argument("--fire", action="store_true")
     parser.add_argument("--autonomous", choices=("jk2", "jk3"))
+    parser.add_argument("--loss", action="store_true")
     parser.add_argument("--pair", action="store_true")
     args = parser.parse_args()
-    if args.pair:
+    if args.loss:
+        pilot_loss(args.q4, args.restore)
+    elif args.pair:
         pursuit(args.q4, args.restore)
     elif args.autonomous:
         autonomous(args.q4, args.autonomous, args.skill)

@@ -129,3 +129,9 @@ The synthetic RBSP fixture emitted three Academy actors and deferred two, emitte
 ### Directional boarding
 
 The seat reserves occupancy immediately. Academy player input waits for the clip-dependent release deadline in the saved vehicle state. Native fixtures cover left, right and rear approach choices. On the staged course the Swoop chose BOTH_VS_MOUNTJUMP_L at 2240 ms and released at 2700 ms. WildTauntaun chose BOTH_VT_MOUNT_B at 2192 ms and released at 3102 ms. The course rejects motion commands or shots before release. Ordinary Tauntaun travel with reload and the configured walker destruction reload also ran. Moving transfers and interrupted boarding remain unqualified.
+
+### Pilot contact expiry
+
+[PilotUpdateEnemy](../../src/game/jkx/jk3sp/vehicle/Pilot.inl "jkxNPC::PilotUpdateEnemy") follows [Pilot_Update_Enemy](../../references/OpenJK/code/game/AI_GalakMech.cpp#L369) after steering or approaching. The first update installs the 20 s deadline. Checks every 1000 to 2000 ms renew it within 1000 units or on a clear shot trace to the distant opponent or their mount. Q4 accepts a clear segment to the endpoint even if a seated target has suppressed collision. Expiry queues pilot removal. Only an occupied, matching ride is released and removed. An unowned approach target is excluded by the current controller test, reviewed in source only.
+
+The staged --loss --restore run recorded approach at 1344 ms and boarding at 3664 ms. After moving the target behind the low gate and reloading mid-timeout, loss and forced release both occurred once at 24112 ms. The pilot continued requesting 900 units/s at Y -328.2 against the gate until timeout. This verifies expiry and exposes the remaining blocked steering case. The printed speed is the command, not measured displacement.
