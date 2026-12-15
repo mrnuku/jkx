@@ -365,3 +365,11 @@ See [mobile vehicle ownership and outstanding dependencies](jkx-vehicle-source-i
 [Vehicle course evidence](jkx-vehicle-source-inventory.md#academy-mounted-shots) covers unlinked launch, alternating animated origins and recharge. The mounted owner reads converted equipment data, leaving stationary emplacements and portable weapon selection separate.
 
 [Academy vehicle impacts](jkx-vehicle-source-inventory.md#posed-impact-and-ramp-traversal) measure target health and primary reserve separately.
+
+### Academy arsenal outcomes
+
+[Profile selection](../../src/game/jkx/weapon/WeaponFire.cpp "jkxWeaponFire::Profile") applies Academy costs and delays separately from projectile counts. The six primary flechette pellets and two alternate grenades survive that override. Academy's `wp_bowcaster.cpp` offsets yaw by five degrees per bolt about the volley center. [BowcasterDirection](../../src/game/jkx/weapon/WeaponFire.cpp "jkxWeaponFire::BowcasterDirection") has zero player yaw offset for one bolt and preserves pitch variation. NPC spread is separate.
+
+[OutOfAmmoChange](../../src/game/jkx/weapon/WeaponFire.cpp "jkxWeaponFire::OutOfAmmoChange") decodes the campaign pistol by title. The shared replacement check accepts an owned remote with deployed packs even at zero reserve. Selector timing checks above do not establish all interruption windows.
+
+The four-target concussion trace supersedes the earlier pending penetration check. The later staff knockdown and seeker reload results qualify those specific requests. The specialist beam here is the direct attack, separate from Tavion’s AI sequence. Gas scheduling still lacks a stationary victim damage check. Distinct pistol presentation remains partial. The additional shared firing outcomes are source comparisons only.
