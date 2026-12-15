@@ -1004,8 +1004,9 @@ def academy_spawn(args):
                 raise RuntimeError(f"Missing or oversized snapshot for slot {slot}")
             print(f"Slot {slot} largest baseline {max(sizes)}")
             local = path.read_text(errors="replace")
-            if "Couldn't load image: lights/" + arena_name + "/" in local:
-                raise RuntimeError(f"Missing surface light image in {path}")
+            missing = re.search(r"Couldn't load (?:cube )?image: (?:lights|textures)/jk3/[^\r\n]+", local)
+            if missing:
+                raise RuntimeError(f"{path}: {missing[0]}")
             positions = []
             jumps = []
             for data in (authority, local):
