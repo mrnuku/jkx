@@ -227,6 +227,9 @@ def wait(proc, log, token, timeout=60, server=None):
     while time.monotonic() < end:
         if log.exists():
             data = log.read_text(errors="replace")
+            error = re.search(r"^ERROR: .*", data, re.MULTILINE)
+            if error:
+                raise RuntimeError(f"{log}: {error[0]}")
             if "extra commands were ignored" in data:
                 raise RuntimeError(f"Truncated command line in {log}")
             if token in data:
@@ -1204,6 +1207,9 @@ def academy_spawn(args):
                     record = f"JKX_DUEL_RECORD slot={slot} wins={int(finished and slot == winner)} losses={int(finished and slot == loser)}"
                     if record not in report:
                         raise RuntimeError(f"Missing {record} in {report[:550]}")
+            challenger = clients[2].read_text(errors="replace").split("MP_STATE time=")[-1]
+            if not re.search(r"MP_LOADOUT slot=2 weapons=0x1000 current=12 ammo=0 ", challenger):
+                raise RuntimeError("Missing melee-only challenger loadout")
             before, marker, after = authority.partition("JKX_DUEL_RESULT ")
             forfeit = -1 if args.duel_draw else loser
             result = f"winner={winner} loser={loser} wins=1 losses=1 vitality=100/100 forfeit={forfeit}"
