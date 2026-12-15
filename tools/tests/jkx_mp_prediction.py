@@ -1022,11 +1022,14 @@ def check_hud(data, slot, clients, mode):
     print(mode, slot, samples, "HUD samples matched", captures)
 
 
-def check_pickup_joints(text):
+def check_pickup_joints(text, *, saber_only=False):
     if "NULL joints on renderEntity" in text:
         raise RuntimeError("Missing animated model joints")
-    if "JKX_ITEM_POSE " not in text or "item=weapon_" not in text:
-        raise RuntimeError("No arena weapon model sampled")
+    if "JKX_ITEM_POSE " not in text:
+        raise RuntimeError("No arena pickup sampled")
+    weapons = re.findall(r"JKX_ITEM_POSE id=\d+ item=(weapon_\w+)", text)
+    if bool(weapons) == saber_only:
+        raise RuntimeError(f"Unexpected weapon samples for {saber_only=}: {weapons}")
 
 
 def academy_spawn(args):
@@ -1055,6 +1058,7 @@ def academy_spawn(args):
         # Request rank-three offense to test a committed stance across the team-change respawn.
         request = "7-1-011000000001000333" if args.team_power == "heal" else "7-2-011000000000100333"
         allocations = ((request,),) * 2
+    restrictions = {"selective": (1 << 6) | (1 << 11), "saber": (1 << 19) - 1 - 9}
     arena_name = "jk3/" + args.academy_spawn
     if not (RUNTIME / f"jkx/maps/{arena_name}.proc").is_file():
         raise FileNotFoundError(arena_name)
@@ -1071,6 +1075,7 @@ def academy_spawn(args):
     try:
         server, log = launch(args, "server", dict(settings, net_port=28990, net_serverDedicated=1,
                              g_forceBasedTeams=int(args.academy_teams and not args.team_power),
+                             g_weaponDisable=restrictions.get(args.academy_restrictions, 0),
                              si_pure=0, si_maxPlayers=4, si_countDown=4, si_mapCycle=arena_name,
                              g_mapRotation=0, g_mapQueue=0, g_mapPick=0, bot_minPlayers=0),
                              ["+spawnServer", arena_name])
@@ -1137,6 +1142,8 @@ def academy_spawn(args):
                 raise RuntimeError(f"Incorrect Academy team assignment for {expected}")
             if f"JKX_LOADOUT {expected}" not in authority or f"JKX_LOADOUT_ACK {expected}" not in path.read_text(errors="replace"):
                 raise RuntimeError(f"Allocation mismatch for {expected} in {path} or {log}")
+            if args.academy_restrictions == "saber":
+                weapons = 4
             if not re.search(rf"JKX_FFA_START slot={slot} life=\d+ weapons={weapons} ammo=100\b", authority):
                 raise RuntimeError(f"Incorrect Academy loadout for {slot} in {log}")
             sizes = [(int(used), int(limit)) for used, limit in re.findall(
@@ -1194,12 +1201,22 @@ def academy_spawn(args):
                     raise RuntimeError(f"Expected an 800 ms pistol interval at 16 ms ticks, got {shots}")
                 check_bolt_graphics(log, path, slot)
                 print(f"Slot {slot} pistol primary and charged frames {shots}")
-            check_pickup_joints(local)
+            check_pickup_joints(local, saber_only=args.academy_restrictions == "saber")
             if args.academy_spawn == "ffa2":
                 expected_items = {"weapon_blaster", "weapon_bowcaster", "weapon_repeater", "weapon_flechette",
                                   "weapon_disruptor", "weapon_demp2", "weapon_rocket_launcher",
                                   "ammo_tripmine", "ammo_thermal", "ammo_rockets"}
                 sampled = set(re.findall(r"JKX_ITEM_POSE id=\d+ item=(\w+)", local))
+                if args.academy_restrictions:
+                    disabled = ({"weapon_disruptor", "weapon_rocket_launcher"}
+                                if args.academy_restrictions == "selective" else
+                                {item for item in sampled | expected_items if item.startswith(("weapon_", "ammo_"))})
+                    if sampled & disabled:
+                        raise RuntimeError(f"Disabled pickups rendered: {sampled & disabled}")
+                    expected_items -= disabled
+                    expected_items.update(("item_medpak_instant", "item_shield_sm_instant", "item_shield_lrg_instant"))
+                    if args.academy_restrictions == "selective":
+                        expected_items.update(("ammo_blaster", "ammo_powercell", "ammo_metallic_bolts"))
                 if expected_items - sampled:
                     raise RuntimeError(f"Missing FFA2 pose samples {expected_items - sampled}")
                 print(f"FFA2 rendered pickup types {len(sampled)}")
@@ -3035,11 +3052,15 @@ if __name__ == "__main__":
     scenario.add_argument("--respawn", action="store_true")
     scenario.add_argument("--reconnect", action="store_true")
     parser.add_argument("--last-alt", action="store_true", help="Request guided fire with one remaining rocket")
+    parser.add_argument("--academy-restrictions", choices=("selective", "saber"))
     parser.add_argument("--academy-hilts", action="store_true")
     scenario.add_argument("--academy-stores", action="store_true")
     scenario.add_argument("--academy-pickup", action="store_true")
     scenario.add_argument("--team-power", choices=("energy", "heal"))
     args = parser.parse_args()
+    if args.academy_restrictions and (args.academy_spawn != "ffa2" or args.clients != 1 or args.academy_combat
+                                      or args.academy_teams or args.academy_hilts):
+        parser.error("--academy-restrictions requires one --academy-spawn ffa2 client without combat")
     if args.academy_hilts:
         if not args.academy_spawn or args.academy_teams:
             parser.error("--academy-hilts requires --academy-spawn in FFA")

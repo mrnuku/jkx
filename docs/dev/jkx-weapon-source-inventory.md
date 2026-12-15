@@ -391,6 +391,12 @@ The two MP bg_weapons tables agree on disruptor, bowcaster and DEMP2 charge drai
 
 At 100 ms in the staged Academy stores fixture, the disruptor primary left 195 of 200 cells instead of 197. DEMP2 primary left 187. Both peers drained three at 20240, 20496 and 20752 ms, then paid six on release at frame 1302, leaving 172. This checks ammunition, not damage scaling, charge cancellation, remote pose timing or scoped precision. The remaining Academy DEMP2 hit behavior needs its own comparison with WP_DEMP2_AltFire.
 
+### Arena equipment restrictions
+
+Outcast MP FinishSpawningItem checks the weapon mask before the saber-only supply check. Academy MP does the first check in G_SpawnItem and the second in FinishSpawningItem. Both use the duel mask in duels. Neither campaign has this filtering pass. [InhibitArenaPickup](../../src/game/jkx/mp/Player.cpp "jkx::InhibitArenaPickup") translates the supported placed weapon slots to title-specific bits before Q4 creates the entity. The shared saber-only test includes emplacement and turret bits, excludes none and saber, and suppresses ammunition, seeker, portable shield and sentry while retaining health and instant shields. Arena restriction checks do not cover dropped weapons, unconverted items or the deferred Jedi Master exceptions.
+
+2026-12-16. On staged FFA2 at 100 ms the selective mask initially left both disabled weapons visible. After filtering, the client sampled 14 types instead of 16, retaining all ammo types and excluding exactly the disruptor and rocket launcher. A saber-only server granted inventory mask 4 and the client sampled just the medpak and two instant shield sizes. Both jumps matched the authoritative apex. The unrestricted FFA Raven observer sampled all 15 types. Restricted Outcast and Duel sessions remain unverified.
+
 ### Multiplayer placed weapons
 
 2026-12-16 At 100 ms in the Academy Pit stores fixture, walking through six FFA2 pickups granted 200 power cells, six rockets, three mines and four thermals. The five primary shots produced identical server and client reserves of 197, 189, 5, 2 and 3. This exposed the campaign disruptor cost of three instead of five.
