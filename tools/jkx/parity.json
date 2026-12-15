@@ -2632,6 +2632,55 @@
       }
     },
     {
+      "id": "mission.academy-ceremony",
+      "weight": 1,
+      "area": "mission",
+      "outcomes": {
+        "bindings": "Resolve the Academy cast and connect the player start to the opening runner",
+        "ceremony": "Run the instructor and student tasks, dialogue and walks to the exit",
+        "skip": "Use the authored skip to request the same next mission"
+      },
+      "variants": {
+        "jk2sp": {
+          "excluded": "Academy-only campaign adapter.",
+          "reference": "jkx-mission-source-inventory.md"
+        },
+        "jk2mp": {
+          "excluded": "No SP campaign scripting.",
+          "reference": "jkx-mission-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": [
+            "game/g_client.cpp:ClientSpawn",
+            "game/NPC_spawn.cpp:SP_NPC_Jedi"
+          ],
+          "decisionOwner": "JKX",
+          "classification": "exclusive",
+          "notes": "JKX resolves Academy roles, schedules their callbacks before the opening affects and chooses campaign destinations. Native events, AAS and animation channels execute the requests.",
+          "status": {
+            "bindings": "implemented",
+            "ceremony": "implemented",
+            "skip": "implemented"
+          },
+          "owner": "src/game/jkx/sp/script/CinematicSpawner.cpp:jkxCinematicSpawner::Spawn",
+          "reference": "jkx-mission-source-inventory.md#academy-welcome-ceremony",
+          "reviewed": [
+            "game/g_client.cpp:ClientSpawn",
+            "game/NPC_spawn.cpp:SP_NPC_Jedi"
+          ],
+          "ownershipPlan": {
+            "owner": "JKX",
+            "confidence": "Confirmed",
+            "basis": "JKX resolves Academy roles, schedules their callbacks before the opening affects and chooses campaign destinations. Native events, AAS and animation channels execute the requests."
+          }
+        },
+        "jk3mp": {
+          "excluded": "No SP campaign scripting.",
+          "reference": "jkx-mission-source-inventory.md"
+        }
+      }
+    },
+    {
       "id": "mission.alignment", "weight": 1, "area": "mission",
       "outcomes": {"silent": "Complete an objective without notification", "status": "Expose alignment status to ICARUS", "team": "Apply the dark-side allegiance and saber policy"},
       "variants": {
@@ -7236,7 +7285,7 @@
           "ownershipPlan": {"owner": "Q4+JKX", "confidence": "Confirmed", "basis": "JKX gates campaign travel before Q4 queues the session command."},
           "source": ["game/g_target.cpp:target_level_change_use"],
           "classification": "native",
-          "notes": "Normal completion and three authored skips reached Yavin1b. See Authored Academy exit qualification. The isolated outro skip reached end_level. The 2026-12-15 audit resolved the five absent bindings. Both outro routes requested academy1, which is not staged.",
+          "notes": "Normal completion and three authored skips reached Yavin1b. See Authored Academy exit qualification. The isolated outro skip reached end_level. The 2026-12-15 audit resolved the five absent bindings. The staged Academy welcome ceremony now follows the Yavin1b exit. See Academy welcome ceremony.",
           "status": {"queue": "implemented"},
           "evidence": "jkx-sp-parity.md#2026-12-12-yavin-cinematic-qualification",
           "revision": "20583a745",

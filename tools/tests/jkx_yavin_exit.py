@@ -50,13 +50,57 @@ def check_bindings(maps):
     print(runners, "runners,", callbacks, "actor callbacks,", len(targets), "named USE targets resolved", flush=True)
 
 
+def check_ceremony(maps):
+    script = (maps / "academy1.script").read_text(encoding="ascii")
+    functions = Counter(re.findall(r"^void (\w+)\( entity owner \)", script, re.M))
+    rows = map_dependencies("academy1", maps, scene_entities("academy1", maps))
+    bound = Counter()
+    for row in rows:
+        source = row["source"]
+        entities = row["converted"]
+        if source.get("classname") == "info_player_start":
+            if [e.get("spawn_target") for e in entities] != [source["target"]]:
+                raise ValueError("Missing ceremony start target")
+            bound["start"] += 1
+        if source.get("spawnscript"):
+            field, role = "spawn_function", "spawn"
+        elif source.get("classname") == "target_scriptrunner":
+            field, role = "function", "runner"
+        else:
+            continue
+        name = f"icarus_{role}_{row['index']}"
+        if [e[field] for e in entities if field in e] != ["jk3::" + name] or functions[name] != 1:
+            raise ValueError(f"Unresolved ceremony callback {name}")
+        bound[role] += 1
+    if bound != {"start": 1, "spawn": 21, "runner": 2} or functions["icarus_skip_runner_45"] != 1:
+        raise ValueError(f"Incomplete ceremony entry points {bound}")
+    game = maps.parents[1]
+    captions = (game / "lipsync/jk3_academy1_captions.lipsync").read_text(encoding="ascii")
+    cues = re.findall(r'lipSync sound/jk3/academy1_cue_(\d+)\s*\{\s*text "(#str_\d+)"', captions)
+    if sorted(int(i) for i, _ in cues) != list(range(15)) or len({key for _, key in cues}) != 15:
+        raise ValueError(f"Incomplete ceremony captions {cues}")
+    for i, _ in cues:
+        if (game / f"sound/jk3/academy1_cue_{i}.wav").stat().st_size <= 44:
+            raise ValueError(f"Empty ceremony audio {i}")
+    for language in ("english", "french", "german", "spanish"):
+        localized = (game / f"strings/{language}_jk3_academy1.lang").read_text(encoding="utf-8-sig")
+        keys = Counter(re.findall(r'^"(#str_\d+)"\s+".+"$', localized, re.M))
+        if any(keys[key] != 1 for _, key in cues):
+            raise ValueError(f"Missing or duplicate {language} ceremony captions")
+    print("Ceremony start, 21 cast callbacks, both runners, skip and 60 captions resolved", flush=True)
+
+
 def inspect(*actors):
     return ["testMission " + (f"q3_combat_actor_spawner_{a}_actor" if isinstance(a, int) else a) for a in actors]
 
 
 def commands(mode):
     cmd = ["com_showFPS 1", "com_showLightCount 1", "developer 1", "com_skipLoadingContinue 1",
-           "com_skipModVideos 1", "s_logSpeech 1", "devmap jk3/yavin1b", "waitMsec 3200", "god"]
+           "com_skipModVideos 1", "s_logSpeech 1"]
+    if mode == "ceremony":
+        return cmd + ["ai_debugActions *", "devmap jk3/academy1", "waitMsec 136000",
+                          "echo YAVIN_SCRIPT_END", "quit", ""]
+    cmd += ["devmap jk3/yavin1b", "waitMsec 3200", "god"]
     cmd += inspect(616, "q3_door_57", "q3_placed_model_58")
     cmd += ["testMission call inspectSwitch configs/yavin_switch.script"]
     cmd += ["waitMsec 29000"] + inspect(616, 194, 195)
@@ -95,8 +139,12 @@ def commands(mode):
         if mode in ("skip", "encounter"):
             cmd += ["waitMsec 9500", 'testMission skipIf "scripts/yavin1/outro_skip.ibi"', "waitMsec 2500"]
         else:
-            cmd += ["waitMsec 29000", "ai_debugActions 0", "waitMsec 105000"]
+            cmd += ["waitMsec 134000"]
         cmd += inspect("player1")
+        if mode in ("chain", "outro"):
+            cmd += ["ai_debugActions *", "waitMsec 136000"]
+        else:
+            cmd += ["waitMsec 5000", 'testMission skipIf "scripts/academy1/intro_skip.ibi"', "waitMsec 5000"]
     return cmd + ["echo YAVIN_SCRIPT_END", "quit", ""]
 
 
@@ -105,6 +153,30 @@ def verify(mode, log):
         raise RuntimeError("Incomplete checkpoint run")
     if re.search(r"JKX_(NAVGOAL_|ACTOR_SET_UNSUPPORTED|VIEW_TARGET_INVALID)", log):
         raise RuntimeError("Script movement or actor operation failed")
+    if mode not in ("puzzle", "crossing"):
+        log, transition, ceremony = log.partition("Map: jk3/academy1")
+        if not transition or not any(marker in ceremony for marker in (
+            "configured compiled map 'jk3/yavin2'", "Map: jk3/yavin2"
+        )):
+            raise RuntimeError("Missing Academy arrival or authored yavin2 request")
+        player = re.search(r"^Academy character (jedi_\S+ .+)$", ceremony if mode == "ceremony" else log, re.M)
+        cast = re.findall(r"^Academy character cin_academy1_(jedi_\S+ .+)$", ceremony, re.M)
+        if not player or not cast or any(v != player[1] for v in cast):
+            raise RuntimeError("Academy ceremony lost the selected character")
+        if mode in ("ceremony", "chain", "outro"):
+            cues = re.findall(r"^SOUND_SPEECH .*shader=sound/jk3/academy1_cue_(\d+)\b", ceremony, re.M)
+            if list(map(int, cues)) != [10, 9, 8, 7, 2, 6, 5, 14, 4, 3, 1, 13, 0, 12, 11]:
+                raise RuntimeError(f"Incorrect ceremony speech sequence {cues}")
+            goals = re.findall(r"NPC_NAV_REACHED actor=jkxNPC_cin_academy1_(\w+)_\d+ goal=(\w+)", ceremony)
+            expected = [("luke", "lukeNav1"), ("luke", "lukeNav2"), ("luke", "lukeNav7"),
+                        ("trainer", "master2nav1"), ("master", "master1nav1"),
+                        ("jaden", "exitNav3"), ("rosh", "exitNav1"), ("kyle", "exitNav2")]
+            if Counter(goals) != Counter(expected):
+                raise RuntimeError(f"Incomplete ceremony movement {goals}")
+            if mode == "ceremony":
+                return
+        elif "testMission: skipped scripts/academy1/intro_skip.ibi" not in ceremony:
+            raise RuntimeError("Missed the authored ceremony skip")
     if mode == "crossing":
         arrivals = re.findall(r"NPC_NAV_REACHED actor=q3_combat_actor_spawner_616_actor goal=(\w+)", log)
         if arrivals != ["afterland1", "roshJumpNav2", "roshLandNav2", "roshLandNav3"]:
@@ -146,16 +218,15 @@ def verify(mode, log):
         raise RuntimeError("Background Jaden did not walk to the outro marker")
     if mode != "puzzle" and "jkxNPC_cin_yavin1b_kyle_" not in log:
         raise RuntimeError("Missing cinematic Kyle")
-    if mode != "puzzle" and "configured compiled map 'jk3/academy1'" not in log and "maps/jk3/academy1.map" not in log:
-        raise RuntimeError("No authored transition request")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path)
-    parser.add_argument("--mode", choices=("bindings", "crossing", "puzzle", "encounter", "outro", "skip", "chain"), default="bindings")
+    parser.add_argument("--mode", choices=("bindings", "crossing", "puzzle", "encounter", "outro", "skip", "chain", "ceremony"), default="bindings")
     args = parser.parse_args()
     check_bindings(RUNTIME / "jkx/maps/jk3")
+    check_ceremony(RUNTIME / "jkx/maps/jk3")
     if args.mode == "bindings":
         return
     if not args.q4:
@@ -181,7 +252,7 @@ def main():
         (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
         log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, args.q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
-                         460, cinematics=True, visible=True)
+                         780, cinematics=True, visible=True)
         print(PROFILE / f"jkx/logs/{label}.log")
         verify(args.mode, log)
     finally:
