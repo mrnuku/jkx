@@ -2054,6 +2054,34 @@ static bool FormatObjective( const icarusView_t &script, const icarusInstruction
 	return true;
 }
 
+// Consecutive SETs in one cinematic tick select an unlit display hilt.
+// Do not consume a later ignition, a different blade, or a gameplay equip.
+static bool ReadUnlitHilt( const icarusView_t &script, int begin, int end, int &after ) {
+	const char *const fields[] = { "set_weapon", "set_saberactive", "set_saber1bladeoff" };
+	const char *const values[] = { "wp_saber", "false" };
+	int				  at	   = begin;
+	for ( int i = 0; i < 3; ++i ) {
+		icarusInstruction_t op;
+		icarusMember_t		field;
+		icarusMember_t		value;
+		if ( at >= end || !script.ReadInstruction( at, op ) || op.nextOffset > end || op.opcode != ID_SET || op.flags ||
+			 op.memberCount != 2 || !script.ReadMember( op, 0, field ) || !field.Text( ) ||
+			 !AsciiEqual( field.Text( ), fields[ i ] ) || !script.ReadMember( op, 1, value ) ) {
+			return false;
+		}
+		if ( i < 2 ) {
+			if ( !value.Text( ) || !AsciiEqual( value.Text( ), values[ i ] ) ) {
+				return false;
+			}
+		} else if ( value.type != TK_FLOAT || value.length != 4 || ReadU32( value.data ) != 0 ) {
+			return false;
+		}
+		at = op.nextOffset;
+	}
+	after = at;
+	return true;
+}
+
 static bool FormatCinematicHandProp( const icarusView_t &script, const icarusInstruction_t &instruction,
 									 const char *field, const scriptBlock_t *blocks, int count, char ( &line )[ 384 ],
 									 bool taskBody ) {
@@ -3175,6 +3203,12 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				if ( !FormatMusicStateSet( script, instruction, line, taskBody ) ) {
 					return false;
 				}
+			} else if ( script.AcademySource( ) && !taskBody && !root && fieldName &&
+						AsciiEqual( fieldName, "set_weapon" ) &&
+						ReadUnlitHilt( script, instruction.offset, end, offset ) ) {
+				idStr::snPrintf( line, sizeof( line ),
+								 "\tif ( !owner.jkxCinematicHandProp( 1, \"saber\" ) ) { return; }\n" );
+				result.instructions += 2;
 			} else if ( FormatTimedBodyAnimation( script, instruction, end, offset, line, taskBody ) ) {
 				++result.instructions;
 			} else if ( IsActorCallback( script, instruction ) ) {

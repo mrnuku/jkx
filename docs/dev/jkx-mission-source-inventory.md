@@ -338,3 +338,9 @@ The [offline selection check](../../tools/tests/jkx_campaign_selection.py) with 
 The Academy campaign uses SET_FORCE_PULL in rosh_puzzle. Q3_SetForcePower sets a pending bit and the update consumes it once. Outcast exposes rank changes without that script command. Neither multiplayer mode consumes the SP script. The Academy NPC handler validates rank and the equipped animation, plays a stationary full-body or moving upper-body cast and uses existing sound and glow feedback. The door is triggered later by the authored USE, never from the cast handler.
 
 The converter fixture checks true, false and Outcast rejection. The staged Rosh clip matched the companion skeleton. The script now translates through its end, raising Academy to 714/1,011 programs. No map playback was attempted. This covers the companion cast. General forced target displacement, timing in gameplay and the full set of forced powers remain open.
+
+### Academy unlit cinematic hilt
+
+Academy getdown selects WP_SABER, deactivates the saber and clears primary blade zero without yielding. The translator admits that precise sequence inside an affected receiver. A cinematic actor with hand props resolves the authored hilt or the active Academy player's configured primary on a player double. It uses the right hand binding and existing weapon removal path. Combat equip, independent blade changes and other weapon grants remain separate. The SP script adapter is absent in both MP modes. Outcast keeps its existing prop decisions.
+
+Native checks cover the three operations and reject changing a different blade. Generic translation now succeeds for getdown, rosh_door and rosh_puzzle. This supersedes the translation blockers previously listed for entities 319, 59 and 42. The staged Yavin1b map still lacks all five listed runner bindings. No new map, animation playback or actor placement was qualified.
