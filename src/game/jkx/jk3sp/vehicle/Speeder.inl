@@ -68,6 +68,52 @@ static void PilotUpdateFlyBy( jkxMount &ride, idActor &driver ) {
 	}
 }
 
+// Academy SP PM_SetVehicleAngles and ProcessOrientCommands. Strafe rams
+// already consumed their tick before this ordinary steering phase.
+void jkxMount::SetVehicleAngles( const idVec3 &normal, bool flying, float yaw, bool sliding ) {
+	if ( flying ) {
+		viewAngles.yaw = idMath::AngleNormalize180( viewAngles.yaw + spawnArgs.GetFloat( "speederYawDelta" ) );
+	} else {
+		const float delta = idMath::AngleNormalize180( yaw - viewAngles.yaw );
+		const float spin  = idMath::ClampFloat( -15.0f, 15.0f, delta );
+		if ( spawnArgs.GetFloat( "speederYawDelta" ) != spin ) {
+			spawnArgs.SetFloat( "speederYawDelta", spin );
+		}
+		viewAngles.yaw = yaw;
+	}
+	const float rollLimit  = spawnArgs.GetFloat( "veh_rollLimit" );
+	const float pitchLimit = spawnArgs.GetFloat( "veh_pitchLimit" );
+	if ( spawnArgs.GetFloat( "veh_bankingSpeed" ) > 0 && ( rollLimit > 0 || pitchLimit > 0 ) ) {
+		const idMat3 level = idAngles( 0, viewAngles.yaw, 0 ).ToMat3( );
+		float		 roll  = 0;
+		float		 pitch = 0;
+		if ( flying ) {
+			pitch = Max( -15.0f, viewAngles.pitch - 1.0f );
+		} else {
+			// Express the support plane in the vehicle yaw frame.
+			const idVec3 local = normal * level.Transpose( );
+			const float	 slope = RAD2DEG( idMath::ACos( idMath::ClampFloat( -1, 1, local.z ) ) );
+			idVec2		 downhill( local.x, local.y );
+			if ( downhill.LengthSqr( ) > 0 ) {
+				downhill.Normalize( );
+				pitch = downhill.x * slope;
+				roll  = ( 1 - idMath::Fabs( downhill.x ) ) * slope * ( downhill.y > 0 ? -1 : 1 );
+			}
+			pitch = idMath::ClampFloat( viewAngles.pitch - 10, viewAngles.pitch + 10, pitch );
+		}
+		const float maximum	   = spawnArgs.GetFloat( gameLocal.time < turboTime ? "veh_turboSpeed" : "veh_speedMax" );
+		const float rightSpeed = -( physicsObj.GetLinearVelocity( ) * level[ 1 ] );
+		viewAngles.roll		   = jkx::VehicleBankRoll( roll, rightSpeed, maximum, rollLimit, sliding );
+		viewAngles.pitch	   = idMath::ClampFloat( -pitchLimit, pitchLimit, pitch );
+		if ( spawnArgs.GetBool( "trace_vehicle" ) &&
+			 ( flying || idMath::Fabs( viewAngles.pitch ) > 0.1f || idMath::Fabs( viewAngles.roll ) > 0.1f ) ) {
+			gameLocal.Printf( "bank %d %s flying=%d yaw=%.1f pitch=%.1f roll=%.1f side=%.1f\n", gameLocal.time,
+							  GetName( ), flying, viewAngles.yaw, viewAngles.pitch, viewAngles.roll, rightSpeed );
+		}
+	}
+	viewAxis = viewAngles.ToMat3( );
+}
+
 // SP SpeederNPC.cpp and g_active.cpp. Signed frames preserve the direction through collision.
 bool jkxMount::StartStrafeRam( bool right ) {
 	const idVec3 velocity  = physicsObj.GetLinearVelocity( );

@@ -150,6 +150,10 @@ bool jkxMount::RemoveDriver( int position, bool force ) {
 	spawnArgs.Delete( "ramFrames" );
 	spawnArgs.Delete( "slideBraking" );
 	spawnArgs.Delete( "lastSlideMove" );
+	spawnArgs.Delete( "speederYawDelta" );
+	if ( spawnArgs.GetFloat( "veh_hoverHeight" ) > 0 ) {
+		viewAngles.pitch = 0;
+	}
 	spawnArgs.Delete( "strafeTime" );
 	spawnArgs.Delete( "ramVictim" );
 	spawnArgs.Delete( "riderLanding" );
@@ -573,7 +577,7 @@ void jkxMount::DriveATST( const usercmd_t &cmd, const idAngles &angles ) {
 
 #include "../jk3sp/vehicle/Speeder.inl"
 
-bool jkxMount::HoverSupport( float hoverHeight, float &lift ) {
+bool jkxMount::HoverSupport( float hoverHeight, float &lift, idVec3 *normal ) {
 	const float	 timeModifier = MS2SEC( gameLocal.GetMSec( ) ) * 60.0f;
 	const idVec3 start		  = physicsObj.GetOrigin( );
 	trace_t		 ground;
@@ -584,6 +588,9 @@ bool jkxMount::HoverSupport( float hoverHeight, float &lift ) {
 		spawnArgs.SetBool( "vehFlying", flying );
 	}
 	if ( !flying ) {
+		if ( normal ) {
+			*normal = ground.c.normal;
+		}
 		lift = ( 0.3f - ground.fraction ) * spawnArgs.GetFloat( "veh_hoverStrength" ) * timeModifier;
 	}
 	return !flying;
@@ -623,7 +630,8 @@ void jkxMount::ProcessMoveCommandsJK3( const rvVehiclePosition &seat ) {
 	const bool		 animal		  = !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" );
 	const bool		 speeder	  = hoverHeight > 0.0f;
 	float			 lift		  = 0.0f;
-	const bool		 flying		  = speeder && !HoverSupport( hoverHeight, lift );
+	idVec3			 normal		  = vec3_origin;
+	const bool		 flying		  = speeder && !HoverSupport( hoverHeight, lift, &normal );
 	const float prevSpeed = speed;
 	if ( ( cmd.buttons & BUTTON_ZOOM ) &&
 		 jkx::VehicleTurboReadyJK3( gameLocal.time, turboTime, spawnArgs.GetInt( "veh_turboRecharge" ), duration,
@@ -653,6 +661,7 @@ void jkxMount::ProcessMoveCommandsJK3( const rvVehiclePosition &seat ) {
 		}
 		if ( !release ) {
 			spawnArgs.Delete( "ramFrames" );
+			SetVehicleAngles( normal, flying, viewAngles.yaw, true );
 			MoveSpeeder( flying, lift, physicsObj.GetLinearVelocity( ) * 0.8f );
 			return;
 		}
@@ -685,13 +694,13 @@ void jkxMount::ProcessMoveCommandsJK3( const rvVehiclePosition &seat ) {
 	if ( speeder && StrafeRam( cmd.rightmove, flying ) ) {
 		return;
 	}
-	if ( !flying ) {
+	if ( speeder ) {
+		SetVehicleAngles( normal, flying, seat.mInputAngles.yaw, false );
+		// Hover support owns vertical movement, including on an incline.
+		MoveSpeeder( flying, lift, idAngles( 0, viewAngles.yaw, 0 ).ToForward( ) * speed );
+	} else {
 		viewAngles.yaw = seat.mInputAngles.yaw;
 		viewAxis	   = viewAngles.ToMat3( );
-	}
-	if ( speeder ) {
-		MoveSpeeder( flying, lift, viewAxis[ 0 ] * speed );
-	} else {
 		physicsObj.UseFlyMove( false );
 		physicsObj.SetDelta( viewAxis[ 0 ] * speed * seconds );
 	}

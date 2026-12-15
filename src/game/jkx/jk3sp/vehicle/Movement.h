@@ -43,6 +43,13 @@ constexpr int PilotHoldDirection( int now, int until, bool enemySlideBreak ) {
 	return now < until ? until : enemySlideBreak ? now + 500 : 0;
 }
 
+// SP PM_SetVehicleAngles applies side slip after the terrain angle.
+// bankingSpeed gates the branch. Retail disabled the interpolation loop.
+constexpr float VehicleBankRoll( float terrain, float rightSpeed, float maximum, float limit, bool sliding ) {
+	const float bank = maximum > 0 ? terrain - rightSpeed * ( sliding ? 225.0f : 75.0f ) / maximum : terrain;
+	return bank < -limit ? -limit : bank > limit ? limit : bank;
+}
+
 constexpr bool StartSlideBrake( int now, int turboUntil, bool flying, int forward, float roll ) {
 	return now > turboUntil && !flying && forward < 0 && ( roll > 25.0f || roll < -25.0f );
 }
