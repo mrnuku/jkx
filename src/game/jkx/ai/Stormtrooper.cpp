@@ -151,6 +151,9 @@ bool jkxStormtrooper::CheckActions( ) {
 	if ( team != AITEAM_STROGG || spawnArgs.GetBool( "force_fire" ) ) {
 		return jkxNPC::CheckActions( );
 	}
+	if ( AcademyBehavior( ) && gameLocal.time < spawnArgs.GetInt( "hazardStunUntil" ) ) {
+		return false;
+	}
 	if ( CheckPainActions( ) ) {
 		return true;
 	}
@@ -863,7 +866,8 @@ bool jkxStormtrooper::TuskenAttackJK3( ) {
 // The SDK schedules this state after wake-up and after releasing an ICARUS
 // action. Scripted navigation has its own state and retains its move goal.
 stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
-	if ( spawnArgs.FindKey( "specialistClip" ) ) {
+	if ( spawnArgs.FindKey( "specialistClip" ) ||
+		 ( AcademyBehavior( ) && gameLocal.time < spawnArgs.GetInt( "hazardStunUntil" ) ) ) {
 		return SRESULT_WAIT;
 	}
 	if ( team != AITEAM_STROGG || leader || aifl.scripted ) {

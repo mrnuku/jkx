@@ -13,6 +13,7 @@ GROUPS = {
     "wide": (),
     "restore": (),
     "counter": (),
+    "resist": (),
     "bounty": (("boba_fett", 420), ("boba_fett", 100)),
     "rocket": (("rockettrooper2officer", 420), ("rockettrooper2", 420)),
     "lane": (),
@@ -33,10 +34,18 @@ def run(q4, skill, group):
                 "devmap jk3/yavin1b", "waitMsec 10000", "god", "notarget",
                 'spawn func_static name floor_probe angle 0 origin "294 -4843 900" mins "-1200 -1200 -10" maxs "1200 1700 0" solid 1',
                 "setviewpos 294 -4843 978 3 0 0"]
+    if group == "resist":
+        commands += ["setviewpos 300 -4643 971 0 0 0", "waitMsec 500",
+                     f'testMission call preparePush "configs/{label}.script"', "waitMsec 500"]
+        for rank, impulse, yaw in ((1, 54, 180), (2, 54, 180), (3, 54, 180), (3, 55, 180), (3, 54, 0), (3, 55, 0)):
+            commands += [f"echo HAZARD_{rank}", f"testMission call setPush{rank}", "wait 4"]
+            commands += [f'spawn academy_hazardtrooper name receiver team 1 origin "440 -4643 905" angle {yaw} neverDormant 1',
+                         "waitMsec 550", f"openq4_testInput 100 impulse {impulse} aim receiver", "waitMsec 280",
+                         "testMission receiver", "waitMsec 1200", "remove receiver", "waitMsec 700"]
     if group == "counter":
         commands += ["setviewpos 300 -4643 971 0 0 0", "waitMsec 500",
                      f'testMission call preparePush "configs/{label}.script"', "waitMsec 500", "testMission player1", "testMission call readPush"]
-        for index, yaw in enumerate((0, 90, 180, 270, 180, 180)):
+        for yaw in (0, 90, 180, 270, 180, 180):
             commands += [f'spawn academy_boba_fett name receiver team 1 ignore_enemies 1 origin "440 -4643 905" angle {yaw} neverDormant 1',
                          "waitMsec 550", "openq4_testInput 100 impulse 54 aim receiver", "waitMsec 280",
                          "testMission receiver", "testMission player1", "testMission call readPush", "waitMsec 1200", "remove receiver", "waitMsec 700"]
@@ -118,9 +127,11 @@ def run(q4, skill, group):
     commands += ["quit"]
     with cfg.open("x", encoding="ascii") as output:
         output.write("\n".join(commands) + "\n")
-    if group == "counter":
+    if group in ("counter", "resist"):
         with cfg.with_suffix(".script").open("x", encoding="ascii") as script:
-            script.write('void preparePush() { $player1.setKey("force_push_level","3"); $player1.setKey("forcePower","100"); }\nvoid readPush() { sys.println("PUSH_TEST rank=" + $player1.getKey("force_push_level") + " energy=" + $player1.getKey("forcePower") + " ready=" + $player1.getKey("force_throw_ready")); }\n')
+            for rank in (1, 2, 3):
+                script.write(f'void setPush{rank}() {{ $player1.setKey("force_push_level","{rank}"); }}\n')
+            script.write('void preparePush() { $player1.setKey("force_push_level","3"); $player1.setKey("force_pull_level","3"); $player1.setKey("forcePower","100"); }\nvoid readPush() { sys.println("PUSH_TEST rank=" + $player1.getKey("force_push_level") + " energy=" + $player1.getKey("forcePower") + " ready=" + $player1.getKey("force_throw_ready")); }\n')
     try:
         (PROFILE / (label + "-process.log")).unlink(missing_ok=True)
         log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(strict=True),
@@ -128,7 +139,7 @@ def run(q4, skill, group):
                          180, visible=True)
     finally:
         cfg.unlink(missing_ok=True)
-        if group == "counter":
+        if group in ("counter", "resist"):
             cfg.with_suffix(".script").unlink(missing_ok=True)
     assert not re.search(r"WARNING: .*file effects/jk3/(?:boba|rockettrooper)/.*\.fx, line", log)
     if group == "backoff":
@@ -144,6 +155,14 @@ def run(q4, skill, group):
             assert "scout: attack " in after_move
             weapon = "disruptor" if sniper else "thermal"
             assert f"WEAPON_SHOT actor=scout weapon=weapon_{weapon} " in after_move
+    if group == "resist":
+        print(*re.findall(r"JK3_HAZARD_PUSH.*", log), sep="\n")
+        first, rest = log.split("HAZARD_1", 1)[1].split("HAZARD_2", 1)
+        assert "ST_PAIN " not in first and "JK3_HAZARD_PUSH" not in first
+        pause = re.search(r"JK3_HAZARD_PUSH actor=receiver t=(\d+) pull=0 speed=0 until=(\d+)", rest)
+        assert pause and 1500 <= int(pause[2]) - int(pause[1]) <= 2500
+        assert re.findall(r"JK3_HAZARD_PUSH .*?speed=(-?\d+)", log) == ["0", "-40", "80", "80", "-40"]
+        assert re.findall(r"testMissionAnim: name=receiver .*?legsClip=BOTH_PAIN(\d)", log) == ["1", "4", "4", "1"]
     if group == "counter":
         requests = re.findall(r"JK3_BOBA_COUNTER actor=receiver force=1 side=(\d+) evade=(\d+) choice=(\d+)", log)
         print("Boba counters", requests)
