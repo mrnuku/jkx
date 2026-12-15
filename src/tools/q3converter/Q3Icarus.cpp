@@ -3187,7 +3187,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 				return false;
 			}
 			pendingMovie |= fieldName != NULL && AsciiEqual( fieldName, "set_video_play" );
-		} else if ( instruction.opcode == ID_SOUND && sound != NULL ) {
+		} else if ( instruction.opcode == ID_SOUND ) {
 			icarusMember_t channel;
 			icarusMember_t sample;
 			if ( instruction.memberCount != 2 || !script.ReadMember( instruction, 0, channel ) ||
@@ -3198,7 +3198,14 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 			const bool				announcer	= AsciiEqual( channel.Text( ), "chan_announcer" );
 			char	   path[ 128 ] = { };
 			const icarusSoundMode_t mode		= announcer ? ICARUS_SOUND_GLOBAL : VoiceSoundMode( channel.Text( ) );
-			if ( ( !voice && !announcer && !AsciiEqual( channel.Text( ), "chan_auto" ) ) ||
+			if ( script.AcademySource( ) && !taskBody && voice && AsciiEqual( sample.Text( ), "sound/null.wav" ) ) {
+				if ( !ScriptWrite( file, "\towner.stopSound( 1, 0 );\n", result ) ) {
+					return false;
+				}
+				++result.instructions;
+				continue;
+			}
+			if ( sound == NULL || ( !voice && !announcer && !AsciiEqual( channel.Text( ), "chan_auto" ) ) ||
 				 !sound( sample.Text( ), instruction.offset, mode, path, context ) || !ScriptText( path ) ) {
 				return false;
 			}
@@ -3235,9 +3242,11 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								 member.Text( ), taskBody ? " 0" : "" );
 			}
 		} else if ( instruction.opcode == ID_FLUSH ) {
-			// A combat callback or affected actor can replace its previous sequence at entry.
-			if ( taskBody || branch || runs != NULL || instruction.offset != begin || instruction.flags != 0 ||
-				 instruction.memberCount != 0 ) {
+			// Academy skip sequences stop dialogue before flushing the receiver.
+			// A root RUN may still have no actor owner. Keep its entry restrictions.
+			const bool receiver = script.AcademySource( ) && !root;
+			if ( taskBody || branch || ( !receiver && ( runs != NULL || instruction.offset != begin ) ) ||
+				 instruction.flags != 0 || instruction.memberCount != 0 ) {
 				return false;
 			}
 			idStr::snPrintf( line, sizeof( line ), "\tif ( !owner ) { return; }\n\towner.jkxFlushActor();\n" );
