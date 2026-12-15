@@ -122,7 +122,9 @@ struct range_t {
 	}
 };
 
-bool Particle( idLexer &lex, const char *name, int index, idStr &output, int interval = 0, bool tail = false ) {
+bool Particle( idLexer &lex, const char *name, int index, idStr &output, int interval = 0, bool tail = false,
+			   const image_t *media = images, int mediaCount = sizeof( images ) / sizeof( images[ 0 ] ),
+			   bool burst = false ) {
 	idToken		token;
 	idDict		fields;
 	idList<int> shaders;
@@ -142,10 +144,10 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 			}
 			while ( lex.ReadToken( &token ) && token != "]" ) {
 				int i = 0;
-				while ( i < int( sizeof( images ) / sizeof( images[ 0 ] ) ) && token.Icmp( images[ i ].shader ) != 0 ) {
+				while ( i < mediaCount && token.Icmp( media[ i ].shader ) != 0 ) {
 					++i;
 				}
-				if ( i == int( sizeof( images ) / sizeof( images[ 0 ] ) ) ) {
+				if ( i == mediaCount ) {
 					return false;
 				}
 				shaders.Append( i );
@@ -162,6 +164,10 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 			value.StripTrailingWhitespace( );
 			fields.Set( prefix + token, value );
 		}
+	}
+	range_t delay;
+	if ( burst && !delay.Read( fields, "delay" ) ) {
+		return false;
 	}
 	range_t life;
 	range_t count;
@@ -184,6 +190,9 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 		 !rotation.Read( fields, "rotation" ) ) {
 		return false;
 	}
+	if ( burst && !fields.FindKey( "alpha.end" ) ) {
+		finalFade = fade;
+	}
 	if ( !fields.FindKey( "size.end" ) ) {
 		end = size;
 	}
@@ -197,20 +206,27 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 	if ( !fields.FindKey( "length.end" ) ) {
 		finalLength = length;
 	}
-	const bool tintChange = interval && fields.FindKey( "rgb.end" );
+	const bool tintChange = ( interval || burst ) && fields.FindKey( "rgb.end" );
 	acceleration.v[ 2 ] += gravity.v[ 0 ];
 	acceleration.v[ 5 ] += gravity.v[ 1 ];
 	for ( int i = 0; i < shaders.Num( ); ++i ) {
-		const image_t &image	= images[ shaders[ i ] ];
+		const image_t &image	= media[ shaders[ i ] ];
 		idStr		   material = image.shader;
 		material.StripPath( );
 		const double duration = interval ? interval * 0.001 : 0.2;
-		output += va( "emitter \"%s_%d_%d\" { duration %g,%g count ", name, index, i, duration, duration );
+		if ( burst ) {
+			output += va( "spawner \"%s_%d_%d\" { start ", name, index, i ) + delay.Format( 1000 ) + " count ";
+		} else {
+			output += va( "emitter \"%s_%d_%d\" { duration %g,%g count ", name, index, i, duration, duration );
+		}
 		output += count.Format( shaders.Num( ) ) + ( tail ? "\nline { duration " : "\nsprite { duration " ) +
 				  life.Format( 1000 );
-		output += idStr( image.source ).Find( ".tga" ) >= 0 ? "  material " : " blend add material ";
-		output += "\"jk3/env/" + material + "\"\nstart { position { box " + origin.Format( ) + " } velocity { box " +
-				  velocity.Format( );
+		output += idStr( image.source ).Find( ".tga" ) >= 0 && ( !burst || material != "burst" )
+					  ? "  material "
+					  : " blend add material ";
+		output += burst ? "\"jk3/ships/" : "\"jk3/env/";
+		output +=
+			material + "\"\nstart { position { box " + origin.Format( ) + " } velocity { box " + velocity.Format( );
 		output += " } acceleration { box " + acceleration.Format( );
 		if ( !tail ) {
 			output += " } rotate { box " + rotation.Format( 360 );

@@ -689,7 +689,7 @@ def run(q4, family, restore, destroy, hud, fire):
         if legacy:
             raise ValueError("This ejection test requires a configurable mount")
         at = commands.index("openq4_testInput 100 jump")
-        commands[at:] = ["damage ride 10000"]
+        commands[at:] = ["set bse_debug 1", "damage ride 10000"]
         if restore and not animal:
             commands.extend(["waitMsec 600", "saveGame course_dying", "wait 15", "loadGame course_dying"])
         commands.extend(["waitMsec 5700", "openq4_viewReport", "quit"])
@@ -771,6 +771,10 @@ def run(q4, family, restore, destroy, hud, fire):
         events = re.findall(r"mount (\d+) ride destroyed occupied=(\d+)", log)
         if len(events) != 1 or "ride released force=1" not in log:
             raise RuntimeError(f"Check ejection and destruction {events}")
+        explosions = re.findall(r"Playing effect: effects/jk3/ships/(\w+) at ", log)
+        expected = "ship_explosion2" if family in ("walker", "red", "cin") else "swoop_explosion"
+        if explosions != ([] if animal else [expected]):
+            raise RuntimeError(f"Incorrect destruction effect sequence {explosions}")
         final = log.split("openq4_viewReport:")[-1]
         if bool(int(events[0][1])) != fatal or ("weapon none" if fatal else "weapon weapon_saber") not in final:
             raise RuntimeError(f"Unexpected rider outcome {events} {final[:160]}")
