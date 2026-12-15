@@ -506,3 +506,9 @@ Academy AI_Animal.cpp and g_navigator.cpp prioritize charm approach, confusion s
 2026-12-15. JK2SP and JK3SP PM_Footsteps select authored looping gaits. JKX NPC walk/run aliases can have synthetic forward root translation. The native converter now closes full cycles with the initial joint pose one root step beyond the last key, including translated bounds. Q4 owns root interpolation, AAS and travel. Indexed in-place animations retain the [library timing path](jkx-player-source-inventory.md#authored-gait-cycles). MP clients select player animations independently.
 
 Staged 36 Outcast and 17 Academy clips including Jan, troopers, Jedi, Rosh and armored specialists. Compared each generated motion key against the previous output and checked final pose and total travel. Kejim Post Jan and a stormtrooper ran at 200 units/s and settled into BOTH_STAND3. Other refreshed rigs have asset checks only. Reconvert older standalone root-motion clips to pick up the extra endpoint.
+
+### Replacing a movement goal
+
+N07, 2026-12-15. Both SP Q3_SetNavGoal implementations call NPC_SetMoveGoal for a marker. A new destination replaces the former order. [Event_StartNavGoal](../../src/game/jkx/ai/NPC.cpp "jkxNPC::Event_StartNavGoal") now stops the previous native move when the newly assigned marker already overlaps the actor. A status query on an unrelated marker still cannot stop the active order. Native leg states already change directly from running to idle on normal arrival.
+
+[Mixed Kejim fixture](../../tools/tests/jkx_npc_gait.py) at 32 ms intervals. Jan ran at 200 units/s and reached the original destination. Before correction a trooper continued about 306 units after receiving an already satisfied goal. After correction the trooper (200 units/s) and Academy Rosh (300 units/s) stopped at sample 55 on reassignment and remained still for 90 samples. The fixture isolates script orders from autonomous following. No MP campaign dispatch applies.
