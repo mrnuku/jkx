@@ -899,7 +899,9 @@ bool rvGameState::NewState( mpGameState_t newState ) {
 					p->JoinInstance( 0 );
 					// in team games, let UserInfoChanged() spawn people on the right teams
 					if( !gameLocal.IsTeamGame() || p->team != -1 ) {
-						p->ServerSpectate( static_cast<idPlayer *>(ent)->wantSpectate );
+						const bool queued = gameLocal.gameType == GAME_DUEL &&
+											gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && !AllowRespawn( p );
+						p->ServerSpectate( p->wantSpectate || queued );
 					}
 				}
 			}

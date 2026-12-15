@@ -412,11 +412,14 @@ void rvDuelGameState::Run( void ) {
 	if ( !gameLocal.isClient ) {
 		UpdateQueue();
 
-		// Only fill empty seats while a match is being set up, so a duel is never
-		// interrupted by a third player walking in.
 		if ( currentState == WARMUP || currentState == INACTIVE || currentState == NEXTGAME ) {
 			PromoteFromQueue();
 			PreferHumanContenders();
+		} else if ( currentState == GAMEON && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
+					!gameLocal.mpGame.IsManagedMatch( ) ) {
+			// CheckTournament fills vacant seats even after a solo start without warmup.
+			// Never replace a live contestant, including a bot, to admit a challenger.
+			PromoteFromQueue( );
 		}
 	}
 

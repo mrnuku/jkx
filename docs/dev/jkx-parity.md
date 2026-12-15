@@ -71,7 +71,7 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 | JK2SP | 367 | 244.83 | 32 | 0 | 1.5 | 88.67 | 55 | 0 | 0 | 0 |
 | JK2MP | 287 | 92.5 | 65.5 | 15 | 0 | 114 | 55.5 | 0 | 0 | 0 |
 | JK3SP | 423 | 215.74 | 66.42 | 2 | 1 | 137.83 | 42.93 | 0 | 0 | 0 |
-| JK3MP | 456 | 12.33 | 15.67 | 19 | 0 | 409 | 9.33 | 0 | 0 | 0 |
+| JK3MP | 456 | 12.33 | 17.67 | 17 | 0 | 409 | 9.33 | 0 | 0 | 0 |
 
 ## Academy SP outcome audit
 
@@ -111,10 +111,10 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 | Force | 5 | 3 | 0 | 0 | 24 | 4 | 0 |
 | Mission | 0 | 0 | 0 | 0 | 35 | 0 | 0 |
 | Network | 1 | 3 | 2 | 0 | 9 | 1 | 0 |
-| Modes | 0 | 2 | 1 | 0 | 13 | 0 | 0 |
+| Modes | 0 | 3 | 0 | 0 | 13 | 0 | 0 |
 | Bots | 1 | 0 | 3 | 0 | 25 | 0 | 0 |
 | Vehicle | 0 | 0 | 4 | 0 | 0 | 0 | 0 |
-| Total | 13 | 16 | 13 | 0 | 416 | 10 | 0 |
+| Total | 13 | 17 | 12 | 0 | 416 | 10 | 0 |
 
 ## Decision ownership
 
@@ -125,7 +125,7 @@ Count each registered outcome once, including partial work. Q4 owns inherited de
 | JK2SP | 20 | 14 | 252 | 0 | 93 | 14 | 0 | 11.9% |
 | JK2MP | 25 | 6 | 130 | 14 | 115 | 3 | 3 | 19.3% |
 | JK3SP | 20 | 19 | 266 | 2 | 145 | 19 | 0 | 12.8% |
-| JK3MP | 1 | 2 | 26 | 13 | 416 | 2 | 0 | 10.3% |
+| JK3MP | 1 | 3 | 26 | 12 | 416 | 3 | 0 | 13.3% |
 
 Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+JKX / JKX counts. A dash means no attributed outcomes.
 
@@ -136,7 +136,7 @@ Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+
 | [Force](jkx-force-source-inventory.md) | 0 / 0 / 18 | 0 / 0 / 20 | 0 / 0 / 28 | 0 / 0 / 8 |
 | [Jedi](jkx-jedi-source-inventory.md) | 0 / 0 / 40 | — | 0 / 0 / 27 | — |
 | [Mission](jkx-mission-source-inventory.md) | 1 / 5 / 37 | — | 1 / 6 / 56 | — |
-| [Modes](jkx-modes-source-inventory.md) | — | 0 / 0 / 1 | — | 0 / 1 / 1 |
+| [Modes](jkx-modes-source-inventory.md) | — | 0 / 0 / 1 | — | 0 / 2 / 1 |
 | [Network](jkx-network-source-inventory.md) | — | 4 / 2 / 4 | — | 1 / 1 / 2 |
 | [Npc](jkx-npc-source-inventory.md) | 0 / 1 / 45 | — | 0 / 0 / 37 | — |
 | [Player](jkx-player-source-inventory.md) | 12 / 5 / 7 | 18 / 0 / 6 | 14 / 4 / 16 | — |
