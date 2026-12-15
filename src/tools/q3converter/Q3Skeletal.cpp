@@ -1302,7 +1302,8 @@ int Md5AnimationRadiusClass( const glmView_t &mesh, const glaView_t &skeleton ) 
 }
 
 bool WriteMd5Anim( idFile &file, const glmView_t &mesh, const glaView_t &skeleton, int first, int count, int frameRate,
-				   const bspSettings_t &limits, float rootSpeed, bool anatomicalHumanoid, int sharedRadius ) {
+				   const bspSettings_t &limits, float rootSpeed, bool anatomicalHumanoid, int sharedRadius,
+				   bool closeCycle ) {
 	md5Joint_t	   joints[ glaView_t::MAX_BONES ];
 	md5Transform_t skin[ glaView_t::MAX_BONES ];
 	md5Transform_t pose[ glaView_t::MAX_BONES ];
@@ -1355,11 +1356,14 @@ bool WriteMd5Anim( idFile &file, const glmView_t &mesh, const glaView_t &skeleto
 	const int	 fps			= frameRate < 0 ? -frameRate : frameRate;
 	const int	 rootComponents = rootSpeed > 0.0f ? 1 : 0;
 	const double rootStep		= double( rootSpeed ) / fps;
+	// Native MD5 root motion uses the last frame as the next cycle's first pose.
+	// Repeat the skeleton and bounds while the synthetic origin continues forward.
+	const int	outputFrames = count + ( closeCycle ? 1 : 0 );
 	md5Writer_t out( file );
 	if ( !out.Print( false,
 					 "MD5Version 10\ncommandline \"Raven GLA conversion\"\nnumFrames %d\nnumJoints %d\n"
 					 "frameRate %d\nnumAnimatedComponents %d\nhierarchy {\n\"origin\" -1 %d 0\n",
-					 count, bones + 1, fps, bones * 6 + rootComponents, rootComponents ) ) {
+					 outputFrames, bones + 1, fps, bones * 6 + rootComponents, rootComponents ) ) {
 		return false;
 	}
 	for ( int i = 0; i < bones; ++i ) {
@@ -1373,9 +1377,10 @@ bool WriteMd5Anim( idFile &file, const glmView_t &mesh, const glaView_t &skeleto
 	if ( !out.Print( false, "}\nbounds {\n" ) ) {
 		return false;
 	}
-	for ( int frame = 0; frame < count; ++frame ) {
+	for ( int frame = 0; frame < outputFrames; ++frame ) {
+		const int sample = frame == count ? 0 : frame;
 		if ( ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) ||
-			 !BuildMd5Pose( skeleton, first + ( frameRate < 0 ? count - 1 - frame : frame ), joints, order, skin,
+			 !BuildMd5Pose( skeleton, first + ( frameRate < 0 ? count - 1 - sample : sample ), joints, order, skin,
 							pose ) ) {
 			return false;
 		}
@@ -1415,9 +1420,10 @@ bool WriteMd5Anim( idFile &file, const glmView_t &mesh, const glaView_t &skeleto
 	if ( !out.Print( false, "}\n" ) ) {
 		return false;
 	}
-	for ( int frame = 0; frame < count; ++frame ) {
+	for ( int frame = 0; frame < outputFrames; ++frame ) {
+		const int sample = frame == count ? 0 : frame;
 		if ( ( limits.cancelled != NULL && limits.cancelled( limits.context ) ) ||
-			 !BuildMd5Pose( skeleton, first + ( frameRate < 0 ? count - 1 - frame : frame ), joints, order, skin,
+			 !BuildMd5Pose( skeleton, first + ( frameRate < 0 ? count - 1 - sample : sample ), joints, order, skin,
 							pose ) ||
 			 !out.Print( false, "frame %d {\n", frame ) ) {
 			return false;

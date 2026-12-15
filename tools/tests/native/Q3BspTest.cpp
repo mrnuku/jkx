@@ -8353,6 +8353,13 @@ static void TestGlmView( const glaView_t &skeleton, const glaView_t &rotatedSkel
 	Check( strstr( moving, "numAnimatedComponents 7" ) != NULL && strstr( moving, "\"origin\" -1 1 0" ) != NULL &&
 			   strstr( moving, "\"root\" 0 63 1" ) != NULL,
 		   "MD5 root translation overlapped the source joint components" );
+	testFile_t cycle;
+	Check( WriteMd5Anim( cycle, view, skeleton, 0, 1, 20, bspSettings_t( ), 55.0f, false, 0, true ),
+		   "MD5 cycle export failed" );
+	cycle.bytes.Append( 0 );
+	const char *closed = reinterpret_cast<const char *>( cycle.bytes.Ptr( ) );
+	Check( strstr( closed, "numFrames 2\n" ) && strstr( closed, "frame 1 {\n2.75\n0 1 0 " ),
+		   "MD5 cycle must repeat the opening pose one root step beyond the last key" );
 	testFile_t invalidClip;
 	Check( !WriteMd5Anim( invalidClip, view, skeleton, 1, 1, 20 ) && invalidClip.bytes.Num( ) == 0,
 		   "MD5 animation accepted a clip beyond the GLA bank" );
