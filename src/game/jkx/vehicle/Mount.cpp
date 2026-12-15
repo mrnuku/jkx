@@ -25,6 +25,16 @@ void jkxMount::Spawn( ) {
 		SetModel( model );
 		spawnArgs.Set( "model", model );
 	}
+	if ( legacy ) {
+		const idDict *tags = gameLocal.FindEntityDefDict(
+			variant == jkx::gameVariant_t::JK2SP ? "jk2_atst_tags" : "jk3_atst_tags", false );
+		if ( !tags ) {
+			gameLocal.Warning( "Missing AT-ST bindings on %s", GetName( ) );
+			PostEventMS( &EV_Remove, 0 );
+			return;
+		}
+		spawnArgs.SetDefaults( tags );
+	}
 	health		  = legacy ? spawnArgs.GetInt( "health" ) : spawnArgs.GetInt( "veh_armor" );
 	healthMax	  = health;
 	fl.takedamage = health > 0;
@@ -38,12 +48,16 @@ void jkxMount::Event_Mount( idEntity *activator ) {
 }
 
 int jkxMount::AddDriver( int position, idActor *driver ) {
-	if ( !jkx::CanBoardDriverSeat( position, driver && !driver->IsInVehicle( ), driver ? driver->health : 0, health,
+	if ( spawnArgs.GetBool( "autonomous" ) ||
+		 !jkx::CanBoardDriverSeat( position, driver && !driver->IsInVehicle( ), driver ? driver->health : 0, health,
 								   IsLocked( ) || spawnArgs.GetBool( "inactive" ) ) ||
 		 IsFrozen( ) || GetPosition( 0 )->IsOccupied( ) || vfl.scripted ) {
 		return -1;
 	}
 	const int added = rvVehicleAnimated::AddDriver( position, driver );
+	if ( added >= 0 && spawnArgs.GetBool( "legacy_walker" ) ) {
+		spawnArgs.SetBool( "sideGuns", false );
+	}
 	if ( added >= 0 && spawnArgs.GetBool( "trace_vehicle" ) ) {
 		gameLocal.Printf( "mount %d %s driver %s\n", gameLocal.time, GetName( ), driver->GetName( ) );
 	}
@@ -125,6 +139,10 @@ void jkxMount::AttachRiders( ) {
 void jkxMount::RunPrePhysics( ) {
 	rvVehicleAnimated::RunPrePhysics( );
 	const rvVehiclePosition *seat = GetPosition( 0 );
+	if ( spawnArgs.GetBool( "autonomous" ) && health > 0 && !vfl.scripted && !IsFrozen( ) && IsMovementEnabled( ) ) {
+		ATSTAttack( );
+		return;
+	}
 	if ( !seat->IsOccupied( ) || !seat->fl.inputValid || IsFrozen( ) || !IsMovementEnabled( ) || vfl.scripted ) {
 		if ( !vfl.scripted ) {
 			speed = 0.0f;
@@ -134,7 +152,21 @@ void jkxMount::RunPrePhysics( ) {
 		return;
 	}
 	if ( spawnArgs.GetBool( "legacy_walker" ) ) {
-		DriveATST( *seat );
+		// Position input flags advance in RunPostPhysics, including across saved games.
+		const usercmd_t &input = seat->mInputCmd;
+		if ( input.upmove <= 0 && ( ( input.flags ^ seat->mOldInputFlags ) & UCF_IMPULSE_SEQUENCE ) &&
+			 ( input.impulse == IMPULSE_14 || input.impulse == IMPULSE_15 ) ) {
+			spawnArgs.SetBool( "sideGuns", !spawnArgs.GetBool( "sideGuns" ) );
+		}
+		DriveATST( input, seat->mInputAngles );
+		if ( seat->mInputCmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) &&
+			 gameLocal.time >= spawnArgs.GetInt( "atkDelay" ) ) {
+			const bool alt	= ( seat->mInputCmd.buttons & BUTTON_ZOOM ) != 0;
+			const bool side = spawnArgs.GetBool( "sideGuns" );
+			if ( FireATST( seat->GetDriver( ), ( side ? 3 : 1 ) + ( alt ? 1 : 0 ), seat->mInputAngles.ToForward( ) ) ) {
+				spawnArgs.SetInt( "atkDelay", gameLocal.time + ( side ? ( alt ? 1000 : 400 ) : ( alt ? 150 : 200 ) ) );
+			}
+		}
 	} else {
 		ProcessMoveCommandsJK3( *seat );
 		UpdateWeapons( *seat );
@@ -148,10 +180,9 @@ void jkxMount::RunPrePhysics( ) {
 	}
 }
 
-void jkxMount::DriveATST( const rvVehiclePosition &seat ) {
-	viewAngles.yaw			   = seat.mInputAngles.yaw;
+void jkxMount::DriveATST( const usercmd_t &cmd, const idAngles &angles ) {
+	viewAngles.yaw			   = angles.yaw;
 	viewAxis				   = viewAngles.ToMat3( );
-	const usercmd_t	  &cmd	   = seat.mInputCmd;
 	const bool		   running = ( cmd.buttons & BUTTON_RUN ) != 0;
 	const bool		   moving  = cmd.forwardmove != 0;
 	const int		   start   = animator.GetAnim( "BOTH_RUN1START" );
@@ -343,37 +374,16 @@ void jkxMount::FireVehicleWeapon( const rvVehiclePosition &seat, int slot, const
 		if ( idStr::Icmp( weapon, spawnArgs.GetString( va( "veh_weapMuzzle%d", index ) ) ) ) {
 			continue;
 		}
-		idVec3 offset;
-		if ( !TagPoint( va( "muzzle%d", index ), offset ) ) {
-			continue;
-		}
 		idActor	  *driver = seat.GetDriver( );
 		const bool scaled =
 			driver->IsType( idPlayer::Type ) && !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_SPEEDER" );
-		const idDict *definition =
-			gameLocal.FindEntityDefDict( va( scaled ? "mount_player_%s" : "mount_%s", weapon ), false );
-		if ( !definition ) {
-			return;
-		}
-		const idVec3   muzzle = physicsObj.GetOrigin( ) + offset * viewAxis;
-		trace_t		   trace;
-		const idBounds bounds( definition->GetVector( "mins" ), definition->GetVector( "maxs" ) );
-		gameLocal.TraceBounds( this, trace, physicsObj.GetAbsBounds( ).GetCenter( ), muzzle, bounds, MASK_SOLID, this );
-		if ( trace.fraction < 1.0f ) {
-			return;
-		}
+		const idStr	 name = va( scaled ? "mount_player_%s" : "mount_%s", weapon );
 		const idVec3 forward =
 			spawnArgs.GetBool( va( "veh_weap%dAim", slot ) ) ? seat.mInputAngles.ToForward( ) : viewAxis[ 0 ];
-		idEntity *entity = NULL;
-		if ( !gameLocal.SpawnEntityDef( *definition, &entity ) || !entity || !entity->IsType( idProjectile::Type ) ) {
-			if ( entity ) {
-				entity->PostEventMS( &EV_Remove, 0 );
-			}
+		idVec3 muzzle;
+		if ( !LaunchShot( driver, index, name, forward, NULL, muzzle ) ) {
 			return;
 		}
-		idProjectile *shot = static_cast<idProjectile *>( entity );
-		shot->Create( driver, muzzle, forward, this, driver );
-		shot->Launch( muzzle, forward, vec3_origin );
 		ammo -= info->GetInt( "veh_ammoPerShot" );
 		spawnArgs.SetInt( va( "rounds%d", slot ), ammo );
 		spawnArgs.SetInt( va( "lastMuzzle%d", slot ), index );
@@ -381,8 +391,44 @@ void jkxMount::FireVehicleWeapon( const rvVehiclePosition &seat, int slot, const
 						  gameLocal.time + spawnArgs.GetInt( va( "veh_weap%dDelay", slot ) ) );
 		if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
 			gameLocal.Printf( "vehicleShot %d %s %s muzzle=%d ammo=%d origin=%s\n", gameLocal.time, GetName( ),
-							  shot->GetEntityDefName( ), index, ammo, muzzle.ToString( 1 ) );
+							  name.c_str( ), index, ammo, muzzle.ToString( 1 ) );
 		}
 		return;
 	}
 }
+
+bool jkxMount::LaunchShot( idEntity *owner, int index, const char *name, const idVec3 &direction, const idVec3 *target,
+						   idVec3 &muzzle ) {
+	idVec3		  offset;
+	const idDict *definition = gameLocal.FindEntityDefDict( name, false );
+	if ( !definition || !IsShootingEnabled( ) || !TagPoint( va( "muzzle%d", index ), offset ) ) {
+		return false;
+	}
+	muzzle = physicsObj.GetOrigin( ) + offset * viewAxis;
+	trace_t		   trace;
+	const idBounds bounds( definition->GetVector( "mins" ), definition->GetVector( "maxs" ) );
+	gameLocal.TraceBounds( this, trace, physicsObj.GetAbsBounds( ).GetCenter( ), muzzle, bounds, MASK_SOLID, this );
+	if ( trace.fraction < 1.0f ) {
+		return false;
+	}
+	idVec3 forward = direction;
+	if ( target ) {
+		forward = *target - muzzle;
+		if ( !forward.Normalize( ) ) {
+			return false;
+		}
+	}
+	idEntity *entity = NULL;
+	if ( !gameLocal.SpawnEntityDef( *definition, &entity ) || !entity || !entity->IsType( idProjectile::Type ) ) {
+		if ( entity ) {
+			entity->PostEventMS( &EV_Remove, 0 );
+		}
+		return false;
+	}
+	idProjectile *shot = static_cast<idProjectile *>( entity );
+	shot->Create( owner, muzzle, forward, this, owner );
+	shot->Launch( muzzle, forward, vec3_origin );
+	return true;
+}
+
+#include "../sp/vehicle/Walker.inl"

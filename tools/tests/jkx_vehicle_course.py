@@ -28,6 +28,24 @@ def run_course(q4, label, commands):
     return log
 
 
+def autonomous(q4, title, skill):
+    entity = "npc_droid_atst" if title == "jk2" else "academy_droid_atst"
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                f"set g_skill {skill}", f"devmap {title}/vehicle_course", "waitMsec 1200", "god",
+                "setviewpos -400 -768 72 0 180 0",
+                f'spawn {entity} name sentry angle 0 origin "-1700 -768 3" trace_vehicle 1 neverDormant 1',
+                "waitMsec 2850", "setviewpos -950 -768 72 0 180 0", "waitMsec 3800", "quit"]
+    log = run_course(q4, "vehicle-course-" + title + "-auto", commands)
+    shots = re.findall(r"walkerShot (\d+) sentry legacy_shot_(\w+) muzzle=(\d+) origin=(\S+)", log)
+    print(title, skill, shots)
+    if not shots or shots[0][1] not in (f"side_ai{skill}", f"rocket_ai{skill}"):
+        raise RuntimeError("No ranged side shot")
+    if not any(name == "main_ai" and float(x) > -1500 for _, name, _, x in shots):
+        raise RuntimeError("No approach or close attack")
+    if any(int(b[0]) - int(a[0]) < 500 for a, b in zip(shots, shots[1:])):
+        raise RuntimeError("Autonomous attack cooldown was bypassed")
+
+
 def pilot(q4, skill):
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
                 f"set g_skill {skill}", "devmap jk3/vehicle_course", "waitMsec 1200", "god",
@@ -64,11 +82,14 @@ def run(q4, family, restore, destroy, hud, fire):
                 "openq4_testInput 2400 run forward 127", "waitMsec 2600", "openq4_viewReport",
                 "openq4_testInput 100 jump", "waitMsec 800", "openq4_viewReport", "quit"]
     if fire:
-        if family not in ("walker", "speeder"):
+        if family == "animal":
             raise ValueError("Select an armed Academy profile")
         at = commands.index("openq4_testInput 2400 run forward 127")
         commands[at:at] = ["openq4_testInput 850 attack", "waitMsec 950"]
-        if family == "walker":
+        if legacy:
+            commands[at+2:at+2] = ["openq4_testInput 250 zoom", "waitMsec 350", "openq4_testInput 32 impulse 14", "waitMsec 250",
+                                   "openq4_testInput 240 attack", "waitMsec 500", "openq4_testInput 240 zoom", "waitMsec 350"]
+        elif family == "walker":
             commands[at+2:at+2] = ["openq4_testInput 250 zoom", "waitMsec 350"]
     if destroy:
         if legacy:
@@ -89,7 +110,12 @@ def run(q4, family, restore, destroy, hud, fire):
         at = commands.index("openq4_testInput 2400 run forward 127")
         commands[at+1:at+2] = ["waitMsec 1850", f'screenshot "screenshots/{label}.png"', "waitMsec 750"]
     log = run_course(q4, label, commands)
-    if fire:
+    if fire and legacy:
+        guns = re.findall(r"walkerShot \d+ ride legacy_shot_\w+ muzzle=(\d+)", log)
+        print("guns", guns)
+        if set(guns) != set("1234"):
+            raise RuntimeError("Check legacy walker weapon switch")
+    elif fire:
         shots = re.findall(r"vehicleShot (\d+) ride (\w+) muzzle=(\d+) ammo=(\d+)", log)
         print("shots", shots)
         expected = ["1", "2", "1", "2", "4"] if family == "walker" else ["1"] * 8
@@ -146,8 +172,11 @@ if __name__ == "__main__":
     parser.add_argument("--pilot", action="store_true")
     parser.add_argument("--skill", type=int, choices=(0, 1, 2), default=1)
     parser.add_argument("--fire", action="store_true")
+    parser.add_argument("--autonomous", choices=("jk2", "jk3"))
     args = parser.parse_args()
-    if args.pilot:
+    if args.autonomous:
+        autonomous(args.q4, args.autonomous, args.skill)
+    elif args.pilot:
         pilot(args.q4, args.skill)
     else:
         run(args.q4, args.family, args.restore, args.destroy, args.hud, args.fire)

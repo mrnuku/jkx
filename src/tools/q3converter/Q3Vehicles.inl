@@ -136,6 +136,20 @@ static bool VehicleTags( assetSet_t &assets, const idStr &model, const idDict &f
 	return true;
 }
 
+static bool WalkerTags( assetSet_t &assets, const char *title, idStr &output ) {
+	idDict fields;
+	fields.Set( "type", "VH_WALKER" );
+	for ( int i = 1; i <= 4; ++i ) {
+		fields.SetBool( va( "weapMuzzle%d", i ), true );
+	}
+	output += va( "entityDef %s_atst_tags {\n", title );
+	if ( !VehicleTags( assets, "atst", fields, output ) ) {
+		return false;
+	}
+	output += "}\n";
+	return true;
+}
+
 // SP WP_FireVehicleWeapon scales the player's speeder only. NPC pilots use the base shot.
 static void VehicleShot( const idStr &key, const idDict &fields, int scale, idStr &output ) {
 	const idStr name   = ( scale == 1 ? "mount_" : "mount_player_" ) + key;
@@ -316,7 +330,7 @@ static bool Vehicles( assetSet_t &assets, const idStr &task ) {
 		return false;
 	}
 	if ( !actors.IsEmpty( ) ) {
-		return WriteText( "def/jk3_vehicle_actors.def", actors );
+		return WalkerTags( assets, "jk3", actors ) && WriteText( "def/jk3_vehicle_actors.def", actors );
 	}
 	if ( !models.IsEmpty( ) ) {
 		return WriteText( plan ? "jobs/vehicle-models.txt" : "def/jk3_vehicle_models.def", models );

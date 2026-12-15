@@ -241,6 +241,11 @@ static_assert( jkx::VehicleSpeedJK3( -4, 0, 20, 10, 0, -150, 900 ) == 0 );
 static_assert( !jkx::VehicleTurboReadyJK3( 9000, 1000, 8000, 2000, 1900 ) );
 static_assert( jkx::VehicleTurboReadyJK3( 9001, 1000, 8000, 2000, 1900 ) );
 
+static_assert( jkx::ATSTMuzzle( 640 * 640, false, false, true ) == 1 );
+static_assert( jkx::ATSTMuzzle( 641 * 641, false, false, false ) == 0 );
+static_assert( jkx::ATSTMuzzle( 641 * 641, false, true, false ) == 4 );
+static_assert( jkx::ATSTMuzzle( 641 * 641, true, false, true ) == 3 );
+static_assert( jkx::ATSTMuzzle( 641 * 641, true, true, true ) == 4 );
 static_assert( jkx::VehicleVariant( jkx::GAME_JK2, jkx::GAME_JK3, false ) == jkx::gameVariant_t::JK3SP );
 static_assert( jkx::VehicleVariant( jkx::GAME_JK3, jkx::TITLE_UNSET, true ) == jkx::gameVariant_t::JK3MP );
 static_assert( jkx::VehicleVariant( jkx::GAME_JK3, jkx::GAME_JK2, false ) == jkx::gameVariant_t::JK2SP );

@@ -484,3 +484,7 @@ See [mobile vehicle ownership and outstanding dependencies](jkx-vehicle-source-i
 ### Academy pilot handoff
 
 The [pilot course](jkx-vehicle-source-inventory.md#pilot-acquisition-and-control) exercises the hazard trooper acquiring a player through ordinary perception before requesting a vehicle. Pilot approach retains native movement under a separate wait state. Mounted steering submits driver commands instead of issuing infantry goals.
+
+### Autonomous walker
+
+[Both SP walkers](jkx-vehicle-source-inventory.md#legacy-walker-combat) now exercise visible enemy acquisition, approach and range-dependent attack requests. The autonomous definition rejects rider boarding. Native movement executes the single controller request. Patrol and blocked navigation remain open.

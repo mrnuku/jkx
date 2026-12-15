@@ -1,0 +1,99 @@
+// Raven SP AI_Atst.cpp, wp_atst.cpp and G_DriveATST. Q4 owns both movement and projectile flight.
+void jkxMount::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
+					   float damageScale, int location ) {
+	const int before = health;
+	rvVehicleAnimated::Damage( inflictor, attacker, dir, damageDefName, damageScale, location );
+	if ( !spawnArgs.GetBool( "legacy_walker" ) || health <= 0 || before <= health || location < 0 ) {
+		return;
+	}
+	for ( int index = 3; index <= 4; ++index ) {
+		const jointHandle_t joint = animator.GetJointHandle( spawnArgs.GetString( va( "muzzle%dBone0", index ) ) );
+		if ( location == joint ) {
+			const idStr key = va( "armDamage%d", index );
+			spawnArgs.SetInt( key, spawnArgs.GetInt( key ) + before - health );
+		}
+	}
+}
+
+bool jkxMount::FireATST( idEntity *owner, int index, const idVec3 &aim ) {
+	if ( !index || spawnArgs.GetInt( va( "armDamage%d", index ) ) > 40 || owner->health <= 0 ) {
+		return false;
+	}
+	const bool npc	 = owner == this;
+	const int  skill = idMath::ClampInt( 0, 2, g_skill.GetInteger( ) );
+	idStr	   name	 = index < 3 ? "legacy_shot_main" : index == 3 ? "legacy_shot_side" : "legacy_shot_rocket";
+	if ( npc ) {
+		name += "_ai";
+		if ( index >= 3 ) {
+			name += va( "%d", skill );
+		}
+	}
+	idVec3 muzzle;
+	if ( !LaunchShot( owner, index, name, aim, npc ? &aim : NULL, muzzle ) ) {
+		return false;
+	}
+	if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
+		gameLocal.Printf( "walkerShot %d %s %s muzzle=%d origin=%s\n", gameLocal.time, GetName( ), name.c_str( ), index,
+						  muzzle.ToString( 1 ) );
+	}
+	return true;
+}
+
+void jkxMount::ATSTAttack( ) {
+	idEntityPtr<idActor> enemy;
+	enemy.SetSpawnId( spawnArgs.GetInt( "walkerEnemy" ) );
+	const idVec3 origin = physicsObj.GetOrigin( );
+	const idVec3 eye	= origin + idVec3( 0, 0, 180 );
+	const int	 team	= spawnArgs.GetInt( "team" );
+	idActor		*target = enemy.GetEntity( );
+	if ( !target || target->health <= 0 || target->IsHidden( ) || target->fl.notarget || target->team == team ) {
+		target = NULL;
+		if ( gameLocal.time >= spawnArgs.GetInt( "nextScan" ) ) {
+			spawnArgs.SetInt( "nextScan", gameLocal.time + 250 );
+			float best = Square( spawnArgs.GetFloat( "visrange", "4096" ) );
+			for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent; ent = ent->spawnNode.Next( ) ) {
+				if ( !ent->IsType( idActor::Type ) || ent->health <= 0 || ent->IsHidden( ) || ent->fl.notarget ||
+					 !ent->fl.takedamage ) {
+					continue;
+				}
+				idActor	   *actor	 = static_cast<idActor *>( ent );
+				const float distance = ( actor->GetPhysics( )->GetOrigin( ) - origin ).LengthSqr( );
+				if ( actor->team == team || distance >= best ) {
+					continue;
+				}
+				trace_t sight;
+				gameLocal.TracePoint( this, sight, eye, actor->GetEyePosition( ), MASK_OPAQUE, this );
+				if ( sight.fraction == 1 || sight.c.entityNum == actor->entityNumber ) {
+					best   = distance;
+					target = actor;
+				}
+			}
+			spawnArgs.SetInt( "walkerEnemy", target ? gameLocal.GetSpawnId( target ) : 0 );
+		}
+	}
+	usercmd_t cmd = { };
+	if ( !target ) {
+		DriveATST( cmd, viewAngles );
+		return;
+	}
+	const idVec3 aim   = target->GetEyePosition( );
+	const idVec3 delta = aim - eye;
+	const float	 range = delta.ToVec2( ).LengthSqr( );
+	trace_t		 sight;
+	gameLocal.TracePoint( this, sight, eye, aim, MASK_OPAQUE, this );
+	const bool visible = sight.fraction == 1 || sight.c.entityNum == target->entityNumber;
+	if ( range > Square( 128.0f ) && spawnArgs.GetBool( "chaseEnemies", "1" ) ) {
+		cmd.forwardmove = 127;
+	}
+	DriveATST( cmd, delta.ToAngles( ) );
+	if ( !visible ) {
+		return;
+	}
+	const bool blaster = spawnArgs.GetInt( "armDamage3" ) <= 40;
+	const bool charger = spawnArgs.GetInt( "armDamage4" ) <= 40;
+	const bool alt	   = range > Square( 640.0f ) && blaster && charger && gameLocal.random.RandomInt( 2 );
+	const int  index   = jkx::ATSTMuzzle( range, blaster, charger, alt );
+	if ( index && gameLocal.time >= spawnArgs.GetInt( "atkDelay" ) && FireATST( this, index, aim ) ) {
+		spawnArgs.SetInt( "atkDelay", gameLocal.time + 500 + gameLocal.random.RandomInt( 2501 ) );
+	}
+}
