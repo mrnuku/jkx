@@ -213,7 +213,9 @@ def validate_rotation_and_settings() -> None:
             "void mpMapDatabaseHost::ServerMatchEnded( void ) {")
 
     state = read(MP / "mp/GameState.cpp")
-    require(state, "mpMapHost.ServerMatchEnded();", "rvGameState::NewState GAMEREVIEW")
+    review = body(state, "bool rvGameState::NewState( mpGameState_t newState ) {").split("case GAMEREVIEW:", 1)[1]
+    require(re.sub(r"\s+", "", review.split("case SUDDENDEATH:", 1)[0]),
+            "mpMapHost.ServerMatchEnded();", "rvGameState::NewState GAMEREVIEW")
 
 
 def validate_surface() -> None:

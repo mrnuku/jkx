@@ -1086,6 +1086,35 @@ def academy_duel_drop(jobs, clients, log, departing):
     print("Duel disconnect", departing, "winner", opponent if opponent >= 0 else "none")
 
 
+def academy_duel_series(jobs, clients, log):
+    """Two challengers concede in sequence. Check review, next seats and record reset."""
+    for slot, path in enumerate(clients):
+        actions = ['set duelPump ""', 'openq4_reportMPState']
+        for challenger in (0, 2):
+            actions.append("waitMsec 1500")
+            if slot == challenger:
+                actions.append("forfeit")
+            actions.extend(("waitMsec 2400", "openq4_reportMPState", "waitMsec 11000", "openq4_reportMPState"))
+        actions.append("echo DUEL_SERIES_END")
+        (path.parent.parent / "duel_action.cfg").write_text("\n".join(actions) + "\n")
+    for job, path in zip(jobs[1:], clients, strict=True):
+        wait(job, path, "DUEL_SERIES_END", timeout=90, server=jobs[0])
+    authority = log.read_text(errors="replace")
+    results = re.findall(r"JKX_DUEL_RESULT winner=1 loser=(\d+) wins=(\d+) losses=1 .*?forfeit=(\d+)", authority)
+    if results != [("0", "1", "0"), ("2", "2", "2")] or authority.count("JKX_DUEL_RESET limit=2") != 1:
+        raise RuntimeError(f"Incorrect series awards or reset {results}")
+    for slot, path in enumerate(clients):
+        reports = path.read_text(errors="replace").split("MP_STATE time=")[-5:]
+        for report, (phase, wins, lost, seats) in zip(reports, (
+                (3, 0, (), (0, 1)), (5, 1, (0,), ()), (3, 1, (0,), (1, 2)),
+                (5, 2, (0, 2), ()), (3, 0, (), (0, 1))), strict=True):
+            record = f"JKX_DUEL_RECORD slot={slot} wins={wins if slot == 1 else 0} losses={int(slot in lost)}"
+            if f" phase={phase} " not in report.splitlines()[0] or record not in report or not re.search(
+                    rf"MP_LOCAL client={slot} entity={slot} .*?spectating={int(slot not in seats)} ", report):
+                raise RuntimeError(f"Expected phase {phase}, seats {seats}, {record}. Got {report[:550]}")
+    print("Duel series", results, "records cleared for all three clients")
+
+
 def academy_spawn(args):
     """Check authoritative FFA loadouts and receipt of local player commands for every slot."""
     # Request and expected server correction, in retail MP power order.
@@ -1125,7 +1154,9 @@ def academy_spawn(args):
     settings = dict(win_noActivate=1, com_showFPS=1, com_showLightCount=1, r_useLightGrid=1,
                     net_clientServerTimeout=240, net_serverClientTimeout=240, si_warmup=0)
     if duel:
-        settings.update(si_gameType="Duel", g_duelWeaponDisable=1 << 4, g_gameReviewPause=5, si_timeLimit=1 if args.duel_draw else 0, si_fragLimit=10)
+        settings.update(si_gameType="Duel", g_duelWeaponDisable=1 << 4, g_gameReviewPause=5,
+                        duel_fraglimit=2 if args.duel_series else 10,
+                        si_timeLimit=1 if args.duel_draw else 0, si_fragLimit=10)
     if args.academy_hilts:
         settings["developer"] = 1
     if args.academy_teams:
@@ -1143,7 +1174,8 @@ def academy_spawn(args):
         position_server_console(server, args.x)
         wait(server, log, "Server spawned on port 28990", timeout=420)
         if duel:
-            del settings["g_gameReviewPause"], settings["g_duelWeaponDisable"], settings["si_timeLimit"], settings["si_fragLimit"]
+            for name in ("g_gameReviewPause", "g_duelWeaponDisable", "si_timeLimit", "si_fragLimit", "duel_fraglimit"):
+                del settings[name]
         for i in range(1, args.clients + 1):
             role = f"client{i}"
             game = OUT / role / "jkx"
@@ -1182,6 +1214,8 @@ def academy_spawn(args):
             clients.append(path)
             token = "JKX_MOVE client=0" if args.team_power and i == 1 else "ACADEMY_SPAWN_END"
             wait(client, path, token, timeout=420, server=server)
+        if args.duel_series:
+            return academy_duel_series(jobs, clients, log)
         if args.duel_drop is not None:
             return academy_duel_drop(jobs, clients, log, args.duel_drop)
         if rotation:
@@ -3174,10 +3208,11 @@ if __name__ == "__main__":
     scenario.add_argument("--academy-pickup", action="store_true")
     scenario.add_argument("--team-power", choices=("energy", "heal"))
     duel_test = parser.add_mutually_exclusive_group()
+    duel_test.add_argument("--duel-series", action="store_true")
     duel_test.add_argument("--duel-drop", type=int, choices=(0, 1, 2))
     duel_test.add_argument("--duel-draw", action="store_true", help="Resolve a scoreless one-minute Academy Duel")
     args = parser.parse_args()
-    if (args.duel_draw or args.duel_drop is not None) and (args.academy_spawn != "duel8" or args.clients != 3):
+    if (args.duel_series or args.duel_draw or args.duel_drop is not None) and (args.academy_spawn != "duel8" or args.clients != 3):
         parser.error("Duel rotation requires --academy-spawn duel8 --clients 3")
     if args.academy_spawn == "duel8" and (args.clients not in (2, 3) or args.academy_teams or args.academy_combat):
         parser.error("Duel requires two or three clients without teams or pistol combat")

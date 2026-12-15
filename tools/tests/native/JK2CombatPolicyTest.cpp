@@ -2305,6 +2305,10 @@ constexpr bool AcademyWoundRecovery( ) {
 
 static_assert( AcademyWoundRecovery( ) );
 
+static_assert( !jkx::DuelWinLimitReached( 100, 0 ) );
+static_assert( !jkx::DuelWinLimitReached( 9, 10 ) );
+static_assert( jkx::DuelWinLimitReached( 10, 10 ) );
+static_assert( jkx::DuelWinLimitReached( 3, 2 ) );
 static_assert( jkx::DuelLoserJK3MP( 0, 2, 3, 1, 5, 100, -1 ) == 2 );
 static_assert( jkx::DuelLoserJK3MP( 0, 2, 1, 1, 99, 100, -1 ) == 0 );
 static_assert( jkx::DuelLoserJK3MP( 2, 0, 1, 1, 100, 100, -1 ) == 2 );

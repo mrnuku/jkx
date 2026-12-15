@@ -613,7 +613,14 @@ void rvGameState::Run( void ) {
 				}
 				// game rotation, new map, gametype etc.
 				// only cycle in tourney if tourneylimit is higher than the specified value
-				if( gameLocal.gameType != GAME_TOURNEY || ((rvTourneyGameState*)this)->GetTourneyCount() >= gameLocal.serverInfo.GetInt( "si_tourneyLimit" ) ) {
+				const bool academyDuel = jkx::CasualDuelJK3MP( );
+				const bool advance	   = !academyDuel || jkx::DuelLimitHit( );
+				if ( academyDuel && advance ) {
+					jkx::DuelResetWinsLosses( );
+				}
+				if ( advance && ( gameLocal.gameType != GAME_TOURNEY ||
+								  static_cast<rvTourneyGameState *>( this )->GetTourneyCount( ) >=
+									  gameLocal.serverInfo.GetInt( "si_tourneyLimit" ) ) ) {
 					// whether we switch to the next map or not, reset the tourney count
 					if( gameLocal.gameType == GAME_TOURNEY ) {
 						((rvTourneyGameState*)this)->SetTourneyCount( 0 );
@@ -940,8 +947,7 @@ bool rvGameState::NewState( mpGameState_t newState ) {
 			// spectates the field.  This also covers disconnect/forfeit transitions
 			// that happen outside idMultiplayerGame::Run.
 			if ( currentState == GAMEON || currentState == SUDDENDEATH ) {
-				if ( gameLocal.gameType == GAME_DUEL && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
-					 !gameLocal.mpGame.IsManagedMatch( ) ) {
+				if ( jkx::CasualDuelJK3MP( ) ) {
 					static_cast<rvDuelGameState *>( this )->AdjustTournamentScoresJK3( );
 				}
 				gameLocal.mpGame.OnMatchEnded();
@@ -951,7 +957,9 @@ bool rvGameState::NewState( mpGameState_t newState ) {
 			statManager->EndGame();
 			// openQ4: the map database offers the end-of-match pick, if the
 			// server wants one, while the scoreboard is up
-			mpMapHost.ServerMatchEnded();
+			if ( !jkx::CasualDuelJK3MP( ) || jkx::DuelLimitHit( ) ) {
+				mpMapHost.ServerMatchEnded( );
+			}
 
 			//statManager->DebugPrint();
 			nextState = INACTIVE;	// used to abort a game. cancel out any upcoming state change
@@ -1280,6 +1288,11 @@ void rvDMGameState::Run( void ) {
 	
 	switch( currentState ) {
 		case GAMEON: {
+			const bool academyDuel = jkx::CasualDuelJK3MP( );
+			if ( academyDuel && jkx::DuelLimitHit( ) ) {
+				NewState( GAMEREVIEW );
+				break;
+			}
 			player = gameLocal.mpGame.FragLimitHit();
 			int leadingScore = 0;
 			const bool tiedForFirst = player == NULL &&
@@ -1316,9 +1329,6 @@ void rvDMGameState::Run( void ) {
 				fragLimitTimeout = 0;
 
 			} else if ( gameLocal.mpGame.TimeLimitHit() ) {
-				const bool academyDuel = gameLocal.gameType == GAME_DUEL &&
-										 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
-										 !gameLocal.mpGame.IsManagedMatch( );
 				if ( tiedForFirst && !academyDuel ) {
 					fragLimitTimeout = 0;
 					if ( StartOvertime() ) {

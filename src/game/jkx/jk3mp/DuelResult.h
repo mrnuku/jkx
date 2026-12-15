@@ -1,6 +1,10 @@
 #pragma once
 
 namespace jkx {
+constexpr bool DuelWinLimitReached( int wins, int limit ) {
+	return limit > 0 && wins >= limit;
+}
+
 // AdjustTournamentScores and RemoveDuelDrawLoser both retain the first ranked
 // contestant when even health plus armor is tied. SortRanks starts in slot order.
 constexpr int DuelLoserJK3MP( int first, int second, int firstScore, int secondScore, int firstVitality,
