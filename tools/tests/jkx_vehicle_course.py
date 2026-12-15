@@ -94,6 +94,33 @@ def pursuit(q4, restore):
                 raise RuntimeError(f"Check pilot cooldown across restore {name}: {prior}, {resumed[:2]}")
 
 
+def components(q4, title, restore):
+    profile = "misc_atst_drivable" if title == "jk2" else "academy_atst_drivable"
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                "set g_skill 1", f"devmap {title}/vehicle_course", "waitMsec 1200",
+                f'spawn {profile} name ride angle 0 origin "-2500 -768 3" trace_vehicle 1 neverDormant 1 focusLength_enter 80',
+                "waitMsec 450", "setviewpos -2568 -768 72 0", "waitMsec 400", "openq4_testInput 160 use",
+                "waitMsec 500", "openq4_testInput 32 impulse 14", "waitMsec 250",
+                "damage ride 40 damage_moverCrush r_gun", "openq4_testInput 48 attack", "waitMsec 1000",
+                "damage ride 1 damage_moverCrush r_gun", "waitMsec 200"]
+    if restore:
+        commands += ["saveGame course_arm", "wait 15", "loadGame course_arm", "waitMsec 300"]
+    commands += ["openq4_testInput 48 attack", "waitMsec 1000", "openq4_testInput 48 zoom", "waitMsec 1000",
+                 "damage ride 41 damage_moverCrush l_gun", "waitMsec 200", "openq4_testInput 48 zoom",
+                 "waitMsec 1000", "openq4_testInput 32 impulse 14", "waitMsec 250",
+                 "openq4_testInput 48 attack", "waitMsec 500", "quit"]
+    log = run_course(q4, "vehicle-course-components-" + title, commands)
+    if restore and ("loading a v" not in log or "could not restore saved state" in log):
+        raise RuntimeError("Walker save did not load")
+    events = re.findall(r"^component \d+ ride hidden=(\w+) total=(\d+) mask=(\w+)", log, re.M)
+    shots = re.findall(r"^walkerShot \d+ ride \w+ muzzle=(\d+)", log, re.M)
+    print(title, events, shots)
+    if [(name, amount) for name, amount, mask in events] != [("head_concussion_charger", "41"), ("head_light_blaster_cann", "41")]:
+        raise RuntimeError(f"Walker damage boundary failed {events}")
+    if int(events[1][2], 16).bit_count() != 2 or shots != ["3", "4", "1"]:
+        raise RuntimeError(f"Walker component state failed {events} {shots}")
+
+
 def jump_off(q4, family):
     if family not in ("animal", "speeder"):
         raise ValueError("Choose animal or speeder for the moving jump")
@@ -403,12 +430,15 @@ if __name__ == "__main__":
     parser.add_argument("--jump-off", action="store_true")
     parser.add_argument("--ram", choices=("left", "right"))
     parser.add_argument("--ramp", action="store_true")
+    parser.add_argument("--components", choices=("jk2", "jk3"))
     parser.add_argument("--impact", action="store_true")
     parser.add_argument("--herd", action="store_true")
     parser.add_argument("--loss", action="store_true")
     parser.add_argument("--pair", action="store_true")
     args = parser.parse_args()
-    if args.jump_off:
+    if args.components:
+        components(args.q4, args.components, args.restore)
+    elif args.jump_off:
         jump_off(args.q4, args.family)
     elif args.ram:
         ram(args.q4, args.ram, args.restore)
