@@ -42,7 +42,7 @@ def check_selection():
         if key.startswith(("planet_", "pic_")) and value not in paths:
             raise ValueError(f"{key} references missing material {value}")
     for path in re.findall(r"^map ([\w./-]+)$", materials, re.M):
-        if not (game / path).is_file():
+        if path != "_white" and not (game / path).is_file():
             raise FileNotFoundError(path)
     speakers = [value for key, value in entries if key.startswith("speaker_")]
     if len(speakers) != 15 or set(speakers) != {"kyle", "luke", "protocol", "wedge"}:
@@ -66,13 +66,13 @@ def check_selection():
         if len({fields[f"planet_{planet}_{i}"] for i in range(32)}) != 32:
             raise ValueError(planet)
     keys = {value for value in fields.values() if value.startswith("#str_")}
-    if len(keys) != 67 or any(f"glyph_{i}" not in fields for i in range(256)):
+    if len(keys) != 71 or any(f"glyph_{i}" not in fields for i in range(256)):
         raise ValueError("Missing menu text or glyph metrics")
     for language in ("english", "french", "german", "spanish"):
         text = (game / f"strings/{language}_jk3_selection.lang").read_text(encoding="utf-8-sig")
         if set(re.findall(r'^"(#str_\d+)"\s+".+"$', text, re.M)) != keys or r"\\n" in text:
             raise ValueError(f"Invalid menu text {language}")
-    print(len(paths), "menu materials, 14 animated planets, 15 responses and 67 strings per language")
+    print(len(paths), "menu materials, 14 animated planets, 15 responses and 71 strings per language")
 
 
 def main():
@@ -103,8 +103,8 @@ def main():
     ]
     # Mission, briefing, acknowledgment, allocate, Weapons, Back, Weapons, two guns,
     # one explosive, Next, Back, Next, confirm.
-    inputs = "AAAAAUAA" + "ADA" + "D" * 7 + "ADDDA" + "UA" + "UUAA"
-    captures = {0: "galaxy", 1: "briefing", 2: "response", 3: "force", 4: "allocated", 5: "weapons", 19: "loadout", 23: "confirm"}
+    inputs = "AAAAAAUAAA" + "ADA" + "D" * 7 + "ADDDA" + "UA" + "UUAA"
+    captures = {0: "galaxy", 1: "briefing", 2: "response", 3: "forcehelp", 4: "force", 5: "allocated", 6: "weapons", 21: "loadout", 25: "confirm"}
     pointer_functions = []
     if args.pointer:
         # Use the same attack binding after positioning the virtual cursor.
@@ -112,8 +112,11 @@ def main():
         positions = [(100, 339), (320, 440), (560, 452), (65, 110), (65, 110), (65, 110),
                      (380, 458), (90, 460), (380, 458), (157, 69), (157, 130), (530, 61),
                      (505, 458), (90, 460), (505, 458), (505, 458)]
+        positions[9:9] = [(239, 459), (315, 395)]
+        positions.insert(8, (315, 395))
+        positions.insert(3, (315, 395))
         inputs = "A" * len(positions)
-        captures = {0: "map", 3: "heal", 5: "revoked", 9: "gear"}
+        captures = {0: "map", 4: "heal", 6: "revoked", 12: "weaponhelp", 13: "gear"}
     for index, key in enumerate(inputs):
         if args.pointer:
             x, y = positions[index]
@@ -164,6 +167,9 @@ void verify() {
         cfg.unlink(missing_ok=True)
     pages = re.findall(r"JKX campaign page=(\d+) tier=0 story=1", log)
     print("Campaign pages", pages)
+    dismissed = re.findall(r"JKX campaign dismissed help page=(\d+)", log)
+    if dismissed != (["2", "2", "3"] if args.pointer else ["2", "2"]):
+        raise ValueError(f"Tutorial input leaked or missing {dismissed}")
     if pages != list("1562323434"):
         raise ValueError("Unexpected menu navigation")
     for marker in ["configured compiled map 'jk3/missing_test_exit'", "campaign destination unavailable: t1_sour",

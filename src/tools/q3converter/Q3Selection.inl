@@ -33,7 +33,7 @@ struct selectionMedia_t {
 		return true;
 	}
 
-	bool Menu( assetSet_t &assets, const char *path, const char *prefix ) {
+	bool Menu( assetSet_t &assets, const char *path, const char *prefix, const char *root = "background" ) {
 		idList<byte> bytes;
 		if ( !Source( assets, path, bytes ) ) {
 			return false;
@@ -104,7 +104,7 @@ struct selectionMedia_t {
 			}
 			fields.Set( "pic_" + key, images.GetString( image ) );
 		}
-		return fields.FindKey( idStr( prefix ) + "background" ) != NULL;
+		return fields.FindKey( idStr( prefix ) + root ) != NULL;
 	}
 
 	bool Planets( assetSet_t &assets ) {
@@ -201,10 +201,36 @@ bool Selection( assetSet_t &assets ) {
 		 !media.Font( assets ) ) {
 		return false;
 	}
-	const char *labels[]	= { "TATOOINE",		"BAKURA",	   "BLENJEEL",		"CORELLIA",		 "NAR_KREETA",
-								"ZONJU_V",		"KRIL_DOR",	   "CORUSCANT",		"DOSUUN",		 "CHANDRILA",
-								"TANAAB",		"YALARA",	   "BYSS",			"ORD_MANTELL",	 "ACCEPT",
-								"GALACTIC_MAP", "ALLOCATE_FP", "CHOOSEWEAPONS", "WEAPONSCHOSEN", "ALLOCATED_FP" };
+	if ( !media.Menu( assets, "ui/ingameforcehelp.menu", "forcehelp_", "window" ) ||
+		 !media.Menu( assets, "ui/ingamewpnselecthelp.menu", "weaponhelp_", "window" ) ) {
+		return false;
+	}
+	// WINDOW_STYLE_FILLED uses vertex color and shares the menu's 2D blend order.
+	media.materials += "jk3/selection/panel\n{\nnoShadows\n{\nblend blend\ncolored\nmap _white\n}\n}\n";
+	const char *labels[]	= { "TATOOINE",
+								"BAKURA",
+								"BLENJEEL",
+								"CORELLIA",
+								"NAR_KREETA",
+								"ZONJU_V",
+								"KRIL_DOR",
+								"CORUSCANT",
+								"DOSUUN",
+								"CHANDRILA",
+								"TANAAB",
+								"YALARA",
+								"BYSS",
+								"ORD_MANTELL",
+								"ACCEPT",
+								"GALACTIC_MAP",
+								"ALLOCATE_FP",
+								"CHOOSEWEAPONS",
+								"WEAPONSCHOSEN",
+								"ALLOCATED_FP",
+								"HELP",
+								"OKAY",
+								"FORCE_UPGRADE_HELP",
+								"WEAPON_SELECTION_HELP" };
 	const char *abilities[] = { "HEAL", "MIND_TRICK", "PROTECT", "ABSORB", "DRAIN", "GRIP", "LIGHTNING", "RAGE" };
 	const int	labelCount	= sizeof( labels ) / sizeof( labels[ 0 ] );
 	idStrList	keys;

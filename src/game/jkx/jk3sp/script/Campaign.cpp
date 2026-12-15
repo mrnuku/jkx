@@ -52,6 +52,7 @@ bool Completed( const idDict &state, const char *map ) {
 
 void SetPage( idDict &state, int page ) {
 	state.SetInt( "selection_page", page );
+	state.SetBool( "selection_help", page == FORCE && state.GetInt( "selection_story" ) == 1 );
 	state.SetInt( "selection_cursor", page == FORCE && state.GetInt( "selection_power", "-1" ) >= 0 ? 8 : 0 );
 	state.SetBool( "selection_failed", false );
 	gameLocal.Printf( "JKX campaign page=%d tier=%d story=%d\n", page, state.GetInt( "selection_tier" ),
@@ -152,6 +153,15 @@ int MenuHit( const idDict &layout, const idDict &state, int page, int x, int y )
 	return -1;
 }
 
+const idVec4 helpButton( 180, 447, 124, 24 );
+
+idVec4 HelpRect( const idDict &layout, int page, const char *item ) {
+	idVec4 r = layout.GetVec4( va( "%shelp_%s", page == FORCE ? "force" : "weapon", item ) );
+	r.x += 140;
+	r.y += 70;
+	return r;
+}
+
 bool UpdatePointer( idDict &state, const usercmd_t &cmd, int page, int move ) {
 	const bool initialized = state.GetBool( "selection_mouse_init" );
 	const int  dx		   = short( cmd.mx - state.GetInt( "selection_mx" ) );
@@ -174,6 +184,10 @@ bool UpdatePointer( idDict &state, const usercmd_t &cmd, int page, int move ) {
 	const idDict *layout = gameLocal.FindEntityDefDict( "academy_selection", false );
 	if ( !layout ) {
 		return false;
+	}
+	if ( state.GetBool( "selection_help" ) ) {
+		return !Hit( HelpRect( *layout, page, "inst_done_button" ), state.GetInt( "selection_x" ),
+					 state.GetInt( "selection_y" ) );
 	}
 	const int hit = MenuHit( *layout, state, page, state.GetInt( "selection_x" ), state.GetInt( "selection_y" ) );
 	if ( hit >= 0 ) {
@@ -358,7 +372,22 @@ bool jkxCampaign::HandleInput( idPlayer &player, const usercmd_t &cmd ) {
 	const bool outside = UpdatePointer( state, cmd, page, move );
 	const bool pressed = state.GetBool( "selection_pressed" );
 	state.SetBool( "selection_pressed", move || accept || back );
-	if ( pressed || ( outside && accept && !back ) || state.GetBool( "selection_committed" ) ) {
+	if ( pressed || state.GetBool( "selection_committed" ) ) {
+		return true;
+	}
+	if ( state.GetBool( "selection_help" ) ) {
+		if ( back || ( accept && !outside ) ) {
+			state.SetBool( "selection_help", false );
+			gameLocal.Printf( "JKX campaign dismissed help page=%d\n", page );
+		}
+		return true;
+	}
+	if ( ( page == FORCE || page == WEAPONS ) && accept && state.GetBool( "selection_pointer" ) &&
+		 Hit( helpButton, state.GetInt( "selection_x" ), state.GetInt( "selection_y" ) ) ) {
+		state.SetBool( "selection_help", true );
+		return true;
+	}
+	if ( outside && accept && !back ) {
 		return true;
 	}
 	const int cursor = state.GetInt( "selection_cursor" );
@@ -662,6 +691,29 @@ struct selectionView_t {
 		Label( rect, Localized( strings, key ), active ? colorWhite : menuGold );
 	}
 
+	void Help( int page ) {
+		Label( helpButton, Localized( layout, "HELP" ), menuGold );
+		if ( !state.GetBool( "selection_help" ) ) {
+			return;
+		}
+		renderSystem->FlushGui( );
+		idVec4 window = HelpRect( layout, page, "window" );
+		Picture( window, "jk3/selection/panel", idVec4( 0.388f, 0.396f, 0.925f, 1 ) );
+		window.x += 5;
+		window.y += 5;
+		window.z -= 10;
+		window.w -= 10;
+		Picture( window, "jk3/selection/panel", idVec4( 0.015f, 0.015f, 0.229f, 1 ) );
+		renderSystem->FlushGui( );
+		Label( HelpRect( layout, page, "instruction_title" ), Localized( layout, "HELP" ), menuGold );
+		idVec4		 body = HelpRect( layout, page, "instruction_text" );
+		const idVec4 done = HelpRect( layout, page, "inst_done_button" );
+		body.w			  = Min( body.w, done.y - body.y - 5 );
+		Paragraph( body, Localized( layout, page == FORCE ? "FORCE_UPGRADE_HELP" : "WEAPON_SELECTION_HELP" ),
+				   colorWhite );
+		Label( done, Localized( layout, "OKAY" ), menuGold );
+	}
+
 	void Missions( int page, int cursor ) {
 		const int	tier  = state.GetInt( "selection_tier" );
 		const idStr group = va( "tier%d_", tier + 1 );
@@ -862,6 +914,9 @@ void jkxCampaign::Draw( const idPlayer &player ) {
 		view.Force( cursor );
 	} else {
 		view.Weapons( page, cursor );
+	}
+	if ( page == FORCE || page == WEAPONS ) {
+		view.Help( page );
 	}
 	Picture( idVec4( 0, 0, 640, 640 ), "jk3/classic/scanlines" );
 	if ( state.GetBool( "selection_failed" ) ) {
