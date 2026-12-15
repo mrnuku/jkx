@@ -96,6 +96,7 @@ bool jkxMount::RemoveDriver( int position, bool force ) {
 		return false;
 	}
 	spawnArgs.Delete( "pilotSpeed" );
+	spawnArgs.Delete( "pilotAvoidSide" );
 	spawnArgs.Delete( "boardingUntil" );
 	if ( health > 0 && !vfl.scripted ) {
 		animator.CycleAnim( ANIMCHANNEL_ALL, animator.GetAnim( "idle" ), gameLocal.time, 100 );

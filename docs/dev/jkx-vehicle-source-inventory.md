@@ -149,3 +149,9 @@ The current disposition below supersedes earlier open questions only where a lat
 | Regression | Native policy, material and synthetic map checks. Shared controller stayed in the unified module. | Live stationary gun, mixed-title occupants and multiplayer regression. No campaign or stock maps tested. |
 
 After adding contact expiry, the medium solo pilot boarded at 4704 ms and reached X 114.5. In the paired reload run the two drivers boarded at 2976 and 2992 ms and the trace contained 56 and 50 launches. These are requests accepted by the launch path. They do not measure hits. The course remains deliberately strict about single seat assignment and cooldown continuity across reload.
+
+### Mounted obstacle avoidance
+
+The earlier gate stall is resolved on the course. [PilotAvoidObstacles](../../src/game/jkx/jk3sp/vehicle/Pilot.inl) is a JKX decision using Q4 hull sweeps. Raven calls STEER::AvoidCollisions on the walking approach. Its mounted steering does not establish this detour algorithm. The pilot probes lateral clearance in vehicle widths, suppresses attack and turbo while turning around a blocker, and stops when neither side clears. This does not plan multi-obstacle routes.
+
+The former loss fixture now fails its old expiry assertion because pursuit succeeds. The --detour --restore regression requires passage outside the gate and return to the target lane. After reload the bike reached X -1596.5 Y 1124.7 against the target at -1600 1150. The independent --loss --restore case puts the observer beyond the sealed perimeter and recorded zero speed followed by one release at 24112 ms. --pair --restore also passed with 56 and 50 launches.
