@@ -296,3 +296,9 @@ After the menu integration the single-process Kejim Post → Yavin1b → reload 
 Both SP setters accept aggression 1 through 5 and ignore invalid values. [Event_SetActor](../../src/game/jkx/ai/NPC.cpp "jkxNPC::Event_SetActor") sets the stat read by the Jedi controller. FL_UNDYING differs from Q4 AI undying, which suppresses ordinary damage. [CheckScriptDeath](../../src/game/Actor.cpp "CheckScriptDeath") processes the post-damage threshold, retaining Rosh's earlier linked-partner check. Players use the same floor. Native noGod and walkway hazards bypass protection. Multiplayer does not dispatch these campaign commands.
 
 Native fixtures checked translation, range limits, surviving a lethal hit, bypass, nonlethal damage and already dead actors. Generic translations reached 656 Academy and 885 Outcast. No map playback or callback timing qualification in this pass.
+
+### Academy inserted navigation
+
+Both SP sequencers interrupt and resume on INSERT. Academy translation now permits bounded nested insertions and joins an earlier DO on the same actor across callbacks. Outcast keeps its existing narrower admission rules. Q4 actor threads own suspension and restoration. Neither MP variant uses this campaign path.
+
+The native fixture exercises a companion → speaker → companion callback and rejects an unknown task. The archive scan moved from 656 to 671 translated Academy programs out of 1,011. Outcast stayed at 885 of 1,356. Loops, FLUSH inside INSERT and arbitrary cross-thread task results remain restricted. Live continuation remains unverified.

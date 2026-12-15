@@ -2178,6 +2178,51 @@
       }
     },
     {
+      "id": "mission.insert-navigation",
+      "weight": 1,
+      "area": "mission",
+      "outcomes": {
+        "join": "Resolve a dispatched navigation task across an inserted actor callback",
+        "resume": "Verify suspended receiver continuation after nested waits"
+      },
+      "variants": {
+        "jk2sp": {
+          "excluded": "Academy-only campaign adapter.",
+          "reference": "jkx-mission-source-inventory.md"
+        },
+        "jk2mp": {
+          "excluded": "No SP campaign scripting.",
+          "reference": "jkx-mission-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": [
+            "icarus/Sequencer.cpp:CSequencer::Affect"
+          ],
+          "decisionOwner": "JKX",
+          "classification": "exclusive",
+          "notes": "JKX resolves the literal navigation task during translation and joins the original receiver goal.",
+          "status": {
+            "join": "implemented",
+            "resume": "open"
+          },
+          "owner": "src/tools/q3converter/Q3Icarus.cpp:InsertedNavGoal",
+          "reference": "jkx-mission-source-inventory.md#academy-inserted-navigation",
+          "reviewed": [
+            "icarus/Sequencer.cpp:CSequencer::Affect"
+          ],
+          "ownershipPlan": {
+            "owner": "JKX",
+            "confidence": "Confirmed",
+            "basis": "JKX resolves the literal navigation task during translation and joins the original receiver goal."
+          }
+        },
+        "jk3mp": {
+          "excluded": "No SP campaign scripting.",
+          "reference": "jkx-mission-source-inventory.md"
+        }
+      }
+    },
+    {
       "id": "mission.alignment", "weight": 1, "area": "mission",
       "outcomes": {"silent": "Complete an objective without notification", "status": "Expose alignment status to ICARUS", "team": "Apply the dark-side allegiance and saber policy"},
       "variants": {

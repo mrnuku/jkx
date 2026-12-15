@@ -6586,6 +6586,47 @@ static void TestIcarusWalkwaySafetyInsert( ) {
 		   "ICARUS walkway safety INSERT accepted the wrong operand" );
 }
 
+static void TestAcademyInsertedNavigation( ) {
+	unsigned char bytes[ 640 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = 8;
+	for ( int i = 0; i < 3; ++i ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 19, 2 );
+		offset = AddCameraFixtureText( bytes, offset, i == 1 ? "speaker" : "npc_Companion" );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, i < 2 ? 56.0f : 55.0f );
+		if ( i == 0 ) {
+			offset = AddIcarusRunFixtureText( bytes, offset, 41, "go" );
+			offset = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+			offset = AddCameraFixtureText( bytes, offset, "SET_NAVGOAL" );
+			offset = AddCameraFixtureText( bytes, offset, "door" );
+			offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+			offset = AddIcarusRunFixtureText( bytes, offset, 42, "go" );
+		}
+	}
+	const int wait = offset;
+	offset		   = AddIcarusRunFixtureText( bytes, offset, 23, "go" );
+	for ( int i = 0; i < 3; ++i ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	}
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) &&
+			   WriteIcarusScript( view, "insertnav", &output, result ),
+		   "Academy nested receiver could not join prior movement" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *start  = strstr( script, "owner.jkxStartNavGoal( \"door\" )" );
+	Check( start && !strstr( start + 1, "owner.jkxStartNavGoal( \"door\" )" ) &&
+			   strstr( script, "jkxIcarusJoinNavGoal( owner, \"door\", 0 )" ) &&
+			   strstr( script, "owner.jkxInsertAffect( \"npc_Companion\"" ),
+		   "INSERT must reuse its receiver's active goal" );
+	AddIcarusRunFixtureText( bytes, wait, 23, "no" );
+	testFile_t rejected;
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) &&
+			   !WriteIcarusScript( view, "badwait", &rejected, result ),
+		   "unrelated receiver task resolved" );
+}
+
 static void TestIcarusActorStats( ) {
 	unsigned char bytes[ 256 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
@@ -8499,6 +8540,7 @@ int main( int argc, char **argv ) {
 	TestIcarusMusicState( );
 	TestIcarusCombatPointCondition( );
 	TestIcarusLocationCondition( );
+	TestAcademyInsertedNavigation( );
 	TestIcarusActorStats( );
 	TestIcarusAngles( );
 	TestIcarusTaggedOrigin( );
