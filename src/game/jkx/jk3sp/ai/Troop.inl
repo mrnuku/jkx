@@ -60,9 +60,12 @@ void jkxStormtrooper::UpdateReaction( ) {
 	const bool		   torso = torsoAnim.GetStateThread( ).CurrentStateIs( "SpecialistReaction" );
 	const bool		   legs	 = legsAnim.GetStateThread( ).CurrentStateIs( "SpecialistReaction" );
 	const idAnimBlend &pose	 = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
-	if ( health > 0 && torso && legs && !aifl.scripted && !ForcedMarch( ) && !CinematicOwnsBehavior( ) && !leader &&
-		 !IsHidden( ) && pose.GetEndTime( ) > gameLocal.time &&
-		 pose.AnimNum( ) == animator.GetAnim( spawnArgs.GetString( "specialistClip" ) ) ) {
+	const int		   clip	 = animator.GetAnim( spawnArgs.GetString( "specialistClip" ) );
+	const bool		   ownsPose =
+		torso && legs && pose.AnimNum( ) == clip && animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimNum( ) == clip;
+	if ( health > 0 && ownsPose && !aifl.scripted && !ForcedMarch( ) && !CinematicOwnsBehavior( ) && !leader &&
+		 !IsHidden( ) && !spawnArgs.GetInt( "navgoal_riding_goal" ) && !spawnArgs.GetBool( "playerControlled" ) &&
+		 !spawnArgs.FindKey( "staffFall" ) && pose.GetEndTime( ) > gameLocal.time ) {
 		if ( !spawnArgs.FindKey( "smackTarget" ) ) {
 			return;
 		}
@@ -102,9 +105,18 @@ void jkxStormtrooper::UpdateReaction( ) {
 	}
 	spawnArgs.Delete( "smackTarget" );
 	spawnArgs.Delete( "Trooper_SmackAway" );
+	if ( spawnArgs.FindKey( "bobaEvadeUntil" ) && ( !ownsPose || !BobaReceiver( ) ) ) {
+		spawnArgs.Delete( "bobaEvadeUntil" );
+		spawnArgs.Delete( "bobaEvadeDirection" );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "JK3_BOBA_INTERRUPT actor=%s t=%d clip=%s\n", GetName( ), gameLocal.time,
+							  spawnArgs.GetString( "specialistClip" ) );
+		}
+	}
 	spawnArgs.Delete( "specialistClip" );
 	if ( spawnArgs.GetBool( "bobaRolling" ) ) {
 		spawnArgs.Delete( "bobaRolling" );
+		spawnArgs.Delete( "duck" );
 		SetCombatPointCrouch( false );
 	}
 	if ( torso && health > 0 ) {

@@ -241,6 +241,7 @@ void jkxStormtrooper::BobaTacticsSelect( float distance, int count ) {
 bool jkxStormtrooper::BobaReceiver( ) const {
 	return AcademyBehavior( ) && health > 0 && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "bobafett" ) &&
 		   !IsHidden( ) && !aifl.scripted && !CinematicOwnsBehavior( ) && !ForcedMarch( ) && !leader &&
+		   !spawnArgs.GetBool( "playerControlled" ) && !spawnArgs.FindKey( "staffFall" ) &&
 		   !spawnArgs.GetInt( "navgoal_riding_goal" );
 }
 
@@ -293,6 +294,11 @@ bool jkxStormtrooper::BobaStopKnockdown( const idVec3 &direction, bool force ) {
 	}
 	if ( response == jkx::bobaResponse_t::Fall ) {
 		return false;
+	}
+	if ( spawnArgs.FindKey( "specialistClip" ) ) {
+		// A repeated evasion request cannot rebind the active reaction.
+		// In particular, do not release an existing roll's crouch hull.
+		return true;
 	}
 	if ( response == jkx::bobaResponse_t::Resist ) {
 		StartReaction( "BOTH_RESISTPUSH" );

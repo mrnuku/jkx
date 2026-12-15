@@ -470,3 +470,7 @@ Academy Trooper_Think uses a ten-unit arrival radius and a four-second movement 
 ### Boba sniper orders
 
 Academy Boba_DoSniper revisits NPC_CollectCombatPoints at 15–25 seconds. Occupied points include the current perch. The earlier implementation reselected rim at expiry. Staged Yavin1b now reports entry at 49.1 units, a 16336 ms deadline, then ridge at 48.7 units. Both positions produced disruptor shots. Charged attacks fired at 29920 and 40416 ms after their 29817 and 40256 deadlines. The native policy checks exact range and sight boundaries. The three-second blocked jump uses Q4 trajectory checks and still requires live obstruction evidence. Neither Outcast campaign nor MP uses this Boba decision.
+
+### Boba evasion interruption
+
+Boba_StopKnockdown assigns a direction and a 1000–2000 ms movement timer. The Q4 wait branch could bypass ThinkNPC, leaving an interrupted roll crouched. The specialist now checks both channels before jkxNPC::Think dispatch. Six real push and pull inputs on staged Yavin1b included a forced march during two backward rolls and a forward flip. The saved roll retained 19904–21138 ms animation bounds and a 21247 ms movement deadline across reload. At 20144 ms march cleared the deadline, clip, rolling flag and crouch, with no second launch decision. This verifies scripted takeover rather than every possible pain and death sequence.
