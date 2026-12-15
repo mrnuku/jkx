@@ -164,6 +164,18 @@ void idAnim::SetAnim( const idDeclModelDef *modelDef, const char *sourcename, co
 }
 
 void idAnim::SetLibraryAnim( const idDeclModelDef *definition, const char *clip, const char *path, int loopFrames ) {
+	if ( numAnims != 0 ) {
+		// Explicit declarations can add footsteps to a library cycle. Keep their commands,
+		// flags and inheritance, and leave replacement clips and synced blends alone.
+		if ( loopFrames >= 0 && numAnims == 1 && !idStr::Cmp( anims[ 0 ]->Name( ), path ) ) {
+			idMD5Anim *cycle = animationLib->GetAnim( path );
+			if ( cycle != NULL && cycle == anims[ 0 ] ) {
+				sourceLoopFrames = loopFrames;
+				cycle->SetSourceLoopFrames( loopFrames );
+			}
+		}
+		return;
+	}
 	modelDef		 = definition;
 	name			 = clip;
 	realname		 = clip;
@@ -3107,7 +3119,13 @@ bool idDeclModelDef::LoadAnimationLibrary( ) {
 		// Outcast resolves animation.cfg names to animation enums without case
 		// sensitivity. Some reversed transitions are authored as BOTH_t5_*.
 		name.ToUpper( );
-		if ( GetSpecificAnim( name ) == 0 ) {
+		const int existing = GetSpecificAnim( name );
+		if ( existing != 0 ) {
+			idAnim *anim = anims[ existing - 1 ];
+			if ( !anim->IsLibraryAnim( ) ) {
+				anim->SetLibraryAnim( this, name, path, loop );
+			}
+		} else {
 			idAnim *anim = new idAnim( );
 			anim->SetLibraryAnim( this, name, path, loop );
 			if ( name == "BOTH_FORCEGRIP_HOLD" || name == "BOTH_FORCELIGHTNING" ||
