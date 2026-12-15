@@ -8,14 +8,14 @@ import statistics
 from jkx_player_gait import PROFILE, ROOT, RUNTIME, native_run
 
 
-def trial(model, walk):
+def trial(model, walk, lit):
     goal = "walkgoal" if walk else "rungoal"
-    yield f"echo GAIT_{model}_{goal}"
+    yield f"echo STRIDECASE_{model}_{goal}_{lit}"
     yield (f'spawn {model} name probe origin "1712 -1780 -62" angle 270 '
            'look_for_enemies 0 spawnflags 32 behavior bs_cinematic team 0')
     yield "waitMsec 100"
     for field, value in (("BEHAVIOR_STATE", 7), ("LOOK_FOR_ENEMIES", 0), ("CROUCHED", 0),
-                         ("WALKING" if walk else "RUNNING", 1)):
+                         ("WALKING" if walk else "RUNNING", 1), ("SABERACTIVE", int(lit))):
         yield f"""script '$probe.jkxSetActor("SET_{field}", {value})'"""
     yield "waitMsec 200"
     yield f"""script '$probe.jkxStartNavGoal("{goal}")'"""
@@ -54,8 +54,15 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("q4", type=Path)
     args = parser.parse_args()
-    cases = [(actor, walk, "walk" if walk else "run", 55 if walk else 200, 1182 if walk else 867)
-             for actor in ("academy_luke", "academy_tavion") for walk in (False, True)]
+    cases = []
+    for model, suffix, run_ms, walk_ms in (
+            ("luke", "1", 650, 1300), ("tavion", "2", 650, 1200),
+            ("academy_luke", "1", 867, 1182), ("academy_tavion", "1", 867, 1182),
+            ("academy_luke", "2", 867, 1091), ("academy_tavion", "2", 867, 1091),
+            ("academy_reborn_dual", "_DUAL", 867, 1273), ("academy_reborn_staff", "_STAFF", 875, 1273)):
+        for walk in (False, True):
+            clip = ("BOTH_WALK" if walk else "BOTH_RUN") + suffix
+            cases.append((model, walk, suffix != "1", clip, 55 if walk else 200, walk_ms if walk else run_ms))
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "g_autoSkipCinematics 1",
                 "devmap jk2/kejim_post", "waitMsec 6500", "notarget", "god", "remove q3_stormtrooper_349",
                 "remove q3_jan_347", "setviewpos 1560 -1850 30 0 310 0",
@@ -70,12 +77,12 @@ if __name__ == "__main__":
                 stream.write("\n".join(lines) + "\n")
             return "configs/" + path.name
         for i, case in enumerate(cases):
-            commands.append("exec " + config(f"gaitcase{i}", trial(*case[:2])))
+            commands.append("exec " + config(f"gaitcase{i}", trial(*case[:3])))
         cfg = config("gaitlane", commands + ["quit"])
         (PROFILE / "gaitlane-process.log").unlink(missing_ok=True)
         log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, args.q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", "gaitlane",
                          ["+set", "com_skipLoadingContinue", "1", "+set", "com_loadingContinueAutoAdvance", "1",
                           "+set", "s_noSound", "1", "+set", "com_fixedTic", "1", "+exec", cfg], 420, visible=True)
-    for case, segment in zip(cases, log.split("GAIT_")[1:], strict=True):
-        measure(segment, *case[2:])
+    for case, segment in zip(cases, log.split("STRIDECASE_")[1:], strict=True):
+        measure(segment, *case[3:])

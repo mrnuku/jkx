@@ -5740,6 +5740,35 @@ void jkxJedi::PlayBladeSwitchSound( bool active, s_channelType channel ) {
 	}
 }
 
+int jkxJedi::LocomotionStyle( ) const {
+	return saberAnimLevel;
+}
+
+const char *jkxJedi::SaberGait( const char *current ) {
+	if ( gameLocal.isMultiplayer || GetGameTitle( ) == jkx::TITLE_UNSET ) {
+		return current;
+	}
+	const char *alias = ForwardGaitAlias( current );
+	if ( !alias ) {
+		return current;
+	}
+	const bool	walk = !idStr::Cmp( alias, "walk" );
+	const bool	lit	 = spawnArgs.GetBool( "saber_active" ) && !SaberInFlight( );
+	const char *clip = walk ? "BOTH_WALK1" : "BOTH_RUN1";
+	if ( lit ) {
+		clip = walk ? "BOTH_WALK2" : "BOTH_RUN2";
+		if ( AcademyBehavior( ) && saberAnimLevel == 6 ) {
+			clip = walk ? "BOTH_WALK_DUAL" : "BOTH_RUN_DUAL";
+		} else if ( AcademyBehavior( ) && saberAnimLevel == 7 ) {
+			clip = walk ? "BOTH_WALK_STAFF" : "BOTH_RUN_STAFF";
+		}
+	}
+	if ( !idStr::Cmp( current, clip ) ) {
+		return current;
+	}
+	return animator.GetAnim( animator.GetAnim( clip ) ) ? clip : alias;
+}
+
 bool jkxJedi::SetSaberActive( bool active ) {
 	if ( gameLocal.isMultiplayer || health <= 0 || !spawnArgs.GetBool( "saber_equipped", "1" ) || SaberUnavailable( ) ||
 		 ( active && heldSaberInWater ) ) {
