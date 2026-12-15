@@ -34,6 +34,31 @@ def run_course(q4, label, commands):
     return log
 
 
+def gate(q4, title, restore):
+    entity = "npc_droid_atst" if title == "jk2" else "academy_droid_atst"
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                f"devmap {title}/vehicle_course", "waitMsec 1200", "god", "notarget",
+                "setviewpos -2300 -768 72 0 45 0", "set ai_scriptedMoveTimeout 3",
+                'spawn info_map_marker name marker navgoal_name gate navgoal_radius 40 origin "-1600 768 3"',
+                f'spawn {entity} name sentry angle 90 origin "-1600 -768 3" trace_vehicle 1 neverDormant 1',
+                "waitMsec 200", "testMission call crossGate", "waitMsec 2050"]
+    if restore:
+        commands += ["saveGame course_gate", "wait 15", "loadGame course_gate", "wait 3"]
+    commands += ["waitMsec 8000", "quit"]
+    script = PROFILE / f"jkx/maps/{title}/vehicle_course.script"
+    with script.open("x", encoding="ascii") as output:
+        output.write('scriptEvent float jkxStartNavGoal( string goal );\n'
+                     'void crossGate() { sys.println("crossGate=" + $sentry.jkxStartNavGoal("gate")); }\n')
+    try:
+        log = run_course(q4, "vehicle-course-gate-" + title, commands)
+    finally:
+        script.unlink()
+    arrivals = re.findall(r"^walkerGoal (\d+) sentry gate status=1 origin=(\S+) (\S+)", log, re.M)
+    print(title, arrivals)
+    if len(arrivals) != 1 or (restore and "loading a v" not in log) or float(arrivals[0][2]) < 728:
+        raise RuntimeError("Walker failed to reach the marker beyond the low gate")
+
+
 def patrol(q4, title, restore, idle):
     entity = "npc_droid_atst" if title == "jk2" else "academy_droid_atst"
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
@@ -930,6 +955,7 @@ if __name__ == "__main__":
     parser.add_argument("--skill", type=int, choices=(0, 1, 2), default=1)
     parser.add_argument("--fire", action="store_true")
     parser.add_argument("--idle", action="store_true")
+    parser.add_argument("--gate", choices=("jk2", "jk3"))
     parser.add_argument("--patrol", choices=("jk2", "jk3"))
     parser.add_argument("--autonomous", choices=("jk2", "jk3"))
     parser.add_argument("--detour", action="store_true")
@@ -983,6 +1009,8 @@ if __name__ == "__main__":
         pilot_loss(args.q4, args.restore, args.detour)
     elif args.pair:
         pursuit(args.q4, args.restore)
+    elif args.gate:
+        gate(args.q4, args.gate, args.restore)
     elif args.patrol:
         patrol(args.q4, args.patrol, args.restore, args.idle)
     elif args.autonomous:

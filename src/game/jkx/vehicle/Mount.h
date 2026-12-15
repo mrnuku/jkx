@@ -14,6 +14,7 @@ public:
 	bool Collide( const trace_t &collision, const idVec3 &velocity ) override;
 	void AbandonSpeeder( idActor *rider, const idVec3 &velocity );
 	void PilotFlyBy( idActor &pilot, float distance, float enemySpeed, float alignment );
+	bool RouteToGoal( const idVec3 &destination, idVec3 &waypoint );
 	bool StartStrafeRam( bool right );
 	float Speed( ) const {
 		return speed;
