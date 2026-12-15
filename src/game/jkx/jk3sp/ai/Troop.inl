@@ -122,9 +122,22 @@ void jkxStormtrooper::TroopFlank( idVec3 &order, bool eligible ) {
 	idEntityPtr<idEntity> current;
 	if ( current.SetSpawnId( spawnArgs.GetInt( "troopFlank" ) ) && current.GetEntity( ) && eligible &&
 		 spawnArgs.GetInt( "cp_enemy" ) == gameLocal.GetSpawnId( GetEnemy( ) ) &&
-		 current.GetEntity( )->spawnArgs.GetInt( "cp_occupant" ) == gameLocal.GetSpawnId( this ) && !move.fl.blocked ) {
-		order = spawnArgs.GetVector( "troopDestination" );
-		return;
+		 current.GetEntity( )->spawnArgs.GetInt( "cp_occupant" ) == gameLocal.GetSpawnId( this ) ) {
+		const idVec3 destination = spawnArgs.GetVector( "troopDestination" );
+		const float	 remaining	 = ( destination - physicsObj.GetOrigin( ) ).Length( );
+		// Moving allies can block a single physics frame. Retain the order
+		// while advancing, with Trooper_Think's four-second stall limit.
+		if ( remaining + 1 < spawnArgs.GetFloat( "flankRange" ) ) {
+			spawnArgs.SetFloat( "flankRange", remaining );
+			spawnArgs.SetInt( "flankProgress", now );
+		}
+		if ( remaining <= 10 || now - spawnArgs.GetInt( "flankProgress" ) <= 4000 ) {
+			order = destination;
+			if ( remaining <= 10 && move.moveCommand == MOVE_TO_POSITION ) {
+				StopMove( MOVE_STATUS_DONE );
+			}
+			return;
+		}
 	}
 	if ( spawnArgs.FindKey( "troopFlank" ) ) {
 		if ( spawnArgs.GetInt( "cp_point" ) == spawnArgs.GetInt( "troopFlank" ) ) {
@@ -132,6 +145,8 @@ void jkxStormtrooper::TroopFlank( idVec3 &order, bool eligible ) {
 		}
 		spawnArgs.Delete( "troopFlank" );
 		spawnArgs.Delete( "troopDestination" );
+		spawnArgs.Delete( "flankRange" );
+		spawnArgs.Delete( "flankProgress" );
 	}
 	if ( !eligible || spawnArgs.GetInt( "cp_point" ) || now < spawnArgs.GetInt( "flankRetry" ) ) {
 		return;
@@ -215,6 +230,8 @@ void jkxStormtrooper::TroopFlank( idVec3 &order, bool eligible ) {
 		spawnArgs.SetInt( "cp_enemy", gameLocal.GetSpawnId( GetEnemy( ) ) );
 		spawnArgs.SetInt( "troopFlank", id );
 		spawnArgs.SetVector( "troopDestination", order );
+		spawnArgs.SetFloat( "flankRange", ( order - origin ).Length( ) );
+		spawnArgs.SetInt( "flankProgress", now );
 		if ( DebugActions( ) ) {
 			gameLocal.Printf( "JK3_FLANK actor=%s goal=%s pass=%d\n", GetName( ), selected->GetName( ), best );
 		}
