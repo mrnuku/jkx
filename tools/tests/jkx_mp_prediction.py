@@ -104,6 +104,9 @@ def launch(args, role, options, commands):
                     win_ypos=845 if role in ('client3', 'client4') else 80,
                     d_predictionLog=1, r_swapInterval=0, com_maxfps=60)
     if getattr(args, 'academy_contact', False):
+        pair = args.paired_contact if role == "client2" else None
+        if role.startswith("client"):
+            settings.update(saber1="dual_1" if pair == "staff" else "Kyle", saber2="single_2" if pair == "dual" else "none")
         settings.update(forcepowers='7-1-032330000000001333', g_debugDamage=1, win_noActivate=1, com_showFPS=1,
                         com_showLightCount=1, net_clientServerTimeout=240, net_serverClientTimeout=240)
     if getattr(args, "academy_pickup", False) and role != "compile":
@@ -1231,7 +1234,7 @@ def run(args):
                 if args.academy_contact:
                     # FFA starts with the saber equipped. Keep the target on its free pistol.
                     # Keep the existing medium contact baseline by cycling from fast.
-                    actions = actions.replace("_impulse1", "_impulse0").replace("_impulse2", "_impulse59")
+                    actions = actions.replace("_impulse1", "_impulse0").replace("_impulse2", "" if args.paired_contact else "_impulse59")
                 if args.idle_blade and i == 2:
                     actions = ("waitMsec 1500\nset in_movementProbe _forward\nwaitMsec 800\n"
                                'set in_movementProbe ""\nwaitMsec 2200\n')
@@ -2791,8 +2794,9 @@ def run(args):
             health = [int(x) for x in re.findall(r"JKX_MOVE client=0 .*?hp=(-?\d+)", data)]
             remote = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
             observed = [int(x) for x in re.findall(r"JKX_MOVE client=0 .*?hp=(-?\d+)", remote)]
+            style = {"dual": 6, "staff": 7, None: 2}[args.paired_contact]
             hits = [tuple(map(int, hit)) for hit in re.findall(
-                r"SABER_PLAYER_PASS t=(\d+) attacker=player2 armed=0 incoming=(\d+) move=(\d+) style=2 trace=(\d+)", data)]
+                rf"SABER_PLAYER_PASS t=(\d+) attacker=player2 armed=0 incoming=(\d+) move=(\d+) style={style} trace=(\d+)", data)]
             attacker = (OUT / "client2/jkx/logs/prediction.log").read_text(errors="replace")
             if (not health or not observed or not hits or min(observed) != min(health)
                     or "SABER_PLAYER_PASS " in remote or "SABER_PLAYER_PASS " in attacker):
@@ -2815,8 +2819,15 @@ def run(args):
             expected = [health[0]]
             idle_damage, idle_delay = (1, 350) if args.academy_contact else (5, 200)
             last_hit = last_idle = -1000
+            strikes = {tuple(map(int, row)) for row in re.findall(
+                rf"JKX_CUT slot=1 frame=\d+ move=(\d+) start=(\d+) end=(\d+) phase=2 style={style} ", data)}
             for time_ms, damage, move, trace in hits:
-                if damage != trace or damage not in (idle_damage, 60):
+                if args.paired_contact and damage != idle_damage:
+                    start, end = next((a, b) for m, a, b in strikes if m == move and a <= time_ms <= b)
+                    ramp = max(2, 140 * min(time_ms - start, end - time_ms) // (end - start))
+                    if abs(damage - ramp) > 1 or damage != trace:
+                        raise RuntimeError(f"Incorrect paired ramp {ramp} for {hits}")
+                elif damage != trace or damage not in (idle_damage, 60):
                     raise RuntimeError(f"Incorrect medium damage {hits}")
                 if damage == idle_damage:
                     if time_ms <= last_idle + idle_delay:
@@ -2832,8 +2843,8 @@ def run(args):
             if args.idle_blade:
                 if len(hits) < 2 or any(damage != idle_damage or move != 1 for _, damage, move, _ in hits):
                     raise RuntimeError(f"Missing sustained ready-blade contact {hits}")
-            elif "JKX_REMOTE slot=1 " not in remote or not any(damage == 60 for _, damage, _, _ in hits):
-                raise RuntimeError(f"Missing remote medium attack {hits}")
+            elif "JKX_REMOTE slot=1 " not in remote or not any(damage > idle_damage for _, damage, _, _ in hits):
+                raise RuntimeError(f"Missing remote saber attack {hits}")
             print("Server hits", hits, "health", changes, "replicated minimum", min(observed))
             return
         for slot in range(args.clients):
@@ -2870,6 +2881,7 @@ if __name__ == "__main__":
     scenario.add_argument("--academy-spawn", choices=("ffa3", "ffa1", "ffa2", "ffa4", "ffa5"))
     scenario.add_argument("--lock", nargs="?", const="taps", choices=("taps", "cw", "ccw", "timeout", "push", "disconnect"))
     scenario.add_argument("--guard", choices=("held", "release", "approach", "mutual"))
+    parser.add_argument("--paired-contact", choices=("dual", "staff"))
     parser.add_argument("--academy-contact", action="store_true", help="Run the Pit contact fixture with Academy FFA gear")
     scenario.add_argument("--contact", action="store_true")
     scenario.add_argument("--idle-blade", action="store_true")
@@ -2928,6 +2940,10 @@ if __name__ == "__main__":
         args.clients = 2
         args.academy_spawn = "pit_mp_contact"
         args.academy_teams = True
+    if args.paired_contact:
+        if not args.contact:
+            parser.error("--paired-contact requires --contact")
+        args.academy_contact = True
     if args.academy_contact and not (args.contact or args.idle_blade):
         parser.error("--academy-contact requires --contact or --idle-blade")
     if (args.academy_teams or args.academy_combat) and not args.academy_spawn:

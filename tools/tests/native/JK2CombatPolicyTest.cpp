@@ -2254,6 +2254,10 @@ static_assert( jkx::PistolDamageJK3MP( true, 5 ) == 85 );
 
 static_assert( jkx::SaberTraceDamageJK3MP( jkx::LS_READY, 2, 351, 0, 0, 100, 350 ) == 1 );
 static_assert( jkx::SaberTraceDamageJK3MP( jkx::LS_READY, 2, 350, 0, 0, 100, 350 ) == 0 );
+static_assert( jkx::SaberTraceDamageJK3MP( jkx::LS_A_T2B, 6, 250, 100, 400, 0, 350 ) == 70 );
+static_assert( jkx::SaberTraceDamageJK3MP( jkx::LS_A_T2B, 7, 175, 100, 400, 0, 350 ) == 35 );
+static_assert( jkx::SaberTraceDamageJK3MP( jkx::LS_A_T2B, 7, 399, 100, 400, 0, 350 ) == 2 );
+static_assert( jkx::SaberTraceDamageJK3MP( jkx::LS_A_BACK, 6, 250, 100, 400, 0, 350 ) == 90 );
 static_assert( jkx::SaberTraceDamageJK3MP( jkx::LS_A_T2B, 3, 250, 100, 400, 0, 350 ) == 120 );
 static_assert( jkx::SaberTraceDamageJK3MP( jkx::LS_A_T2B, 3, 175, 100, 400, 0, 350 ) == 60 );
 static_assert( jkx::SaberBodyDamageJK3MP( jkx::LS_A_T2B, 35, true ) == 24 );

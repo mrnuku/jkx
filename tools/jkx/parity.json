@@ -10580,7 +10580,7 @@
           "classification": "specialized",
           "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::SubmitBlade",
           "decisionOwner": "JKX",
-          "notes": "MP single-blade history now accepts Academy owners. Teleport, hilt replacement and dual blade coverage remain open.",
+          "notes": "MP accepts Academy owners and samples additional blades. Teleport, hilt replacement and isolated per-blade damage remain open.",
           "status": {"history": "partial"},
           "reference": "jkx-saber-source-inventory.md#academy-multiplayer-single-saber"
         }
@@ -13733,11 +13733,11 @@
           "reference": "jkx-saber-source-inventory.md"
         },
         "jk3mp": {
-          "source": ["game/w_saber.c:SaberAttacking"],
+          "source": ["game/w_saber.c:SaberAttacking", "game/w_saber.c:G_GetAttackDamage"],
           "classification": "specialized",
           "owner": "src/game/jkx/jk3mp/SaberContact.h:SaberTraceDamageJK3MP",
           "decisionOwner": "JKX",
-          "notes": "Separate Academy idle and attack thresholds plus timed damage for the single-saber move set. Full transition and special classification remain open.",
+          "notes": "Academy wound thresholds, single attacks and dual/staff timing for shared cuts. Appended Academy specials and transition eligibility remain open.",
           "status": {"rule": "partial"},
           "reference": "jkx-saber-source-inventory.md#academy-multiplayer-single-saber"
         }
