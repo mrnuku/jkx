@@ -6,12 +6,15 @@ enum objectiveAction_t {
 	OBJECTIVE_SHOW,
 	OBJECTIVE_SUCCEED,
 	OBJECTIVE_MISSION_FAILED,
-	OBJECTIVE_CLEAR_ALL
+	OBJECTIVE_CLEAR_ALL,
+	OBJECTIVE_FAIL,
+	OBJECTIVE_SUCCEED_SILENT
 };
 
 enum objectiveState_t {
 	OBJECTIVE_VISIBLE  = 1,
-	OBJECTIVE_COMPLETE = 2
+	OBJECTIVE_COMPLETE = 2,
+	OBJECTIVE_FAILED   = 4
 };
 
 constexpr int ObjectiveState( int previous, int action ) {
@@ -21,7 +24,10 @@ constexpr int ObjectiveState( int previous, int action ) {
 		case OBJECTIVE_SHOW:
 			return OBJECTIVE_VISIBLE;
 		case OBJECTIVE_SUCCEED:
-			return previous | OBJECTIVE_COMPLETE;
+		case OBJECTIVE_SUCCEED_SILENT:
+			return ( previous & OBJECTIVE_VISIBLE ) | OBJECTIVE_COMPLETE;
+		case OBJECTIVE_FAIL:
+			return ( previous & OBJECTIVE_VISIBLE ) | OBJECTIVE_FAILED;
 		default:
 			return previous;
 	}

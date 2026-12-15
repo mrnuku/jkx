@@ -2058,6 +2058,26 @@
       }
     },
     {
+      "id": "mission.alignment", "weight": 1, "area": "mission",
+      "outcomes": {"silent": "Complete an objective without notification", "status": "Expose alignment status to ICARUS", "team": "Apply the dark-side allegiance and saber policy"},
+      "variants": {
+        "jk2sp": {"excluded": "No Academy alignment choice in Outcast.", "reference": "jkx-mission-source-inventory.md"},
+        "jk2mp": {"excluded": "No campaign alignment choice.", "reference": "jkx-mission-source-inventory.md"},
+        "jk3sp": {
+          "source": ["game/Q3_Interface.cpp:Q3_SetObjective", "game/g_client.cpp:G_CheckPlayerDarkSide"],
+          "decisionOwner": "JKX",
+          "ownershipPlan": {"owner": "JKX", "confidence": "Confirmed", "basis": "Academy objective status is set by the mission adapter and consumed by translated conditions."},
+          "classification": "exclusive",
+          "notes": "The hidden LIGHTSIDE_OBJ can change without a notification. Automatic faction and saber changes remain open.",
+          "status": {"silent": "implemented", "status": "implemented", "team": "open"},
+          "owner": "src/game/jkx/sp/script/Objectives.inl:idPlayer::SetObjective",
+          "reference": "jkx-mission-source-inventory.md#academy-objective-status",
+          "reviewed": ["game/Q3_Interface.cpp:Q3_SetObjective", "game/g_client.cpp:G_CheckPlayerDarkSide"]
+        },
+        "jk3mp": {"excluded": "No campaign tier alignment in multiplayer.", "reference": "jkx-mission-source-inventory.md"}
+      }
+    },
+    {
       "id": "mission.objectives",
       "weight": 2,
       "area": "mission",
@@ -2092,7 +2112,7 @@
           "ownershipPlan": {"owner": "JKX", "confidence": "Confirmed", "basis": "Academy objective IDs are resolved in the mission title table."},
           "source": ["game/Q3_Interface.cpp:Q3_SetObjective", "game/g_objectives.cpp:OBJ_SetPendingObjectives", "game/g_objectives.cpp:OBJ_SaveMissionObjectives", "game/g_objectives.cpp:OBJ_LoadMissionObjectives"],
           "classification": "common",
-          "notes": "Yavin OBJ2 changed from state 1 to 3 and rejected a Kejim objective.",
+          "notes": "See Academy objective status. The expanded registry retains Yavin IDs and rejects Kejim identifiers.",
           "status": {
             "show": "implemented",
             "complete": "implemented",

@@ -28,6 +28,17 @@ void cinematicRequests() {
     if ( player.getFloatKey( "obj_YAVIN1_OBJ2" ) != 1 ) { return; }
     if ( !actor.jkxObjective( "YAVIN1_OBJ2", 2 ) ) { return; }
     if ( player.getFloatKey( "obj_YAVIN1_OBJ2" ) != 3 ) { return; }
+    if ( !actor.jkxObjective( "T2_RANCOR_OBJ2", 1 ) ) { return; }
+    if ( !actor.jkxObjective( "T2_RANCOR_OBJ2", 5 ) ) { return; }
+    if ( player.getFloatKey( "obj_T2_RANCOR_OBJ2" ) != 5 || player.getHealth() <= 0 ) { return; }
+    if ( !actor.jkxObjective( "T2_RANCOR_OBJ2", 1 ) ) { return; }
+    if ( player.getFloatKey( "obj_T2_RANCOR_OBJ2" ) != 1 ) { return; }
+    player.setKey( "pending_objective_notice", "0" );
+    if ( !actor.jkxObjective( "LIGHTSIDE_OBJ", 6 ) ) { return; }
+    if ( player.getFloatKey( "obj_alignment" ) != 1 || player.getFloatKey( "pending_objective_notice" ) ) { return; }
+    if ( !actor.jkxObjective( "LIGHTSIDE_OBJ", 5 ) ) { return; }
+    if ( player.getFloatKey( "obj_alignment" ) != 2 ) { return; }
+    sys.println( "TITLE_ALIGNMENT_OK" );
     if ( actor.jkxObjective( "KEJIM_POST_OBJ1", 1 ) ) { return; }
     if ( !actor.setNamedLeader( "player" ) ) { return; }
     if ( !actor.jkxSetActor( "SET_LEADER", 0 ) ) { return; }
@@ -235,7 +246,7 @@ def main():
         fixture.unlink(missing_ok=True)
         cfg.unlink(missing_ok=True)
     print(PROFILE / f"jkx/logs/{label}.log")
-    for marker in ["TITLE_OBJECTIVES_OK", "TITLE_CAMERA_OK", "TITLE_CHECK_DONE", "TITLE_SIGNAL_OK", "TITLE_SETUP_OK", "TITLE_CALLBACK visitor", "TITLE_CALLBACK resident",
+    for marker in ["TITLE_ALIGNMENT_OK", "TITLE_OBJECTIVES_OK", "TITLE_CAMERA_OK", "TITLE_CHECK_DONE", "TITLE_SIGNAL_OK", "TITLE_SETUP_OK", "TITLE_CALLBACK visitor", "TITLE_CALLBACK resident",
                    "name=visitor mission=jk3 effective=jk2", "name=resident mission=jk3 effective=jk3",
                    "name=player1 mission=jk3 effective=jk3 model=jedi_tf_model"]:
         if marker not in log:

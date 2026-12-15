@@ -128,6 +128,10 @@ struct icarusTranslation_t {
 	bool	 writeFailed  = false;
 };
 
+// Academy SP objectives.h identifiers, shared by script validation and localization.
+const char *AcademyMissionKey( int index, bool failure );
+int AcademyMissionId( const char *key, bool failure );
+
 bool CanonicalIcarusPath( const char *value, char ( &out )[ 512 ] );
 
 // A null file checks the same translation rules without emitting output.

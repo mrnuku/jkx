@@ -36,6 +36,151 @@ static bool AsciiEqual( const char *text, const char *lowercase ) {
 }
 } // namespace
 
+// Academy SP game/objectives.h. Keep the existing Yavin language keys stable.
+// Follow retail order independently of STR line order. Academy retains the
+// Jan, Lando and Warden enums but has no corresponding SP_INGAME entries
+// or mission script references. Keep them out of the accepted input set.
+const char *AcademyMissionKey( int index, bool failure ) {
+	static const char *const failures[]	  = { "MISSIONFAILED_LUKE",
+											  "MISSIONFAILED_R5D2",
+											  "MISSIONFAILED_PRISONERS",
+											  "MISSIONFAILED_EMPLACEDGUNS",
+											  "MISSIONFAILED_LADYLUCK",
+											  "MISSIONFAILED_KYLECAPTURE",
+											  "MISSIONFAILED_TOOMANYALLIESDIED",
+											  "MISSIONFAILED_CHEWIE",
+											  "MISSIONFAILED_KYLE",
+											  "MISSIONFAILED_ROSH",
+											  "MISSIONFAILED_WEDGE",
+											  "MISSIONFAILED_TURNED" };
+	static const char *const objectives[] = { "LIGHTSIDE_OBJ",
+											  "HOTH2_OBJ1",
+											  "HOTH2_OBJ2",
+											  "HOTH2_OBJ3",
+											  "HOTH3_OBJ1",
+											  "HOTH3_OBJ2",
+											  "HOTH3_OBJ3",
+											  "T2_DPREDICAMENT_OBJ1",
+											  "T2_DPREDICAMENT_OBJ2",
+											  "T2_DPREDICAMENT_OBJ3",
+											  "T2_DPREDICAMENT_OBJ4",
+											  "T2_RANCOR_OBJ1",
+											  "T2_RANCOR_OBJ2",
+											  "T2_RANCOR_OBJ3",
+											  "T2_RANCOR_OBJ4",
+											  "T2_RANCOR_OBJ5",
+											  "T2_RANCOR_OBJ5_2",
+											  "T2_RANCOR_OBJ6",
+											  "T2_WEDGE_OBJ1",
+											  "T2_WEDGE_OBJ2",
+											  "T2_WEDGE_OBJ3",
+											  "T2_WEDGE_OBJ4",
+											  "T2_WEDGE_OBJ5",
+											  "T2_WEDGE_OBJ6",
+											  "T2_WEDGE_OBJ7",
+											  "T2_WEDGE_OBJ8",
+											  "T2_WEDGE_OBJ9",
+											  "T2_WEDGE_OBJ10",
+											  "T2_WEDGE_OBJ11",
+											  "T2_WEDGE_OBJ12",
+											  "T3_RIFT_OBJ1",
+											  "T3_RIFT_OBJ2",
+											  "T3_RIFT_OBJ3",
+											  "T1_DANGER_OBJ1",
+											  "T1_DANGER_OBJ2",
+											  "T1_DANGER_OBJ3",
+											  "T1_DANGER_OBJ4",
+											  "T1_DANGER_OBJ5",
+											  "T3_BOUNTY_OBJ1",
+											  "T3_BOUNTY_OBJ2",
+											  "T3_BOUNTY_OBJ3",
+											  "T3_BOUNTY_OBJ4",
+											  "T3_BOUNTY_OBJ5",
+											  "T3_BOUNTY_OBJ6",
+											  "T3_BOUNTY_OBJ7",
+											  "T3_BOUNTY_OBJ8",
+											  "T3_BOUNTY_OBJ9",
+											  "T2_ROGUE_OBJ1",
+											  "T2_ROGUE_OBJ2",
+											  "T2_TRIP_OBJ1",
+											  "T2_TRIP_OBJ2",
+											  "T3_BYSS_OBJ1",
+											  "T3_BYSS_OBJ2",
+											  "T3_BYSS_OBJ3",
+											  "T3_HEVIL_OBJ1",
+											  "T3_HEVIL_OBJ2",
+											  "T3_HEVIL_OBJ3",
+											  "T3_STAMP_OBJ1",
+											  "T3_STAMP_OBJ2",
+											  "T3_STAMP_OBJ3",
+											  "T3_STAMP_OBJ4",
+											  "TASPIR1_OBJ1",
+											  "TASPIR1_OBJ2",
+											  "TASPIR1_OBJ3",
+											  "TASPIR1_OBJ4",
+											  "TASPIR2_OBJ1",
+											  "TASPIR2_OBJ2",
+											  "VJUN1_OBJ1",
+											  "VJUN1_OBJ2",
+											  "VJUN2_OBJ1",
+											  "VJUN3_OBJ1",
+											  "YAVIN1_OBJ1",
+											  "YAVIN1_OBJ2",
+											  "YAVIN2_OBJ1",
+											  "T1_FATAL_OBJ1",
+											  "T1_FATAL_OBJ2",
+											  "T1_FATAL_OBJ3",
+											  "T1_FATAL_OBJ4",
+											  "T1_FATAL_OBJ5",
+											  "T1_FATAL_OBJ6",
+											  "KOR1_OBJ1",
+											  "KOR1_OBJ2",
+											  "KOR2_OBJ1",
+											  "KOR2_OBJ2",
+											  "KOR2_OBJ3",
+											  "KOR2_OBJ4",
+											  "T1_RAIL_OBJ1",
+											  "T1_RAIL_OBJ2",
+											  "T1_RAIL_OBJ3",
+											  "T1_SOUR_OBJ1",
+											  "T1_SOUR_OBJ2",
+											  "T1_SOUR_OBJ3",
+											  "T1_SOUR_OBJ4",
+											  "T1_SURPRISE_OBJ1",
+											  "T1_SURPRISE_OBJ2",
+											  "T1_SURPRISE_OBJ3",
+											  "T1_SURPRISE_OBJ4" };
+	if ( index < 0 ) {
+		return NULL;
+	}
+	if ( failure ) {
+		return index < int( sizeof( failures ) / sizeof( failures[ 0 ] ) ) ? failures[ index ] : NULL;
+	}
+	return index < int( sizeof( objectives ) / sizeof( objectives[ 0 ] ) ) ? objectives[ index ] : NULL;
+}
+
+int AcademyMissionId( const char *key, bool failure ) {
+	for ( int i = 0;; ++i ) {
+		const char *name = AcademyMissionKey( i, failure );
+		if ( !name ) {
+			break;
+		}
+		if ( key && !idStr::Icmp( key, name ) ) {
+			if ( AsciiEqual( name, "yavin1_obj1" ) ) {
+				return 91000001;
+			}
+			if ( AsciiEqual( name, "yavin1_obj2" ) ) {
+				return 91000002;
+			}
+			if ( AsciiEqual( name, "missionfailed_rosh" ) ) {
+				return 91000003;
+			}
+			return ( failure ? 91001000 : 91000100 ) + i;
+		}
+	}
+	return 0;
+}
+
 const char *icarusMember_t::Text( ) const {
 	return type == TK_STRING || type == TK_IDENTIFIER ? reinterpret_cast<const char *>( data ) : NULL;
 }
@@ -1783,7 +1928,9 @@ static bool FormatObjective( const icarusView_t &script, const icarusInstruction
 	const bool hide = AsciiEqual( field, "set_objective_hide" );
 	const bool show = AsciiEqual( field, "set_objective_show" );
 	const bool fail = AsciiEqual( field, "set_missionfailed" );
-	if ( !hide && !show && !fail && !AsciiEqual( field, "set_objective_succeeded" ) ) {
+	const bool failed = AsciiEqual( field, "set_objective_failed" );
+	const bool silent = script.AcademySource( ) && AsciiEqual( field, "set_objective_succeeded_no_update" );
+	if ( !hide && !show && !fail && !failed && !silent && !AsciiEqual( field, "set_objective_succeeded" ) ) {
 		return false;
 	}
 	icarusMember_t objective;
@@ -1792,16 +1939,13 @@ static bool FormatObjective( const icarusView_t &script, const icarusInstruction
 		return false;
 	}
 	if ( script.AcademySource( ) ) {
-		const bool known =
-			fail ? AsciiEqual( objective.Text( ), "missionfailed_rosh" )
-				 : AsciiEqual( objective.Text( ), "yavin1_obj1" ) || AsciiEqual( objective.Text( ), "yavin1_obj2" );
-		if ( !known ) {
+		if ( !AcademyMissionId( objective.Text( ), fail ) ) {
 			return false;
 		}
 	} else if ( fail && !AsciiEqual( objective.Text( ), "missionfailed_jan" ) ) {
 		return false;
 	}
-	const int action = fail ? 3 : ( hide ? 0 : ( show ? 1 : 2 ) );
+	const int action = fail ? 3 : failed ? 5 : silent ? 6 : hide ? 0 : show ? 1 : 2;
 	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxObjective( \"%s\", %d ) ) { return%s; }\n",
 					 objective.Text( ), action, taskBody ? " 0" : "" );
 	return true;
@@ -2147,6 +2291,16 @@ static bool FormatCondition( const icarusView_t &script, const icarusInstruction
 		if ( *at == ',' ) {
 			*at = '.';
 		}
+	}
+	if ( script.AcademySource( ) && AsciiEqual( args[ 2 ].Text( ), "set_objective_lightside" ) ) {
+		const char *const comparisons[] = { ">", "<", "==", "!=" };
+		idStr::snPrintf( line, sizeof( line ),
+						 "\tentity alignmentPlayer%d = sys.getEntity( \"player1\" );\n"
+						 "\tif ( !alignmentPlayer%d ) { return%s; }\n"
+						 "\tif ( alignmentPlayer%d.getFloatKey( \"obj_alignment\" ) %s %s ) {\n",
+						 instruction.offset, instruction.offset, taskBody ? " 0" : "", instruction.offset,
+						 comparisons[ args[ 3 ].type - TK_GREATER_THAN ], number );
+		return true;
 	}
 	// Raven FLOAT GET of this actor field reads the same native policy as SET.
 	// Keep it outside the map's user-defined float-variable namespace.
