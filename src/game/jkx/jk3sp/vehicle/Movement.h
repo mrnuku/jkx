@@ -75,6 +75,14 @@ constexpr pilotAttack_t PilotAttack( float distance, float accuracy ) {
 	return accuracy > -0.20f && accuracy < 0.20f ? pilotAttack_t::FIRE_SIDE : pilotAttack_t::AIM_SIDE;
 }
 
+// Allow one combined hull length of free space behind a stopped leader.
+// At cruise reserve another half braking interval of travel in case the
+// leader hits an obstacle and loses all speed before the next tick.
+constexpr float PilotFollowSpeed( float gap, float contact, float leaderSpeed, float horizon ) {
+	const float room = gap - 2.0f * contact;
+	return ( leaderSpeed > 0 ? leaderSpeed * 0.5f : 0 ) + ( room > 0 && horizon > 0 ? room / horizon : 0 );
+}
+
 // Keep tactical throttle independent of a native heading reversal. A
 // flanking pilot already owns a speed match and a ram owns the heading.
 constexpr bool PilotBrakeForTurn( float alignment, bool hold, bool flank, bool avoiding, bool flying, bool ramming ) {

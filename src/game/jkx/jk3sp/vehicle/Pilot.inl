@@ -18,7 +18,7 @@ stateResult_t jkxNPC::State_PilotApproach( const stateParms_t &parms ) {
 // AAS cannot see a vehicle about to cross an otherwise clear corridor.
 // Sweep the combined hulls in relative space over one braking interval.
 // Deliberate contact with the opponent remains a tactical decision.
-static idEntity *PilotCrossingTraffic( jkxMount &ride, const idEntity &target ) {
+static idEntity *PilotCrossingTraffic( jkxMount &ride, const idEntity &target, jkxMount *&leader, float &limit ) {
 	const float brake  = ride.spawnArgs.GetFloat( "veh_acceleration" ) * 60.0f;
 	const float cruise = Max( ride.Speed( ), ride.spawnArgs.GetFloat( "veh_speedMax" ) );
 	if ( brake <= 0 || cruise <= 0 || ride.spawnArgs.GetInt( "ramFrames" ) || ride.spawnArgs.GetBool( "vehFlying" ) ) {
@@ -34,26 +34,44 @@ static idEntity *PilotCrossingTraffic( jkxMount &ride, const idEntity &target ) 
 	corridor.ExpandSelf( horizon * Max( cruise, ride.spawnArgs.GetFloat( "veh_turboSpeed" ) ) );
 	idEntity *nearby[ MAX_GENTITIES ];
 	const int count = gameLocal.EntitiesTouchingBounds( &ride, corridor, MASK_MONSTERSOLID, nearby, MAX_GENTITIES );
+	float	  nearest	  = idMath::INFINITY;
+	float	  crossingGap = idMath::INFINITY;
+	idEntity *crossing	  = NULL;
 	for ( int i = 0; i < count; ++i ) {
 		idEntity *other = nearby[ i ];
 		if ( other == &ride || other == &target || !other->IsType( jkxMount::Type ) || other->IsHidden( ) ) {
 			continue;
 		}
 		const idVec3 velocity = other->GetPhysics( )->GetLinearVelocity( );
-		if ( velocity.ToVec2( ).LengthSqr( ) < 1 ) {
-			continue;
-		}
 		idBounds	 obstacle = other->GetPhysics( )->GetAbsBounds( );
 		const idVec3 offset	  = obstacle.GetCenter( ) - center;
-		if ( offset * forward <= 0 ) {
+		const float	 gap	  = offset * forward;
+		if ( gap <= 0 ) {
 			continue;
 		}
 		obstacle.ExpandSelf( hull.Size( ) * 0.5f );
-		if ( obstacle.LineIntersection( center, center + travel - velocity * horizon ) ) {
-			return other;
+		// A stopped queue is invisible to a moving-only sweep. Follow the
+		// closest occupied hull, independent of clip broadphase order.
+		jkxMount *mount = static_cast<jkxMount *>( other );
+		if ( mount->HasDrivers( ) && mount->health > 0 && forward * mount->GetAxis( )[ 0 ] > 0.75f &&
+			 !idStr::Icmp( mount->spawnArgs.GetString( "veh_type" ), "VH_SPEEDER" ) &&
+			 obstacle.LineIntersection( center, center + travel ) ) {
+			if ( gap < nearest ) {
+				nearest				 = gap;
+				leader				 = mount;
+				const idVec3 extent	 = obstacle.Size( ) * 0.5f;
+				const float	 contact = idMath::Fabs( forward.x ) * extent.x + idMath::Fabs( forward.y ) * extent.y;
+				limit				 = jkx::PilotFollowSpeed( gap, contact, velocity * forward, horizon );
+			}
+			continue;
+		}
+		if ( gap < crossingGap && velocity.ToVec2( ).LengthSqr( ) >= 1 &&
+			 obstacle.LineIntersection( center, center + travel - velocity * horizon ) ) {
+			crossing	= other;
+			crossingGap = gap;
 		}
 	}
-	return NULL;
+	return crossing;
 }
 
 // Two oncoming pilots would otherwise both alternate between yielding and
@@ -292,7 +310,23 @@ void jkxNPC::PilotSteerVehicle( rvVehicle &ride, idEntity &opponent ) {
 			direction = ride.GetAxis( )[ 0 ];
 		}
 	}
-	idEntity *traffic = PilotCrossingTraffic( static_cast<jkxMount &>( ride ), *target );
+	jkxMount *leader  = NULL;
+	float	  limit	  = 0;
+	idEntity *traffic = PilotCrossingTraffic( static_cast<jkxMount &>( ride ), *target, leader, limit );
+	if ( leader ) {
+		const int leaderId = gameLocal.GetSpawnId( leader );
+		if ( ride.spawnArgs.GetBool( "trace_vehicle" ) && ride.spawnArgs.GetInt( "pilotLeader" ) != leaderId ) {
+			gameLocal.Printf( "pilotQueue %d %s behind=%s limit=%.1f\n", gameLocal.time, ride.GetName( ),
+							  leader->GetName( ), limit );
+		}
+		ride.spawnArgs.SetInt( "pilotLeader", leaderId );
+		ride.spawnArgs.SetFloat( "pilotSpeedLimit", limit );
+		attack		= jkx::pilotAttack_t::NONE;
+		cmd.buttons = 0;
+	} else {
+		ride.spawnArgs.Delete( "pilotLeader" );
+		ride.spawnArgs.Delete( "pilotSpeedLimit" );
+	}
 	const bool passing = !avoiding && !hold && !ride.spawnArgs.GetInt( "ramFrames" ) &&
 						 !ride.spawnArgs.GetBool( "vehFlying" ) &&
 						 PilotPassOpposing( ride, *target, traffic, direction );
