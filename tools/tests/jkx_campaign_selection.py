@@ -44,6 +44,16 @@ def check_selection():
     for path in re.findall(r"^map ([\w./-]+)$", materials, re.M):
         if not (game / path).is_file():
             raise FileNotFoundError(path)
+    speakers = [value for key, value in entries if key.startswith("speaker_")]
+    if len(speakers) != 15 or set(speakers) != {"kyle", "luke", "protocol", "wedge"}:
+        raise ValueError(f"Incomplete portrait bindings {speakers}")
+    portraits = (game / "def/jk3_portraits.def").read_text()
+    for speaker in set(speakers):
+        if not (game / f"models/jk3/portrait_{speaker}.md5mesh").is_file() or f"model portrait_{speaker}\n" not in portraits:
+            raise ValueError(f"Missing portrait {speaker}")
+    animations = re.findall(r'anim talk "([^"]+)"', portraits)
+    if len(animations) != 4 or any(not (game / path).is_file() for path in animations):
+        raise ValueError("Missing portrait animation")
     for tier in range(1, 4):
         for row in range(1, 6):
             for item in (f"miss{row}", f"loc_but0{row}_off", f"loc_but0{row}_on", f"accbut{row}"):

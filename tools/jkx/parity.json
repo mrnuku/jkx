@@ -2104,7 +2104,7 @@
           "ownershipPlan": {"owner": "JKX", "confidence": "Confirmed", "basis": "JKX decides tier, allowed choices and transition. Q4 provides input, rendering and map load services."},
           "classification": "exclusive",
           "notes": "Keyboard and controlled pointer paths passed on Yavin1b. Galaxy, briefing, acknowledgment, Force and equipment layouts use retail data. The 15 responses have voice and captions. Animated speaker models remain open. See Retail selection screens.",
-          "status": {"route": "implemented", "edit": "implemented", "commit": "implemented", "briefing": "implemented", "selectionui": "implemented", "response": "partial", "story": "open"},
+          "status": {"route": "implemented", "edit": "implemented", "commit": "implemented", "briefing": "implemented", "selectionui": "implemented", "response": "implemented", "story": "open"},
           "owner": "src/game/jkx/jk3sp/script/Campaign.cpp:jkxCampaign::Open",
           "reference": "jkx-mission-source-inventory.md#academy-mission-selection",
           "reviewed": ["game/g_target.cpp:target_level_change_use", "game/g_utils.cpp:G_ChangeMap"]
