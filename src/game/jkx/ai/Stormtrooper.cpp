@@ -16,6 +16,7 @@ END_CLASS
 
 CLASS_STATES_DECLARATION( jkxStormtrooper )
 STATE( "State_Combat", jkxStormtrooper::State_Trooper )
+STATE( "SpecialistReaction", jkxStormtrooper::State_Reaction )
 STATE( "Torso_Flame", jkxStormtrooper::State_BobaFlame )
 STATE( "Torso_Idle", jkxStormtrooper::State_PatrolTorso )
 STATE( "Legs_Idle", jkxStormtrooper::State_PatrolLegs )
@@ -155,7 +156,7 @@ bool jkxStormtrooper::CheckActions( ) {
 	}
 	// A staff strike starts from the ranged frame command. Keep that command
 	// from replacing its own melee clip before StaffTrace reaches contact.
-	if ( AcademyBehavior( ) && spawnArgs.FindKey( "staff_move" ) ) {
+	if ( AcademyBehavior( ) && ( spawnArgs.FindKey( "staff_move" ) || spawnArgs.FindKey( "specialistClip" ) ) ) {
 		return false;
 	}
 	if ( AcademyBehavior( ) ) {
@@ -514,6 +515,9 @@ bool jkxStormtrooper::CheckSurrender( ) {
 #include "../jk3sp/ai/BobaFett.inl"
 
 void jkxStormtrooper::ThinkNPC( ) {
+	if ( spawnArgs.FindKey( "specialistClip" ) ) {
+		UpdateReaction( );
+	}
 	if ( spawnArgs.GetBool( "troopKneel" ) &&
 		 ( !enemy.ent || enemy.ent->health <= 0 || aifl.scripted || leader || ForcedMarch( ) ||
 		   CinematicOwnsBehavior( ) || !spawnArgs.GetBool( "no_groups" ) || spawnArgs.GetBool( "weapon_none" ) ) ) {
@@ -852,6 +856,9 @@ bool jkxStormtrooper::TuskenAttackJK3( ) {
 // The SDK schedules this state after wake-up and after releasing an ICARUS
 // action. Scripted navigation has its own state and retains its move goal.
 stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
+	if ( spawnArgs.FindKey( "specialistClip" ) ) {
+		return SRESULT_WAIT;
+	}
 	if ( team != AITEAM_STROGG || leader || aifl.scripted ) {
 		return State_DefaultCombat( parms );
 	}
