@@ -310,6 +310,42 @@ def jump_off(q4, family):
         raise RuntimeError("Missing jump impulse or recovery")
 
 
+def transfer(q4, side, restore):
+    offset = 58 if side == "left" else -58
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                "set g_skill 1", "devmap jk3/vehicle_course", "waitMsec 1200", "god",
+                'spawn jk3_vehicle_swoop name ride angle 0 origin "-2500 -768 3" trace_vehicle 1 neverDormant 1 focusLength_enter 80',
+                "waitMsec 450", "setviewpos -2552 -768 72 32 0 0", "waitMsec 400",
+                "openq4_testInput 160 use", "waitMsec 1000",
+                f'spawn jk3_vehicle_swoop name rival angle 0 origin "-2480 {-768+offset} 3" trace_vehicle 1 neverDormant 1',
+                f'spawn academy_saboteursniper pilot 1 name scout team 1 origin "-2540 {-768+offset} 4" angle 0 neverDormant 1 pilotFlankUntil 30000 ramCheck 30000',
+                "waitMsec 512", "openq4_testInput 2000 run forward 127", "waitMsec 1650",
+                f"openq4_testInput 80 jump run forward 127 {side} 127", "waitMsec 400"]
+    if restore:
+        commands += ["saveGame course_transfer", "wait 15", "loadGame course_transfer"]
+    commands += ["waitMsec 2200", "openq4_viewReport", "openq4_testInput 240 run forward 127",
+                 "waitMsec 300", "openq4_testInput 48 jump", "waitMsec 600", "openq4_viewReport",
+                 "waitMsec 7200", "quit"]
+    log = run_course(q4, "vehicle-course-transfer-" + side, commands)
+    if restore and ("loading a v" not in log or "could not restore saved state" in log):
+        raise RuntimeError("Transfer failed to restore")
+    events = re.findall(r"^transfer (\d+) ride to=rival rider=player1 displaced=scout until=(\d+)", log, re.M)
+    throws = re.findall(r"^pilotThrown (\d+) scout ride=rival health=(-?\d+)", log, re.M)
+    destroyed = re.findall(r"^mount (\d+) ride destroyed occupied=0", log, re.M)
+    views = re.findall(r"openq4_viewReport: .*? vehicle (\d+)", log)
+    print(side, events, throws, destroyed, views)
+    if len(events) != 1 or len(throws) != 1 or len(destroyed) != 1 or views != ["1", "0"]:
+        raise RuntimeError("Check takeover ownership and terminal events")
+    pose = "R" if side == "left" else "L"
+    boarding = re.search(rf"^boarding (\d+) rival BOTH_VS_MOUNTTHROW_{pose} until=(\d+)", log, re.M)
+    if not boarding or boarding[1] != events[0][0] or int(boarding[2]) <= int(events[0][1]):
+        raise RuntimeError("Incorrect directional throw clip or deadline")
+    if len(re.findall(r"^mount \d+ rival driver player1$", log, re.M)) != 1:
+        raise RuntimeError("Repeated transfer of the rival seat")
+    if int(throws[0][1]) > 0 or int(throws[0][0]) < int(events[0][1]) or int(destroyed[0]) - int(events[0][0]) < 10000:
+        raise RuntimeError("Incorrect throw or destruction deadline")
+
+
 def ram(q4, side, restore):
     sign = 1 if side == "right" else -1
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
@@ -657,6 +693,7 @@ if __name__ == "__main__":
     parser.add_argument("--reticle", action="store_true")
     parser.add_argument("--saber", action="store_true")
     parser.add_argument("--jump-off", action="store_true")
+    parser.add_argument("--transfer", choices=("left", "right"))
     parser.add_argument("--ram", choices=("left", "right"))
     parser.add_argument("--crash", action="store_true")
     parser.add_argument("--armed-crash", choices=("right", "left", "cut"))
@@ -679,6 +716,8 @@ if __name__ == "__main__":
         rider_saber(args.q4, args.family, args.restore, args.impact)
     elif args.jump_off:
         jump_off(args.q4, args.family)
+    elif args.transfer:
+        transfer(args.q4, args.transfer, args.restore)
     elif args.ram:
         ram(args.q4, args.ram, args.restore)
     elif args.crash or args.armed_crash:

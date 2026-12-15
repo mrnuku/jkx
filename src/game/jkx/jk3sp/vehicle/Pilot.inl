@@ -276,3 +276,35 @@ bool jkxNPC::PilotMasterUpdate( ) {
 	PilotUpdateEnemy( *opponent, *closest );
 	return true;
 }
+
+// SpeederNPC.cpp AnimateRiders releases the old pilot at the end of the throwee clip.
+bool jkxNPC::PilotThrown( ) {
+	idEntity  *master = GetBindMaster( );
+	jkxMount  *ride	  = master && master->IsType( jkxMount::Type ) ? static_cast<jkxMount *>( master ) : NULL;
+	idActor	  *driver = ride ? ride->GetPosition( 0 )->GetDriver( ) : NULL;
+	const bool active = driver && driver == enemy.ent.GetEntity( ) && driver->health > 0 && ride->health > 0 &&
+						health > 0 && !aifl.scripted && !gameLocal.inCinematic;
+	if ( active && gameLocal.time < spawnArgs.GetInt( "throwPilotUntil" ) ) {
+		idAnimatedEntity::Think( );
+		return true;
+	}
+	spawnArgs.Delete( "throwPilotUntil" );
+	if ( ride ) {
+		Unbind( );
+	}
+	GetPhysics( )->SetContents( spawnArgs.GetInt( "throwPilotContents" ) );
+	spawnArgs.Delete( "throwPilotContents" );
+	if ( !active ) {
+		return false;
+	}
+	idVec3		direction = -ride->GetPhysics( )->GetLinearVelocity( );
+	const float speed	  = direction.Normalize( );
+	direction.z += 0.3f;
+	Damage( driver, driver, direction, "damage_moverCrush", 1000.0f, INVALID_JOINT );
+	GetPhysics( )->SetLinearVelocity( direction * ( speed / 10.0f ) );
+	if ( ride->spawnArgs.GetBool( "trace_vehicle" ) ) {
+		gameLocal.Printf( "pilotThrown %d %s ride=%s health=%d\n", gameLocal.time, GetName( ), ride->GetName( ),
+						  health );
+	}
+	return true;
+}

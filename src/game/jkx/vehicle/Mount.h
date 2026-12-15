@@ -34,6 +34,8 @@ public:
 
 private:
 	void Event_DeathUpdate( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location );
+	bool JumpToEnemyVeh( idActor &driver, int side );
+	void Event_Transfer( idEntity *rider, idEntity *pilot, int side );
 	void Event_Mount( idEntity *activator );
 	bool TagPoint( const char *prefix, idVec3 &point );
 	void UpdateWeapons( const rvVehiclePosition &seat );
