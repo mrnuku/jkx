@@ -488,6 +488,9 @@ bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitM
 void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 	idPlayer::WriteToSnapshot( msg );
 	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+		if ( gameLocal.gameType == GAME_DUEL ) {
+			msg.WriteBits( duelLosses, ASYNC_PLAYER_WINS_BITS );
+		}
 		WriteForceLoadoutJK3( spawnArgs, msg );
 		msg.WriteBits( spawnArgs.GetInt( "mp_sabers", "1" ), 14 );
 		msg.WriteBits( jkx::SecondBladeActive( spawnArgs ), 1 );
@@ -532,6 +535,7 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	const int previousShock = predicted.electrifyTime;
 	const int previousSequence = predicted.impulseSequence;
 	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+		duelLosses = gameLocal.gameType == GAME_DUEL ? msg.ReadBits( ASYNC_PLAYER_WINS_BITS ) : 0;
 		ReadForceLoadoutJK3( spawnArgs, msg );
 		jkx::ReadSabersJK3MP( *this, msg );
 	}

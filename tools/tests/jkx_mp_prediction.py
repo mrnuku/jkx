@@ -1068,6 +1068,8 @@ def academy_spawn(args):
         allocations = ((request,),) * 2
     duel = args.academy_spawn.startswith("duel")
     rotation = duel and args.clients == 3
+    loser = 1 if args.duel_draw else 0
+    winner = 1 - loser
     restrictions = {"selective": (1 << 6) | (1 << 11), "saber": (1 << 19) - 1 - 9}
     arena_name = "jk3/" + args.academy_spawn
     if not (RUNTIME / f"jkx/maps/{arena_name}.proc").is_file():
@@ -1077,7 +1079,7 @@ def academy_spawn(args):
     settings = dict(win_noActivate=1, com_showFPS=1, com_showLightCount=1, r_useLightGrid=1,
                     net_clientServerTimeout=240, net_serverClientTimeout=240, si_warmup=0)
     if duel:
-        settings.update(si_gameType="Duel", g_duelWeaponDisable=1 << 4, g_gameReviewPause=5)
+        settings.update(si_gameType="Duel", g_duelWeaponDisable=1 << 4, g_gameReviewPause=5, si_timeLimit=1 if args.duel_draw else 0, si_fragLimit=10)
     if args.academy_hilts:
         settings["developer"] = 1
     if args.academy_teams:
@@ -1095,7 +1097,7 @@ def academy_spawn(args):
         position_server_console(server, args.x)
         wait(server, log, "Server spawned on port 28990", timeout=420)
         if duel:
-            del settings["g_gameReviewPause"], settings["g_duelWeaponDisable"]
+            del settings["g_gameReviewPause"], settings["g_duelWeaponDisable"], settings["si_timeLimit"], settings["si_fragLimit"]
         for i in range(1, args.clients + 1):
             role = f"client{i}"
             game = OUT / role / "jkx"
@@ -1136,29 +1138,36 @@ def academy_spawn(args):
             wait(client, path, token, timeout=420, server=server)
         if rotation:
             for slot, path in enumerate(clients):
-                concede = 'forfeit\n' if slot == 1 else ''
+                concede = 'forfeit\n' if not args.duel_draw and slot == loser else ''
+                delay = 54000 if args.duel_draw else 13500
                 (path.parent.parent / "duel_action.cfg").write_text(
                     'set duelPump ""\nopenq4_reportMPState\nwaitMsec 1500\n' + concede +
-                    'waitMsec 13500\nopenq4_reportMPState\necho DUEL_ROTATED\n')
+                    f'waitMsec {delay}\nopenq4_reportMPState\necho DUEL_ROTATED\n')
             for job, path in zip(jobs[1:], clients, strict=True):
-                wait(job, path, "DUEL_ROTATED", timeout=60, server=server)
+                wait(job, path, "DUEL_ROTATED", timeout=110, server=server)
         authority = log.read_text(errors="replace")
         if rotation:
             # Each client can omit players outside its PVS. Read its own competitive seat.
             for slot, path in enumerate(clients):
                 reports = path.read_text(errors="replace").split("MP_STATE time=")
-                for report, expected in zip(reports[-2:], ({0, 1}, {0, 2}), strict=True):
+                for report, expected in zip(reports[-2:], ({0, 1}, {winner, 2}), strict=True):
                     watching = int(slot not in expected)
                     if " phase=3 " not in report.splitlines()[0] or not re.search(
                             rf"MP_LOCAL client={slot} entity={slot} .*?spectating={watching} ", report):
                         raise RuntimeError(f"Slot {slot} expected live seats {expected}, got {report[:600]}")
-            before, marker, after = authority.partition("Match forfeited")
-            if not marker or "JKX_DUEL_START slot=2 " in before:
-                raise RuntimeError("Missing forfeit or early challenger spawn")
+                    finished = 2 in expected
+                    record = f"JKX_DUEL_RECORD slot={slot} wins={int(finished and slot == winner)} losses={int(finished and slot == loser)}"
+                    if record not in report:
+                        raise RuntimeError(f"Missing {record} in {report[:550]}")
+            before, marker, after = authority.partition("JKX_DUEL_RESULT ")
+            forfeit = -1 if args.duel_draw else loser
+            result = f"winner={winner} loser={loser} wins=1 losses=1 vitality=100/100 forfeit={forfeit}"
+            if not marker or not after.startswith(result) or marker in after or "JKX_DUEL_START slot=2 " in before:
+                raise RuntimeError(f"Expected a single {result}, got {after[:160]}")
             starts = re.findall(r"JKX_DUEL_START slot=(\d+) source=(\d+)", after)
-            if {slot for slot, _ in starts} != {"0", "2"}:
+            if {slot for slot, _ in starts} != {str(winner), "2"}:
                 raise RuntimeError(f"Unexpected respawn {starts}")
-            print("Duel contestants 0/1 then 0/2", starts)
+            print("Duel result", result, starts)
             return
         if duel:
             arena_text = (RUNTIME / f"jkx/maps/{arena_name}.map").read_text()
@@ -3113,7 +3122,10 @@ if __name__ == "__main__":
     scenario.add_argument("--academy-stores", action="store_true")
     scenario.add_argument("--academy-pickup", action="store_true")
     scenario.add_argument("--team-power", choices=("energy", "heal"))
+    parser.add_argument("--duel-draw", action="store_true", help="Resolve a scoreless one-minute Academy Duel")
     args = parser.parse_args()
+    if args.duel_draw and (args.academy_spawn != "duel8" or args.clients != 3):
+        parser.error("--duel-draw requires --academy-spawn duel8 --clients 3")
     if args.academy_spawn == "duel8" and (args.clients not in (2, 3) or args.academy_teams or args.academy_combat):
         parser.error("Duel requires two or three clients without teams or pistol combat")
     if args.academy_restrictions and (args.academy_spawn != "ffa2" or args.clients != 1 or args.academy_combat

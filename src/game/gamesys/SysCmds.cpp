@@ -6,6 +6,7 @@
 #include "../jkx/jk3sp/Character.h"
 #include "../jkx/hud/ClassicHud.h"
 #include "../jkx/jk2mp/Holdable.h"
+#include "../jkx/mp/Player.h"
 #include "../jkx/mp/Seeing.h"
 #include "../jkx/mp/TeamForce.h"
 #include "../jkx/weapon/ArsenalPickupPolicy.h"
@@ -6107,6 +6108,12 @@ static void Cmd_OpenQ4ReportMPState_f( const idCmdArgs &args ) {
 		mp.CasualTeamLocked( TEAM_MARINE ) ? 1 : 0, mp.CasualTeamLocked( TEAM_STROGG ) ? 1 : 0 );
 	idPlayer *local = gameLocal.GetLocalPlayer();
 	if ( local != NULL ) {
+		if ( gameLocal.gameType == GAME_DUEL && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
+			 local->IsType( jkxMultiplayerPlayer::Type ) ) {
+			const jkxMultiplayerPlayer *duelist = static_cast<const jkxMultiplayerPlayer *>( local );
+			gameLocal.Printf( "JKX_DUEL_RECORD slot=%d wins=%d losses=%d\n", local->entityNumber, mp.GetWins( local ),
+							  duelist->duelLosses );
+		}
 		gameLocal.Printf( "MP_LOCAL client=%d entity=%d demo=%d serverDemo=%d repeater=%d spectator=%d fake=%d spectating=%d follow0=%d\n",
 			gameLocal.localClientNum, local->entityNumber, gameLocal.GetDemoState(),
 			gameLocal.IsServerDemoPlaying(), gameLocal.isRepeater, local->spectator,

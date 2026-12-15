@@ -9,6 +9,7 @@
 
 #include "GameState.h"
 #include "../Projectile.h"
+#include "../jkx/jk3mp/DuelResult.inl"
 
 static const int ARENA_CAMPAIGN_ENTRANCE_MIN_MSEC = 3000;
 
@@ -939,6 +940,10 @@ bool rvGameState::NewState( mpGameState_t newState ) {
 			// spectates the field.  This also covers disconnect/forfeit transitions
 			// that happen outside idMultiplayerGame::Run.
 			if ( currentState == GAMEON || currentState == SUDDENDEATH ) {
+				if ( gameLocal.gameType == GAME_DUEL && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
+					 !gameLocal.mpGame.IsManagedMatch( ) ) {
+					static_cast<rvDuelGameState *>( this )->AdjustTournamentScoresJK3( );
+				}
 				gameLocal.mpGame.OnMatchEnded();
 				// openQ4 MP-22: the server's autoaction takes the result
 				gameLocal.mpGame.AutoActionMatchEnded( false );
@@ -1311,7 +1316,10 @@ void rvDMGameState::Run( void ) {
 				fragLimitTimeout = 0;
 
 			} else if ( gameLocal.mpGame.TimeLimitHit() ) {
-				if( tiedForFirst ) {
+				const bool academyDuel = gameLocal.gameType == GAME_DUEL &&
+										 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
+										 !gameLocal.mpGame.IsManagedMatch( );
+				if ( tiedForFirst && !academyDuel ) {
 					fragLimitTimeout = 0;
 					if ( StartOvertime() ) {
 						break;

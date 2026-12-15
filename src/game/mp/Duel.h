@@ -43,7 +43,9 @@ public:
 	int				GetQueueFront( void ) const { return queue.Num() > 0 ? queue[ 0 ] : -1; }
 	int				GetContender( int seat ) const {
 						return ( seat >= 0 && seat < 2 ) ? contenders[ seat ] : -1;
-					}
+	}
+
+	void AdjustTournamentScoresJK3( );
 	void			SetForfeitingContender( int clientNum ) {
 						forfeitingContender = IsContender( clientNum ) ? clientNum : -2;
 					}
@@ -63,6 +65,7 @@ private:
 	// the two players currently holding the arena
 	int				contenders[ 2 ];
 	int				previousContenders[ 2 ];
+	int				roundLoser;
 	int				forfeitingContender;
 	bool			turnoverCancelled;
 	idList<int>		queue;

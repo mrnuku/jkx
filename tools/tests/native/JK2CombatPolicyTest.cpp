@@ -228,6 +228,7 @@ static_assert( jkx::BotWeaponCanLead( 3 ) == 0 );
 #include "src/game/jkx/mp/TeamForce.h"
 #include "src/game/jkx/jk3mp/Pistol.h"
 #include "src/game/jkx/jk3mp/SaberContact.h"
+#include "src/game/jkx/jk3mp/DuelResult.h"
 #include "src/game/jkx/vehicle/Boarding.h"
 #include "src/game/jkx/sp/script/ActorPolicy.h"
 #include "src/game/jkx/sp/script/FramePolicy.h"
@@ -2304,6 +2305,12 @@ constexpr bool AcademyWoundRecovery( ) {
 
 static_assert( AcademyWoundRecovery( ) );
 
+static_assert( jkx::DuelLoserJK3MP( 0, 2, 3, 1, 5, 100, -1 ) == 2 );
+static_assert( jkx::DuelLoserJK3MP( 0, 2, 1, 1, 99, 100, -1 ) == 0 );
+static_assert( jkx::DuelLoserJK3MP( 2, 0, 1, 1, 100, 100, -1 ) == 2 );
+static_assert( jkx::DuelLoserJK3MP( 0, 2, 1, 1, 100, 100, 0 ) == 0 );
+static_assert( jkx::DuelLoserJK3MP( 0, 2, 1, 1, 100, 100, -2 ) == -1 );
+static_assert( jkx::DuelLoserJK3MP( 0, -1, 0, 0, 100, 0, -1 ) == -1 );
 static_assert( jkx::CheckArmorMP( 1, 25, false, false ).healthDamage == 0 );
 static_assert( jkx::CheckArmorMP( 1, 25, false, false ).shieldSpent == 1 );
 static_assert( jkx::CheckArmorMP( 60, 24, false, false ).healthDamage == 36 );

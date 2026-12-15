@@ -37,6 +37,7 @@ void rvDuelGameState::Clear( void ) {
 	previousContenders[ 1 ] = -1;
 	forfeitingContender = -1;
 	turnoverCancelled = false;
+	roundLoser				= -1;
 	queue.Clear();
 }
 
@@ -286,6 +287,13 @@ void rvDuelGameState::RotateLoser( void ) {
 		return;
 	}
 
+	if ( IsContender( roundLoser ) ) {
+		const int seat = contenders[ 0 ] == roundLoser ? 0 : 1;
+		queue.Append( roundLoser );
+		contenders[ seat ] = -1;
+		return;
+	}
+
 	// openQ4 MP-12 (match commands): a forfeit retires its player, also from a
 	// tied score (a casual forfeit is refused to the player who leads)
 	if ( forfeitingContender >= 0 && ( forfeitingContender == contenders[ 0 ] ||
@@ -335,6 +343,7 @@ bool rvDuelGameState::NewState( mpGameState_t newState ) {
 	if ( newState == NEXTGAME ) {
 		RotateLoser();
 	} else if ( newState == WARMUP ) {
+		roundLoser			= -1;
 		forfeitingContender = -1;
 		turnoverCancelled = false;
 	}
