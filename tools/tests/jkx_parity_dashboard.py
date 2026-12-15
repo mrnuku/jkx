@@ -51,11 +51,16 @@ class DashboardTest(unittest.TestCase):
         self.evaluate(audit)
         self.data["approvedScope"]["jk2sp"] = audit["jk2sp"]["scope"]
 
+    def test_academy_mp_audit_uses_only_multiplayer_outcomes(self):
+        self.parent["variants"]["jk3mp"]["status"] = {"a": "open", "b": "missing"}
+        audit = self.report().split("## Academy MP outcome audit")[1].split("## Decision ownership")[0]
+        self.assertIn("| Total | 0 | 0 | 1 | 0 | 1 | 0 | 0 |", audit)
+
     def test_academy_audit_counts_outcomes_without_promoting_old_runs(self):
         row = self.parent["variants"]["jk3sp"]
         row.update(revision="def5678", evidence="jkx-sp-parity.md",
                    gameplay={"a": "recorded", "b": "recorded"})
-        audit = self.report().split("## Academy SP outcome audit")[1].split("## Decision ownership")[0]
+        audit = self.report().split("## Academy SP outcome audit")[1].split("## Academy MP outcome audit")[0]
         self.assertIn("| Player | 1 | 1 | 0 | 0 | 0 | 1 | 0 |", audit)
         row.update(revision=self.data["baseline"], gameplay={"a": "passed"})
         self.assertIn("| Total | 1 | 1 | 0 | 0 | 0 | 0 | 1 |", self.report())

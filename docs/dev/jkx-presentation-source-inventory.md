@@ -241,3 +241,7 @@ The later [NPC cycle qualification](jkx-npc-source-inventory.md#npc-locomotion-c
 Both campaigns enter [projected reticle drawing](../../src/game/jkx/gamesys/Crosshair.inl "idPlayer::DrawReticle"). Academy target classification remains partial. The [goggles command](../../src/game/gamesys/SysCmds.cpp "Cmd_UseLightAmpGoggles_f") checks the inventory item. [Presentation](../../src/game/jkx/gamesys/LightAmpGoggles.inl "idPlayerView::PresentGoggles") frees illumination on battery exhaustion.
 
 [SP bolt presentation](../../src/game/jkx/weapon/BoltProjectile.cpp "jkxBoltProjectile::Present@1") updates layers from the moving projectile and its charge, independently of the muzzle light and impact. This source review establishes shared flight drawing. It does not certify every charge appearance or remote view.
+
+## Academy multiplayer specialization
+
+CG_DrawSiegeTimer uses the match deadline. CG_DrawSiegeDeathTimer uses the local reinforcement deadline. Neither belongs to campaign objective presentation.
