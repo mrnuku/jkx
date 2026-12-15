@@ -13,6 +13,7 @@ GROUPS = {
     "routes": (),
     "wide": (),
     "restore": (),
+    "interrupt": (),
     "counter": (),
     "resist": (),
     "bounty": (("boba_fett", 420), ("boba_fett", 100)),
@@ -44,6 +45,19 @@ def run(q4, skill, group):
             commands += [f'spawn academy_hazardtrooper name receiver team 1 origin "440 -4643 905" angle {yaw} neverDormant 1',
                          "waitMsec 550", f"openq4_testInput 100 impulse {impulse} aim receiver", "waitMsec 280",
                          "testMission receiver", "waitMsec 1200", "remove receiver", "waitMsec 700"]
+    if group == "interrupt":
+        commands += ["setviewpos 300 -4643 971 0 0 0", "waitMsec 500",
+                     f'testMission call preparePush "configs/{label}.script"', "waitMsec 500"]
+        for index, impulse in enumerate((54, 54, 54, 55, 55, 55)):
+            commands += [f"echo EVASION_{index}",
+                         'spawn academy_boba_fett name receiver team 1 ignore_enemies 1 origin "440 -4643 905" angle 180 neverDormant 1',
+                         "waitMsec 550", f"openq4_testInput 100 impulse {impulse} aim receiver", "waitMsec 200",
+                         "testMission receiver", "testMission call inspectEvade"]
+            if index == 1:
+                commands += ["saveGame academy_fett_roll", "wait 15", "loadGame academy_fett_roll", "wait 3",
+                             "testMission receiver", "testMission call inspectEvade"]
+            commands += ["testMission call interruptEvade", "waitMsec 180", "testMission receiver",
+                         "testMission call inspectEvade", "waitMsec 1000", "remove receiver", "waitMsec 700"]
     if group == "counter":
         commands += ["setviewpos 300 -4643 971 0 0 0", "waitMsec 500",
                      f'testMission call preparePush "configs/{label}.script"', "waitMsec 500", "testMission player1", "testMission call readPush"]
@@ -142,8 +156,11 @@ def run(q4, skill, group):
         with cfg.with_suffix(".script").open("x", encoding="ascii") as script:
             script.write('void obscure() { entity wall = sys.getEntity("screen"); wall.setContents(3); }\n')
             script.write('void releaseFett() { entity actor = sys.getEntity("fett"); actor.setKey("no_enemy_chase","0"); actor.setKey("Boba_TacticsSelect","0"); }\n')
-    if group in ("counter", "resist"):
+    if group in ("counter", "resist", "interrupt"):
         with cfg.with_suffix(".script").open("x", encoding="ascii") as script:
+            if group == "interrupt":
+                script.write('void interruptEvade() { entity bot = sys.getEntity("receiver"); bot.setKey("forced_march","1"); }\n')
+                script.write('void inspectEvade() { entity bot = sys.getEntity("receiver"); sys.println("EVASION_STATE end=" + bot.getKey("bobaEvadeUntil") + " roll=" + bot.getKey("bobaRolling") + " hull=" + bot.getKey("crouch_hull_applied") + " clip=" + bot.getKey("specialistClip")); }\n')
             for rank in (1, 2, 3):
                 script.write(f'void setPush{rank}() {{ $player1.setKey("force_push_level","{rank}"); }}\n')
             script.write('void preparePush() { $player1.setKey("force_push_level","3"); $player1.setKey("force_pull_level","3"); $player1.setKey("forcePower","100"); }\nvoid readPush() { sys.println("PUSH_TEST rank=" + $player1.getKey("force_push_level") + " energy=" + $player1.getKey("forcePower") + " ready=" + $player1.getKey("force_throw_ready")); }\n')
@@ -154,7 +171,7 @@ def run(q4, skill, group):
                          180, visible=True)
     finally:
         cfg.unlink(missing_ok=True)
-        if group in ("counter", "resist", "perch"):
+        if group in ("counter", "resist", "interrupt", "perch"):
             cfg.with_suffix(".script").unlink(missing_ok=True)
     assert not re.search(r"WARNING: .*file effects/jk3/(?:boba|rockettrooper)/.*\.fx, line", log)
     if group == "backoff":
@@ -178,6 +195,25 @@ def run(q4, skill, group):
         assert pause and 1500 <= int(pause[2]) - int(pause[1]) <= 2500
         assert re.findall(r"JK3_HAZARD_PUSH .*?speed=(-?\d+)", log) == ["0", "-40", "80", "80", "-40"]
         assert re.findall(r"testMissionAnim: name=receiver .*?legsClip=BOTH_PAIN(\d)", log) == ["1", "4", "4", "1"]
+    if group == "interrupt":
+        print(*re.findall(r"(?:JK3_BOBA_INTERRUPT|EVASION_STATE).*", log), sep="\n")
+        cases = re.split(r"EVASION_\d+ ", log)[1:]
+        assert len(cases) == 6 and "Saved 'academy_fett_roll'" in cases[1]
+        kinds = set()
+        for index, case in enumerate(cases):
+            assert case.count("JK3_BOBA_COUNTER actor=receiver ") == 1
+            states = re.findall(r"EVASION_STATE end=(\d*) roll=(\d*) hull=(\d*) clip=(\w*)", case)
+            assert len(states) >= 2
+            if index == 1:
+                poses = re.findall(r"testMissionAnim: name=receiver .*?start=(\d+) end=(\d+) legsClip=(\w+)", case)
+                assert len(poses) == 3 and poses[0] == poses[1] and states[0] == states[-2]
+                assert states[0][1:3] == ("1", "1")
+            if states[0][0]:
+                kinds.add(states[0][3].split("_")[1])
+                assert "JK3_BOBA_INTERRUPT actor=receiver " in case
+                assert "torsoClip=TORSO_SURRENDER_START" in case
+            assert all(value in ("", "0") for value in states[-1]), states
+        assert {"ROLL", "FLIP"} <= kinds
     if group == "counter":
         requests = re.findall(r"JK3_BOBA_COUNTER actor=receiver force=1 side=(\d+) evade=(\d+) choice=(\d+)", log)
         print("Boba counters", requests)

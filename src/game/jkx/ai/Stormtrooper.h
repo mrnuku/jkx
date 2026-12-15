@@ -9,6 +9,7 @@ public:
 	CLASS_STATES_PROTOTYPE( jkxStormtrooper );
 
 public:
+	void Think( ) override;
 	bool ForceThrowReceiver( ) const;
 	void ReceiveForceThrow( idActor &caster, bool pull, int rank );
 	bool BobaStopKnockdown( const idVec3 &direction, bool force );

@@ -541,10 +541,21 @@ bool jkxStormtrooper::CheckSurrender( ) {
 #include "../jk3sp/ai/RocketTrooper.inl"
 #include "../jk3sp/ai/BobaFett.inl"
 
-void jkxStormtrooper::ThinkNPC( ) {
+// WaitingForOrder and staff falls can bypass ThinkNPC entirely. Relinquish
+// specialist animation and hull ownership before the new order binds its pose.
+void jkxStormtrooper::Think( ) {
 	if ( spawnArgs.FindKey( "specialistClip" ) ) {
 		UpdateReaction( );
 	}
+	if ( spawnArgs.FindKey( "bobaEvadeUntil" ) &&
+		 ( !BobaReceiver( ) || gameLocal.time >= spawnArgs.GetInt( "bobaEvadeUntil" ) ) ) {
+		spawnArgs.Delete( "bobaEvadeUntil" );
+		spawnArgs.Delete( "bobaEvadeDirection" );
+	}
+	jkxNPC::Think( );
+}
+
+void jkxStormtrooper::ThinkNPC( ) {
 	if ( spawnArgs.FindKey( "troopFlank" ) &&
 		 ( !enemy.ent || enemy.ent->health <= 0 || health <= 0 || aifl.scripted || leader || ForcedMarch( ) ||
 		   CinematicOwnsBehavior( ) || IsHidden( ) || spawnArgs.GetBool( "weapon_none" ) ||
