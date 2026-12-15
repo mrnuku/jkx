@@ -1,0 +1,193 @@
+"""Exercise Yavin1b retail runner links and controlled mission checkpoints."""
+import argparse
+from collections import Counter
+from pathlib import Path
+import re
+import sys
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tools/build"))
+from convert_yavin import PROFILE, RUNTIME, map_dependencies, native_run, scene_entities
+
+
+def check_bindings(maps):
+    script = (maps / "yavin1b.script").read_text(encoding="ascii")
+    rows = map_dependencies("yavin1b", maps, scene_entities("yavin1b", maps))
+    functions = Counter(re.findall(r"^void (\w+)\( entity owner \)", script, re.M))
+    aliases = set()
+    runners = 0
+    callbacks = 0
+    for row in rows:
+        source = row["source"]
+        for e in row["converted"]:
+            aliases.update(e.get(k, "").lower() for k in ("source_targetname", "spawn_actor_alias"))
+            for k in ("function", "spawn_function", "death_function"):
+                if k in e and functions[e[k].removeprefix("jk3::")] != 1:
+                    raise ValueError((row["index"], k, e[k]))
+        for key in ("spawn", "death"):
+            program = source.get(key + "script")
+            if not program:
+                continue
+            if program.lower() == "yavin1/spawn_silent" and row["index"] in (194, 195):
+                # No such program in the source archives. Never bind kor1's namesake.
+                if any(key + "_function" in e for e in row["converted"]):
+                    raise ValueError(f"Unexpected replacement for {program}")
+                continue
+            expected = f"jk3::icarus_{key}_{row['index']}"
+            if not any(e.get(key + "_function") == expected for e in row["converted"]):
+                raise ValueError(f"Unbound actor callback {program} on {row['index']}")
+            callbacks += 1
+        if source.get("classname") == "target_scriptrunner":
+            if not any(e.get("function") == f"jk3::icarus_runner_{row['index']}" for e in row["converted"]):
+                raise ValueError(f"Unbound runner {row['index']}")
+            runners += 1
+        if row["index"] in (35, 38, 43, 57, 58, 191, 192, 193, 194, 195, 196, 200, 201, 318):
+            if not row["converted"]:
+                raise ValueError(f"Missing dependency {row['index']}")
+    targets = {t.lower() for t in re.findall(r'useNamedTarget\( "([^"]+)"', script)}
+    if targets - aliases or runners != 16:
+        raise ValueError((targets - aliases, runners))
+    print(runners, "runners,", callbacks, "actor callbacks,", len(targets), "named USE targets resolved", flush=True)
+
+
+def inspect(*actors):
+    return ["testMission " + (f"q3_combat_actor_spawner_{a}_actor" if isinstance(a, int) else a) for a in actors]
+
+
+def commands(mode):
+    cmd = ["com_showFPS 1", "com_showLightCount 1", "developer 1", "com_skipLoadingContinue 1",
+           "com_skipModVideos 1", "s_logSpeech 1", "devmap jk3/yavin1b", "waitMsec 3200", "god"]
+    cmd += inspect(616, "q3_door_57", "q3_placed_model_58")
+    cmd += ["testMission call inspectSwitch configs/yavin_switch.script"]
+    cmd += ["waitMsec 29000"] + inspect(616, 194, 195)
+    if mode == "crossing":
+        # Place the companion at the approach only. The script owns the leap,
+        # the wait for the crossing signal and all following navigation.
+        cmd += ["ai_debugActions q3_combat_actor_spawner_616_actor", "testMission call approach",
+                "wait 6", "trigger q3_runner_221", "waitMsec 8500"]
+        cmd += inspect(616, "q3_usable_85", "q3_usable_89")
+        cmd += ["setviewpos -1552 1624 570 30 90 0", "waitMsec 550", "openq4_testInput 1900 attack",
+                "waitMsec 2000", "openq4_testInput 0", "waitMsec 2600", "testMission q3_mover_115",
+                "setviewpos -1010 -2060 236 0 90 0", "trigger q3_runner_209"]
+        for _ in range(5):
+            cmd += ["waitMsec 4000"] + inspect(616)
+        cmd += inspect("q3_usable_85", "q3_usable_89")
+    if mode in ("puzzle", "chain"):
+        cmd += ["trigger q3_runner_328", "waitMsec 4800"]
+        for actor in (194, 195):
+            cmd += [f"damage q3_combat_actor_spawner_{actor}_actor 1000", "waitMsec 500"]
+        cmd += ["testMission q3_trigger_43", "setviewpos -1010 -2060 236 0 90 0", "waitMsec 2500"]
+        cmd += inspect(616) + ["listEntities *cin_yavin1b*"]
+        cmd += ["waitMsec 14500"] + inspect(616, 193, "q3_door_57", "q3_placed_model_58", "player1")
+        cmd += ["testMission call inspectSwitch", "wait 6"]
+    if mode in ("encounter", "chain"):
+        cmd += ["setviewpos -1710 4600 785 0 0 0", "waitMsec 2400"]
+        cmd += inspect(200, 201) + ["listEntities *cin_yavin1b*", "listEntities *cinematic_hand_prop*"]
+        cmd += ["waitMsec 25800"] + inspect(616, 200, 201, "player1")
+        for actor in (200, 201):
+            cmd += [f"damage q3_combat_actor_spawner_{actor}_actor 1000", "waitMsec 500"]
+        cmd += ["waitMsec 6500"] + inspect(196)
+        cmd += ["damage q3_combat_actor_spawner_196_actor 1000"]
+    if mode in ("outro", "skip"):
+        cmd += ["trigger q3_runner_199"]
+    if mode not in ("puzzle", "crossing"):
+        cmd += ["ai_debugActions *", "waitMsec 5500", "listEntities *cin_yavin1b*"]
+        if mode in ("skip", "encounter"):
+            cmd += ["waitMsec 9500", 'testMission skipIf "scripts/yavin1/outro_skip.ibi"', "waitMsec 2500"]
+        else:
+            cmd += ["waitMsec 29000", "ai_debugActions 0", "waitMsec 105000"]
+        cmd += inspect("player1")
+    return cmd + ["echo YAVIN_SCRIPT_END", "quit", ""]
+
+
+def verify(mode, log):
+    if "YAVIN_SCRIPT_END" not in log or "ERROR:" in log:
+        raise RuntimeError("Incomplete checkpoint run")
+    if re.search(r"JKX_(NAVGOAL_|ACTOR_SET_UNSUPPORTED|VIEW_TARGET_INVALID)", log):
+        raise RuntimeError("Script movement or actor operation failed")
+    if mode == "crossing":
+        arrivals = re.findall(r"NPC_NAV_REACHED actor=q3_combat_actor_spawner_616_actor goal=(\w+)", log)
+        if arrivals != ["afterland1", "roshJumpNav2", "roshLandNav2", "roshLandNav3"]:
+            raise RuntimeError(f"Incomplete companion crossing {arrivals}")
+        cut = log.index("JKX_DUELIST_HIT player1 q3_breakable_326")
+        if not log.index("goal=afterland1") < cut < log.index("goal=roshJumpNav2"):
+            raise RuntimeError("Unexpected crossing order")
+        for brush in (85, 89):
+            contents = re.findall(rf"testMission: name=q3_usable_{brush} .*contents=(\d+)", log)
+            if contents != ["0", "1"]:
+                raise RuntimeError(f"Incorrect stop brush {brush} states {contents}")
+        return
+    if mode in ("chain", "puzzle"):
+        if re.findall(r"^YAVIN_SWITCH_FRAME (\d+)", log, re.M) != ["0", "4"]:
+            raise RuntimeError("MD3 switch did not finish its frame range")
+        doors = re.findall(r"testMission: name=q3_door_57 .*origin=\(([^)]+)\)", log)
+        if doors != ["0 0 0", "0 0 120"] or "testMission: name=q3_combat_actor_spawner_193_actor " not in log:
+            raise RuntimeError("Puzzle did not open the door and activate the next Howler")
+    if mode in ("chain", "encounter"):
+        for marker in ("testMission: name=q3_combat_actor_spawner_200_actor ",
+                       "testMission: name=q3_combat_actor_spawner_201_actor ",
+                       "jkxNPC_cin_yavin1b_rosh_", "jkxNPC_cin_yavin1b_jaden_", "BOTH_CIN_4 BOTH_CIN_4",
+                       "testMission: name=q3_combat_actor_spawner_196_actor "):
+            if marker not in log:
+                raise RuntimeError(f"Encounter evidence absent {marker}")
+    if mode in ("chain", "outro"):
+        shots = re.findall(r"^camera (\d+)\b", log, re.M)
+        if shots[-22:] != [str(i) for i in range(1, 23)]:
+            raise RuntimeError(f"Incomplete outro camera sequence {shots}")
+    player = re.search(r"^Academy character (jedi_\S+ .+)$", log, re.M)
+    doubles = re.findall(r"^Academy character cin_yavin1b_(jedi_\S+ .+)$", log, re.M)
+    if not player or not doubles or any(v != player[1] for v in doubles):
+        raise RuntimeError("Cinematic model, skin, voice or tint differs from the player")
+    if mode in ("skip", "encounter") and "testMission: skipped scripts/yavin1/outro_skip.ibi" not in log:
+        raise RuntimeError("Missed the authored outro skip")
+    if mode != "puzzle" and not re.search(
+        r"NPC_NAV_REACHED actor=jkxNPC_cin_yavin1b_jaden_\d+ goal=xtra_jaden_nav1", log
+    ):
+        raise RuntimeError("Background Jaden did not walk to the outro marker")
+    if mode != "puzzle" and "jkxNPC_cin_yavin1b_kyle_" not in log:
+        raise RuntimeError("Missing cinematic Kyle")
+    if mode != "puzzle" and "configured compiled map 'jk3/academy1'" not in log and "maps/jk3/academy1.map" not in log:
+        raise RuntimeError("No authored transition request")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--q4", type=Path)
+    parser.add_argument("--mode", choices=("bindings", "crossing", "puzzle", "encounter", "outro", "skip", "chain"), default="bindings")
+    args = parser.parse_args()
+    check_bindings(RUNTIME / "jkx/maps/jk3")
+    if args.mode == "bindings":
+        return
+    if not args.q4:
+        parser.error("--q4 required for runtime checks")
+    label = "yavin-check-" + args.mode
+    cfg = PROFILE / "jkx/configs" / (label + ".cfg")
+    unit = cfg.with_name("yavin_switch.script")
+    if unit.exists() or unit.is_symlink() or cfg.exists() or cfg.is_symlink():
+        raise FileExistsError(cfg)
+    try:
+        crossing = """void approach() {
+    entity actor = sys.getEntity("q3_combat_actor_spawner_616_actor");
+    entity roshTakeoffMarker = sys.getEntity("q3_navgoal_220");
+    actor.setOrigin(roshTakeoffMarker.getOrigin());
+}
+""" if args.mode == "crossing" else ""
+        unit.write_text(crossing + """void inspectSwitch() {
+    entity lever = sys.getEntity("q3_placed_model_58");
+    sys.println("YAVIN_SWITCH_FRAME " + lever.getShaderParm(8));
+}
+""", encoding="ascii")
+        cfg.write_text("\n".join(commands(args.mode)), encoding="ascii")
+        (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
+        log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, args.q4.resolve(strict=True),
+                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
+                         460, cinematics=True, visible=True)
+        print(PROFILE / f"jkx/logs/{label}.log")
+        verify(args.mode, log)
+    finally:
+        cfg.unlink(missing_ok=True)
+        unit.unlink(missing_ok=True)
+
+
+if __name__ == "__main__":
+    main()
