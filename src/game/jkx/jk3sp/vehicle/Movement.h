@@ -29,6 +29,20 @@ constexpr bool PilotAccelerate( float distance, float enemySpeed, float accuracy
 		   distance > 1000.0f;
 }
 
+constexpr float PilotFlankSpeed( float maximum, bool turbo, float distance, float enemySpeed, float alignment ) {
+	float speed = maximum * ( turbo ? 1.35f : 1.15f );
+	if ( distance < 1000.0f ) {
+		speed = speed * ( distance / 1000.0f ) + enemySpeed;
+		if ( speed < 5.0f && enemySpeed < 5.0f ) {
+			speed = enemySpeed;
+		}
+		if ( alignment < 0.0f ) {
+			speed *= 1.0f + alignment;
+		}
+	}
+	return speed;
+}
+
 constexpr bool PilotTurbo( float distance, float enemySpeed ) {
 	return distance > 3000.0f && enemySpeed > 20.0f;
 }

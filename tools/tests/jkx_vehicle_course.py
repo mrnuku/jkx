@@ -51,6 +51,49 @@ def autonomous(q4, title, skill):
         raise RuntimeError("Autonomous attack cooldown was bypassed")
 
 
+def pursuit(q4, restore):
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                "set g_skill 1", "devmap jk3/vehicle_course", "waitMsec 1200", "notarget",
+                "setviewpos -1600 -300 72 0 270 0"]
+    for ride, name, x, direction, team in (("west", "scout", -1750, 1, 1), ("east", "guard", -950, -1, 0)):
+        yaw = 0 if direction == 1 else 180
+        commands += [
+            f'spawn jk3_vehicle_swoop name {ride} angle {yaw} origin "{x} -768 3" trace_vehicle 1 neverDormant 1',
+            f'spawn academy_hazardtrooper name {name} team {team} origin "{x-150*direction} -768 4" angle {yaw} neverDormant 1']
+    commands += ["waitMsec 200", "testMission call assignPilots"]
+    if restore:
+        commands += ["waitMsec 1700", "saveGame course_pilots", "wait 15", "loadGame course_pilots"]
+    commands += ["waitMsec 6500", "quit"]
+    script = PROFILE / "jkx/maps/jk3/vehicle_course.script"
+    with script.open("x", encoding="ascii") as output:
+        output.write("void assignPilots() { $scout.setEnemy($guard); $guard.setEnemy($scout); }\n")
+    try:
+        log = run_course(q4, "vehicle-course-pair", commands)
+    finally:
+        script.unlink()
+    if "could not restore saved state" in log or (restore and "loading a v" not in log):
+        raise RuntimeError("Pilot save failed to restore")
+    speeds = re.findall(r"^drive (\d+) (west|east) speed=(\S+) origin=.* turbo=(\d+)", log, re.M)
+    if {r for _, r, _, _ in speeds} != {"west", "east"} or any(
+            float(speed) > (1900 if int(now) < int(turbo) else 900) for now, _, speed, turbo in speeds):
+        raise RuntimeError(f"Check pilot speed feedback {speeds}")
+    for ride, name, enemy in (("west", "scout", "guard"), ("east", "guard", "scout")):
+        approach = re.findall(rf"pilot (\d+) {name} approach {ride} enemy {enemy}", log)
+        mounted = re.findall(rf"mount (\d+) {ride} driver {name}", log)
+        attacks = re.findall(rf"vehicleShot (\d+) {ride} mount_swoop_laser", log)
+        print(name, approach, mounted, len(attacks))
+        if not approach or len(mounted) != 1 or not attacks:
+            raise RuntimeError(f"Check pilot pair {name}")
+        if restore:
+            saved, after = log.split("loading a v", 1)
+            saved = saved.split("course_pilots.jpg.tmp", 1)[0]
+            pattern = rf"vehicleShot (\d+) {ride} mount_swoop_laser"
+            resumed = re.findall(pattern, after)
+            prior = re.findall(pattern, saved)
+            if not resumed or (prior and int(resumed[0]) - int(prior[-1]) < 100):
+                raise RuntimeError(f"Check pilot cooldown across restore {name}: {prior}, {resumed[:2]}")
+
+
 def pilot(q4, skill):
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
                 f"set g_skill {skill}", "devmap jk3/vehicle_course", "waitMsec 1200", "god",
@@ -187,8 +230,11 @@ if __name__ == "__main__":
     parser.add_argument("--skill", type=int, choices=(0, 1, 2), default=1)
     parser.add_argument("--fire", action="store_true")
     parser.add_argument("--autonomous", choices=("jk2", "jk3"))
+    parser.add_argument("--pair", action="store_true")
     args = parser.parse_args()
-    if args.autonomous:
+    if args.pair:
+        pursuit(args.q4, args.restore)
+    elif args.autonomous:
         autonomous(args.q4, args.autonomous, args.skill)
     elif args.pilot:
         pilot(args.q4, args.skill)
