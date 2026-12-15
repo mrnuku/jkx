@@ -2,7 +2,45 @@
 #include "DuelResult.h"
 #include "../mp/Player.h"
 
+namespace jkx {
+static idCVar duel_fraglimit( "duel_fraglimit", "10", CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO | CVAR_ARCHIVE,
+							  "Academy Duel wins before changing maps (zero disables the limit)", 0,
+							  MP_PLAYER_MAXWINS );
+
+static bool CasualDuelJK3MP( ) {
+	return gameLocal.gameType == GAME_DUEL && gameLocal.GameVariant( ) == gameVariant_t::JK3MP &&
+		   !gameLocal.mpGame.IsManagedMatch( );
+}
+
+static bool DuelLimitHit( ) {
+	const int limit = duel_fraglimit.GetInteger( );
+	for ( int i = 0; i < gameLocal.numClients; i++ ) {
+		if ( gameLocal.mpGame.IsInGame( i ) && DuelWinLimitReached( gameLocal.mpGame.GetWins( i ), limit ) ) {
+			return true;
+		}
+	}
+	return false;
+}
+
+static void DuelResetWinsLosses( ) {
+	for ( int i = 0; i < gameLocal.numClients; i++ ) {
+		idPlayer *player = gameLocal.GetClientByNum( i );
+		if ( player && gameLocal.mpGame.IsInGame( i ) && player->IsType( jkxMultiplayerPlayer::Type ) ) {
+			gameLocal.mpGame.SetPlayerWin( player, 0 );
+			static_cast<jkxMultiplayerPlayer *>( player )->duelLosses = 0;
+		}
+	}
+	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_DUEL_RESET limit=%d\n", duel_fraglimit.GetInteger( ) );
+	}
+}
+}
+
 void rvDuelGameState::AdjustTournamentScoresJK3( ) {
+	// A live disconnect can already have awarded the deciding win.
+	if ( jkx::DuelLimitHit( ) ) {
+		return;
+	}
 	const mpMatchTransitionReason_t reason = gameLocal.mpGame.GetMatchSession( ).GetLastTransition( ).reason;
 	if ( reason != MP_MATCH_TRANSITION_LIMIT_REACHED && reason != MP_MATCH_TRANSITION_FORFEIT ) {
 		return;

@@ -59,7 +59,15 @@ A second staged three-client run with --duel-draw used a one-minute limit and 10
 
 Academy ClientDisconnect clears round frags and awards a win to the remaining contestant regardless of rank during live Duel. Outcast awards a win only when the trailing contestant leaves and does not clear the survivor's score there. Neither campaign has tournament disconnects. The [server hook](../../src/game/MultiplayerGame.cpp "idMultiplayerGame::DisconnectClient") runs the [Academy decision](../../src/game/jkx/jk3mp/DuelDisconnect.inl "DuelDisconnectJK3MP") before deleting the departing player. The player destructor also runs during teardown and only releases the seat. Q4 retains population checks and promotion.
 
-The three-client control at 100 ms recorded slot 1 on −1 frags when the leader disconnected. The next match reset frags but left wins at zero. With the correction, slot 1 received one win, reset to zero frags and faced slot 2. A second run dropped only the waiting challenger and both records stayed at zero. This first correction still allowed Q4 to restart the round on population loss. Remaining work includes the tournament win limit, intermission departures, scoreboard presentation and comparing exact ties with retail across platforms.
+The three-client control at 100 ms recorded slot 1 on −1 frags when the leader disconnected. The next match reset frags but left wins at zero. With the correction, slot 1 received one win, reset to zero frags and faced slot 2. A second run dropped only the waiting challenger and both records stayed at zero. This first correction still allowed Q4 to restart the round on population loss. Remaining work includes intermission departures, scoreboard presentation and comparing exact ties with retail across platforms.
+
+### Academy Duel tournament
+
+Both MP implementations use duel_fraglimit (default 10, zero disables the limit). DuelLimitHit checks connected records including the waiting line. ExitLevel keeps the map until the win limit, then DuelResetWinsLosses clears all connected records before advancing. Neither SP campaign uses this decision. Only casual Academy Duel currently has the prerequisite awards.
+
+[Win check](../../src/game/jkx/jk3mp/DuelResult.inl "DuelLimitHit") gates the Q4 intermission map offer and rotation. [Reset](../../src/game/jkx/jk3mp/DuelResult.inl "DuelResetWinsLosses") runs when leaving review. A deciding disconnect win must not also award a review win. The Q4 standings range limits this implementation to 100 wins. Native checks cover disabled, below, equal and above-limit counts. Actual changes between different Duel maps, queue persistence across those maps and the disconnect at the threshold still require qualification.
+
+The staged three-client duel8 series at 100 ms used duel_fraglimit 2. Slot 0 conceded to slot 1, then slot 2 entered with melee equipment and conceded to slot 1. All three clients saw the first win persist, the second win and both losses during final review, then zero records after the single tournament reset. The server retained slot 1 and returned slot 0 to the other seat. The isolated fixture disables map rotation.
 
 ### Tatooine City conversion
 

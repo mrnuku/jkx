@@ -3363,6 +3363,37 @@
       }
     },
     {
+      "id": "modes.duel-limit", "weight": 1, "area": "modes",
+      "outcomes": {"series": "Retain Duel standings until the win limit and permit map rotation only after a completed tournament"},
+      "variants": {
+        "jk2sp": {
+          "excluded": "No competitive tournaments in campaign play.",
+          "reference": "jkx-modes-source-inventory.md#academy-duel-tournament"
+        },
+        "jk2mp": {
+          "source": ["game/g_main.c:DuelLimitHit", "game/g_main.c:DuelResetWinsLosses", "game/g_main.c:ExitLevel"],
+          "classification": "common",
+          "notes": "Outcast shares the limit decision but its award path has not been enabled.",
+          "status": {"series": "missing"},
+          "reference": "jkx-modes-source-inventory.md#academy-duel-tournament"
+        },
+        "jk3sp": {
+          "excluded": "No competitive tournaments in campaign play.",
+          "reference": "jkx-modes-source-inventory.md#academy-duel-tournament"
+        },
+        "jk3mp": {
+          "source": ["game/g_main.c:DuelLimitHit", "game/g_main.c:DuelResetWinsLosses", "game/g_main.c:ExitLevel"],
+          "classification": "common",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/jk3mp/DuelResult.inl:DuelLimitHit",
+          "notes": "JKX controls the tournament boundary. Native map selection runs after the deciding win. Across-map seat order and high win limits remain unresolved.",
+          "status": {"series": "partial"},
+          "reference": "jkx-modes-source-inventory.md#academy-duel-tournament",
+          "fixture": "tools/tests/jkx_mp_prediction.py"
+        }
+      }
+    },
+    {
       "id": "modes.duel-result", "weight": 1, "area": "modes",
       "outcomes": {"winner": "Award a Duel win and loss from the final scores and any applicable draw decision"},
       "variants": {
@@ -3386,7 +3417,7 @@
           "classification": "specialized",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/jk3mp/DuelResult.h:DuelLoserJK3MP",
-          "notes": "JKX selects the result before spectator cleanup. Native transport carries the standings. Academy awards the remaining live duelist a win on either departure. Exact tie ordering, intermission disconnects and tournament limits still need review.",
+          "notes": "JKX selects the result before spectator cleanup. Native transport carries the standings. Academy awards the remaining live duelist a win on either departure. Exact tie ordering and intermission disconnects still need review.",
           "status": {"winner": "partial"},
           "reference": "jkx-modes-source-inventory.md#academy-duel-results",
           "fixture": "tools/tests/jkx_mp_prediction.py"
