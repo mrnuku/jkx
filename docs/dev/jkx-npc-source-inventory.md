@@ -454,3 +454,7 @@ The fifth through seventh members in formation now query nearby free combat poin
 ### Boba knockdown counters
 
 The shared Force filter previously excluded this living actor. Academy Boba now receives push and pull through his own handler. Boba_StopKnockdown separates flight immunity, the two-in-three evasion draw and the Force-only resistance alternative. The initial crouch request reset the selected roll to idle. The corrected Yavin1b run matched both animation channels to all six player push decisions, including forward and left flips, resistance and three backward rolls. First cast consumed 15 energy. Native checks cover all directions and fall eligibility. The separate escape reload restored 400 health once and the close attack recorded 27 flame hits. Exact roll displacement, pull, flight immunity under contact and mid-roll restoration remain unqualified.
+
+### Rocket hover decisions
+
+RT_Flying_MaintainHeight now precedes hunt at the ordinary 100 ms NPC decision interval. It uses a jump takeoff reference for levitating targets and a horizontal-distance ceiling between randomized changes. Native tests cover rise damping, threshold equality and arrest of downward motion. Yavin1b observed hover samples at 16432, 17888, 19344 and 20800 ms, each past the preceding deadline. One guided launch and three low-health retreat requests were recorded. Force-jumping opponents still need live qualification.

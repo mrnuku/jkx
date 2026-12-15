@@ -75,6 +75,7 @@ bool jkxStormtrooper::FlyStartJK3( int duration ) {
 void jkxStormtrooper::FlyStopJK3( ) {
 	spawnArgs.Delete( "jetPackTime" );
 	spawnArgs.Delete( "jetStrafeTime" );
+	spawnArgs.Delete( "jetDecision" );
 	spawnArgs.Delete( "jetBackoffDelay" );
 	spawnArgs.Delete( "backoffTime" );
 	StopSound( SND_CHANNEL_BODY, false );
@@ -94,11 +95,57 @@ void jkxStormtrooper::AdjustFlySpeed( idVec3 &velocity ) {
 	if ( !spawnArgs.GetInt( "jetPackTime" ) || !enemy.ent ) {
 		return;
 	}
-	float strafeLift = 0;
-	const bool	 rocket		= !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "rockettrooper" );
-	const bool	 hunt		= rocket && RangedChaseEnabled( ) && !IsHoldingPosition( ) && !aifl.scripted &&
-							  gameLocal.time > spawnArgs.GetInt( "forcePushTime" );
-	const idVec3 delta		= enemy.lastKnownPosition - physicsObj.GetOrigin( );
+	const idVec3 delta = enemy.lastKnownPosition - physicsObj.GetOrigin( );
+	if ( idStr::Icmp( spawnArgs.GetString( "npc_class" ), "rockettrooper" ) ) {
+		if ( gameLocal.time >= spawnArgs.GetInt( "heightChange" ) ) {
+			const int height = int( enemy.ent->GetPhysics( )->GetBounds( )[ 1 ].z );
+			spawnArgs.SetInt( "hoverOffset", DecisionDelay( height / 2, height + 8 ) );
+			spawnArgs.SetInt( "heightChange", gameLocal.time + DecisionDelay( 1000, 3000 ) );
+		}
+		const float diff = enemy.lastKnownPosition.z + spawnArgs.GetInt( "hoverOffset" ) - physicsObj.GetOrigin( ).z;
+		velocity.z		 = physicsObj.GetLinearVelocity( ).z * 0.5f;
+		if ( idMath::Fabs( diff ) > 20 ) {
+			velocity.z += 0.5f * idMath::ClampFloat( -200, 200, diff );
+		}
+		return;
+	}
+	// RT_Flying_MaintainHeight runs before RT_Flying_Hunt. Between Raven
+	// decisions keep native integration, without resampling the random offset.
+	if ( aifl.scripted || spawnArgs.GetInt( "navgoal_riding_goal" ) ) {
+		return;
+	}
+	velocity.z = physicsObj.GetLinearVelocity( ).z;
+	if ( gameLocal.time < spawnArgs.GetInt( "jetDecision" ) ) {
+		return;
+	}
+	spawnArgs.SetInt( "jetDecision", gameLocal.time + 100 );
+	if ( gameLocal.time <= spawnArgs.GetInt( "forcePushTime" ) ) {
+		spawnArgs.Delete( "jetBackoffDelay" );
+		return;
+	}
+	float height = enemy.lastKnownPosition.z;
+	if ( !enemy.ent->GetPhysics( )->HasGroundContacts( ) && enemy.ent->spawnArgs.GetBool( "jump_played_cue" ) &&
+		 enemy.ent->spawnArgs.FindKey( "jump_start_height" ) ) {
+		height = enemy.ent->spawnArgs.GetFloat( "jump_start_height" );
+	}
+	if ( gameLocal.time >= spawnArgs.GetInt( "heightChange" ) ) {
+		spawnArgs.SetInt( "heightChange", gameLocal.time + DecisionDelay( 1000, 3000 ) );
+		const float halfHeight = enemy.ent->GetPhysics( )->GetBounds( )[ 1 ].z * 0.5f;
+		const float diff =
+			height + halfHeight + gameLocal.random.RandomFloat( ) * ( halfHeight + 8 ) - physicsObj.GetOrigin( ).z;
+		if ( idMath::Fabs( diff ) > 20 ) {
+			velocity.z = 0.5f * ( velocity.z + idMath::ClampFloat( -200, 200, diff ) );
+		}
+		velocity.z *= 0.85f + gameLocal.random.RandomFloat( ) * 0.4f;
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "JK3_HOVER actor=%s t=%d until=%d velocity=%.1f\n", GetName( ), gameLocal.time,
+							  spawnArgs.GetInt( "heightChange" ), velocity.z );
+		}
+	} else {
+		velocity.z =
+			jkx::RocketMaintainHeight( physicsObj.GetOrigin( ).z - height - 64, delta.ToVec2( ).Length( ), velocity.z );
+	}
+	const bool	 hunt		= RangedChaseEnabled( ) && !IsHoldingPosition( );
 	const bool	 advance	= delta.ToVec2( ).LengthSqr( ) > 256 * 256;
 	if ( hunt && enemy.fl.visible && gameLocal.time > spawnArgs.GetInt( "jetStrafeTime" ) ) {
 		spawnArgs.Delete( "jetBackoffDelay" );
@@ -122,7 +169,7 @@ void jkxStormtrooper::AdjustFlySpeed( idVec3 &velocity ) {
 			const float distance = dir.Normalize( );
 			velocity += dir * Min( speed, distance );
 			if ( !DecisionDelay( 0, 3 ) && velocity.z < 300 ) {
-				strafeLift = 150;
+				velocity.z += 150;
 			}
 			spawnArgs.SetInt( "jetStrafeTime",
 							  gameLocal.time + DecisionDelay( regular ? 1000 : 2500, regular ? 1500 : 3000 ) );
@@ -154,18 +201,8 @@ void jkxStormtrooper::AdjustFlySpeed( idVec3 &velocity ) {
 			}
 		}
 		spawnArgs.SetInt( "jetBackoffDelay", delay );
-	} else if ( rocket ) {
+	} else {
 		spawnArgs.Delete( "jetBackoffDelay" );
-	}
-	if ( gameLocal.time >= spawnArgs.GetInt( "heightChange" ) ) {
-		const int height = int( enemy.ent->GetPhysics( )->GetBounds( )[ 1 ].z );
-		spawnArgs.SetInt( "hoverOffset", DecisionDelay( height / 2, height + 8 ) );
-		spawnArgs.SetInt( "heightChange", gameLocal.time + DecisionDelay( 1000, 3000 ) );
-	}
-	const float diff = enemy.lastKnownPosition.z + spawnArgs.GetInt( "hoverOffset" ) - physicsObj.GetOrigin( ).z;
-	velocity.z		 = physicsObj.GetLinearVelocity( ).z * 0.5f + strafeLift;
-	if ( idMath::Fabs( diff ) > 20 ) {
-		velocity.z += 0.5f * idMath::ClampFloat( -200, 200, diff );
 	}
 }
 
