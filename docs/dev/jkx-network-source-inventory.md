@@ -173,3 +173,7 @@ Compare the player command replay in CG_PredictPlayerState with Q4 client predic
 Generate the [local source and ownership tables](jkx-parity.md#reproduction) for this subsystem. Name matches require semantic review.
 
 See [mobile vehicle ownership and outstanding dependencies](jkx-vehicle-source-inventory.md#state-and-consumers).
+
+## Academy multiplayer specialization
+
+Both SP variants restore campaign state. JK2MP appends player prediction to the native snapshot. JK3MP requires an independent player definition and symmetric command replay before additional equipment state can be accepted. Academy CG_PredictPlayerState replays commands after the acknowledged player state.

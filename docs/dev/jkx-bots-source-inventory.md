@@ -164,3 +164,7 @@ Generate the [local source and ownership tables](jkx-parity.md#reproduction) for
 2026-12-15. JK2MP bg_pmove.c PM_Footsteps returns on zero directional input, choosing idle only below 5 horizontal units/s. The JK3MP branch has the same threshold with additional slope, creature and equipment decisions. Both SP titles use command release for players. Bots submit ordinary player commands. [BodyLegClip](../../src/game/jkx/gamesys/PlayerAnimation.inl "idPlayer::BodyLegClip") keeps the last locomotion request during MP deceleration. Movement integration remains native. All 28 staged Outcast bot models inherit Kyle's corrected looping bindings.
 
 [FFA Raven bot fixture](../../tools/tests/jkx_mp_bots.py) with --gait --seconds 17 --observe released input twice using bot_pause. TK-421 and Ugnaught produced 17 full-frame wraps, 28 coasting samples and two run-to-stance transitions on the server. The connected client recorded eight wraps, eight coasting samples and one transition after joining. At 11.061 units/s the observed bot still had RUN1, then STAND1 at 1.475 on the next tick. A separate 30-second two-bot run passed normal route and observer checks. JK3MP remains source-only.
+
+## Academy multiplayer specialization
+
+Academy CTFTakesPriority and CommanderBotCTFAI arbitrate team orders separately from FFA pickup goals. The retail archive has 20 WNT files. Siege ships NAV data but no WNT and skips automatic minimum-player population. Siege bot trials remain deferred.

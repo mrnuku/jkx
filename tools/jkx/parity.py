@@ -352,25 +352,26 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
         totals = sum(scores[v].values(), Counter())
         keys = "total implemented partial missing blocked open recorded passed failed stale".split()
         lines.append(f"| {v.upper()} | " + " | ".join(weight(totals[k]) for k in keys) + " |")
-    lines.extend(["", "## Academy SP outcome audit", "",
-                  "These are unweighted counts of individual JK3SP outcomes. Open means the comparison is "
-                  "unresolved. Recorded and verified are evidence counts within the implemented column. "
-                  "Neither adds implementation credit. Exclusions and multiplayer forecasts are omitted.", "",
-                  "| Subsystem | Implemented | Partial | Missing | Blocked | Open | Recorded | Verified |",
-                  "|---|---:|---:|---:|---:|---:|---:|---:|"])
-    audit_counts = defaultdict(Counter)
-    for parent in register["responsibilities"]:
-        entry = parent["variants"]["jk3sp"]
-        for outcome, state in entry.get("status", {}).items():
-            counts = audit_counts[parent["area"]]
-            counts[state] += 1
-            result = entry.get("gameplay", {}).get(outcome)
-            if state == "implemented" and result in ("recorded", "passed"):
-                counts[result] += 1
-    for area in [a for a in AREAS if a in audit_counts] + ["total"]:
-        counts = sum(audit_counts.values(), Counter()) if area == "total" else audit_counts[area]
-        columns = ("implemented", "partial", "missing", "blocked", "open", "recorded", "passed")
-        lines.append(f"| {area.title()} | " + " | ".join(str(counts[k]) for k in columns) + " |")
+    for mode in ("SP", "MP"):
+        lines.extend(["", f"## Academy {mode} outcome audit", "",
+                      f"These are unweighted counts of individual JK3{mode} outcomes. Open means the comparison is "
+                      "unresolved. Recorded and verified are evidence counts within the implemented column. "
+                      "Neither adds implementation credit. Exclusions and multiplayer forecasts are omitted.", "",
+                      "| Subsystem | Implemented | Partial | Missing | Blocked | Open | Recorded | Verified |",
+                      "|---|---:|---:|---:|---:|---:|---:|---:|"])
+        audit_counts = defaultdict(Counter)
+        for parent in register["responsibilities"]:
+            entry = parent["variants"]["jk3" + mode.lower()]
+            for outcome, state in entry.get("status", {}).items():
+                counts = audit_counts[parent["area"]]
+                counts[state] += 1
+                result = entry.get("gameplay", {}).get(outcome)
+                if state == "implemented" and result in ("recorded", "passed"):
+                    counts[result] += 1
+        for area in [a for a in AREAS if a in audit_counts] + ["total"]:
+            counts = sum(audit_counts.values(), Counter()) if area == "total" else audit_counts[area]
+            columns = ("implemented", "partial", "missing", "blocked", "open", "recorded", "passed")
+            lines.append(f"| {area.title()} | " + " | ".join(str(counts[k]) for k in columns) + " |")
     lines.extend(["", *ownership.summary(list(ownership.inventory(register)))])
     lines.extend(["", "## Responsibility evidence", "",
                   f"{sum(areas.values())} responsibilities across {len(areas)} subsystems. "
