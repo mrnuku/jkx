@@ -2223,6 +2223,51 @@
       }
     },
     {
+      "id": "mission.skip-flush",
+      "weight": 1,
+      "area": "mission",
+      "outcomes": {
+        "sequence": "Stop voice, flush earlier callbacks and continue on the receiver",
+        "live": "Check cleanup across a live cinematic skip"
+      },
+      "variants": {
+        "jk2sp": {
+          "excluded": "Academy-only campaign adapter.",
+          "reference": "jkx-mission-source-inventory.md"
+        },
+        "jk2mp": {
+          "excluded": "No SP campaign scripting.",
+          "reference": "jkx-mission-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": [
+            "icarus/Sequencer.cpp:CSequencer::Flush"
+          ],
+          "decisionOwner": "JKX",
+          "classification": "exclusive",
+          "notes": "JKX translates the null voice cue and receiver flush while Q4 owns sound channels and thread scheduling.",
+          "status": {
+            "sequence": "implemented",
+            "live": "open"
+          },
+          "owner": "src/tools/q3converter/Q3Icarus.cpp:WriteIcarusBody",
+          "reference": "jkx-mission-source-inventory.md#academy-skip-cancellation",
+          "reviewed": [
+            "icarus/Sequencer.cpp:CSequencer::Flush"
+          ],
+          "ownershipPlan": {
+            "owner": "JKX",
+            "confidence": "Confirmed",
+            "basis": "JKX translates the null voice cue and receiver flush while Q4 owns sound channels and thread scheduling."
+          }
+        },
+        "jk3mp": {
+          "excluded": "No SP campaign scripting.",
+          "reference": "jkx-mission-source-inventory.md"
+        }
+      }
+    },
+    {
       "id": "mission.alignment", "weight": 1, "area": "mission",
       "outcomes": {"silent": "Complete an objective without notification", "status": "Expose alignment status to ICARUS", "team": "Apply the dark-side allegiance and saber policy"},
       "variants": {

@@ -7807,6 +7807,29 @@ static void TestIcarusRandomUseScript( ) {
 		   "ICARUS accepted inverted random bounds" );
 }
 
+static void TestAcademySkipFlush( ) {
+	unsigned char bytes[ 256 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "actor" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 20, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "CHAN_VOICE" );
+	offset					   = AddCameraFixtureText( bytes, offset, "sound/null.wav" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 31, 0 );
+	offset					   = AddIcarusRunFixtureText( bytes, offset, 30, "next" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && WriteIcarusScript( view, "skip", &output, result ),
+		   "Academy skip dialogue cancellation" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *stop   = strstr( script, "owner.stopSound( 1, 0 )" );
+	const char *flush  = stop ? strstr( stop, "owner.jkxFlushActor()" ) : NULL;
+	Check( flush && strstr( flush, "\"next\"" ), "Academy FLUSH must retain the continuing sequence" );
+}
+
 static void TestIcarusAffectEntryFlush( ) {
 	unsigned char bytes[ 128 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
@@ -8529,6 +8552,7 @@ int main( int argc, char **argv ) {
 	TestIcarusLiteralRotation( );
 	TestIcarusTimedBodyHold( );
 	TestIcarusRandomUseScript( );
+	TestAcademySkipFlush( );
 	TestIcarusAffectEntryFlush( );
 	TestIcarusAnnouncer( );
 	TestIcarusView( );
