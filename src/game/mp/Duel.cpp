@@ -190,6 +190,10 @@ void rvDuelGameState::PromoteFromQueue( void ) {
 		}
 
 		contenders[ i ] = queue[ 0 ];
+		if ( currentState == GAMEON ) {
+			// UpdateQueue checked the entity and its request to play this frame.
+			static_cast<idPlayer *>( gameLocal.entities[ contenders[ i ] ] )->forceRespawn = true;
+		}
 		queue.RemoveIndex( 0 );
 	}
 }

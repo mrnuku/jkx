@@ -146,7 +146,8 @@ struct idMultiplayerGame {
     }
 };
 struct GameLocal {
-    jkx::gameVariant_t GameVariant() const { return jkx::gameVariant_t::NONE; }
+    jkx::gameVariant_t variant = jkx::gameVariant_t::NONE;
+    jkx::gameVariant_t GameVariant() const { return variant; }
     idMultiplayerGame mpGame;
     int numClients = 0, localClientNum = -1;
     gameType_t gameType = GAME_DM;
@@ -392,7 +393,30 @@ static void ManagedDuelDispatch() {
     CHECK(mp.rotationCalls == 0 && state.IsContender(0) && state.IsContender(1));
     mp.gameState = nullptr;
 }
+static void LiveDuelVacancy() {
+    for (bool academy : {false, true}) {
+        for (bool managed : {false, true}) {
+            Reset(3);
+            gameLocal.gameType = GAME_DUEL;
+            gameLocal.variant = academy ? jkx::gameVariant_t::JK3MP : jkx::gameVariant_t::JK2MP;
+            rvDuelGameState state;
+            gameLocal.mpGame.gameState = &state;
+            gameLocal.mpGame.managed = managed;
+            state.Run();
+            state.NewState(GAMEON);
+            state.ClientDisconnect(&players[1]);
+            gameLocal.entities[1] = nullptr;
+            state.Run();
+            CHECK(state.IsContender(0) && !players[0].forceRespawn);
+            CHECK(state.IsContender(2) == (academy && !managed));
+            CHECK(players[2].forceRespawn == (academy && !managed));
+            gameLocal.mpGame.gameState = nullptr;
+        }
+    }
+    gameLocal.variant = jkx::gameVariant_t::NONE;
+}
 int main() {
+    LiveDuelVacancy();
     Ranking(); ModesAndWinners(); Duel(); ManagedDuelDispatch(); ManagedDuelAbort();
     std::puts("production ranks, storage reuse, eligibility, winners and Duel review/replication: PASS");
 }

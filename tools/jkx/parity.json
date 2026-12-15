@@ -3427,7 +3427,7 @@
           "classification": "common",
           "decisionOwner": "Q4+JKX",
           "owner": "src/game/mp/Duel.cpp:rvDuelGameState::Run",
-          "boundary": {"intent": "intentional", "reason": "JKX admits challengers to vacant seats during live Academy Duel. Q4 owns waiting order, spectator enforcement and next-game promotion."},
+          "boundary": {"intent": "intentional", "reason": "JKX keeps live Academy Duel running for the remaining human and requests a spawn for the replacement. Q4 owns waiting order, spectator enforcement and next-game promotion."},
           "notes": "Both tournaments fill a vacant seat outside intermission. Only Academy opts into live vacancy checks here. The review result now drives turnover. Live disconnect scoring has a separate owner. Queue history and Power Duel still need independent checks.",
           "status": {"rotation": "partial"},
           "reference": "jkx-modes-source-inventory.md#academy-duel-queue",
