@@ -1406,12 +1406,6 @@ static bool ModelIndex( const char *text, int count, int &value ) {
 	return value < count;
 }
 
-static bool IsPlayerStart( const entityView_t &entities, int index ) {
-	const entityString_t *classname = entities.Find( index, "classname" );
-	return classname != NULL && ( entities.Equal( *classname, "info_player_start" ) ||
-								  entities.Equal( *classname, "info_player_deathmatch" ) );
-}
-
 struct cinematicAudioSource_t {
 	int			entity;
 	const char *classname;
@@ -1471,11 +1465,12 @@ static const cinematicAudioSource_t *KejimAudioSource( int index ) {
 static bool RunnerText( const entityView_t &entities, int index, const char *key, char *out, int capacity );
 
 static bool PrepareStarts( const bspView_t &bsp, int modelIndex, const entityView_t &entities,
-						   idList<mapStart_t> &starts, geometrySettings_t &geometry, bool jk2Campaign ) {
+						   idList<mapStart_t> &starts, geometrySettings_t &geometry, bool jk2Campaign,
+						   bool academyArena ) {
 	int count = 0;
 	if ( modelIndex == 0 ) {
 		for ( int i = 0; i < entities.Count( ); ++i ) {
-			if ( IsPlayerStart( entities, i ) ) {
+			if ( PlayerStartClass( entities, i, academyArena ) ) {
 				++count;
 			}
 		}
@@ -1488,7 +1483,7 @@ static bool PrepareStarts( const bspView_t &bsp, int modelIndex, const entityVie
 	starts.SetNum( count );
 	int next = 0;
 	for ( int i = 0; i < entities.Count( ) && next < count; ++i ) {
-		if ( !IsPlayerStart( entities, i ) ) {
+		if ( !PlayerStartClass( entities, i, academyArena ) ) {
 			continue;
 		}
 		mapStart_t &start  = starts[ next++ ];
@@ -8624,7 +8619,8 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	idList<mapStart_t> starts;
 	settings.geometry.limits.memoryLimit -= size_t( extraHeld );
 	settings.geometry.limits.maximumReferences = remainingWork;
-	if ( !PrepareStarts( bsp, modelIndex, entities, starts, settings.geometry, campaign != NULL ) ) {
+	if ( !PrepareStarts( bsp, modelIndex, entities, starts, settings.geometry, campaign != NULL,
+						 outputNamespace.academy && arena != NULL ) ) {
 		return false;
 	}
 	retainedLightSet_t lights;

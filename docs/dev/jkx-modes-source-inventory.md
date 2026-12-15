@@ -10,6 +10,23 @@ Generate the [local source and ownership tables](jkx-parity.md#reproduction) for
 
 JK2MP duel rotation cannot represent the one-versus-two admission in G_PowerDuelCount. Siege class admission precedes loadout assignment. SiegeObjectiveCompleted operates on server round state. SP campaign objectives remain independent. Tatooine City advertises FFA and Team FFA, Bespin Courtyard supports both duel variants, Imperial Drop Zone supports CTF and Korriban supplies six objectives.
 
+### Academy Duel arena conversion
+
+2026-12-16. The two SP titles use campaign starts and Outcast MP uses deathmatch starts for tournament play. Academy MP SelectDuelSpawnPoint looks for info_player_duel in regular Duel, info_player_duel1 for the lone duelist and info_player_duel2 for the pair. It falls back to deathmatch starts. Native conversion now retains each distinct class as an editable player start. The BSP mixed-start fixture and the [arena staging check](../../tools/build/convert_jk3_arena.py) compare roles and source identity independently of game-rule execution.
+
+| Retail arena | First result in the isolated conversion profile |
+|---|---|
+| duel1 | Bespin sky s_bespin names the absent li_bespin.tga for both emission and editor preview |
+| duel2 | t_floor_sides has a scaled, double-modulated environment pass rejected by the material planner |
+| duel3 | Surface trim trace failed on s_vjun_light_strip2 |
+| duel4 | Sky emission image s_space unavailable |
+| duel5 | env_glass_opaque failed material planning |
+| duel6 | ground_plants failed material planning |
+| duel7 | chain vertex deformation unsupported |
+| duel8 | Abandoned City compiled without a leak. The initial conversion retained eight deathmatch starts and lost five Duel starts. The revised conversion passed all 13 role and position checks, including source IDs 5, 6, 98, 99 and 100. |
+
+The first seven failures occurred before dmap. Each has a separate scene log. Abandoned City has 84 converted route points. Its 69 breakables and two speakers still require gameplay conversion. Retaining spawn markers does not establish Power Duel admission or rotation.
+
 ### Tatooine City conversion
 
 The native converter now resolves the mp/ prefix inside Academy archives, verifies BSP identity and emits DM and Team DM declarations. Academy arena worldspawn carries the title without SP player substitution. Existing pickup coverage yielded 29 items on FFA3. Additional item classes, moving platforms and complete mode filtering still require review.

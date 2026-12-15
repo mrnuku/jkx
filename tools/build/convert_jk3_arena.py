@@ -53,6 +53,27 @@ def model_cubes(game, installed, keys):
                 yield f"{base}_{axis}.tga"
 
 
+def validate_starts(maps, stem):
+    source = json.loads((maps / f"{stem}.entities.json").read_text(encoding="utf-8"))
+    roles = {"info_player_deathmatch", "info_player_duel", "info_player_duel1", "info_player_duel2"}
+    expected = []
+    for entity in source["entities"]:
+        fields = dict(entity["pairs"])
+        if fields.get("classname") in roles:
+            expected.append((fields["classname"], entity["id"], tuple(map(float, fields["origin"].split()))))
+    text = (maps / f"{stem}.map").read_text()
+    actual = [(role, int(index), tuple(map(float, xyz.split()))) for role, index, xyz in re.findall(
+        r'"classname" "(info_player_(?:deathmatch|duel[12]?))"\n"name" "q3_start_([0-9]+)"\n'
+        r'"q3_source_entity" "\2"\n"origin" "([^"]+)"', text)]
+    if not expected or len(actual) != len(expected):
+        raise ValueError(f"{stem}: {len(actual)} arena starts for {len(expected)} source starts")
+    for (role, index, xyz), (kind, number, point) in zip(expected, actual):
+        if (role, index) != (kind, number) or len(point) != 3 or len(xyz) != 3 or any(
+                abs(a - b) > 0.001 for a, b in zip(xyz, point)):
+            raise ValueError(f"{stem}: start {index} {role} at {xyz} became {number} {kind} at {point}")
+    print(f"{stem}: validated {len(actual)} source start roles and positions")
+
+
 def publish(stem):
     """Promote only validated native outputs and dependencies used by this arena."""
     game = PROFILE / "jkx"
@@ -165,7 +186,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", type=Path, required=True)
-    parser.add_argument("--map", choices=["ffa3", "ffa1", "ffa2", "ffa4", "ffa5"], default="ffa3")
+    arenas = ["ffa3", "ffa1", "ffa2", "ffa4", "ffa5"] + [f"duel{i}" for i in range(1, 11)]
+    parser.add_argument("--map", choices=arenas, default="ffa3")
     parser.add_argument("step", choices=["scene", "compile", "grid", "publish", "refresh"])
     args = parser.parse_args()
     base = args.academy.resolve(strict=True)
@@ -188,6 +210,7 @@ def main():
         run(f"{stem}-scene", CONVERT + ["scene", str(source(base, stem)), "0", stem, str(base),
                                         "trim-lights", "8", "64", "surface-lights", "group-points", "brush-world"])
         require_file(maps / f"{stem}.map")
+        validate_starts(maps, stem)
         require_file(PROFILE / f"jkx/def/jk3_{stem}.def")
     elif args.step == "compile":
         log = run(f"{stem}-compile", ["+dmap", "savePath", "shadowOpt", "1", f"jk3/{stem}"])

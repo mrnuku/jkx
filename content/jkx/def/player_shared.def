@@ -40,3 +40,15 @@ entityDef player_academy_mp {
 	"force_jump_level" "1"
 	"joint_neckLean" "cervical"
 }
+
+entityDef info_player_duel {
+	"inherit" "info_player_deathmatch"
+}
+
+entityDef info_player_duel1 {
+	"inherit" "info_player_deathmatch"
+}
+
+entityDef info_player_duel2 {
+	"inherit" "info_player_deathmatch"
+}

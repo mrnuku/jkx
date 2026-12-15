@@ -1485,6 +1485,22 @@ static bool WriteCampaignVehicles( mapWriter_t &out, const mapSettings_t &settin
 	return report.error == MAP_OK;
 }
 
+const char *PlayerStartClass( const entityView_t &entities, int index, bool academyArena ) {
+	const entityString_t *classname = entities.Find( index, "classname" );
+	if ( !classname ) {
+		return NULL;
+	}
+	static const char *const classes[] = { "info_player_start", "info_player_deathmatch", "info_player_duel",
+										   "info_player_duel1", "info_player_duel2" };
+	const int				 count	   = academyArena ? 5 : 2;
+	for ( int i = 0; i < count; ++i ) {
+		if ( entities.Equal( *classname, classes[ i ] ) ) {
+			return classes[ i ];
+		}
+	}
+	return NULL;
+}
+
 bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSettings_t &settings,
 						mapReport_t &report ) {
 	report = mapReport_t( );
@@ -3798,10 +3814,15 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			return false;
 		}
 		const mapStart_t &start = settings.starts[ i ];
-		const entityString_t *classname = settings.entities->Find( start.sourceEntity, "classname" );
-		const bool deathmatch = classname != NULL && settings.entities->Equal( *classname, "info_player_deathmatch" );
-		out.Text( deathmatch ? "{\n\"classname\" \"info_player_deathmatch\"\n"
-							 : "{\n\"classname\" \"info_player_start\"\n" );
+		const char		 *classname = PlayerStartClass( *settings.entities, start.sourceEntity,
+														settings.academyScene && settings.multiplayerArena );
+		if ( !classname ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+		out.Text( "{\n\"classname\" \"" );
+		out.Text( classname );
+		out.Text( "\"\n" );
 		out.Text( "\"name\" \"q3_start_" );
 		out.Integer( start.sourceEntity );
 		out.Text( "\"\n\"q3_source_entity\" \"" );
