@@ -16154,6 +16154,7 @@ void idMultiplayerGame::CommonRun( void ) {
 				}
 			} else {
 				gameEdit->ParseSpawnArgsToRenderEntity( &item->spawnArgs, renderEntity );
+				item->RestoreItemPose( );
 				item->SetAxis( renderEntity->axis );
 
 				if ( item->spawnArgs.GetString( "fx_idle" ) ) {

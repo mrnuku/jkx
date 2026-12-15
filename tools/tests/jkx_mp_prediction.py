@@ -961,6 +961,13 @@ def check_hud(data, slot, clients, mode):
     print(mode, slot, samples, "HUD samples matched", captures)
 
 
+def check_pickup_joints(text):
+    if "NULL joints on renderEntity" in text:
+        raise RuntimeError("Missing animated model joints")
+    if "JKX_ITEM_POSE " not in text or "item=weapon_" not in text:
+        raise RuntimeError("No arena weapon model sampled")
+
+
 def academy_spawn(args):
     """Check authoritative FFA loadouts and receipt of local player commands for every slot."""
     arena_name = "jk3/" + args.academy_spawn
@@ -1004,6 +1011,7 @@ def academy_spawn(args):
                 raise RuntimeError(f"Missing or oversized snapshot for slot {slot}")
             print(f"Slot {slot} largest baseline {max(sizes)}")
             local = path.read_text(errors="replace")
+            check_pickup_joints(local)
             missing = re.search(r"Couldn't load (?:cube )?image: (?:lights|textures)/jk3/[^\r\n]+", local)
             if missing:
                 raise RuntimeError(f"{path}: {missing[0]}")
