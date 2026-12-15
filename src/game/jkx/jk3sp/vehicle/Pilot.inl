@@ -56,6 +56,61 @@ static idEntity *PilotCrossingTraffic( jkxMount &ride, const idEntity &target ) 
 	return NULL;
 }
 
+// Two oncoming pilots would otherwise both alternate between yielding and
+// restarting. Keep a right-hand lane in world space until the hulls pass.
+static bool PilotPassOpposing( rvVehicle &ride, idEntity &target, idEntity *traffic, idVec3 &direction ) {
+	idEntityPtr<jkxMount> passing;
+	passing.SetSpawnId( ride.spawnArgs.GetInt( "pilotPass" ) );
+	jkxMount  *other	= passing.GetEntity( );
+	const bool starting = !other;
+	if ( starting ) {
+		if ( !traffic || !traffic->IsType( jkxMount::Type ) ) {
+			return false;
+		}
+		other = static_cast<jkxMount *>( traffic );
+	}
+	if ( other == &target || ( traffic && other != traffic ) || other->IsHidden( ) || other->health <= 0 ||
+		 !other->HasDrivers( ) || idStr::Icmp( other->spawnArgs.GetString( "veh_type" ), "VH_SPEEDER" ) ) {
+		return false;
+	}
+	const idVec3	origin	  = ride.GetPhysics( )->GetOrigin( );
+	const idBounds &bounds	  = ride.GetPhysics( )->GetBounds( );
+	const float		clearance = bounds[ 1 ].y + other->GetPhysics( )->GetBounds( )[ 1 ].y;
+	idVec3			forward	  = starting ? ride.GetAxis( )[ 0 ] : ride.spawnArgs.GetVector( "pilotPassForward" );
+	forward.z				  = 0;
+	if ( !forward.Normalize( ) || forward * other->GetAxis( )[ 0 ] >= -0.75f || forward * direction <= 0 ) {
+		return false;
+	}
+	const float gap = forward * ( other->GetPhysics( )->GetOrigin( ) - origin );
+	if ( gap < -clearance ) {
+		return false;
+	}
+	const idVec3 right = forward.Cross( idVec3( 0, 0, 1 ) );
+	const idVec3 lane  = starting ? origin + right * clearance : ride.spawnArgs.GetVector( "pilotPassLane" );
+	const idVec3 merge = origin + right * ( ( lane - origin ) * right ) + forward * Max( gap * 0.25f, clearance * 2 );
+	trace_t		 sweep;
+	gameLocal.TraceBounds( &ride, sweep, origin, merge, bounds, MASK_MONSTERSOLID, &ride );
+	if ( sweep.fraction < 1 ) {
+		return false;
+	}
+	gameLocal.TraceBounds( &ride, sweep, merge, merge + forward * clearance * 2, bounds, MASK_MONSTERSOLID, &ride );
+	if ( sweep.fraction < 1 ) {
+		return false;
+	}
+	if ( starting ) {
+		ride.spawnArgs.SetInt( "pilotPass", gameLocal.GetSpawnId( other ) );
+		ride.spawnArgs.SetVector( "pilotPassForward", forward );
+		ride.spawnArgs.SetVector( "pilotPassLane", lane );
+		if ( ride.spawnArgs.GetBool( "trace_vehicle" ) ) {
+			gameLocal.Printf( "pilotPass %d %s past=%s lane=%s\n", gameLocal.time, ride.GetName( ), other->GetName( ),
+							  lane.ToString( 1 ) );
+		}
+	}
+	direction = merge - origin;
+	direction.Normalize( );
+	return true;
+}
+
 // Test the occupied vehicle hull. The pilot's walking AAS does not guarantee clearance for the bike.
 static bool PilotAvoidObstacles( rvVehicle &ride, idEntity &target, idVec3 &direction ) {
 	const idVec3 origin	   = ride.GetPhysics( )->GetOrigin( );
@@ -238,6 +293,20 @@ void jkxNPC::PilotSteerVehicle( rvVehicle &ride, idEntity &opponent ) {
 		}
 	}
 	idEntity *traffic = PilotCrossingTraffic( static_cast<jkxMount &>( ride ), *target );
+	const bool passing = !avoiding && !hold && !ride.spawnArgs.GetInt( "ramFrames" ) &&
+						 !ride.spawnArgs.GetBool( "vehFlying" ) &&
+						 PilotPassOpposing( ride, *target, traffic, direction );
+	if ( passing ) {
+		traffic			= NULL;
+		attack			= jkx::pilotAttack_t::NONE;
+		cmd.buttons		= 0;
+		cmd.forwardmove = 127;
+		ride.spawnArgs.Delete( "pilotSpeed" );
+	} else if ( ride.spawnArgs.FindKey( "pilotPass" ) ) {
+		ride.spawnArgs.Delete( "pilotPass" );
+		ride.spawnArgs.Delete( "pilotPassForward" );
+		ride.spawnArgs.Delete( "pilotPassLane" );
+	}
 	if ( traffic ) {
 		attack			= jkx::pilotAttack_t::NONE;
 		cmd.buttons		= 0;

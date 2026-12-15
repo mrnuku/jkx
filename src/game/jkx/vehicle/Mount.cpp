@@ -156,6 +156,9 @@ bool jkxMount::RemoveDriver( int position, bool force ) {
 	spawnArgs.Delete( "pilotPoseUntil" );
 	spawnArgs.Delete( "pilotAvoidSide" );
 	spawnArgs.Delete( "pilotYield" );
+	spawnArgs.Delete( "pilotPass" );
+	spawnArgs.Delete( "pilotPassForward" );
+	spawnArgs.Delete( "pilotPassLane" );
 	spawnArgs.Delete( "pilotBrake" );
 	spawnArgs.Delete( "ramFrames" );
 	spawnArgs.Delete( "slideBraking" );
