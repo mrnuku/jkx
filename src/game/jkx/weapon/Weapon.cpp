@@ -2,7 +2,7 @@
 #include "../../Weapon.h"
 #include "Weapon.h"
 #include "DeployedCharge.h"
-#include "../jk2mp/Charge.h"
+#include "../mp/Charge.h"
 
 CLASS_DECLARATION( rvWeapon, jkxWeapon )
 END_CLASS
