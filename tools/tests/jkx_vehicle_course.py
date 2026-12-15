@@ -34,6 +34,55 @@ def run_course(q4, label, commands):
     return log
 
 
+def patrol(q4, title, restore, idle):
+    entity = "npc_droid_atst" if title == "jk2" else "academy_droid_atst"
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                f"devmap {title}/vehicle_course", "waitMsec 1200", "god", "setviewpos -400 -768 72 0 180 0"]
+    if idle:
+        commands += ["set ai_scriptedMoveTimeout 1",
+                     'spawn info_map_marker name high navgoal_name unreachable navgoal_radius 32 origin "-1128 -768 240"']
+    else:
+        commands.append("notarget")
+    commands += ['spawn info_map_marker name marker navgoal_name checkpoint navgoal_radius 32 origin "-1100 -768 3"',
+                 f'spawn {entity} name sentry angle 0 origin "-1700 -768 3" trace_vehicle 1 neverDormant 1'
+                 + (" look_for_enemies 0" if idle else ""),
+                 "waitMsec 200", "testMission call startPatrol", "waitMsec 850"]
+    if restore:
+        commands += ["saveGame course_patrol", "wait 15", "loadGame course_patrol", "wait 3"]
+    commands += ["waitMsec 2200", "testMission call checkPatrol", "waitMsec 150"]
+    if idle:
+        commands += ["testMission call startBlocked", "waitMsec 1700", "testMission call resumeScan"]
+    else:
+        commands.append("notarget")
+    commands += ["waitMsec 1200", "quit"]
+    script = PROFILE / f"jkx/maps/{title}/vehicle_course.script"
+    script.parent.mkdir(parents=True, exist_ok=True)
+    with script.open("x", encoding="ascii") as output:
+        output.write('scriptEvent float jkxStartNavGoal( string goal );\n'
+                     'scriptEvent float jkxNavGoalStatus( string goal );\n'
+                     'void startPatrol() { sys.println("patrolStart=" + $sentry.jkxStartNavGoal("checkpoint")); }\n'
+                     'void checkPatrol() { sys.println("patrolStatus=" + $sentry.jkxNavGoalStatus("checkpoint")); }\n')
+        if idle:
+            output.write('void startBlocked() { sys.println("blockedStart=" + $sentry.jkxStartNavGoal("unreachable")); }\n'
+                         'void resumeScan() { sys.println("blockedStatus=" + $sentry.jkxNavGoalStatus("unreachable"));'
+                         ' $sentry.setKey("look_for_enemies", "1"); }\n')
+    try:
+        log = run_course(q4, "vehicle-course-patrol-" + title, commands)
+    finally:
+        script.unlink()
+    arrivals = re.findall(r"^walkerGoal (\d+) sentry checkpoint status=1 origin=(\S+)", log, re.M)
+    print(title, arrivals)
+    if "patrolStart=0" not in log or "patrolStatus=1" not in log or len(arrivals) != 1:
+        raise RuntimeError("Walker did not start and complete its scripted order exactly once")
+    if abs(float(arrivals[0][1]) + 1100) > 32 or (restore and "loading a v" not in log):
+        raise RuntimeError("Walker failed to reach the restored marker")
+    if idle and ("blockedStart=0" not in log or "blockedStatus=-1" not in log):
+        raise RuntimeError("The unreachable elevated goal did not time out")
+    before, after = log.split("blockedStatus=-1" if idle else "patrolStatus=1", 1)
+    if "walkerShot " in before or "walkerShot " not in after:
+        raise RuntimeError("Walker did not switch from patrol to combat")
+
+
 def autonomous(q4, title, skill):
     entity = "npc_droid_atst" if title == "jk2" else "academy_droid_atst"
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
@@ -880,6 +929,8 @@ if __name__ == "__main__":
     parser.add_argument("--pilot-clips", action="store_true")
     parser.add_argument("--skill", type=int, choices=(0, 1, 2), default=1)
     parser.add_argument("--fire", action="store_true")
+    parser.add_argument("--idle", action="store_true")
+    parser.add_argument("--patrol", choices=("jk2", "jk3"))
     parser.add_argument("--autonomous", choices=("jk2", "jk3"))
     parser.add_argument("--detour", action="store_true")
     parser.add_argument("--interrupt-boarding", action="store_true")
@@ -932,6 +983,8 @@ if __name__ == "__main__":
         pilot_loss(args.q4, args.restore, args.detour)
     elif args.pair:
         pursuit(args.q4, args.restore)
+    elif args.patrol:
+        patrol(args.q4, args.patrol, args.restore, args.idle)
     elif args.autonomous:
         autonomous(args.q4, args.autonomous, args.skill)
     elif args.sidearm:
