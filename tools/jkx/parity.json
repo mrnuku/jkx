@@ -2812,7 +2812,7 @@
         "jk3sp": {
           "source": ["game/g_target.cpp:target_scriptrunner_use", "icarus/Sequencer.cpp:CSequencer::Run", "game/g_target.cpp:scriptrunner_run"],
           "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "notes": "See Campaign program audit for generic RUN closure coverage. Runner delay and invocation limits need independent runtime evidence.",
           "status": {"delay": "open", "limits": "open"},
           "reference": "jkx-mission-source-inventory.md"
         },
