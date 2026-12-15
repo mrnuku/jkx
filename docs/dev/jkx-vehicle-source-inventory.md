@@ -21,3 +21,7 @@ Source review against OpenJK 260c59c2 and Outcast MP 85f5846. The table separate
 * [Network handoff](jkx-network-source-inventory.md) remains deferred. Academy MP requires a distinct predicted vehicle, pilot command replay and ownership reconciliation on ejection. Stationary emplacement coverage gives no mobile credit.
 
 The SP parser misses conditional movement bodies for [walker](../../references/OpenJK/code/game/WalkerNPC.cpp#L148) and [animal](../../references/OpenJK/code/game/AnimalNPC.cpp#L190). Dashboard mappings use their registration functions until direct indexing works.
+
+## Seat ownership
+
+[CanBoardDriverSeat](../../src/game/jkx/vehicle/Boarding.h) preserves the stationary gun's live driver, enabled vehicle and seat-zero checks. [AddDriver](../../src/game/jkx/vehicle/Emplaced.cpp "jkxEmplaced::AddDriver") retains the local-player restriction and seat attachment. Native Q4 rejects flipped vehicles and arbitrates occupancy. The mixed-title fixture resolves the vehicle override independently of the driver. This extraction confers no mobile boarding credit.
