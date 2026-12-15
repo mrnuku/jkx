@@ -99,6 +99,9 @@ def launch(args, role, options, commands):
                     win_xpos=args.x + (1320 if role in ('client2', 'client3') else 0),
                     win_ypos=845 if role in ('client3', 'client4') else 80,
                     d_predictionLog=1, r_swapInterval=0, com_maxfps=60)
+    if getattr(args, 'academy_contact', False):
+        settings.update(forcepowers='7-1-032330000000001333', g_debugDamage=1, win_noActivate=1, com_showFPS=1,
+                        com_showLightCount=1, net_clientServerTimeout=240, net_serverClientTimeout=240)
     if args.hud_arena:
         settings.update(developer=1, r_useLightGrid=1)
     if args.hud:
@@ -1088,6 +1091,8 @@ def run(args):
         walls = "front" if args.charge_guard or args.sentry == "blocked" else args.acrobatics
         three_spawns = args.fanout or args.reconnect
         arena_name = MAP + ("_sentry_" + ("clear" if args.sentry == "reject" else args.sentry) if args.sentry else "_optics" if args.binoculars == "pickup" else "_bacta" if args.bacta else "_fanout" if three_spawns else "_rear" if rear else "_front" if walls == "front" else "_walls" if walls else "")
+        if args.academy_contact:
+            arena_name = "jk3/pit_mp_contact"
         if args.hud_arena:
             if not args.hud or args.compile or arena_name != MAP or not re.fullmatch(r"[a-z0-9_]+", args.hud_arena):
                 raise ValueError("A staged arena requires --hud without compilation or fixture geometry")
@@ -1099,7 +1104,13 @@ def run(args):
                 f'mapDef {arena_name} {{\n"name" "Pit MP"\n"DM" "1"\n"Duel" "1"\n"Tourney" "1"\n}}\n')
         if args.compile:
             directory = RUNTIME / "jkx/maps/jk2"
-            (RUNTIME / f"jkx/maps/{arena_name}.map").write_text(arena((directory / "pit.map").read_text(), walls, rear, three_spawns, args.bacta, args.binoculars == "pickup", args.sentry))
+            fixture = arena((directory / "pit.map").read_text(), walls, rear, three_spawns, args.bacta,
+                            args.binoculars == "pickup", args.sentry)
+            if args.academy_contact:
+                directory = RUNTIME / "jkx/maps/jk3"
+                directory.mkdir(exist_ok=True)
+                fixture = fixture.replace('"title" "jk2"\n"predictionArsenal" "1"', '"title" "jk3"', 1)
+            (RUNTIME / f"jkx/maps/{arena_name}.map").write_text(fixture)
             started = time.time()
             proc, log = launch(args, "compile", dict(com_gameMode="SP", si_gameType="singleplayer", ui_autoJoin=0),
                                ["+dmap", "savePath", "noAAS", "shadowOpt", "1", arena_name, "+quit"])
@@ -1136,6 +1147,9 @@ def run(args):
                     "_impulse2\nwaitMsec 1500\nset in_movementProbe _forward\nwaitMsec 300\n"
                     'set in_movementProbe ""\nset in_presentationViewProbeAttack 1\n'
                     "waitMsec 2000\nset in_presentationViewProbeAttack 0\nwaitMsec 800\n")
+                if args.academy_contact:
+                    # FFA starts with the saber equipped. Keep the target on its free pistol.
+                    actions = actions.replace("_impulse1", "_impulse0").replace("_impulse2", "")
                 if args.idle_blade and i == 2:
                     actions = ("waitMsec 1500\nset in_movementProbe _forward\nwaitMsec 800\n"
                                'set in_movementProbe ""\nwaitMsec 2200\n')
@@ -2685,13 +2699,29 @@ def run(args):
             if (not health or not observed or not hits or min(observed) != min(health)
                     or "SABER_PLAYER_PASS " in remote or "SABER_PLAYER_PASS " in attacker):
                 raise RuntimeError(f"Missing or client-generated damage {hits}")
+            if args.academy_contact:
+                # The FFA spawn bonus decays independently of damage. Compare each actual split,
+                # then verify the resulting health on both machines rather than charging decay to the blade.
+                damage_rows = [tuple(map(int, row)) for row in re.findall(
+                    r"client:0 health:(-?\d+) damage:(\d+) armor:(\d+) attacker:player2 ", data)]
+                if len(damage_rows) != len(hits):
+                    raise RuntimeError(f"Missing Academy damage splits {damage_rows} vs {hits}")
+                shield = 25
+                for (_, incoming, _, _), (before, taken, absorbed) in zip(hits, damage_rows):
+                    if absorbed != min(shield, incoming) or taken + absorbed != incoming:
+                        raise RuntimeError(f"Incorrect Academy split {damage_rows} vs {hits}")
+                    shield -= absorbed
+                    if before - taken not in health or before - taken not in observed:
+                        raise RuntimeError(f"Missing replicated health {before - taken}")
+                print(f"Academy health before hit, damage and shield spent {damage_rows}")
             expected = [health[0]]
+            idle_damage, idle_delay = (1, 350) if args.academy_contact else (5, 200)
             last_hit = last_idle = -1000
             for time_ms, damage, move, trace in hits:
-                if damage != trace or damage not in (5, 60):
+                if damage != trace or damage not in (idle_damage, 60):
                     raise RuntimeError(f"Incorrect medium damage {hits}")
-                if damage == 5:
-                    if time_ms <= last_idle + 200:
+                if damage == idle_damage:
+                    if time_ms <= last_idle + idle_delay:
                         raise RuntimeError(f"Idle deadline {hits}")
                     last_idle = time_ms
                 elif time_ms <= last_hit + 100:
@@ -2699,14 +2729,14 @@ def run(args):
                 last_hit = time_ms
                 expected.append(expected[-1] - damage)
             changes = [hp for i, hp in enumerate(health) if not i or hp != health[i - 1]]
-            if changes[:len(expected)] != expected:
+            if not args.academy_contact and changes[:len(expected)] != expected:
                 raise RuntimeError(f"Server health {changes} vs hits {hits}")
             if args.idle_blade:
-                if len(hits) < 2 or any(damage != 5 or move != 1 for _, damage, move, _ in hits):
+                if len(hits) < 2 or any(damage != idle_damage or move != 1 for _, damage, move, _ in hits):
                     raise RuntimeError(f"Missing sustained ready-blade contact {hits}")
             elif "JKX_REMOTE slot=1 " not in remote or not any(damage == 60 for _, damage, _, _ in hits):
                 raise RuntimeError(f"Missing remote medium attack {hits}")
-            print("Server hits", hits, "health", expected, "replicated minimum", min(observed))
+            print("Server hits", hits, "health", changes, "replicated minimum", min(observed))
             return
         for slot in range(args.clients):
             path = OUT / f"client{slot+1}/jkx/logs/prediction.log"
@@ -2741,6 +2771,7 @@ if __name__ == "__main__":
     scenario.add_argument("--academy-spawn", choices=("ffa3", "ffa1", "ffa2", "ffa4", "ffa5"))
     scenario.add_argument("--lock", nargs="?", const="taps", choices=("taps", "cw", "ccw", "timeout", "push", "disconnect"))
     scenario.add_argument("--guard", choices=("held", "release", "approach", "mutual"))
+    parser.add_argument("--academy-contact", action="store_true", help="Run the Pit contact fixture with Academy FFA gear")
     scenario.add_argument("--contact", action="store_true")
     scenario.add_argument("--idle-blade", action="store_true")
     scenario.add_argument("--disarm", action="store_true")
@@ -2787,6 +2818,8 @@ if __name__ == "__main__":
     scenario.add_argument("--reconnect", action="store_true")
     parser.add_argument("--last-alt", action="store_true", help="Request guided fire with one remaining rocket")
     args = parser.parse_args()
+    if args.academy_contact and not (args.contact or args.idle_blade):
+        parser.error("--academy-contact requires --contact or --idle-blade")
     if args.academy_combat and not args.academy_spawn:
         parser.error("--academy-combat requires --academy-spawn")
     if args.academy_spawn:

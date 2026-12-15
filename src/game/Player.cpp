@@ -16,6 +16,7 @@
 #include "jkx/sp/MovementSpeed.h"
 #include "jkx/mp/Player.h"
 #include "jkx/mp/PlayerDefinition.h"
+#include "jkx/mp/Armor.h"
 #include "jkx/gamesys/ForceBindings.h"
 #include "jkx/force/Powers.h"
 #include "jkx/hud/ClassicHud.h"
@@ -15355,6 +15356,11 @@ void idPlayer::CalcDamagePoints( idEntity *inflictor, idEntity *attacker, const 
 	// save some from armor
 	if ( damageDef->GetBool( "noArmor" ) ) {
 		armorSave = 0;
+	} else if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+		const bool				  halfAbsorb = !idStr::Icmp( damageDef->GetString( "classname" ), "damage_baton" );
+		const jkx::shieldDamage_t split		 = jkx::CheckArmorMP( damage, inventory.armor, halfAbsorb, false );
+		damage								 = split.healthDamage;
+		armorSave							 = split.shieldSpent;
 	} else if ( UsesJediMovementBounds( ) ) {
 		const jkx::shieldDamage_t split = jkx::SplitShieldDamage( damage, inventory.armor, inventory.maxHealth );
 		damage							= split.healthDamage;
