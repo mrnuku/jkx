@@ -217,7 +217,7 @@
           "status": {
             "decision": "partial"
           },
-          "notes": "Thermal to melee and back, saber exception, chase thresholds and routed fallback on failed pursuit. Both attack modes damaged a stationary target. Retry routed firing points on a blocked active chase as well as an initial failure."
+          "notes": "Thermal to melee and back, saber exception, chase thresholds and routed fallback on failed pursuit. Both attack modes damaged a stationary target. Retry routed firing points on a blocked active chase as well as an initial failure. A blocked muzzle no longer stops pursuit on eye visibility alone."
         },
         "jk3mp": {
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",

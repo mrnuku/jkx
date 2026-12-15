@@ -33,7 +33,7 @@ enum class infantryOrder_t {
 };
 
 constexpr infantryOrder_t RangedOrderJK3( weapon_t weapon, bool altFire, float distanceSquared, bool clearPath,
-										  bool activeSaber, bool hasThermal, bool hasMelee, bool visible,
+										  bool activeSaber, bool hasThermal, bool hasMelee, bool clearShot,
 										  float horizontalSquared ) {
 	if ( weapon == weapon_t::WP_DISRUPTOR || ( weapon == weapon_t::WP_TUSKEN_RIFLE && altFire ) ) {
 		if ( altFire && distanceSquared < 128 * 128 && clearPath ) {
@@ -48,13 +48,13 @@ constexpr infantryOrder_t RangedOrderJK3( weapon_t weapon, bool altFire, float d
 		if ( !activeSaber && hasMelee && distanceSquared < 128 * 128 && clearPath ) {
 			return infantryOrder_t::Punch;
 		}
-		return visible && horizontalSquared < 1024 * 1024 ? infantryOrder_t::Hold : infantryOrder_t::Pursue;
+		return clearShot && horizontalSquared < 1024 * 1024 ? infantryOrder_t::Hold : infantryOrder_t::Pursue;
 	}
 	if ( weapon == weapon_t::WP_MELEE ) {
 		if ( hasThermal && ( activeSaber || distanceSquared > 256 * 256 ) ) {
 			return infantryOrder_t::Throw;
 		}
-		return visible && distanceSquared <= 64 * 64 ? infantryOrder_t::Hold : infantryOrder_t::Pursue;
+		return clearShot && distanceSquared <= 64 * 64 ? infantryOrder_t::Hold : infantryOrder_t::Pursue;
 	}
 	return infantryOrder_t::Ordinary;
 }
