@@ -39,3 +39,7 @@ The default skin failed at the first lbody surface in models.shader. [Material p
 ## Skeletal conversion
 
 [VehicleModels](../../src/tools/q3converter/Q3Vehicles.inl "VehicleModels") derives mesh jobs and animation bindings from each profile. [Staging](../../tools/build/convert_vehicles.py) converted seven Swoop skins, standard and wild Tauntauns and the Academy AT-ST. Re-reading the receipt verified 126 installed files including shared images. Each skin has its own mesh binding and shares the rig's converted clip library. Rider bolts, detachable surfaces, sound and effects still require runtime binding. The Academy AT-ST mesh supplies no evidence about the Outcast asset.
+
+## Driver course
+
+[Course builder](../../tools/build/vehicle_arena.py) uses the existing isolated profile. Its two worldspawns load player_pit and player_jaden respectively. Both native builds generated matching geometry, collision and aas32 CRCs within each title and 7,425 valid probes out of 7,425 at one bounce with surface lights at 3. No campaign map was touched. Vehicle hull route clearance and mounted input remain separate checks.

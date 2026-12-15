@@ -873,10 +873,12 @@ def record_surface_light_outputs(profile: Path, kind: str, hashes: dict[str, str
         hashes[path.relative_to(profile).as_posix()] = sha256_file(path)
 
 
-def bake_scene_grid(run, profile: Path, kind: str, *, compiled_proc: Path | None = None, bounces: int = 2) -> dict:
+def bake_scene_grid(run, profile: Path, kind: str, *, compiled_proc: Path | None = None, bounces: int = 2,
+                    map_dir: Path | None = None) -> dict:
     stem = STEMS.get(kind, kind)
-    scene = (campaign_map_dir(kind).relative_to("jkx/maps") / stem).as_posix()
-    maps = profile / campaign_map_dir(kind)
+    directory = map_dir or campaign_map_dir(kind)
+    scene = (directory.relative_to("jkx/maps") / stem).as_posix()
+    maps = profile / directory
     proc = compiled_proc if compiled_proc is not None else maps / (stem + ".proc")
     proc_text = proc.read_text(encoding="utf-8")
     area_match = PROC_AREA_COUNT.search(proc_text)
