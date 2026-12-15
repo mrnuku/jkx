@@ -121,6 +121,65 @@ def components(q4, title, restore):
         raise RuntimeError(f"Walker component state failed {events} {shots}")
 
 
+def rider_saber(q4, family, restore, impact):
+    profile, radius = FAMILIES[family]
+    if family not in ("animal", "speeder"):
+        raise ValueError("Select animal or speeder for mounted saber attacks")
+    pitch = 32 if family == "speeder" else 0
+    prefix = "BOTH_VS_" if family == "speeder" else "BOTH_VT_"
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                "devmap jk3/vehicle_course", "waitMsec 1200",
+                f'spawn jk3_vehicle_{profile} name ride angle 0 origin "-2500 -768 3" trace_vehicle 1 neverDormant 1 focusLength_enter 80',
+                "waitMsec 450", f"setviewpos {-2500-radius-28} -768 72 {pitch} 0 0", "waitMsec 400",
+                "openq4_testInput 80 use", "waitMsec 1400", "openq4_viewReport",
+                "openq4_testInput 32 impulse 2", "waitMsec 700",
+                "openq4_testInput 128 attack", "waitMsec 1400",
+                "openq4_testInput 800 attack left 127", "waitMsec 620"]
+    if impact:
+        if family != "speeder" or restore:
+            raise ValueError("The saber impact target is beside the Swoop course start without reload")
+        at = commands.index("openq4_testInput 128 attack")
+        commands[at:] = ["set d_saberBattleLog 1", "set ai_disableThink 1",
+                         'spawn academy_hazardtrooper name victim team 1 origin "-2510 -831 4" angle 90 neverDormant 1',
+                         "waitMsec 200", 'script "sys.println($victim.getHealth())"', "waitMsec 100",
+                         "openq4_testInput 128 attack", "waitMsec 900",
+                         'script "sys.println($victim.getHealth())"', "waitMsec 200", "quit"]
+        log = run_course(q4, "vehicle-course-saber-impact", commands)
+        health = [int(x) for x in re.findall(r"^(-?\d+)$", log, re.M)]
+        print("mounted saber health", health)
+        if len(health) != 2 or health[0] <= health[1] or "vehicleShot " in log or "JKX_DUELIST_HIT player1 ride " in log:
+            raise RuntimeError("Unexpected mounted saber damage")
+        if not re.search(r"JKX_DUELIST_HIT player1 victim .* power=3 .* move=132\b", log):
+            raise RuntimeError("Missing right Swoop cut contact")
+        return
+    if restore:
+        commands.extend(["saveGame course_saber", "wait 15", "loadGame course_saber", "wait 3"])
+    commands.extend(["waitMsec 1400", "openq4_testInput 800 attack right 127", "waitMsec 2100",
+                     "openq4_testInput 80 jump", "waitMsec 1100", "openq4_viewReport", "quit"])
+    log = run_course(q4, "vehicle-course-saber-" + family, commands)
+    poses = re.findall(r"^riderSaber (\d+) pose=(\S+) left=(\d) move=(\d+) end=(\d+) length=(\S+) tip=(.*)", log, re.M)
+    sequence = []
+    for time, pose, hand, move, end, length, tip in poses:
+        if not sequence or sequence[-1] != pose:
+            sequence.append(pose)
+        if pose in (prefix + "ATL_S", prefix + "ATR_S"):
+            if hand != str(int(pose.endswith("ATL_S"))) or int(end) <= int(time) or float(length) <= 1 or len(tip.split()) != 3:
+                raise RuntimeError(f"Bad mounted strike {time} {pose} {hand} {move} {end} {length} {tip}")
+    print(family, sequence)
+    expected = ["IDLE_SR", "ATR_S", "IDLE_SR", "ATR_TO_L_S", "ATL_S", "IDLE_SL", "ATL_TO_R_S", "ATR_S", "IDLE_SR"]
+    if "JKX_DUELIST_HIT player1 ride " in log:
+        raise RuntimeError("Saber hit the occupied mount")
+    if sequence != [prefix + name for name in expected] or "vehicleShot " in log:
+        raise RuntimeError("Unexpected rider sequence or simultaneous cannon shot")
+    if restore:
+        parts = re.split(r"loading a v\d+ savegame", log)
+        deadlines = [set(re.findall(rf"pose={prefix}ATL_S left=1 move=\d+ end=(\d+)", part)) for part in parts]
+        if len(deadlines) != 2 or len(deadlines[0]) != 1 or deadlines[0] != deadlines[1]:
+            raise RuntimeError(f"Left cut did not resume with its saved deadline {deadlines}")
+    if re.findall(r"openq4_viewReport: .*? vehicle (\d+)", log) != ["1", "0"]:
+        raise RuntimeError("Mounted saber dismount failed")
+
+
 def interrupt_boarding(q4, family, restore):
     profile, radius = FAMILIES[family]
     if profile not in ("tauntaun", "wildtauntaun"):
@@ -457,6 +516,7 @@ if __name__ == "__main__":
     parser.add_argument("--autonomous", choices=("jk2", "jk3"))
     parser.add_argument("--detour", action="store_true")
     parser.add_argument("--interrupt-boarding", action="store_true")
+    parser.add_argument("--saber", action="store_true")
     parser.add_argument("--jump-off", action="store_true")
     parser.add_argument("--ram", choices=("left", "right"))
     parser.add_argument("--ramp", action="store_true")
@@ -470,6 +530,8 @@ if __name__ == "__main__":
         components(args.q4, args.components, args.restore)
     elif args.interrupt_boarding:
         interrupt_boarding(args.q4, args.family, args.restore)
+    elif args.saber:
+        rider_saber(args.q4, args.family, args.restore, args.impact)
     elif args.jump_off:
         jump_off(args.q4, args.family)
     elif args.ram:

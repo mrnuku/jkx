@@ -975,9 +975,10 @@ bool SaberDamageForTrace( const heldBlade_t &sweep, contactPass_t &pass, saberTr
 			}
 		}
 	}
+	const idEntity *mount = owner->IsInVehicle( ) ? owner->GetVehicleController( ).GetVehicle( ) : NULL;
 	for ( int i = 0; i < count; ++i ) {
 		idEntity *victim = nearby[ i ];
-		if ( victim == owner || victim->IsHidden( ) || !victim->fl.takedamage ) {
+		if ( victim == owner || victim == mount || victim->IsHidden( ) || !victim->fl.takedamage ) {
 			continue;
 		}
 		if ( victim->health <= 0 && !victim->IsType( jkxNPC::Type ) && !victim->IsType( idPlayer::Type ) ) {

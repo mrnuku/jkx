@@ -143,7 +143,7 @@ The current disposition below supersedes earlier open questions only where a lat
 | Area | Staged evidence | Still open |
 |---|---|---|
 | Import | Five Swoops, two Tauntauns, configurable walker, separate Outcast walker assets. Six Jaden libraries resolve 61 rider aliases each. | Scripted spawns, variant skin selection, equipment effects and nonstandard pilot rigs. |
-| Control | Use, forward and Jump on both legacy walkers and eight Academy profiles. Swoop ramp traversal, moving jump exits, directional entry, interrupted animal boarding and unoccupied pack travel passed. | Banks, landing response, obstructed exits, moving transfers, mounted saber actions, animal threat reactions and long routes. |
+| Control | Use, forward and Jump on both legacy walkers and eight Academy profiles. Swoop ramp traversal, moving jump exits, directional entry, interrupted animal boarding and unoccupied pack travel passed. | Banks, landing response, obstructed exits, moving transfers, pilot saber choices, animal threat reactions and long routes. |
 | Combat | Both legacy banks, configurable walker and Swoop launches. Three medium autonomous walker runs per title. Paired pilot reload, gate detour, contact expiry, stationary target damage, walker component masks and lateral player rams passed. | Projectile joint attribution, damage effects, pilot ramming and hit rates, multiple obstacles, extended tactics and loss of control. |
 | Presentation | Seated rider and camera checks on four profiles, Classic gauges and primary ammunition row. | Empty ammunition and targeting feedback, audio, exhaust, damage effects, Stock and full camera transitions. |
 | Regression | Native policy, material and synthetic map checks. Shared controller stayed in the unified module. | Live stationary gun, mixed-title occupants and multiplayer regression. No campaign or stock maps tested. |
@@ -204,3 +204,11 @@ Both runs used the Academy course. This covers immediate animal destruction. Arm
 ### Rider hand transfers
 
 Academy SpeederNPC.cpp and AnimalNPC.cpp choose a hand change on opposing lateral input before a same-hand strike. The native character importer now retains both directions for each family. The six staged character declarations each gained four transfer aliases through convert_yavin.py character-refresh. Map geometry and lighting are unchanged.
+
+### Exposed rider saber
+
+On the course, board with a single saber equipped, select the saber again after boarding, then attack. Left or right input selects the side. Holding through a crossover starts the next cut. Select the saber again to return to the vehicle gun. This uses the existing weapon impulse. Combat while starting with another weapon, automatic enemy-side selection and pilot saber choices remain open.
+
+[AttachRiders](../../src/game/jkx/vehicle/Mount.cpp "jkxMount::AttachRiders") arbitrates with the vehicle gun and turbo. [RiderAttack](../../src/game/jkx/weapon/WeaponSaber.cpp "jkxWeaponSaber::RiderAttack") follows [SpeederNPC](../../references/OpenJK/code/game/SpeederNPC.cpp#L918), [AnimalNPC](../../references/OpenJK/code/game/AnimalNPC.cpp#L924) and [PM_CheckInVehicleSaberAttackAnim](../../references/OpenJK/code/game/bg_pmove.cpp#L14630). A hand transfer is outside the cut window. The player's saved hand determines the live hilt binding, because weapon recreation defaults to the right joint.
+
+Both --family speeder and --family animal with --saber --restore ran right cut, left transfer, left cut, right transfer, right cut, idle and dismount. Left deadlines stayed at 6490 and 6964 ms respectively. The first animal reload restored the wrong joint. Correcting it exposed self-damage at 6656 and destruction at 6848 ms. The sweep now skips its owner's occupied vehicle. The repeat released normally at 9552 ms. The speeder --saber --impact fixture recorded two 100 damage passes on a 150 health trooper before corpse contacts. This checks contact, not retail damage totals. The regular --fire regression still passed.
