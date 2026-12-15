@@ -1,0 +1,49 @@
+"""Exercise native Use and driver handoff on the isolated Academy course."""
+import argparse
+import re
+from pathlib import Path
+
+from jkx_academy_force import PROFILE, ROOT, RUNTIME, native_run
+
+FAMILIES = {
+    "walker": ("atst_vehicle", "atst_default", 40, 272),
+    "speeder": ("swoop", "swoop_default", 16, 32),
+    "animal": ("tauntaun", "tauntaun_default", 24, 96),
+}
+
+
+def run(q4, family):
+    profile, model, radius, height = FAMILIES[family]
+    label = "vehicle-course-" + family
+    cfg = PROFILE / "jkx/configs" / (label + ".cfg")
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                "devmap jk3/vehicle_course", "waitMsec 1200",
+                f'spawn jk3_vehicle_profile_{profile} spawnclass jkxMount model vehicle_{model} '
+                f'name ride def_position mount_{family}_position angle 0 origin "-2500 -768 3" '
+                f'mins "-{radius} -{radius} 0" maxs "{radius} {radius} {height}" '
+                'use_combat_bbox 1 sound_bone origin trace_vehicle 1 neverDormant 1 focusLength_enter 80',
+                "waitMsec 450", f"setviewpos {-2500-radius-28} -768 72 0",
+                "waitMsec 400", "openq4_viewReport",
+                "openq4_testInput 160 use", "waitMsec 500", "openq4_viewReport",
+                "openq4_testInput 1500 forward 127", "waitMsec 1600", "openq4_viewReport",
+                "openq4_testInput 100 jump", "waitMsec 800", "openq4_viewReport", "quit"]
+    with cfg.open("x", encoding="ascii") as output:
+        output.write("\n".join(commands) + "\n")
+    try:
+        (PROFILE / (label + "-process.log")).unlink(missing_ok=True)
+        log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(strict=True),
+                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
+                         120, visible=True)
+    finally:
+        cfg.unlink()
+    print(family, [line for line in log.splitlines() if "openq4_viewReport:" in line or "mount " in line][-6:])
+    if not re.search(r"mount \d+ ride driver ", log) or not re.search(r"mount \d+ ride released force=0", log):
+        raise RuntimeError(f"Check {label}.log")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--q4", type=Path, required=True)
+    parser.add_argument("--family", choices=FAMILIES, default="walker")
+    args = parser.parse_args()
+    run(args.q4, args.family)

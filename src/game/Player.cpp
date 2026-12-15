@@ -8,6 +8,7 @@
 
 #include "Game_local.h"
 #include "jkx/jk3sp/Character.h"
+#include "jkx/vehicle/Mount.h"
 #include "jkx/jk3sp/MovementReset.h"
 #include "jkx/sp/Roll.h"
 #include "jkx/jk3sp/Movement.h"
@@ -8865,6 +8866,10 @@ void idPlayer::Weapon_Combat( void ) {
 	}
 }
 
+static bool UsesCampaignSeat( const idEntity *entity ) {
+	return entity && ( entity->IsType( jkxEmplaced::Type ) || entity->IsType( jkxMount::Type ) );
+}
+
 /*
 ===============
 idPlayer::Weapon_Vehicle
@@ -8876,7 +8881,7 @@ void idPlayer::Weapon_Vehicle( void ) {
 
 	const idEntity *focused = focusEnt.GetEntity( );
 	if ( ( usercmd.buttons & BUTTON_ATTACK ) && !( oldButtons & BUTTON_ATTACK ) &&
-		 ( focused == NULL || !focused->IsType( jkxEmplaced::Type ) ) ) {
+		 ( focused == NULL || !UsesCampaignSeat( focused ) ) ) {
 		ProcessEvent ( &AI_EnterVehicle, focusEnt.GetEntity() );
 		
 		ClearFocus ( );
@@ -8895,7 +8900,7 @@ void idPlayer::Weapon_Usable( void ) {
 	const idEntity *focused = focusEnt.GetEntity( );
 	if ( ( usercmd.buttons & BUTTON_ATTACK ) && !( oldButtons & BUTTON_ATTACK ) &&
 		 ( focused == NULL ||
-		   ( !focused->IsType( jkxEmplaced::Type ) &&
+		   ( !UsesCampaignSeat( focused ) &&
 			 ( !IsJK2ForceWorld( ) || ( focused->spawnArgs.GetString( "security_key" )[ 0 ] == '\0' &&
 										!focused->spawnArgs.GetBool( "player_use_brush" ) ) ) ) ) ) {
 		focusEnt->ProcessEvent ( &EV_Activate, this  );
@@ -9141,9 +9146,9 @@ void idPlayer::UpdateWeapon( void ) {
 		if ( usePressed &&
 			 ( focusType == FOCUS_VEHICLE || focusType == FOCUS_USABLE_VEHICLE || focusType == FOCUS_USABLE ) &&
 			 focused != NULL &&
-			 ( focused->IsType( jkxEmplaced::Type ) || focused->spawnArgs.GetString( "security_key" )[ 0 ] != '\0' ||
+			 ( UsesCampaignSeat( focused ) || focused->spawnArgs.GetString( "security_key" )[ 0 ] != '\0' ||
 			   focused->spawnArgs.GetBool( "player_use_brush" ) ) ) {
-			if ( !focused->IsType( jkxEmplaced::Type ) ) {
+			if ( !UsesCampaignSeat( focused ) ) {
 				StartUsePose( );
 			}
 			focused->ProcessEvent( &EV_Activate, this );
@@ -14221,7 +14226,7 @@ void idPlayer::Think( void ) {
 
 	if ( IsInVehicle ( ) ) {
 		const rvVehicle *mounted = vehicleController.GetVehicle( );
-		if ( mounted != NULL && mounted->IsType( jkxEmplaced::Type ) && IsJK2ForceWorld( ) ) {
+		if ( UsesCampaignSeat( mounted ) && IsJK2ForceWorld( ) ) {
 			UpdateViewAngles( );
 		}
 		FreeJK2ForceLightning( );
@@ -19331,8 +19336,8 @@ void idPlayer::CalculateRenderView( void ) {
 		// First try out any camera views that can possibly fail.
 		if( !cameraIsSet ){
 			const rvVehicle *mounted = vehicleController.GetVehicle( );
-			if ( mounted != NULL && mounted->IsType( jkxEmplaced::Type ) && IsJK2ForceWorld( ) ) {
-				// Outcast always presents the visible rider from the gun's seat camera.
+			if ( UsesCampaignSeat( mounted ) && IsJK2ForceWorld( ) ) {
+				// Campaign seats already supply the chase camera.
 				GetPresentationViewPos( renderView->vieworg, renderView->viewaxis );
 			} else if ( health <= 0 && spawnArgs.GetBool( "guiltDeath" ) ) {
 				OffsetThirdPersonView( 180.0f, pm_thirdPersonRange.GetFloat( ), pm_thirdPersonHeight.GetFloat( ),
@@ -19365,9 +19370,9 @@ void idPlayer::CalculateRenderView( void ) {
 				OffsetChaseCameraView( deathLook, g_chaseCameraRange.GetFloat(), g_chaseCameraHeight.GetFloat() );
 				SmoothenRenderView( false );
 				altViewKind = PRESENTATION_ALT_VIEW_DEATH;
-			} else if ( pm_thirdPerson.GetBool() && IsInVehicle ( ) ) {
-// RAVEN BEGIN
-// jnewquist: option to avoid clipping against world
+			} else if ( pm_thirdPerson.GetBool( ) && IsInVehicle( ) ) {
+				// RAVEN BEGIN
+				// jnewquist: option to avoid clipping against world
 				OffsetThirdPersonVehicleView( pm_thirdPersonClip.GetBool() );
 // RAVEN END
 				SmoothenRenderView( false );

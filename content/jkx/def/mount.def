@@ -1,0 +1,26 @@
+entityDef mount_position {
+	"bindDriver" "1"
+	"driverVisible" "1"
+	"driverAnim" ""
+	"depthHack" "0"
+	"exitPosOffset" "0 96 0"
+}
+
+entityDef mount_walker_position {
+	"inherit" "mount_position"
+	"driverVisible" "0"
+	"eyeOffset" "0 0 196"
+	"exitPosOffset" "0 128 0"
+}
+
+entityDef mount_speeder_position {
+	"inherit" "mount_position"
+	"eyeOffset" "0 0 78"
+	"driverOffset" "0 0 40"
+}
+
+entityDef mount_animal_position {
+	"inherit" "mount_position"
+	"eyeOffset" "0 0 124"
+	"driverOffset" "0 0 76"
+}

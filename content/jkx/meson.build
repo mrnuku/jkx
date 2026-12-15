@@ -87,6 +87,7 @@ runtime_data = [
   ['def', 'script_runner.def'],
   ['def', 'jan.def'],
   ['def', 'emplaced.def'],
+  ['def', 'mount.def'],
   ['def', 'blaster.def'],
   ['def', 'npc_weapon_damage.def'],
   ['def', 'stun_baton.def'],

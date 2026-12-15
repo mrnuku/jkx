@@ -1,0 +1,20 @@
+#pragma once
+#include "../../vehicle/VehicleAnimated.h"
+
+class jkxMount : public rvVehicleAnimated {
+public:
+	CLASS_PROTOTYPE( jkxMount );
+	void Spawn( );
+	int AddDriver( int position, idActor *driver ) override;
+	bool RemoveDriver( int position, bool force = false ) override;
+	void GetEyePosition( int position, idVec3 &origin, idMat3 &axis ) override;
+	void Think( ) override;
+	void Save( idSaveGame *savefile ) const;
+	void Restore( idRestoreGame *savefile );
+
+private:
+	void Event_Mount( idEntity *activator );
+	void RunPrePhysics( ) override;
+	float speed		= 0.0f;
+	int	  turboTime = 0;
+};
