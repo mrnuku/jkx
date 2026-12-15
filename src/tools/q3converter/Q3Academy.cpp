@@ -1490,8 +1490,8 @@ bool Arsenal( assetSet_t &assets ) {
 
 bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 	const idStr task = args.Argv( 3 );
-	if ( task == "vehicles" ) {
-		return Vehicles( assets );
+	if ( task == "vehicles" || task == "vehicle-plan" || task == "vehicle-models" ) {
+		return Vehicles( assets, task );
 	}
 	if ( task == "sabers" ) {
 		idStr definitions;
