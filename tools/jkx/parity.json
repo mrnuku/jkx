@@ -65,7 +65,7 @@
           "classification": "specialized",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/sp/vehicle/Walker.inl:jkxMount::ATSTAttack",
-          "notes": "Immediate NPC_Droid_ATST converts to the autonomous owner. Select side or front gun by horizontal range, surviving gun joints and cooldown. Joint damage now suppresses named components. Patrol, route recovery and projectile hit-location delivery remain incomplete.",
+          "notes": "Immediate NPC_Droid_ATST converts to the autonomous owner. Select side or front gun by horizontal range, surviving gun joints and cooldown. Joint damage now suppresses named components. Direct scripted patrol and combat handoff passed. See Autonomous walker patrol. Route recovery and projectile hit-location delivery remain incomplete.",
           "status": {
             "behavior": "partial"
           }
@@ -82,7 +82,7 @@
           "classification": "specialized",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/sp/vehicle/Walker.inl:jkxMount::ATSTAttack",
-          "notes": "Immediate NPC_Droid_ATST converts to the autonomous owner. Select side or front gun by horizontal range, surviving gun joints and cooldown. Joint damage now suppresses named components. Patrol, route recovery and projectile hit-location delivery remain incomplete.",
+          "notes": "Immediate NPC_Droid_ATST converts to the autonomous owner. Select side or front gun by horizontal range, surviving gun joints and cooldown. Joint damage now suppresses named components. Direct scripted patrol and combat handoff passed. See Autonomous walker patrol. Route recovery and projectile hit-location delivery remain incomplete.",
           "status": {
             "behavior": "partial"
           }

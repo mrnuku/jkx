@@ -10,6 +10,8 @@ static const idEventDef EV_MountTransfer( "<mountTransfer>", "eed" );
 static const idEventDef EV_MountDeathUpdate( "<mountDeathUpdate>", "EEdvd" );
 
 CLASS_DECLARATION( rvVehicleAnimated, jkxMount )
+EVENT( AI_StartNavGoal, jkxMount::Event_StartNavGoal )
+EVENT( AI_NavGoalStatus, jkxMount::Event_NavGoalStatus )
 EVENT( EV_MountTransfer, jkxMount::Event_Transfer )
 EVENT( EV_Activate, jkxMount::Event_Mount )
 EVENT( EV_MountDeathUpdate, jkxMount::Event_DeathUpdate )
