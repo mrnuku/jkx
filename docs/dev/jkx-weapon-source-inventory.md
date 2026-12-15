@@ -383,6 +383,10 @@ The JK2MP Pit two-client regression at latency 100 rendered the close shot on bo
 
 The subsequent two-client Academy combat check at latency 100 matched three server launches from slot 1 to the remote client's render records. Spawn IDs 944039, 948135 and 952231 drew three, three and seven layers respectively.
 
+### Multiplayer shot and charge costs
+
+The two MP bg_weapons tables agree on disruptor, bowcaster and DEMP2 charge drain, caps and release costs. Both PM_DoChargedWeapons implementations reserve the release payment before a drain and require a strictly elapsed subtraction deadline. The [charge owner](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::HoldCharge") uses the shared [rules](../../src/game/jkx/mp/Charge.h). Pistol timings and repeater alternate costs differ. Rocket tracking and thermal fuse policy remain in jk2mp. Neither campaign charges through the MP player. Moving the declarations preserved their exact bodies and did not enable new Academy calls.
+
 ### Multiplayer placed weapons
 
 2026-12-16 At 100 ms in the Academy Pit stores fixture, walking through six FFA2 pickups granted 200 power cells, six rockets, three mines and four thermals. The five primary shots produced identical server and client reserves of 197, 189, 5, 2 and 3. This exposed the campaign disruptor cost of three instead of five.

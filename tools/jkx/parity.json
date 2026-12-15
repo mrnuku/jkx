@@ -13482,10 +13482,10 @@
         },
         "jk3mp": {
           "source": ["game/bg_pmove.c:PM_DoChargedWeapons"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
+          "classification": "parameterized",
+          "notes": "MP drain parameters agree for bowcaster, DEMP2 and disruptor. Academy release still uses campaign costs.",
           "status": {"rule": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "reference": "jkx-weapon-source-inventory.md#multiplayer-shot-and-charge-costs"
         }
       }
     },
