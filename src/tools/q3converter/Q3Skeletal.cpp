@@ -821,7 +821,7 @@ bool WriteAFConstraint( md5Writer_t &out, const humanoidAFPart_t &part ) {
 
 bool WriteRavenHumanoidAF( idFile &file, const glaView_t &skeleton, const char *name ) {
 	const int partCount = int( sizeof( humanoidAFParts ) / sizeof( humanoidAFParts[ 0 ] ) );
-	if ( !IsAFJointName( name ) || strlen( name ) > 63 || skeleton.BoneCount( ) != 72 || skeleton.IsDefault( ) ) {
+	if ( !IsAFJointName( name ) || strlen( name ) > 63 || skeleton.IsDefault( ) ) {
 		return false;
 	}
 	idList<glaBone_t> bones;
@@ -833,6 +833,10 @@ bool WriteRavenHumanoidAF( idFile &file, const glaView_t &skeleton, const char *
 		}
 	}
 
+	// The Academy humanoid ends at the talus. The calf owns its ankle
+	// joint, with no separate ankle-to-toe segment or foot constraint.
+	const bool academy = skeleton.BoneCount( ) == 53;
+	bool	   active[ partCount ];
 	int parents[ glaView_t::MAX_BONES ];
 	int bodyOwners[ glaView_t::MAX_BONES ];
 	int membership[ glaView_t::MAX_BONES ];
@@ -844,6 +848,10 @@ bool WriteRavenHumanoidAF( idFile &file, const glaView_t &skeleton, const char *
 	}
 	for ( int i = 0; i < partCount; ++i ) {
 		const humanoidAFPart_t &part  = humanoidAFParts[ i ];
+		active[ i ] = !academy || ( !SameBoneName( part.end, "ltarsal" ) && !SameBoneName( part.end, "rtarsal" ) );
+		if ( !active[ i ] ) {
+			continue;
+		}
 		const int				joint = FindAFJoint( bones, part.joint );
 		const int				start = FindAFJoint( bones, part.start );
 		const int				end	  = FindAFJoint( bones, part.end );
@@ -867,13 +875,16 @@ bool WriteRavenHumanoidAF( idFile &file, const glaView_t &skeleton, const char *
 
 	md5Writer_t out( file );
 	if ( !out.Print( false,
-					 "// Experimental JK2 humanoid AF. Requires repaired MD5 hierarchy and calibrated hinges.\n"
+					 "// Experimental %s humanoid AF. Requires repaired MD5 hierarchy and calibrated hinges.\n"
 					 "articulatedFigure %s {\nsettings {\nfriction 0.01, 0.01, 0.8, 0.5\n"
 					 "totalMass 70\ncontents corpse\nclipMask solid, body, corpse\nselfCollision 1\n}\n",
-					 name ) ) {
+					 academy ? "JK3" : "JK2", name ) ) {
 		return false;
 	}
 	for ( int i = 0; i < partCount; ++i ) {
+		if ( !active[ i ] ) {
+			continue;
+		}
 		const humanoidAFPart_t &part = humanoidAFParts[ i ];
 		if ( !out.Print( false,
 						 "body \"%s\" {\njoint \"%s\"\nmod %s\n"
@@ -893,7 +904,7 @@ bool WriteRavenHumanoidAF( idFile &file, const glaView_t &skeleton, const char *
 		}
 	}
 	for ( int i = 1; i < partCount; ++i ) {
-		if ( !WriteAFConstraint( out, humanoidAFParts[ i ] ) ) {
+		if ( active[ i ] && !WriteAFConstraint( out, humanoidAFParts[ i ] ) ) {
 			return false;
 		}
 	}

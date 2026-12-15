@@ -310,7 +310,23 @@ def jump_off(q4, family):
         raise RuntimeError("Missing jump impulse or recovery")
 
 
+def verify_pilot_rigs():
+    game = RUNTIME / "jkx"
+    figure = (game / "af/jk3_humanoid.af").read_text(encoding="ascii")
+    members = " ".join(re.findall(r'containedjoints "([^"]+)"', figure)).split()
+    for model in ("saboteursniper", "boba_fett", "gran", "noghri", "tusken"):
+        binding = (game / f"def/jk3_duelist_{model}.def").read_text(encoding="utf-8")
+        mesh = re.search(r"^mesh (.*\.md5mesh)$", binding, re.M)
+        if not mesh or any(f"anim {clip} " not in binding for clip in ("BOTH_VS_MOUNTTHROWEE", "BOTH_DEATHBACKWARD1")):
+            raise RuntimeError(f"Incomplete pilot animation bindings for {model}")
+        source = (game / mesh[1]).read_text(encoding="utf-8")
+        joints = re.findall(r'^\s*"(\w+)"\s+-?\d+\s+\(', source, re.M)
+        if len(joints) != 54 or sorted(members) != sorted(joints):
+            raise RuntimeError(f"Incorrect pilot figure membership for {model}")
+
+
 def transfer(q4, side, restore):
+    verify_pilot_rigs()
     offset = 58 if side == "left" else -58
     direction = "left" if side == "away" else side
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
@@ -381,6 +397,11 @@ def transfer(q4, side, restore):
         raise RuntimeError("Repeated transfer of the rival seat")
     if int(throws[0][1]) > 0 or int(throws[0][0]) < int(events[0][1]):
         raise RuntimeError("Incorrect pilot throw deadline")
+    handoff = re.findall(r"^JKX_RAGDOLL_FINAL_FRAME name=scout clip=BOTH_DEATHBACKWARD1 frame=40 joints=54 ", log, re.M)
+    if len(handoff) != 1 or any(("duelist_saboteursniper_model" in line and "Unknown joint" in line)
+                                or ("entity 'scout'" in line and "not contained by a body" in line)
+                                for line in log.splitlines()):
+        raise RuntimeError("Pilot death must hand the backward clip to a compatible Academy figure exactly once")
     if restore and not log.index("\ntransfer ") < log.index("Saved 'course_transfer'") < log.index("pilotThrown "):
         raise RuntimeError("Save did not capture the paired animation")
     travel = [(int(t), float(x)) for t, x in re.findall(r"^drive (\d+) rival speed=\S+ origin=(\S+)", log, re.M)]
