@@ -104,9 +104,16 @@ void jkxMount::ATSTPatrol( ) {
 	if ( goal && jkxNPC::NavGoalOverlapsAt( physicsObj, *goal, origin ) ) {
 		status = 1;
 	} else if ( goal ) {
-		const idVec3 delta	  = goal->GetPhysics( )->GetOrigin( ) - origin;
+		const idVec3 destination = goal->GetPhysics( )->GetOrigin( );
+		idVec3		 waypoint	 = destination;
+		RouteToGoal( destination, waypoint );
+		const idVec3 delta	  = waypoint - origin;
 		const float	 distance = delta.ToVec2( ).Length( );
-		if ( !spawnArgs.FindKey( "walkerDistance" ) || distance < spawnArgs.GetFloat( "walkerDistance" ) - 1.0f ) {
+		// Track progress along the corridor even when a detour initially
+		// increases straight-line distance to the marker.
+		if ( !spawnArgs.FindKey( "walkerDistance" ) || distance < spawnArgs.GetFloat( "walkerDistance" ) - 1.0f ||
+			 ( waypoint - spawnArgs.GetVector( "walkerWaypoint" ) ).LengthSqr( ) > Square( 8.0f ) ) {
+			spawnArgs.SetVector( "walkerWaypoint", waypoint );
 			spawnArgs.SetFloat( "walkerDistance", distance );
 			spawnArgs.SetInt( "walkerProgress", gameLocal.time );
 		}
@@ -174,10 +181,15 @@ void jkxMount::ATSTAttack( ) {
 	trace_t		 sight;
 	gameLocal.TracePoint( this, sight, eye, aim, MASK_OPAQUE, this );
 	const bool visible = sight.fraction == 1 || sight.c.entityNum == target->entityNumber;
+	idVec3	   heading = delta;
 	if ( range > Square( 128.0f ) && spawnArgs.GetBool( "chaseEnemies", "1" ) ) {
 		cmd.forwardmove = 127;
+		idVec3 waypoint;
+		if ( RouteToGoal( target->GetPhysics( )->GetOrigin( ), waypoint ) ) {
+			heading = waypoint - origin;
+		}
 	}
-	DriveATST( cmd, delta.ToAngles( ) );
+	DriveATST( cmd, heading.ToAngles( ) );
 	if ( !visible ) {
 		return;
 	}

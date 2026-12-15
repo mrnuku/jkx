@@ -577,6 +577,36 @@ void jkxMount::RunPrePhysics( ) {
 	}
 }
 
+// Follow the vehicle hull's ground corridor. Riders may use a much smaller
+// navigation hull on foot. Only the horizontal heading feeds native physics.
+bool jkxMount::RouteToGoal( const idVec3 &destination, idVec3 &waypoint ) {
+	idAAS *aas = gameLocal.GetAAS( spawnArgs.GetString( "use_aas" ) );
+	if ( !aas || !aas->IsValid( ) ) {
+		return false;
+	}
+	idVec3		   origin = physicsObj.GetOrigin( );
+	idVec3		   goal	  = destination;
+	const idBounds search = idBounds( vec3_origin ).Expand( physicsObj.GetBounds( )[ 1 ].x );
+	const int	   area	  = aas->PointReachableAreaNum( origin, search, AREA_REACHABLE_WALK );
+	const int	   end	  = aas->PointReachableAreaNum( goal, search, AREA_REACHABLE_WALK );
+	if ( !area || !end ) {
+		return false;
+	}
+	aas->PushPointIntoAreaNum( area, origin );
+	aas->PushPointIntoAreaNum( end, goal );
+	aasPath_t path;
+	if ( !aas->WalkPathToGoal( path, area, origin, end, goal, TFL_WALK | TFL_AIR ) || path.type != PATHTYPE_WALK ) {
+		return false;
+	}
+	waypoint = path.moveGoal;
+	if ( spawnArgs.GetBool( "trace_vehicle" ) && gameLocal.time >= spawnArgs.GetInt( "nextRouteTrace" ) ) {
+		gameLocal.Printf( "vehicleRoute %d %s area=%d end=%d origin=%s via=%s\n", gameLocal.time, GetName( ), area, end,
+						  physicsObj.GetOrigin( ).ToString( 1 ), waypoint.ToString( 1 ) );
+		spawnArgs.SetInt( "nextRouteTrace", gameLocal.time + 200 );
+	}
+	return true;
+}
+
 void jkxMount::DriveATST( const usercmd_t &cmd, const idAngles &angles ) {
 	viewAngles.yaw			   = angles.yaw;
 	viewAxis				   = viewAngles.ToMat3( );
