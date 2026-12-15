@@ -4,6 +4,7 @@
 
 #include "../Game_local.h"
 #include "../jkx/ai/NPC.h"
+#include "../jkx/ai/Jedi.h"
 #include "../vehicle/Vehicle.h"
 #include "AI_Manager.h"
 #include "AI_Util.h"
@@ -1873,6 +1874,9 @@ stateResult_t idAI::State_Legs_Move ( const stateParms_t& parms ) {
 		}
 	}
 
+	if ( IsType( jkxJedi::Type ) ) {
+		animName = static_cast<jkxJedi *>( this )->SaberGait( animName );
+	}
 	PlayCycle ( ANIMCHANNEL_LEGS, animName, parms.blendFrames );
 
 	PostAnimState ( ANIMCHANNEL_LEGS, "Legs_MoveThink", parms.blendFrames );
@@ -1894,7 +1898,15 @@ stateResult_t idAI::State_Legs_MoveThink ( const stateParms_t& parms ) {
 		PostAnimState ( ANIMCHANNEL_LEGS, "Legs_Idle", parms.blendFrames );
 		return SRESULT_DONE;
 	}
-	
+
+	if ( IsType( jkxJedi::Type ) ) {
+		const char *current	  = animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( );
+		const char *requested = static_cast<jkxJedi *>( this )->SaberGait( current );
+		if ( idStr::Cmp( current, requested ) ) {
+			PlayCycle( ANIMCHANNEL_LEGS, requested, parms.blendFrames );
+		}
+	}
+
 	// If the run state has changed restart the leg movement
 	if ( UpdateRunStatus ( ) || (move.idealDirection != move.currentDirection) ) { 
 		PostAnimState ( ANIMCHANNEL_LEGS, "Legs_Move", 4 );
