@@ -2058,6 +2058,41 @@
       }
     },
     {
+      "id": "mission.solidity", "weight": 1, "area": "mission",
+      "outcomes": {"visibility": "Separate visibility from solid collision", "retry": "Delay solidification while occupied"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/Q3_Interface.cpp:Q3_SetSolid", "game/Q3_Interface.cpp:Q3_SetInvisible"],
+          "decisionOwner": "JKX",
+          "classification": "common",
+          "notes": "Q4 provides rendering and overlap queries. JKX decides whether to hide and when to wait.",
+          "status": {"visibility": "implemented", "retry": "implemented"},
+          "owner": "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_TrySolid",
+          "reference": "jkx-mission-source-inventory.md#actor-visibility-and-solidity",
+          "reviewed": ["game/Q3_Interface.cpp:Q3_SetSolid", "game/Q3_Interface.cpp:Q3_SetInvisible"]
+        },
+        "jk3sp": {
+          "source": ["game/Q3_Interface.cpp:Q3_SetSolid", "game/Q3_Interface.cpp:Q3_SetInvisible"],
+          "decisionOwner": "JKX",
+          "ownershipPlan": {"owner": "JKX", "confidence": "Confirmed", "basis": "The shared SP adapter controls actor visibility and defers solidity on overlap."},
+          "classification": "common",
+          "notes": "Q4 provides rendering and overlap queries. JKX decides whether to hide and when to wait.",
+          "status": {"visibility": "implemented", "retry": "implemented"},
+          "owner": "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_TrySolid",
+          "reference": "jkx-mission-source-inventory.md#actor-visibility-and-solidity",
+          "reviewed": ["game/Q3_Interface.cpp:Q3_SetSolid", "game/Q3_Interface.cpp:Q3_SetInvisible"]
+        },
+        "jk2mp": {"excluded": "No Outcast MP campaign interpreter.", "reference": "jkx-mission-source-inventory.md"},
+        "jk3mp": {
+          "source": ["game/g_ICARUScb.c:Q3_SetSolid", "game/g_ICARUScb.c:Q3_SetInvisible"],
+          "classification": "unresolved",
+          "notes": "Separate Academy MP callbacks remain unaudited for replay and prediction.",
+          "status": {"visibility": "open", "retry": "open"},
+          "reference": "jkx-mission-source-inventory.md#actor-visibility-and-solidity"
+        }
+      }
+    },
+    {
       "id": "mission.alignment", "weight": 1, "area": "mission",
       "outcomes": {"silent": "Complete an objective without notification", "status": "Expose alignment status to ICARUS", "team": "Apply the dark-side allegiance and saber policy"},
       "variants": {
