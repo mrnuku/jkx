@@ -1825,12 +1825,14 @@
           "source": [
             "game/g_weapon.cpp:CreateMissile"
           ],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "classification": "common",
+          "notes": "Ordinary SP blaster shots enter the shared bolt launch path. This excludes impact appearance.",
           "status": {
-            "launch": "open"
+            "launch": "implemented"
           },
-          "reference": "jkx-weapon-source-inventory.md"
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-outcomes",
+          "owner": "src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::Launch",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": [
@@ -4147,13 +4149,17 @@
             "game/wp_concussion.cpp:WP_Concussion"
           ],
           "classification": "exclusive",
-          "notes": "Primary and alternate resource and cooldown requests observed. Multi-victim penetration and impact response require live targets.",
-          "status": {"rule": "partial"},
-          "reference": "jkx-weapon-source-inventory.md#academy-concussion-rifle",
+          "notes": "Primary projectile and alternate trace execute independently. Four aligned targets confirmed the three-victim cap. Maximum range remains unqualified.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-outcomes",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/jk3sp/weapon/WeaponConcussion.cpp:jkxWeaponConcussion::ProcessTrigger",
           "fixture": "tools/tests/jkx_campaign_fire.py",
-          "reviewed": ["game/wp_concussion.cpp:WP_Concussion"]
+          "reviewed": [
+            "game/wp_concussion.cpp:WP_Concussion"
+          ]
         },
         "jk3mp": {
           "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
@@ -4184,9 +4190,9 @@
           "classification": "exclusive",
           "notes": "Forced primary dispatch verified. Species model and cue integration unverified.",
           "status": {
-            "rule": "partial"
+            "rule": "implemented"
           },
-          "reference": "jkx-weapon-source-inventory.md#academy-specialist-requests",
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-outcomes",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::AttackRanged",
           "fixture": "tools/tests/jkx_academy_npc_fire.py",
@@ -4223,9 +4229,9 @@
           "classification": "exclusive",
           "notes": "Alternate projectile observed. Primary now calls shared Melee. Contact and damage remain unverified.",
           "status": {
-            "rule": "partial"
+            "rule": "implemented"
           },
-          "reference": "jkx-weapon-source-inventory.md#academy-specialist-requests",
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-outcomes",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::AttackRanged",
           "fixture": "tools/tests/jkx_academy_npc_fire.py",
@@ -4263,12 +4269,18 @@
           ],
           "classification": "exclusive",
           "notes": "Yavin1b confirmed staff and stick knockdowns, NPC recovery and player release. Specialized Jedi avoidance is separate.",
-          "status": {"rule": "partial"},
-          "reference": "jkx-weapon-source-inventory.md#animated-staff-and-stick-contacts",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-outcomes",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::StaffTrace",
           "fixture": "tools/tests/jkx_academy_npc_fire.py",
-          "reviewed": ["game/AI_Tusken.cpp:G_TuskenAttackAnimDamage", "game/AI_Stormtrooper.cpp:Noghri_StickTrace", "game/g_combat.cpp:G_Knockdown"]
+          "reviewed": [
+            "game/AI_Tusken.cpp:G_TuskenAttackAnimDamage",
+            "game/AI_Stormtrooper.cpp:Noghri_StickTrace",
+            "game/g_combat.cpp:G_Knockdown"
+          ]
         },
         "jk3mp": {
           "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
@@ -4338,9 +4350,9 @@
           "classification": "exclusive",
           "notes": "Direct hitscan observed. Impact and knockback unverified.",
           "status": {
-            "rule": "partial"
+            "rule": "implemented"
           },
-          "reference": "jkx-weapon-source-inventory.md#academy-specialist-requests",
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-outcomes",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::AttackRanged",
           "fixture": "tools/tests/jkx_academy_npc_fire.py",
@@ -4377,13 +4389,15 @@
           "classification": "exclusive",
           "notes": "Yavin1b deployment, reuse, shots and mid-combat reload observed. Blocked pursuit uses Q4 AAS. Recovery and pain remain unverified.",
           "status": {
-            "rule": "partial"
+            "rule": "implemented"
           },
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/jk3sp/ai/Seeker.cpp:jkxSeeker::Use",
           "fixture": "tools/tests/jkx_academy_equipment.py",
-          "reviewed": ["game/g_cmds.cpp:Cmd_UseSeeker_f"],
-          "reference": "jkx-weapon-source-inventory.md#academy-campaign-seeker"
+          "reviewed": [
+            "game/g_cmds.cpp:Cmd_UseSeeker_f"
+          ],
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-outcomes"
         },
         "jk3mp": {
           "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
@@ -4419,11 +4433,18 @@
           "reviewed": ["game/g_weapon.c:WP_FireBryarPistol"]
         },
         "jk3sp": {
-          "source": ["game/wp_blaster_pistol.cpp:WP_FireBryarPistol"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"release": "open", "remote": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "source": [
+            "game/wp_blaster_pistol.cpp:WP_FireBryarPistol"
+          ],
+          "classification": "parameterized",
+          "notes": "Shared release consumes the alternate charge. Independent Academy observer presentation remains unqualified.",
+          "status": {
+            "release": "implemented",
+            "remote": "partial"
+          },
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-outcomes",
+          "owner": "src/game/jkx/weapon/WeaponBryar.cpp:jkxWeaponBryar::FireBryarPistol",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/g_weapon.c:WP_FireBryarPistol"],
@@ -4456,11 +4477,18 @@
           "reference": "jkx-weapon-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/wp_blaster_rifle.cpp:WP_FireBlaster", "game/wp_blaster_rifle.cpp:WP_FireBlasterMissile"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"profile": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "source": [
+            "game/wp_blaster_rifle.cpp:WP_FireBlaster",
+            "game/wp_blaster_rifle.cpp:WP_FireBlasterMissile"
+          ],
+          "classification": "parameterized",
+          "notes": "The equipped E-11 selects primary or alternate spread and applies Academy data for cost and delay.",
+          "status": {
+            "profile": "implemented"
+          },
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-outcomes",
+          "owner": "src/game/jkx/weapon/WeaponE11.cpp:jkxWeaponE11::FireProfile",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/g_weapon.c:WP_FireBlaster", "game/g_weapon.c:WP_FireBlasterMissile"],
@@ -4493,11 +4521,19 @@
           "reference": "jkx-weapon-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/wp_disruptor.cpp:WP_DisruptorAltFire", "game/wp_disruptor.cpp:WP_DisruptorMainFire"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"release": "open", "penetration": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "source": [
+            "game/wp_disruptor.cpp:WP_DisruptorAltFire",
+            "game/wp_disruptor.cpp:WP_DisruptorMainFire"
+          ],
+          "classification": "parameterized",
+          "notes": "Scoped charge reaches the instant trace. Target-specific penetration remains partial.",
+          "status": {
+            "release": "implemented",
+            "penetration": "partial"
+          },
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-outcomes",
+          "owner": "src/game/jkx/weapon/WeaponDisruptor.cpp:jkxWeaponDisruptor::DisruptorAltFire",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/g_weapon.c:WP_DisruptorAltFire", "game/g_weapon.c:WP_DisruptorMainFire", "game/g_weapon.c:WP_FireDisruptor"],
@@ -4533,11 +4569,23 @@
           "reference": "jkx-weapon-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/wp_bowcaster.cpp:WP_BowcasterMainFire", "game/wp_bowcaster.cpp:WP_BowcasterAltFire"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"center": "open", "fan": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "source": [
+            "game/wp_bowcaster.cpp:WP_BowcasterMainFire",
+            "game/wp_bowcaster.cpp:WP_BowcasterAltFire"
+          ],
+          "classification": "common",
+          "notes": "Both SP player paths center the volley with five degrees between bolts. The independent pitch draw remains active.",
+          "status": {
+            "center": "implemented",
+            "fan": "implemented"
+          },
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-outcomes",
+          "owner": "src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::BowcasterDirection",
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "game/wp_bowcaster.cpp:WP_BowcasterMainFire",
+            "game/wp_bowcaster.cpp:WP_BowcasterAltFire"
+          ]
         },
         "jk3mp": {
           "source": ["game/g_weapon.c:WP_BowcasterMainFire", "game/g_weapon.c:WP_BowcasterAltFire", "game/g_weapon.c:WP_FireBowcaster"],
@@ -4619,11 +4667,20 @@
           "reviewed": ["game/g_weapon.c:WP_FireThermalDetonator"]
         },
         "jk3sp": {
-          "source": ["game/wp_thermal.cpp:WP_FireThermalDetonator", "game/wp_thermal.cpp:WP_ThermalThink", "game/wp_thermal.cpp:thermalDetonatorExplode"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"warning": "open", "impact": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "source": [
+            "game/wp_thermal.cpp:WP_FireThermalDetonator",
+            "game/wp_thermal.cpp:WP_ThermalThink",
+            "game/wp_thermal.cpp:thermalDetonatorExplode"
+          ],
+          "classification": "common",
+          "notes": "Timed explosives warn before detonation. The impact branch uses collision instead of that countdown.",
+          "status": {
+            "warning": "implemented",
+            "impact": "implemented"
+          },
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-outcomes",
+          "owner": "src/game/jkx/weapon/ThermalProjectile.cpp:jkxThermalProjectile::ThermalThink",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/g_weapon.c:WP_FireThermalDetonator", "game/g_weapon.c:thermalDetonatorExplode", "game/g_weapon.c:thermalThinkStandard"],
@@ -4662,11 +4719,21 @@
           "reviewed": ["game/g_weapon.c:WP_PlaceLaserTrap"]
         },
         "jk3sp": {
-          "source": ["game/wp_trip_mine.cpp:WP_PlaceLaserTrap", "game/wp_trip_mine.cpp:WP_RemoveOldTraps", "game/wp_trip_mine.cpp:laserTrapThink", "game/wp_trip_mine.cpp:WP_prox_mine_think"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"arm": "open", "limit": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "source": [
+            "game/wp_trip_mine.cpp:WP_PlaceLaserTrap",
+            "game/wp_trip_mine.cpp:WP_RemoveOldTraps",
+            "game/wp_trip_mine.cpp:laserTrapThink",
+            "game/wp_trip_mine.cpp:WP_prox_mine_think"
+          ],
+          "classification": "common",
+          "notes": "The planting path arms attached mines and caps the owner inventory at ten by retiring the oldest.",
+          "status": {
+            "arm": "implemented",
+            "limit": "implemented"
+          },
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-outcomes",
+          "owner": "src/game/jkx/weapon/DeployedCharge.cpp:jkxDeployedCharge::Launch",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/g_weapon.c:WP_PlaceLaserTrap", "game/g_weapon.c:laserTrapThink", "game/g_weapon.c:laserTrapExplode", "game/g_weapon.c:laserTrapDelayedExplode", "game/g_weapon.c:touchLaserTrap", "game/g_weapon.c:laserTrapStick", "game/g_weapon.c:TrapThink", "game/g_weapon.c:CreateLaserTrap"],
@@ -4706,11 +4773,20 @@
           "outcomeEvidence": {"remote": "jkx-mp-parity.md#empty-detpack-selection-and-player-contact"}
         },
         "jk3sp": {
-          "source": ["game/wp_det_pack.cpp:WP_DropDetPack", "game/wp_det_pack.cpp:WP_FireDetPack", "game/wp_det_pack.cpp:charge_stick"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"mount": "open", "remote": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "source": [
+            "game/wp_det_pack.cpp:WP_DropDetPack",
+            "game/wp_det_pack.cpp:WP_FireDetPack",
+            "game/wp_det_pack.cpp:charge_stick"
+          ],
+          "classification": "common",
+          "notes": "Primary places charges and alternate requests detonation of the owner set.",
+          "status": {
+            "mount": "implemented",
+            "remote": "implemented"
+          },
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-outcomes",
+          "owner": "src/game/jkx/weapon/WeaponDetPack.cpp:jkxWeaponDetPack::ProcessTrigger",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/g_weapon.c:WP_DropDetPack", "game/g_weapon.c:charge_stick", "game/g_weapon.c:DetPackBlow", "game/g_weapon.c:drop_charge", "game/g_weapon.c:BlowDetpacks"],
@@ -8000,11 +8076,18 @@
           "reviewed": ["game/bg_pmove.c:PM_Weapon"]
         },
         "jk3sp": {
-          "source": ["game/bg_pmove.cpp:PM_Weapon"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"poll": "open", "restrictions": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "source": [
+            "game/bg_pmove.cpp:PM_Weapon"
+          ],
+          "classification": "parameterized",
+          "notes": "Shared trigger checks the firing deadline. The complete interruption and holdable matrix remains unqualified.",
+          "status": {
+            "poll": "implemented",
+            "restrictions": "partial"
+          },
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-outcomes",
+          "owner": "src/game/jkx/weapon/Weapon.cpp:jkxWeapon::State_Idle",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/bg_pmove.c:PM_Weapon"],
@@ -8037,11 +8120,19 @@
           "reference": "jkx-weapon-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/g_weapon.cpp:FireWeapon", "game/NPC_combat.cpp:NPC_AimAdjust", "game/NPC_combat.cpp:WeaponThink"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"profile": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "source": [
+            "game/g_weapon.cpp:FireWeapon",
+            "game/NPC_combat.cpp:NPC_AimAdjust",
+            "game/NPC_combat.cpp:WeaponThink"
+          ],
+          "classification": "specialized",
+          "notes": "NPC shooters consume the shared firing profile and branch for specialist equipment.",
+          "status": {
+            "profile": "implemented"
+          },
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-outcomes",
+          "owner": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::AttackRanged",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/g_weapon.c:FireWeapon", "game/NPC_combat.c:NPC_AimAdjust", "game/NPC_combat.c:WeaponThink"],
@@ -8074,11 +8165,19 @@
           "reference": "jkx-weapon-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/g_weapon.cpp:CalcMuzzlePoint", "game/g_weapon.cpp:WP_TraceSetStart"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"socket": "open", "clear": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "source": [
+            "game/g_weapon.cpp:CalcMuzzlePoint",
+            "game/g_weapon.cpp:WP_TraceSetStart"
+          ],
+          "classification": "common",
+          "notes": "The equipped muzzle supplies a world transform. Obstruction fallback needs comparison across rigs.",
+          "status": {
+            "socket": "implemented",
+            "clear": "partial"
+          },
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-outcomes",
+          "owner": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::GetAttachedMuzzle",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/g_weapon.c:CalcMuzzlePoint", "game/g_weapon.c:WP_TraceSetStart"],
@@ -8111,11 +8210,19 @@
           "reference": "jkx-weapon-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/wp_repeater.cpp:WP_RepeaterMainFire", "game/wp_repeater.cpp:WP_RepeaterAltFire"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"mode": "open", "arc": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "source": [
+            "game/wp_repeater.cpp:WP_RepeaterMainFire",
+            "game/wp_repeater.cpp:WP_RepeaterAltFire"
+          ],
+          "classification": "parameterized",
+          "notes": "Profile distinguishes primary spread and alternate cost. The launch path adds the alternate vertical component.",
+          "status": {
+            "mode": "implemented",
+            "arc": "implemented"
+          },
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-outcomes",
+          "owner": "src/game/jkx/weapon/WeaponRepeater.cpp:jkxWeaponRepeater::FireProfile",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/g_weapon.c:WP_RepeaterMainFire", "game/g_weapon.c:WP_RepeaterAltFire", "game/g_weapon.c:WP_FireRepeater"],
@@ -8148,11 +8255,20 @@
           "reference": "jkx-weapon-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/wp_demp2.cpp:WP_DEMP2_AltFire", "game/wp_demp2.cpp:DEMP2_AltRadiusDamage", "game/wp_demp2.cpp:WP_DEMP2_MainFire"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"charge": "open", "radius": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "source": [
+            "game/wp_demp2.cpp:WP_DEMP2_AltFire",
+            "game/wp_demp2.cpp:DEMP2_AltRadiusDamage",
+            "game/wp_demp2.cpp:WP_DEMP2_MainFire"
+          ],
+          "classification": "parameterized",
+          "notes": "Alternate release passes a charge count. Full expanding wave contact remains unqualified.",
+          "status": {
+            "charge": "implemented",
+            "radius": "partial"
+          },
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-outcomes",
+          "owner": "src/game/jkx/weapon/WeaponDEMP2.cpp:jkxWeaponDEMP2::ProcessTrigger",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/g_weapon.c:WP_DEMP2_AltFire", "game/g_weapon.c:DEMP2_AltRadiusDamage", "game/g_weapon.c:WP_DEMP2_MainFire", "game/g_weapon.c:DEMP2_AltDetonate", "game/g_weapon.c:WP_FireDEMP2"],
@@ -8185,11 +8301,23 @@
           "reference": "jkx-weapon-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/wp_flechette.cpp:WP_FlechetteMainFire", "game/wp_flechette.cpp:WP_FlechetteAltFire"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"pellets": "open", "grenades": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "source": [
+            "game/wp_flechette.cpp:WP_FlechetteMainFire",
+            "game/wp_flechette.cpp:WP_FlechetteAltFire"
+          ],
+          "classification": "parameterized",
+          "notes": "SP firing profiles request six pellets or two alternate grenades. Academy timing overrides retain both counts.",
+          "status": {
+            "pellets": "implemented",
+            "grenades": "implemented"
+          },
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-outcomes",
+          "owner": "src/game/jkx/weapon/WeaponFlechette.cpp:jkxWeaponFlechette::FireProfile",
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "game/wp_flechette.cpp:WP_FlechetteMainFire",
+            "game/wp_flechette.cpp:WP_FlechetteAltFire"
+          ]
         },
         "jk3mp": {
           "source": ["game/g_weapon.c:WP_FlechetteMainFire", "game/g_weapon.c:WP_FlechetteAltFire", "game/g_weapon.c:WP_CreateFlechetteBouncyThing", "game/g_weapon.c:WP_FireFlechette"],
@@ -8228,11 +8356,19 @@
           "reviewed": ["game/g_weapon.c:WP_FireRocket", "game/g_weapon.c:rocketThink"]
         },
         "jk3sp": {
-          "source": ["game/wp_rocket_launcher.cpp:WP_FireRocket", "game/wp_rocket_launcher.cpp:rocketThink"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"lock": "open", "release": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "source": [
+            "game/wp_rocket_launcher.cpp:WP_FireRocket",
+            "game/wp_rocket_launcher.cpp:rocketThink"
+          ],
+          "classification": "common",
+          "notes": "Target acquisition and release use the same weapon lock state. This does not cover subsequent steering.",
+          "status": {
+            "lock": "implemented",
+            "release": "implemented"
+          },
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-outcomes",
+          "owner": "src/game/jkx/weapon/WeaponRocket.cpp:jkxWeaponRocket::UpdateLock",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/g_weapon.c:WP_FireRocket", "game/g_weapon.c:rocketThink"],
@@ -8265,11 +8401,18 @@
           "reference": "jkx-weapon-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/g_items.cpp:Pickup_Weapon", "game/g_items.cpp:Add_Ammo2"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"grant": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "source": [
+            "game/g_items.cpp:Pickup_Weapon",
+            "game/g_items.cpp:Add_Ammo2"
+          ],
+          "classification": "specialized",
+          "notes": "Campaign pickup policy resolves the native ammunition class and gates the additional slot by actor title.",
+          "status": {
+            "grant": "implemented"
+          },
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-outcomes",
+          "owner": "src/game/jkx/weapon/ArsenalPickup.cpp:jkxArsenalPickup::GiveToPlayer",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/g_items.c:Pickup_Weapon"],
@@ -8309,15 +8452,23 @@
           "outcomeEvidence": {"remote": "jkx-mp-parity.md#empty-detpack-selection-and-player-contact"}
         },
         "jk3sp": {
-          "source": ["cgame/cg_weapons.cpp:CG_OutOfAmmoChange", "cgame/cg_playerstate.cpp:CG_CheckAmmo"],
+          "source": [
+            "cgame/cg_weapons.cpp:CG_OutOfAmmoChange",
+            "cgame/cg_playerstate.cpp:CG_CheckAmmo"
+          ],
           "classification": "parameterized",
-          "notes": "The downward search decodes the campaign pistol by actor title. Live depletion and switching deadlines remain open.",
-          "status": {"replace": "partial", "remote": "open"},
+          "notes": "The SP search decodes slots by title and checks owned remote charges before rejecting zero reserve. Live depletion remains unqualified.",
+          "status": {
+            "replace": "implemented",
+            "remote": "implemented"
+          },
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::OutOfAmmoChange",
           "fixture": "tools/tests/native/JK2CombatPolicyTest.cpp",
-          "reviewed": ["cgame/cg_weapons.cpp:CG_OutOfAmmoChange"],
-          "reference": "jkx-weapon-source-inventory.md#campaign-depletion"
+          "reviewed": [
+            "cgame/cg_weapons.cpp:CG_OutOfAmmoChange"
+          ],
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-outcomes"
         },
         "jk3mp": {
           "source": ["cgame/cg_weapons.c:CG_OutOfAmmoChange", "cgame/cg_playerstate.c:CG_CheckAmmo"],
@@ -10510,15 +10661,26 @@
           "reviewed": ["game/bg_pmove.c:PM_BeginWeaponChange", "game/bg_pmove.c:PM_FinishWeaponChange"]
         },
         "jk3sp": {
-          "source": ["game/bg_pmove.cpp:PM_BeginWeaponChange", "game/bg_pmove.cpp:PM_FinishWeaponChange", "cgame/cg_weapons.cpp:CG_NextWeapon_f", "cgame/cg_weapons.cpp:CG_PrevWeapon_f"],
+          "source": [
+            "game/bg_pmove.cpp:PM_BeginWeaponChange",
+            "game/bg_pmove.cpp:PM_FinishWeaponChange",
+            "cgame/cg_weapons.cpp:CG_NextWeapon_f",
+            "cgame/cg_weapons.cpp:CG_PrevWeapon_f"
+          ],
           "classification": "specialized",
           "notes": "JKX chooses owned candidates in Academy order. Native lowering and raising reached the requested slots. The 200/500 ms and selector handoff boundaries pass native policy checks.",
-          "status": {"select": "partial", "windows": "partial"},
-          "reference": "jkx-weapon-source-inventory.md#academy-selection-timing",
+          "status": {
+            "select": "implemented",
+            "windows": "partial"
+          },
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-outcomes",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::CycleWeaponJK3",
           "fixture": "tools/tests/jkx_campaign_fire.py",
-          "reviewed": ["cgame/cg_weapons.cpp:CG_NextWeapon_f", "cgame/cg_weapons.cpp:CG_PrevWeapon_f"]
+          "reviewed": [
+            "cgame/cg_weapons.cpp:CG_NextWeapon_f",
+            "cgame/cg_weapons.cpp:CG_PrevWeapon_f"
+          ]
         },
         "jk3mp": {
           "source": ["game/bg_pmove.c:PM_BeginWeaponChange", "game/bg_pmove.c:PM_FinishWeaponChange"],
