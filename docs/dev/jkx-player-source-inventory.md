@@ -189,3 +189,5 @@ P04 native trace mapping. TraceRollPath tests the nearest solid or player clip a
 P04 runtime evidence. [Pit and Yavin1b](jkx-sp-parity.md#shared-campaign-roll-verification) passed all 18 admission and recovery scenarios. The live combat exception applies only to path preflight. The normal physics hull still owns traversal.
 
 [Academy arsenal baseline](jkx-weapon-source-inventory.md#academy-arsenal-baseline). Native inventory slot, selected weapon and retail command number have distinct meanings. Check acquisition and restoration separately.
+
+See [mobile vehicle ownership and outstanding dependencies](jkx-vehicle-source-inventory.md#state-and-consumers).

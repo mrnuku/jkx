@@ -18,7 +18,7 @@ REPORT = DOC / "jkx-parity.md"
 REGISTER = Path(__file__).with_name("parity.json")
 ROOTS = {"jk2sp": "references/OpenJK/codeJK2/", "jk2mp": mp.BASE,
          "jk3sp": "references/OpenJK/code/", "jk3mp": "references/OpenJK/codemp/"}
-AREAS = "player combat world presentation systems npc jedi saber weapon force mission network modes bots".split()
+AREAS = "player combat world presentation systems npc jedi saber weapon force mission network modes bots vehicle".split()
 CLASSES = {"common", "parameterized", "specialized", "exclusive", "native", "unresolved"}
 STATES = {"implemented", "partial", "missing", "blocked", "open"}
 

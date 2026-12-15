@@ -1,0 +1,23 @@
+# Vehicles and mounted control
+
+## Retail boundaries
+
+Source review against OpenJK 260c59c2 and Outcast MP 85f5846. The table separates decision owners from engine services. None of these mobile paths has live qualification yet.
+
+| ID | Outcast SP | Academy SP | MP comparison | JKX boundary |
+|---|---|---|---|---|
+| VH01 | [G_DriveATST](../../references/OpenJK/codeJK2/game/g_client.cpp#L1396) | [G_DriveATST](../../references/OpenJK/code/game/g_vehicles.cpp#L401) | Neither SP model swap defines MP ownership | Shared driver transfer, specialized inventory and appearance restoration |
+| VH02 | [NPC_BSATST_Default](../../references/OpenJK/codeJK2/game/AI_Atst.cpp#L318) | [NPC_BSATST_Default](../../references/OpenJK/code/game/AI_Atst.cpp#L317) | Autonomous decisions separate from prediction | NPC target and component decisions remain open |
+| VH03 | No profile loader | [BG_VehicleGetIndex](../../references/OpenJK/code/game/bg_vehicleLoad.cpp#L1635), [SP_NPC_Vehicle](../../references/OpenJK/code/game/NPC_spawn.cpp#L2101) | [Academy MP loader](../../references/OpenJK/codemp/game/bg_vehicleLoad.c#L1415) | Import by block identifier. Runtime mode and title must remain independent of model paths |
+| VH04 | No pilot dispatch | [Pilot_MasterUpdate](../../references/OpenJK/code/game/AI_GalakMech.cpp#L265) | No SP pilot policy inferred from usercmd replay | SCF_PILOT can consume the NPC tick before ordinary combat |
+| VH05 | Fixed emplacement | Legacy walker and configurable seats differ | Outcast MP emplacements lack Academy piloting | Native [Drive](../../src/game/vehicle/VehicleController.cpp#L50) owns driver registration. JKX must select eligibility and safe exits |
+
+## State and consumers
+
+* Legacy use toggles AT-ST class, hull, shield, view overrides and mounted inventory. Outcast clears both ammo pools and selects Bryar on exit. Restoring a fixed Kyle mesh in Academy would discard customization. A separate Q4 seat can keep the rider identity intact.
+* An autonomous walker takes NPC enemy and attack timers as input. Component loss must change available attacks even without a driver. A spawned configurable walker instead reads its own profile and rider commands.
+* Academy [speeder](../../references/OpenJK/code/game/SpeederNPC.cpp), [walker](../../references/OpenJK/code/game/WalkerNPC.cpp) and [animal](../../references/OpenJK/code/game/AnimalNPC.cpp) callbacks process forward input, speed in game units per second and orientation separately. Turbo and boarding deadlines use game milliseconds. Native physics owns contact and displacement.
+* Pilot loss of enemy requests a jump off when greetEnt exists. Before confusionTime expires a controlled vehicle can enter out-of-control with a 10,000 ms death delay. An established owner returns early. This decision belongs to pilot AI independently of the boss implementation in the same file.
+* [Network handoff](jkx-network-source-inventory.md) remains deferred. Academy MP requires a distinct predicted vehicle, pilot command replay and ownership reconciliation on ejection. Stationary emplacement coverage gives no mobile credit.
+
+The SP parser misses conditional movement bodies for [walker](../../references/OpenJK/code/game/WalkerNPC.cpp#L148) and [animal](../../references/OpenJK/code/game/AnimalNPC.cpp#L190). Dashboard mappings use their registration functions until direct indexing works.

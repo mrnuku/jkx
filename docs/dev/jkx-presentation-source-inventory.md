@@ -189,3 +189,5 @@ Academy NPC speech selection uses the same three-second failed-push and deflecti
 ### Academy specialist voices
 
 The native combat plan deduplicates NPC snd profiles. The existing voice importer resolves misc MP3 and WAV cues for these profiles and writes voice entity definitions plus native sound shaders. The staged roster check verified 31 Tusken, 29 Noghri, 50 Kothos and 52 Dark Rosh samples. Both twins use the same profile. This checks asset resolution, leaving audible playback and contextual line choices unverified.
+
+See [mobile vehicle ownership and outstanding dependencies](jkx-vehicle-source-inventory.md#state-and-consumers).

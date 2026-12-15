@@ -79,6 +79,8 @@ def owner(path):
     if ("/jk2mp/ai/Bot" in path or "/mp/ai/Bot" in path or "/botlib/" in path or "/bots/" in path or name in {"botroute", "q3arena"}
             or name in {"ai_wpnav", "ai_util"} or name.startswith(("ai_main", "ai_dmq3", "ai_team", "g_bot"))):
         return "bots"
+    if name in {"g_vehicles", "bg_vehicleload", "speedernpc", "walkernpc", "animalnpc", "ai_atst", "q3vehicles"}:
+        return "vehicle"
     if name in ("cg_predict", "cg_snapshot", "g_svcmds", "g_cmds", "network"):
         return "network"
     if name in ("g_team", "g_session", "g_tournament", "multiplayergame"):

@@ -357,3 +357,5 @@ Yavin1b controlled humanoids showed a 19-point stick hit followed by fall 3 and 
 Academy SP PM_Weapon applies Rage after weapon-specific delay selection. jkxWeaponFire::Profile supplies the adjusted delay for ordinary firing. Reload, charge thresholds and MP prediction deadlines remain separate. The 401 ms native example resolves to 300 and 601 ms during Rage and recovery.
 
 NPC fire arbitration - 2026-12-14. See N02 in the [NPC inventory](jkx-npc-source-inventory.md). ProtectedOpponent checks the live target at action selection and delivery. The Jan fixture covers surrender, forced march and resumed fire. Academy uses the same allied rule with source evidence only.
+
+See [mobile vehicle ownership and outstanding dependencies](jkx-vehicle-source-inventory.md#state-and-consumers).

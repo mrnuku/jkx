@@ -6,6 +6,312 @@
   "previous": {},
   "responsibilities": [
     {
+      "id": "vehicle.legacy",
+      "area": "vehicle",
+      "weight": 2,
+      "outcomes": {
+        "behavior": "Transfer control and restore rider inventory and appearance"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-vehicle-source-inventory.md",
+          "source": [
+            "game/g_client.cpp:G_DriveATST"
+          ],
+          "classification": "specialized",
+          "notes": "Transfer control and restore rider inventory and appearance. No mobile runtime owner qualified.",
+          "status": {
+            "behavior": "missing"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-vehicle-source-inventory.md",
+          "excluded": "SP-only decision or absent family. Academy network handoff is tracked separately."
+        },
+        "jk3sp": {
+          "reference": "jkx-vehicle-source-inventory.md",
+          "source": [
+            "game/g_vehicles.cpp:G_DriveATST"
+          ],
+          "classification": "specialized",
+          "notes": "Transfer control and restore rider inventory and appearance. No mobile runtime owner qualified.",
+          "status": {
+            "behavior": "missing"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-vehicle-source-inventory.md",
+          "excluded": "SP-only decision or absent family. Academy network handoff is tracked separately."
+        }
+      }
+    },
+    {
+      "id": "vehicle.autonomous",
+      "area": "vehicle",
+      "weight": 2,
+      "outcomes": {
+        "behavior": "Select autonomous walker attack and account for component loss"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-vehicle-source-inventory.md",
+          "source": [
+            "game/AI_Atst.cpp:NPC_BSATST_Default"
+          ],
+          "classification": "specialized",
+          "notes": "Select autonomous walker attack and account for component loss. No mobile runtime owner qualified.",
+          "status": {
+            "behavior": "missing"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-vehicle-source-inventory.md",
+          "excluded": "SP-only decision or absent family. Academy network handoff is tracked separately."
+        },
+        "jk3sp": {
+          "reference": "jkx-vehicle-source-inventory.md",
+          "source": [
+            "game/AI_Atst.cpp:NPC_BSATST_Default"
+          ],
+          "classification": "specialized",
+          "notes": "Select autonomous walker attack and account for component loss. No mobile runtime owner qualified.",
+          "status": {
+            "behavior": "missing"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-vehicle-source-inventory.md",
+          "excluded": "SP-only decision or absent family. Academy network handoff is tracked separately."
+        }
+      }
+    },
+    {
+      "id": "vehicle.profile",
+      "area": "vehicle",
+      "weight": 2,
+      "outcomes": {
+        "behavior": "Resolve authored vehicle block and equipment dependencies"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-vehicle-source-inventory.md",
+          "excluded": "SP-only decision or absent family. Academy network handoff is tracked separately."
+        },
+        "jk2mp": {
+          "reference": "jkx-vehicle-source-inventory.md",
+          "excluded": "SP-only decision or absent family. Academy network handoff is tracked separately."
+        },
+        "jk3sp": {
+          "reference": "jkx-vehicle-source-inventory.md",
+          "source": [
+            "game/bg_vehicleLoad.cpp:BG_VehicleGetIndex"
+          ],
+          "classification": "exclusive",
+          "notes": "Resolve authored vehicle block and equipment dependencies. No mobile runtime owner qualified.",
+          "status": {
+            "behavior": "missing"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-vehicle-source-inventory.md",
+          "source": [
+            "game/bg_vehicleLoad.c:BG_VehicleGetIndex"
+          ],
+          "classification": "specialized",
+          "notes": "Resolve authored vehicle block and equipment dependencies. No mobile runtime owner qualified.",
+          "status": {
+            "behavior": "missing"
+          }
+        }
+      }
+    },
+    {
+      "id": "vehicle.boarding",
+      "area": "vehicle",
+      "weight": 2,
+      "outcomes": {
+        "behavior": "Spawn the correct family and transfer seat ownership"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-vehicle-source-inventory.md",
+          "excluded": "SP-only decision or absent family. Academy network handoff is tracked separately."
+        },
+        "jk2mp": {
+          "reference": "jkx-vehicle-source-inventory.md",
+          "excluded": "SP-only decision or absent family. Academy network handoff is tracked separately."
+        },
+        "jk3sp": {
+          "reference": "jkx-vehicle-source-inventory.md",
+          "source": [
+            "game/NPC_spawn.cpp:SP_NPC_Vehicle"
+          ],
+          "classification": "exclusive",
+          "notes": "Spawn the correct family and transfer seat ownership. No mobile runtime owner qualified.",
+          "status": {
+            "behavior": "missing"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-vehicle-source-inventory.md",
+          "excluded": "SP-only decision or absent family. Academy network handoff is tracked separately."
+        }
+      }
+    },
+    {
+      "id": "vehicle.speeder",
+      "area": "vehicle",
+      "weight": 2,
+      "outcomes": {
+        "behavior": "Apply throttle, steering and turbo deadlines"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-vehicle-source-inventory.md",
+          "excluded": "SP-only decision or absent family. Academy network handoff is tracked separately."
+        },
+        "jk2mp": {
+          "reference": "jkx-vehicle-source-inventory.md",
+          "excluded": "SP-only decision or absent family. Academy network handoff is tracked separately."
+        },
+        "jk3sp": {
+          "reference": "jkx-vehicle-source-inventory.md",
+          "source": [
+            "game/SpeederNPC.cpp:ProcessMoveCommands"
+          ],
+          "classification": "exclusive",
+          "notes": "Apply throttle, steering and turbo deadlines. No mobile runtime owner qualified.",
+          "status": {
+            "behavior": "missing"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-vehicle-source-inventory.md",
+          "source": [
+            "game/SpeederNPC.c:ProcessMoveCommands"
+          ],
+          "classification": "specialized",
+          "notes": "Apply throttle, steering and turbo deadlines. No mobile runtime owner qualified.",
+          "status": {
+            "behavior": "missing"
+          }
+        }
+      }
+    },
+    {
+      "id": "vehicle.animal",
+      "area": "vehicle",
+      "weight": 2,
+      "outcomes": {
+        "behavior": "Choose gait and recover after release"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-vehicle-source-inventory.md",
+          "excluded": "SP-only decision or absent family. Academy network handoff is tracked separately."
+        },
+        "jk2mp": {
+          "reference": "jkx-vehicle-source-inventory.md",
+          "excluded": "SP-only decision or absent family. Academy network handoff is tracked separately."
+        },
+        "jk3sp": {
+          "reference": "jkx-vehicle-source-inventory.md",
+          "source": [
+            "game/AnimalNPC.cpp:G_SetAnimalVehicleFunctions"
+          ],
+          "classification": "exclusive",
+          "notes": "Choose gait and recover after release. No mobile runtime owner qualified.",
+          "status": {
+            "behavior": "missing"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-vehicle-source-inventory.md",
+          "source": [
+            "game/AnimalNPC.c:ProcessMoveCommands"
+          ],
+          "classification": "specialized",
+          "notes": "Choose gait and recover after release. No mobile runtime owner qualified.",
+          "status": {
+            "behavior": "missing"
+          }
+        }
+      }
+    },
+    {
+      "id": "vehicle.walker",
+      "area": "vehicle",
+      "weight": 2,
+      "outcomes": {
+        "behavior": "Process configurable walker commands"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-vehicle-source-inventory.md",
+          "excluded": "SP-only decision or absent family. Academy network handoff is tracked separately."
+        },
+        "jk2mp": {
+          "reference": "jkx-vehicle-source-inventory.md",
+          "excluded": "SP-only decision or absent family. Academy network handoff is tracked separately."
+        },
+        "jk3sp": {
+          "reference": "jkx-vehicle-source-inventory.md",
+          "source": [
+            "game/WalkerNPC.cpp:G_SetWalkerVehicleFunctions"
+          ],
+          "classification": "exclusive",
+          "notes": "Process configurable walker commands. No mobile runtime owner qualified.",
+          "status": {
+            "behavior": "missing"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-vehicle-source-inventory.md",
+          "source": [
+            "game/WalkerNPC.c:ProcessMoveCommands"
+          ],
+          "classification": "specialized",
+          "notes": "Process configurable walker commands. No mobile runtime owner qualified.",
+          "status": {
+            "behavior": "missing"
+          }
+        }
+      }
+    },
+    {
+      "id": "vehicle.pilot",
+      "area": "vehicle",
+      "weight": 2,
+      "outcomes": {
+        "behavior": "Acquire a seat, pursue and disengage on enemy loss"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-vehicle-source-inventory.md",
+          "excluded": "SP-only decision or absent family. Academy network handoff is tracked separately."
+        },
+        "jk2mp": {
+          "reference": "jkx-vehicle-source-inventory.md",
+          "excluded": "SP-only decision or absent family. Academy network handoff is tracked separately."
+        },
+        "jk3sp": {
+          "reference": "jkx-vehicle-source-inventory.md",
+          "source": [
+            "game/AI_GalakMech.cpp:Pilot_MasterUpdate"
+          ],
+          "classification": "exclusive",
+          "notes": "Acquire a seat, pursue and disengage on enemy loss. No mobile runtime owner qualified.",
+          "status": {
+            "behavior": "missing"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-vehicle-source-inventory.md",
+          "excluded": "SP-only decision or absent family. Academy network handoff is tracked separately."
+        }
+      }
+    },
+    {
       "id": "npc.specialist-dispatch",
       "weight": 1,
       "area": "npc",
