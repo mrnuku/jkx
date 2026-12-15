@@ -2268,6 +2268,72 @@
       }
     },
     {
+      "id": "mission.model-frames",
+      "weight": 1,
+      "area": "mission",
+      "outcomes": {
+        "range": "Assign start, end and explicit shader frames independently",
+        "playback": "Verify authored switch animation and following activation in game"
+      },
+      "variants": {
+        "jk2sp": {
+          "source": [
+            "game/Q3_Interface.cpp:Q3_SetStartFrame",
+            "game/Q3_Interface.cpp:Q3_SetEndFrame",
+            "game/Q3_Interface.cpp:Q3_SetAnimFrame"
+          ],
+          "decisionOwner": "JKX",
+          "classification": "common",
+          "notes": "JKX interprets frame limits. Native shader parameters and scheduled events carry the selected frame.",
+          "status": {
+            "range": "implemented",
+            "playback": "open"
+          },
+          "owner": "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_SetBrushFrame",
+          "reference": "jkx-mission-source-inventory.md#scripted-model-frames",
+          "reviewed": [
+            "game/Q3_Interface.cpp:Q3_SetStartFrame",
+            "game/Q3_Interface.cpp:Q3_SetEndFrame",
+            "game/Q3_Interface.cpp:Q3_SetAnimFrame"
+          ]
+        },
+        "jk2mp": {
+          "excluded": "No SP campaign scripting.",
+          "reference": "jkx-mission-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": [
+            "game/Q3_Interface.cpp:Q3_SetStartFrame",
+            "game/Q3_Interface.cpp:Q3_SetEndFrame",
+            "game/Q3_Interface.cpp:Q3_SetAnimFrame"
+          ],
+          "decisionOwner": "JKX",
+          "classification": "common",
+          "notes": "JKX interprets frame limits. Native shader parameters and scheduled events carry the selected frame.",
+          "status": {
+            "range": "implemented",
+            "playback": "open"
+          },
+          "owner": "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_SetBrushFrame",
+          "reference": "jkx-mission-source-inventory.md#scripted-model-frames",
+          "reviewed": [
+            "game/Q3_Interface.cpp:Q3_SetStartFrame",
+            "game/Q3_Interface.cpp:Q3_SetEndFrame",
+            "game/Q3_Interface.cpp:Q3_SetAnimFrame"
+          ],
+          "ownershipPlan": {
+            "owner": "JKX",
+            "confidence": "Confirmed",
+            "basis": "JKX interprets frame limits. Native shader parameters and scheduled events carry the selected frame."
+          }
+        },
+        "jk3mp": {
+          "excluded": "No SP campaign scripting.",
+          "reference": "jkx-mission-source-inventory.md"
+        }
+      }
+    },
+    {
       "id": "mission.alignment", "weight": 1, "area": "mission",
       "outcomes": {"silent": "Complete an objective without notification", "status": "Expose alignment status to ICARUS", "team": "Apply the dark-side allegiance and saber policy"},
       "variants": {

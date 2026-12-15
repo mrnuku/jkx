@@ -1045,10 +1045,13 @@ static bool FormatSourceParmSet( const icarusView_t &script, const icarusInstruc
 		}
 	}
 	const bool offset = AsciiEqual( field, "set_z_offset" );
-	const bool aim	  = AsciiEqual( field, "set_aim" );
+	const bool aim		  = AsciiEqual( field, "set_aim" );
+	const bool startFrame = AsciiEqual( field, "set_startframe" );
+	const bool endFrame	  = AsciiEqual( field, "set_endframe" );
 	char	   prefix[ 5 ];
 	idStr::snPrintf( prefix, sizeof( prefix ), "%.4s", field );
-	if ( slot == 0 || ( !offset && !aim && ( !FloatVariableName( field ) || AsciiEqual( prefix, "set_" ) ) ) ) {
+	if ( slot == 0 || ( !offset && !aim && !startFrame && !endFrame &&
+						( !FloatVariableName( field ) || AsciiEqual( prefix, "set_" ) ) ) ) {
 		return false;
 	}
 	const int	byteOffset	= instruction.offset;
@@ -1060,7 +1063,11 @@ static bool FormatSourceParmSet( const icarusView_t &script, const icarusInstruc
 	if ( written < 0 || written >= int( sizeof( line ) ) ) {
 		return false;
 	}
-	if ( aim ) {
+	if ( startFrame || endFrame ) {
+		idStr::snPrintf( line + written, sizeof( line ) - written,
+						 "\tif ( !owner.jkxSetBrushFrame( %d, sys.strToFloat( jkxParm%d ) ) ) { return%s; }\n",
+						 startFrame ? 3 : 2, byteOffset, returnValue );
+	} else if ( aim ) {
 		idStr::snPrintf( line + written, sizeof( line ) - written,
 						 "\tif ( !owner.jkxSetActor( \"SET_AIM\", sys.strToFloat( jkxParm%d ) ) ) { return%s; }\n",
 						 byteOffset, returnValue );
@@ -2162,7 +2169,8 @@ static bool FormatBrushSet( const icarusView_t &script, const icarusInstruction_
 	const bool setMode	  = AsciiEqual( field, "set_shader_anim" );
 	const bool setVisible = AsciiEqual( field, "set_func_usable_visible" );
 	const bool setEnd	  = AsciiEqual( field, "set_endframe" );
-	if ( !setMode && !setVisible && !setEnd && !AsciiEqual( field, "set_animframe" ) ) {
+	const bool setStart	  = AsciiEqual( field, "set_startframe" );
+	if ( !setMode && !setVisible && !setStart && !setEnd && !AsciiEqual( field, "set_animframe" ) ) {
 		return false;
 	}
 	icarusMember_t operand;
@@ -2194,7 +2202,11 @@ static bool FormatBrushSet( const icarusView_t &script, const icarusInstruction_
 		return true;
 	}
 	idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxSetBrushFrame( %d, %d ) ) { return%s; }\n",
-					 setMode ? 1 : ( setEnd ? 2 : 0 ), value, taskBody ? " 0" : "" );
+					 setMode	? 1
+					 : setStart ? 3
+					 : setEnd	? 2
+								: 0,
+					 value, taskBody ? " 0" : "" );
 	return true;
 }
 
