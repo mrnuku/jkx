@@ -711,7 +711,9 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 		idStr path = library.GetString( entry[ 1 ] );
 		if ( gaits && gaits->FindKey( alias ) ) {
 			path = gaits->GetString( alias );
-		} else if ( companion && ( alias == "run" || alias == "walk" ) ) {
+		} else if ( ( companion || role.Find( "cin_yavin1b_" ) == 0 ) && ( alias == "run" || alias == "walk" ) ) {
+			// The second scene uses scripted navigation. These standard humanoid
+			// gaits carry the default NPC root travel (walk 90, run 300 units/s).
 			path = "models/jk3/rosh_penin_" + alias + ".md5anim";
 		}
 		if ( !BindClip( out, alias, path ) ) {

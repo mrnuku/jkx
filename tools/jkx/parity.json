@@ -2562,7 +2562,7 @@
           "notes": "JKX resolves the Academy cinematic model prefix at spawn and binds retail clip names through native model declarations.",
           "status": {
             "binding": "implemented",
-            "playback": "open"
+            "playback": "implemented"
           },
           "owner": "src/game/jkx/jk3sp/Character.cpp:characterSelection_t::Apply",
           "reference": "jkx-mission-source-inventory.md#academy-cinematic-animation-banks",
@@ -5347,8 +5347,8 @@
           "ownershipPlan": {"owner": "JKX", "confidence": "Confirmed", "basis": "The Academy tree script requests the collision change."},
           "source": ["game/Q3_Interface.cpp:Q3_SetSolid"],
           "classification": "specialized",
-          "notes": "The first route opened and Rosh advanced after the player moved clear. The test did not cover continuous traversal or his second crossing.",
-          "status": {"passage": "implemented", "second": "open"},
+          "notes": "The first route opened and Rosh advanced after the player moved clear. The separate second crossing fixture exercised the jump, wait, saber cut, signal, three subsequent goals and both collision barriers.",
+          "status": {"passage": "implemented", "second": "implemented"},
           "reference": "jkx-mission-source-inventory.md#dynamic-callback-linkage-and-tree-solidity",
           "evidence": "jkx-sp-parity.md#2026-12-12--yavin1b-saber-input",
           "revision": "20583a745",
@@ -7236,7 +7236,7 @@
           "ownershipPlan": {"owner": "Q4+JKX", "confidence": "Confirmed", "basis": "JKX gates campaign travel before Q4 queues the session command."},
           "source": ["game/g_target.cpp:target_level_change_use"],
           "classification": "native",
-          "notes": "Normal completion and three authored skips reached Yavin1b. See Authored Academy exit qualification. The isolated outro skip reached end_level. Five Yavin1b runner bindings remain absent.",
+          "notes": "Normal completion and three authored skips reached Yavin1b. See Authored Academy exit qualification. The isolated outro skip reached end_level. The 2026-12-15 audit resolved the five absent bindings. Both outro routes requested academy1, which is not staged.",
           "status": {"queue": "implemented"},
           "evidence": "jkx-sp-parity.md#2026-12-12-yavin-cinematic-qualification",
           "revision": "20583a745",
