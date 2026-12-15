@@ -58,13 +58,19 @@ const char *idPlayer::BodyLegClip( ) const {
 	if ( !moving ) {
 		return "BOTH_STAND1";
 	}
-	if ( usercmd.forwardmove < 0 ) {
-		return running ? "BOTH_RUNBACK1" : "BOTH_WALKBACK1";
-	}
 	const bool activeSaber =
 		currentWeapon >= 0 && weaponEnabled && !hiddenWeapon &&
 		idStr::Cmp( spawnArgs.GetString( va( "def_weapon%d", currentWeapon ) ), "weapon_saber" ) == 0 &&
 		spawnArgs.GetBool( "saber_active", "1" );
+	if ( activeSaber && jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP ) {
+		const char *gait = jkx::SaberGaitJK3( spawnArgs.GetInt( "sab_style", "2" ), running, usercmd.forwardmove < 0 );
+		if ( animator.GetAnim( gait ) ) {
+			return gait;
+		}
+	}
+	if ( usercmd.forwardmove < 0 ) {
+		return running ? "BOTH_RUNBACK1" : "BOTH_WALKBACK1";
+	}
 	return running ? ( activeSaber && animator.GetAnim( "BOTH_RUN2" ) != 0 ? "BOTH_RUN2" : "BOTH_RUN1" ) : "BOTH_WALK1";
 }
 
@@ -260,7 +266,10 @@ void idPlayer::UpdateAnimState( ) {
 	} else if ( saber && spawnArgs.GetBool( "saber_active", "1" ) && physicsObj.HasGroundContacts( ) ) {
 		// JK2's ready saber follows the locomotion clip on both channels.
 		// Kyle uses WALK1; WALK2 is selected for saber-wielding NPCs.
-		if ( idStr::Cmp( legs, "BOTH_RUN2" ) == 0 || idStr::Cmp( legs, "BOTH_WALK1" ) == 0 ) {
+		const bool academyGait =
+			jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP &&
+			( !idStr::Cmpn( legs, "BOTH_RUN", 8 ) || !idStr::Cmpn( legs, "BOTH_WALK", 9 ) );
+		if ( academyGait || idStr::Cmp( legs, "BOTH_RUN2" ) == 0 || idStr::Cmp( legs, "BOTH_WALK1" ) == 0 ) {
 			torso = legs;
 		} else {
 			const int style =

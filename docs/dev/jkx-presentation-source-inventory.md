@@ -213,3 +213,9 @@ See [Selection tutorials](jkx-mission-source-inventory.md#selection-tutorials--2
 #### Academy tier completion screens
 
 See [Tier completion screens](jkx-mission-source-inventory.md#tier-completion-screens--2026-12-15) for the JK3SP-only presentation path and evidence.
+
+## Campaign locomotion
+
+PM_Footsteps and ready saber handling differ between titles. [BodyLegClip](../../src/game/jkx/gamesys/PlayerAnimation.inl "idPlayer::BodyLegClip") keeps Kyle's WALK1 and RUNBACK1. The JK3SP branch now asks the equipped rig for the authored gait by current style. [UpdateAnimState](../../src/game/jkx/gamesys/PlayerAnimation.inl "idPlayer::UpdateAnimState") follows that gait on a ready torso. The saber controller still owns cuts. MP selection is unchanged.
+
+Staged Pit verified Kyle's RUN1 (Bryar), RUN2 (saber), WALK1, CROUCH1WALK and RUNBACK1. Frame counts/rates in retail _humanoid/animation.cfg and the converted MD5 clips matched at 26/40, 26/40, 26/20, 24/20 and 10/20 respectively. No animation retiming. In Yavin1b the previous WALK1 and dual/staff RUN2 changed to WALK2, RUN_DUAL and RUN_STAFF. Observed both channels, WALKBACK_DUAL and RUNBACK2, plus T6 and A7/T7 torso actions over the matching running legs. These checks cover clip selection and travel speed, not visual foot slip or every blend frame.
