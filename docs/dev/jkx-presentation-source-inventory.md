@@ -235,3 +235,9 @@ The later [NPC cycle qualification](jkx-npc-source-inventory.md#npc-locomotion-c
 ### NPC stance blending
 
 2026-12-15. The [forward gait checks](jkx-npc-source-inventory.md#forward-gait-blends) sample actual Q4 CycleAnim and synchronized torso weights through testMission feet. Retail timing is verified for both SP titles on the Kejim lane. Sole placement and agreement during turns remain open.
+
+### Academy campaign paths
+
+Both campaigns enter [projected reticle drawing](../../src/game/jkx/gamesys/Crosshair.inl "idPlayer::DrawReticle"). Academy target classification remains partial. The [goggles command](../../src/game/gamesys/SysCmds.cpp "Cmd_UseLightAmpGoggles_f") checks the inventory item. [Presentation](../../src/game/jkx/gamesys/LightAmpGoggles.inl "idPlayerView::PresentGoggles") frees illumination on battery exhaustion.
+
+[SP bolt presentation](../../src/game/jkx/weapon/BoltProjectile.cpp "jkxBoltProjectile::Present@1") updates layers from the moving projectile and its charge, independently of the muzzle light and impact. This source review establishes shared flight drawing. It does not certify every charge appearance or remote view.
