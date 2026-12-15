@@ -142,7 +142,7 @@ The current disposition below supersedes earlier open questions only where a lat
 
 | Area | Staged evidence | Still open |
 |---|---|---|
-| Import | Five Swoops, two Tauntauns, configurable walker, separate Outcast walker assets. Six Jaden libraries resolve 57 rider aliases each. | Scripted spawns, variant skin selection, equipment effects and nonstandard pilot rigs. |
+| Import | Five Swoops, two Tauntauns, configurable walker, separate Outcast walker assets. Six Jaden libraries resolve 61 rider aliases each. | Scripted spawns, variant skin selection, equipment effects and nonstandard pilot rigs. |
 | Control | Use, forward and Jump on both legacy walkers and eight Academy profiles. Swoop ramp traversal, moving jump exits, directional entry, interrupted animal boarding and unoccupied pack travel passed. | Banks, landing response, obstructed exits, moving transfers, mounted saber actions, animal threat reactions and long routes. |
 | Combat | Both legacy banks, configurable walker and Swoop launches. Three medium autonomous walker runs per title. Paired pilot reload, gate detour, contact expiry, stationary target damage, walker component masks and lateral player rams passed. | Projectile joint attribution, damage effects, pilot ramming and hit rates, multiple obstacles, extended tactics and loss of control. |
 | Presentation | Seated rider and camera checks on four profiles, Classic gauges and primary ammunition row. | Empty ammunition and targeting feedback, audio, exhaust, damage effects, Stock and full camera transitions. |
@@ -200,3 +200,7 @@ The [course fixture](../../tools/tests/jkx_vehicle_course.py) applies lethal mou
 | Wild Tauntaun, --family wild --interrupt-boarding | 2160 / 3070 | 2336 | 243.8 units |
 
 Both runs used the Academy course. This covers immediate animal destruction. Armored mounts use delayed destruction, so those results do not establish an immediate interruption for a Swoop.
+
+### Rider hand transfers
+
+Academy SpeederNPC.cpp and AnimalNPC.cpp choose a hand change on opposing lateral input before a same-hand strike. The native character importer now retains both directions for each family. The six staged character declarations each gained four transfer aliases through convert_yavin.py character-refresh. Map geometry and lighting are unchanged.
