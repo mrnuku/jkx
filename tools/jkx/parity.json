@@ -321,7 +321,7 @@
           "classification": "exclusive",
           "owner": "src/game/jkx/jk3sp/vehicle/Pilot.inl:jkxNPC::PilotMasterUpdate",
           "decisionOwner": "JKX",
-          "notes": "Nearest free speeder within 1000 and same AAS route, retain target, board at 80 and steer through native input. Forward shots use aim distance. Flanking matches opposing speed, direction and turbo state. Ramming, avoidance and loss recovery are incomplete.",
+          "notes": "Nearest free speeder within 1000 and same AAS route, retain target, board at 80 and steer through native input. Forward shots use aim distance. Flanking matches opposing speed, direction and turbo state. Distant occlusion expires after 20 seconds across reload. Ramming, obstacle avoidance and uncontrolled abandonment remain incomplete.",
           "status": {
             "behavior": "partial"
           }
