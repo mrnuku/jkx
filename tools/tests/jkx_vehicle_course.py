@@ -14,7 +14,7 @@ FAMILIES = {
 }
 
 
-def run(q4, family, restore, destroy):
+def run(q4, family, restore, destroy, hud):
     profile, radius = FAMILIES[family]
     label = "vehicle-course-" + family
     cfg = PROFILE / "jkx/configs" / (label + ".cfg")
@@ -43,6 +43,12 @@ def run(q4, family, restore, destroy):
         at = commands.index("waitMsec 2600")
         commands[at:at+1] = ["waitMsec 1400", "saveGame course_driver", "wait 15",
                               "loadGame course_driver", "wait 3", "openq4_testInput 1000 run forward 127", "waitMsec 1200"]
+    if hud and (restore or destroy):
+        raise ValueError("Capture the HUD on the normal drive only")
+    if hud:
+        commands.insert(0, "set cg_hudStyle classic")
+        at = commands.index("openq4_testInput 2400 run forward 127")
+        commands[at+1:at+2] = ["waitMsec 1850", f'screenshot "screenshots/{label}.png"', "waitMsec 750"]
     with cfg.open("x", encoding="ascii") as output:
         output.write("\n".join(commands) + "\n")
     try:
@@ -63,7 +69,10 @@ def run(q4, family, restore, destroy):
         raise RuntimeError(f"Check walker run-start displacement {reports}")
     if family == "speeder" and not restore:
         cruise = [float(z) for z in re.findall(r"^drive \d+ ride speed=900\.0 origin=\S+ \S+ (\S+)", log, re.M)]
-        if len(cruise) < 3 or min(cruise) <= 0 or max(cruise) - min(cruise) > 2:
+        # The 250 ms log clock is independent of takeoff. Measure the final
+        # second of cruise, after the initial rise to the support plane.
+        settled = cruise[-4:]
+        if len(settled) != 4 or min(settled) < 25 or max(settled) > 29 or max(settled) - min(settled) > 2:
             raise RuntimeError(f"Unstable flat-lane hover {cruise}")
     print(family, [line for line in log.splitlines() if "openq4_viewReport:" in line or "mount " in line][-6:])
     if destroy:
@@ -89,5 +98,6 @@ if __name__ == "__main__":
     parser.add_argument("--family", choices=FAMILIES, default="walker")
     parser.add_argument("--restore", action="store_true")
     parser.add_argument("--destroy", action="store_true")
+    parser.add_argument("--hud", action="store_true")
     args = parser.parse_args()
-    run(args.q4, args.family, args.restore, args.destroy)
+    run(args.q4, args.family, args.restore, args.destroy, args.hud)

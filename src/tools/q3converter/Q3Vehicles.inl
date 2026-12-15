@@ -243,3 +243,27 @@ static bool Vehicles( assetSet_t &assets, const idStr &task ) {
 	}
 	return WriteText( "jobs/vehicles.txt", audit ) && WriteText( "def/jk3_vehicle_data.def", output );
 }
+
+// Academy ui/hud.menu, swoopvehiclehud and tauntaunhud.
+static bool VehicleHUD( assetSet_t &assets ) {
+	const char *const images[] = { "vehicle_frame.tga",		 "vehicle_grid.jpg",		"vehicle_grid2.jpg",
+								   "vehicle_turbo_tick.tga", "vehicle_health_tick.tga", "vehicle_armor_tick.tga",
+								   "vehicle_ammo_tick.tga" };
+	idStr			  materials;
+	for ( const char *image : images ) {
+		idStr name = image;
+		name.StripFileExtension( );
+		const idStr		 source = idStr( "gfx/hud/" ) + image;
+		const idStr		 path	= idStr( "textures/jk3/classic/" ) + image;
+		assetReference_t ref;
+		idList<byte>	 bytes;
+		if ( !assets.Find( source, ref ) || !assets.Read( ref, bytes, 4194304 ) ||
+			 !WriteAsset( path, bytes.Ptr( ), bytes.Num( ) ) ) {
+			return false;
+		}
+		materials += "jk3/classic/" + name + "\n{\nnoShadows\n{\nblend " +
+					 ( name.Icmpn( "vehicle_grid", 12 ) ? "blend" : "add" ) + "\nclamp\nmap " + path +
+					 "\nvertexColor\n}\n}\n";
+	}
+	return WriteText( "materials/jk3/vehicle_hud.mtr", materials );
+}

@@ -5618,6 +5618,11 @@ idPlayer::DrawHUD
 
 
 void idPlayer::DrawHUD( idUserInterface *_hud ) {
+	const rvVehicle *ride		  = vehicleController.GetVehicle( );
+	const bool		 classicMount = ride && ride->IsType( jkxMount::Type ) && jkxClassicHud::ClassicHudActive( );
+	if ( classicMount ) {
+		_hud = hud;
+	}
 	if ( objectiveSystem && gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		objectiveSystem->SetStateString( "selector_weapon_name", "" );
 		objectiveSystem->SetStateBool( "mission_notice_jk2", false );
@@ -5786,7 +5791,13 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 		if ( !gameDebug.IsHudActive( DBGHUD_ANY ) ) {
 			const rvVehicle *mounted = vehicleController.GetVehicle( );
 			const bool jk2Emplaced	 = IsJK2ForceWorld( ) && mounted != NULL && mounted->IsType( jkxEmplaced::Type );
-			if ( jk2Emplaced && jkxClassicHud::ClassicHudActive( ) ) {
+			if ( classicMount ) {
+				if ( !mounted->spawnArgs.GetBool( "legacy_walker" ) ) {
+					jkxClassicHud::DrawClassicHud( *this, idealWeapon, weaponSwitchTime, false,
+												   bossEnemy.GetEntity( ) );
+				}
+				jkxClassicHud::DrawVehicleHud( *this, *static_cast<const jkxMount *>( mounted ) );
+			} else if ( jk2Emplaced && jkxClassicHud::ClassicHudActive( ) ) {
 				jkxClassicHud::DrawClassicEmplaced( *this, *mounted );
 			} else {
 				vehicleController.DrawHUD( );

@@ -103,6 +103,7 @@ def main():
     stage(base, run, bool(args.outcast))
     if args.academy:
         publish_campaign(base, run, "vehicle-actors", "vehicle-actors.json")
+        publish_campaign(base, run, "vehicle-hud", "vehicle-hud.json")
 
 
 if __name__ == "__main__":

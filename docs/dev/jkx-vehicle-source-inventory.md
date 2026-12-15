@@ -2,7 +2,7 @@
 
 ## Retail boundaries
 
-Source review against OpenJK 260c59c2 and Outcast MP 85f5846. The table separates decision owners from engine services. None of these mobile paths has live qualification yet.
+Source review against OpenJK 260c59c2 and Outcast MP 85f5846. The table separates decision owners from engine services. Live results below cover individual decisions only.
 
 | ID | Outcast SP | Academy SP | MP comparison | JKX boundary |
 |---|---|---|---|---|
@@ -72,6 +72,12 @@ Academy's PM_Friction scales vertical momentum too, and PM_AirMove clears wish v
 
 ## Destruction and driver restoration
 
-[Academy damage](../../references/OpenJK/code/game/g_combat.cpp#L6390) rolls a 4000–5500 ms armor-depletion deadline. [EjectAll](../../references/OpenJK/code/game/g_vehicles.cpp#L1315) honors killRiderOnDeath. [Killed](../../src/game/jkx/vehicle/Mount.cpp "jkxMount::Killed") posts the deadline through Q4's saved event queue. Survivors complete the native exit before normal Q4 vehicle teardown. Legacy walkers retain Q4 destruction pending separate review.
+[Academy damage](../../references/OpenJK/code/game/g_combat.cpp#L6390) rolls a 4000 to 5500 ms armor-depletion deadline. [EjectAll](../../references/OpenJK/code/game/g_vehicles.cpp#L1315) honors killRiderOnDeath. [Killed](../../src/game/jkx/vehicle/Mount.cpp "jkxMount::Killed") posts the deadline through Q4's saved event queue. Survivors complete the native exit before normal Q4 vehicle teardown. Legacy walkers retain Q4 destruction pending separate review.
 
 With --destroy --restore, the Swoop fired once at 9456 ms (deadline 9454), releasing the rider with the saber equipped. The configurable AT-ST fired once at 9408 (deadline 9395), correctly retaining the driver for lethal teardown per its explicit flag. The original unconditional survival expectation was wrong. Tauntaun death at 5152 ms immediately released a surviving rider. These tests cover direct lethal damage, without blast damage, component loss or fire effects.
+
+## Classic instrument checks
+
+The [mounted HUD](../../src/game/jkx/hud/ClassicHudJK3.cpp "jkxClassicHud::DrawVehicleHud") uses the vehicle title for its instruments. The player panel follows the existing campaign dispatch. The native vehicle-hud batch produces the seven original Academy images and a material file. The --hud course captures confirm the Outcast blue health frame, Academy health and speed ticks, and separate player panels on the exposed rides. Speed readings come from the commanded speed. The Academy legacy overlay, independent shield and ammo channels, targeting and Stock presentation remain open.
+
+All five family runs passed the seat sequence on this build. The independent 250 ms sample clock sometimes includes an extra sample during initial lift (25.1 units). The flat hover test measures the last four cruise samples against the 27-unit support plane, with a two-unit maximum spread. The captures revealed an elevated exposed rider and excessive walker camera elevation. Those require separate attachment and view checks.

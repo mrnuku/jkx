@@ -185,6 +185,10 @@ void jkxClassicHud::DrawClassicEmplaced( const idPlayer &player, const rvVehicle
 }
 
 void jkxClassicHud::DrawHUDJK2( idPlayer &player, int selected, int switchTime, bool datapad, const idEntity *boss ) {
+	idUserInterface *playerHud = player.IsInVehicle( ) ? player.hud : player.GetHud( );
+	if ( !playerHud ) {
+		return;
+	}
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
 	if ( datapad ) {
@@ -281,7 +285,7 @@ void jkxClassicHud::DrawHUDJK2( idPlayer &player, int selected, int switchTime, 
 		return;
 	}
 	if ( boss != NULL && boss->health > 0 ) {
-		DrawClassicHealthMeter( boss->health, player.GetHud( )->GetStateInt( "boss_maxhealth" ), true );
+		DrawClassicHealthMeter( boss->health, playerHud->GetStateInt( "boss_maxhealth" ), true );
 	}
 	if ( !mp || &player == gameLocal.GetLocalPlayer( ) ) {
 		DrawClassicSelector( player, selected, switchTime );
@@ -292,8 +296,8 @@ void jkxClassicHud::DrawHUDJK2( idPlayer &player, int selected, int switchTime, 
 		renderSystem->SetUseUIViewportFor2D( viewport );
 		return;
 	}
-	const int	pickupTime = player.GetHud( )->State( ).GetInt( "pickup_until" ) - gameLocal.time;
-	const char *pickupIcon = player.GetHud( )->State( ).GetString( "itemicon" );
+	const int	pickupTime = playerHud->State( ).GetInt( "pickup_until" ) - gameLocal.time;
+	const char *pickupIcon = playerHud->State( ).GetString( "itemicon" );
 	if ( pickupTime > 0 && pickupIcon[ 0 ] ) {
 		renderSystem->SetColor4( 1, 1, 1, Min( 1.0f, pickupTime / 200.0f ) );
 		jkxClassicHud::ClassicPic( 573, 340, 48, 48, pickupIcon );
