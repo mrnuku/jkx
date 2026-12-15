@@ -13150,6 +13150,25 @@ static bool WriteExpandedPcm8( const idList<unsigned char> &bytes, idFile &file,
 	return true;
 }
 
+bool BuildCampaignSound( assetSet_t &assets, const char *member, idFile_Memory &audio ) {
+	assetReference_t source;
+	idList<byte>	 bytes;
+	const uint64_t	 limit = 16u * 1024u * 1024u;
+	if ( !ResolveIcarusSound( assets, member, source ) || !assets.Read( source, bytes, limit ) ) {
+		return false;
+	}
+	if ( idStr::CheckExtension( source.name, ".mp3" ) ) {
+		return WriteDecodedMp3( bytes, audio, limit );
+	}
+	if ( bytes.Num( ) < 44 || memcmp( bytes.Ptr( ), "RIFF", 4 ) || memcmp( bytes.Ptr( ) + 8, "WAVEfmt ", 8 ) ) {
+		return false;
+	}
+	if ( bytes[ 34 ] == 8 ) {
+		return WriteExpandedPcm8( bytes, audio, limit );
+	}
+	return bytes[ 34 ] == 16 && audio.Write( bytes.Ptr( ), bytes.Num( ) ) == bytes.Num( );
+}
+
 static bool ExportResolvedSound( assetSet_t &assets, const assetReference_t &reference, const idStr &output,
 								 uint64_t inputLimit, uint64_t *outputBudget, uint64_t *workBudget, bool expandPcm8,
 								 bool refreshOwned ) {

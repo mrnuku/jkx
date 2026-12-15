@@ -197,3 +197,5 @@ Academy SP [mounted primary reserve](jkx-vehicle-source-inventory.md#primary-amm
 ### Campaign vehicle targeting
 
 [DrawReticle](../../src/game/jkx/gamesys/Crosshair.inl) projects Classic mobile mount aim and leaves Stock to the native cursor. See the [five profile switching checks](jkx-vehicle-source-inventory.md#classic-mounted-reticle).
+
+Vehicle audio uses positional Q4 channels. See [occupied mount sounds](jkx-vehicle-source-inventory.md#occupied-mount-sounds) for the import counts, missing turbo asset and muted checks.

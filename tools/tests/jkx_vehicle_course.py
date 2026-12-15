@@ -1,6 +1,7 @@
 """Exercise native Use and driver handoff on the isolated Academy course."""
 import argparse
 import re
+import wave
 from pathlib import Path
 
 from jkx_academy_force import PROFILE, ROOT, RUNTIME, native_run
@@ -119,6 +120,51 @@ def components(q4, title, restore):
         raise RuntimeError(f"Walker damage boundary failed {events}")
     if int(events[1][2], 16).bit_count() != 2 or shots != ["3", "4", "1"]:
         raise RuntimeError(f"Walker component state failed {events} {shots}")
+
+
+def sound(q4, family, restore):
+    if family not in ("walker", "speeder", "animal"):
+        raise ValueError("Select an Academy walker, speeder or animal")
+    # Verify the staged bindings and audio payloads even when output is muted.
+    game = RUNTIME / "jkx"
+    actors = (game / "def/jk3_vehicle_actors.def").read_text(encoding="utf-8")
+    shaders = (game / "sound/jk3_mounts.sndshd").read_text(encoding="utf-8")
+    bindings = re.findall(r'"snd_(soundOn|soundLoop|soundTurbo)" "([^"]+)"', actors)
+    if sum(key == "soundOn" for key, _ in bindings) != 8 or sum(key == "soundLoop" for key, _ in bindings) != 5:
+        raise RuntimeError("Missing vehicle boarding or engine declarations")
+    for key, shader in set(bindings):
+        samples = re.findall(rf"^{re.escape(shader)}\s+\{{\s+(looping\s+)?(sound/[^\s]+)\s+\}}", shaders, re.M)
+        if len(samples) != 1 or bool(samples[0][0]) != (key == "soundLoop"):
+            raise RuntimeError(f"Incorrect loop ownership for {shader}")
+        with wave.open(str(game / samples[0][1])) as stream:
+            if stream.getnchannels() != 1 or stream.getsampwidth() != 2 or not stream.getnframes():
+                raise RuntimeError(f"Expected positional PCM audio for {shader}")
+    profile, radius = FAMILIES[family]
+    angles = "32 0 0" if family == "speeder" else "0"
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                "devmap jk3/vehicle_course", "waitMsec 1200",
+                f'spawn jk3_vehicle_{profile} name ride angle 0 origin "-2500 -768 3" trace_vehicle 1 neverDormant 1 focusLength_enter 80',
+                "waitMsec 450", f"setviewpos {-2500-radius-28} -768 72 {angles}", "waitMsec 400",
+                "openq4_testInput 160 use", "waitMsec 1300"]
+    if restore:
+        commands += ["saveGame course_audio", "wait 15", "loadGame course_audio", "wait 3"]
+    expected = ["snd_soundOn"]
+    if family == "speeder":
+        expected.insert(0, "snd_soundLoop")
+    if family == "animal":
+        commands += ["waitMsec 5000", "openq4_testInput 144 zoom run forward 127", "waitMsec 300"]
+        expected.append("snd_soundTurbo")
+    commands += ["openq4_testInput 96 jump", "waitMsec 900", "openq4_viewReport", "quit"]
+    log = run_course(q4, "vehicle-course-sound-" + family, commands)
+    starts = re.findall(r"^mountSound \d+ ride (\w+) started=(\d+) length=(-?\d+)", log, re.M)
+    stops = re.findall(r"^mountSound \d+ ride stopLoop", log, re.M)
+    print(family, starts, len(stops))
+    if [name for name, ok, length in starts if ok == "1" and int(length) > 0] != expected or len(stops) != int(family == "speeder"):
+        raise RuntimeError("Unexpected mount cues")
+    if restore and not re.search(r"loading a v\d+ savegame", log):
+        raise RuntimeError("Mounted audio restore did not run")
+    if not re.search(r"openq4_viewReport: .*? vehicle 0", log):
+        raise RuntimeError("Did not release the mounted emitter")
 
 
 def reticle(q4, family):
@@ -564,6 +610,7 @@ if __name__ == "__main__":
     parser.add_argument("--autonomous", choices=("jk2", "jk3"))
     parser.add_argument("--detour", action="store_true")
     parser.add_argument("--interrupt-boarding", action="store_true")
+    parser.add_argument("--sound", action="store_true")
     parser.add_argument("--reticle", action="store_true")
     parser.add_argument("--saber", action="store_true")
     parser.add_argument("--jump-off", action="store_true")
@@ -580,6 +627,8 @@ if __name__ == "__main__":
         components(args.q4, args.components, args.restore)
     elif args.interrupt_boarding:
         interrupt_boarding(args.q4, args.family, args.restore)
+    elif args.sound:
+        sound(args.q4, args.family, args.restore)
     elif args.reticle:
         reticle(args.q4, args.family)
     elif args.saber:
