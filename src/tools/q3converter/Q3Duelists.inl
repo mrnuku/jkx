@@ -192,7 +192,8 @@ static bool JetAttachments( assetSet_t &assets, const idStr &model, const idStr 
 	return true;
 }
 
-static void InfantryDefinition( const char *role, const idStr &binding, const idDict &profile, idStr &out ) {
+static void InfantryDefinition( const char *role, const idStr &binding, const idDict &profile, bool humanoid,
+								idStr &out ) {
 	out += va( "entityDef academy_%s\n{\n", role );
 	out += R"def("inherit" "humanoid_death"
 "spawnclass" "jkxStormtrooper"
@@ -207,6 +208,9 @@ static void InfantryDefinition( const char *role, const idStr &binding, const id
 "ik_numLegs" "0"
 "ragdoll" ""
 )def";
+	if ( humanoid ) {
+		out += "\"death_af\" \"jk3_humanoid\"\n\"bleed\" \"1\"\n";
+	}
 	out += va( "\"npc_type\" \"%s\"\n\"model\" \"%s_model\"\n", role, binding.c_str( ) );
 	out += va( "\"npc_class\" \"%s\"\n", profile.GetString( "class" ) + 6 );
 	out += va( "\"maxs\" \"16 16 %d\"\n", profile.GetInt( "height", "64" ) );
@@ -420,7 +424,7 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 				 !JetAttachments( assets, model, skeleton, npcClass == "class_bobafett", profile ) ) {
 				return false;
 			}
-			InfantryDefinition( role, binding, profile, out );
+			InfantryDefinition( role, binding, profile, !armored, out );
 		} else if ( !plan ) {
 			DuelistDefinition( role, binding, profile, out );
 		}
@@ -441,6 +445,15 @@ static bool Duelists( assetSet_t &assets, const idStr &task ) {
 		return WriteText( "jobs/duelists.txt", out );
 	}
 	if ( !base ) {
+		idList<byte>  gla;
+		glaView_t	  rig;
+		idFile_Memory figure( "Academy humanoid AF" );
+		if ( !Source( assets, "models/players/_humanoid/_humanoid.gla", gla ) ||
+			 !rig.Open( gla.Ptr( ), gla.Num( ) - 1 ) || !WriteRavenHumanoidAF( figure, rig, "jk3_humanoid" ) ||
+			 !WriteAsset( "af/jk3_humanoid.af", figure.GetDataPtr( ), figure.Length( ) ) ) {
+			return false;
+		}
+
 		out +=
 			"entityDef academy_scepter_held\n{\n\"spawnclass\" \"idAnimatedEntity\"\n\"model\" \"cin_scepter_model\"\n";
 		if ( !AcademyScepterTags( assets, out ) ) {

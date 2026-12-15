@@ -325,7 +325,22 @@ bool jkxNPC::PilotThrown( ) {
 	idVec3		direction = -ride->GetPhysics( )->GetLinearVelocity( );
 	const float speed	  = direction.Normalize( );
 	direction.z += 0.3f;
+	// Killed resolves the death clip synchronously. Keep the profile default
+	// intact for subsequent damage if the pilot survives the throw.
+	const bool	backward = animator.GetAnim( "BOTH_DEATHBACKWARD1" ) != 0;
+	const bool	hadDeath = spawnArgs.FindKey( "death_anim" ) != NULL;
+	const idStr death	 = spawnArgs.GetString( "death_anim" );
+	if ( backward ) {
+		spawnArgs.Set( "death_anim", "BOTH_DEATHBACKWARD1" );
+	}
 	Damage( driver, driver, direction, "damage_moverCrush", 1000.0f, INVALID_JOINT );
+	if ( backward ) {
+		if ( hadDeath ) {
+			spawnArgs.Set( "death_anim", death );
+		} else {
+			spawnArgs.Delete( "death_anim" );
+		}
+	}
 	GetPhysics( )->SetLinearVelocity( direction * ( speed / 10.0f ) );
 	if ( ride->spawnArgs.GetBool( "trace_vehicle" ) ) {
 		gameLocal.Printf( "pilotThrown %d %s ride=%s health=%d\n", gameLocal.time, GetName( ), ride->GetName( ),
