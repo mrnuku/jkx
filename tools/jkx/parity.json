@@ -15310,10 +15310,12 @@
         },
         "jk2mp": {
           "source": ["game/g_cmds.c:Cmd_SaberAttackCycle_f"],
-          "classification": "unresolved",
-          "notes": "Inspect the related MP path for this campaign decision. A direct counterpart is unresolved.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "classification": "specialized",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ApplyImpulseCommand",
+          "notes": "Single stance cycle and busy queue share the player command path. Death release remains unverified.",
+          "status": {"rule": "partial"},
+          "reference": "jkx-saber-source-inventory.md#multiplayer-stance-requests"
         },
         "jk3sp": {
           "source": ["game/g_svcmds.cpp:Svcmd_SaberAttackCycle_f", "game/wp_saberLoad.cpp:WP_SaberStyleValidForSaber", "game/wp_saberLoad.cpp:WP_UseFirstValidSaberStyle"],
@@ -15326,10 +15328,12 @@
         },
         "jk3mp": {
           "source": ["game/g_cmds.c:Cmd_SaberAttackCycle_f"],
-          "classification": "unresolved",
-          "notes": "Inspect the related MP path for this campaign decision. A direct counterpart is unresolved.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "classification": "specialized",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ApplyImpulseCommand",
+          "notes": "Single stance cycle and busy queue share the player command path. Siege, hilt restrictions and blade toggles remain open.",
+          "status": {"rule": "partial"},
+          "reference": "jkx-saber-source-inventory.md#multiplayer-stance-requests"
         }
       }
     },

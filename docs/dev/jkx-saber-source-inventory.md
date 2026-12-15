@@ -2616,3 +2616,11 @@ Before the change FFA2 logged slot 2 input without a cut. With latency 100, both
 
 A second FFA2 run with two clients at latency 100 matched both owners through moves 20, 6 and 27. Medium style played BOTH_A2_BL_TR from 18720 to 19020 ms. Fast style played BOTH_A1_BL_TR from 44768 to 44935 ms. The snapshot high-water mark was 3121 of 4096 bits.
 Outcast Pit contact regression at latency 100 preserved two medium 60-point hits at 21200 and 22480 ms and replicated the server health sequence from 100 to 40 to -20.
+
+### Multiplayer stance requests
+
+Both MP implementations of `Cmd_SaberAttackCycle_f` advance from the queued level when busy, otherwise the committed level, wrapping at saber offense. `WP_SaberPositionUpdate` commits on weapon recovery or death. The SP console commands use campaign equipment and learned styles instead. Academy MP additionally checks intermission, hilt capabilities, blade toggles and Siege class limits.
+
+[ApplyImpulseCommand](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::ApplyImpulseCommand") uses the shared [style queue](../../src/game/jkx/mp/SaberStyle.h). This move keeps both two-bit fields and their order. The native fixture checks medium to queued strong, a second request to fast while still busy, release and offense-one wrap. Death timing and the additional Academy cases need separate qualification.
+
+2026-12-15 Outcast Pit MP, two clients at 100 ms. After moving the header, both clients observed the same medium, strong and fast strike clips. The server and owner agreed on queued 2 to 3 and 3 to 1 transitions. Largest baseline stayed 3,084 of 4,096 bits. The native policy fixture passed before and after the move.
