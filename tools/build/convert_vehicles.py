@@ -37,6 +37,12 @@ def stage(base, run, outcast=False):
         for key, digest in previous.items():
             if sha256((installed / key).read_bytes()).hexdigest() != digest:
                 raise ValueError(f"Modified vehicle output {key}")
+        if not outcast:
+            outputs = campaign_assets(base, run, "vehicles")
+            if sorted(outputs) != ["def/jk3_vehicle_data.def", "jobs/vehicles.txt"]:
+                raise ValueError(outputs)
+            (game / "jobs/vehicles.txt").replace(ROOT / ".tmp/jkx/vehicle-import.txt")
+            promote_scene(game, installed, ["def/jk3_vehicle_data.def"], previous, receipt)
         print("Verified", len(previous), "installed files")
         return
     if outcast:

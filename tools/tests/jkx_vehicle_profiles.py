@@ -29,6 +29,11 @@ def check(data, report):
         for slot in ("veh_weap1", "veh_weap2"):
             if slot in fields and fields[slot].lower() not in weapons:
                 raise ValueError((key, slot))
+    for name, damage in (("swoop_laser", 10), ("player_swoop_laser", 200),
+                         ("atst_laser", 75), ("atst_rocket", 150)):
+        hit = re.search(rf"entityDef mount_{name}_hit \{{([^}}]*)\}}", data)
+        if not hit or f'"damage" "{damage}"' not in hit[1]:
+            raise ValueError(f"Incorrect Academy direct damage for {name}")
     swoop = profiles["swoop"]
     if (swoop["veh_speedMin"] != "-150" or swoop["veh_turboDuration"] != "2000"
             or len(swoop["veh_skin"].split("|")) != 7 or profiles["swoop_red"]["sourceBlock"] != "swoop"
