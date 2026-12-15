@@ -1499,9 +1499,9 @@
             "game/bg_pmove.cpp:PM_CrashLand"
           ],
           "classification": "specialized",
-          "reference": "jkx-player-source-inventory.md#academy-movement",
+          "reference": "jkx-player-source-inventory.md#academy-runtime-ownership",
           "status": {
-            "ascent": "partial",
+            "ascent": "implemented",
             "restrictions": "partial"
           },
           "notes": "Ranks zero through three and late direction sampled in Yavin1b. Interruption combinations remain open.",
@@ -1781,13 +1781,18 @@
           "reference": "jkx-combat-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/g_combat.cpp:CheckArmor", "game/g_combat.cpp:G_Damage"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "source": [
+            "game/g_combat.cpp:CheckArmor",
+            "game/g_combat.cpp:G_Damage"
+          ],
+          "classification": "common",
+          "notes": "Both campaign titles split ordinary shield hits after Force damage. Explicit bypass and vehicle exceptions are separate.",
           "status": {
-            "split": "open"
+            "split": "implemented"
           },
-          "reference": "jkx-combat-source-inventory.md"
+          "reference": "jkx-combat-source-inventory.md#academy-runtime-ownership",
+          "owner": "src/game/jkx/weapon/JK2CombatPolicy.h:SplitShieldDamage",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/g_combat.c:CheckArmor", "game/g_combat.c:G_Damage"],
@@ -3196,11 +3201,19 @@
           "reviewed": ["game/bg_pmove.c:PM_CrashLand"]
         },
         "jk3sp": {
-          "source": ["game/bg_pmove.cpp:PM_CrashLand", "game/bg_pmove.cpp:PM_GetLandingAnim"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"impact": "open", "pose": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pmove.cpp:PM_CrashLand",
+            "game/bg_pmove.cpp:PM_GetLandingAnim"
+          ],
+          "classification": "specialized",
+          "notes": "Campaign landing evaluates Force rank and roll severity. Walkable support releases the airborne pose.",
+          "status": {
+            "impact": "implemented",
+            "pose": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#academy-runtime-ownership",
+          "owner": "src/game/Player.cpp:idPlayer::CrashLand",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/bg_pmove.c:PM_CrashLand"],
@@ -3233,11 +3246,18 @@
           "reference": "jkx-player-source-inventory.md#multiplayer-stopping-follow-up"
         },
         "jk3sp": {
-          "source": ["game/bg_pmove.cpp:PM_Footsteps"],
-          "classification": "unresolved",
-          "notes": "P06. Direct SP stance recovery verified on Yavin1b. Stride and audio remain separate checks.",
-          "status": {"cycle": "open", "audio": "open"},
-          "reference": "jkx-player-source-inventory.md#campaign-stopping-decisions"
+          "source": [
+            "game/bg_pmove.cpp:PM_Footsteps"
+          ],
+          "classification": "native",
+          "notes": "Native bob cycle advances stride. Whole-clip Yavin checks do not qualify every footstep cue.",
+          "status": {
+            "cycle": "implemented",
+            "audio": "partial"
+          },
+          "reference": "jkx-player-source-inventory.md#academy-runtime-ownership",
+          "owner": "src/game/Player.cpp:idPlayer::BobCycle",
+          "decisionOwner": "Q4"
         },
         "jk3mp": {
           "source": ["game/bg_pmove.c:PM_Footsteps"],
@@ -3270,11 +3290,18 @@
           "reference": "jkx-combat-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/g_combat.cpp:G_GetHitLocation", "game/g_combat.cpp:G_GetHitLocFromSurfName"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"region": "open"},
-          "reference": "jkx-combat-source-inventory.md"
+          "source": [
+            "game/g_combat.cpp:G_GetHitLocation",
+            "game/g_combat.cpp:G_GetHitLocFromSurfName"
+          ],
+          "classification": "native",
+          "notes": "Native actor damage groups resolve the supplied posed joint. Per-model group completeness is separate.",
+          "status": {
+            "region": "implemented"
+          },
+          "reference": "jkx-combat-source-inventory.md#academy-runtime-ownership",
+          "owner": "src/game/Actor.cpp:idActor::GetDamageForLocation",
+          "decisionOwner": "Q4"
         },
         "jk3mp": {
           "source": ["game/g_combat.c:G_GetHitLocation", "game/g_combat.c:G_GetHitLocFromSurfName"],
@@ -3418,11 +3445,18 @@
           "reference": "jkx-systems-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/g_main.cpp:G_RunFrame", "game/g_main.cpp:G_RunThink"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"tick": "open"},
-          "reference": "jkx-systems-source-inventory.md"
+          "source": [
+            "game/g_main.cpp:G_RunFrame",
+            "game/g_main.cpp:G_RunThink"
+          ],
+          "classification": "native",
+          "notes": "The native game loop dispatches actors and queued events. Individual JKX systems have separate decisions.",
+          "status": {
+            "tick": "implemented"
+          },
+          "reference": "jkx-systems-source-inventory.md#academy-runtime-ownership",
+          "owner": "src/game/Game_local.cpp:idGameLocal::RunFrame",
+          "decisionOwner": "Q4"
         },
         "jk3mp": {
           "source": ["game/g_main.c:G_RunFrame", "game/g_main.c:G_RunThink"],
@@ -7866,11 +7900,22 @@
           "reference": "jkx-systems-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/g_session.cpp:G_WriteSessionData"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"inventory": "open", "transient": "open"},
-          "reference": "jkx-systems-source-inventory.md"
+          "source": [
+            "game/g_session.cpp:G_WriteSessionData"
+          ],
+          "classification": "specialized",
+          "notes": "Inventory and selected slot accompany travel. Academy appearance requires both character and mission ownership. All transient selector combinations remain unqualified.",
+          "status": {
+            "inventory": "implemented",
+            "transient": "partial"
+          },
+          "reference": "jkx-systems-source-inventory.md#academy-runtime-ownership",
+          "owner": "src/game/Player.cpp:idPlayer::SavePersistantInfo",
+          "decisionOwner": "Q4+JKX",
+          "boundary": {
+            "intent": "intentional",
+            "reason": "Q4 stores inventory. JKX chooses which campaign and appearance fields travel."
+          }
         },
         "jk3mp": {
           "source": ["game/g_session.c:G_WriteSessionData"],
@@ -10766,11 +10811,17 @@
       "outcomes": {"native": "Normalize movement command magnitude"},
       "variants": {
         "jk2sp": {
-          "source": ["game/bg_pmove.cpp:PM_CmdScale"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"native": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pmove.cpp:PM_CmdScale"
+          ],
+          "classification": "native",
+          "notes": "CmdScale normalizes command magnitude. Campaign speed selection occurs outside this step.",
+          "status": {
+            "native": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#campaign-movement-ownership",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::CmdScale",
+          "decisionOwner": "Q4"
         },
         "jk2mp": {
           "decisionOwner": "Q4",
@@ -10783,11 +10834,17 @@
           "reviewed": ["game/bg_pmove.c:PM_CmdScale"]
         },
         "jk3sp": {
-          "source": ["game/bg_pmove.cpp:PM_CmdScale"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"native": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pmove.cpp:PM_CmdScale"
+          ],
+          "classification": "native",
+          "notes": "CmdScale normalizes command magnitude. Campaign speed selection occurs outside this step.",
+          "status": {
+            "native": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#campaign-movement-ownership",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::CmdScale",
+          "decisionOwner": "Q4"
         },
         "jk3mp": {
           "source": ["game/bg_pmove.c:PM_CmdScale"],
@@ -10803,11 +10860,17 @@
       "outcomes": {"native": "Advance physics timers separately from weapon deadlines"},
       "variants": {
         "jk2sp": {
-          "source": ["game/bg_pmove.cpp:PM_DropTimers"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"native": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pmove.cpp:PM_DropTimers"
+          ],
+          "classification": "native",
+          "notes": "DropTimers updates physics flags independently of weapon time.",
+          "status": {
+            "native": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#campaign-movement-ownership",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::DropTimers",
+          "decisionOwner": "Q4"
         },
         "jk2mp": {
           "decisionOwner": "Q4",
@@ -10820,11 +10883,17 @@
           "reviewed": ["game/bg_pmove.c:PM_DropTimers"]
         },
         "jk3sp": {
-          "source": ["game/bg_pmove.cpp:PM_DropTimers"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"native": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pmove.cpp:PM_DropTimers"
+          ],
+          "classification": "native",
+          "notes": "DropTimers updates physics flags independently of weapon time.",
+          "status": {
+            "native": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#campaign-movement-ownership",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::DropTimers",
+          "decisionOwner": "Q4"
         },
         "jk3mp": {
           "source": ["game/bg_pmove.c:PM_DropTimers"],
@@ -11164,11 +11233,18 @@
           "reference": "jkx-player-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/NPC_stats.cpp:G_ParseAnimationFile", "game/bg_panimate.cpp:PM_SetAnim"],
-          "classification": "unresolved",
-          "notes": "Yavin1b verified five whole-clip loops on Jaden. Partial-loop semantics remain unresolved.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md#authored-gait-cycles"
+          "source": [
+            "game/NPC_stats.cpp:G_ParseAnimationFile",
+            "game/bg_panimate.cpp:PM_SetAnim"
+          ],
+          "classification": "native",
+          "notes": "Whole clips loop on Jaden. A positive authored suffix remains unqualified.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-player-source-inventory.md#academy-runtime-ownership",
+          "owner": "src/game/anim/Anim.cpp:idMD5Anim::ConvertTimeToFrame",
+          "decisionOwner": "Q4"
         },
         "jk3mp": {
           "source": ["game/bg_panimate.c:PM_SetAnim"],
@@ -11184,12 +11260,21 @@
       "outcomes": {"rule": "Release joint adjustments when a special pose takes over"},
       "variants": {
         "jk2sp": {
-          "source": ["game/bg_pangles.cpp:BG_G2SetBoneAngles"],
-          "classification": "unresolved",
-          "notes": "PX03. JKX enhancement. Native walk IK owns grounded leg adjustments. Clearing joint modifications must follow animation ownership changes. This is separate from view angles and collision bounds.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md",
-          "owner": "src/game/IK.cpp:idIK_Walk::Evaluate"
+          "source": [
+            "game/bg_pangles.cpp:BG_G2SetBoneAngles"
+          ],
+          "classification": "parameterized",
+          "notes": "The actor releases native joint overrides when the effective pose leaves its supported gait set.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#campaign-movement-ownership",
+          "owner": "src/game/Actor.cpp:idActor::UpdateAnimationControllers",
+          "decisionOwner": "Q4+JKX",
+          "boundary": {
+            "intent": "intentional",
+            "reason": "JKX selects supported gait and life states. Q4 evaluates and clears the walk IK chain."
+          }
         },
         "jk2mp": {
           "source": ["cgame/cg_players.c:CG_G2SetBoneAngles"],
@@ -11199,11 +11284,21 @@
           "reference": "jkx-player-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/bg_pangles.cpp:BG_G2SetBoneAngles"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pangles.cpp:BG_G2SetBoneAngles"
+          ],
+          "classification": "parameterized",
+          "notes": "The actor releases native joint overrides when the effective pose leaves its supported gait set.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#campaign-movement-ownership",
+          "owner": "src/game/Actor.cpp:idActor::UpdateAnimationControllers",
+          "decisionOwner": "Q4+JKX",
+          "boundary": {
+            "intent": "intentional",
+            "reason": "JKX selects supported gait and life states. Q4 evaluates and clears the walk IK chain."
+          }
         },
         "jk3mp": {
           "source": ["cgame/cg_players.c:CG_G2SetBoneAngles"],
@@ -11266,11 +11361,21 @@
           "reference": "jkx-combat-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/g_combat.cpp:player_die"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-combat-source-inventory.md"
+          "source": [
+            "game/g_combat.cpp:player_die"
+          ],
+          "classification": "specialized",
+          "notes": "Native death and JKX cleanup run on lethal damage. All equipment and interrupted-action combinations remain unqualified.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-combat-source-inventory.md#academy-runtime-ownership",
+          "owner": "src/game/Player.cpp:idPlayer::Killed",
+          "decisionOwner": "Q4+JKX",
+          "boundary": {
+            "intent": "intentional",
+            "reason": "Q4 decides death processing and JKX releases campaign powers and equipment."
+          }
         },
         "jk3mp": {
           "source": ["game/g_combat.c:player_die"],
@@ -12944,12 +13049,19 @@
       "outcomes": {"rule": "Clip velocity and report contacts during a slide"},
       "variants": {
         "jk2sp": {
-          "source": ["game/bg_slidemove.cpp:PM_SlideMove", "game/bg_pmove.cpp:PM_ClipVelocity", "game/bg_pmove.cpp:PM_AddTouchEnt"],
-          "classification": "unresolved",
-          "notes": "Q4 supplies the physics operation. Compare campaign entry conditions and state changes separately.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md",
-          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::SlideMove"
+          "source": [
+            "game/bg_slidemove.cpp:PM_SlideMove",
+            "game/bg_pmove.cpp:PM_ClipVelocity",
+            "game/bg_pmove.cpp:PM_AddTouchEnt"
+          ],
+          "classification": "native",
+          "notes": "Native SlideMove clips velocity and delivers collisions. Step admission is tracked separately.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#campaign-movement-ownership",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::SlideMove",
+          "decisionOwner": "Q4"
         },
         "jk2mp": {
           "decisionOwner": "Q4",
@@ -12962,11 +13074,19 @@
           "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::SlideMove"
         },
         "jk3sp": {
-          "source": ["game/bg_slidemove.cpp:PM_SlideMove", "game/bg_pmove.cpp:PM_ClipVelocity", "game/bg_pmove.cpp:PM_AddTouchEnt"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_slidemove.cpp:PM_SlideMove",
+            "game/bg_pmove.cpp:PM_ClipVelocity",
+            "game/bg_pmove.cpp:PM_AddTouchEnt"
+          ],
+          "classification": "native",
+          "notes": "Native SlideMove clips velocity and delivers collisions. Step admission is tracked separately.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#campaign-movement-ownership",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::SlideMove",
+          "decisionOwner": "Q4"
         },
         "jk3mp": {
           "source": ["game/bg_slidemove.c:PM_SlideMove", "game/bg_pmove.c:PM_ClipVelocity", "game/bg_pmove.c:PM_AddTouchEnt"],
@@ -12982,12 +13102,21 @@
       "outcomes": {"rule": "Test the stepped path around a low obstruction"},
       "variants": {
         "jk2sp": {
-          "source": ["game/bg_slidemove.cpp:PM_StepSlideMove"],
-          "classification": "unresolved",
-          "notes": "Q4 supplies the physics operation. Compare campaign entry conditions and state changes separately.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md",
-          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::SlideMove"
+          "source": [
+            "game/bg_slidemove.cpp:PM_StepSlideMove"
+          ],
+          "classification": "parameterized",
+          "notes": "Descending campaign players can attempt a step even without an existing ground plane.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#campaign-movement-ownership",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::SlideMove",
+          "decisionOwner": "Q4+JKX",
+          "boundary": {
+            "intent": "intentional",
+            "reason": "JKX permits the descending step attempt. Q4 tests obstacle clearance and chooses the path."
+          }
         },
         "jk2mp": {
           "decisionOwner": "Q4",
@@ -13000,11 +13129,21 @@
           "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::SlideMove"
         },
         "jk3sp": {
-          "source": ["game/bg_slidemove.cpp:PM_StepSlideMove"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_slidemove.cpp:PM_StepSlideMove"
+          ],
+          "classification": "parameterized",
+          "notes": "Descending campaign players can attempt a step even without an existing ground plane.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#campaign-movement-ownership",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::SlideMove",
+          "decisionOwner": "Q4+JKX",
+          "boundary": {
+            "intent": "intentional",
+            "reason": "JKX permits the descending step attempt. Q4 tests obstacle clearance and chooses the path."
+          }
         },
         "jk3mp": {
           "source": ["game/bg_slidemove.c:PM_StepSlideMove"],
@@ -13020,12 +13159,17 @@
       "outcomes": {"rule": "Apply friction according to support and water state"},
       "variants": {
         "jk2sp": {
-          "source": ["game/bg_pmove.cpp:PM_Friction"],
-          "classification": "unresolved",
-          "notes": "Q4 supplies the physics operation. Compare campaign entry conditions and state changes separately.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md",
-          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::Friction"
+          "source": [
+            "game/bg_pmove.cpp:PM_Friction"
+          ],
+          "classification": "native",
+          "notes": "Friction uses ground and immersion state. Matching every coefficient is outside this native movement outcome.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#campaign-movement-ownership",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::Friction",
+          "decisionOwner": "Q4"
         },
         "jk2mp": {
           "decisionOwner": "Q4",
@@ -13038,11 +13182,17 @@
           "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::Friction"
         },
         "jk3sp": {
-          "source": ["game/bg_pmove.cpp:PM_Friction"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pmove.cpp:PM_Friction"
+          ],
+          "classification": "native",
+          "notes": "Friction uses ground and immersion state. Matching every coefficient is outside this native movement outcome.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#campaign-movement-ownership",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::Friction",
+          "decisionOwner": "Q4"
         },
         "jk3mp": {
           "source": ["game/bg_pmove.c:PM_Friction"],
@@ -13058,12 +13208,17 @@
       "outcomes": {"rule": "Accelerate along the requested direction"},
       "variants": {
         "jk2sp": {
-          "source": ["game/bg_pmove.cpp:PM_Accelerate"],
-          "classification": "unresolved",
-          "notes": "Q4 supplies the physics operation. Compare campaign entry conditions and state changes separately.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md",
-          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::Accelerate"
+          "source": [
+            "game/bg_pmove.cpp:PM_Accelerate"
+          ],
+          "classification": "native",
+          "notes": "The wish-direction projection and velocity update remain native. Campaign ground and air rates are separate inputs.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#campaign-movement-ownership",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::Accelerate",
+          "decisionOwner": "Q4"
         },
         "jk2mp": {
           "decisionOwner": "Q4",
@@ -13076,11 +13231,17 @@
           "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::Accelerate"
         },
         "jk3sp": {
-          "source": ["game/bg_pmove.cpp:PM_Accelerate"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pmove.cpp:PM_Accelerate"
+          ],
+          "classification": "native",
+          "notes": "The wish-direction projection and velocity update remain native. Campaign ground and air rates are separate inputs.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#campaign-movement-ownership",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::Accelerate",
+          "decisionOwner": "Q4"
         },
         "jk3mp": {
           "source": ["game/bg_pmove.c:PM_Accelerate"],
@@ -13096,12 +13257,18 @@
       "outcomes": {"rule": "Check clearance and integrate a water exit"},
       "variants": {
         "jk2sp": {
-          "source": ["game/bg_pmove.cpp:PM_CheckWaterJump", "game/bg_pmove.cpp:PM_WaterJumpMove"],
-          "classification": "unresolved",
-          "notes": "Q4 supplies the physics operation. Compare campaign entry conditions and state changes separately.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md",
-          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::CheckWaterJump"
+          "source": [
+            "game/bg_pmove.cpp:PM_CheckWaterJump",
+            "game/bg_pmove.cpp:PM_WaterJumpMove"
+          ],
+          "classification": "native",
+          "notes": "CheckWaterJump tests clearance before the timed water jump movement path.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#campaign-movement-ownership",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::CheckWaterJump",
+          "decisionOwner": "Q4"
         },
         "jk2mp": {
           "decisionOwner": "Q4",
@@ -13114,11 +13281,18 @@
           "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::CheckWaterJump"
         },
         "jk3sp": {
-          "source": ["game/bg_pmove.cpp:PM_CheckWaterJump", "game/bg_pmove.cpp:PM_WaterJumpMove"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pmove.cpp:PM_CheckWaterJump",
+            "game/bg_pmove.cpp:PM_WaterJumpMove"
+          ],
+          "classification": "native",
+          "notes": "CheckWaterJump tests clearance before the timed water jump movement path.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#campaign-movement-ownership",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::CheckWaterJump",
+          "decisionOwner": "Q4"
         },
         "jk3mp": {
           "source": ["game/bg_pmove.c:PM_CheckWaterJump", "game/bg_pmove.c:PM_WaterJumpMove"],
@@ -13134,12 +13308,17 @@
       "outcomes": {"rule": "Sample immersion and integrate swimming"},
       "variants": {
         "jk2sp": {
-          "source": ["game/bg_pmove.cpp:PM_WaterMove"],
-          "classification": "unresolved",
-          "notes": "Q4 supplies the physics operation. Compare campaign entry conditions and state changes separately.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md",
-          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::WaterMove"
+          "source": [
+            "game/bg_pmove.cpp:PM_WaterMove"
+          ],
+          "classification": "native",
+          "notes": "Native water level sampling and WaterMove integrate submerged travel.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#campaign-movement-ownership",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::WaterMove",
+          "decisionOwner": "Q4"
         },
         "jk2mp": {
           "decisionOwner": "Q4",
@@ -13152,11 +13331,17 @@
           "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::WaterMove"
         },
         "jk3sp": {
-          "source": ["game/bg_pmove.cpp:PM_WaterMove"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pmove.cpp:PM_WaterMove"
+          ],
+          "classification": "native",
+          "notes": "Native water level sampling and WaterMove integrate submerged travel.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#campaign-movement-ownership",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::WaterMove",
+          "decisionOwner": "Q4"
         },
         "jk3mp": {
           "source": ["game/bg_pmove.c:PM_WaterMove", "game/bg_pmove.c:PM_SetWaterLevel"],
@@ -13210,12 +13395,17 @@
       "outcomes": {"rule": "Apply dead-player movement"},
       "variants": {
         "jk2sp": {
-          "source": ["game/bg_pmove.cpp:PM_DeadMove"],
-          "classification": "unresolved",
-          "notes": "Q4 supplies the physics operation. Compare campaign entry conditions and state changes separately.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md",
-          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::DeadMove"
+          "source": [
+            "game/bg_pmove.cpp:PM_DeadMove"
+          ],
+          "classification": "native",
+          "notes": "DeadMove applies native ground deceleration.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#campaign-movement-ownership",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::DeadMove",
+          "decisionOwner": "Q4"
         },
         "jk2mp": {
           "decisionOwner": "Q4",
@@ -13228,11 +13418,17 @@
           "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::DeadMove"
         },
         "jk3sp": {
-          "source": ["game/bg_pmove.cpp:PM_DeadMove"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pmove.cpp:PM_DeadMove"
+          ],
+          "classification": "native",
+          "notes": "DeadMove applies native ground deceleration.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#campaign-movement-ownership",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::DeadMove",
+          "decisionOwner": "Q4"
         },
         "jk3mp": {
           "source": ["game/bg_pmove.c:PM_DeadMove"],
@@ -13248,12 +13444,17 @@
       "outcomes": {"rule": "Integrate movement without collision"},
       "variants": {
         "jk2sp": {
-          "source": ["game/bg_pmove.cpp:PM_NoclipMove"],
-          "classification": "unresolved",
-          "notes": "Q4 supplies the physics operation. Compare campaign entry conditions and state changes separately.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md",
-          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::NoclipMove"
+          "source": [
+            "game/bg_pmove.cpp:PM_NoclipMove"
+          ],
+          "classification": "native",
+          "notes": "NoclipMove integrates unclipped motion.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#campaign-movement-ownership",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::NoclipMove",
+          "decisionOwner": "Q4"
         },
         "jk2mp": {
           "decisionOwner": "Q4",
@@ -13266,11 +13467,17 @@
           "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::NoclipMove"
         },
         "jk3sp": {
-          "source": ["game/bg_pmove.cpp:PM_NoclipMove"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pmove.cpp:PM_NoclipMove"
+          ],
+          "classification": "native",
+          "notes": "NoclipMove integrates unclipped motion.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#campaign-movement-ownership",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::NoclipMove",
+          "decisionOwner": "Q4"
         },
         "jk3mp": {
           "source": ["game/bg_pmove.c:PM_NoclipMove"],
@@ -13324,12 +13531,18 @@
       "outcomes": {"rule": "Distinguish walkable support from lost ground"},
       "variants": {
         "jk2sp": {
-          "source": ["game/bg_pmove.cpp:PM_GroundTrace", "game/bg_pmove.cpp:PM_GroundTraceMissed"],
-          "classification": "unresolved",
-          "notes": "Q4 supplies the physics operation. Compare campaign entry conditions and state changes separately.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md",
-          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::CheckGround"
+          "source": [
+            "game/bg_pmove.cpp:PM_GroundTrace",
+            "game/bg_pmove.cpp:PM_GroundTraceMissed"
+          ],
+          "classification": "native",
+          "notes": "CheckGround traces support and separates steep contacts from walkable ground.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#campaign-movement-ownership",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::CheckGround",
+          "decisionOwner": "Q4"
         },
         "jk2mp": {
           "decisionOwner": "Q4",
@@ -13342,11 +13555,18 @@
           "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::CheckGround"
         },
         "jk3sp": {
-          "source": ["game/bg_pmove.cpp:PM_GroundTrace", "game/bg_pmove.cpp:PM_GroundTraceMissed"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pmove.cpp:PM_GroundTrace",
+            "game/bg_pmove.cpp:PM_GroundTraceMissed"
+          ],
+          "classification": "native",
+          "notes": "CheckGround traces support and separates steep contacts from walkable ground.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#campaign-movement-ownership",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::CheckGround",
+          "decisionOwner": "Q4"
         },
         "jk3mp": {
           "source": ["game/bg_pmove.c:PM_GroundTrace", "game/bg_pmove.c:PM_GroundTraceMissed"],

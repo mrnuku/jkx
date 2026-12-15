@@ -46,3 +46,7 @@ See [mobile vehicle ownership and outstanding dependencies](jkx-vehicle-source-i
 [Academy vehicle impacts](jkx-vehicle-source-inventory.md#posed-impact-and-ramp-traversal) measure target health and primary reserve separately.
 
 [Legacy walker arms](jkx-vehicle-source-inventory.md#legacy-walker-component-state) preserve the independent joint thresholds and native render mask across reload.
+
+### Academy runtime ownership
+
+The campaign branch of [player damage](../../src/game/Player.cpp) calls [SplitShieldDamage](../../src/game/jkx/weapon/JK2CombatPolicy.h "SplitShieldDamage") after Force mitigation when armor is allowed. Both campaigns use full protection above half maximum health and round 40% upward otherwise. Native actor damage groups map the supplied joint to a region. This comparison excludes vehicle armor, exceptional droids and complete per-model coverage. Death cleanup remains partial.
