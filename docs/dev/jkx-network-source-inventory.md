@@ -198,3 +198,10 @@ The 100 ms JK2MP Pit regression passed. Server and client agreed on jump frame 6
 The diagnostic in Game_network now measures both JK MP variants without adding payload fields. With one FFA2 client at latency 100, jitter 10 and drop 1, the largest observed state used 3,084 of 4,096 bits. Client and server agreed on jump frame 998 and world apex Z 380.19 after a 100 ms upward command. This tests the existing jump and snapshot path. It does not bound future Academy loadouts or qualify retail acrobatics. The four-client runs above predate this extra assertion.
 
 At 226c3c4f9 the extended four-client test (latency 150, jitter 10, drop 1) matched server/client launch frames 945, 2192, 3516 and 4831, with world apex Z values 536.19, 88.19, 188.19 and 624.10 respectively. All four baselines peaked at 3,084 of 4,096 bits. A subsequent zero-impairment client matched frame 817 and apex Z 184.19 after staging the missing reflection faces. The remaining 25 null-joint messages concerned weapon pickup meshes, so the model presentation check remains open.
+
+### Academy Force loadout replication
+
+[Snapshot write](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::WriteToSnapshot") and [restore](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::ReadFromSnapshot") add one side bit and eighteen two-bit ranks only in JK3MP, ahead of the replay state. Use matching Academy server and client builds. Native Q4 transport and JK2MP payload ordering are unchanged. Version rejection for mismatched Academy clients remains open.
+
+FFA2 with four clients at latency 100, jitter 10, drop 1 matched all four authoritative allocations on their owning clients. Default, mixed dark, no offense and mixed light requests produced weapon masks 5, 5, 4097 and 5. Largest observed baseline was 3,121 of 4,096 bits. Jump frames 992, 2238, 3539 and 4824 agreed with their clients, including the measured apex for each. This covers admission and rank transport, not remote power execution.
+The JK2MP Pit regression at latency 100 retained the 3,084-bit baseline and matched jump frame 593, Speed energy 25, E-11 ammo 294 and move 6 at 18,720–19,020 ms.

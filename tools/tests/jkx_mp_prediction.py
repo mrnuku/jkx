@@ -970,6 +970,13 @@ def check_pickup_joints(text):
 
 def academy_spawn(args):
     """Check authoritative FFA loadouts and receipt of local player commands for every slot."""
+    # Request and expected server correction, in retail MP power order.
+    allocations = (
+        ("7-1-032330000000001333", "1", "032330000000001333", 5),
+        ("7-2-111111111111111111", "2", "011110111000011111", 5),
+        ("7-1-010000000000000033", "1", "010000000000000000", 4097),
+        ("7-1-111111111111111111", "1", "111111000110001111", 5),
+    )
     arena_name = "jk3/" + args.academy_spawn
     if not (RUNTIME / f"jkx/maps/{arena_name}.proc").is_file():
         raise FileNotFoundError(arena_name)
@@ -994,6 +1001,7 @@ def academy_spawn(args):
                 'waitMsec 1800\nset in_movementProbe _forward\nwaitMsec 500\nset in_movementProbe ""\n'
                 'waitMsec 1000\necho ACADEMY_SPAWN_END\n')
             client, path = launch(args, role, dict(settings, net_port=28990+i, ui_name=role, ui_spectate="Play",
+                                  forcepowers=allocations[i - 1][0],
                                   net_forceLatency=args.latency, net_forceJitter=args.jitter,
                                   net_forceDrop=args.drop, net_forceSeed=40708,
                                   g_autoExecAfterMapLoad="academy_spawn.cfg", g_autoExecAfterMapLoadDelayMs=500),
@@ -1003,7 +1011,11 @@ def academy_spawn(args):
             wait(client, path, "ACADEMY_SPAWN_END", timeout=420, server=server)
         authority = log.read_text(errors="replace")
         for slot, path in enumerate(clients):
-            if not re.search(rf"JKX_FFA_START slot={slot} life=\d+ weapons=5 ammo=100\b", authority):
+            _, side, powers, weapons = allocations[slot]
+            expected = f"slot={slot} side={side} powers={powers}"
+            if f"JKX_LOADOUT {expected}" not in authority or f"JKX_LOADOUT_ACK {expected}" not in path.read_text(errors="replace"):
+                raise RuntimeError(f"Allocation mismatch for {expected} in {path} or {log}")
+            if not re.search(rf"JKX_FFA_START slot={slot} life=\d+ weapons={weapons} ammo=100\b", authority):
                 raise RuntimeError(f"Incorrect Academy loadout for {slot} in {log}")
             sizes = [(int(used), int(limit)) for used, limit in re.findall(
                 rf"JKX_SNAPSHOT slot={slot} bits=(\d+) capacity=(\d+)", authority)]
