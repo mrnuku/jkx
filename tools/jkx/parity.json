@@ -21,7 +21,7 @@
           "classification": "specialized",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/vehicle/Mount.cpp:jkxMount::RunPrePhysics",
-          "notes": "Native seats preserve player models. Forward run start gates motion through the final 100 ms. Legacy equipment restoration remains open.",
+          "notes": "Classic displays walker health. Native seats preserve player models. Forward run start gates motion through the final 100 ms. Legacy equipment restoration remains open.",
           "status": {
             "behavior": "partial"
           }
@@ -38,7 +38,7 @@
           "classification": "specialized",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/vehicle/Mount.cpp:jkxMount::RunPrePhysics",
-          "notes": "Native seats preserve player models. Forward run start gates motion through the final 100 ms. Legacy equipment restoration remains open.",
+          "notes": "Classic displays walker health. Native seats preserve player models. Forward run start gates motion through the final 100 ms. Legacy equipment restoration remains open.",
           "status": {
             "behavior": "partial"
           }
@@ -191,7 +191,7 @@
           "classification": "exclusive",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/vehicle/Mount.cpp:jkxMount::ProcessMoveCommandsJK3",
-          "notes": "Throttle feeds Q4 physics. Airborne input preserves momentum and hover support applies profile friction. Mounted combat, complete terrain transitions and autonomous control remain open.",
+          "notes": "Classic reads speed, health and turbo recharge. Throttle feeds Q4 physics. Airborne input preserves momentum and hover support applies profile friction. Mounted combat, complete terrain transitions and autonomous control remain open.",
           "status": {
             "behavior": "partial"
           }

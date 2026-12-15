@@ -5,6 +5,18 @@ class jkxMount : public rvVehicleAnimated {
 public:
 	CLASS_PROTOTYPE( jkxMount );
 	void Spawn( );
+
+	float Speed( ) const {
+		return speed;
+	}
+
+	int TurboTime( ) const {
+		return turboTime;
+	}
+
+	int MaxHealth( ) const {
+		return healthMax;
+	}
 	int AddDriver( int position, idActor *driver ) override;
 	bool RemoveDriver( int position, bool force = false ) override;
 	void GetEyePosition( int position, idVec3 &origin, idMat3 &axis ) override;
