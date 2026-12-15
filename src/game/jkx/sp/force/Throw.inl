@@ -117,6 +117,7 @@ static void ForceThrow( idPlayer *player, bool pull ) {
 		player->spawnArgs.SetInt( "forcePower", energy - JK2_FORCE_THROW_COST );
 		player->spawnArgs.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
 		player->spawnArgs.SetInt( "force_throw_ready", gameLocal.time + JK2_FORCE_THROW_COOLDOWN );
+		jkxCampaign::RecordPower( *player, pull ? "pull" : "push" );
 		jkx::PlayForceCue( *player, pull ? "snd_pull" : "snd_push" );
 	}
 }

@@ -12,7 +12,10 @@ enum page_t {
 	WEAPONS,
 	CONFIRM,
 	BRIEFING,
-	ACKNOWLEDGMENT
+	ACKNOWLEDGMENT,
+	VICTORY,
+	STORY,
+	ALIGNMENT
 };
 
 struct option_t {
@@ -50,6 +53,23 @@ bool Completed( const idDict &state, const char *map ) {
 	return list.Find( va( " %s ", map ), false ) >= 0;
 }
 
+int ForceStatus( const idDict &state ) {
+	int light = 0;
+	int total = 0;
+	for ( int i = 0; i < 8; ++i ) {
+		const int level = state.GetInt( powers[ i ].key );
+		if ( i < 4 ) {
+			light += level;
+		}
+		total += level;
+	}
+	if ( !total ) {
+		return 2;
+	}
+	const float percent = float( light ) / total;
+	return percent >= 0.9f ? 0 : percent > 0.6f ? 1 : percent > 0.4f ? 2 : percent > 0.1f ? 3 : 4;
+}
+
 void SetPage( idDict &state, int page ) {
 	state.SetInt( "selection_page", page );
 	state.SetBool( "selection_help", page == FORCE && state.GetInt( "selection_story" ) == 1 );
@@ -57,6 +77,51 @@ void SetPage( idDict &state, int page ) {
 	state.SetBool( "selection_failed", false );
 	gameLocal.Printf( "JKX campaign page=%d tier=%d story=%d\n", page, state.GetInt( "selection_tier" ),
 					  state.GetInt( "selection_story" ) );
+}
+
+void SummaryPage( idPlayer &player, int page ) {
+	idDict	   &state	= player.spawnArgs;
+	const int	story	= state.GetInt( "selection_story" );
+	const idStr head	= state.GetString( "selection_head" );
+	const char *speaker = "";
+	idStr		line;
+	if ( page == ALIGNMENT ) {
+		const bool kyle = gameLocal.random.RandomInt( 101 ) < 50;
+		speaker			= kyle ? "kyle" : "luke";
+		line			= va( "alignment_%d", ForceStatus( state ) + ( kyle ? 5 : 0 ) );
+	} else if ( page == VICTORY ) {
+		line = "victory_" + head;
+		for ( int i = 0; i < 15; ++i ) {
+			if ( !head.Icmp( missions[ i ].key ) ) {
+				speaker = i == 7 ? "wedge" : i == 0 || i == 1 || i == 4 || i == 12 ? "luke" : "kyle";
+				break;
+			}
+		}
+	} else {
+		line = va( "story_%d", story );
+		if ( story % 6 == 1 ) {
+			if ( !head.Icmp( "protocol" ) || !head.Icmp( "prot" ) || !head.Icmp( "academy3" ) ) {
+				speaker = "protocol";
+			} else if ( !head.Icmp( "luke" ) || !head.Icmp( "yavin2" ) ) {
+				speaker = "luke";
+			} else if ( !head.Icmp( "kyle" ) ) {
+				speaker = "kyle";
+			}
+		} else {
+			speaker = story == 8 ? "protocol" : story == 3 || story == 4 || story == 10 ? "luke" : "kyle";
+		}
+	}
+	state.Set( "selection_line", line );
+	state.Set( "selection_speaker", speaker );
+	SetPage( state, page );
+	const idDict *layout = gameLocal.FindEntityDefDict( "academy_selection", false );
+	if ( layout && !state.GetBool( "selection_silent" ) ) {
+		const char *path = layout->GetString( "voice_" + line );
+		if ( path[ 0 ] ) {
+			player.StartSoundShader( declManager->FindSound( path ), SND_CHANNEL_RADIO, SSF_GLOBAL, false, NULL );
+		}
+	}
+	state.SetBool( "selection_silent", false );
 }
 
 bool CanAllocate( const idDict &state ) {
@@ -189,6 +254,12 @@ bool UpdatePointer( idDict &state, const usercmd_t &cmd, int page, int move ) {
 		return !Hit( HelpRect( *layout, page, "inst_done_button" ), state.GetInt( "selection_x" ),
 					 state.GetInt( "selection_y" ) );
 	}
+	if ( page >= VICTORY ) {
+		if ( page == STORY && state.GetInt( "selection_story" ) % 6 == 5 ) {
+			state.SetInt( "selection_cursor", state.GetInt( "selection_x" ) < 494 ? 1 : 0 );
+		}
+		return !Hit( idVec4( 390, 433, 238, 42 ), state.GetInt( "selection_x" ), state.GetInt( "selection_y" ) );
+	}
 	const int hit = MenuHit( *layout, state, page, state.GetInt( "selection_x" ), state.GetInt( "selection_y" ) );
 	if ( hit >= 0 ) {
 		state.SetInt( "selection_cursor", hit );
@@ -290,6 +361,13 @@ void jkxCampaign::Store( const idDict &state, idDict &persistent ) {
 	}
 }
 
+void jkxCampaign::RecordPower( idActor &actor, const char *name ) {
+	if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 && &actor == gameLocal.GetLocalPlayer( ) ) {
+		const idStr key = idStr( "forceUsed_" ) + name;
+		actor.spawnArgs.SetInt( key, actor.spawnArgs.GetInt( key ) + 1 );
+	}
+}
+
 void jkxCampaign::RecordExit( idDict &state, const idDict &exit ) {
 	idStr map = gameLocal.GetMapName( );
 	map.StripPath( );
@@ -347,7 +425,14 @@ bool jkxCampaign::Open( idPlayer &player, const idDict &exit ) {
 		state.Set( "selection_map", mandatory[ weaponMenu - 1 ] );
 	}
 	state.SetBool( "selection_pressed", true );
-	SetPage( state, direct ? WEAPONS : MISSIONS );
+	state.SetBool( "selection_silent", ( exit.GetInt( "spawnflags" ) & 2 ) != 0 );
+	if ( !menu.Icmp( "+ingameGotoTier" ) ) {
+		SummaryPage( player, STORY );
+	} else if ( !menu.Icmp( "+ingameMissionSelect" ) ) {
+		SummaryPage( player, VICTORY );
+	} else {
+		SetPage( state, direct ? WEAPONS : MISSIONS );
+	}
 	return true;
 }
 
@@ -358,7 +443,7 @@ bool jkxCampaign::HandleInput( idPlayer &player, const usercmd_t &cmd ) {
 		return false;
 	}
 	if ( player.health <= 0 ) {
-		if ( page == ACKNOWLEDGMENT ) {
+		if ( page >= ACKNOWLEDGMENT ) {
 			player.StopSound( SND_CHANNEL_RADIO, false );
 		}
 		ClearSelection( state );
@@ -388,6 +473,30 @@ bool jkxCampaign::HandleInput( idPlayer &player, const usercmd_t &cmd ) {
 		return true;
 	}
 	if ( outside && accept && !back ) {
+		return true;
+	}
+	if ( page >= VICTORY ) {
+		const bool choice = page == STORY && state.GetInt( "selection_story" ) % 6 == 5;
+		if ( choice && move ) {
+			state.SetInt( "selection_cursor", 1 - state.GetInt( "selection_cursor" ) );
+			return true;
+		}
+		if ( accept || ( back && page == ALIGNMENT ) ) {
+			player.StopSound( SND_CHANNEL_RADIO, false );
+			if ( page == VICTORY ) {
+				SummaryPage( player, STORY );
+			} else if ( page == ALIGNMENT && !back ) {
+				Confirm( player );
+			} else if ( page == STORY && ( state.GetInt( "selection_story" ) % 6 == 0 ||
+										   ( choice && state.GetInt( "selection_cursor" ) == 1 ) ) ) {
+				state.SetBool( "selection_return", true );
+				state.Set( "selection_map", academy[ state.GetInt( "selection_tier" ) ] );
+				SummaryPage( player, ALIGNMENT );
+			} else {
+				state.SetBool( "selection_return", false );
+				SetPage( state, MISSIONS );
+			}
+		}
 		return true;
 	}
 	const int cursor = state.GetInt( "selection_cursor" );
@@ -427,7 +536,11 @@ bool jkxCampaign::HandleInput( idPlayer &player, const usercmd_t &cmd ) {
 		state.Set( "selection_map", map );
 		state.SetBool( "selection_return", cursor == 5 );
 		state.SetInt( "selection_mission", cursor );
-		SetPage( state, cursor == 5 ? CONFIRM : BRIEFING );
+		if ( cursor == 5 ) {
+			SummaryPage( player, ALIGNMENT );
+		} else {
+			SetPage( state, BRIEFING );
+		}
 	} else if ( page == BRIEFING ) {
 		const idDict *layout = gameLocal.FindEntityDefDict( "academy_selection", false );
 		if ( layout ) {
@@ -602,7 +715,10 @@ struct selectionView_t {
 	const menuGlyph_t &Glyph( byte ch ) {
 		menuGlyph_t &g = glyphs[ ch ];
 		if ( !loaded[ ch ] ) {
-			const char *data = layout.GetString( va( "glyph_%d", ch ) );
+			// Label can itself be formatting a temporary va() string while measuring glyphs.
+			char key[ 16 ];
+			idStr::snPrintf( key, sizeof( key ), "glyph_%d", int( ch ) );
+			const char *data = layout.GetString( key );
 			if ( sscanf( data, "%f %f %f %f %f %f %f %f %f", &g.width, &g.height, &g.advance, &g.offset, &g.baseline,
 						 &g.uv.x, &g.uv.y, &g.uv.z, &g.uv.w ) != 9 ) {
 				g = menuGlyph_t{ };
@@ -689,6 +805,76 @@ struct selectionView_t {
 			Picture( rect, "jk3/classic/menu_buttonback" );
 		}
 		Label( rect, Localized( strings, key ), active ? colorWhite : menuGold );
+	}
+
+	void Statistic( const char *label, const char *key, int x, int y, int width ) {
+		const idStr heading = Localized( layout, va( "summary_label_%s", label ) );
+		Label( idVec4( x, y, width, 19 ), va( "%s  %d", heading.c_str( ), state.GetInt( key ) ), menuBlue, 0.74f );
+	}
+
+	void Statistics( ) {
+		Label( layout.GetVec4( "summary_complete" ), Localized( layout, "summary_label_MISSION_COMPLETE" ), menuGold,
+			   1 );
+		Statistic( "ENEMIESKILLED", "enemiesKilled", 0, 52, 320 );
+		if ( state.GetInt( "secretsTotal" ) ) {
+			const idStr title = Localized( layout, "summary_label_SECRETAREAS" );
+			Label( idVec4( 320, 52, 320, 19 ),
+				   va( "%s  %d / %d", title.c_str( ), state.GetInt( "secretsFound" ), state.GetInt( "secretsTotal" ) ),
+				   menuBlue );
+		}
+		Label( layout.GetVec4( "summary_saberuse" ), Localized( layout, "summary_label_LIGHTSABERUSE" ), menuBlue );
+		Statistic( "THROWN", "saberThrownCnt", 20, 115, 200 );
+		Statistic( "BLOCKS", "saberBlocksCnt", 20, 140, 200 );
+		Statistic( "LEGATTACKS", "legAttacksCnt", 220, 115, 200 );
+		Statistic( "ARMATTACKS", "armAttacksCnt", 220, 140, 200 );
+		Statistic( "BODYATTACKS", "torsoAttacksCnt", 420, 115, 200 );
+		Label( layout.GetVec4( "summary_forceuse" ), Localized( layout, "summary_label_FORCEUSE" ), menuBlue );
+		const char *labels[] = { "ABSORB",		"HEAL",		   "MINDTRICK",		  "PROTECTION", "FORCE_JUMP", "PULL",
+								 "PUSH",		"FORCE_SENSE", "SPEED",			  "DEFENSE",	"OFFENSE",	  "THROW",
+								 "FORCE_DRAIN", "FORCE_GRIP",  "FORCE_LIGHTNING", "RAGE" };
+		const char *keys[]	 = { "absorb", "heal",	"mindtrick", "protect",		  "jump",		   "pull",
+								 "push",   "sight", "speed",	 "saber_defense", "saber_offense", "saber_throw",
+								 "drain",  "grip",	"lightning", "rage" };
+		for ( int i = 0; i < 16; ++i ) {
+			Statistic( labels[ i ], va( "forceUsed_%s", keys[ i ] ), 10 + 155 * ( i / 4 ), 195 + 20 * ( i % 4 ), 153 );
+		}
+	}
+
+	void Summary( int page ) {
+		const idStr speaker	  = state.GetString( "selection_speaker" );
+		const bool	alignment = page == ALIGNMENT;
+		Item( alignment ? "status_background" : "summary_background" );
+		if ( alignment ) {
+			Label( layout.GetVec4( "status_allocate_text" ), Localized( layout, "summary_label_CUR_FORCE_ALLOC" ),
+				   menuBlue, 1 );
+			for ( int i = 0; i < 8; ++i ) {
+				const idStr key	  = idStr( "status_" ) + powerItems[ i ];
+				const int	level = idMath::ClampInt( 0, 3, state.GetInt( powers[ i ].key ) );
+				Picture( layout.GetVec4( key + "_hexpic" ), va( "jk3/selection/gfx/menus/hex_pattern_%d", level ) );
+				Item( key + "_iconpic", level ? colorWhite : menuDim );
+			}
+		} else {
+			Statistics( );
+			Item( "summary_eyecandy1" );
+			Item( "summary_botlf" );
+		}
+		const idVec4 text = layout.GetVec4( alignment ? "status_luke_neutral" : "goto_story1text" );
+		Paragraph( text, Localized( layout, state.GetString( "selection_line" ) ), colorWhite );
+		const idStr face = alignment ? va( "status_%s_face", speaker.c_str( ) )
+									 : va( "summary_%s", speaker == "protocol" ? "prot" : speaker.c_str( ) );
+		Portrait( layout.GetVec4( face ), speaker );
+		const int progress = state.GetInt( "selection_story" ) % 6;
+		if ( page == STORY && progress == 5 ) {
+			const bool returning = state.GetInt( "selection_cursor" ) == 1;
+			Button( idVec4( 394, 440, 100, 24 ), "menu_RETURN_TO_ACADEMY", returning );
+			Label( idVec4( 494, 440, 100, 24 ), Localized( layout, "summary_label_NEXT_MISSION" ),
+				   returning ? menuGold : colorWhite );
+		} else if ( page == STORY && progress == 0 ) {
+			Button( idVec4( 394, 440, 200, 24 ), "menu_RETURN_TO_ACADEMY", true );
+		} else {
+			Label( idVec4( 400, 440, 190, 24 ),
+				   Localized( layout, alignment || page == VICTORY ? "summary_label_CONTINUE" : "OKAY" ), menuGold );
+		}
 	}
 
 	void Help( int page ) {
@@ -890,7 +1076,7 @@ void jkxCampaign::FreePortrait( ) {
 void jkxCampaign::Draw( const idPlayer &player ) {
 	const idDict &state = player.spawnArgs;
 	const int	  page	= state.GetInt( "selection_page" );
-	if ( portraitAnimator && page != ACKNOWLEDGMENT ) {
+	if ( portraitAnimator && page < ACKNOWLEDGMENT ) {
 		FreePortrait( );
 	}
 	if ( !page || gameLocal.CampaignTitle( ) != jkx::GAME_JK3 ) {
@@ -908,7 +1094,10 @@ void jkxCampaign::Draw( const idPlayer &player ) {
 	renderSystem->DrawStretchPic( 0, 0, 640, 480, 0, 0, 1, 1, declManager->FindMaterial( "_white" ) );
 	selectionView_t view{ *layout, *strings, *hud, state, declManager->FindMaterial( "jk3/selection/fonts/ergoec" ) };
 	const int		cursor = state.GetInt( "selection_cursor" );
-	if ( page == MISSIONS || page == ACKNOWLEDGMENT || page == BRIEFING || state.GetBool( "selection_return" ) ) {
+	if ( page >= VICTORY ) {
+		view.Summary( page );
+	} else if ( page == MISSIONS || page == ACKNOWLEDGMENT || page == BRIEFING ||
+				state.GetBool( "selection_return" ) ) {
 		view.Missions( page, cursor );
 	} else if ( page == FORCE ) {
 		view.Force( cursor );

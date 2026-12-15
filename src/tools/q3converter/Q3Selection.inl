@@ -179,8 +179,20 @@ struct selectionMedia_t {
 	}
 };
 
+bool Summary( assetSet_t &assets, selectionMedia_t &media ) {
+	if ( !media.Menu( assets, "ui/ingamegototier.menu", "goto_" ) ||
+		 !media.Menu( assets, "ui/ingamemissionselect.menu", "summary_" ) ||
+		 !media.Menu( assets, "ui/ingameforcestatus.menu", "status_" ) ) {
+		return false;
+	}
+	return true;
+}
+
 bool Selection( assetSet_t &assets ) {
 	selectionMedia_t media;
+	if ( !Summary( assets, media ) ) {
+		return false;
+	}
 	const char		*menus[]  = { "missionselect1", "missionselect2", "missionselect3", "forceselect", "wpnselect" };
 	const char		*prefix[] = { "tier1_", "tier2_", "tier3_", "power_", "weapon_" };
 	for ( int i = 0; i < 5; ++i ) {
@@ -268,6 +280,61 @@ bool Selection( assetSet_t &assets ) {
 		media.fields.Set( idStr( "speaker_" ) + missions[ i ], source.Mid( 12, end - 12 ) );
 		media.fields.Set( key, target );
 	}
+	// target_level_change supplies either a numbered introduction or the previous mission.
+	const char *comments[]	 = { "MLUK_03", "MLUK_04", "MLUK_05", "MLUK_01", "MLUK_02",
+								 "MKYK_05", "MKYK_04", "MKYK_03", "MKYK_01", "MKYK_02" };
+	const char *menuLabels[] = { "MISSION_COMPLETE", "CUR_FORCE_ALLOC", "NEXT_MISSION", "CONTINUE", "FORCE_JUMP",
+								 "FORCE_SENSE",		 "DEFENSE",			"OFFENSE",		"THROW",	"FORCE_DRAIN",
+								 "FORCE_GRIP",		 "FORCE_LIGHTNING", "RAGE" };
+	const char *stats[]		 = { "ENEMIESKILLED", "SECRETAREAS", "LIGHTSABERUSE", "THROWN", "BLOCKS", "LEGATTACKS",
+								 "ARMATTACKS",	  "BODYATTACKS", "FORCEUSE",	  "ABSORB", "HEAL",	  "MINDTRICK",
+								 "PROTECTION",	  "PULL",		 "PUSH",		  "SPEED" };
+	idStrList	tables;
+	idStrList	references;
+	idStrList	names;
+	for ( int i = 0; i < 43; ++i ) {
+		idStr cue;
+		idStr field;
+		if ( i < 18 ) {
+			const idStr number = va( "%d", i + 1 );
+			cue				   = "storyinfo/" + number;
+			field			   = "story_" + number;
+			tables.Append( va( "tier%d", i / 6 + 1 ) );
+			references.Append( number );
+		} else if ( i < 33 ) {
+			const idStr map = missions[ i - 18 ];
+			cue				= "tiervictory/" + map;
+			field			= "victory_" + map;
+			tables.Append( "tiervictory" );
+			references.Append( map == "t1_rail" ? "T1_RAIL_01" : map.c_str( ) );
+		} else {
+			const idStr line = comments[ i - 33 ];
+			cue				 = ( i < 38 ? "luke/misc/" : "kyle/misc/" ) + line;
+			field			 = va( "alignment_%d", i - 33 );
+			tables.Append( "misc" );
+			references.Append( line );
+		}
+		names.Append( field );
+		const idStr	  path = "sound/jk3/selection/" + field + ".wav";
+		idFile_Memory audio;
+		cue.ToLower( );
+		if ( !BuildCampaignSound( assets, "sound/chars/" + cue + ".mp3", audio ) ||
+			 !WriteAsset( path, audio.GetDataPtr( ), audio.Length( ) ) ) {
+			common->Warning( "jkxQ3Convert: missing summary audio %s", cue.c_str( ) );
+			return false;
+		}
+		media.fields.Set( "voice_" + field, path );
+	}
+	for ( const char *label : menuLabels ) {
+		tables.Append( "menus" );
+		references.Append( label );
+		names.Append( va( "summary_label_%s", label ) );
+	}
+	for ( const char *label : stats ) {
+		tables.Append( "sp_ingame" );
+		references.Append( label );
+		names.Append( va( "summary_label_%s", label ) );
+	}
 	for ( const char *language : languages ) {
 		idDict strings;
 		idDict descriptions;
@@ -292,6 +359,15 @@ bool Selection( assetSet_t &assets ) {
 				return false;
 			}
 			media.fields.Set( va( "accept_%s", missions[ i ] ), va( "#str_%d", 91140100 + i ) );
+		}
+		for ( int i = 0; i < names.Num( ); ++i ) {
+			const char *key = references[ i ];
+			if ( !StringTable( assets, language, tables[ i ], strings, &key, 1 ) ||
+				 !AddString( text, 91140200 + i, strings.GetString( key ) ) ) {
+				common->Warning( "jkxQ3Convert: missing summary label %s %s %s", language, tables[ i ].c_str( ), key );
+				return false;
+			}
+			media.fields.Set( names[ i ], va( "#str_%d", 91140200 + i ) );
 		}
 		// Raven string tables encode line breaks as a literal escape.
 		text.Replace( "\\\\n", "\\n" );
