@@ -230,3 +230,7 @@ December 15 baseline before extending objectives
 | Outcast SP | 1356 | 33776 | 873 | 483 | 0 |
 
 Academy has 272 first failures at SET and 70 at AFFECT. Yavin1 has 22 dry translations among 32 roots. JK2MP lacks this campaign flow. Academy MP exposes ICARUS but rejects campaign objective operations in g_ICARUScb.c. No multiplayer implementation credit follows from these counts.
+
+### Campaign objective dispatch
+
+M12 looks up the presentation table from the active campaign through MissionPresentation, independently of the player movement bounds and receiving actor title. An unset title, multiplayer or absent world has no table. The shared ObjectiveState decision preserves the existing hidden, shown and completed bits. Native policy checks cover show → succeed → hide → show (1, 3, 2, 1). Before and after extraction the mixed-title Yavin1b test accepted YAVIN1_OBJ2 and rejected KEJIM_POST_OBJ1.

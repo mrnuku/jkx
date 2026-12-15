@@ -2071,7 +2071,7 @@
           "decisionOwner": "JKX",
           "source": ["game/Q3_Interface.cpp:Q3_SetObjective", "game/g_objectives.cpp:OBJ_SetPendingObjectives", "game/g_objectives.cpp:OBJ_SaveMissionObjectives", "game/g_objectives.cpp:OBJ_LoadMissionObjectives"],
           "classification": "common",
-          "notes": "M12 dispatches converted objective names and updates player state.",
+          "notes": "M12 resolves the campaign presentation table and shares ObjectiveState. See Campaign objective dispatch.",
           "status": {
             "show": "implemented",
             "complete": "implemented",
