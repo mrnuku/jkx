@@ -376,3 +376,17 @@ Recompiled the original Yavin1b geometry with 54,069 reachable areas and one lig
 [SetBehaviorOrder](../../src/game/jkx/ai/NPC.cpp "jkxNPC::SetBehaviorOrder") keeps a JK3SP gameplay companion thinking while BS_CINEMATIC owns it. A subsequent behavior releases only a flag acquired by this order. The existing entity state and spawn arguments carry the flag and acquisition marker. This differs from a permanently cinematic spawn.
 
 The original staged puzzle stopped with Rosh assigned q3_navgoal_48 and no motion during the shot. With camera updates enabled, both the isolated puzzle and combined checkpoint test completed. The lever advanced from frame 0 to 4, the door moved from (0 0 0) to (0 0 120), and Howler 193 spawned. The combined run then reached the normal exit, with an independent movement failure for the background player in the outro. The checkpoint fixture uses explicit positioning and damage to isolate campaign events.
+
+#### Second cinematic bank qualification
+
+The original in-place walk turned Jaden toward xtra_jaden_nav1 but timed out at (144 4288 288). The second bank now binds the shared humanoid NPC gaits with 90 and 300 units/s of root travel. In the staged run the background actor walked to (523 4028 288) and released both channels to idle in 5.12 seconds. The selected jedi_tf skin, voice and tint were preserved across the getdown and outro shots. The other five families have source bindings only for these shots.
+
+[Checkpoint tests](../../tools/tests/jkx_yavin_exit.py) validate 16 Yavin1b runners, 12 available actor callbacks and all 42 distinct named USE targets. The campaign audit also found both Yavin1 runners. Direct entity associations now cover 271/339 and 409/624 respectively. Association counts include scenery and exclude indirect representations, so they do not measure script completeness.
+
+#### Yavin checkpoints 2026-12-15
+
+Tested the staged Release runtime with muted sound output and cinematics enabled. The opening fixture took intro_skip into Yavin1b with the companion present. The saber tree fixture cut both trees and confirmed rotations (-77 0 0) and (-77 -45 0) on reload.
+
+The crossing fixture places Rosh at the takeoff marker and activates runner 221. He jumped and reached afterland1. Calling the fall script alone left the intact damage brush blocking him. The regression test now cuts brush 326 with player input before publishing the player crossing via runner 209. Rosh reached roshJumpNav2, roshLandNav2 and roshLandNav3 in order, ending near (-1880 2302 710). Usables 85 and 89 went from contents 0 to 1. This verifies the scripted route independently of the player's trigger traversal.
+
+Run tools/tests/jkx_yavin_exit.py with --mode bindings, puzzle, crossing, chain or skip. Live modes also require --q4 pointing at the installed game. The combined chain used controlled damage and player positions, observed both troopers, the spawned cultist, 22 consecutive outro shots and the academy1 request. The skip fixture observed outro_skip.ibi and the same request. Neither trace reported a failed navigation goal. These findings supersede the earlier five missing runner bindings and walking timeout. The next map was not installed. Empty removals of dead Howlers, the pre-spawn cultist affect, a missing cultist voice reference and legacy ragdoll joint warnings remain separate findings. No continuous walkthrough or visual approval is implied.

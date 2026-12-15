@@ -70,3 +70,7 @@ On the staged Kejim Post map, 988 surface lights produced 1,976 byte-identical r
 ## Four-way source candidates
 
 Generate the [local source and ownership tables](jkx-parity.md#reproduction) for this subsystem. Name matches require semantic review.
+
+### Yavin second tree passage
+
+The [2026-12-15 checkpoint run](jkx-mission-source-inventory.md#yavin-checkpoints-2026-12-15) verified the companion route after saber damage removed the blocking brush. Moving the visible tree alone leaves the damage brush in place. The collision fixture verifies both stop brushes after arrival.
