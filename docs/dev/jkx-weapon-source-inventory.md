@@ -359,3 +359,7 @@ Academy SP PM_Weapon applies Rage after weapon-specific delay selection. jkxWeap
 NPC fire arbitration - 2026-12-14. See N02 in the [NPC inventory](jkx-npc-source-inventory.md). ProtectedOpponent checks the live target at action selection and delivery. The Jan fixture covers surrender, forced march and resumed fire. Academy uses the same allied rule with source evidence only.
 
 See [mobile vehicle ownership and outstanding dependencies](jkx-vehicle-source-inventory.md#state-and-consumers).
+
+### Academy mobile profiles
+
+[Vehicle course evidence](jkx-vehicle-source-inventory.md#academy-mounted-shots) covers unlinked launch, alternating animated origins and recharge. The mounted owner reads converted equipment data, leaving stationary emplacements and portable weapon selection separate.

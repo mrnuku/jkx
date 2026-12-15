@@ -39,12 +39,15 @@ def pilot(q4, skill):
     selected = re.findall(r"pilot (\d+) scout approach ride enemy (\w+)", log)
     mounted = re.findall(r"mount (\d+) ride driver scout", log)
     travel = [float(x) for x in re.findall(r"^drive \d+ ride speed=\S+ origin=(\S+)", log, re.M)]
+    launches = re.findall(r"vehicleShot \d+ ride mount_swoop_laser muzzle=1 ammo=\d+ origin=\S+ \S+ ([-.\d]+)", log)
+    if not launches or min(map(float, launches)) <= 0:
+        raise RuntimeError(f"No valid pilot salvo or a launch below the lane {launches}")
     print("pilot", skill, selected[:3], mounted, "samples", len(travel), "max X", max(travel, default=None))
     if not selected or len(mounted) != 1 or not travel or max(travel) < -1450:
         raise RuntimeError("Pilot failed acquisition, boarding or pursuit")
 
 
-def run(q4, family, restore, destroy, hud):
+def run(q4, family, restore, destroy, hud, fire):
     profile, radius = FAMILIES[family]
     label = "vehicle-course-" + family
     title = "jk2" if family == "legacy" else "jk3"
@@ -60,6 +63,13 @@ def run(q4, family, restore, destroy, hud):
                 "openq4_testInput 160 use", "waitMsec 500", "openq4_viewReport",
                 "openq4_testInput 2400 run forward 127", "waitMsec 2600", "openq4_viewReport",
                 "openq4_testInput 100 jump", "waitMsec 800", "openq4_viewReport", "quit"]
+    if fire:
+        if family not in ("walker", "speeder"):
+            raise ValueError("Select an armed Academy profile")
+        at = commands.index("openq4_testInput 2400 run forward 127")
+        commands[at:at] = ["openq4_testInput 850 attack", "waitMsec 950"]
+        if family == "walker":
+            commands[at+2:at+2] = ["openq4_testInput 250 zoom", "waitMsec 350"]
     if destroy:
         if legacy:
             raise ValueError("This ejection test requires a configurable mount")
@@ -79,6 +89,19 @@ def run(q4, family, restore, destroy, hud):
         at = commands.index("openq4_testInput 2400 run forward 127")
         commands[at+1:at+2] = ["waitMsec 1850", f'screenshot "screenshots/{label}.png"', "waitMsec 750"]
     log = run_course(q4, label, commands)
+    if fire:
+        shots = re.findall(r"vehicleShot (\d+) ride (\w+) muzzle=(\d+) ammo=(\d+)", log)
+        print("shots", shots)
+        expected = ["1", "2", "1", "2", "4"] if family == "walker" else ["1"] * 8
+        if [shot[2] for shot in shots] != expected:
+            raise RuntimeError(f"Unexpected muzzle order {shots}")
+        for i, (start, name, _, ammo) in enumerate(shots):
+            if name != ("mount_player_swoop_laser" if family == "speeder" else
+                        "mount_atst_rocket" if i == 4 else "mount_atst_laser"):
+                raise RuntimeError(name)
+            if i and i < (4 if family == "walker" else 8):
+                if int(start) - int(shots[i-1][0]) != (256 if family == "walker" else 112):
+                    raise RuntimeError(f"Incorrect interval {shots}")
     reports = re.findall(r"openq4_viewReport: \d+ origin ([-\d.]+).*? vehicle (\d+)", log)
     if [v for _, v in reports] != ["0", "1", "1", "0"]:
         raise RuntimeError(f"Unexpected seat sequence {reports}")
@@ -122,8 +145,9 @@ if __name__ == "__main__":
     parser.add_argument("--hud", action="store_true")
     parser.add_argument("--pilot", action="store_true")
     parser.add_argument("--skill", type=int, choices=(0, 1, 2), default=1)
+    parser.add_argument("--fire", action="store_true")
     args = parser.parse_args()
     if args.pilot:
         pilot(args.q4, args.skill)
     else:
-        run(args.q4, args.family, args.restore, args.destroy, args.hud)
+        run(args.q4, args.family, args.restore, args.destroy, args.hud, args.fire)
