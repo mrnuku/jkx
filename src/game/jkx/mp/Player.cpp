@@ -709,7 +709,8 @@ bool jkxMultiplayerPlayer::HoldCharge( int start ) {
 	if ( gameLocal.isClient && ( !IsLocalClient( ) || !gameLocal.isNewFrame ) ) {
 		return true;
 	}
-	const jkx::chargeRule_t rule = jkx::ChargeRule( jkxWeaponFire::FromClass( weapon->GetClassname( ) ) );
+	const jkx::chargeRule_t rule =
+		jkx::ChargeRule( jkxWeaponFire::FromClass( weapon->GetClassname( ) ), GetGameTitle( ) == jkx::GAME_JK3 );
 	const int				ammo = weapon->AmmoAvailable( );
 	int						cost;
 	if ( !rule.Hold( gameLocal.time, start, ammo, weaponChargeSubtractTime, cost ) ) {

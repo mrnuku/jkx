@@ -13483,8 +13483,10 @@
         "jk3mp": {
           "source": ["game/bg_pmove.c:PM_DoChargedWeapons"],
           "classification": "parameterized",
-          "notes": "MP drain parameters agree for bowcaster, DEMP2 and disruptor. Academy release still uses campaign costs.",
-          "status": {"rule": "open"},
+          "notes": "Bowcaster, DEMP2 and disruptor use MP charge and release costs. DEMP2 live drain and release matched. Scoped interruption and low-ammo cases still need qualification.",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::HoldCharge",
+          "status": {"rule": "partial"},
           "reference": "jkx-weapon-source-inventory.md#multiplayer-shot-and-charge-costs"
         }
       }

@@ -47,11 +47,10 @@ void jkxWeaponBowcaster::ProcessTrigger( bool altFire ) {
 			return;
 		}
 		const int			elapsed = Max( 0, gameLocal.time - weaponChargeTime );
-		const fireProfile_t profile =
-			jkxWeaponFire::Profile( *owner, jkx::weapon_t::WP_BOWCASTER, false, elapsed,
-									gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ? -1 : AmmoAvailable( ) );
+		const fireProfile_t profile = jkxWeaponFire::Profile( *owner, jkx::weapon_t::WP_BOWCASTER, false, elapsed,
+															  gameLocal.isMultiplayer ? -1 : AmmoAvailable( ) );
 		CancelTrigger( );
-		const int cost = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ? 5 : profile.energyPerShot;
+		const int cost = gameLocal.isMultiplayer ? 5 : profile.energyPerShot;
 		if ( AmmoAvailable( ) >= cost ) {
 			FireShot( false, profile );
 		}
