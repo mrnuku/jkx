@@ -205,3 +205,7 @@ P04 runtime evidence. [Pit and Yavin1b](jkx-sp-parity.md#shared-campaign-roll-ve
 See [mobile vehicle ownership and outstanding dependencies](jkx-vehicle-source-inventory.md#state-and-consumers).
 
 Academy follow-up. Yavin1b on a controlled level support measured 250 running, 126 walking and 212 attacking forward with both paired single hilts and dual_1 (staff). Both styles still selected BOTH_RUN2 for legs at this stage. See the [saber speed audit](jkx-saber-source-inventory.md#campaign-saber-speed).
+
+## Player gait verification
+
+Run [jkx_player_gait.py](../../tools/tests/jkx_player_gait.py) with the Quake 4 install directory as its argument. Both campaigns passed eight cases each on the staged Release DLL with three consecutive grounded intervals per case. The final Pit track faces away from the earlier obstruction. Speeds matched the campaign gait table above. Yavin1b included single, dual and staff movement on a flat fixture, with the correct leg clips during attacks. See [channel evidence](jkx-presentation-source-inventory.md#campaign-locomotion).

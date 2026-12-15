@@ -223,6 +223,14 @@ static bool CheckLockFinishers( ) {
 #include "../../../src/game/jkx/sp/Roll.h"
 
 int main( ) {
+	if ( strcmp( jkx::SaberGaitJK3( 2, false, false ), "BOTH_WALK2" ) ||
+		 strcmp( jkx::SaberGaitJK3( 6, true, false ), "BOTH_RUN_DUAL" ) ||
+		 strcmp( jkx::SaberGaitJK3( 7, true, false ), "BOTH_RUN_STAFF" ) ||
+		 strcmp( jkx::SaberGaitJK3( 6, false, true ), "BOTH_WALKBACK_DUAL" ) ||
+		 strcmp( jkx::SaberGaitJK3( 7, false, true ), "BOTH_WALKBACK_STAFF" ) ||
+		 strcmp( jkx::SaberGaitJK3( 7, true, true ), "BOTH_RUNBACK2" ) ) {
+		return 1;
+	}
 	if ( jkx::AttackMotionJK3( jkx::LS_JUMPATTACK_DUAL, 399, 1700 ).jump ||
 		 !jkx::AttackMotionJK3( jkx::LS_JUMPATTACK_DUAL, 400, 1600 ).jump ||
 		 !jkx::AttackMotionJK3( jkx::LS_JUMPATTACK_DUAL, 950, 900 ).jump ||
