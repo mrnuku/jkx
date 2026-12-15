@@ -37,6 +37,16 @@ Neither SP client spawn path has competitive Duel roles. Outcast MP uses its nor
 
 Two staged Duel clients at 100 ms selected distinct source starts 5 and 6 from two candidates. Both began with 100 health, no armor and no pistol under a Duel-only pistol restriction. Client and server jump frames matched at 903 and 2045. FFA2 retained selective filtering and the Outcast charge regression matched all three release frames.
 
+### Academy Duel queue
+
+Both MP versions of CheckTournament call AddTournamentPlayer when fewer than two contestants are playing. Academy excludes pending and active intermissions. Neither campaign has tournament seating. The upstream casual Duel queue fills seats only during setup. In a no-warmup match the first arrival could reach live play alone. The three-client control on Abandoned City recorded slot 0 playing with slots 1 and 2 spectating at 30368 ms.
+
+[Run](../../src/game/mp/Duel.cpp "rvDuelGameState::Run") now lets Academy fill empty seats from Q4’s waiting list during casual live play. It leaves occupied seats alone. Managed competitions retain native authority. Outcast activation remains separate. Q4 still owns the queue, forfeit handling and round restart. Academy session results, tied-score rotation and Power Duel remain open.
+
+The initial live admission fix exposed a second spawn when Q4 restarted the map. All three slots received loadouts, consuming both authored starts before the challenger could spawn. [NewState](../../src/game/mp/GameState.cpp "rvGameState::NewState") now checks the existing Duel respawn veto before releasing spectators.
+
+The three-client duel8 fixture at 100 ms verified local spectator flags for seats 0/1 then 0/2 after slot 1 forfeited. Only 0 and 2 received fresh server starts after review. The challenger used fallback start 4 during setup, followed by authored starts 5 and 6 for live play. The client roster dump omitted slot 2 on one restart even on that client, so the test reads each client's local state and independently checks server spawns. Full roster presentation remains unverified. A saved team-damage setting from Team FFA previously prevented Q4 accepting Duel rules. The isolated harness now explicitly sets this off outside team-damage tests. Interactive server settings remain unchanged.
+
 ### Tatooine City conversion
 
 The native converter now resolves the mp/ prefix inside Academy archives, verifies BSP identity and emits DM and Team DM declarations. Academy arena worldspawn carries the title without SP player substitution. Existing pickup coverage yielded 29 items on FFA3. Additional item classes, moving platforms and complete mode filtering still require review.
