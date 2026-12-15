@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "Mount.h"
 #include "Boarding.h"
+#include "../jk3sp/vehicle/Movement.h"
 
 CLASS_DECLARATION( rvVehicleAnimated, jkxMount )
 EVENT( EV_Activate, jkxMount::Event_Mount )
@@ -69,14 +70,31 @@ void jkxMount::Think( ) {
 void jkxMount::RunPrePhysics( ) {
 	rvVehicleAnimated::RunPrePhysics( );
 	const rvVehiclePosition *seat = GetPosition( 0 );
-	if ( !spawnArgs.GetBool( "legacy_walker" ) || !seat->IsOccupied( ) || !seat->fl.inputValid || IsFrozen( ) ||
-		 !IsMovementEnabled( ) || vfl.scripted ) {
-		physicsObj.SetDelta( vec3_origin );
+	if ( !seat->IsOccupied( ) || !seat->fl.inputValid || IsFrozen( ) || !IsMovementEnabled( ) || vfl.scripted ) {
+		if ( !vfl.scripted ) {
+			speed = 0.0f;
+			physicsObj.SetDelta( vec3_origin );
+			physicsObj.UseFlyMove( false );
+		}
 		return;
 	}
-	viewAngles.yaw			   = seat->mInputAngles.yaw;
+	if ( spawnArgs.GetBool( "legacy_walker" ) ) {
+		DriveATST( *seat );
+	} else {
+		ProcessMoveCommandsJK3( *seat );
+	}
+	if ( spawnArgs.GetBool( "trace_vehicle" ) &&
+		 gameLocal.time / 250 != ( gameLocal.time - gameLocal.GetMSec( ) ) / 250 ) {
+		gameLocal.Printf( "drive %d %s speed=%.1f origin=%s turbo=%d anim=%d\n", gameLocal.time, GetName( ), speed,
+						  physicsObj.GetOrigin( ).ToString( 1 ), turboTime,
+						  animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) );
+	}
+}
+
+void jkxMount::DriveATST( const rvVehiclePosition &seat ) {
+	viewAngles.yaw			   = seat.mInputAngles.yaw;
 	viewAxis				   = viewAngles.ToMat3( );
-	const usercmd_t	  &cmd	   = seat->mInputCmd;
+	const usercmd_t	  &cmd	   = seat.mInputCmd;
 	const bool		   running = ( cmd.buttons & BUTTON_RUN ) != 0;
 	const bool		   moving  = cmd.forwardmove != 0;
 	const int		   start   = animator.GetAnim( "BOTH_RUN1START" );
@@ -104,6 +122,72 @@ void jkxMount::RunPrePhysics( ) {
 		animator.CycleAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, 80 );
 	}
 	physicsObj.SetDelta( viewAxis[ 0 ] * speed * MS2SEC( gameLocal.GetMSec( ) ) );
+}
+
+void jkxMount::ProcessMoveCommandsJK3( const rvVehiclePosition &seat ) {
+	const usercmd_t &cmd		  = seat.mInputCmd;
+	const float		 seconds	  = MS2SEC( gameLocal.GetMSec( ) );
+	const float		 timeModifier = seconds * 60.0f;
+	const float		 turboSpeed	  = spawnArgs.GetFloat( "veh_turboSpeed" );
+	const int		 duration	  = spawnArgs.GetInt( "veh_turboDuration" );
+	const float		 hoverHeight  = spawnArgs.GetFloat( "veh_hoverHeight" );
+	const bool		 animal		  = !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" );
+	const bool		 speeder	  = hoverHeight > 0.0f;
+	bool			 flying		  = false;
+	float			 lift		  = 0.0f;
+	if ( speeder ) {
+		const idVec3 start = physicsObj.GetOrigin( );
+		trace_t		 ground;
+		gameLocal.TraceBounds( this, ground, start, start - idVec3( 0, 0, hoverHeight * 3.0f ), physicsObj.GetBounds( ),
+							   MASK_SOLID, this );
+		flying = ground.fraction >= 0.3f || ground.c.normal.z < spawnArgs.GetFloat( "veh_maxSlope" );
+		if ( !flying ) {
+			lift = ( 0.3f - ground.fraction ) * spawnArgs.GetFloat( "veh_hoverStrength" ) * timeModifier;
+		}
+	}
+	if ( ( cmd.buttons & BUTTON_ZOOM ) &&
+		 jkx::VehicleTurboReadyJK3( gameLocal.time, turboTime, spawnArgs.GetInt( "veh_turboRecharge" ), duration,
+									turboSpeed ) ) {
+		turboTime = gameLocal.time + duration;
+		speed	  = turboSpeed;
+	}
+	const bool turbo	= gameLocal.time < turboTime;
+	float	   speedMax = turbo ? turboSpeed : spawnArgs.GetFloat( "veh_speedMax" );
+	if ( !speeder && !turbo && !( cmd.buttons & BUTTON_RUN ) ) {
+		speedMax *= 0.275f;
+	}
+	const float speedInc = spawnArgs.GetFloat( "veh_acceleration" ) * timeModifier * ( flying ? 0.4f : 1.0f );
+	speed =
+		jkx::VehicleSpeedJK3( speed, cmd.forwardmove, speedInc, spawnArgs.GetFloat( "veh_decelIdle" ) * timeModifier,
+							  spawnArgs.GetFloat( "veh_speedIdle" ), spawnArgs.GetFloat( "veh_speedMin" ), speedMax );
+	if ( !flying ) {
+		viewAngles.yaw = seat.mInputAngles.yaw;
+		viewAxis	   = viewAngles.ToMat3( );
+	}
+	physicsObj.UseFlyMove( speeder && !flying );
+	if ( speeder ) {
+		idVec3 velocity = viewAxis[ 0 ] * speed;
+		velocity.z		= physicsObj.GetLinearVelocity( ).z + lift;
+		physicsObj.SetLinearVelocity( velocity );
+	} else {
+		physicsObj.SetDelta( viewAxis[ 0 ] * speed * seconds );
+	}
+	const char *gait = "idle";
+	if ( !speeder && speed != 0.0f ) {
+		if ( speed < 0.0f ) {
+			gait = animal ? "BOTH_VT_WALK_REV" : "BOTH_WALKBACK1";
+		} else if ( animal && turbo ) {
+			gait = "BOTH_VT_TURBO";
+		} else if ( speed > spawnArgs.GetFloat( "veh_speedMax" ) * 0.275f ) {
+			gait = animal ? "BOTH_VT_RUN_FWD" : "BOTH_RUN1";
+		} else {
+			gait = animal ? "BOTH_VT_WALK_FWD" : "BOTH_WALK1";
+		}
+	}
+	const int clip = animator.GetAnim( gait );
+	if ( clip && animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) != clip ) {
+		animator.CycleAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, 80 );
+	}
 }
 
 void jkxMount::Save( idSaveGame *savefile ) const {

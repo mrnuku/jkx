@@ -15,6 +15,8 @@ public:
 private:
 	void Event_Mount( idEntity *activator );
 	void RunPrePhysics( ) override;
+	void DriveATST( const rvVehiclePosition &seat );
+	void ProcessMoveCommandsJK3( const rvVehiclePosition &seat );
 	float speed		= 0.0f;
 	int	  turboTime = 0;
 };

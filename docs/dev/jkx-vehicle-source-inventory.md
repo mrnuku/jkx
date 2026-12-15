@@ -53,3 +53,9 @@ The [mobile seat](../../src/game/jkx/vehicle/Mount.cpp "jkxMount::AddDriver") ac
 [Outcast](../../references/OpenJK/codeJK2/game/g_active.cpp#L2604) and [Academy](../../references/OpenJK/code/game/g_active.cpp#L4616) suppress movement while BOTH_RUN1START has more than 100 ms left. [RunPrePhysics](../../src/game/jkx/vehicle/Mount.cpp "jkxMount::RunPrePhysics") applies the gate to Q4 monster displacement. Use the vehicle converter with --outcast for the separate 23-clip rig. Each family uses the rider's own character underneath the hidden seat.
 
 In the driver course both configurations moved 332 units under 2400 ms of forward run input. The Outcast driver occupied the seat from 2176 to 5424 ms, Academy from 2192 to 5456 ms. Both restored on-foot view after Jump. No autonomous, equipment, hull-on-slopes or damage claim follows. Legacy third-person range is 240. Pitch-dependent height, view fade and exit weapon selection remain open.
+
+## Configurable travel
+
+[Profile commands](../../src/game/jkx/vehicle/Mount.cpp "jkxMount::ProcessMoveCommandsJK3") scale acceleration and deceleration by the [SP time modifier](../../references/OpenJK/code/game/bg_pmove.cpp), 60 times seconds per tick. Player yaw follows the SP rider. Academy MP angle interpolation remains separate. [Native checks](../../tools/tests/native/JK2CombatPolicyTest.cpp) cover acceleration, reverse, coast, caps and the strict turbo recharge boundary.
+
+The staged course fixture passed Use, 2400 ms of run-forward and Jump on the Academy walker, Swoop and Tauntaun. Camera X advanced 714.2, 1777.3 and 995.7 units respectively. A separate walker run reloaded a moving save, continued driving and exited normally. This checks seat survival only. The first Swoop trace exposed oscillating height (0.3 to 39.2 units on a flat lane). Landing, mount animation, combat and non-player steering remain unqualified.

@@ -14,7 +14,7 @@ FAMILIES = {
 }
 
 
-def run(q4, family):
+def run(q4, family, restore):
     profile, model, radius, height = FAMILIES[family]
     label = "vehicle-course-" + family
     cfg = PROFILE / "jkx/configs" / (label + ".cfg")
@@ -23,14 +23,19 @@ def run(q4, family):
         f'spawn jk3_vehicle_profile_{profile} spawnclass jkxMount model vehicle_{model} '
         f'name ride def_position mount_{family}_position mins "-{radius} -{radius} 0" '
         f'maxs "{radius} {radius} {height}" use_combat_bbox 1 sound_bone origin')
+    angles = "32 0 0" if family == "speeder" else "0"
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
                 f"devmap {title}/vehicle_course", "waitMsec 1200",
                 f'{spawn} angle 0 origin "-2500 -768 3" trace_vehicle 1 neverDormant 1 focusLength_enter 80',
-                "waitMsec 450", f"setviewpos {-2500-radius-28} -768 72 0",
+                "waitMsec 450", f"setviewpos {-2500-radius-28} -768 72 {angles}",
                 "waitMsec 400", "openq4_viewReport",
                 "openq4_testInput 160 use", "waitMsec 500", "openq4_viewReport",
                 "openq4_testInput 2400 run forward 127", "waitMsec 2600", "openq4_viewReport",
                 "openq4_testInput 100 jump", "waitMsec 800", "openq4_viewReport", "quit"]
+    if restore:
+        at = commands.index("waitMsec 2600")
+        commands[at:at+1] = ["waitMsec 1400", "saveGame course_driver", "wait 15",
+                              "loadGame course_driver", "wait 3", "openq4_testInput 1000 run forward 127", "waitMsec 1200"]
     with cfg.open("x", encoding="ascii") as output:
         output.write("\n".join(commands) + "\n")
     try:
@@ -43,7 +48,11 @@ def run(q4, family):
     reports = re.findall(r"openq4_viewReport: \d+ origin ([-\d.]+).*? vehicle (\d+)", log)
     if [v for _, v in reports] != ["0", "1", "1", "0"]:
         raise RuntimeError(f"Unexpected seat sequence {reports}")
-    if not model and not 300 <= float(reports[2][0]) - float(reports[1][0]) <= 360:
+    if restore and not re.search(r"loading a v\d+ savegame", log):
+        raise RuntimeError("Driver reload did not run")
+    if float(reports[2][0]) - float(reports[1][0]) < 200:
+        raise RuntimeError(f"No forward travel {reports}")
+    if not model and not restore and not 300 <= float(reports[2][0]) - float(reports[1][0]) <= 360:
         raise RuntimeError(f"Check walker run-start displacement {reports}")
     print(family, [line for line in log.splitlines() if "openq4_viewReport:" in line or "mount " in line][-6:])
     if not re.search(r"mount \d+ ride driver ", log) or not re.search(r"mount \d+ ride released force=0", log):
@@ -54,5 +63,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--family", choices=FAMILIES, default="walker")
+    parser.add_argument("--restore", action="store_true")
     args = parser.parse_args()
-    run(args.q4, args.family)
+    run(args.q4, args.family, args.restore)

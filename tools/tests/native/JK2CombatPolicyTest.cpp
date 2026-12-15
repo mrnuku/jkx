@@ -224,6 +224,16 @@ static_assert( !jkx::BotIsAChickenWuss( 100, 1, false, true, 512 ) );
 static_assert( jkx::BotWeaponCanLead( 3 ) == 0 );
 #include "src/game/jkx/GameVariant.h"
 #include "src/game/jkx/vehicle/Boarding.h"
+#include "src/game/jkx/jk3sp/vehicle/Movement.h"
+
+static_assert( jkx::VehicleSpeedJK3( 0, 127, 20, 10, 0, -150, 900 ) == 20 );
+static_assert( jkx::VehicleSpeedJK3( 899, 127, 20, 10, 0, -150, 900 ) == 900 );
+static_assert( jkx::VehicleSpeedJK3( 40, -127, 20, 10, 0, -150, 900 ) == 20 );
+static_assert( jkx::VehicleSpeedJK3( 0, -127, 20, 10, 0, -150, 900 ) == -10 );
+static_assert( jkx::VehicleSpeedJK3( -149, -127, 20, 10, 0, -150, 900 ) == -150 );
+static_assert( jkx::VehicleSpeedJK3( -4, 0, 20, 10, 0, -150, 900 ) == 0 );
+static_assert( !jkx::VehicleTurboReadyJK3( 9000, 1000, 8000, 2000, 1900 ) );
+static_assert( jkx::VehicleTurboReadyJK3( 9001, 1000, 8000, 2000, 1900 ) );
 
 static_assert( jkx::VehicleVariant( jkx::GAME_JK2, jkx::GAME_JK3, false ) == jkx::gameVariant_t::JK3SP );
 static_assert( jkx::VehicleVariant( jkx::GAME_JK3, jkx::TITLE_UNSET, true ) == jkx::gameVariant_t::JK3MP );
