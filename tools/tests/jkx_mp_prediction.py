@@ -983,7 +983,8 @@ def academy_spawn(args):
             game = OUT / role / "jkx"
             game.mkdir(parents=True, exist_ok=True)
             (game / "academy_spawn.cfg").write_text(
-                'waitMsec 6000\nset in_movementProbe _forward\nwaitMsec 500\nset in_movementProbe ""\n'
+                'waitMsec 6000\nset in_movementProbe _moveUp\nwaitMsec 100\nset in_movementProbe ""\n'
+                'waitMsec 1800\nset in_movementProbe _forward\nwaitMsec 500\nset in_movementProbe ""\n'
                 'waitMsec 1000\necho ACADEMY_SPAWN_END\n')
             client, path = launch(args, role, dict(settings, net_port=28990+i, ui_name=role, ui_spectate="Play",
                                   net_forceLatency=args.latency, net_forceJitter=args.jitter,
@@ -997,17 +998,30 @@ def academy_spawn(args):
         for slot, path in enumerate(clients):
             if not re.search(rf"JKX_FFA_START slot={slot} life=\d+ weapons=5 ammo=100\b", authority):
                 raise RuntimeError(f"Incorrect Academy loadout for {slot} in {log}")
+            sizes = [(int(used), int(limit)) for used, limit in re.findall(
+                rf"JKX_SNAPSHOT slot={slot} bits=(\d+) capacity=(\d+)", authority)]
+            if not sizes or any(used <= 0 or used > limit for used, limit in sizes):
+                raise RuntimeError(f"Missing or oversized snapshot for slot {slot}")
+            print(f"Slot {slot} largest baseline {max(sizes)}")
             local = path.read_text(errors="replace")
             if "Couldn't load image: lights/" + arena_name + "/" in local:
                 raise RuntimeError(f"Missing surface light image in {path}")
             positions = []
+            jumps = []
             for data in (authority, local):
                 if not re.search(rf"JKX_GAIT slot={slot} .*forward=127 ", data):
                     raise RuntimeError(f"Missing forward input for slot {slot} in {path} or {log}")
+                airborne = re.findall(rf"JKX_MOVE client={slot} life=\d+ frame=(\d+) replay=0 .*?z=([-\d.]+) jump=1 ", data)
+                if not airborne:
+                    raise RuntimeError(f"No jump for slot {slot} in {path} or {log}")
+                jumps.append((airborne[0][0], max(float(z) for _, z in airborne)))
                 samples = re.findall(rf"JKX_MOVE client={slot} life=\d+ frame=\d+ replay=0 .*? x=([-\d.]+) y=([-\d.]+)", data)
                 if len(set(samples)) < 2:
                     raise RuntimeError(f"No movement for slot {slot} in {path} or {log}")
                 positions.append(samples[-1])
+            print(f"Slot {slot} jump frames and apex heights {jumps}")
+            if jumps[0] != jumps[1]:
+                raise RuntimeError(f"Jump disagreement for {slot}")
             if positions[0] != positions[1]:
                 raise RuntimeError(f"Settled coordinates differ for {slot}: {positions}")
         if any(job.poll() is not None for job in jobs):
