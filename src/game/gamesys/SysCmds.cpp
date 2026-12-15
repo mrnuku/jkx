@@ -2884,6 +2884,11 @@ static void Cmd_TestMission_f( const idCmdArgs &args ) {
 		}
 		idActor	   *actor	 = static_cast<idActor *>( entity );
 		idAnimator *animator = actor->GetAnimator( );
+		const idAnimBlend *legs		= animator->CurrentAnim( ANIMCHANNEL_LEGS );
+		const idAnimBlend *torso	= animator->CurrentAnim( ANIMCHANNEL_TORSO );
+		gameLocal.Printf( "gaitBlend actor=%s time=%d legs=%s weight=%.3f torso=%s weight=%.3f\n", actor->GetName( ),
+						  gameLocal.time, legs->AnimFullName( ), legs->GetWeight( gameLocal.time ),
+						  torso->AnimFullName( ), torso->GetWeight( gameLocal.time ) );
 		for ( int side = 1; side <= actor->spawnArgs.GetInt( "ik_numLegs" ); ++side ) {
 			const char *joint = actor->spawnArgs.GetString( va( "ik_foot%d", side ) );
 			idVec3		foot;

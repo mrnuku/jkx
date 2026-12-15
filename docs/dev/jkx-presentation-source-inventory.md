@@ -231,3 +231,7 @@ Staged Pit verified Kyle's RUN1 (Bryar), RUN2 (saber), WALK1, CROUCH1WALK and RU
 Asset inspection only for other actors. All 28 staged JK2MP bot definitions inherit Kyle's explicit gait bindings through kyle_saber_style_model and share his clip index. The loop correction reaches those bindings. Ordinary Jan, stormtrooper and Luke walk/run aliases reference separate MD5 files outside the matching library entries. Their locomotion and NPC movement orders need independent qualification. The SP player release decision excludes bots and NPCs.
 
 The later [NPC cycle qualification](jkx-npc-source-inventory.md#npc-locomotion-cycles) covers standalone movement aliases. A synthetic forward root requires a closing MD5 key at full stride distance. The native converter handles this separately from player gait interpolation.
+
+### NPC stance blending
+
+2026-12-15. The [forward gait checks](jkx-npc-source-inventory.md#forward-gait-blends) sample actual Q4 CycleAnim and synchronized torso weights through testMission feet. Retail timing is verified for both SP titles on the Kejim lane. Sole placement and agreement during turns remain open.
