@@ -548,3 +548,7 @@ Academy NPC_spawn sets NPCAI_HEAL_ROSH, SCF_DONT_FIRE and count 100 for both Kot
 Raven `Jedi_InSpecialMove` → `Kothos_HealRosh` maps to [UpdateTwinsJK3](../../src/game/jkx/jk3sp/ai/Kothos.inl). The shared damage hook limits a lethal hit to one remaining health while a living ally is available. The helpers use the saved pulse budget and cooldown, native eye traces and an optional matching encounter key. Passive Force transfer is commented out in Academy. Active healing takes priority over retreat. The native policy checks distance, visibility, difficulty and cooldown boundaries. No new save fields or network messages.
 
 Staged Yavin1b, medium, `tools/tests/jkx_academy_jedi.py --twins` with the Q4 path supplied restored 1 → 60 in ten pulses. With `--reload`, both actors restored 1 → 240 in 49 pulses across a mid-heal save, with one stop request. Retreat point scoring, counter powers, beam presentation and phase scripts remain unqualified.
+
+### Forward locomotion and saber state
+
+2026-12-15. [SaberGait](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::SaberGait") reads the current style, independent of the requested next combat style. See the [SP gait comparison](jkx-npc-source-inventory.md#saber-dependent-forward-gait) for Kejim evidence. Player command and multiplayer gait owners are unchanged.

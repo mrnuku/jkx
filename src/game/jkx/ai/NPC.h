@@ -67,6 +67,7 @@ protected:
 	void FollowLeaderUpdateLeaderJK3( );
 	void StandGuardWithoutLeader( );
 	bool AcademyBehavior( ) const;
+	static const char *ForwardGaitAlias( const char *clip );
 	static void StaffKnockdown( idActor &victim, const idVec3 &direction, bool force = false );
 	bool DoDormantTests( ) override;
 	virtual bool UsesDefaultSleep( ) const;
