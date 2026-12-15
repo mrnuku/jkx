@@ -360,3 +360,9 @@ Academy SP Pilot_Steer_Vehicle requests throttle at long range regardless of hea
 In --pilot-brake the original four speed samples after the target reversed were all 900. With the change, at 7248 ms the pilot requested braking at alignment -1.00. The next samples at 7264, 7504, 7760 and 8000 ms were 880.8, 592.8, 823.2 and 900.0. The same speeds and positions were observed with --restore mid-turn. Both pilots in --pair --restore retained 56 and 50 mounted shots. This checks turning and recovery, not a fixed stopping distance near the opponent.
 
 The combined build also passed the restored crossing and two-gate pursuit. The slide-brake fixture kept the pilot heading from 5488 to 6000 ms and ended the opposing slide at 5808 ms.
+
+### Opposing traffic
+
+Academy SP Pilot_Steer_Vehicle handles pursuit while Pilot_Goto_Vehicle uses avoidance on foot. [PilotPassOpposing](../../src/game/jkx/jk3sp/vehicle/Pilot.inl "PilotPassOpposing") is an additional JKX mounted decision using native hull sweeps. It reserves a rightward offset relative to the original heading until the other mount passes. An obstructed lane retains yielding. Combat targets remain excluded. Neither Outcast variant has this pilot path and Academy MP prediction is separate.
+
+On the dedicated course, two allied riders pursuing opposite goals previously issued 256 yields and stopped about 661 units apart. With --opposing each passed once and reached opposite sides beyond X ±1960. With --reverse-order --restore both requests preceded the reload, then at 5008 ms the riders were at X +54 and -53 with lateral separation 94.7 and speed 900 each. No traffic contact was logged. Narrow two-way passages without passing space remain unresolved.

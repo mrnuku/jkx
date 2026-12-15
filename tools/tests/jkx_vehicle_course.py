@@ -713,6 +713,41 @@ def herd(q4, restore):
             raise RuntimeError(f"No movement for {actor}")
 
 
+def opposing(q4, restore, reverse):
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                "set g_skill 1", "devmap jk3/vehicle_course", "waitMsec 1200", "notarget",
+                "setviewpos 0 -450 72 0 270 0"]
+    riders = [("west", "scout", -1), ("east", "guard", 1)]
+    for ride, name, side in reversed(riders) if reverse else riders:
+        yaw = 0 if side < 0 else 180
+        commands += [
+            f'spawn jk3_vehicle_swoop name {ride} angle {yaw} origin "{side*1550} -768 3" trace_vehicle 1 neverDormant 1',
+            f'spawn academy_hazardtrooper name {name} team 1 locked_enemy 1 origin "{side*1700} -768 4" angle {yaw} neverDormant 1',
+            f'spawn academy_hazardtrooper name goal{ride} pilot 0 team 0 look_for_enemies 0 origin "{side*2700} -768 4" angle {yaw} neverDormant 1']
+    commands += ["waitMsec 200", "testMission call assignPilots", "waitMsec 3150"]
+    if restore:
+        commands += ["saveGame course_opposing", "wait 15", "loadGame course_opposing"]
+    commands += ["waitMsec 4600", "quit"]
+    script = PROFILE / "jkx/maps/jk3/vehicle_course.script"
+    with script.open("x", encoding="ascii") as output:
+        output.write("void assignPilots() { $scout.setEnemy($goaleast); $guard.setEnemy($goalwest); }\n")
+    try:
+        log = run_course(q4, "vehicle-course-opposing", commands)
+    finally:
+        script.unlink()
+    if restore and "loading a v" not in log:
+        raise RuntimeError("Opposing encounter did not reload")
+    for ride, name, side in riders:
+        samples = [(float(x), float(y)) for x, y in re.findall(
+            rf"^drive \d+ {ride} speed=\S+ origin=(\S+) (\S+)", log, re.M)]
+        passes = re.findall(rf"^pilotPass (\d+) {ride} past=(\w+)", log, re.M)
+        print(ride, passes, samples[-1:])
+        if len(passes) != 1 or not any(abs(x) < 250 and (y + 768) * side > 24 for x, y in samples):
+            raise RuntimeError(f"{name} did not hold the right-hand lane")
+        if not any(x * side < -900 for x, _ in samples) or "trafficContact " in log:
+            raise RuntimeError(f"{name} did not pass opposing traffic cleanly")
+
+
 def pilot_brake(q4, restore):
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
                 "set g_skill 1", "devmap jk3/vehicle_course", "waitMsec 1200", "god",
@@ -1076,6 +1111,8 @@ if __name__ == "__main__":
     parser.add_argument("--gate", choices=("jk2", "jk3"))
     parser.add_argument("--patrol", choices=("jk2", "jk3"))
     parser.add_argument("--autonomous", choices=("jk2", "jk3"))
+    parser.add_argument("--opposing", action="store_true")
+    parser.add_argument("--reverse-order", action="store_true")
     parser.add_argument("--pilot-brake", action="store_true")
     parser.add_argument("--traffic", action="store_true")
     parser.add_argument("--gates", action="store_true")
@@ -1126,6 +1163,8 @@ if __name__ == "__main__":
         reactions(args.q4, args.restore)
     elif args.herd:
         herd(args.q4, args.restore)
+    elif args.opposing:
+        opposing(args.q4, args.restore, args.reverse_order)
     elif args.pilot_brake:
         pilot_brake(args.q4, args.restore)
     elif args.traffic:
