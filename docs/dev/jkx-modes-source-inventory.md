@@ -17,3 +17,9 @@ The native converter now resolves the mp/ prefix inside Academy archives, verifi
 The first dmap reached the void from entity 114, baked_md3_13 (wall_tanks02) at (2912, -300, -64.000008). The three-point trace ends at (2952, -256, -76). Preserve maps/jk3/ffa3.lin in the conversion profile. No flood suppression or geometry edits were applied.
 
 The emission reader now accepts PNG. The opaque environment backing and its mask retain their order through the native cubemap path. A single depth-writing vertex grate with inverse alpha uses perforated coverage. FFA1 names a nonexistent ylight_blue_red emission image. Only when an explicit emission lookup fails may the converter use the authored editor image, with a warning. A missing editor image still fails conversion.
+
+### Korriban Tombs qualification
+
+The approved emission fallback selected ylight_red.jpg on FFA1. The next blocker is factory/glass_b, a two-sided lightingDiffuse layer with a scaled, alpha-blended reflection. FFA2 then passed normal flood checks. Dmap emitted 86 unbounded brush warnings while generating navigation. Its aas32 has 5,565 reachable areas. The editable source has 16 deathmatch starts, 35 converted pickups and 1,707 waypoints. The one-bounce bake at surface-light level 3 produced 1,558 valid probes. The dedicated loopback exercised entry and movement only.
+
+Run tools/build/convert_jk3_arena.py with --academy pointing to GameData/base, --q4 pointing to the Q4 install, --map ffa2 and the steps scene, compile, grid and publish in order. Publication refuses an existing installed map. The native converter expects unused output paths.
