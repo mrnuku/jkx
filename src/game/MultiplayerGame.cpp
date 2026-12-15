@@ -10,6 +10,7 @@
 #include "jkx/hud/ClassicHud.h"
 #include "jkx/jk2mp/hud/ClassicHud.h"
 #include "mp/Duel.h"
+#include "jkx/jk3mp/DuelDisconnect.inl"
 #include "mp/match/MatchControlLocalization.h"
 #include "mp/Presets.h"
 #include "mp/match/MatchControlProjection.h"
@@ -28768,6 +28769,10 @@ void idMultiplayerGame::DisconnectClient( int clientNum ) {
 		// only kill non-spectators
 		if( !((idPlayer*)gameLocal.entities[ clientNum ])->spectating ) {
 			static_cast<idPlayer *>( gameLocal.entities[ clientNum ] )->Kill( true, true );
+		}
+		if ( gameLocal.isServer && gameLocal.gameType == GAME_DUEL &&
+			 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && gameState && !IsManagedMatch( ) ) {
+			jkx::DuelDisconnectJK3MP( *static_cast<rvDuelGameState *>( gameState ), clientNum );
 		}
 		statManager->ClientDisconnect( clientNum );
 	}
