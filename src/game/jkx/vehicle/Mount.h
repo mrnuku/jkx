@@ -40,7 +40,8 @@ private:
 	void StopExhaust( );
 	void UpdateExhaust( );
 	void Event_DeathUpdate( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location );
-	bool HoverSupport( float hoverHeight, float &lift );
+	bool HoverSupport( float hoverHeight, float &lift, idVec3 *normal = NULL );
+	void SetVehicleAngles( const idVec3 &normal, bool flying, float yaw, bool sliding );
 	void MoveSpeeder( bool flying, float lift, const idVec3 &wishVelocity );
 	bool JumpToEnemyVeh( idActor &driver, int side );
 	void Event_Transfer( idEntity *rider, idEntity *pilot, int side );

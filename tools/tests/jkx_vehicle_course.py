@@ -499,6 +499,25 @@ def crash(q4, hand):
         raise RuntimeError("Impact animation did not finish and release")
 
 
+def bank(q4):
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                "set g_skill 1", "devmap jk3/vehicle_course", "waitMsec 1200",
+                'spawn jk3_vehicle_swoop name ride angle 0 origin "-2500 -768 3" trace_vehicle 1 neverDormant 1 focusLength_enter 80',
+                "waitMsec 450", "setviewpos -2552 -768 72 32 0 0", "waitMsec 400",
+                "openq4_testInput 160 use", "waitMsec 1000", "openq4_testInput 2000 run forward 127",
+                "waitMsec 1700", "openq4_testInput 48 run forward 127 yaw 1400", "waitMsec 48",
+                "openq4_testInput 48 run forward 127 yaw -1400", "waitMsec 48",
+                "openq4_testInput 240 run forward 127", "waitMsec 480", "quit"]
+    log = run_course(q4, "vehicle-course-bank", commands)
+    rolls = [float(x) for x in re.findall(r"^bank \d+ ride flying=0 .* roll=(\S+)", log, re.M)]
+    poses = re.findall(r"^rider \d+ ride pose=(\S+) clip=\d+", log, re.M)
+    print(rolls, poses[-8:])
+    if not rolls or min(rolls) > -20 or max(rolls) < 20 or max(map(abs, rolls)) > 45:
+        raise RuntimeError("Both turns must lean within the profile limit")
+    if not {"BOTH_VS_LEANL", "BOTH_VS_LEANR"}.issubset(poses) or poses[-1] != "BOTH_VS_IDLE":
+        raise RuntimeError("Rider lean clips failed to return to idle")
+
+
 def ramp(q4):
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
                 "set g_skill 1", "devmap jk3/vehicle_course", "waitMsec 1200",
@@ -509,6 +528,12 @@ def ramp(q4):
     log = run_course(q4, "vehicle-course-ramp", commands)
     points = [(float(x), float(z)) for x, z in re.findall(r"^drive \d+ ride speed=\S+ origin=(\S+) \S+ (\S+)", log, re.M)]
     print(points)
+    banks = re.findall(r"^bank (\d+) ride flying=(\d) yaw=\S+ pitch=(\S+)", log, re.M)
+    if not any(air == "0" and float(pitch) < -5 for _, air, pitch in banks):
+        raise RuntimeError("Speeder did not pitch up on the incline")
+    airborne = [float(pitch) for _, air, pitch in banks if air == "1"]
+    if not airborne or min(airborne) != -15 or max(airborne) > 30:
+        raise RuntimeError(f"Incorrect airborne pitch limits {airborne}")
     if not any(-640 < x < -128 and z > 145 for x, z in points):
         raise RuntimeError("Missed the first elevated platform")
     if not any(x > 1550 and z < 40 for x, z in points):
@@ -809,6 +834,7 @@ if __name__ == "__main__":
     parser.add_argument("--ram", choices=("left", "right"))
     parser.add_argument("--crash", action="store_true")
     parser.add_argument("--armed-crash", choices=("right", "left", "cut"))
+    parser.add_argument("--bank", action="store_true")
     parser.add_argument("--ramp", action="store_true")
     parser.add_argument("--components", choices=("jk2", "jk3"))
     parser.add_argument("--impact", action="store_true")
@@ -835,6 +861,8 @@ if __name__ == "__main__":
         ram(args.q4, args.ram, args.restore)
     elif args.crash or args.armed_crash:
         crash(args.q4, args.armed_crash)
+    elif args.bank:
+        bank(args.q4)
     elif args.ramp:
         ramp(args.q4)
     elif args.impact:
