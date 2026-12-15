@@ -1058,6 +1058,7 @@ def academy_spawn(args):
         # Request rank-three offense to test a committed stance across the team-change respawn.
         request = "7-1-011000000001000333" if args.team_power == "heal" else "7-2-011000000000100333"
         allocations = ((request,),) * 2
+    duel = args.academy_spawn.startswith("duel")
     restrictions = {"selective": (1 << 6) | (1 << 11), "saber": (1 << 19) - 1 - 9}
     arena_name = "jk3/" + args.academy_spawn
     if not (RUNTIME / f"jkx/maps/{arena_name}.proc").is_file():
@@ -1066,6 +1067,8 @@ def academy_spawn(args):
     clients = []
     settings = dict(win_noActivate=1, com_showFPS=1, com_showLightCount=1, r_useLightGrid=1,
                     net_clientServerTimeout=240, net_serverClientTimeout=240, si_warmup=0)
+    if duel:
+        settings.update(si_gameType="Duel", g_duelWeaponDisable=1 << 4)
     if args.academy_hilts:
         settings["developer"] = 1
     if args.academy_teams:
@@ -1116,6 +1119,17 @@ def academy_spawn(args):
             token = "JKX_MOVE client=0" if args.team_power and i == 1 else "ACADEMY_SPAWN_END"
             wait(client, path, token, timeout=420, server=server)
         authority = log.read_text(errors="replace")
+        if duel:
+            arena_text = (RUNTIME / f"jkx/maps/{arena_name}.map").read_text()
+            expected = set(re.findall(r'"classname" "info_player_duel"\n"name" "q3_start_(\d+)"', arena_text))
+            starts = re.findall(r"JKX_DUEL_START slot=(\d+) source=(-?\d+) candidates=(\d+)", authority)
+            selected = {slot: source for slot, source, _ in starts}
+            if set(selected) != {"0", "1"} or set(selected.values()) != expected:
+                raise RuntimeError(f"Expected both authored starts {expected}, got {starts}")
+            vitals = re.findall(r"JKX_DUEL_LOADOUT slot=(\d+) life=\d+ health=(\d+) max=(\d+) armor=(\d+)", authority)
+            if set(vitals) != {(slot, "100", "100", "0") for slot in selected}:
+                raise RuntimeError(f"Incorrect duel spawn health or armor: {vitals}")
+            print("Duel starts", starts, "health, maximum and armor", vitals)
         if args.team_power:
             heal = int(args.team_power == "heal")
             events = re.findall(rf"JKX_TEAM_POWER slot=1 target=0 heal={heal} time=(\d+) energy=(\d+) before=(\d+) after=(\d+) count=1", authority)
@@ -1142,7 +1156,7 @@ def academy_spawn(args):
                 raise RuntimeError(f"Incorrect Academy team assignment for {expected}")
             if f"JKX_LOADOUT {expected}" not in authority or f"JKX_LOADOUT_ACK {expected}" not in path.read_text(errors="replace"):
                 raise RuntimeError(f"Allocation mismatch for {expected} in {path} or {log}")
-            if args.academy_restrictions == "saber":
+            if duel or args.academy_restrictions == "saber":
                 weapons = 4
             if not re.search(rf"JKX_FFA_START slot={slot} life=\d+ weapons={weapons} ammo=100\b", authority):
                 raise RuntimeError(f"Incorrect Academy loadout for {slot} in {log}")
@@ -1201,7 +1215,8 @@ def academy_spawn(args):
                     raise RuntimeError(f"Expected an 800 ms pistol interval at 16 ms ticks, got {shots}")
                 check_bolt_graphics(log, path, slot)
                 print(f"Slot {slot} pistol primary and charged frames {shots}")
-            check_pickup_joints(local, saber_only=args.academy_restrictions == "saber")
+            if not duel:
+                check_pickup_joints(local, saber_only=args.academy_restrictions == "saber")
             if args.academy_spawn == "ffa2":
                 expected_items = {"weapon_blaster", "weapon_bowcaster", "weapon_repeater", "weapon_flechette",
                                   "weapon_disruptor", "weapon_demp2", "weapon_rocket_launcher",
@@ -3001,7 +3016,7 @@ if __name__ == "__main__":
     scenario = parser.add_mutually_exclusive_group()
     parser.add_argument("--academy-teams", action="store_true", help="Check Team FFA spawns and forced alignment")
     parser.add_argument("--academy-combat", action="store_true", help="Exercise saber and pistol after Academy spawn")
-    scenario.add_argument("--academy-spawn", choices=("ffa3", "ffa1", "ffa2", "ffa4", "ffa5"))
+    scenario.add_argument("--academy-spawn", choices=("ffa3", "ffa1", "ffa2", "ffa4", "ffa5", "duel8"))
     scenario.add_argument("--lock", nargs="?", const="taps", choices=("taps", "cw", "ccw", "timeout", "push", "disconnect"))
     scenario.add_argument("--guard", choices=("held", "release", "approach", "mutual"))
     parser.add_argument("--paired-contact", choices=("dual", "staff"))
@@ -3058,6 +3073,8 @@ if __name__ == "__main__":
     scenario.add_argument("--academy-pickup", action="store_true")
     scenario.add_argument("--team-power", choices=("energy", "heal"))
     args = parser.parse_args()
+    if args.academy_spawn == "duel8" and (args.clients != 2 or args.academy_teams or args.academy_combat):
+        parser.error("Duel start check requires two clients without teams or pistol combat")
     if args.academy_restrictions and (args.academy_spawn != "ffa2" or args.clients != 1 or args.academy_combat
                                       or args.academy_teams or args.academy_hilts):
         parser.error("--academy-restrictions requires one --academy-spawn ffa2 client without combat")
