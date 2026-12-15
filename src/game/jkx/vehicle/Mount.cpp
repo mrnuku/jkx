@@ -177,8 +177,14 @@ void jkxMount::AttachRiders( ) {
 	}
 	const bool	animal	= !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" );
 	const char *pose	= animal ? "BOTH_VT_IDLE1" : "BOTH_VS_IDLE";
-	if ( gameLocal.time < turboTime ) {
+	if ( !animal && speed < -0.018f * spawnArgs.GetFloat( "veh_speedMax" ) ) {
+		pose = "BOTH_VS_REV";
+	} else if ( gameLocal.time < turboTime ) {
 		pose = animal ? "BOTH_VT_TURBO" : "BOTH_VS_TURBO";
+	} else if ( !animal && spawnArgs.GetBool( "vehFlying" ) ) {
+		pose = "BOTH_VS_AIR";
+	} else if ( !animal && idMath::Fabs( viewAngles.roll ) >= 20.0f ) {
+		pose = viewAngles.roll < 0 ? "BOTH_VS_LEANL" : "BOTH_VS_LEANR";
 	} else if ( animal && speed > 0 ) {
 		pose = speed > spawnArgs.GetFloat( "veh_speedMax" ) * 0.275f ? "BOTH_VT_RUN_FWD" : "BOTH_VT_WALK_FWD";
 	}
@@ -187,6 +193,10 @@ void jkxMount::AttachRiders( ) {
 	if ( clip && rider->CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) != clip ) {
 		rider->ClearAllAnims( gameLocal.time, 0 );
 		rider->CycleAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, 0 );
+		if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
+			gameLocal.Printf( "rider %d %s pose=%s clip=%d\n", gameLocal.time, GetName( ), pose,
+							  rider->CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) );
+		}
 	}
 }
 
@@ -221,6 +231,24 @@ void jkxMount::RunPrePhysics( ) {
 		physicsObj.SetDelta( vec3_origin );
 		AttachRiders( );
 		return;
+	}
+	// Academy G_Vehicle rider jump. Walkers retain the native delayed exit.
+	if ( seat->fl.driverVisible && seat->mInputCmd.upmove > 0 && !IsLocked( ) && health > 0 ) {
+		seat->mInputCmd.upmove = 0;
+		idActor *driver		   = seat->GetDriver( );
+		if ( driver && ( !seat->mInputCmd.rightmove || speed < 10.0f ) ) {
+			idVec3 launch = physicsObj.GetLinearVelocity( ) * 0.5f;
+			launch.z += 225.0f;
+			driver->ProcessEvent( &AI_PostExitVehicle, false );
+			if ( !driver->IsInVehicle( ) ) {
+				OnExit( );
+				driver->GetPhysics( )->SetLinearVelocity( launch );
+				if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
+					gameLocal.Printf( "jumpOff %d %s velocity=%s\n", gameLocal.time, GetName( ), launch.ToString( 1 ) );
+				}
+				return;
+			}
+		}
 	}
 	if ( spawnArgs.GetBool( "legacy_walker" ) ) {
 		// Position input flags advance in RunPostPhysics, including across saved games.
@@ -302,6 +330,9 @@ void jkxMount::ProcessMoveCommandsJK3( const rvVehiclePosition &seat ) {
 		gameLocal.TraceBounds( this, ground, start, start - idVec3( 0, 0, hoverHeight * 3.0f ), physicsObj.GetBounds( ),
 							   MASK_SOLID, this );
 		flying = ground.fraction >= 0.3f || ground.c.normal.z < spawnArgs.GetFloat( "veh_maxSlope" );
+		if ( spawnArgs.GetBool( "vehFlying" ) != flying ) {
+			spawnArgs.SetBool( "vehFlying", flying );
+		}
 		if ( !flying ) {
 			lift = ( 0.3f - ground.fraction ) * spawnArgs.GetFloat( "veh_hoverStrength" ) * timeModifier;
 		}

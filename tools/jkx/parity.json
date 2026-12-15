@@ -160,7 +160,7 @@
           "owner": "src/game/jkx/vehicle/Mount.cpp:jkxMount::AddDriver",
           "decisionOwner": "Q4+JKX",
           "boundary": {"intent": "intentional", "reason": "Keep native Q4 driver occupancy and exit clearance after JKX campaign gates."},
-          "notes": "JKX gates campaign use, health, directional boarding deadlines and scripted control. Q4 decides occupancy and clear exits. Retain the native handoff. Configured rider survival and pending destruction use native events. Moving transfers and boarding interruptions remain open.",
+          "notes": "JKX gates campaign use, health, directional boarding deadlines and scripted control. Q4 decides occupancy and clear exits. Retain the native handoff. Configured rider survival and pending destruction use native events. Moving jump exits verified on both exposed seat types. Moving transfers and boarding interruptions remain open.",
           "status": {
             "behavior": "partial"
           }
