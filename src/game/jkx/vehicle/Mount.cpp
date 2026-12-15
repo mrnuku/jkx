@@ -38,6 +38,10 @@ void jkxMount::Spawn( ) {
 	health		  = legacy ? spawnArgs.GetInt( "health" ) : spawnArgs.GetInt( "veh_armor" );
 	healthMax	  = health;
 	fl.takedamage = health > 0;
+	if ( !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" ) ) {
+		spawnArgs.SetVector( "animalGoal", physicsObj.GetOrigin( ) );
+		spawnArgs.SetInt( "investigateDebounceTime", gameLocal.time + 2000 + gameLocal.random.RandomInt( 4001 ) );
+	}
 	animator.CycleAnim( ANIMCHANNEL_ALL, animator.GetAnim( "idle" ), gameLocal.time, 0 );
 }
 
@@ -61,6 +65,11 @@ int jkxMount::AddDriver( int position, idActor *driver ) {
 	const int added = rvVehicleAnimated::AddDriver( position, driver );
 	if ( added >= 0 && spawnArgs.GetBool( "legacy_walker" ) ) {
 		spawnArgs.SetBool( "sideGuns", false );
+	}
+	if ( added >= 0 && !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" ) ) {
+		speed = 0;
+		spawnArgs.Delete( "animalLeader" );
+		spawnArgs.Delete( "investigateDebounceTime" );
 	}
 	if ( added >= 0 && GetPosition( 0 )->fl.driverVisible ) {
 		const bool	animal	   = !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" );
@@ -172,11 +181,18 @@ void jkxMount::AttachRiders( ) {
 	}
 }
 
+#include "../jk3sp/vehicle/Animal.inl"
+
 void jkxMount::RunPrePhysics( ) {
 	rvVehicleAnimated::RunPrePhysics( );
 	rvVehiclePosition *seat = GetPosition( 0 );
 	if ( spawnArgs.GetBool( "autonomous" ) && health > 0 && !vfl.scripted && !IsFrozen( ) && IsMovementEnabled( ) ) {
 		ATSTAttack( );
+		return;
+	}
+	if ( !seat->IsOccupied( ) && health > 0 && !vfl.scripted && !IsFrozen( ) && IsMovementEnabled( ) &&
+		 !spawnArgs.GetBool( "inactive" ) && !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" ) ) {
+		AnimalDefault( );
 		return;
 	}
 	if ( !seat->IsOccupied( ) || !seat->fl.inputValid || IsFrozen( ) || !IsMovementEnabled( ) || vfl.scripted ) {

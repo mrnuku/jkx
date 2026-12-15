@@ -237,7 +237,7 @@
           "classification": "exclusive",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/vehicle/Mount.cpp:jkxMount::ProcessMoveCommandsJK3",
-          "notes": "The lower spine drives the animated seat. Forward, braking and reverse commands feed Q4 physics. Mounted combat, complete terrain transitions and autonomous control remain open.",
+          "notes": "The lower spine drives the animated seat. Forward, braking and reverse commands feed Q4 physics. Unoccupied AAS neighbour selection and pack following resume after release. Mounted combat, complete terrain transitions and animal threat reactions remain open.",
           "status": {
             "behavior": "partial"
           }

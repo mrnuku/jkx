@@ -38,6 +38,8 @@ private:
 	void RunPrePhysics( ) override;
 	void DriveATST( const usercmd_t &cmd, const idAngles &angles );
 	void ATSTAttack( );
+	jkxMount *AnimalUpdateLeader( );
+	void AnimalDefault( );
 	bool FireATST( idEntity *owner, int index, const idVec3 &aim );
 	bool LaunchShot( idEntity *owner, int index, const char *name, const idVec3 &direction, const idVec3 *target,
 					 idVec3 &muzzle );
