@@ -225,3 +225,13 @@ The staged [cycle fixture](../../tools/tests/jkx_gait_cycles.py) checks 25 sampl
 ### Multiplayer stopping follow-up
 
 The [FFA Raven follow-up](jkx-bots-source-inventory.md#bot-gait-and-stopping) supersedes the earlier MP release limitation for ordinary Outcast bot runs. PlayerGaitActive now accepts movement input from rest and retains an existing MP gait at speeds of at least 5 units/s without input. Both human and bot command paths share the decision. SP still uses input release. Camera bob, sound cadence and non-humanoid MP branches have separate evidence requirements.
+
+### Campaign movement ownership
+
+Comparison with openQ4 `9453fe45b` places command scaling, physics timers, friction, contact clipping, support tests and swimming in [native player physics](../../src/game/physics/Physics_Player.cpp "idPhysics_Player::MovePlayer"). Both SP titles supply movement rates. JKX also admits a step attempt for a nonascending player without the ordinary proximity test. Q4 still tests and chooses the path. A solid start remains open. CorrectAllSolid constructs a contact rather than searching for a nearby free position.
+
+[Animation controllers](../../src/game/Actor.cpp "idActor::UpdateAnimationControllers") gate native foot placement on the effective full-body or leg pose. The gait policy and native leg solver share responsibility. These findings do not establish numerical trajectory parity.
+
+### Academy runtime ownership
+
+Rank-dependent held ascent and stance recovery have separate evidence above. [CrashLand](../../src/game/Player.cpp "idPlayer::CrashLand") applies jump rank and landing roll severity. Animation recovery also depends on walkable support. The five observed whole-clip loops leave positive suffixes and full footstep cadence unqualified.
