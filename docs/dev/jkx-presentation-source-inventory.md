@@ -245,3 +245,10 @@ Both campaigns enter [projected reticle drawing](../../src/game/jkx/gamesys/Cros
 ## Academy multiplayer specialization
 
 CG_DrawSiegeTimer uses the match deadline. CG_DrawSiegeDeathTimer uses the local reinforcement deadline. Neither belongs to campaign objective presentation.
+
+## Multiplayer pickup poses
+
+Both retail MP versions select a simple icon or a world model in CG_Item. SP does not run the MP item style rebuild. In Q4, CommonRun clears renderEntity when the simple-item setting changes, including during connection. The native spawn-argument parser restores the mesh but has no pickup animator. The [pose owner](../../src/game/jkx/jk2mp/ArenaPickup.cpp "jkxArenaPickup::RestoreItemPose") reuses its animator on restoration and binds it on first entry from sprite mode. This leaves the separate pickup trigger and spin unchanged.
+
+On FFA2 the initial client emitted 25 missing-joint warnings across four weapon meshes. After rebinding there were zero, with pose samples for all four and normal jump and movement completion. This checks model binding only.
+The FFA Raven observer fixture also passed with ten stationary item types, five rotating types and zero missing-joint warnings.

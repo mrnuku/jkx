@@ -7,7 +7,7 @@ import re
 import time
 from pathlib import Path
 
-from jkx_mp_prediction import OUT, RUNTIME, launch, position_server_console, wait
+from jkx_mp_prediction import OUT, RUNTIME, check_pickup_joints, launch, position_server_console, wait
 
 
 def check_gait(text, bots):
@@ -76,6 +76,7 @@ def check_destinations(text):
 
 
 def check_item_poses(remote):
+    check_pickup_joints(remote)
     samples = {}
     for line in remote.splitlines():
         if line.startswith("JKX_ITEM_POSE "):
