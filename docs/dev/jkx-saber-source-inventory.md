@@ -2638,3 +2638,9 @@ Academy SP `WP_SetSaber` and MP `G_SetSaber` / `WP_SetSaber` resolve two slots a
 [Academy MP spawn selection](../../src/game/jkx/jk3mp/SaberLoadout.inl) follows codemp/game/g_client.c ClientSpawn and g_cmds.c G_SetSaber. The server resolves saber1, saber2, color1 and color2 against converted definitions. Kyle, nine single and five staff hilts are selectable. Missing or restricted hilts resolve to Kyle. A two-handed hilt in either slot removes the offhand. Team colors override ordinary colors. The campaign settings remain separate. Siege class overrides, menu selection, blade toggles and detailed combat behavior require separate checks.
 
 FFA2 at 100 ms, two clients. Server and owners agreed on dual 21/7/28 and staff 18/4/25 windup, strike and recovery. The remote observer received staff move 4 with BOTH_A7_TL_BR ending at 45,260 ms. The offhand emitted blade 1 at length 40 and staff blade 2 at length 32. This verifies socket sampling and clip selection. It does not prove separate damage from each blade.
+
+### Academy multiplayer paired contact
+
+The [MP trace](../../src/game/jkx/jk3mp/SaberContact.h "jkx::SaberTraceDamageJK3MP") follows codemp CheckSaberDamage and BG_SaberInSpecial for the shared move range. Ordinary dual and staff swings peak at 70 halfway through the strike and shared special attacks peak at 90. Academy-only move selection, including kick, spin and kata exceptions, remains open. Outcast uses its own contact policy.
+
+Before the change, four dual contacts each requested 35. With two clients at 100 ms on the Academy Pit contact fixture, --paired-contact dual observed 44/42/37/42 and staff observed 44/42/37/50. Each matched its strike window, attack deadline, shield split and replicated health. These checks cover paired equipment against a pistol user. They do not isolate which blade touched.

@@ -22,6 +22,9 @@ constexpr int SaberTraceDamageJK3MP( saberMoveName_t move, int style, int time, 
 	}
 	const int duration	= end - start;
 	const int remaining = end - time;
+	if ( style == 6 || style == 7 ) {
+		return AttackDamageJK3MP( duration, remaining, move <= LS_A_T2B ? 70 : 90, 0.5f );
+	}
 	if ( move >= LS_A_BACKSTAB && move <= LS_A_BACK_CR ) {
 		return AttackDamageJK3MP( duration, remaining, style == 2 ? 25 : 30, 0.5f );
 	}
