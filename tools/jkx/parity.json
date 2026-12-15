@@ -2124,12 +2124,12 @@
         },
         "jk3mp": {
           "source": ["game/g_combat.c:CheckArmor", "game/g_combat.c:G_Damage"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {
-            "split": "open"
-          },
-          "reference": "jkx-combat-source-inventory.md"
+          "classification": "common",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/mp/Armor.h:CheckArmorMP",
+          "notes": "Ordinary Academy MP shield absorption precedes health loss. The two-client fixture checks actual hits and authoritative and replicated health separately.",
+          "status": {"split": "implemented"},
+          "reference": "jkx-combat-source-inventory.md#academy-multiplayer-shields"
         }
       }
     },
