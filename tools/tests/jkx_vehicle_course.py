@@ -34,6 +34,29 @@ def run_course(q4, label, commands):
     return log
 
 
+def hunt_gate(q4, title, restore):
+    entity = "npc_droid_atst" if title == "jk2" else "academy_droid_atst"
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                f"devmap {title}/vehicle_course", "waitMsec 1200", "god", "setviewpos -1600 -500 72 0 270 0",
+                f'spawn {entity} name sentry angle 90 origin "-1600 -768 3" trace_vehicle 1 neverDormant 1',
+                "waitMsec 400", "setviewpos -1600 768 72 0 270 0", "waitMsec 1500"]
+    if restore:
+        commands += ["saveGame course_hunt", "wait 15", "loadGame course_hunt"]
+    commands += ["waitMsec 9500", "quit"]
+    log = run_course(q4, "vehicle-course-hunt-" + title, commands)
+    positions = [(int(t), float(x), float(y)) for t, x, y in re.findall(
+        r"^vehicleRoute (\d+) sentry area=\d+ end=\d+ origin=(\S+) (\S+)", log, re.M)]
+    shots = [int(t) for t in re.findall(r"^walkerShot (\d+) sentry ", log, re.M)]
+    crossings = [t for t, x, y in positions if abs(y) < 200 and abs(x + 1600) > 232]
+    print(title, positions[-1:], shots)
+    if restore and "loading a v" not in log:
+        raise RuntimeError("Hunt did not reload")
+    if not crossings or not any(y > 520 for _, _, y in positions):
+        raise RuntimeError("Walker failed to pursue past the gate")
+    if not shots or shots[0] >= crossings[0] or shots[-1] <= crossings[-1]:
+        raise RuntimeError("Missing engagement before or after gate crossing")
+
+
 def gate(q4, title, restore):
     entity = "npc_droid_atst" if title == "jk2" else "academy_droid_atst"
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
@@ -978,6 +1001,7 @@ if __name__ == "__main__":
     parser.add_argument("--skill", type=int, choices=(0, 1, 2), default=1)
     parser.add_argument("--fire", action="store_true")
     parser.add_argument("--idle", action="store_true")
+    parser.add_argument("--hunt-gate", choices=("jk2", "jk3"))
     parser.add_argument("--gate", choices=("jk2", "jk3"))
     parser.add_argument("--patrol", choices=("jk2", "jk3"))
     parser.add_argument("--autonomous", choices=("jk2", "jk3"))
@@ -1035,6 +1059,8 @@ if __name__ == "__main__":
         pilot_loss(args.q4, args.restore, args.detour)
     elif args.pair:
         pursuit(args.q4, args.restore)
+    elif args.hunt_gate:
+        hunt_gate(args.q4, args.hunt_gate, args.restore)
     elif args.gate:
         gate(args.q4, args.gate, args.restore)
     elif args.patrol:
