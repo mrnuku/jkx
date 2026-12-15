@@ -2610,7 +2610,7 @@
           "notes": "JKX maps actor aliases, script callbacks and death counters onto Q4 activation.",
           "status": {
             "bindings": "implemented",
-            "puzzle": "partial",
+            "puzzle": "implemented",
             "encounter": "implemented"
           },
           "owner": "src/game/jkx/sp/script/CinematicSpawner.cpp:jkxCinematicSpawner::Event_Activate",
