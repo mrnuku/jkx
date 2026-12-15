@@ -177,3 +177,4 @@ See [mobile vehicle ownership and outstanding dependencies](jkx-vehicle-source-i
 ## Academy multiplayer specialization
 
 Both SP variants restore campaign state. JK2MP appends player prediction to the native snapshot. JK3MP requires an independent player definition and symmetric command replay before additional equipment state can be accepted. Academy CG_PredictPlayerState replays commands after the acknowledged player state.
+The initial extraction centralizes the player definition lookup for spawn and inventory reset. JK2MP retains player_outcast_mp. The Release build and combat-policy and saber-sweep fixtures passed before and after extraction. This does not qualify network replay.
