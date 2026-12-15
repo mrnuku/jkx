@@ -224,6 +224,12 @@ static_assert( !jkx::BotIsAChickenWuss( 100, 1, false, true, 512 ) );
 static_assert( jkx::BotWeaponCanLead( 3 ) == 0 );
 #include "src/game/jkx/GameVariant.h"
 #include "src/game/jkx/vehicle/Boarding.h"
+#include "src/game/jkx/sp/script/ObjectiveState.h"
+static_assert( jkx::ObjectiveState( 0, jkx::OBJECTIVE_SHOW ) == 1 );
+static_assert( jkx::ObjectiveState( 1, jkx::OBJECTIVE_SUCCEED ) == 3 );
+static_assert( jkx::ObjectiveState( 3, jkx::OBJECTIVE_HIDE ) == 2 );
+static_assert( jkx::ObjectiveState( 2, jkx::OBJECTIVE_SHOW ) == 1 );
+
 #include "src/game/jkx/jk3sp/vehicle/Movement.h"
 
 static_assert( jkx::BoardingDurationJK3( true, 1300 ) == 910 );

@@ -1,21 +1,24 @@
-enum objectiveAction_t {
-	OBJECTIVE_HIDE,
-	OBJECTIVE_SHOW,
-	OBJECTIVE_SUCCEED,
-	OBJECTIVE_MISSION_FAILED,
-	OBJECTIVE_CLEAR_ALL
-};
+#include "ObjectiveState.h"
 
-enum objectiveState_t {
-	OBJECTIVE_VISIBLE  = BIT( 0 ),
-	OBJECTIVE_COMPLETE = BIT( 1 )
-};
+static const idDict *MissionPresentation( ) {
+	if ( !gameLocal.world ) {
+		return NULL;
+	}
+	switch ( gameLocal.CampaignTitle( ) ) {
+		case jkx::GAME_JK2:
+			return gameLocal.FindEntityDefDict( "jk2_presentation", false );
+		case jkx::GAME_JK3:
+			return gameLocal.FindEntityDefDict( "jk3_presentation", false );
+		default:
+			return NULL;
+	}
+}
 
 void idPlayer::RefreshObjectives( ) {
-	if ( !IsJK2ForceWorld( ) || gameLocal.isMultiplayer || !spawnArgs.GetBool( "obj_initialized" ) ) {
+	if ( !spawnArgs.GetBool( "obj_initialized" ) ) {
 		return;
 	}
-	const idDict *presentation = gameLocal.FindEntityDefDict( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ? "jk3_presentation" : "jk2_presentation", false );
+	const idDict *presentation = MissionPresentation( );
 	if ( presentation == NULL ) {
 		return;
 	}
@@ -25,13 +28,13 @@ void idPlayer::RefreshObjectives( ) {
 		  objective					  = presentation->MatchPrefix( "objective_", objective ) ) {
 		const char *id	  = objective->GetKey( ).c_str( ) + sizeof( "objective_" ) - 1;
 		const int	state = spawnArgs.GetInt( va( "obj_%s", id ) );
-		if ( ( state & OBJECTIVE_VISIBLE ) == 0 ) {
+		if ( ( state & jkx::OBJECTIVE_VISIBLE ) == 0 ) {
 			continue;
 		}
 		idObjectiveInfo info;
 		info.title		= common->GetLocalizedString( objective->GetValue( ) );
 		info.screenshot = presentation->GetString( va( "image_%s", id ) );
-		if ( state & OBJECTIVE_COMPLETE ) {
+		if ( state & jkx::OBJECTIVE_COMPLETE ) {
 			inventory.completedObjectives.Append( info );
 		} else {
 			inventory.objectiveNames.Append( info );
@@ -41,14 +44,14 @@ void idPlayer::RefreshObjectives( ) {
 }
 
 bool idPlayer::SetObjective( const char *id, int action ) {
-	if ( !IsJK2ForceWorld( ) || gameLocal.isMultiplayer || action < OBJECTIVE_HIDE || action > OBJECTIVE_CLEAR_ALL ) {
+	if ( action < jkx::OBJECTIVE_HIDE || action > jkx::OBJECTIVE_CLEAR_ALL ) {
 		return false;
 	}
-	const idDict *presentation = gameLocal.FindEntityDefDict( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ? "jk3_presentation" : "jk2_presentation", false );
+	const idDict *presentation = MissionPresentation( );
 	if ( presentation == NULL ) {
 		return false;
 	}
-	if ( action == OBJECTIVE_MISSION_FAILED ) {
+	if ( action == jkx::OBJECTIVE_MISSION_FAILED ) {
 		const char *reason = presentation->GetString( va( "failure_%s", id ) );
 		if ( reason[ 0 ] == '\0' ) {
 			return false;
@@ -56,7 +59,7 @@ bool idPlayer::SetObjective( const char *id, int action ) {
 		FailObjective( reason );
 		return true;
 	}
-	if ( action == OBJECTIVE_CLEAR_ALL ) {
+	if ( action == jkx::OBJECTIVE_CLEAR_ALL ) {
 		while ( const idKeyValue *objective = spawnArgs.MatchPrefix( "obj_" ) ) {
 			const idStr key = objective->GetKey( );
 			spawnArgs.Delete( key );
@@ -76,37 +79,26 @@ bool idPlayer::SetObjective( const char *id, int action ) {
 	}
 	const idStr key		 = va( "obj_%s", id );
 	const int	previous = spawnArgs.GetInt( key );
-	int			state	 = previous;
-	switch ( action ) {
-		case OBJECTIVE_HIDE:
-			state &= ~OBJECTIVE_VISIBLE;
-			break;
-		case OBJECTIVE_SHOW:
-			state = OBJECTIVE_VISIBLE;
-			break;
-		case OBJECTIVE_SUCCEED:
-			state |= OBJECTIVE_COMPLETE;
-			break;
-	}
+	const int	state	 = jkx::ObjectiveState( previous, action );
 	spawnArgs.SetInt( key, state );
 	spawnArgs.SetBool( "obj_initialized", true );
 	RefreshObjectives( );
 	if ( objectiveSystem != NULL && jkxClassicHud::ClassicHudActive( ) ) {
-		if ( action == OBJECTIVE_SHOW || action == OBJECTIVE_SUCCEED ) {
+		if ( action == jkx::OBJECTIVE_SHOW || action == jkx::OBJECTIVE_SUCCEED ) {
 			spawnArgs.SetBool( "pending_objective_notice", true );
 			UpdateObjectiveNotice( *this );
 		}
 		return true;
 	}
-	if ( objectiveSystem != NULL && action == OBJECTIVE_SHOW ) {
+	if ( objectiveSystem != NULL && action == jkx::OBJECTIVE_SHOW ) {
 		const char *image = presentation->GetString( va( "image_%s", id ) );
 		objectiveSystem->SetStateString( "oq4_new_title", common->GetLocalizedString( title ) );
 		objectiveSystem->SetStateString( "oq4_new_shot", Game_RetainedObjectiveShot( image ).c_str( ) );
 		objectiveSystem->StateChanged( gameLocal.time );
 		spawnArgs.SetBool( "pending_objective_notice", true );
 		UpdateObjectiveNotice( *this, true );
-	} else if ( objectiveSystem != NULL && action == OBJECTIVE_SUCCEED && state != previous &&
-				( state & OBJECTIVE_VISIBLE ) ) {
+	} else if ( objectiveSystem != NULL && action == jkx::OBJECTIVE_SUCCEED && state != previous &&
+				( state & jkx::OBJECTIVE_VISIBLE ) ) {
 		objectiveSystem->SetStateString( "oq4_done_title", common->GetLocalizedString( title ) );
 		objectiveSystem->StateChanged( gameLocal.time );
 		ShowObjective( "newObjectiveComplete" );
