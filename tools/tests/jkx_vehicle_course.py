@@ -94,6 +94,29 @@ def pursuit(q4, restore):
                 raise RuntimeError(f"Check pilot cooldown across restore {name}: {prior}, {resumed[:2]}")
 
 
+def herd(q4, restore):
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                "set g_skill 1", "devmap jk3/vehicle_course", "waitMsec 1200",
+                "setviewpos -1800 -450 72 0 270 0",
+                'spawn jk3_vehicle_tauntaun name follower angle 0 origin "-2000 -768 3" trace_vehicle 1 neverDormant 1',
+                'spawn jk3_vehicle_wildtauntaun name lead angle 0 origin "-1650 -768 3" trace_vehicle 1 neverDormant 1',
+                "waitMsec 3000"]
+    if restore:
+        commands += ["saveGame course_herd", "wait 15", "loadGame course_herd"]
+    commands += ["waitMsec 14500", "quit"]
+    log = run_course(q4, "vehicle-course-herd", commands)
+    if restore and "loading a v" not in log:
+        raise RuntimeError("Herd save did not load")
+    for actor, leader in (("follower", "lead"), ("lead", "-")):
+        rows = re.findall(rf"^herd \d+ {actor} leader={leader} area=[1-9]\d* speed=\S+ origin=(\S+) (\S+)", log, re.M)
+        if not rows:
+            raise RuntimeError(f"No valid herd assignment for {actor}")
+        displacement = max((float(x) - float(rows[0][0]))**2 + (float(y) - float(rows[0][1]))**2 for x, y in rows)
+        print(actor, len(rows), rows[0], rows[-1], displacement)
+        if displacement < 32**2:
+            raise RuntimeError(f"No movement for {actor}")
+
+
 def pilot_loss(q4, restore, detour):
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
                 "set g_skill 1", "devmap jk3/vehicle_course", "waitMsec 1200", "god",
@@ -208,6 +231,11 @@ def run(q4, family, restore, destroy, hud, fire):
         events = re.findall(r"^(?:drive|vehicleShot) (\d+) ride ", log, re.M)
         if deadline <= start or not events or min(map(int, events)) < deadline:
             raise RuntimeError(f"Premature vehicle control {boarding}, {events[:3]}")
+    if animal and not destroy:
+        release = int(re.search(r"mount (\d+) ride released force=0", log)[1])
+        herd_ticks = [int(t) for t in re.findall(r"^herd (\d+) ride ", log, re.M)]
+        if any(start <= t < release for t in herd_ticks) or not any(t >= release for t in herd_ticks):
+            raise RuntimeError(f"Animal ownership mismatch {start}..{release}, {herd_ticks}")
     if fire and legacy:
         guns = re.findall(r"walkerShot \d+ ride legacy_shot_\w+ muzzle=(\d+)", log)
         expected_weapon = "weapon_e11" if family == "academy" else "weapon_bryar"
@@ -276,10 +304,13 @@ if __name__ == "__main__":
     parser.add_argument("--fire", action="store_true")
     parser.add_argument("--autonomous", choices=("jk2", "jk3"))
     parser.add_argument("--detour", action="store_true")
+    parser.add_argument("--herd", action="store_true")
     parser.add_argument("--loss", action="store_true")
     parser.add_argument("--pair", action="store_true")
     args = parser.parse_args()
-    if args.loss or args.detour:
+    if args.herd:
+        herd(args.q4, args.restore)
+    elif args.loss or args.detour:
         pilot_loss(args.q4, args.restore, args.detour)
     elif args.pair:
         pursuit(args.q4, args.restore)
