@@ -332,3 +332,9 @@ Offline archive translation reached 713/1,011 Academy programs and 888/1,356 Out
 Retail ingamemissionselect1.menu and its tier siblings use BRIEFINGS references selected by mission. The [campaign panel](../../src/game/jkx/jk3sp/script/Campaign.cpp "jkxCampaign::Draw") looks these up by map key, including T3_STAMP. The native converter now emits 15 tier entries, three Academy returns and three mandatory destinations per retail language. Return and confirmation labels use localized keys where available. Outcast uses linear exits and MP has no tier interface.
 
 The [offline selection check](../../tools/tests/jkx_campaign_selection.py) with --briefings-only confirmed 84 nonempty staged briefing values and checked line budgets for English, French, German and Spanish. Actual rendered glyphs, tier-victory variants, alignment presentation and narrated summaries remain unverified or outstanding. No map was opened.
+
+### Academy companion pull
+
+The Academy campaign uses SET_FORCE_PULL in rosh_puzzle. Q3_SetForcePower sets a pending bit and the update consumes it once. Outcast exposes rank changes without that script command. Neither multiplayer mode consumes the SP script. The Academy NPC handler validates rank and the equipped animation, plays a stationary full-body or moving upper-body cast and uses existing sound and glow feedback. The door is triggered later by the authored USE, never from the cast handler.
+
+The converter fixture checks true, false and Outcast rejection. The staged Rosh clip matched the companion skeleton. The script now translates through its end, raising Academy to 714/1,011 programs. No map playback was attempted. This covers the companion cast. General forced target displacement, timing in gameplay and the full set of forced powers remain open.

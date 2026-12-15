@@ -953,7 +953,8 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 		out += "{\nframe 2 ai_attack weapon rhand\n}\n";
 	}
 	if ( companion ) {
-		if ( !BindClip( out, "BOTH_CIN_46", "models/jk3/yavin1b_cin_46.md5anim" ) ) {
+		if ( !BindClip( out, "BOTH_FORCEPULL", "models/jk3/rosh_penin_pull.md5anim" ) ||
+			 !BindClip( out, "BOTH_CIN_46", "models/jk3/yavin1b_cin_46.md5anim" ) ) {
 			return false;
 		}
 	}

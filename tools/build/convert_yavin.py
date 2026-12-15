@@ -1192,7 +1192,8 @@ def main():
         bank = "models/players/_humanoid_yavin1b/_humanoid_yavin1b.gla"
         standard = "models/players/_humanoid/_humanoid.gla"
         clips = [(bank, "yavin1b_cin_46", "BOTH_CIN_46", 0), (standard, "rosh_penin_walk", "BOTH_WALK1", 90),
-                 (standard, "rosh_penin_run", "BOTH_RUN1", 300)]
+                 (standard, "rosh_penin_run", "BOTH_RUN1", 300),
+                 (standard, "rosh_penin_pull", "BOTH_FORCEPULL", 0)]
         mesh = Path("models/jk3/rosh_penin.md5mesh")
         mesh_path = (game if (game / mesh).exists() else RUNTIME / "jkx") / mesh
 
