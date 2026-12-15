@@ -28,6 +28,24 @@ def trial(model, walk, lit):
 
 
 def measure(log, clip, speed, period):
+    blends = re.findall(r"gaitBlend actor=probe time=(\d+) legs=(\S+) weight=(\S+) torso=(\S+) weight=(\S+)", log)
+    assert len(blends) == 255, len(blends)
+    # Saber ignition can still own the initial idle blend. Check from the
+    # actual gait entry and reject any idle tick before movement finishes.
+    entry = next(i for i, row in enumerate(blends) if row[1] == clip)
+    assert entry <= 11 and all(row[1] == "idle" for row in blends[:entry])
+    stop = next(i for i, row in enumerate(blends) if i > entry and row[1] == "idle")
+    for start, expected in ((entry, clip), (stop, "idle")):
+        # Native CycleAnim and SyncAnimChannels start one millisecond apart.
+        # Sample the ramp and first fully blended frame at a fixed 16 ms tick.
+        assert start + 8 <= len(blends)
+        for time, legs, lw, torso, tw in blends[start:start + 8]:
+            elapsed = int(time) - int(blends[start][0])
+            assert legs == torso == expected, (legs, torso, expected)
+            for weight, offset in ((lw, 1), (tw, 2)):
+                assert abs(float(weight) - min(1, (elapsed + offset) / 100)) < .002, (expected, elapsed, weight)
+    assert all(row[1] == row[3] == clip for row in blends[entry:stop])
+    assert all(row[1] == row[3] == "idle" for row in blends[stop:])
     # Remove actor translation. A repeating interval minimizes the difference
     # between the same foot's forward positions one cycle apart.
     rows = []
@@ -40,8 +58,10 @@ def measure(log, clip, speed, period):
     assert len(rows) > 90, (clip, len(rows))
     positions = [f - y for _, y, f in rows]
     assert max(positions) - min(positions) > 5
+
     def error(lag):
         return statistics.mean(abs(a - b) for a, b in zip(positions, positions[lag:]))
+
     lag = min(range(round(period * .65 / 16), round(period * 1.35 / 16)), key=error)
     elapsed = rows[-1][0] - rows[0][0]
     actual = 1000 * (rows[0][1] - rows[-1][1]) / elapsed

@@ -5911,6 +5911,40 @@
       }
     },
     {
+      "id": "npc.forward-gait", "weight": 1, "area": "npc",
+      "outcomes": {"clip": "Select forward walk and run by saber state", "blend": "Blend forward travel and stance", "plant": "Reproduce foot placement through contact"},
+      "variants": {
+        "jk2sp": {
+          "source": ["game/bg_pmove.cpp:PM_Footsteps", "game/bg_panimate.cpp:PM_SetAnimFinal"],
+          "reviewed": ["game/bg_pmove.cpp:PM_Footsteps", "game/bg_panimate.cpp:PM_SetAnimFinal"],
+          "classification": "specialized", "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::SaberGait",
+          "notes": "Kejim measured inactive Luke and active Tavion with 100 ms entry and exit. Transient penetration remains.",
+          "status": {"clip":"implemented","blend":"implemented","plant":"open"},
+          "reference": "jkx-npc-source-inventory.md#forward-gait-blends"
+        },
+        "jk2mp": {
+          "excluded": "Player and bot command movement is tracked separately from campaign NPC locomotion.",
+          "reference": "jkx-player-source-inventory.md#multiplayer-stopping-follow-up"
+        },
+        "jk3sp": {
+          "source": ["game/bg_pmove.cpp:PM_Footsteps", "game/bg_panimate.cpp:PM_SetAnimFinal"],
+          "reviewed": ["game/bg_pmove.cpp:PM_Footsteps", "game/bg_panimate.cpp:PM_SetAnimFinal"],
+          "classification": "specialized", "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::UpdateGait",
+          "notes": "Academy adjusts rate from actual speed and style. Kejim covers both saber states and active dual and staff. Ground drift differs.",
+          "status": {"clip":"implemented","blend":"implemented","plant":"open"},
+          "reference": "jkx-npc-source-inventory.md#forward-gait-blends"
+        },
+        "jk3mp": {
+          "source": ["game/bg_pmove.c:PM_Footsteps"],
+          "classification": "unresolved", "notes": "Academy MP selects dual and staff movement in shared pmove. NPC execution remains unqualified.",
+          "status": {"clip":"open","blend":"open","plant":"open"},
+          "reference": "jkx-npc-source-inventory.md#forward-gait-blends"
+        }
+      }
+    },
+    {
       "id": "npc.goal-test", "weight": 1, "area": "npc",
       "outcomes": {"radius": "Test native hull overlap with the requested goal"},
       "variants": {

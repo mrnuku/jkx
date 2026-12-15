@@ -206,7 +206,11 @@ idAnimState::CycleAnim
 */
 void idAnimState::CycleAnim( int anim ) {
 	if ( anim ) {
-		animator->CycleAnim( channel, anim, gameLocal.time, FRAME2MS( animBlendFrames ) );
+		int blendTime = FRAME2MS( animBlendFrames );
+		if ( channel == ANIMCHANNEL_LEGS && self->IsType( jkxNPC::Type ) ) {
+			blendTime = static_cast<jkxNPC *>( self )->GaitBlendTime( channel, animator->GetAnim( anim ), blendTime );
+		}
+		animator->CycleAnim( channel, anim, gameLocal.time, blendTime );
 	}
 	animBlendFrames = 0;
 }
@@ -3060,6 +3064,10 @@ void idActor::SyncAnimChannels( int channel, int syncToChannel, int blendFrames 
 	int				cycle;
 
 	blendTime = FRAME2MS( blendFrames );
+	if ( syncToChannel == ANIMCHANNEL_LEGS && channel == ANIMCHANNEL_TORSO && IsType( jkxNPC::Type ) ) {
+		blendTime = static_cast<jkxNPC *>( this )->GaitBlendTime(
+			channel, animator.CurrentAnim( syncToChannel )->Anim( ), blendTime );
+	}
 	if ( channel == ANIMCHANNEL_HEAD ) {
 		headEnt = head.GetEntity();
 		if ( headEnt ) {
