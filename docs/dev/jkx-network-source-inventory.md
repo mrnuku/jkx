@@ -171,3 +171,5 @@ Compare the player command replay in CG_PredictPlayerState with Q4 client predic
 ## Four-way source candidates
 
 Generate the [local source and ownership tables](jkx-parity.md#reproduction) for this subsystem. Name matches require semantic review.
+
+See [mobile vehicle ownership and outstanding dependencies](jkx-vehicle-source-inventory.md#state-and-consumers).
