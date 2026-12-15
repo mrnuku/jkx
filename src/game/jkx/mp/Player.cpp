@@ -301,6 +301,8 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	gripOwner				  = NULL;
 	gripMoveTime			  = 0;
 	gripSqueezed			  = false;
+	// The session retains its committed stance across lives, never a pending input.
+	const int saberLevel	  = predicted.life ? predicted.style.saberAnimLevel : 0;
 	const int nextLife		  = predicted.life + 1;
 	predicted				  = jkx::predictionState_t( );
 	predicted.life			  = nextLife;
@@ -336,7 +338,7 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	prePower				 = 0;
 	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
 		InitForcePowersJK3( *this );
-		predicted.style.saberAnimLevel = idMath::ClampInt( 1, 2, spawnArgs.GetInt( "saber_offense" ) );
+		predicted.style.saberAnimLevel = jkx::SpawnSaberStyleJK3MP( saberLevel, spawnArgs.GetInt( "saber_offense" ) );
 	}
 	const bool teamFfa = gameLocal.gameType == GAME_TDM && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
 	const bool ffa	   = ( gameLocal.gameType == GAME_DM || teamFfa ) && gameLocal.world &&
@@ -366,8 +368,8 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 		SetWeaponReserve( 1, 100 );
 		SetWeaponReserve( 8, 0 );
 		if ( d_predictionLog.GetBool( ) ) {
-			gameLocal.Printf( "JKX_FFA_START slot=%d life=%d weapons=%d ammo=%d\n", entityNumber, predicted.life,
-							  inventory.weapons, WeaponReserve( 1 ) );
+			gameLocal.Printf( "JKX_FFA_START slot=%d life=%d weapons=%d ammo=%d style=%d\n", entityNumber,
+							  predicted.life, inventory.weapons, WeaponReserve( 1 ), SaberStyle( ) );
 		}
 	}
 }
