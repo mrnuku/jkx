@@ -143,7 +143,7 @@ int Md5AnimationRadiusClass( const glmView_t &mesh, const glaView_t &skeleton );
 
 bool WriteMd5Anim( idFile &file, const glmView_t &mesh, const glaView_t &skeleton, int first, int count, int frameRate,
 				   const bspSettings_t &limits = bspSettings_t( ), float rootSpeed = 0.0f,
-				   bool anatomicalHumanoid = false, int sharedRadius = 0 );
+				   bool anatomicalHumanoid = false, int sharedRadius = 0, bool closeCycle = false );
 
 struct md3TagPose_t;
 struct surfaceMesh_t;

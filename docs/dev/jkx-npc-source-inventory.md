@@ -500,3 +500,9 @@ Academy AI_Animal.cpp and g_navigator.cpp prioritize charm approach, confusion s
 ### N07 marker lookup and overlap
 
 [FindNavGoal](../../src/game/jkx/ai/NPC.cpp "jkxNPC::FindNavGoal") now accepts the task owner explicitly. [NavGoalOverlapsAt](../../src/game/jkx/ai/NPC.cpp "jkxNPC::NavGoalOverlapsAt") uses the supplied native physics bounds. NPCs still supply their own actor and physics for both actual and candidate positions. This makes the same SP marker semantics available to autonomous walkers without sharing humanoid steering.
+
+## NPC locomotion cycles
+
+2026-12-15. JK2SP and JK3SP PM_Footsteps select authored looping gaits. JKX NPC walk/run aliases can have synthetic forward root translation. The native converter now closes full cycles with the initial joint pose one root step beyond the last key, including translated bounds. Q4 owns root interpolation, AAS and travel. Indexed in-place animations retain the [library timing path](jkx-player-source-inventory.md#authored-gait-cycles). MP clients select player animations independently.
+
+Staged 36 Outcast and 17 Academy clips including Jan, troopers, Jedi, Rosh and armored specialists. Compared each generated motion key against the previous output and checked final pose and total travel. Kejim Post Jan and a stormtrooper ran at 200 units/s and settled into BOTH_STAND3. Other refreshed rigs have asset checks only. Reconvert older standalone root-motion clips to pick up the extra endpoint.
