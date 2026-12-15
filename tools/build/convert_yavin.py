@@ -737,6 +737,54 @@ def publish_duelists(base, run, *, gaits_only=False):
     print("Academy duelist skins", len(jobs), "published files", len(keys))
 
 
+def publish_followup_cast(base, run):
+    game = PROFILE / "jkx"
+    installed = RUNTIME / "jkx"
+    receipt = ROOT / ".tmp/jkx/yavin-followup-cast.json"
+    previous = json.loads(receipt.read_text()) if receipt.exists() else {}
+    for key, digest in previous.items():
+        if sha256((installed / key).read_bytes()).hexdigest() != digest:
+            raise ValueError(f"Changed cast asset {key}")
+    plan, = campaign_assets(base, run, "followup-plan")
+    commands = []
+    expected = []
+    for job in read_jobs(game / plan, {"skeletal-skin", "skeletal-clip"}):
+        clip = job[0] == "skeletal-clip"
+        name = job[3 if clip else 4]
+        key = f"models/jk3/{name}." + ("md5anim" if clip else "md5mesh")
+        expected.append(key)
+        if key not in previous and not (game / key).exists():
+            commands.append(CONVERT + [job[0], str(base), *job[1:]])
+    for i in range(0, len(commands), 6):
+        run(f"academy-followup-{i}", [arg for cmd in commands[i:i+6] for arg in cmd] + ["+quit"])
+    for key in expected:
+        require_file((installed if key in previous else game) / key)
+    definition, = campaign_assets(base, run, "followup")
+    keys = [definition]
+    for folder, pattern in (("models/jk3", "y1b_*"), ("materials/jk3", "y1b_*"),
+                            ("textures/jk3", "y1b_*"), ("def", "jk3_sight_y1b_*.def")):
+        for path in (game / folder).glob(pattern):
+            for item in (path.rglob("*") if path.is_dir() else [path]):
+                if item.is_file():
+                    keys.append(item.relative_to(game).as_posix())
+    for pointer in (game / "models/jk3").glob("y1b_*.q3anims"):
+        index = pointer.read_text().strip().strip('"')
+        if not re.fullmatch(r"models/jk3/anims/[\w]+/clips", index):
+            raise ValueError(index)
+        for clip in (game / index).parent.iterdir():
+            key = clip.relative_to(game).as_posix()
+            if (installed / key).exists():
+                if clip.read_bytes() != (installed / key).read_bytes():
+                    raise ValueError(f"Conflicting animation {key}")
+            elif key not in keys:
+                keys.append(key)
+    for key in keys:
+        if (game / key).resolve() != game / key or ((installed / key).exists() and key not in previous):
+            raise FileExistsError(key)
+    promote_scene(game, installed, keys, previous, receipt)
+    print("Published followup cast", len(previous), "files")
+
+
 def publish_cast(base, run, *, students_only=False):
     """Build the cinematic cast independently of interactive NPC dispatch."""
     game = PROFILE / "jkx"
@@ -926,7 +974,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", type=Path, required=True, help="GameData/base")
-    parser.add_argument("step", choices=("duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
+    parser.add_argument("step", choices=("followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
@@ -1164,6 +1212,9 @@ def main():
         if args.map != "yavin1":
             raise ValueError("Student cast belongs to yavin1")
         refresh_students(base, run)
+        return
+    if args.step == "followup-cast":
+        publish_followup_cast(base, run)
         return
     if args.step == "cast":
         publish_cast(base, run)

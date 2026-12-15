@@ -65,7 +65,7 @@ void characterSelection_t::Apply( idEntity &actor ) const {
 	idDict	  &args		 = actor.spawnArgs;
 	const bool cinematic = args.GetBool( "cinematic" );
 	Write( args );
-	args.Set( "model", ( cinematic ? "cin_" : "" ) + model + "_model" );
+	args.Set( "model", ( cinematic ? args.GetString( "cinematic_model_prefix", "cin_" ) : "" ) + model + "_model" );
 	args.Set( "skin", SkinName( ) );
 	args.Set( "voice_profile", voice );
 	args.Set( "sex", sex );

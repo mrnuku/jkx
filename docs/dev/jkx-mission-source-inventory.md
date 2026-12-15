@@ -358,3 +358,9 @@ Both SP Q3_SetSaberActive implementations accept explicit held blade state. Outc
 [Player](../../src/game/jkx/sp/script/PlayerEvents.inl) selects an owned Academy saber before applying the request through [SetSaberActive](../../src/game/jkx/weapon/WeaponSaber.cpp "jkxWeaponSaber::SetSaberActive"). [Jedi](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::SetSaberActive") preserve the scripted selection during cinematic or scripted ownership. A redundant request does not replay blade travel. General NPC inventory switches, dropped or flying hilts and retail weapon-change feedback remain outside this held-state result.
 
 TestScriptedIgnition checks both source titles and ordered on/off output. Offline generic translation reaches 724/1011 Academy and 895/1356 Outcast programs. Another 26 Academy programs translate under actor lifetime only. No campaign execution or map rebinding was checked.
+
+### Academy cinematic animation banks
+
+Academy's second Yavin map uses a separate humanoid GLA with overlapping BOTH_CIN numbers. The [native followup cast](../../src/tools/q3converter/Q3Academy.cpp "FollowupCast") scans getdown, rosh_puzzle and outro, building separate modelDefs for all six selectable families, twelve student meshes and the supporting cast. [Character selection](../../src/game/jkx/jk3sp/Character.cpp "characterSelection_t::Apply") keeps the selected parts, voice and tint. The first map retains its original model prefix.
+
+After staging the original cast, duelists and player families, run tools/build/convert_yavin.py followup-cast with --q4 and --academy before refreshing yavin1b. The first batch published 86 files including 35 numbered cinematic clips. The isolated grid session instantiated cin_yavin1b_jedi_tf_model. This does not qualify every pose or appearance. The Howler uses common NPC execution, without specialist combat parity. The two Kothos roles reuse the existing duelist mesh.
