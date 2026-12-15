@@ -192,3 +192,7 @@ At 40d99a476 a single localhost player entered jk3/ffa2 and moved from (-3664, 2
 Use tools/tests/jkx_mp_prediction.py with --academy-spawn ffa2 --clients 4 --latency 150 --jitter 10 --drop 1 and the local --q4 and --x paths and display offset. These are connection and short movement checks only. Logs include null-joint warnings for some pickup world models. Combat, presentation, rejected input, respawn, reconnect and complete matches remain unqualified.
 
 The 100 ms JK2MP Pit regression passed. Server and client agreed on jump frame 606, apex 403.97, Force energy 70, E-11 reserve 294 and two saber strike windows. The largest observed baseline was 3,084 of 4,096 bits. The snapshot size log was still restricted to Outcast in this build.
+
+### Snapshot capacity and jump evidence
+
+The diagnostic in Game_network now measures both JK MP variants without adding payload fields. With one FFA2 client at latency 100, jitter 10 and drop 1, the largest observed state used 3,084 of 4,096 bits. Client and server agreed on jump frame 998 and world apex Z 380.19 after a 100 ms upward command. This tests the existing jump and snapshot path. It does not bound future Academy loadouts or qualify retail acrobatics. The four-client runs above predate this extra assertion.

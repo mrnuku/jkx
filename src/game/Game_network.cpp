@@ -1110,7 +1110,8 @@ void idGameLocal::WriteSnapshot( snapshot_t *&clientSnapshot, entityState_t *ent
 			} else {
 				deltaMsg.WriteBits( 0, 1 );
 			}
-			if ( GameVariant( ) == jkx::gameVariant_t::JK2MP && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+			if ( cvarSystem->GetCVarBool( "d_predictionLog" ) &&
+				 ( GameVariant( ) == jkx::gameVariant_t::JK2MP || GameVariant( ) == jkx::gameVariant_t::JK3MP ) ) {
 				Printf( "JKX_SNAPSHOT slot=%d bits=%d capacity=%d\n", ent->entityNumber,
 						newBase->state.GetNumBitsWritten( ), MAX_ENTITY_STATE_SIZE * 8 );
 			}
