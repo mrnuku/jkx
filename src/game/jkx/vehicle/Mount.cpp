@@ -54,9 +54,36 @@ int jkxMount::AddDriver( int position, idActor *driver ) {
 		 IsFrozen( ) || GetPosition( 0 )->IsOccupied( ) || vfl.scripted ) {
 		return -1;
 	}
+	idVec3 approach = driver->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( );
+	approach.z		= 0;
+	approach.Normalize( );
+	const float rightDot = -( approach * viewAxis[ 1 ] );
 	const int added = rvVehicleAnimated::AddDriver( position, driver );
 	if ( added >= 0 && spawnArgs.GetBool( "legacy_walker" ) ) {
 		spawnArgs.SetBool( "sideGuns", false );
+	}
+	if ( added >= 0 && GetPosition( 0 )->fl.driverVisible ) {
+		const bool	animal	   = !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" );
+		const char *pose	   = jkx::BoardingAnimJK3( animal, rightDot );
+		idAnimator *rider	   = driver->GetAnimator( );
+		const int	clip	   = rider->GetAnim( pose );
+		const int	animalClip = animal ? animator.GetAnim( pose ) : 0;
+		if ( clip && ( !animal || animalClip ) ) {
+			const int length = animal ? animator.AnimLength( animalClip ) : rider->AnimLength( clip );
+			const int until	 = gameLocal.time + jkx::BoardingDurationJK3( animal, length );
+			spawnArgs.SetInt( "boardingUntil", until );
+			rider->ClearAllAnims( gameLocal.time, 0 );
+			rider->PlayAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, 0 );
+			if ( animal ) {
+				animator.PlayAnim( ANIMCHANNEL_ALL, animalClip, gameLocal.time, 0 );
+			}
+			if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
+				gameLocal.Printf( "boarding %d %s %s until=%d\n", gameLocal.time, GetName( ), pose, until );
+			}
+		} else if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
+			gameLocal.Printf( "boarding %d %s missing=%s driver=%s\n", gameLocal.time, GetName( ), pose,
+							  driver->GetName( ) );
+		}
 	}
 	if ( added >= 0 && spawnArgs.GetBool( "trace_vehicle" ) ) {
 		gameLocal.Printf( "mount %d %s driver %s\n", gameLocal.time, GetName( ), driver->GetName( ) );
@@ -69,6 +96,10 @@ bool jkxMount::RemoveDriver( int position, bool force ) {
 		return false;
 	}
 	spawnArgs.Delete( "pilotSpeed" );
+	spawnArgs.Delete( "boardingUntil" );
+	if ( health > 0 && !vfl.scripted ) {
+		animator.CycleAnim( ANIMCHANNEL_ALL, animator.GetAnim( "idle" ), gameLocal.time, 100 );
+	}
 	if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
 		gameLocal.Printf( "mount %d %s released force=%d\n", gameLocal.time, GetName( ), force );
 	}
@@ -122,6 +153,9 @@ void jkxMount::AttachRiders( ) {
 		return;
 	}
 	seat->mDriverOffset = point;
+	if ( gameLocal.time < spawnArgs.GetInt( "boardingUntil" ) ) {
+		return;
+	}
 	const bool	animal	= !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" );
 	const char *pose	= animal ? "BOTH_VT_IDLE1" : "BOTH_VS_IDLE";
 	if ( gameLocal.time < turboTime ) {
@@ -139,7 +173,7 @@ void jkxMount::AttachRiders( ) {
 
 void jkxMount::RunPrePhysics( ) {
 	rvVehicleAnimated::RunPrePhysics( );
-	const rvVehiclePosition *seat = GetPosition( 0 );
+	rvVehiclePosition *seat = GetPosition( 0 );
 	if ( spawnArgs.GetBool( "autonomous" ) && health > 0 && !vfl.scripted && !IsFrozen( ) && IsMovementEnabled( ) ) {
 		ATSTAttack( );
 		return;
@@ -150,6 +184,16 @@ void jkxMount::RunPrePhysics( ) {
 			physicsObj.SetDelta( vec3_origin );
 			physicsObj.UseFlyMove( false );
 		}
+		return;
+	}
+	if ( gameLocal.time < spawnArgs.GetInt( "boardingUntil" ) ) {
+		seat->mInputCmd.upmove		= 0;
+		seat->mInputCmd.forwardmove = 0;
+		seat->mInputCmd.rightmove	= 0;
+		seat->mInputCmd.buttons		= 0;
+		seat->mInputAngles			= viewAngles;
+		physicsObj.SetDelta( vec3_origin );
+		AttachRiders( );
 		return;
 	}
 	if ( spawnArgs.GetBool( "legacy_walker" ) ) {

@@ -139,6 +139,9 @@ def run(q4, family, restore, destroy, hud, fire):
             raise ValueError("Select an armed Academy profile")
         at = commands.index("openq4_testInput 2400 run forward 127")
         commands[at:at] = ["openq4_testInput 850 attack", "waitMsec 950"]
+        if speeder:
+            # Exercise the entire salvo after boarding and rising to the hover plane.
+            commands.insert(at, "waitMsec 550")
         if legacy:
             commands[at+2:at+2] = ["openq4_testInput 250 zoom", "waitMsec 350", "openq4_testInput 32 impulse 14", "waitMsec 250",
                                    "openq4_testInput 240 attack", "waitMsec 500", "openq4_testInput 240 zoom", "waitMsec 350"]
@@ -163,6 +166,15 @@ def run(q4, family, restore, destroy, hud, fire):
         at = commands.index("openq4_testInput 2400 run forward 127")
         commands[at+1:at+2] = ["waitMsec 1850", f'screenshot "screenshots/{label}.png"', "waitMsec 750"]
     log = run_course(q4, label, commands)
+    if speeder or animal:
+        pose = "BOTH_VT_MOUNT_B" if animal else "BOTH_VS_MOUNTJUMP_L"
+        boarding = re.findall(rf"boarding (\d+) ride {pose} until=(\d+)", log)
+        if len(boarding) != 1:
+            raise RuntimeError(f"Check mounted pose {pose}")
+        start, deadline = map(int, boarding[0])
+        events = re.findall(r"^(?:drive|vehicleShot) (\d+) ride ", log, re.M)
+        if deadline <= start or not events or min(map(int, events)) < deadline:
+            raise RuntimeError(f"Premature vehicle control {boarding}, {events[:3]}")
     if fire and legacy:
         guns = re.findall(r"walkerShot \d+ ride legacy_shot_\w+ muzzle=(\d+)", log)
         expected_weapon = "weapon_e11" if family == "academy" else "weapon_bryar"

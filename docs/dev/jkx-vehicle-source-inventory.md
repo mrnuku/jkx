@@ -125,3 +125,7 @@ Two normal medium runs recorded 42 and 35 launches per opposing rider, both boar
 [WriteCampaignVehicles](../../src/tools/q3converter/Q3Map.cpp "WriteCampaignVehicles") translates immediate SP misc_atst_drivable and NPC_Droid_ATST through distinct drivable and autonomous owners. Academy NPC_Vehicle defaults to Swoop and resolves supported internal identifiers case-insensitively. Conversion translates the retail hull bottom at -24 to the native foot plane. It retains source entity index, yaw, flags and positive health. Delayed NPC targets, spawn scripts and unsupported profiles are counted as deferred. Other flags, skin overrides and campaign callbacks still require mission-level verification.
 
 The synthetic RBSP fixture emitted three Academy actors and deferred two, emitted two Outcast walkers, and emitted zero in arena mode. A Tauntaun authored at 1 2 32 became 1 2 8. This is native fixture evidence only. No campaign map was rebuilt.
+
+### Directional boarding
+
+The seat reserves occupancy immediately. Academy player input waits for the clip-dependent release deadline in the saved vehicle state. Native fixtures cover left, right and rear approach choices. On the staged course the Swoop chose BOTH_VS_MOUNTJUMP_L at 2240 ms and released at 2700 ms. WildTauntaun chose BOTH_VT_MOUNT_B at 2192 ms and released at 3102 ms. The course rejects motion commands or shots before release. Ordinary Tauntaun travel with reload and the configured walker destruction reload also ran. Moving transfers and interrupted boarding remain unqualified.
