@@ -133,6 +133,10 @@ bool jkxNPC::GetFollowerAim( idVec3 &direction ) const {
 }
 
 bool jkxNPC::UsesAlternateFire( const char *attackName ) const {
+	// Pilot_Steer_Vehicle requests primary fire independently of infantry mode.
+	if ( IsInVehicle( ) && spawnArgs.FindKey( "pilotSide" ) && !idStr::Icmp( attackName, "e11" ) ) {
+		return false;
+	}
 	if ( spawnArgs.FindKey( "controlledAlt" ) ) {
 		return spawnArgs.GetBool( "controlledAlt" );
 	}
@@ -715,7 +719,24 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 	}
 	const bool followerShot = !authoredFire && !coverFire && target == enemy.ent.GetEntity( ) && weaponDefinition &&
 							  sharedWeapon == jkxWeaponFire::Equipped( *this ) && GetFollowerAim( dir );
-	if ( spawnArgs.GetBool( "playerControlled" ) ) {
+	const int pilotSide = sharedWeapon == jkx::weapon_t::WP_BLASTER && IsInVehicle( ) && AcademyBehavior( )
+							  ? spawnArgs.GetInt( "pilotSide" )
+							  : 0;
+	if ( pilotSide && target ) {
+		// Academy FireWeapon uses rider left/right, with a one-in-six
+		// correction toward an aligned target. Infantry cone limits do not apply.
+		dir			   = vehicleController.GetVehicle( )->GetAxis( )[ 1 ] * -float( pilotSide );
+		idVec3 toEnemy = target->GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( );
+		if ( toEnemy.Normalize( ) && dir * toEnemy > 0.75f && !gameLocal.random.RandomInt( 6 ) ) {
+			dir = toEnemy;
+		} else {
+			for ( int component = 0; component < 3; ++component ) {
+				dir[ component ] += gameLocal.random.CRandomFloat( ) * 0.1f;
+			}
+			dir.Normalize( );
+		}
+		axis = dir.ToMat3( );
+	} else if ( spawnArgs.GetBool( "playerControlled" ) ) {
 		axis = spawnArgs.GetAngles( "controlledAim" ).ToMat3( );
 	} else if ( followerShot ) {
 		// FireWeapon uses lastAngles for an NPC sniper. Other weapons use the current view.
@@ -812,6 +833,10 @@ idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attack
 									weaponDefinition != NULL ? profile.power : combat.aggressiveScale );
 			if ( weaponDefinition != NULL ) {
 				jkxWeaponFire::FinishProjectile( *lastProjectile, sharedWeapon, held );
+			}
+			if ( pilotSide && vehicleController.GetVehicle( )->spawnArgs.GetBool( "trace_vehicle" ) ) {
+				gameLocal.Printf( "pilotBolt %d %s velocity=%s\n", gameLocal.time, GetName( ),
+								  lastProjectile->GetPhysics( )->GetLinearVelocity( ).ToString( 1 ) );
 			}
 			if ( sharedWeapon == jkx::weapon_t::WP_BOWCASTER && g_debugWeapon.GetBool( ) ) {
 				gameLocal.Printf( "NPC_BOW aim=%d alt=%d bolt=%d count=%d origin=(%s) sight=(%s) velocity=(%s)\n",
