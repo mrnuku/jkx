@@ -205,6 +205,7 @@ private:
 	void Event_CheckRemoval( );
 	bool WaitingForOrder( ) const;
 	bool PilotMasterUpdate( );
+	void PilotUpdateEnemy( idEntity &opponent, rvVehicle &ride );
 	void PilotSteerVehicle( rvVehicle &ride, idEntity &opponent );
 	stateResult_t State_PilotApproach( const stateParms_t &parms );
 	stateResult_t State_WaitOrder( const stateParms_t &parms );

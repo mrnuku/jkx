@@ -76,6 +76,46 @@ void jkxNPC::PilotSteerVehicle( rvVehicle &ride, idEntity &opponent ) {
 	vehicleController.SetInput( cmd, facing );
 }
 
+// Raven Pilot_Update_Enemy. Ownership can change during approach.
+void jkxNPC::PilotUpdateEnemy( idEntity &opponent, rvVehicle &ride ) {
+	const int now = gameLocal.time;
+	if ( !spawnArgs.FindKey( "pilotRemoveTime" ) ) {
+		spawnArgs.SetInt( "pilotRemoveTime", now + 20000 );
+	}
+	if ( now >= spawnArgs.GetInt( "nextPilotCheckEnemyTime" ) ) {
+		spawnArgs.SetInt( "nextPilotCheckEnemyTime", now + 1000 + gameLocal.random.RandomInt( 1001 ) );
+		const idVec3 origin	 = GetPhysics( )->GetOrigin( );
+		const idVec3 end	 = opponent.GetPhysics( )->GetOrigin( );
+		bool		 visible = ( end - origin ).LengthSqr( ) <= Square( 1000.0f );
+		if ( !visible ) {
+			trace_t	  sight;
+			idEntity *pass = IsInVehicle( ) ? static_cast<idEntity *>( &ride ) : this;
+			gameLocal.TracePoint( this, sight, origin, end, MASK_SHOT_RENDERMODEL, pass );
+			idEntity *hit = sight.fraction < 1.0f ? gameLocal.entities[ sight.c.entityNum ] : NULL;
+			visible		  = sight.fraction == 1.0f || hit == &opponent;
+			if ( !visible && opponent.IsType( idActor::Type ) ) {
+				idActor &actor = static_cast<idActor &>( opponent );
+				visible		   = actor.IsInVehicle( ) && hit == actor.GetVehicleController( ).GetVehicle( );
+			}
+		}
+		if ( visible ) {
+			spawnArgs.SetInt( "pilotRemoveTime", now + 20000 );
+		}
+	}
+	if ( now < spawnArgs.GetInt( "pilotRemoveTime" ) ) {
+		return;
+	}
+	const bool owned = IsInVehicle( ) && vehicleController.GetVehicle( ) == &ride;
+	if ( ride.spawnArgs.GetBool( "trace_vehicle" ) ) {
+		gameLocal.Printf( "pilot %d %s lost contact %s owned=%d\n", now, GetName( ), ride.GetName( ), owned );
+	}
+	if ( owned ) {
+		ExitVehicle( true );
+		ride.PostEventMS( &EV_Remove, 0 );
+	}
+	PostEventMS( &EV_Remove, 0 );
+}
+
 bool jkxNPC::PilotMasterUpdate( ) {
 	if ( !spawnArgs.GetBool( "pilot" ) ) {
 		return false;
@@ -93,6 +133,7 @@ bool jkxNPC::PilotMasterUpdate( ) {
 		}
 		PilotSteerVehicle( *ride, *opponent );
 		idAnimatedEntity::Think( );
+		PilotUpdateEnemy( *opponent, *ride );
 		return true;
 	}
 	idEntityPtr<idEntity> previous;
@@ -151,6 +192,7 @@ bool jkxNPC::PilotMasterUpdate( ) {
 		StopMove( MOVE_STATUS_DONE );
 		if ( EnterVehicle( closest ) ) {
 			PilotSteerVehicle( *closest, *opponent );
+			PilotUpdateEnemy( *opponent, *closest );
 			return true;
 		}
 		spawnArgs.Delete( "pilotVehicle" );
@@ -164,5 +206,6 @@ bool jkxNPC::PilotMasterUpdate( ) {
 		SetState( "State_PilotApproach" );
 	}
 	idAI::Think( );
+	PilotUpdateEnemy( *opponent, *closest );
 	return true;
 }
