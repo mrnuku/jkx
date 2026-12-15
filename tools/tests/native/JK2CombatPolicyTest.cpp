@@ -2336,3 +2336,9 @@ static_assert( jkx::ArenaPickupQuantity( 10 ) == 3 && jkx::ArenaPickupQuantity( 
 static_assert( jkx::ArenaComparisonSlot( 1, false ) == 5 && jkx::ArenaComparisonSlot( 1, true ) == 8 );
 static_assert( jkx::ArenaComparisonSlot( 3, true ) == 0 && jkx::ArenaComparisonSlot( 6, true ) == 11 );
 static_assert( jkx::ArenaComparisonSlot( 8, true ) == 0 && jkx::ArenaComparisonSlot( 8, false ) == 0 );
+static_assert( jkx::FireRule( jkx::weapon_t::WP_REPEATER, true, true ).energyPerShot == 15 );
+static_assert( jkx::FireRule( jkx::weapon_t::WP_REPEATER, true, false ).energyPerShot == 8 );
+static_assert( jkx::FireRule( jkx::weapon_t::WP_BRYAR_PISTOL, true, true ).fireTime == 800 );
+static_assert( jkx::FireRule( jkx::weapon_t::WP_DISRUPTOR, false, true ).energyPerShot == 5 );
+static_assert( jkx::ChargeRule( jkx::weapon_t::WP_BRYAR_PISTOL, true ).chargeSub == 0 );
+static_assert( jkx::ChargeRule( jkx::weapon_t::WP_DEMP2, true ).energyPerShot == 6 );

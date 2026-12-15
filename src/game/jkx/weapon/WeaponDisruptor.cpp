@@ -24,7 +24,7 @@ jkxWeapon::fireProfile_t jkxWeaponDisruptor::FireProfile( bool altFire ) const {
 
 void jkxWeaponDisruptor::ProcessTrigger( bool altFire ) {
 	if ( weaponChargeTime >= 0 ) {
-		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && !owner->IsZoomed( ) ) {
+		if ( gameLocal.isMultiplayer && !owner->IsZoomed( ) ) {
 			CancelTrigger( );
 		} else if ( !wsfl.attack || !jkxWeaponFire::HoldCharge( *owner, weaponChargeTime ) ) {
 			DisruptorAltFire( );
@@ -39,7 +39,7 @@ void jkxWeaponDisruptor::ProcessTrigger( bool altFire ) {
 			 !static_cast<jkxMultiplayerPlayer *>( owner )->ScopeLocked( ) ) {
 			return;
 		}
-		if ( AmmoAvailable( ) >= ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ? 6 : 3 ) ) {
+		if ( AmmoAvailable( ) >= ( gameLocal.isMultiplayer ? 6 : 3 ) ) {
 			weaponChargeTime = gameLocal.time;
 			StartSound( "snd_charge", SND_CHANNEL_WEAPON, 0, false, NULL );
 			if ( !jkxWeaponFire::HoldCharge( *owner, weaponChargeTime ) ) {

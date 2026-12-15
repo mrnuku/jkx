@@ -387,6 +387,10 @@ The subsequent two-client Academy combat check at latency 100 matched three serv
 
 The two MP bg_weapons tables agree on disruptor, bowcaster and DEMP2 charge drain, caps and release costs. Both PM_DoChargedWeapons implementations reserve the release payment before a drain and require a strictly elapsed subtraction deadline. The [charge owner](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::HoldCharge") uses the shared [rules](../../src/game/jkx/mp/Charge.h). Pistol timings and repeater alternate costs differ. Rocket tracking and thermal fuse policy remain in jk2mp. Neither campaign charges through the MP player. Moving the declarations preserved their exact bodies and did not enable new Academy calls.
 
+2026-12-16 Academy now applies the MP weaponData costs, intervals and projectile counts in [Profile](../../src/game/jkx/weapon/WeaponFire.cpp "jkxWeaponFire::Profile"). The starting pistol stays free at 800 ms. Repeater alternate costs 15 in Academy and eight in Outcast. [FireShot](../../src/game/jkx/weapon/Weapon.cpp "jkxWeapon::FireShot") uses the MP release cost independently of the campaign charge multiplier.
+
+At 100 ms in the staged Academy stores fixture, the disruptor primary left 195 of 200 cells instead of 197. DEMP2 primary left 187. Both peers drained three at 20240, 20496 and 20752 ms, then paid six on release at frame 1302, leaving 172. This checks ammunition, not damage scaling, charge cancellation, remote pose timing or scoped precision. The remaining Academy DEMP2 hit behavior needs its own comparison with WP_DEMP2_AltFire.
+
 ### Multiplayer placed weapons
 
 2026-12-16 At 100 ms in the Academy Pit stores fixture, walking through six FFA2 pickups granted 200 power cells, six rockets, three mines and four thermals. The five primary shots produced identical server and client reserves of 197, 189, 5, 2 and 3. This exposed the campaign disruptor cost of three instead of five.
