@@ -518,6 +518,13 @@ void jkxStormtrooper::ThinkNPC( ) {
 	if ( spawnArgs.FindKey( "specialistClip" ) ) {
 		UpdateReaction( );
 	}
+	if ( spawnArgs.FindKey( "troopFlank" ) &&
+		 ( !enemy.ent || enemy.ent->health <= 0 || health <= 0 || aifl.scripted || leader || ForcedMarch( ) ||
+		   CinematicOwnsBehavior( ) || IsHidden( ) || spawnArgs.GetBool( "weapon_none" ) ||
+		   !jkx::TroopEligible( jkxWeaponFire::Equipped( *this ), spawnArgs.GetBool( "no_groups" ) ) ) ) {
+		idVec3 unused;
+		TroopFlank( unused, false );
+	}
 	if ( spawnArgs.GetBool( "troopKneel" ) &&
 		 ( !enemy.ent || enemy.ent->health <= 0 || aifl.scripted || leader || ForcedMarch( ) ||
 		   CinematicOwnsBehavior( ) || !spawnArgs.GetBool( "no_groups" ) || spawnArgs.GetBool( "weapon_none" ) ) ) {

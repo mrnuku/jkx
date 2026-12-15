@@ -28,6 +28,7 @@ private:
 	bool RangedAttackJK3( );
 	bool ResolveBlockedShotJK3( bool sniper );
 	bool TrooperThinkJK3( );
+	void TroopFlank( idVec3 &order, bool eligible );
 	bool StartReaction( const char *clip );
 	void UpdateReaction( );
 	stateResult_t State_Reaction( const stateParms_t &parms );
