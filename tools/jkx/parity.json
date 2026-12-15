@@ -338,7 +338,7 @@
           "status": {
             "decision": "partial"
           },
-          "notes": "BobaUpdate owns flame, blaster, timed flight and routed escape. Yavin1b verified blaster and flame hits, a jump with jet activation and re-entry from one health. Flee, return and sniper points use nearest horizontal collection and hidden movement samples. Flame feedback follows the authored bolt. BobaStopKnockdown checks flight, Force resistance and directional evasion before a fall. Boba_DoSniper now gates fire at the perch, retries occupied destinations and handles delayed alternate fire. Interruption partial."
+          "notes": "BobaUpdate owns flame, blaster, timed flight and routed escape. Yavin1b verified blaster and flame hits, a jump with jet activation and re-entry from one health. Flee, return and sniper points use nearest horizontal collection and hidden movement samples. Flame feedback follows the authored bolt. BobaStopKnockdown checks flight, Force resistance and directional evasion before a fall. Boba_DoSniper now gates fire at the perch, retries occupied destinations and handles delayed alternate fire. Forced march releases roll state and crouch, including after reload. See Boba evasion interruption."
         },
         "jk3mp": {
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
