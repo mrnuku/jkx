@@ -29,6 +29,31 @@ void idEntity::Event_Objective( const char *id, int action ) {
 
 #include "FramePolicy.h"
 
+void idEntity::Event_SetScriptOrigin( const idVec3 &origin ) {
+	if ( gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || gameLocal.isMultiplayer ) {
+		return;
+	}
+	// Retail humanoid origins are at the waist. Props retain their authored pivot.
+	idVec3 position = origin;
+	if ( IsType( idActor::Type ) ) {
+		position.z -= 24.0f;
+	} else if ( IsType( jkxCinematicSpawner::Type ) ) {
+		idVec3 previous;
+		if ( spawnArgs.GetVector( "source_origin", NULL, previous ) ) {
+			position += GetPhysics( )->GetOrigin( ) - previous;
+		}
+		spawnArgs.SetVector( "source_origin", origin );
+	}
+	SetOrigin( position );
+	if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 && IsType( idPlayer::Type ) ) {
+		const float height = position * -GetPhysics( )->GetGravityNormal( );
+		spawnArgs.SetFloat( "fall_departure", height );
+		if ( spawnArgs.FindKey( "jump_start_height" ) ) {
+			spawnArgs.SetFloat( "jump_start_height", height );
+		}
+	}
+}
+
 void idEntity::Event_AdvanceModelFrame( ) {
 	const int end	= spawnArgs.GetInt( "anim_end" );
 	const int frame = int( renderEntity.shaderParms[ SHADERPARM_MD3_FRAME ] );

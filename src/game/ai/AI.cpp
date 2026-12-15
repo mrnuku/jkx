@@ -1587,6 +1587,10 @@ void idAI::UpdateLiquid( void ) {
 // choose FACE_TALK1 through FACE_TALK4 on its separate face bone.
 // Predict a descending actor's path into an authored falling-death volume.
 static bool HeadsIntoFatalFall( idAI &actor ) {
+	// SCF_NO_FALLTODEATH suppresses anticipation, not impact or trigger damage.
+	if ( actor.spawnArgs.GetBool( "no_fall_to_death" ) ) {
+		return false;
+	}
 	idPhysics	 *physics  = actor.GetPhysics( );
 	const idVec3 &origin   = physics->GetOrigin( );
 	idVec3		  velocity = physics->GetLinearVelocity( );

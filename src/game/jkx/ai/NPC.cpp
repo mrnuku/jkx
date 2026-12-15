@@ -2816,6 +2816,14 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 			spawnArgs.SetBool( "ignore_alerts", enabled );
 		} else if ( idStr::Icmp( field, "SET_IGNOREPAIN" ) == 0 ) {
 			spawnArgs.SetBool( "ignore_pain", enabled );
+		} else if ( idStr::Icmp( field, "SET_NO_FALLTODEATH" ) == 0 ) {
+			spawnArgs.SetBool( "no_fall_to_death", enabled );
+		} else if ( idStr::Icmp( field, "SET_NO_KNOCKBACK" ) == 0 ) {
+			if ( spawnArgs.FindKey( "jumpPreviousNoKnockback" ) ) {
+				spawnArgs.SetBool( "jumpPreviousNoKnockback", enabled );
+			} else {
+				fl.noknockback = enabled;
+			}
 		} else if ( idStr::Icmp( field, "SET_UNDYING" ) == 0 ) {
 			spawnArgs.SetBool( "script_undying", enabled );
 		} else if ( idStr::Icmp( field, "SET_INVINCIBLE" ) == 0 ) {

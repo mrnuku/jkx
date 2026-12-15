@@ -269,7 +269,7 @@ Staged Yavin1b entity 403 rejected absent academy1. A separate post_exit fixture
 
 ### Scripted facing and inserted concealment
 
-The two SP Q3_SetAngles implementations distinguish client view angles, NPC desired yaw and entity transforms. [FormatAngles](../../src/tools/q3converter/Q3Icarus.cpp "FormatAngles") handles quoted triples, vector blocks and angle tags. The generated script selects setViewAngles for the local SP player and setAngles for other entities. Q4 AI updates both current and ideal yaw. NPC pitch and roll fidelity remain unverified. Neither MP path consumes this campaign adapter.
+The two SP Q3_SetAngles implementations distinguish client view angles, NPC desired yaw and entity transforms. [FormatSpatialSet](../../src/tools/q3converter/Q3Icarus.cpp "FormatSpatialSet") handles quoted triples, vector blocks and angle tags. The generated script selects setViewAngles for the local SP player and setAngles for other entities. Q4 AI updates both current and ideal yaw. NPC pitch and roll fidelity remain unverified. Neither MP path consumes this campaign adapter.
 
 [Runtime fixture](../../tools/tests/jkx_campaign_angles.py) converted Academy pregetdown, compiled the generated program on Pit and observed player angles 0 21 0, then restored the view. Pit has no preloaded campaign helpers. Loading another standalone translation into an already linked Yavin script namespace redeclared the existing tagged-origin helper. This test checks the generated helper, not the original cinematic. A top-level INSERT with only instantaneous NOTARGET and INVISIBLE booleans now reaches the insert event. Arbitrary task insertion remains restricted.
 
@@ -316,3 +316,13 @@ Both SP titles expose Q3_SetStartFrame, Q3_SetEndFrame and Q3_SetAnimFrame. Sett
 Academy additionally preserves vertex animation on unscaled USE_NOT_BREAK scripted MD3 props without damage or independent activation. The converter validates the frame spans, retains the original mesh and remaps material records for native Q4 playback. G_Animate direction and end checks drive a 50 ms event. Shader-controlled frames remain manual. Destructible models, arbitrary looping sequences and completion callbacks need separate checks.
 
 The five-frame Yavin switch and the authored 0–4 range agree in the inputs. The native tests checked frame assignment, reverse stepping, malformed spans, material rebinding and ordered event emission. The standalone script scan now accepts rosh_door and translates 691/1,011 Academy and 886/1,356 Outcast programs. No map was reconverted or played. Lever visibility, matching aliases in the staged map and activation of the next door remain unverified.
+
+### Scripted movement safeguards
+
+Both SP titles expose independent SCF_NO_FALLTODEATH and FL_NO_KNOCKBACK flags. Neither MP mode uses these campaign setters. The former prevents entry into the predicted fatal tumble without changing trigger damage, landing damage or a committed fall. The latter updates the Q4 actor flag, including the value a scripted NPC jump restores. Physical impulses that bypass that flag still require separate review.
+
+Both SP SET_ORIGIN cases relocate an entity directly. [FormatSpatialSet](../../src/tools/q3converter/Q3Icarus.cpp "FormatSpatialSet") validates authored numeric vectors and quoted triples. [Event_SetScriptOrigin](../../src/game/jkx/sp/script/PropertyEvents.inl "idEntity::Event_SetScriptOrigin") applies the existing humanoid waist offset only to actors, retains the converted spawner offset and leaves prop pivots unchanged. Academy also resets player departure height for landing damage. Non-humanoid pivot differences and contact after repositioning remain unverified. SET_TELEPORT_DEST is a separate operation.
+
+Native fixtures check tagged and literal origin emission, angle validation and independent boolean flags. No maps were played.
+
+Offline archive translation reached 713/1,011 Academy programs and 888/1,356 Outcast programs. No invalid inputs were reported. Translation does not confirm runtime behavior.
