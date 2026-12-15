@@ -2,7 +2,7 @@
 #include "BoltPrediction.h"
 #include "../jk2mp/ForcePowers.h"
 #include "../jk2mp/Holdable.h"
-#include "../jk2mp/SaberStyle.h"
+#include "SaberStyle.h"
 #include "../jk2mp/SaberThrow.h"
 #include "../jk2mp/SaberContact.h"
 #include "../jk3mp/SaberContact.h"
