@@ -110,6 +110,7 @@ static void ExtendForceJump( idPlayer &player, idPhysics_Player &physics, int ra
 			if ( height > JK2_JUMP_HEIGHTS[ 0 ] && gameLocal.isNewFrame ) {
 				if ( !args.GetBool( "jump_played_cue" ) ) {
 					SelectRisingPose( player, rank, velocity, angles );
+					jkxCampaign::RecordPower( player, "jump" );
 					jkx::PlayForceCue( player, "snd_jump" );
 					args.SetBool( "jump_played_cue", true );
 				}
@@ -252,6 +253,7 @@ static void UpdateAcrobatics( idPlayer &player, idPhysics_Player &physics, const
 		if ( charge ) {
 			args.SetInt( "forcePower", args.GetInt( "forcePower", "100" ) - 10 );
 			args.SetInt( "force_regen_at", gameLocal.time + JK2_FORCE_RECOVERY_DELAY );
+			jkxCampaign::RecordPower( player, "jump" );
 			jkx::PlayForceCue( player, "snd_jump" );
 		}
 	}

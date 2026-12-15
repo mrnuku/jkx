@@ -62,6 +62,7 @@ bool ForcePowerStartJK3( idActor &actor, campaignPower_t power ) {
 	args.SetInt( "force_deactivate", now + ( running ? 500 : 1500 ) );
 	args.SetInt( def.until, now + def.duration[ rank - 1 ] );
 	ForcePowerDrain( actor, def.cost );
+	jkxCampaign::RecordPower( actor, def.name );
 	ForceSoundJK3( actor, power == campaignPower_t::Sight ? "see" : def.name );
 	if ( ForceGestureJK3( power, rank, jkxSaberMoveController::IsPaired( &actor ) ) ) {
 		const char *clip = power == campaignPower_t::Rage	  ? "BOTH_FORCE_RAGE"

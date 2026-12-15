@@ -145,6 +145,10 @@ void jkxNPC::Killed( idEntity *inflictor, idEntity *attacker, int damage, const 
 	}
 	RestoreCharm( );
 	if ( !aifl.dead ) {
+		if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 && attacker && attacker == gameLocal.GetLocalPlayer( ) &&
+			 team != static_cast<idPlayer *>( attacker )->team ) {
+			attacker->spawnArgs.SetInt( "enemiesKilled", attacker->spawnArgs.GetInt( "enemiesKilled" ) + 1 );
+		}
 		spawnArgs.SetInt( "deathTime", gameLocal.time );
 	}
 	idAI::Killed( inflictor, attacker, damage, dir, location );
