@@ -205,3 +205,7 @@ Academy mounts distinguish vehicle-following and stationary audio. See [shift an
 #### Academy animated response speakers
 
 See [Animated response speakers](jkx-mission-source-inventory.md#animated-response-speakers--2026-12-15) for the JK3SP-only presentation path and evidence.
+
+#### Academy selection tutorials
+
+See [Selection tutorials](jkx-mission-source-inventory.md#selection-tutorials--2026-12-15) for the JK3SP-only presentation path and evidence.
