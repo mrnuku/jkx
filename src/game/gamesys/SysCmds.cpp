@@ -6,6 +6,7 @@
 #include "../jkx/jk3sp/Character.h"
 #include "../jkx/hud/ClassicHud.h"
 #include "../jkx/jk2mp/Holdable.h"
+#include "../jkx/mp/Seeing.h"
 #include "../jkx/mp/TeamForce.h"
 #include "../jkx/weapon/ArsenalPickupPolicy.h"
 #include "../jkx/weapon/JK2CombatPolicy.h"
@@ -6625,6 +6626,13 @@ static void Cmd_ForceBinding_f( const idCmdArgs &args ) {
 		return;
 	}
 	const char *command = args.Argv( 0 );
+	if ( !idStr::Icmp( command, "force_seeing" ) ||
+		 ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && !idStr::Icmp( command, "force_sight" ) ) ) {
+		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+			cmdSystem->BufferCommandText( CMD_EXEC_INSERT, va( "_impulse%d\n", jkx::seeingImpulse ) );
+		}
+		return;
+	}
 	if ( !idStr::Icmpn( command, "force_", 6 ) ) {
 		player->UseJK2ForceBinding( command + 6 );
 	} else if ( idStr::Icmp( command, "force" ) == 0 ) {
@@ -6840,6 +6848,7 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "force_protect", Cmd_ForceBinding_f, CMD_FL_GAME, "toggle Force Protect" );
 	cmdSystem->AddCommand( "force_absorb", Cmd_ForceBinding_f, CMD_FL_GAME, "toggle Force Absorb" );
 	cmdSystem->AddCommand( "force_rage", Cmd_ForceBinding_f, CMD_FL_GAME, "toggle Force Rage" );
+	cmdSystem->AddCommand( "force_seeing", Cmd_ForceBinding_f, CMD_FL_GAME, "toggle Academy MP Force Seeing" );
 	cmdSystem->AddCommand( "force_sight", Cmd_ForceBinding_f, CMD_FL_GAME, "toggle Force Sight" );
 	cmdSystem->AddCommand( "force_drain", Cmd_ForceBinding_f, CMD_FL_GAME, "hold Force Drain until forceStop" );
 	cmdSystem->AddCommand( "forceStop", Cmd_ForceBinding_f, CMD_FL_GAME, "release a held JK2 Force power" );

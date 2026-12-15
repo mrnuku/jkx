@@ -213,3 +213,5 @@ Retail client info carries st, st2, c1 and c2 alongside player state. Q4 supplie
 FFA2 with four clients at 100 ms also peaked at 3,138 bits. Owners matched the server's dual, staff and fast attack phases. The player without saber proficiency used the pistol. Outcast Pit retained the 3,084-bit baseline and medium → strong → fast cycle.
 
 Academy now sends one second-blade flag after the hilt pair and colors, restoring the mask before command replay. FFA2 --academy-hilts peaked at 3,139 of 4,096 bits with two clients at 100 ms. Outcast does not serialize this flag.
+
+Academy Seeing adds a 32-bit expiration time after Mind Trick, restored before impulse replay. The 100 ms two-client baseline reached 3,171 of 4,096 bits. Both peers must use the matching Academy layout. JK2MP skips the field.
