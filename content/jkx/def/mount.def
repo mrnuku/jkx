@@ -16,13 +16,13 @@ entityDef mount_walker_position {
 entityDef mount_speeder_position {
 	"inherit" "mount_position"
 	"eyeOffset" "0 0 78"
-	"driverOffset" "0 0 40"
+	"driverJoint" "origin"
 }
 
 entityDef mount_animal_position {
 	"inherit" "mount_position"
 	"eyeOffset" "0 0 124"
-	"driverOffset" "0 0 76"
+	"driverJoint" "origin"
 }
 
 entityDef misc_atst_drivable {

@@ -28,6 +28,7 @@ public:
 private:
 	void Event_DeathUpdate( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location );
 	void Event_Mount( idEntity *activator );
+	void AttachRiders( );
 	void RunPrePhysics( ) override;
 	void DriveATST( const rvVehiclePosition &seat );
 	void ProcessMoveCommandsJK3( const rvVehiclePosition &seat );
