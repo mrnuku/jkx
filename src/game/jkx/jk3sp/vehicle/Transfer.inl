@@ -78,12 +78,9 @@ void jkxMount::Event_Transfer( idEntity *rider, idEntity *pilot, int side ) {
 		return;
 	}
 	OnExit( );
-	spawnArgs.SetBool( "inactive", true );
 	target->spawnArgs.SetVector( "boardingVelocity", boardingVelocity );
 	target->speed = boardingVelocity.Length( );
-	spawnArgs.SetVector( "outOfControlVelocity", velocity + away * 50.0f );
-	physicsObj.SetLinearVelocity( velocity + away * 50.0f );
-	PostEventMS( &EV_MountDeathUpdate, 10000, rider, rider, health, away, INVALID_JOINT );
+	AbandonSpeeder( static_cast<idActor *>( rider ), velocity + away * 50.0f );
 	// The displaced pilot is a temporary animated attachment, never a second driver.
 	idAnimator *anim = oldPilot->GetAnimator( );
 	const int	clip = anim->GetAnim( "BOTH_VS_MOUNTTHROWEE" );
@@ -99,5 +96,19 @@ void jkxMount::Event_Transfer( idEntity *rider, idEntity *pilot, int side ) {
 		gameLocal.Printf( "transfer %d %s to=%s rider=%s displaced=%s until=%d\n", gameLocal.time, GetName( ),
 						  target->GetName( ), rider->GetName( ), pilot->GetName( ),
 						  oldPilot->spawnArgs.GetInt( "throwPilotUntil" ) );
+	}
+}
+
+void jkxMount::AbandonSpeeder( idActor *rider, const idVec3 &velocity ) {
+	if ( HasDrivers( ) || health <= 0 || EventIsPosted( &EV_MountDeathUpdate ) ||
+		 idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_SPEEDER" ) ) {
+		return;
+	}
+	spawnArgs.SetBool( "inactive", true );
+	spawnArgs.SetVector( "outOfControlVelocity", velocity );
+	physicsObj.SetLinearVelocity( velocity );
+	PostEventMS( &EV_MountDeathUpdate, 10000, rider, rider, health, vec3_origin, INVALID_JOINT );
+	if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
+		gameLocal.Printf( "abandon %d %s velocity=%s\n", gameLocal.time, GetName( ), velocity.ToString( 1 ) );
 	}
 }

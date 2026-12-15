@@ -24,6 +24,15 @@ constexpr bool VehicleTurboReadyJK3( int now, int turboTime, int recharge, int d
 	return turboSpeed > 0.0f && duration > 0 && now - turboTime > recharge;
 }
 
+// SP Pilot_Steer_Vehicle. Only restart the deadline when the previous minimum has elapsed.
+constexpr int PilotHoldDirection( int now, int until, bool enemySlideBreak ) {
+	return now < until ? until : enemySlideBreak ? now + 500 : 0;
+}
+
+constexpr bool StartSlideBrake( int now, int turboUntil, bool flying, int forward, float roll ) {
+	return now > turboUntil && !flying && forward < 0 && ( roll > 25.0f || roll < -25.0f );
+}
+
 constexpr bool PilotAccelerate( float distance, float enemySpeed, float accuracy, bool riding ) {
 	return ( !riding && accuracy > 0.99f && distance < 500.0f ) || ( distance > 500.0f && enemySpeed > 20.0f ) ||
 		   distance > 1000.0f;
