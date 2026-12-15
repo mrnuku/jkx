@@ -15642,6 +15642,7 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 		return;
 	}
 	int namedRange[ 3 ];
+	bool closeCycle = false;
 	if ( clipName != NULL ) {
 		idStr config = skeletonReference.name;
 		config.StripFilename( );
@@ -15657,6 +15658,7 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 		namedRange[ 0 ] = authored.first;
 		namedRange[ 1 ] = authored.count;
 		namedRange[ 2 ] = authored.frameRate;
+		closeCycle		= rootSpeed > 0.0f && ( authored.loopFrames == 0 || authored.loopFrames == authored.count );
 		clip			= namedRange;
 		common->Printf( "jkxQ3Convert: Raven clip %s: first %d, count %d, loop %d, source rate %d\n", clipName,
 						authored.first, authored.count, authored.loopFrames, authored.frameRate );
@@ -15689,7 +15691,7 @@ static void ExportSkeletal( const char *base, const char *meshMember, const char
 				written = WriteRigidGlm( *file, mesh, materials.Ptr( ) );
 			} else if ( clip != NULL ) {
 				written = WriteMd5Anim( *file, mesh, skeleton, clip[ 0 ], clip[ 1 ], clip[ 2 ], bspSettings_t( ),
-										rootSpeed, anatomicalHumanoid );
+										rootSpeed, anatomicalHumanoid, 0, closeCycle );
 			} else {
 				written = WriteMd5Mesh( *file, mesh, skeleton, bspSettings_t( ), materials.Ptr( ), anatomicalHumanoid );
 			}
