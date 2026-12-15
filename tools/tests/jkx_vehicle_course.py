@@ -322,6 +322,34 @@ def transfer(q4, side, restore):
                 f'spawn academy_saboteursniper pilot 1 name scout team 1 origin "-2540 {-768+offset} 4" angle 0 neverDormant 1 pilotFlankUntil 30000 ramCheck 30000',
                 "waitMsec 512", "openq4_testInput 2000 run forward 127", "waitMsec 1650",
                 f"openq4_testInput 80 jump run forward 127 {direction} 127", "waitMsec 400"]
+    if side == "brake":
+        commands[-2:] = ["openq4_testInput 80 left 127 run forward 127", "waitMsec 80",
+                         "openq4_testInput 320 back 127", "waitMsec 1100", "openq4_viewReport", "quit"]
+        log = run_course(q4, "vehicle-course-brake", commands)
+        slide = re.findall(r"^slide (\d+) ride braking=(\d) speed=(\S+) roll=(\S+)", log, re.M)
+        hold = re.findall(r"^pilotHold (\d+) scout until=(\d+) yaw=(\S+)", log, re.M)
+        print("slide", slide, "hold", hold)
+        if [row[1] for row in slide] != ["1", "0"] or abs(float(slide[0][3])) <= 25 or float(slide[1][2]) != 0:
+            raise RuntimeError("Missing banked brake or failed release")
+        if len(hold) != 2 or int(hold[0][1]) != int(hold[0][0]) + 500 or hold[1][1] != "0":
+            raise RuntimeError("Missing pilot reaction or duplicate hold")
+        if not 0 <= int(hold[1][0]) - int(hold[0][1]) < 17 or abs(float(hold[1][2]) - float(hold[0][2])) > 0.2:
+            raise RuntimeError("Pilot changed course during brake")
+        return
+    if side == "confused":
+        commands[-2:] = ["testMission call confusePilot", "waitMsec 800", "openq4_viewReport", "waitMsec 4800", "quit"]
+        script = PROFILE / "jkx/maps/jk3/vehicle_course.script"
+        with script.open("x", encoding="ascii") as output:
+            output.write('void confusePilot() { $scout.setKey("mind_trick_until","30000"); $scout.setEnemy($null_entity); }\n')
+        try:
+            log = run_course(q4, "vehicle-course-confused", commands)
+        finally:
+            script.unlink()
+        events = re.findall(r"^abandon (\d+) rival velocity=(\S+)", log, re.M)
+        print("confused", events)
+        if len(events) != 1 or not 1120 <= float(events[0][1]) <= 1130 or log.count("rival destroyed occupied=0") != 1:
+            raise RuntimeError("Confused pilot failed to abandon the vehicle")
+        return
     if side == "away":
         log = run_course(q4, "vehicle-course-transfer-away", commands + ["openq4_viewReport", "quit"])
         check = re.search(r"^jumpCheck \d+ ride target=rival distance=(\S+).* side=(\S+)", log, re.M)
@@ -713,7 +741,7 @@ if __name__ == "__main__":
     parser.add_argument("--reticle", action="store_true")
     parser.add_argument("--saber", action="store_true")
     parser.add_argument("--jump-off", action="store_true")
-    parser.add_argument("--transfer", choices=("left", "right", "away"))
+    parser.add_argument("--transfer", choices=("left", "right", "away", "brake", "confused"))
     parser.add_argument("--ram", choices=("left", "right"))
     parser.add_argument("--crash", action="store_true")
     parser.add_argument("--armed-crash", choices=("right", "left", "cut"))

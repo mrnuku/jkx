@@ -148,6 +148,8 @@ bool jkxMount::RemoveDriver( int position, bool force ) {
 	spawnArgs.Delete( "pilotSpeed" );
 	spawnArgs.Delete( "pilotAvoidSide" );
 	spawnArgs.Delete( "ramFrames" );
+	spawnArgs.Delete( "slideBraking" );
+	spawnArgs.Delete( "lastSlideMove" );
 	spawnArgs.Delete( "strafeTime" );
 	spawnArgs.Delete( "ramVictim" );
 	spawnArgs.Delete( "riderLanding" );
@@ -510,6 +512,33 @@ void jkxMount::ProcessMoveCommandsJK3( const rvVehiclePosition &seat ) {
 		PlayMountSound( *this, "snd_soundTurbo", SND_CHANNEL_ITEM );
 		turboTime = gameLocal.time + duration;
 		speed	  = turboSpeed;
+	}
+	// SpeederNPC.cpp checks the bank before applying this frame's throttle.
+	const bool braking = speeder && spawnArgs.GetBool( "slideBraking" );
+	if ( braking ||
+		 ( speeder && jkx::StartSlideBrake( gameLocal.time, turboTime, flying, cmd.forwardmove, viewAngles.roll ) ) ) {
+		if ( !braking || physicsObj.GetLinearVelocity( ).LengthSqr( ) > Square( 5.0f ) ) {
+			spawnArgs.SetInt( "lastSlideMove", gameLocal.time );
+		}
+		const bool release =
+			braking && ( cmd.forwardmove >= 0 || gameLocal.time - spawnArgs.GetInt( "lastSlideMove" ) > 500 );
+		if ( !braking || release ) {
+			spawnArgs.SetBool( "slideBraking", !release );
+			if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
+				gameLocal.Printf( "slide %d %s braking=%d speed=%.1f roll=%.1f\n", gameLocal.time, GetName( ), !release,
+								  speed, viewAngles.roll );
+			}
+		}
+		if ( braking ) {
+			speed = 0;
+		}
+		if ( !release ) {
+			spawnArgs.Delete( "ramFrames" );
+			MoveSpeeder( flying, lift, physicsObj.GetLinearVelocity( ) * 0.8f );
+			return;
+		}
+		viewAngles.roll = 0;
+		viewAxis		= viewAngles.ToMat3( );
 	}
 	const bool turbo	= gameLocal.time < turboTime;
 	float	   speedMax = turbo ? turboSpeed : spawnArgs.GetFloat( "veh_speedMax" );

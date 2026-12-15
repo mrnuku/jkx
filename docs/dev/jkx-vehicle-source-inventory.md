@@ -264,3 +264,11 @@ The staged --transfer left course had two pilots at 900 units/s, 58.9 units apar
 Previously the captured bike stopped at X -1133.1 during the throw. After correction the positions bracketing the animation were 2015.5 units apart for left and 2013.7 for right with mid-throw restore. The two abandoned bikes struck the wall at 10400 and 10352 ms respectively. Both were destroyed on impact with no second event through the original deadline. The restored pilot was released at 6768 against a 6760 deadline. The death trace also reported missing joints in the inherited jk2_humanoid articulated figure for the Saboteur. Matching the exact death pose and ragdoll is still open.
 
 In --transfer away at matching 900 units/s, the 58.9-unit approach kept both drivers seated and the lateral ram began on release. The ramp, mid-cut crash, forward jump exit and two-pilot reload passed again after sharing the hover path. The paired run retained 56 and 50 launches.
+
+### Pilot reactions to rams and confusion
+
+Academy SP [Pilot_Steer_Vehicle](../../references/OpenJK/code/game/AI_GalakMech.cpp#L582) gives a slide or lateral ram priority over flanking. The pilot drives straight for at least 500 ms. Native hull avoidance can still intervene. [ProcessMoveCommands](../../references/OpenJK/code/game/SpeederNPC.cpp#L424) requires reverse input, ground support, expired turbo and more than 25 degrees of bank. JKX applies the 0.8 horizontal decay through the existing hover path. Both MP and SP sources have slide decisions. The SP pilot and its no-motion timeout are exclusive to Academy SP here.
+
+In --transfer brake a left tap initiated a ram at 5472. The enemy maintained yaw -0.2 through 5984 against a 5972 deadline. Reverse input produced a slide at -32 degrees at 5536 and released at 5792. The native policy assertions check exact time, bank and turbo boundaries.
+
+[Master update](../../references/OpenJK/code/game/AI_GalakMech.cpp#L265) distinguishes lost enemies during confusion from ordinary departures. The --transfer confused fixture injected the existing confusion deadline and cleared the pilot's enemy. The released Swoop accelerated to 1125 units/s at 5376 and struck the wall at 9312. This tests the response, not the player cast. The right transfer still passed through reload.

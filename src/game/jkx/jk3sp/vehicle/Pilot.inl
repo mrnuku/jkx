@@ -97,8 +97,23 @@ void jkxNPC::PilotSteerVehicle( rvVehicle &ride, idEntity &opponent ) {
 		static_cast<jkxMount &>( ride ).PilotFlyBy( *this, distance, enemySpeed, forward * ride.GetAxis( )[ 0 ] );
 	}
 	usercmd_t cmd = { };
+	const bool enemySlideBreak =
+		mounted && ( target->spawnArgs.GetInt( "ramFrames" ) || target->spawnArgs.GetBool( "slideBraking" ) );
+	const int previousHold = spawnArgs.GetInt( "minHoldDirectionTime" );
+	const int hold		   = jkx::PilotHoldDirection( gameLocal.time, previousHold, enemySlideBreak );
+	if ( hold != previousHold ) {
+		spawnArgs.SetInt( "minHoldDirectionTime", hold );
+		if ( ride.spawnArgs.GetBool( "trace_vehicle" ) ) {
+			gameLocal.Printf( "pilotHold %d %s until=%d yaw=%.1f\n", gameLocal.time, GetName( ), hold,
+							  ride.GetAxis( ).ToAngles( ).yaw );
+		}
+	}
 	// Raven's SP BUTTON_VEH_SPEED is an AI command, not a human input or network flag.
-	if ( flank ) {
+	if ( hold ) {
+		ride.spawnArgs.Delete( "pilotSpeed" );
+		cmd.forwardmove = 127;
+		direction		= ride.GetAxis( )[ 0 ];
+	} else if ( flank ) {
 		const bool	turbo	= static_cast<jkxMount &>( ride ).TurboTime( ) > gameLocal.time;
 		const float desired = jkx::PilotFlankSpeed( ride.spawnArgs.GetFloat( "veh_speedMax" ), turbo, distance,
 													enemySpeed, direction * ride.GetAxis( )[ 0 ] );
@@ -118,8 +133,8 @@ void jkxNPC::PilotSteerVehicle( rvVehicle &ride, idEntity &opponent ) {
 	if ( !flank && jkx::PilotAccelerate( distance, enemySpeed, accuracy, mounted ) ) {
 		cmd.forwardmove = 127;
 	}
-	if ( flank ? distance > 2500 || static_cast<jkxMount *>( target )->TurboTime( ) > gameLocal.time
-			   : jkx::PilotTurbo( distance, enemySpeed ) ) {
+	if ( !hold && ( flank ? distance > 2500 || static_cast<jkxMount *>( target )->TurboTime( ) > gameLocal.time
+						  : jkx::PilotTurbo( distance, enemySpeed ) ) ) {
 		cmd.buttons |= BUTTON_ZOOM;
 	}
 	if ( aimDistance < 2000.0f && accuracy > 0.95f ) {
@@ -194,7 +209,17 @@ bool jkxNPC::PilotMasterUpdate( ) {
 			return false;
 		}
 		if ( !opponent || opponent->health <= 0 ) {
-			ExitVehicle( true );
+			const bool	 confused = !opponent && gameLocal.time < spawnArgs.GetInt( "mind_trick_until" );
+			const idVec3 velocity = ride->GetPhysics( )->GetLinearVelocity( );
+			if ( ExitVehicle( true ) && confused ) {
+				idVec3		 direction = velocity;
+				const float	 magnitude = direction.Normalize( );
+				const float	 maximum   = ride->spawnArgs.GetFloat( "veh_speedMax" );
+				const idVec3 runaway =
+					magnitude < maximum && idMath::Fabs( direction.z ) < 0.25f ? direction * maximum : velocity;
+				static_cast<jkxMount *>( ride )->AbandonSpeeder( this, runaway * 1.25f );
+			}
+			spawnArgs.Delete( "minHoldDirectionTime" );
 			spawnArgs.Delete( "pilotVehicle" );
 			return true;
 		}
