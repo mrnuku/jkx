@@ -1140,8 +1140,9 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			continue;
 		}
 		if ( stage.sourceAlphaSpecular ) {
+			const bool afterGlow = kept == 2 && plan.stages[ 1 ].glow && plan.stages[ 1 ].blend == MATERIAL_ADD;
 			const bool opaqueModelBase =
-				kept == 1 && plan.stages[ 0 ].diffuse &&
+				( kept == 1 || afterGlow ) && plan.stages[ 0 ].diffuse &&
 				( plan.stages[ 0 ].alphaTest != MATERIAL_ALPHA_NONE || plan.stages[ 0 ].sourceLightingDiffuse ||
 				  ( plan.sourceNoLightmap && plan.stages[ 0 ].blend == MATERIAL_OPAQUE ) );
 			const bool specularBlend  = stage.blend == MATERIAL_ALPHA_ADD || stage.blend == MATERIAL_ALPHA;
@@ -1852,9 +1853,14 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 		}
 		out.Text( "{\nblend gl_one, gl_zero\nmirrorRenderMap 512 512\nrgb 1\n}\n" );
 	}
-	const bool texturedSpecular =
-		plan.stages.Num( ) >= 2 && plan.stages[ 1 ].sourceAlphaSpecular &&
-		( plan.stages[ 1 ].blend == MATERIAL_ALPHA_ADD || plan.stages[ 1 ].blend == MATERIAL_ALPHA );
+	bool texturedSpecular = false;
+	for ( int i = 1; i < plan.stages.Num( ); ++i ) {
+		const materialStage_t &stage = plan.stages[ i ];
+		if ( stage.sourceAlphaSpecular && ( stage.blend == MATERIAL_ALPHA_ADD || stage.blend == MATERIAL_ALPHA ) ) {
+			texturedSpecular = true;
+			break;
+		}
+	}
 	if ( texturedSpecular || ( UsesDetentionPanelMask( source, plan.sourceShader ) && !plan.nativeSpecular ) ) {
 		out.Text( "bumpmap _flat\n" );
 	}
