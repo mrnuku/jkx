@@ -4979,8 +4979,8 @@
           "classification": "parameterized",
           "owner": "src/game/jkx/weapon/WeaponBryar.cpp:jkxWeaponBryar::FireBryarPistol",
           "decisionOwner": "JKX",
-          "notes": "Free primary and charged release at 800 ms. Verified local presentation and authoritative handoff, remote observer pending.",
-          "status": {"release": "implemented", "remote": "partial"},
+          "notes": "Free primary and charged release at 800 ms. Verified local presentation, authoritative handoff and a remote player's matching primary and charged projectile IDs.",
+          "status": {"release": "implemented", "remote": "implemented"},
           "reference": "jkx-weapon-source-inventory.md#academy-multiplayer-pistol"
         }
       }
@@ -10324,10 +10324,12 @@
         },
         "jk3mp": {
           "source": ["game/bg_saber.c:PM_WeaponLightsaber", "game/bg_pmove.c:PM_AdjustAttackStates"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"start": "open", "chain": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "classification": "specialized",
+          "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::AdvanceSaberAttack",
+          "decisionOwner": "JKX",
+          "notes": "Academy multiplayer uses its admitted offense rank to start a single-saber cut. Chain arbitration remains open.",
+          "status": {"start": "implemented", "chain": "open"},
+          "reference": "jkx-saber-source-inventory.md#academy-multiplayer-single-saber"
         }
       }
     },
@@ -10376,10 +10378,12 @@
         },
         "jk3mp": {
           "source": ["game/bg_saber.c:PM_SetSaberMove", "game/bg_panimate.c:PM_SetAnimFinal"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"bind": "open", "interrupt": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "classification": "specialized",
+          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::SetSaberMove",
+          "decisionOwner": "JKX",
+          "notes": "Single-saber windup, attack and recovery bind through the shared controller. Alternate stances and interrupt rules need qualification.",
+          "status": {"bind": "partial", "interrupt": "open"},
+          "reference": "jkx-saber-source-inventory.md#academy-multiplayer-single-saber"
         }
       }
     },
@@ -10565,10 +10569,12 @@
         },
         "jk3mp": {
           "source": ["game/w_saber.c:WP_SaberPositionUpdate"],
-          "classification": "unresolved",
-          "reference": "jkx-saber-source-inventory.md",
-          "status": {"history": "open"},
-          "notes": "Check pose discontinuities against the MP socket update."
+          "classification": "specialized",
+          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::SubmitBlade",
+          "decisionOwner": "JKX",
+          "notes": "MP single-blade history now accepts Academy owners. Teleport, hilt replacement and dual blade coverage remain open.",
+          "status": {"history": "partial"},
+          "reference": "jkx-saber-source-inventory.md#academy-multiplayer-single-saber"
         }
       }
     },
@@ -13717,10 +13723,12 @@
         },
         "jk3mp": {
           "source": ["game/w_saber.c:SaberAttacking"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "classification": "specialized",
+          "owner": "src/game/jkx/jk3mp/SaberContact.h:SaberTraceDamageJK3MP",
+          "decisionOwner": "JKX",
+          "notes": "Separate Academy idle and attack thresholds plus timed damage for the single-saber move set. Full transition and special classification remain open.",
+          "status": {"rule": "partial"},
+          "reference": "jkx-saber-source-inventory.md#academy-multiplayer-single-saber"
         }
       }
     },

@@ -2392,7 +2392,7 @@ void rvWeapon::InitWorldModel( void ) {
 
 	const char *model = spawnArgs.GetString( "model_world" );
 	const char *attach = spawnArgs.GetString( "joint_attach" );
-	const bool	body		 = ( !gameLocal.isMultiplayer || gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) &&
+	const bool	body		 = ( !gameLocal.isMultiplayer || owner->IsType( jkxMultiplayerPlayer::Type ) ) &&
 							   gameLocal.world != NULL && gameLocal.gameTitle != jkx::TITLE_UNSET &&
 							   owner->spawnArgs.GetBool( "player_body" );
 	idVec3		attachOffset = vec3_origin;

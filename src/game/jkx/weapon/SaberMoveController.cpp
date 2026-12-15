@@ -126,7 +126,7 @@ bool jkxSaberMoveController::MayStart( saberMoveName_t move, event_t event ) con
 		case INCOMING_MISSILE:
 			return move >= LS_REFLECT_UP && move <= LS_REFLECT_LL;
 		case BLADE_CONTACT:
-			if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && Phase( ) == PHASE_STRIKE &&
+			if ( gameLocal.isMultiplayer && Phase( ) == PHASE_STRIKE &&
 				 ( Phase( move ) == PHASE_RETURN || Phase( move ) == PHASE_TRANSITION ) ) {
 				return true;
 			}
@@ -198,7 +198,7 @@ void jkxSaberMoveController::BindPose( idActor &actor, saberMoveName_t move, int
 	// PM_WeaponLightsaber gives a rank-one player 300 ms of weaponTime on an ordinary melee parry.
 	// The short parry animation can finish before that weapon timer expires.
 	if ( event == BLADE_CONTACT && move >= LS_PARRY_UP && move <= LS_PARRY_LL && actor.IsType( idPlayer::Type ) ) {
-		if ( gameLocal.isMultiplayer && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+		if ( gameLocal.isMultiplayer ) {
 			// MP PM_WeaponLightsaber uses SABER_BLOCK_DUR even for one-frame poses.
 			endTime = startTime + 150;
 		} else if ( actor.spawnArgs.GetInt( "saber_defense" ) == 1 ) {
@@ -1283,11 +1283,14 @@ void PrepareDuelDamage( jkxMultiplayerPlayer &owner, const heldBlade_t &sweep, c
 	}
 	const bool player = victim->IsType( idPlayer::Type );
 	if ( player && gameLocal.IsTeamGame( ) && static_cast<idPlayer *>( victim )->team == owner.team &&
-		 sweep.baseDamage == 5 ) {
+		 sweep.baseDamage == ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ? 1 : 5 ) ) {
 		return;
 	}
 	const bool noOffense = player && !victim->spawnArgs.GetInt( "saber_offense" );
-	const int  damage	 = SaberBodyDamage( sweep.move, static_cast<int>( sweep.baseDamage ), noOffense );
+	const int  damage =
+		gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP
+			? SaberBodyDamageJK3MP( sweep.move, int( sweep.baseDamage ), player && jkx::HasEquippedSaber( *victim ) )
+			: SaberBodyDamage( sweep.move, static_cast<int>( sweep.baseDamage ), noOffense );
 	first->damage		 = damage;
 	owner.RecordSaberWound( saberContact_t::HIT, int( sweep.baseDamage ), sweep.style );
 	if ( player && d_saberBattleLog.GetBool( ) ) {
@@ -1807,8 +1810,8 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 		return;
 	}
 	if ( ( gameLocal.isClient && !actor.IsType( jkxMultiplayerPlayer::Type ) ) ||
-		 ( gameLocal.isMultiplayer && gameLocal.GameVariant( ) != jkx::gameVariant_t::JK2MP ) ||
-		 !gameLocal.isNewFrame || history.frame == gameLocal.framenum ) {
+		 ( gameLocal.isMultiplayer && !actor.IsType( jkxMultiplayerPlayer::Type ) ) || !gameLocal.isNewFrame ||
+		 history.frame == gameLocal.framenum ) {
 		return;
 	}
 	// Rotation about the hand can move the tip by two blade lengths in one damage pass.
@@ -1887,10 +1890,10 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 						  blade.baseDamage );
 	}
 	if ( multiplayer && ( !gameLocal.isClient || static_cast<idPlayer &>( actor ).IsLocalClient( ) ) ) {
-		blade.baseDamage = blade.due
-							   ? static_cast<jkxMultiplayerPlayer &>( actor ).SaberTraceDamage(
-									 current, style, StartTime( ), base, tip, blade.previousBase, blade.previousTip )
-							   : 0;
+		blade.baseDamage =
+			blade.due ? static_cast<jkxMultiplayerPlayer &>( actor ).SaberTraceDamage(
+							current, style, StartTime( ), EndTime( ), base, tip, blade.previousBase, blade.previousTip )
+					  : 0;
 	}
 	if ( !continuous || blade.due ) {
 		history.base = base;
@@ -2000,7 +2003,7 @@ void DecideGuards( const idList<contactPass_t> &passes, bool reverse, idList<rea
 		if ( attacker == NULL || defender == NULL ) {
 			continue;
 		}
-		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+		if ( gameLocal.isMultiplayer ) {
 			reactions[ i ].blocksOutgoing = true;
 			const saberMoveName_t parry	  = pass.bodyParry != LS_NONE ? pass.bodyParry : pass.bladeParry;
 			if ( parry != LS_NONE && ( reactions[ j ].attacker < 0 || i < reactions[ j ].attacker ) ) {
@@ -2023,8 +2026,8 @@ void DecideGuards( const idList<contactPass_t> &passes, bool reverse, idList<rea
 			 !AttackAgainstGuard( swing.move, swing.power, swing.specialAttack, guard.move ) ) {
 			continue;
 		}
-		const bool broken = gameLocal.GameVariant( ) != jkx::gameVariant_t::JK2MP && guard.activeDefense &&
-							BreaksOrdinaryGuard( *attacker, *defender );
+		const bool broken =
+			!gameLocal.isMultiplayer && guard.activeDefense && BreaksOrdinaryGuard( *attacker, *defender );
 		const bool recoil =
 			!broken && jkxSaberMoveController::Phase( heldBlades[ j ].move ) == jkxSaberMoveController::PHASE_STRIKE;
 		const char			 *clip = MeleeParryClip( *defender, facing[ 0 ].ToYaw( ), pass.guard.crossing, broken );
@@ -3540,7 +3543,7 @@ void jkxSaberMoveController::ResolveContacts( ) {
 	passes.SetNum( heldBlades.Num( ) );
 	for ( int i = 0; i < heldBlades.Num( ); ++i ) {
 		TraceSaberDamage( heldBlades[ i ], passes[ i ] );
-		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+		if ( gameLocal.isMultiplayer ) {
 			CheckBodyParry( heldBlades[ i ], passes[ i ] );
 		}
 		const heldBlade_t	&blade = heldBlades[ i ];
@@ -3732,7 +3735,7 @@ void jkxSaberMoveController::ResolveContacts( ) {
 		idActor *attacker = swing.actor.GetEntity( );
 		// JK2MP w_saber.c uses BLOCKED_ATK_BOUNCE on a blade interception.
 		// Ordinary parries do not roll the campaign knockaway or guard break.
-		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+		if ( gameLocal.isMultiplayer ) {
 			continue;
 		}
 		// Retail ready and ordinary parry poses have power zero and one respectively.
@@ -3836,8 +3839,7 @@ void jkxSaberMoveController::ResolveContacts( ) {
 												   return jk2::RandomInteger( gameLocal.random, count );
 											   } );
 		const bool ordinaryParry = reaction.move >= LS_PARRY_UP && reaction.move <= LS_PARRY_LL;
-		const bool fall			 = gameLocal.GameVariant( ) != jkx::gameVariant_t::JK2MP &&
-								   ( reaction.broken || ordinaryParry ) &&
+		const bool fall			 = !gameLocal.isMultiplayer && ( reaction.broken || ordinaryParry ) &&
 								   AttackAgainstGuard( swing.move, swing.power, swing.specialAttack, guardMove ) &&
 								   ParryKnockdown( swing.style, reaction.broken, disarm, guardMove,
 												   []( int count ) {
@@ -3960,7 +3962,7 @@ void jkxSaberMoveController::ResolveContacts( ) {
 		}
 		PrepareSaberDamage( heldBlades[ i ], passes[ i ] );
 	}
-	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+	if ( gameLocal.isMultiplayer ) {
 		// CheckSaberDamage does not require WP_SaberCanBlock to play a pose.
 		// Commit incoming wounds after both outgoing traces, then bind once.
 		for ( int i = 0; i < heldBlades.Num( ); ++i ) {

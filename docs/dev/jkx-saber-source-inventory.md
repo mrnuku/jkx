@@ -2605,3 +2605,14 @@ The [move controller](../../src/game/jkx/weapon/SaberMoveController.cpp "jkxSabe
 [Attack power](../../src/game/jkx/jk3sp/weapon/SaberCombat.h "SaberPowerJK3") feeds the sampled blade. Posed body intervals and per-victim accumulation precede damage. Earlier powered samples do not demonstrate final health loss or simultaneous reactions across both hilts. The paired lock reload above supports pose restoration and bilateral release. Orientation exceptions, every contest frame and interruption precedence remain partial.
 
 The [Jedi flight review](jkx-jedi-source-inventory.md#academy-duel-outcomes) supersedes the earlier offhand caveat for mounting. Academy throws only the primary hilt. Disarm permutations remain separate.
+
+## Academy multiplayer single saber
+
+Both campaigns retain their blade-depth and special-move rules. Both multiplayer titles now enter the held controller through the MP player type and submit posed sweeps for the local client and server. The server owns wounds. The client restores snapshot deadlines and [replays](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::ReplaySaberWounds") unacknowledged contact decisions without applying damage. The attack end time is local replay metadata only.
+
+Academy's codemp CheckSaberDamage and G_GetAttackDamage differ from JK2MP. Idle damage is one with a 350 ms deadline after contact. A miss does not write that deadline. Body hits also set a 100 ms attack deadline. Fast and medium ordinary cuts request 35 and 60, reduced to 24 and 30 against an equipped saber outside Siege. Strong attacks use the remaining animation time. Native fixtures cover these reductions, ramp samples, flip and lunge tail cutoffs and strict deadline boundaries. Saber blocks, special move eligibility, per-blade debouncing, Siege exceptions, disarmament and dual/staff behavior still require separate qualification.
+
+Before the change FFA2 logged slot 2 input without a cut. With latency 100, both the local client and server recorded move 22 at 18208 ms, move 8 at 18448 and move 29 at 18752. The actual torso clips were BOTH_S2_S1__R, BOTH_A2__R__L and BOTH_R2__L_S1. This verifies a free swing. Damage to an opponent requires an independent check.
+
+A second FFA2 run with two clients at latency 100 matched both owners through moves 20, 6 and 27. Medium style played BOTH_A2_BL_TR from 18720 to 19020 ms. Fast style played BOTH_A1_BL_TR from 44768 to 44935 ms. The snapshot high-water mark was 3121 of 4096 bits.
+Outcast Pit contact regression at latency 100 preserved two medium 60-point hits at 21200 and 22480 ms and replicated the server health sequence from 100 to 40 to -20.

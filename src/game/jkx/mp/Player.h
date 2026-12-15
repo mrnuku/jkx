@@ -5,6 +5,7 @@
 #include "../jk2mp/SaberStyle.h"
 #include "../jk2mp/SaberThrow.h"
 #include "../jk2mp/SaberContact.h"
+#include "../jk3mp/SaberContact.h"
 #include "../jk2mp/Scope.h"
 #include "../jk2mp/Movement.h"
 
@@ -112,9 +113,12 @@ public:
 
 	jkx::saberMoveName_t SaberBlockMove( const idVec3 &point, int strength, bool thrown );
 
-	int SaberTraceDamage( jkx::saberMoveName_t move, int style, int start, const idVec3 &base, const idVec3 &tip,
-						  const idVec3 &previousBase, const idVec3 &previousTip ) {
-		const int damage = jkx::SaberTraceDamage( move, style, gameLocal.time, saberAttackWound, saberIdleWound );
+	int SaberTraceDamage( jkx::saberMoveName_t move, int style, int start, int end, const idVec3 &base,
+						  const idVec3 &tip, const idVec3 &previousBase, const idVec3 &previousTip ) {
+		const int damage = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP
+							   ? jkx::SaberTraceDamageJK3MP( move, style, gameLocal.time, start, end, saberAttackWound,
+															 saberIdleWound )
+							   : jkx::SaberTraceDamage( move, style, gameLocal.time, saberAttackWound, saberIdleWound );
 		if ( gameLocal.isClient && IsLocalClient( ) ) {
 			if ( pendingTraces.Num( ) == pendingTraces.Max( ) ) {
 				pendingTraces.RemoveIndex( 0 );
@@ -125,6 +129,7 @@ public:
 											 previousBase,
 											 previousTip,
 											 start,
+											 end,
 											 damage > 5 && !( usercmd.buttons & BUTTON_ATTACK ),
 											 damage };
 			pendingTraces.Append( command );
@@ -141,14 +146,22 @@ public:
 		if ( jkx::SaberRecoil( contact, damage, style ) ) {
 			saberBlockTime = jkx::SaberBlockUntil( gameLocal.time, ForceRank( "saber_defense" ) );
 		}
-		saberAttackWound = jkx::SaberWoundUntil( gameLocal.time, contact != jkx::saberContact_t::HIT );
+		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+			jkx::RecordSaberWoundJK3MP( gameLocal.time, contact, saberIdleWound, saberAttackWound );
+		} else {
+			saberAttackWound = jkx::SaberWoundUntil( gameLocal.time, contact != jkx::saberContact_t::HIT );
+		}
 	}
 
 	bool AcceptSaberClash( int damage, int style ) {
 		if ( !jkx::SaberClashWound( jkx::saberContact_t::CLASH, damage, style, ForceRank( "saber_defense" ) ) ) {
 			return false;
 		}
-		saberAttackWound = jkx::SaberWoundUntil( gameLocal.time, true );
+		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+			jkx::RecordSaberWoundJK3MP( gameLocal.time, jkx::saberContact_t::CLASH, saberIdleWound, saberAttackWound );
+		} else {
+			saberAttackWound = jkx::SaberWoundUntil( gameLocal.time, true );
+		}
 		return true;
 	}
 
@@ -273,6 +286,7 @@ private:
 		idVec3 previousBase;
 		idVec3 previousTip;
 		int	   strikeStart;
+		int	   strikeEnd;
 		bool   releasedCut;
 		int	   replayDamage = 0;
 		float  bodyFraction = 1.0f;
