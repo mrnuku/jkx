@@ -1,5 +1,7 @@
 entityDef aas_types_extra {
 	"type1" "aas_probe"
+	"type2" "aas_walker"
+	"type3" "aas_swoop"
 }
 
 entityDef aas_probe {
