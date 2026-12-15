@@ -3120,13 +3120,9 @@ void jkxNPC::Event_StartNavGoal( const char *goalName ) {
 		idThread::ReturnInt( goal == this || ReachedGoal( *goal ) ? 1 : 0 );
 		return;
 	}
-	// An authored self-goal is already reached and replaces the current move.
-	if ( goal == this ) {
+	// A new goal supersedes the old order even when no travel is required.
+	if ( goal == this || ReachedGoal( *goal ) ) {
 		StopMove( MOVE_STATUS_DONE );
-		idThread::ReturnInt( 1 );
-		return;
-	}
-	if ( ReachedGoal( *goal ) ) {
 		idThread::ReturnInt( 1 );
 		return;
 	}
