@@ -3,7 +3,7 @@
 namespace jkx {
 constexpr int saberAttackCycleImpulse = 59;
 
-// Raven JK2MP Cmd_SaberAttackCycle_f and WP_SaberPositionUpdate.
+// Single-saber branch of both MP titles, Cmd_SaberAttackCycle_f and WP_SaberPositionUpdate.
 struct saberStyle_t {
 	int saberAnimLevel	= 2;
 	int saberCycleQueue = 0;

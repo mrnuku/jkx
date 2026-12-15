@@ -378,7 +378,7 @@ static_assert( jkx::EffectiveTitle( jkx::TITLE_UNSET, jkx::GAME_JK3 ) == jkx::TI
 #include "../../../src/game/jkx/jk3sp/weapon/Combat.h"
 #include "src/game/jkx/jk2mp/Charge.h"
 #include "src/game/jkx/jk2mp/Scope.h"
-#include "src/game/jkx/jk2mp/SaberStyle.h"
+#include "src/game/jkx/mp/SaberStyle.h"
 #include "src/game/jkx/jk2mp/SaberContact.h"
 #include "src/game/jkx/jk2mp/SaberAttack.h"
 #include "src/game/jkx/jk2mp/ForcePowers.h"
