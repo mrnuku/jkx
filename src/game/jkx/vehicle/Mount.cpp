@@ -446,6 +446,7 @@ void jkxMount::ProcessMoveCommandsJK3( const rvVehiclePosition &seat ) {
 			lift = ( 0.3f - ground.fraction ) * spawnArgs.GetFloat( "veh_hoverStrength" ) * timeModifier;
 		}
 	}
+	const float prevSpeed = speed;
 	if ( ( cmd.buttons & BUTTON_ZOOM ) &&
 		 jkx::VehicleTurboReadyJK3( gameLocal.time, turboTime, spawnArgs.GetInt( "veh_turboRecharge" ), duration,
 									turboSpeed ) ) {
@@ -467,6 +468,14 @@ void jkxMount::ProcessMoveCommandsJK3( const rvVehiclePosition &seat ) {
 		speed = jkx::VehicleSpeedJK3(
 			speed, cmd.forwardmove, speedInc, spawnArgs.GetFloat( "veh_decelIdle" ) * timeModifier,
 			spawnArgs.GetFloat( "veh_speedIdle" ), spawnArgs.GetFloat( "veh_speedMin" ), speedMax );
+	}
+	const float halfMaxSpeed = spawnArgs.GetFloat( "veh_speedMax" ) * 0.5f;
+	if ( gameLocal.time > turboTime && gameLocal.time > spawnArgs.GetInt( "vehSoundDebounce" ) &&
+		 speed > halfMaxSpeed && ( prevSpeed < halfMaxSpeed || !gameLocal.random.RandomInt( 1001 ) ) ) {
+		VehicleShiftSound( *this );
+	}
+	if ( speeder && seat.GetDriver( )->IsType( idPlayer::Type ) ) {
+		PilotUpdateFlyBy( *this, *seat.GetDriver( ) );
 	}
 	if ( speeder && StrafeRam( cmd.rightmove, flying ) ) {
 		return;

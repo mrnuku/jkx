@@ -11,6 +11,7 @@ public:
 				 float damageScale, int location ) override;
 
 	bool Collide( const trace_t &collision, const idVec3 &velocity ) override;
+	void PilotFlyBy( idActor &pilot, float distance, float enemySpeed, float alignment );
 	bool StartStrafeRam( bool right );
 	float Speed( ) const {
 		return speed;

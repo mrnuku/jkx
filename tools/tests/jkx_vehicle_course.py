@@ -129,9 +129,12 @@ def sound(q4, family, restore):
     game = RUNTIME / "jkx"
     actors = (game / "def/jk3_vehicle_actors.def").read_text(encoding="utf-8")
     shaders = (game / "sound/jk3_mounts.sndshd").read_text(encoding="utf-8")
-    bindings = re.findall(r'"snd_(soundOn|soundLoop|soundTurbo)" "([^"]+)"', actors)
+    bindings = re.findall(r'"snd_(soundOn|soundLoop|soundTurbo|soundFlyBy2?|soundShift[1-4])" "([^"]+)"', actors)
     if sum(key == "soundOn" for key, _ in bindings) != 8 or sum(key == "soundLoop" for key, _ in bindings) != 5:
         raise RuntimeError("Missing vehicle boarding or engine declarations")
+    if sum(key.startswith("soundFlyBy") for key, _ in bindings) != 3 or sum(
+            key.startswith("soundShift") for key, _ in bindings) != 14:
+        raise RuntimeError("Missing pilot flybys or shift cues")
     for key, shader in set(bindings):
         samples = re.findall(rf"^{re.escape(shader)}\s+\{{\s+(looping\s+)?(sound/[^\s]+)\s+\}}", shaders, re.M)
         if len(samples) != 1 or bool(samples[0][0]) != (key == "soundLoop"):
@@ -364,6 +367,11 @@ def crash(q4, hand):
     land = re.findall(r"^rider (\d+) ride pose=BOTH_VS_LAND clip=\d+ end=(\d+)", log, re.M)
     idle = re.findall(r"^rider (\d+) ride pose=BOTH_VS_IDLE ", log, re.M)
     print("crash", hits, land, idle)
+    flybys = re.findall(r"^flyby (\d+) ride snd_soundFlyBy2? length=(\d+) at=(\S+)", log, re.M)
+    print("projected wall cues", flybys)
+    if not hits or not flybys or any(int(t) >= int(hits[0][0]) or int(length) <= 0 or float(x) < 3048
+                                    for t, length, x in flybys):
+        raise RuntimeError("No flyby at the projected wall before contact")
     if len(hits) != 1 or hits[0][1:] != ("900.0", "1.000", "30", "1970") or not re.search(r"^1970$", log, re.M):
         raise RuntimeError("Expected one head-on impact without repeat damage at rest")
     if hand:
