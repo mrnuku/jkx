@@ -47,6 +47,16 @@ The initial live admission fix exposed a second spawn when Q4 restarted the map.
 
 The three-client duel8 fixture at 100 ms verified local spectator flags for seats 0/1 then 0/2 after slot 1 forfeited. Only 0 and 2 received fresh server starts after review. The challenger used fallback start 4 during setup, followed by authored starts 5 and 6 for live play. The client roster dump omitted slot 2 on one restart even on that client, so the test reads each client's local state and independently checks server spawns. Full roster presentation remains unverified. A saved team-damage setting from Team FFA previously prevented Q4 accepting Duel rules. The isolated harness now explicitly sets this off outside team-damage tests. Interactive server settings remain unchanged.
 
+### Academy Duel results
+
+Neither campaign has tournament standings. Outcast MP AdjustTournamentScores takes the first two ranked players. Academy CheckExitRules permits time to expire with equal frags in ordinary Duel. AdjustTournamentScores and RemoveDuelDrawLoser compare health plus armor when scores match, then keep the first ranked player. SortRanks compares equal scores as equal, so the exact order can depend on the retail sort implementation. JKX preserves ascending slot order for exact ties.
+
+[Result selection](../../src/game/jkx/jk3mp/DuelResult.h "DuelLoserJK3MP") feeds both the review award and the next-game queue. A successful casual review transition captures the final totals before spectator cleanup. The Q4 forfeit command takes priority over a score tie. Managed competitions retain native authority. The [native fixture](../../tools/tests/native/JK2CombatPolicyTest.cpp) checks unequal scores, unequal vitality, reversed slots, forfeit and invalid participants. The three-client duel8 run at 100 ms recorded a single 1–0 win for slot 1 after slot 0 conceded. Each client verified its own win/loss counts after restart and slots 1 and 2 were seated.
+
+A second staged three-client run with --duel-draw used a one-minute limit and 100 ms latency. Both scores were zero with 100 combined health and armor apiece. The server recorded exactly one result, kept slot 0, retired slot 1 and admitted slot 2. Each local record matched before and after restart. Unequal scores and unequal vitality have deterministic checks only. The native ranking, match commands and managed Duel result contracts passed.
+
+Remaining work includes the tournament win limit, disconnect scoring, full scoreboard presentation and comparing exact ties with retail across platforms.
+
 ### Tatooine City conversion
 
 The native converter now resolves the mp/ prefix inside Academy archives, verifies BSP identity and emits DM and Team DM declarations. Academy arena worldspawn carries the title without SP player substitution. Existing pickup coverage yielded 29 items on FFA3. Additional item classes, moving platforms and complete mode filtering still require review.

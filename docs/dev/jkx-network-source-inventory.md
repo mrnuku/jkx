@@ -206,6 +206,10 @@ At 226c3c4f9 the extended four-client test (latency 150, jitter 10, drop 1) matc
 FFA2 with four clients at latency 100, jitter 10, drop 1 matched all four authoritative allocations on their owning clients. Default, mixed dark, no offense and mixed light requests produced weapon masks 5, 5, 4097 and 5. Largest observed baseline was 3,121 of 4,096 bits. Jump frames 992, 2238, 3539 and 4824 agreed with their clients, including the measured apex for each. This covers admission and rank transport, not remote power execution.
 The JK2MP Pit regression at latency 100 retained the 3,084-bit baseline and matched jump frame 593, Speed energy 25, E-11 ammo 294 and move 6 at 18,720–19,020 ms.
 
+### Academy Duel standings
+
+The native competition snapshot already publishes wins. Academy Duel adds losses using the same seven-bit range in the [player snapshot](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::WriteToSnapshot") before the Force loadout. Counts saturate at the Q4 limit of 100. This requires matching Academy Duel builds. Neither SP nor JK2MP consumes the field. The staged duel8 forfeit run reached 3,178 of 4,096 player bits. All three clients retained their own records across the round restart. Remote visibility outside the player snapshot set remains unverified. The two-client FFA2 combat regression at 100 ms retained the 3,171-bit baseline. JK2MP Pit retained 3,084 bits and matched all three charge releases on server and client.
+
 ### Academy hilt snapshots
 
 Retail client info carries st, st2, c1 and c2 alongside player state. Q4 supplies player ownership and delta transport. The JKX [snapshot reader](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::ReadFromSnapshot") decodes the approved pair before restoring predicted stance. Two four-bit hilt identities and two three-bit colors are followed by the prediction payload. Academy alone widens the stance, queue and held-move style from two to three bits. A two-client FFA2 run measured 3,138 of 4,096 bits. Both peers need the same Academy build. Explicit mismatch rejection remains open.
