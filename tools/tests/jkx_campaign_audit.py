@@ -2,6 +2,8 @@
 import argparse
 from collections import Counter
 import csv
+import json
+import re
 from pathlib import Path
 import sys
 
@@ -18,12 +20,15 @@ def audit(q4, base, title):
                      ["+jkxQ3Convert", "--title", title, "icarus-audit", str(base.resolve(strict=True)), "+quit"], 240)
     totals = Counter()
     seen = set()
+    dispositions = {}
     offsets = {}
     with report.open(encoding="utf-8", errors="replace", newline="") as stream:
         for row in csv.DictReader(stream, delimiter="\t", quoting=csv.QUOTE_NONE):
             name = row["program"].lower()
             kind = row["kind"]
             totals[kind] += 1
+            if kind in {"translated", "blocked", "invalid"}:
+                dispositions[name] = (kind, row["offset"])
             if kind == "op":
                 offset = int(row["offset"])
                 if offset <= offsets.get(name, 0) or name in seen:
@@ -42,6 +47,29 @@ def audit(q4, base, title):
     if not exits or f"unavailable=0 exits={len(exits)}" not in log:
         raise RuntimeError(f"Incomplete {title} transition inventory")
     if title == "jk3":
+        for stem in ("yavin1", "yavin1b"):
+            directory = RUNTIME / "jkx/maps/jk3"
+            manifest = directory / f"{stem}.entities.json"
+            if not manifest.is_file():
+                print(stem, "no staged entity inventory")
+                continue
+            from convert_yavin import map_dependencies, scene_entities
+            script = (directory / f"{stem}.script").read_text(encoding="utf-8")
+            callbacks = Counter(re.findall(r"^void (\w+)\( entity owner \)", script, re.M))
+            total = 0
+            missing = []
+            for row in map_dependencies(stem, directory, scene_entities(stem, directory)):
+                source = row["source"]
+                if source.get("classname") != "target_scriptrunner":
+                    continue
+                total += 1
+                program = "scripts/" + source["usescript"].lower().removesuffix(".ibi") + ".ibi"
+                names = [e["function"].removeprefix("jk3::") for e in row["converted"] if "function" in e]
+                if not names or any(callbacks[name] != 1 for name in names):
+                    missing.append({"entity": row["index"], "program": program,
+                                    "translation": dispositions.get(program, ("absent", None)), "callbacks": names})
+            (report.parent / f"{stem}-unbound.json").write_text(json.dumps(missing, indent=2), encoding="utf-8")
+            print(stem, "linked", total - len(missing), "/", total, "unbound", [e["entity"] for e in missing])
         routes = {(e["map"], e["mapname"], e["tier_storyinfo"]) for e in exits}
         if (("maps/yavin1b.bsp", "academy1", "") not in routes
                 or ("maps/yavin2.bsp", "+ingameGotoTier", "1") not in routes
