@@ -37,6 +37,17 @@ def audit(q4, base, title):
                f"translated={totals['translated']} invalid={totals['invalid']}")
     if not seen or not offsets.keys() <= seen or summary not in log:
         raise RuntimeError(f"Incomplete {title} audit {summary}")
+    with report.with_name(f"{title}-exits.tsv").open(encoding="ascii", newline="") as stream:
+        exits = list(csv.DictReader(stream, delimiter="\t"))
+    if not exits or f"unavailable=0 exits={len(exits)}" not in log:
+        raise RuntimeError(f"Incomplete {title} transition inventory")
+    if title == "jk3":
+        routes = {(e["map"], e["mapname"], e["tier_storyinfo"]) for e in exits}
+        if (("maps/yavin1b.bsp", "academy1", "") not in routes
+                or ("maps/yavin2.bsp", "+ingameGotoTier", "1") not in routes
+                or sum(route[1:] == ("+ingameMissionSelect", "++") for route in routes) != 15):
+            raise RuntimeError("Unexpected Academy tier routing")
+    print(title, len(exits), "exits")
     print(title, summary, "blocked", totals["blocked"])
 
 

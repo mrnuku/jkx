@@ -135,6 +135,11 @@ struct mapScriptRunner_t {
 	bool  checkpoint;
 	bool				  secret;
 	char			 nextMap[ 128 ];
+	char				  tierStory[ 12 ];
+	char				  storyHead[ 64 ];
+	char				  saberMenu[ 12 ];
+	char				  weaponMenu[ 12 ];
+	char				  exitFlags[ 12 ];
 	bool  counterCallback;
 	bool				 cinematicSkip;
 	int					  skipIndex;

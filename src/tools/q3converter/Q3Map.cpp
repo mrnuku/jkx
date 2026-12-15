@@ -3343,6 +3343,17 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.VectorKey( "origin", runner.origin );
 			out.Text( "\"nextMap\" \"" );
 			out.Text( runner.nextMap );
+			const char *keys[]	 = { "tier_storyinfo", "storyhead", "saber_menu", "weapon_menu", "spawnflags" };
+			const char *values[] = { runner.tierStory, runner.storyHead, runner.saberMenu, runner.weaponMenu,
+									 runner.exitFlags };
+			for ( int field = 0; field < 5; ++field ) {
+				if ( values[ field ][ 0 ] ) {
+					out.Text( "\"\n\"" );
+					out.Text( keys[ field ] );
+					out.Text( "\" \"" );
+					out.Text( values[ field ] );
+				}
+			}
 			if ( runner.campaignBoundary ) {
 				out.Text( "\"\n\"campaign_boundary\" \"1" );
 			}
