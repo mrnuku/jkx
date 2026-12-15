@@ -42,6 +42,46 @@ bool jkxMount::StrafeRam( int rightMove, bool flying ) {
 }
 
 bool jkxMount::Collide( const trace_t &collision, const idVec3 &velocity ) {
+	// Use actual momentum entering the native physics step. A throttle command
+	// held against a wall cannot generate a new high speed impact every tick.
+	if ( collision.c.entityNum == ENTITYNUM_WORLD && HasDrivers( ) && health > 0 &&
+		 !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_SPEEDER" ) ) {
+		const float closing	  = -( approachVelocity * collision.c.normal );
+		const float vehSpeed  = approachVelocity.Length( );
+		const float magnitude = vehSpeed * spawnArgs.GetFloat( "veh_mass" ) / 50.0f;
+		if ( closing > 0 && magnitude >= 80.0f && gameLocal.time > spawnArgs.GetInt( "impactDebounce" ) ) {
+			spawnArgs.SetInt( "impactDebounce", gameLocal.time + 200 );
+			idActor	   *pilot	   = GetPosition( 0 )->GetDriver( );
+			const bool	player	   = pilot && pilot->IsType( idPlayer::Type );
+			const bool	turbo	   = gameLocal.time < turboTime;
+			const float hitPercent = closing / vehSpeed;
+			const float toughness  = spawnArgs.GetFloat( "veh_toughness" ) * ( player ? 1.5f : 1.0f );
+			float		damage = jkx::SpeederImpact( magnitude, hitPercent, collision.c.normal.z, toughness, turbo );
+			if ( hitPercent > 0.9f && vehSpeed > 300 && gameLocal.time - spawnArgs.GetInt( "lastImpact" ) > 2000 ) {
+				spawnArgs.SetInt( "lastImpact", gameLocal.time );
+				idPlayer *local = gameLocal.GetLocalPlayer( );
+				if ( player ? ( hitPercent > 0.99f && vehSpeed > 1000 && !gameLocal.random.RandomInt( 31 ) ) ||
+								  ( hitPercent > 0.999f && turbo )
+							: local && local->IsInVehicle( ) &&
+								  ( local->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ).Length( ) < 800 &&
+								  ( turbo || !gameLocal.random.RandomInt( 2 ) || hitPercent > 0.999f ) ) {
+					damage = 100000;
+				}
+			}
+			if ( damage > 10 ) {
+				spawnArgs.SetBool( "vehCrashing", true );
+			}
+			if ( damage >= 1 ) {
+				Damage( gameLocal.world, gameLocal.world, collision.c.normal, "damage_moverCrush", damage,
+						INVALID_JOINT );
+				if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
+					gameLocal.Printf( "impact %d %s speed=%.1f hit=%.3f damage=%d health=%d\n", gameLocal.time,
+									  GetName( ), vehSpeed, hitPercent, int( damage ), health );
+				}
+			}
+		}
+		return false;
+	}
 	const int frames = spawnArgs.GetInt( "ramFrames" );
 	idEntity *hit	 = gameLocal.entities[ collision.c.entityNum ];
 	if ( frames && hit && hit->IsType( jkxMount::Type ) && hit->health > 0 &&

@@ -123,6 +123,7 @@ bool jkxMount::RemoveDriver( int position, bool force ) {
 	spawnArgs.Delete( "ramFrames" );
 	spawnArgs.Delete( "strafeTime" );
 	spawnArgs.Delete( "ramVictim" );
+	spawnArgs.Delete( "riderLanding" );
 	viewAngles.roll = 0;
 	viewAxis		= viewAngles.ToMat3( );
 	spawnArgs.Delete( "boardingUntil" );
@@ -216,6 +217,29 @@ void jkxMount::AttachRiders( ) {
 		return;
 	}
 	const bool	animal	= !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" );
+	const bool	crash	= spawnArgs.GetBool( "vehCrashing" );
+	if ( crash ) {
+		spawnArgs.Delete( "vehCrashing" );
+	}
+	if ( !animal && !spawnArgs.GetBool( "vehFlying" ) && gameLocal.time >= turboTime ) {
+		idAnimator &anim = *driver->GetAnimator( );
+		if ( crash && !spawnArgs.GetBool( "riderSaber" ) ) {
+			const int land = anim.GetAnim( "BOTH_VS_LAND" );
+			if ( land ) {
+				anim.ClearAllAnims( gameLocal.time, 0 );
+				anim.PlayAnim( ANIMCHANNEL_ALL, land, gameLocal.time, 100 );
+				const int end = anim.CurrentAnim( ANIMCHANNEL_ALL )->GetEndTime( );
+				spawnArgs.SetInt( "riderLanding", end );
+				if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
+					gameLocal.Printf( "rider %d %s pose=BOTH_VS_LAND clip=%d end=%d\n", gameLocal.time, GetName( ),
+									  land, end );
+				}
+			}
+		}
+		if ( gameLocal.time < spawnArgs.GetInt( "riderLanding" ) ) {
+			return;
+		}
+	}
 	if ( jkxWeaponSaber *saber = RiderSaber( driver ) ) {
 		const usercmd_t &input = seat->mInputCmd;
 		const bool		 toggle =
@@ -261,6 +285,7 @@ void jkxMount::AttachRiders( ) {
 #include "../jk3sp/vehicle/Animal.inl"
 
 void jkxMount::RunPrePhysics( ) {
+	approachVelocity = vec3_origin;
 	rvVehicleAnimated::RunPrePhysics( );
 	rvVehiclePosition *seat = GetPosition( 0 );
 	if ( spawnArgs.GetBool( "autonomous" ) && health > 0 && !vfl.scripted && !IsFrozen( ) && IsMovementEnabled( ) ) {
@@ -325,6 +350,9 @@ void jkxMount::RunPrePhysics( ) {
 			}
 		}
 	} else {
+		if ( !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_SPEEDER" ) ) {
+			approachVelocity = physicsObj.GetLinearVelocity( );
+		}
 		ProcessMoveCommandsJK3( *seat );
 		AttachRiders( );
 		UpdateWeapons( *seat );

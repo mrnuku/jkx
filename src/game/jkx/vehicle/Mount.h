@@ -48,6 +48,8 @@ private:
 	bool LaunchShot( idEntity *owner, int index, const char *name, const idVec3 &direction, const idVec3 *target,
 					 idVec3 &muzzle );
 	void ProcessMoveCommandsJK3( const rvVehiclePosition &seat );
+	// Same physics step only. Monster slide callbacks receive velocity after clipping.
+	idVec3 approachVelocity = vec3_origin;
 	float speed		= 0.0f;
 	int	  turboTime = 0;
 };
