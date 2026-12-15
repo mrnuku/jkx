@@ -16,7 +16,7 @@ from shared_images import dependencies as shared_images
 ROOT = Path(__file__).resolve().parents[2]
 PROFILE = ROOT / ".tmp/jkx/test-profiles/charge-light"
 RUNTIME = ROOT / ".install"
-SCENES = ("yavin1", "yavin1b")
+SCENES = ("yavin1", "yavin1b", "academy1")
 CONVERT = ["+jkxQ3Convert", "--title", "jk3", "--namespace", "jk3"]
 
 
@@ -27,7 +27,7 @@ def source_members(base):
             seen = set()
             for name in archive.namelist():
                 key = name.casefold()
-                if key.startswith(("ui/hud.menu", "maps/yavin1", "scripts/yavin1", "scripts/common/", "strings/", "menu/video/tc_",
+                if key.startswith(("ui/hud.menu", "maps/yavin1", "maps/academy1.bsp", "scripts/yavin1", "scripts/common/", "strings/", "menu/video/tc_",
                                        "sound/chars/rosh/misc/", "effects/env/", "gfx/effects/", "gfx/misc/", "ext_data/npcs/",
                                        "ext_data/sabers/single_1.sab")):
                     if key in seen:
@@ -978,6 +978,8 @@ def main():
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
     args = parser.parse_args()
+    if args.map == "academy1" and args.step not in ("scene", "compile", "grid"):
+        parser.error("academy1 currently supports geometry and lighting only")
     base = args.academy.resolve(strict=True)
     members = source_members(base)
     maps = PROFILE / "jkx/maps/jk3"
@@ -1356,6 +1358,8 @@ def main():
         run(f"{stem}-scene", CONVERT + ["scene", str(src), "0", stem, str(base), "trim-lights", "8",
                                         "64", "surface-lights", "group-points", "brush-world"])
         require_file(maps / f"{stem}.map")
+        if stem == "academy1":
+            return
         require_file(maps / f"{stem}.script")
         native_programs(stem, maps, inventory(stem, members, maps))
         campaign_assets(base, run, "captions", stem)
@@ -1386,7 +1390,7 @@ def main():
         print(bake_scene_grid(run, PROFILE, stem, compiled_proc=installed / (prefix + "proc"), bounces=args.bounces))
         promote_scene(game, installed, keys, previous, receipt)
     elif args.step == "grid":
-        print(bake_scene_grid(run, PROFILE, stem, bounces=args.bounces))
+        print(bake_scene_grid(run, PROFILE, stem, map_dir=maps.relative_to(PROFILE), bounces=args.bounces))
     elif args.step == "inventory":
         report = inventory(stem, members, maps)
         (ROOT / ".tmp/jkx" / f"{stem}.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
