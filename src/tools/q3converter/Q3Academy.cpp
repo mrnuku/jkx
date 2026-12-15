@@ -648,6 +648,11 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 		}
 	}
 	if ( armored ) {
+		if ( library.FindKey( "BOTH_KNEELATTACK" ) &&
+			 ( !BindClip( out, "BOTH_PAIN1", library.GetString( "BOTH_PAIN1" ) ) ||
+			   !BindClip( out, "BOTH_PAIN4", library.GetString( "BOTH_PAIN4" ) ) ) ) {
+			return false;
+		}
 		if ( library.FindKey( "BOTH_KNEELATTACK" ) ) {
 			const char *kneeling[] = { "BOTH_STAND_TO_KNEEL", "BOTH_KNEEL_TO_STAND", "BOTH_KNEELATTACK" };
 			for ( const char *clip : kneeling ) {

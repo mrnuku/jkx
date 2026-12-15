@@ -458,3 +458,7 @@ The shared Force filter previously excluded this living actor. Academy Boba now 
 ### Rocket hover decisions
 
 RT_Flying_MaintainHeight now precedes hunt at the ordinary 100 ms NPC decision interval. It uses a jump takeoff reference for levitating targets and a horizontal-distance ceiling between randomized changes. Native tests cover rise damping, threshold equality and arrest of downward motion. Yavin1b observed hover samples at 16432, 17888, 19344 and 20800 ms, each past the preceding deadline. One guided launch and three low-health retreat requests were recorded. Force-jumping opponents still need live qualification.
+
+### Hazard Force resistance
+
+Academy's WP_ForceThrowHazardTrooper selects alert only at rank one, a firing pause at rank two and a directional stumble at rank three. The native policy checks cover both caster sides and both powers. On staged Yavin1b six casts produced no pain at rank one, a 2304 ms pause at rank two, then BOTH_PAIN1, BOTH_PAIN4, BOTH_PAIN4 and BOTH_PAIN1 on both channels. The corresponding requested speeds were -40, 80, 80 and -40. The player used notarget, so hostile acquisition remains unverified. Native impulse displacement has not been compared against Raven's friction override.
