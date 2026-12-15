@@ -71,7 +71,7 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 | JK2SP | 367 | 244.83 | 32 | 0 | 1.5 | 88.67 | 55 | 0 | 0 | 0 |
 | JK2MP | 286 | 91.5 | 65.5 | 15 | 0 | 114 | 55.5 | 0 | 0 | 0 |
 | JK3SP | 423 | 215.74 | 66.42 | 2 | 1 | 137.83 | 42.93 | 0 | 0 | 0 |
-| JK3MP | 454 | 11.33 | 13.67 | 19 | 0 | 410 | 1 | 0 | 0 | 0 |
+| JK3MP | 454 | 11.33 | 13.67 | 19 | 0 | 410 | 9.33 | 0 | 0 | 0 |
 
 ## Academy SP outcome audit
 
@@ -100,21 +100,21 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 | Subsystem | Implemented | Partial | Missing | Blocked | Open | Recorded | Verified |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Player | 0 | 0 | 0 | 0 | 34 | 0 | 0 |
-| Combat | 1 | 0 | 0 | 0 | 6 | 0 | 0 |
+| Combat | 1 | 0 | 0 | 0 | 6 | 1 | 0 |
 | World | 0 | 0 | 0 | 0 | 19 | 0 | 0 |
-| Presentation | 1 | 0 | 0 | 0 | 31 | 0 | 0 |
+| Presentation | 1 | 0 | 0 | 0 | 31 | 1 | 0 |
 | Systems | 0 | 0 | 0 | 0 | 6 | 0 | 0 |
 | Npc | 0 | 0 | 0 | 0 | 68 | 0 | 0 |
 | Jedi | 0 | 0 | 0 | 0 | 41 | 0 | 0 |
-| Saber | 1 | 5 | 3 | 0 | 65 | 0 | 0 |
-| Weapon | 2 | 2 | 0 | 0 | 41 | 0 | 0 |
-| Force | 5 | 3 | 0 | 0 | 24 | 0 | 0 |
+| Saber | 1 | 5 | 3 | 0 | 65 | 1 | 0 |
+| Weapon | 2 | 2 | 0 | 0 | 41 | 2 | 0 |
+| Force | 5 | 3 | 0 | 0 | 24 | 4 | 0 |
 | Mission | 0 | 0 | 0 | 0 | 35 | 0 | 0 |
 | Network | 1 | 3 | 2 | 0 | 9 | 1 | 0 |
 | Modes | 0 | 1 | 1 | 0 | 13 | 0 | 0 |
 | Bots | 1 | 0 | 3 | 0 | 25 | 0 | 0 |
 | Vehicle | 0 | 0 | 4 | 0 | 0 | 0 | 0 |
-| Total | 12 | 14 | 13 | 0 | 417 | 1 | 0 |
+| Total | 12 | 14 | 13 | 0 | 417 | 10 | 0 |
 
 ## Decision ownership
 
