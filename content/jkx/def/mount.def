@@ -46,3 +46,185 @@ entityDef academy_atst_drivable {
 	"title" "jk3"
 	"model" "vehicle_atst_default"
 }
+
+entityDef npc_droid_atst {
+    "inherit" "misc_atst_drivable"
+    "autonomous" "1"
+    "team" "1"
+}
+
+entityDef academy_droid_atst {
+    "inherit" "academy_atst_drivable"
+    "autonomous" "1"
+    "team" "1"
+}
+
+// Both SP versions of wp_atst.cpp distinguish the player's main shot and scale side attacks by skill.
+
+entityDef legacy_shot_main_hit {
+	"inherit" "emplaced_damage"
+	"damage" "25"
+}
+
+entityDef legacy_shot_main {
+	"inherit" "emplaced_projectile"
+	"def_damage" "legacy_shot_main_hit"
+	"velocity" "6400 0 0"
+	"mins" "-3 -3 -3"
+	"maxs" "3 3 3"
+	"fuse" "10"
+}
+
+entityDef legacy_shot_main_ai_hit {
+	"inherit" "emplaced_damage"
+	"damage" "25"
+}
+
+entityDef legacy_shot_main_ai {
+	"inherit" "emplaced_projectile"
+	"def_damage" "legacy_shot_main_ai_hit"
+	"velocity" "4000 0 0"
+	"mins" "-3 -3 -3"
+	"maxs" "3 3 3"
+	"fuse" "10"
+}
+
+entityDef legacy_shot_side_hit {
+	"inherit" "emplaced_damage"
+	"damage" "75"
+}
+
+entityDef legacy_shot_side {
+	"inherit" "emplaced_projectile"
+	"def_damage" "legacy_shot_side_hit"
+	"velocity" "1300 0 0"
+	"mins" "-4 -4 -4"
+	"maxs" "4 4 4"
+	"fuse" "10"
+}
+
+entityDef legacy_shot_rocket_hit {
+	"inherit" "emplaced_damage"
+	"damage" "130"
+}
+
+entityDef legacy_shot_rocket_splash {
+	"inherit" "emplaced_damage"
+	"damage" "130"
+	"radius" "200"
+}
+
+entityDef legacy_shot_rocket {
+	"inherit" "emplaced_projectile"
+	"def_damage" "legacy_shot_rocket_hit"
+	"velocity" "1100 0 0"
+	"mins" "-5 -5 -5"
+	"maxs" "5 5 5"
+	"fuse" "10"
+	"def_splash_damage" "legacy_shot_rocket_splash"
+}
+
+entityDef legacy_shot_side_ai0_hit {
+	"inherit" "emplaced_damage"
+	"damage" "30"
+}
+
+entityDef legacy_shot_side_ai0 {
+	"inherit" "emplaced_projectile"
+	"def_damage" "legacy_shot_side_ai0_hit"
+	"velocity" "1300 0 0"
+	"mins" "-4 -4 -4"
+	"maxs" "4 4 4"
+	"fuse" "10"
+}
+
+entityDef legacy_shot_side_ai1_hit {
+	"inherit" "emplaced_damage"
+	"damage" "40"
+}
+
+entityDef legacy_shot_side_ai1 {
+	"inherit" "emplaced_projectile"
+	"def_damage" "legacy_shot_side_ai1_hit"
+	"velocity" "1300 0 0"
+	"mins" "-4 -4 -4"
+	"maxs" "4 4 4"
+	"fuse" "10"
+}
+
+entityDef legacy_shot_side_ai2_hit {
+	"inherit" "emplaced_damage"
+	"damage" "50"
+}
+
+entityDef legacy_shot_side_ai2 {
+	"inherit" "emplaced_projectile"
+	"def_damage" "legacy_shot_side_ai2_hit"
+	"velocity" "1300 0 0"
+	"mins" "-4 -4 -4"
+	"maxs" "4 4 4"
+	"fuse" "10"
+}
+
+entityDef legacy_shot_rocket_ai0_hit {
+	"inherit" "emplaced_damage"
+	"damage" "30"
+}
+
+entityDef legacy_shot_rocket_ai0_splash {
+	"inherit" "emplaced_damage"
+	"damage" "65"
+	"radius" "200"
+}
+
+entityDef legacy_shot_rocket_ai0 {
+	"inherit" "emplaced_projectile"
+	"def_damage" "legacy_shot_rocket_ai0_hit"
+	"velocity" "600 0 0"
+	"mins" "-5 -5 -5"
+	"maxs" "5 5 5"
+	"fuse" "10"
+	"def_splash_damage" "legacy_shot_rocket_ai0_splash"
+}
+
+entityDef legacy_shot_rocket_ai1_hit {
+	"inherit" "emplaced_damage"
+	"damage" "50"
+}
+
+entityDef legacy_shot_rocket_ai1_splash {
+	"inherit" "emplaced_damage"
+	"damage" "65"
+	"radius" "200"
+}
+
+entityDef legacy_shot_rocket_ai1 {
+	"inherit" "emplaced_projectile"
+	"def_damage" "legacy_shot_rocket_ai1_hit"
+	"velocity" "600 0 0"
+	"mins" "-5 -5 -5"
+	"maxs" "5 5 5"
+	"fuse" "10"
+	"def_splash_damage" "legacy_shot_rocket_ai1_splash"
+}
+
+entityDef legacy_shot_rocket_ai2_hit {
+	"inherit" "emplaced_damage"
+	"damage" "90"
+}
+
+entityDef legacy_shot_rocket_ai2_splash {
+	"inherit" "emplaced_damage"
+	"damage" "65"
+	"radius" "200"
+}
+
+entityDef legacy_shot_rocket_ai2 {
+	"inherit" "emplaced_projectile"
+	"def_damage" "legacy_shot_rocket_ai2_hit"
+	"velocity" "600 0 0"
+	"mins" "-5 -5 -5"
+	"maxs" "5 5 5"
+	"fuse" "10"
+	"def_splash_damage" "legacy_shot_rocket_ai2_splash"
+}

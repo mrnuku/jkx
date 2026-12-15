@@ -5,6 +5,8 @@ class jkxMount : public rvVehicleAnimated {
 public:
 	CLASS_PROTOTYPE( jkxMount );
 	void Spawn( );
+	void Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
+				 float damageScale, int location ) override;
 
 	float Speed( ) const {
 		return speed;
@@ -33,7 +35,11 @@ private:
 	void FireVehicleWeapon( const rvVehiclePosition &seat, int slot, const char *weapon, int ammo );
 	void AttachRiders( );
 	void RunPrePhysics( ) override;
-	void DriveATST( const rvVehiclePosition &seat );
+	void DriveATST( const usercmd_t &cmd, const idAngles &angles );
+	void ATSTAttack( );
+	bool FireATST( idEntity *owner, int index, const idVec3 &aim );
+	bool LaunchShot( idEntity *owner, int index, const char *name, const idVec3 &direction, const idVec3 *target,
+					 idVec3 &muzzle );
 	void ProcessMoveCommandsJK3( const rvVehiclePosition &seat );
 	float speed		= 0.0f;
 	int	  turboTime = 0;

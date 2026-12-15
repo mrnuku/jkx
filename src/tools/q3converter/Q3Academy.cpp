@@ -1498,7 +1498,7 @@ bool Arsenal( assetSet_t &assets ) {
 
 } // namespace
 
-bool ExportLegacyWalker( ) {
+bool ExportLegacyWalker( assetSet_t &assets ) {
 	idDict clips;
 	if ( !ReadLibrary( "legacy_atst_default", clips, "models/jk2/" ) ) {
 		return false;
@@ -1514,7 +1514,7 @@ bool ExportLegacyWalker( ) {
 		}
 	}
 	out += "}\n";
-	return WriteText( "def/jk2_walker.def", out );
+	return WalkerTags( assets, "jk2", out ) && WriteText( "def/jk2_walker.def", out );
 }
 
 bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {

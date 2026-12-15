@@ -68,9 +68,9 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 
 | Variant | Budget | Implemented | Partial | Missing | Blocked | Open | Recorded | Verified | Failed | Stale |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 362 | 225.83 | 31.5 | 2 | 1.5 | 101.17 | 55 | 0 | 0 | 0 |
+| JK2SP | 362 | 225.83 | 33.5 | 0 | 1.5 | 101.17 | 55 | 0 | 0 | 0 |
 | JK2MP | 285 | 90.5 | 63.5 | 15 | 0 | 116 | 55.5 | 0 | 0 | 0 |
-| JK3SP | 407 | 42.63 | 62.87 | 4 | 1 | 296.5 | 24.6 | 0 | 0 | 0 |
+| JK3SP | 407 | 42.63 | 64.87 | 2 | 1 | 296.5 | 24.6 | 0 | 0 | 0 |
 | JK3MP | 435 | 0 | 0 | 20 | 0 | 415 | 0 | 0 | 0 | 0 |
 
 ## Decision ownership
@@ -79,9 +79,9 @@ Count each registered outcome once, including partial work. Q4 owns inherited de
 
 | Variant | Q4 | Q4+JKX | JKX | Missing | Unresolved | Retain | Extract | SDK share |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 11 | 11 | 239 | 1 | 104 | 11 | 0 | 8.4% |
+| JK2SP | 11 | 11 | 240 | 0 | 104 | 11 | 0 | 8.4% |
 | JK2MP | 25 | 6 | 126 | 14 | 117 | 3 | 3 | 19.7% |
-| JK3SP | 1 | 9 | 95 | 3 | 301 | 9 | 0 | 9.5% |
+| JK3SP | 1 | 9 | 96 | 2 | 301 | 9 | 0 | 9.4% |
 | JK3MP | 0 | 0 | 0 | 14 | 420 | 0 | 0 | — |
 
 Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+JKX / JKX counts. A dash means no attributed outcomes.
@@ -100,7 +100,7 @@ Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+
 | [Presentation](jkx-presentation-source-inventory.md) | 0 / 0 / 12 | 0 / 0 / 15 | 0 / 0 / 2 | — |
 | [Saber](jkx-saber-source-inventory.md) | 0 / 0 / 41 | 0 / 0 / 39 | 0 / 0 / 7 | — |
 | [Systems](jkx-systems-source-inventory.md) | 3 / 2 / 1 | — | 0 / 1 / 0 | — |
-| [Vehicle](jkx-vehicle-source-inventory.md) | 0 / 0 / 1 | — | 0 / 1 / 6 | — |
+| [Vehicle](jkx-vehicle-source-inventory.md) | 0 / 0 / 2 | — | 0 / 1 / 7 | — |
 | [Weapon](jkx-weapon-source-inventory.md) | 0 / 0 / 28 | 0 / 0 / 21 | 0 / 0 / 11 | — |
 | [World](jkx-world-source-inventory.md) | 3 / 0 / 16 | — | 0 / 4 / 1 | — |
 
