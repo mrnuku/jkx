@@ -117,7 +117,7 @@
           "classification": "specialized",
           "owner": "src/tools/q3converter/Q3Vehicles.inl:Vehicles",
           "decisionOwner": "JKX",
-          "notes": "Immediate NPC_Vehicle spawns resolve by internal profile. Native profiles resolve mounted shot definitions, muzzle tags, equipment, actor definitions, NPC hulls and model choices. Sound and effect dependencies remain open.",
+          "notes": "Immediate NPC_Vehicle spawns resolve by internal profile. Native profiles resolve mounted shot definitions, muzzle tags, equipment, actor definitions, NPC hulls and model choices. All six player rigs now include the four mounted saber hand changes. Sound and effect dependencies remain open.",
           "status": {
             "behavior": "partial"
           }
