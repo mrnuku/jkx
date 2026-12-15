@@ -78,6 +78,12 @@ constexpr bool TroopCanKneel( float speed, bool kneeling, int now, int kneelTime
 	return speed < 1.0f && !kneeling && now > kneelTime;
 }
 
+// NPC_FindCombatPointRetry drops flank, approach and cover in this order.
+// Clear sight, safe approach and an unoccupied destination remain mandatory.
+constexpr int TroopPointPass( bool flank, bool approach, bool cover ) {
+	return !cover ? 3 : !approach ? 2 : !flank ? 1 : 0;
+}
+
 constexpr int TroopRow( int index ) {
 	return ( index + 1 ) / 2;
 }

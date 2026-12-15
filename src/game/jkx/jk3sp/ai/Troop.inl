@@ -73,6 +73,112 @@ void jkxStormtrooper::UpdateReaction( ) {
 	}
 }
 
+// CTroop::LeaderIssueAndUpdateOrders assigns the fifth and later members
+// to routed points. If the search fails the regular line order remains valid.
+void jkxStormtrooper::TroopFlank( idVec3 &order, bool eligible ) {
+	const int			  now = gameLocal.time;
+	idEntityPtr<idEntity> current;
+	if ( current.SetSpawnId( spawnArgs.GetInt( "troopFlank" ) ) && current.GetEntity( ) && eligible &&
+		 spawnArgs.GetInt( "cp_enemy" ) == gameLocal.GetSpawnId( GetEnemy( ) ) &&
+		 current.GetEntity( )->spawnArgs.GetInt( "cp_occupant" ) == gameLocal.GetSpawnId( this ) && !move.fl.blocked ) {
+		order = spawnArgs.GetVector( "troopDestination" );
+		return;
+	}
+	if ( spawnArgs.FindKey( "troopFlank" ) ) {
+		if ( spawnArgs.GetInt( "cp_point" ) == spawnArgs.GetInt( "troopFlank" ) ) {
+			ReleaseCombatPoint( );
+		}
+		spawnArgs.Delete( "troopFlank" );
+		spawnArgs.Delete( "troopDestination" );
+	}
+	if ( !eligible || spawnArgs.GetInt( "cp_point" ) || now < spawnArgs.GetInt( "flankRetry" ) ) {
+		return;
+	}
+	spawnArgs.SetInt( "flankRetry", now + 4000 );
+	const idVec3 origin	  = physicsObj.GetOrigin( );
+	const idVec3 threat	  = enemy.lastKnownPosition;
+	idVec3		 away	  = origin - threat;
+	const float	 range	  = away.Normalize( );
+	int			 best	  = 4;
+	float		 nearest  = 0;
+	idEntity	*selected = NULL;
+	for ( idEntity *point = gameLocal.spawnedEntities.Next( ); point; point = point->spawnNode.Next( ) ) {
+		if ( !point->spawnArgs.GetBool( "combat_point" ) || ( point->spawnArgs.GetInt( "spawnflags" ) & 8 ) ) {
+			continue;
+		}
+		const idVec3 position = point->GetPhysics( )->GetOrigin( );
+		const float	 distance = ( position - origin ).LengthSqr( );
+		if ( distance >= 512 * 512 ) {
+			continue;
+		}
+		idVec3		offset	   = position - threat;
+		const float separation = offset.Normalize( );
+		if ( separation < 128 || separation > spawnArgs.GetFloat( "visrange", "2048" ) ) {
+			continue;
+		}
+		idVec3 dest;
+		int	   area;
+		int	   cost;
+		if ( !RouteToFreePoint( *point, dest, area, cost ) ||
+			 ( range > 128 && !SafePathExistsJK3( area, dest, threat, 128 * 128 ) ) ) {
+			if ( DebugActions( ) ) {
+				gameLocal.Printf( "JK3_POINT actor=%s goal=%s rejected=route\n", GetName( ), point->GetName( ) );
+			}
+			continue;
+		}
+		trace_t trace;
+		// The point trace used for AAS locates the floor under the center.
+		// Settle the actual hull from the marker before testing occupancy on slopes.
+		trace_t support;
+		gameLocal.TraceBounds( this, support, position, dest + physicsObj.GetGravityNormal( ), physicsObj.GetBounds( ),
+							   MASK_MONSTERCLIP, this );
+		if ( support.fraction <= 0 || support.fraction >= 1 ||
+			 support.c.normal * -physicsObj.GetGravityNormal( ) < 0.7f ) {
+			if ( DebugActions( ) ) {
+				gameLocal.Printf( "JK3_POINT actor=%s goal=%s rejected=support fraction=%.3f\n", GetName( ),
+								  point->GetName( ), support.fraction );
+			}
+			continue;
+		}
+		dest = support.endpos - physicsObj.GetGravityNormal( ) * 0.25f;
+		if ( gameLocal.Translation( this, trace, dest, dest, physicsObj.GetClipModel( ), physicsObj.GetAxis( ),
+									physicsObj.GetClipMask( ), this ) ) {
+			if ( DebugActions( ) ) {
+				gameLocal.Printf( "JK3_POINT actor=%s goal=%s rejected=hull\n", GetName( ), point->GetName( ) );
+			}
+			continue;
+		}
+		const idVec3 head = threat + GetEnemy( )->GetPhysics( )->GetBounds( ).GetCenter( );
+		gameLocal.TracePoint( this, trace, dest + GetEyePosition( ) - origin, head, MASK_SHOT_BOUNDINGBOX, this );
+		if ( trace.fraction < 1 && gameLocal.GetTraceEntity( trace ) != GetEnemy( ) ) {
+			if ( DebugActions( ) ) {
+				gameLocal.Printf( "JK3_POINT actor=%s goal=%s rejected=sight\n", GetName( ), point->GetName( ) );
+			}
+			continue;
+		}
+		gameLocal.TracePoint( this, trace, position, threat, MASK_OPAQUE, this );
+		const bool cover = trace.fraction < 1 && gameLocal.GetTraceEntity( trace ) != GetEnemy( );
+		const int  pass	 = jkx::TroopPointPass( offset * away < 0.4f, separation <= range, cover );
+		if ( pass < best || ( pass == best && distance < nearest ) ) {
+			selected = point;
+			order	 = dest;
+			best	 = pass;
+			nearest	 = distance;
+		}
+	}
+	if ( selected ) {
+		const int id = gameLocal.GetSpawnId( selected );
+		selected->spawnArgs.SetInt( "cp_occupant", gameLocal.GetSpawnId( this ) );
+		spawnArgs.SetInt( "cp_point", id );
+		spawnArgs.SetInt( "cp_enemy", gameLocal.GetSpawnId( GetEnemy( ) ) );
+		spawnArgs.SetInt( "troopFlank", id );
+		spawnArgs.SetVector( "troopDestination", order );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "JK3_FLANK actor=%s goal=%s pass=%d\n", GetName( ), selected->GetName( ), best );
+		}
+	}
+}
+
 // Academy AI_HazardTrooper.cpp. SCF_NO_GROUPS bypasses the stormtrooper
 // commander and selects the smaller troop. Rebuild slots from living actors
 // so scripted takeovers, disarms and removal cannot strand an old order.
@@ -83,7 +189,9 @@ bool jkxStormtrooper::TrooperThinkJK3( ) {
 	const idVec3	 origin = physicsObj.GetOrigin( );
 	jkxStormtrooper *head	= this;
 	int				 index	= 0;
-	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent && ent != this; ent = ent->spawnNode.Next( ) ) {
+	float			 farthest = 0;
+	int				 count	  = 0;
+	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent; ent = ent->spawnNode.Next( ) ) {
 		if ( !ent->IsType( jkxStormtrooper::Type ) || ent->health <= 0 || ent->IsHidden( ) ||
 			 !ent->spawnArgs.GetBool( "no_groups" ) ) {
 			continue;
@@ -98,32 +206,50 @@ bool jkxStormtrooper::TrooperThinkJK3( ) {
 		if ( ( position - origin ).LengthSqr( ) >= 1000 * 1000 ) {
 			continue;
 		}
-		if ( index == 0 ) {
+		if ( count == 0 ) {
 			trace_t trace;
-			gameLocal.TraceBounds( this, trace, origin, position, physicsObj.GetBounds( ), MASK_SOLID, this );
-			if ( trace.fraction < 1.0f && trace.c.entityNum != member->entityNumber ) {
-				continue;
+			if ( member != this && gameLocal.GetSpawnId( member ) != spawnArgs.GetInt( "troopHead" ) ) {
+				gameLocal.TraceBounds( this, trace, origin, position, physicsObj.GetBounds( ), MASK_SOLID, this );
+				if ( trace.fraction < 1.0f && trace.c.entityNum != member->entityNumber ) {
+					continue;
+				}
 			}
 			head = member;
+			farthest = 0;
 		}
-		index = ( index + 1 ) % 7;
-	}
-	if ( !index ) {
-		head = this;
+		farthest = Max( farthest, ( position - head->GetPhysics( )->GetOrigin( ) ).LengthSqr( ) );
+		if ( member == this ) {
+			index = count;
+		}
+		if ( ++count == 7 ) {
+			if ( index || head == this ) {
+				break;
+			}
+			count = 0;
+		}
 	}
 	const bool	 hazard = !idStr::Icmp( head->spawnArgs.GetString( "npc_class" ), "hazard_trooper" );
 	const idVec3 anchor = head->GetPhysics( )->GetOrigin( );
 	idVec3		 back	= anchor - head->enemy.lastKnownPosition;
 	back.z				= 0;
 	back.Normalize( );
-	const idVec3 order = anchor + back * ( 75.0f * jkx::TroopRow( index ) ) +
-						 back.Cross( idVec3( 0, 0, 1 ) ) * jkx::TroopSide( index, hazard );
+	idVec3		order		   = anchor + back * ( 75.0f * jkx::TroopRow( index ) ) +
+								 back.Cross( idVec3( 0, 0, 1 ) ) * jkx::TroopSide( index, hazard );
+	const float formationRange = ( count / 2 + 2 ) * 75.0f;
+	const bool	attack		   = gameLocal.time - head->enemy.lastVisibleTime < 2000;
+	const bool	flank =
+		attack && index >= 4 && ( spawnArgs.FindKey( "troopFlank" ) || farthest <= formationRange * formationRange );
+	if ( flank || spawnArgs.FindKey( "troopFlank" ) ) {
+		TroopFlank( order, flank && RangedChaseEnabled( ) && !IsHoldingPosition( ) &&
+							   !spawnArgs.GetInt( "navgoal_riding_goal" ) );
+	}
 	TurnToward( enemy.lastKnownPosition );
 	if ( DebugActions( ) && spawnArgs.GetInt( "troopSlot", "-1" ) != index ) {
 		gameLocal.Printf( "JK3_TROOP actor=%s head=%s slot=%d goal=%s\n", GetName( ), head->GetName( ), index,
 						  order.ToString( ) );
 	}
 	spawnArgs.SetInt( "troopSlot", index );
+	spawnArgs.SetInt( "troopHead", gameLocal.GetSpawnId( head ) );
 	if ( RangedChaseEnabled( ) && !IsHoldingPosition( ) && !spawnArgs.GetInt( "navgoal_riding_goal" ) ) {
 		if ( !index && !enemy.fl.visible && move.moveCommand != MOVE_TO_ENEMY ) {
 			MoveToEnemy( );

@@ -16,6 +16,7 @@ GROUPS = {
     "rocket": (("rockettrooper2officer", 420), ("rockettrooper2", 420)),
     "lane": (),
     "shove": (),
+    "flank": (),
     "backoff": (),
     "heavy": (("hazardtrooper", 420), ("hazardtrooperconcussion", 420)),
     "cloak": (("saboteursniper", 420),),
@@ -85,6 +86,15 @@ def run(q4, skill, group):
                          "waitMsec 2200", "testMission scout",
                          f'spawn func_static name barrier angle 0 origin "406 -4656 320" mins "-10 -{width} -40" maxs "10 {width} 150" solid 1', "testMission barrier",
                          "waitMsec 6000", "testMission scout", "remove barrier", "remove mark", "remove scout", "waitMsec 1000"]
+    if group == "flank":
+        commands += ["setviewpos 294 -4843 510 90", "waitMsec 1000",
+                     'spawn func_static name perch3 combat_point 1 solid 0 origin "445 -4716 390"',
+                     'spawn rosh_penin_noforce name mark team 0 ignore_enemies 1 follow_distance 900 health 5000 origin "224 -4656 315" angle 0 passive 1 neverDormant 1']
+        for name, x, y, z in (("south", 445, -4770, 409), ("north", 490, -4580, 380), ("west", 408, -4656, 370)):
+            commands.append(f'spawn func_static name {name} combat_point 1 solid 0 origin "{x} {y} {z}"')
+        for index, (x, y) in enumerate(((502, -4656), (552, -4716), (552, -4596), (607, -4716), (607, -4596))):
+            commands.append(f'spawn academy_hazardtrooper name squad{index} no_groups 1 team 1 origin "{x} {y} 412" angle 180 neverDormant 1')
+        commands += ["waitMsec 5500", "testMission squad4", "remove squad0", "waitMsec 1000", "testMission squad4"]
     if group == "shove":
         commands += [
             'spawn rosh_penin_noforce name mark team 0 ignore_enemies 1 health 5000 origin "600 -4643 905" angle 180 passive 1 neverDormant 1',
@@ -121,6 +131,10 @@ def run(q4, skill, group):
             assert "scout: attack " in after_move
             weapon = "disruptor" if sniper else "thermal"
             assert f"WEAPON_SHOT actor=scout weapon=weapon_{weapon} " in after_move
+    if group == "flank":
+        print(*re.findall(r"JK3_(?:FLANK|TROOP) actor=squad4.*", log), sep="\n")
+        assert re.search(r"JK3_FLANK actor=squad4 goal=(?:perch3|south|north|west) ", log)
+        assert "JK3_TROOP actor=squad4 head=squad1 slot=3" in log
     if group == "shove":
         start = re.search(r"JK3_SMACK_START actor=guard t=(\d+) deadline=(\d+)", log)
         hit = re.search(r"JK3_SMACK actor=guard target=mark distance=([\d.]+) t=(\d+)", log)

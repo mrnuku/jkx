@@ -446,3 +446,7 @@ Native conversion now stages Academy's two shadowtrooper samples and registers b
 ### Hazard close response
 
 Trooper_SmackAway uses BOTH_MELEE1 on both channels and checks reach after one quarter of the clip at non-saber NPC_Think cadence. In Yavin1b the first velocity-only version left the passive target at x 600. Native monster impulse at 16640 ms after a deadline of 16634 moved the same target to x 791.89 with health unchanged at 5000. The guard resumed ranged fire. Lane and heavy checks also passed. This verifies activation, contact and recovery, not exact displacement.
+
+### CTroop flank orders and membership
+
+The fifth through seventh members in formation now query nearby free combat points. Retry removes flank, approach and cover in that order while retaining clear sight and avoidance. Q4 routes, floor and hull traces test the candidate. A center-only floor trace placed the hull in a slope. Settling the full bounds from the marker fixed that rejection. Yavin1b observed squad4 reserve south then perch3 with pass 1 and return to slot 3 under squad1 after removal of squad0. It did not reach the first point in 5.5 seconds. Orders and reassignment verified, arrival behind moving allies still open. Heavy and kneeling checks passed.
