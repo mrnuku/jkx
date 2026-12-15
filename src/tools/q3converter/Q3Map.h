@@ -395,7 +395,7 @@ struct mapSettings_t {
 	const mapScriptRunner_t	 *scriptRunners		 = NULL;
 	int						  scriptRunnerCount	 = 0;
 	bool						jk2TavionDuel		 = false;
-	bool						jk2Arena			 = false;
+	bool						multiplayerArena	 = false;
 	int							botLevelFlags		 = -1;
 	bool					  jk2Campaign		 = false;
 };

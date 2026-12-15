@@ -206,6 +206,30 @@ static bool ReadSourcePixels( assetSet_t &assets, const assetReference_t &refere
 		decoded = R_DecodeJpegMemory( encoded.Ptr( ), encoded.Num( ), pixels, width, height, limits, diagnostic );
 	} else if ( length >= 4 && idStr::Icmp( reference.name + length - 4, ".tga" ) == 0 ) {
 		decoded = R_DecodeTgaMemory( encoded.Ptr( ), encoded.Num( ), pixels, width, height, limits, diagnostic );
+	} else if ( idStr::CheckExtension( reference.name, ".png" ) ) {
+		pngInfo_t info;
+		if ( PNG_ReadInfo( encoded.Ptr( ), encoded.Num( ), info ) != PNG_OK ) {
+			common->Warning( "jkxQ3Convert: invalid PNG header: %s", reference.name );
+			return false;
+		}
+		// Include a joined IDAT stream, filter rows, interlace scratch and the RGBA output.
+		const uint64_t count	= uint64_t( info.width ) * info.height;
+		const uint64_t overhead = 2ull * encoded.Num( ) + 65536;
+		if ( !count || count > imageWork || count > 0x7fffffffU / 4 || overhead > available ||
+			 count > ( available - overhead ) / 20 || ( limits.cancelled && limits.cancelled( limits.context ) ) ) {
+			common->Warning( "jkxQ3Convert: PNG cancelled or exceeds budget: %s", reference.name );
+			return false;
+		}
+		imageWork -= count;
+		peak = Max( peak, overhead + count * 20 );
+		pixels.SetNum( int( count * 4 ) );
+		if ( PNG_DecodeRGBA8( encoded.Ptr( ), encoded.Num( ), pixels.Ptr( ), pixels.Num( ), NULL ) != PNG_OK ) {
+			common->Warning( "jkxQ3Convert: PNG decode failed: %s", reference.name );
+			return false;
+		}
+		width  = info.width;
+		height = info.height;
+		return true;
 	} else {
 		common->Warning( "jkxQ3Convert: unsupported source image encoding: %s", reference.name );
 		return false;
@@ -433,9 +457,13 @@ static bool ExportReflectionCube( assetSet_t &assets, const materialPlan_t &plan
 				const float s		  = ( 2.0f * x + 1.0f ) / edge - 1.0f;
 				idVec3		direction = centers[ face ] + sAxes[ face ] * s + tAxes[ face ] * t;
 				direction.Normalize( );
-				// Raven uses half the reflected view vector's world-space XY as wrapped UVs.
-				const int	u	   = int( ( 1.0f + 0.5f * direction.x ) * width ) % width;
-				const int	v	   = int( ( 1.0f + 0.5f * direction.y ) * height ) % height;
+				// Academy's backing stage uses RB_CalcEnvironmentTexCoords before tcMod scale.
+				const int	u = plan.nativeReflectionStage == 0
+									? int( ( 0.5f + 0.5f * direction.y ) * plan.reflectionScale[ 0 ] * width ) % width
+									: int( ( 1.0f + 0.5f * direction.x ) * width ) % width;
+				const int	v = plan.nativeReflectionStage == 0
+									? int( ( 0.5f - 0.5f * direction.z ) * plan.reflectionScale[ 1 ] * height ) % height
+									: int( ( 1.0f + 0.5f * direction.y ) * height ) % height;
 				const byte *source = pixels.Ptr( ) + ( v * width + u ) * 4;
 				byte	   *dest   = facePixelsRgba.Ptr( ) + ( y * edge + x ) * 4;
 				const float gain =
@@ -8672,7 +8700,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	sourceHash[ 64 ]		 = '\0';
 	settings.sourceBspSha256 = sourceHash;
 	if ( arena != NULL ) {
-		settings.jk2Arena	   = true;
+		settings.multiplayerArena = true;
 		settings.botLevelFlags = arena->levelFlags;
 	}
 	settings.assetNamespace	 = outputNamespace.assets;
@@ -9154,8 +9182,18 @@ static bool ReadSurfaceEmission( assetSet_t &assets, const shaderView_t &shader,
 	}
 	assetReference_t reference;
 	if ( !assets.Image( image, reference ) ) {
-		common->Warning( "jkxQ3Convert: missing surface emission image '%s'", image );
-		return false;
+		const int				 editorImage = shader.FindDirective( index, -1, "qer_editorimage" );
+		const shaderDirective_t *editor		 = editorImage >= 0 ? shader.Directive( editorImage ) : NULL;
+		char					 fallback[ 512 ];
+		if ( lightImage < 0 || !editor || editor->tokenCount != 2 ||
+			 !shader.CopyToken( editor->firstToken + 1, fallback, sizeof( fallback ) ) ||
+			 !assets.Image( fallback, reference ) || reference.builtin ) {
+			common->Warning( "jkxQ3Convert: missing surface emission image '%s'", image );
+			return false;
+		}
+		common->Warning( "jkxQ3Convert: missing emission image '%s' for '%s', using authored editor image '%s'", image,
+						 name, reference.name );
+		idStr::Copynz( image, fallback, sizeof( image ) );
 	}
 	if ( reference.builtin ) {
 		return true;
@@ -11636,8 +11674,8 @@ static bool BindWorldMirror( const bspView_t &bsp, const bspModel_t &world, int 
 	return matched == 1;
 }
 
-static bool ReadJK2Arena( assetSet_t &assets, const bspView_t &bsp, const unsigned char *bytes, const char *sourceBsp,
-						  arena_t &arena ) {
+static bool ReadMultiplayerArena( assetSet_t &assets, const bspView_t &bsp, const unsigned char *bytes,
+								  const char *sourceBsp, arena_t &arena ) {
 	entityView_t entities;
 	if ( !entities.Open( bsp ) ) {
 		return false;
@@ -11655,6 +11693,9 @@ static bool ReadJK2Arena( assetSet_t &assets, const bspView_t &bsp, const unsign
 	}
 	idStr stem;
 	idStr( sourceBsp ).ExtractFileBase( stem );
+	if ( outputNamespace.academy ) {
+		stem = idStr( "mp/" ) + stem;
+	}
 	idList<assetReference_t> files;
 	assetReference_t		 source;
 	if ( !assets.List( "scripts", ".arena", files ) ) {
@@ -11795,7 +11836,7 @@ static bool ExportArenaItems( const bspView_t &bsp, const char *base, idStr &out
 	return true;
 }
 
-static bool PublishJK2Arena( const arena_t &arena, const char *stem, idStrList &owned ) {
+static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idStrList &owned ) {
 	const idStr prefix = idStr( "def/" ) + outputNamespace.maps + "_";
 	idStr		decl   = va( "mapDef %s/%s {\n\"name\" \"%s\"\n", outputNamespace.maps, stem, arena.longName.c_str( ) );
 	if ( arena.deathmatch ) {
@@ -11827,7 +11868,7 @@ static bool PublishJK2Arena( const arena_t &arena, const char *stem, idStrList &
 			return false;
 		}
 	}
-	common->Printf( "jkxQ3Convert: JK2 arena %s, %d editable bot waypoints\n", stem, arena.pointCount );
+	common->Printf( "jkxQ3Convert: multiplayer arena %s, %d editable bot waypoints\n", stem, arena.pointCount );
 	return true;
 }
 
@@ -12057,8 +12098,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		if ( !OpenSources( retailBase, assets, limits ) ) {
 			return;
 		}
-		if ( modelIndex == 0 && !outputNamespace.academy && !emitRunners && !refreshMap && sourceBsp != NULL &&
-			 !ReadJK2Arena( assets, bsp, bytes, sourceBsp, arena ) ) {
+		if ( modelIndex == 0 && !emitRunners && !refreshMap && sourceBsp != NULL &&
+			 !ReadMultiplayerArena( assets, bsp, bytes, sourceBsp, arena ) ) {
 			common->Warning( "jkxQ3Convert: could not read arena dependencies for %s", sourceBsp );
 			return;
 		}
@@ -12949,7 +12990,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	}
 	const bool isArena = arena.deathmatch || arena.duel || arena.team;
 	if ( success && isArena ) {
-		success = PublishJK2Arena( arena, stem, owned ) && ExportArenaItems( bsp, retailBase, bakedEntities, owned );
+		success =
+			PublishMultiplayerArena( arena, stem, owned ) && ExportArenaItems( bsp, retailBase, bakedEntities, owned );
 		bakedEntities += arena.entities;
 	}
 	if ( success ) {

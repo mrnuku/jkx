@@ -6375,9 +6375,11 @@
         "jk3mp": {
           "source": ["game/ai_wpnav.c:LoadPathData"],
           "classification": "specialized",
-          "notes": "Academy has a separate LoadPathData entry. The current gameplay trail reader is gated to Outcast MP.",
-          "status": {"trail": "missing", "links": "missing"},
-          "reference": "jkx-bots-source-inventory.md#outcast-mp-bot-dispatch",
+          "decisionOwner": "JKX",
+          "owner": "src/tools/q3converter/Q3Arena.cpp:ReadBotRoute",
+          "notes": "Native import verified all FFA3 successive and shortcut destinations. The server trail consumer is still gated to Outcast MP.",
+          "status": {"trail": "missing", "links": "implemented"},
+          "reference": "jkx-bots-source-inventory.md#academy-arena-import",
           "reviewed": ["game/ai_wpnav.c:LoadPathData"]
         }
       }
