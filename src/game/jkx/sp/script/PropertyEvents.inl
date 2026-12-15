@@ -27,21 +27,47 @@ void idEntity::Event_Objective( const char *id, int action ) {
 	idThread::ReturnInt( 0 );
 }
 
+#include "FramePolicy.h"
+
+void idEntity::Event_AdvanceModelFrame( ) {
+	const int end	= spawnArgs.GetInt( "anim_end" );
+	const int frame = int( renderEntity.shaderParms[ SHADERPARM_MD3_FRAME ] );
+	const int next	= jkx::NextModelFrame( frame, spawnArgs.GetInt( "anim_start" ), end );
+	SetShaderParm( SHADERPARM_MD3_FRAME, next );
+	if ( next != end ) {
+		PostEventMS( &EV_AdvanceModelFrame, 50 );
+	}
+}
+
 void idEntity::Event_SetBrushFrame( int setMode, float value ) {
 	const int endFrame = spawnArgs.GetInt( "anim_end" );
+	const int  frames	= spawnArgs.GetInt( "model_frames" );
+	const bool model	= frames > 0;
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET ||
-		 !spawnArgs.GetBool( "shader_frames" ) || !( value >= 0 && value <= 65535 ) || endFrame < 0 ||
-		 endFrame > 65535 || ( setMode < 0 || setMode > 2 ) || ( setMode == 1 && value != 0 && value != 1 ) ) {
+		 ( !model && !spawnArgs.GetBool( "shader_frames" ) ) || !( value >= 0 && value <= 65535 ) || endFrame < 0 ||
+		 endFrame > 65535 || setMode < 0 || setMode > 3 || ( setMode == 1 && value != 0 && value != 1 ) ||
+		 ( model && ( setMode == 1 || ( setMode != 0 && value >= frames ) ) ) ) {
 		gameLocal.Warning( "JKX_BRUSH_FRAME_INVALID on '%s' (mode %d, value %g)", GetName( ), setMode, value );
 		idThread::ReturnInt( 0 );
 		return;
 	}
+	const int channel = model ? SHADERPARM_MD3_FRAME : 9;
 	if ( setMode == 1 ) {
 		SetShaderParm( 8, value );
 	} else if ( setMode == 2 ) {
 		spawnArgs.SetInt( "anim_end", int( value ) );
+	} else if ( setMode == 3 ) {
+		spawnArgs.SetInt( "anim_start", int( value ) );
+		SetShaderParm( channel, int( value ) );
 	} else {
-		SetShaderParm( 9, idMath::ClampInt( 0, endFrame, int( value ) ) );
+		SetShaderParm( channel, jkx::SetAnimFrame( int( renderEntity.shaderParms[ channel ] ),
+												   spawnArgs.GetInt( "anim_start" ), endFrame, int( value ) ) );
+	}
+	if ( model ) {
+		CancelEvents( &EV_AdvanceModelFrame );
+		if ( renderEntity.shaderParms[ channel ] != spawnArgs.GetInt( "anim_end" ) ) {
+			PostEventMS( &EV_AdvanceModelFrame, 50 );
+		}
 	}
 	idThread::ReturnInt( 1 );
 }

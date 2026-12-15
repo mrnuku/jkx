@@ -2473,7 +2473,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.Text( displaySaber ? "weapon_saber"
 					  : gun ? "misc_model_gun_rack"
 							: ( ammo ? "misc_model_ammo_rack"
-									 : ( runner.placedScenery ? "misc_model_static" : "misc_model_breakable" ) ) );
+									 : ( runner.placedScenery && !runner.modelFrames ? "misc_model_static"
+																					 : "misc_model_breakable" ) ) );
 			out.Text( "\"\n\"source_model\" \"" );
 			out.Text( runner.placedSource );
 			out.Text( "\"\n\"model\" \"" );
@@ -2482,6 +2483,15 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			out.VectorKey( "origin", runner.origin );
 			if ( runner.forceVisible ) {
 				out.Text( "\"forcevisible\" \"1\"\n" );
+			}
+			if ( runner.modelFrames ) {
+				out.Text( "\"model_frames\" \"" );
+				out.Integer( runner.modelFrames );
+				out.Text( "\"\n\"source_targetname\" \"" );
+				out.Text( runner.targetName );
+				out.Text( "\"\n\"source_script_targetname\" \"" );
+				out.Text( runner.scriptTargetName );
+				out.Text( "\"\n" );
 			}
 			if ( runner.scriptedMover ) {
 				out.Text( "\"scripted_mover\" \"1\"\n\"cinematic\" \"1\"\n\"source_targetname\" \"" );

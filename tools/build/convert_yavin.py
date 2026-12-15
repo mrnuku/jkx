@@ -277,8 +277,14 @@ def scene_file(key):
                            "materials/jk3/yavin1", "textures/jk3/md3_", "textures/jk3/yavin1"))
 
 
+def scene_models(game):
+    for path in (game / "models/jk3/map_objects").rglob("*"):
+        if path.suffix.lower() in (".lwo", ".md3") and path.is_file():
+            yield path
+
+
 def model_dependencies(game, meshes, installed=None):
-    """Resolve the generated LWO material tags and their image bindings."""
+    """Resolve the generated LWO and animated MD3 material tags and their image bindings."""
     stems = set()
     for mesh in meshes:
         stems.update(re.findall(rb"textures/jk3/(md3_[0-9a-f]+_md3_\d+)/material\0", mesh.read_bytes()))
@@ -300,7 +306,7 @@ def publish_dependencies():
     installed = RUNTIME / "jkx"
     game = PROFILE / "jkx"
     previous = json.loads(PUBLICATION.read_text(encoding="utf-8"))
-    meshes = [installed / key for key in previous if scene_file(key) and key.endswith(".lwo")]
+    meshes = [installed / key for key in previous if scene_file(key) and key.endswith((".lwo", ".md3"))]
     for mesh in meshes:
         if sha256(mesh.read_bytes()).hexdigest() != previous[mesh.relative_to(installed).as_posix()]:
             raise FileExistsError(mesh)
@@ -328,7 +334,7 @@ def publish_followup(game, refreshing=False):
     if (maps / "yavin1b.lin").exists():
         raise ValueError("Unresolved leak")
     scene = (maps / "yavin1b.map").read_text(encoding="utf-8")
-    models = set(re.findall(r'^"model" "(models/jk3/map_objects/[\w./-]+\.lwo)"', scene, re.M))
+    models = set(re.findall(r'^"model" "(models/jk3/map_objects/[\w./-]+\.(?:lwo|md3))"', scene, re.M))
     keys = {path.relative_to(game).as_posix() for directory in ("maps", "materials", "textures")
             for path in (game / directory / "jk3").rglob("*") if path.is_file()
             and re.match(r"^yavin1b[_.]", path.relative_to(game / directory / "jk3").parts[0])}
@@ -400,7 +406,7 @@ def refresh_scene(args):
             raise FileExistsError(f"Edited scene file {path}")
     metadata = [p for p in (game / "source/jk3").glob("*") if p.name.startswith(("md3_", args.map + "_"))]
     metadata += list((game / "reports/jk3").glob(args.map + ".*"))
-    if any((game / "models/jk3/map_objects").rglob("*.lwo")):
+    if any(scene_models(game)):
         raise FileExistsError("Pending Academy model conversion")
     parked = []
     try:
@@ -422,11 +428,11 @@ def refresh_scene(args):
             if sha256((game / SCRIPT_KEY).read_bytes()).hexdigest() != json.loads(PENDING.read_text())[SCRIPT_KEY]:
                 raise ValueError("Script changed after conversion")
             # A newly recovered or rescaled MD3 can introduce another native mesh.
-            for mesh in (game / "models/jk3/map_objects").rglob("*.lwo"):
+            for mesh in scene_models(game):
                 key = mesh.relative_to(game).as_posix()
                 if key not in previous:
                     owned.append(key)
-            bindings = model_dependencies(game, (game / key for key in owned if key.endswith(".lwo")))
+            bindings = model_dependencies(game, (game / key for key in owned if key.endswith((".lwo", ".md3"))))
             # New campaign brushes can introduce materials beyond the previous scene's inventory.
             for folder in ("materials", "textures"):
                 for entry in (game / folder / "jk3").glob("yavin1_m[0-9]*"):

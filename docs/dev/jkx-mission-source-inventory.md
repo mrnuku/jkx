@@ -308,3 +308,11 @@ The native fixture exercises a companion → speaker → companion callback and 
 M06 follow-up. Both SP sequencers retain the current sequence during FLUSH. Academy skip callbacks can issue FLUSH after a voice stop on their affected actor. The converter emits a channel 1 stop for a standalone null voice cue, then uses the existing actor callback cancellation. Root, nested task and branch restrictions remain. The actor event still requires an AI receiver. Multiplayer has no campaign sequencer.
 
 The native fixture checks that a subsequent USE survives cancellation in generated code. Offline translation rose from 671 to 682 of 1,011 Academy programs. Outcast remained at 885 of 1,356. Live skip timing and sound are unverified.
+
+### Scripted model frames
+
+Both SP titles expose Q3_SetStartFrame, Q3_SetEndFrame and Q3_SetAnimFrame. Setting the start writes the current frame immediately regardless of the previous end. The SP script adapter accepts literals and numeric source parameters. Neither MP mode uses these callbacks.
+
+Academy additionally preserves vertex animation on unscaled USE_NOT_BREAK scripted MD3 props without damage or independent activation. The converter validates the frame spans, retains the original mesh and remaps material records for native Q4 playback. G_Animate direction and end checks drive a 50 ms event. Shader-controlled frames remain manual. Destructible models, arbitrary looping sequences and completion callbacks need separate checks.
+
+The five-frame Yavin switch and the authored 0–4 range agree in the inputs. The native tests checked frame assignment, reverse stepping, malformed spans, material rebinding and ordered event emission. The standalone script scan now accepts rosh_door and translates 691/1,011 Academy and 886/1,356 Outcast programs. No map was reconverted or played. Lever visibility, matching aliases in the staged map and activation of the next door remain unverified.

@@ -99,20 +99,23 @@ static bool Md3ReadMesh( const unsigned char *surface, const md3Span_t spans[ 4 
 	return true;
 }
 
-bool ReadStaticMd3( const unsigned char *bytes, int length, const bspSettings_t &limits,
-					idList<surfaceMesh_t> &meshes ) {
+bool ReadStaticMd3( const unsigned char *bytes, int length, const bspSettings_t &limits, idList<surfaceMesh_t> &meshes,
+					int *frameCount ) {
 	meshes.Clear( );
 	if ( bytes == NULL || length < int( MD3_HEADER_BYTES ) || length > 64 * 1024 * 1024 ||
-		 Md3Unsigned( bytes ) != MD3_MAGIC || Md3Unsigned( bytes + 4 ) != 15 || Md3Unsigned( bytes + 76 ) != 1 ||
-		 Md3Cancelled( limits ) ) {
+		 Md3Unsigned( bytes ) != MD3_MAGIC || Md3Unsigned( bytes + 4 ) != 15 || Md3Cancelled( limits ) ) {
+		return false;
+	}
+	const uint32_t frames = Md3Unsigned( bytes + 76 );
+	if ( frames == 0 || frames > 1024 || ( !frameCount && frames != 1 ) ) {
 		return false;
 	}
 	const uint32_t	tags	   = Md3Unsigned( bytes + 80 );
 	const uint32_t	surfaces   = Md3Unsigned( bytes + 84 );
 	const uint32_t	end		   = Md3Unsigned( bytes + 104 );
 	uint32_t		offset	   = Md3Unsigned( bytes + 100 );
-	const md3Span_t spans[ 3 ] = { { Md3Unsigned( bytes + 92 ), 56 },
-								   { Md3Unsigned( bytes + 96 ), uint64_t( tags ) * 112 },
+	const md3Span_t spans[ 3 ] = { { Md3Unsigned( bytes + 92 ), frames * 56 },
+								   { Md3Unsigned( bytes + 96 ), uint64_t( tags ) * frames * 112 },
 								   { offset, end >= offset ? end - offset : 0 } };
 	uint64_t		memory	   = uint64_t( length ) + uint64_t( surfaces ) * sizeof( surfaceMesh_t );
 	if ( tags > 1024 || surfaces == 0 || surfaces > 1024 || end != uint32_t( length ) || !Md3Spans( spans, 3, end ) ||
@@ -133,11 +136,11 @@ bool ReadStaticMd3( const unsigned char *bytes, int length, const bspSettings_t 
 		const md3Span_t		 blocks[ 4 ] = { { Md3Unsigned( surface + 88 ), uint64_t( triangles ) * 12 },
 											 { Md3Unsigned( surface + 92 ), 68 },
 											 { Md3Unsigned( surface + 96 ), uint64_t( vertices ) * 8 },
-											 { Md3Unsigned( surface + 100 ), uint64_t( vertices ) * 8 } };
+											 { Md3Unsigned( surface + 100 ), uint64_t( vertices ) * frames * 8 } };
 		const uint64_t		 references	 = 1 + uint64_t( vertices ) + uint64_t( triangles ) * 3;
 		const uint64_t		 required =
 			uint64_t( vertices ) * sizeof( meshVertex_t ) + uint64_t( triangles ) * 3 * sizeof( int );
-		if ( Md3Unsigned( surface ) != MD3_MAGIC || Md3Unsigned( surface + 72 ) != 1 ||
+		if ( Md3Unsigned( surface ) != MD3_MAGIC || Md3Unsigned( surface + 72 ) != frames ||
 			 Md3Unsigned( surface + 76 ) != 1 || vertices == 0 || vertices > 65536 || triangles == 0 ||
 			 triangles > 131072 || size > end - offset || !Md3Spans( blocks, 4, size ) || references > work ||
 			 required > limits.memoryLimit - memory ) {
@@ -154,11 +157,37 @@ bool ReadStaticMd3( const unsigned char *bytes, int length, const bspSettings_t 
 		return false;
 	}
 	meshes.Swap( staged );
+	if ( frameCount ) {
+		*frameCount = int( frames );
+	}
 	return true;
 }
 
 static float Md3TagDot( const float left[ 3 ], const float right[ 3 ] ) {
 	return left[ 0 ] * right[ 0 ] + left[ 1 ] * right[ 1 ] + left[ 2 ] * right[ 2 ];
+}
+
+bool BindMd3Frames( idList<unsigned char> &bytes, const idList<const char *> &materials ) {
+	if ( bytes.Num( ) < 108 || Md3Unsigned( bytes.Ptr( ) + 84 ) != uint32_t( materials.Num( ) ) ) {
+		return false;
+	}
+	uint32_t	   offset = Md3Unsigned( bytes.Ptr( ) + 100 );
+	const uint32_t length = uint32_t( bytes.Num( ) );
+	for ( int i = 0; i < materials.Num( ); ++i ) {
+		if ( offset > length - 108 || !materials[ i ] || !materials[ i ][ 0 ] || strlen( materials[ i ] ) >= 64 ) {
+			return false;
+		}
+		unsigned char *surface = bytes.Ptr( ) + offset;
+		const uint32_t size	   = Md3Unsigned( surface + 104 );
+		const uint32_t shader  = Md3Unsigned( surface + 92 );
+		if ( size > length - offset || shader < 108 || shader > size || size - shader < 68 ) {
+			return false;
+		}
+		memset( surface + shader, 0, 64 );
+		memcpy( surface + shader, materials[ i ], strlen( materials[ i ] ) );
+		offset += size;
+	}
+	return offset == length;
 }
 
 static bool ReadMd3TagPose( const unsigned char *bytes, md3TagPose_t &pose ) {
