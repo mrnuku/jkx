@@ -194,6 +194,13 @@ def main():
     stem = args.map
     maps = PROFILE / "jkx/maps/jk3"
 
+    mode = None
+    if args.step == "grid":
+        declaration = (PROFILE / f"jkx/def/jk3_{stem}.def").read_text()
+        mode = next((name for name in ("DM", "Duel", "Team DM") if f'"{name}" "1"' in declaration), None)
+        if not mode:
+            raise ValueError(f"No supported multiplayer mode declared for {stem}")
+
     def run(label, command):
         for log in (PROFILE / f"{label}-process.log", PROFILE / f"jkx/logs/{label}.log"):
             if log.exists():
@@ -202,7 +209,7 @@ def main():
         return native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, args.q4.resolve(strict=True),
                           PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, ["+set", "s_noSound", "1", "+set", "com_showFPS", "1",
                                         "+set", "com_showLightCount", "1", *command], 1800,
-                          visible=True, cinematics=args.step == "grid")
+                          visible=True, arena_mode=mode)
 
     if args.step == "refresh":
         refresh(args)
@@ -221,7 +228,7 @@ def main():
     elif args.step == "publish":
         publish(stem)
     else:
-        print(bake_scene_grid(run, PROFILE, stem, map_dir=maps.relative_to(PROFILE), bounces=1))
+        print(bake_scene_grid(run, PROFILE, stem, map_dir=maps.relative_to(PROFILE), bounces=1, multiplayer=True))
 
 
 if __name__ == "__main__":

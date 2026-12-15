@@ -147,6 +147,7 @@ ADDITIONAL_OUTPUTS = {
 }
 SCENE_RECEIPT = "jkxQ3Convert: lit scene bound "
 FS_PATH = re.compile(r'"(fs_\w+)" is:"([^"]*)"')
+MP_MODULE = re.compile(r"(?m)^Selected game module: logical='game_mp' .* path='(.+)'$")
 SP_MODULE = re.compile(r"(?m)^Selected game module: logical='game_sp' .* path='(.+)'$")
 GROUPED_GRID_LIGHTING = "raycast-grouped-grid"
 GRID_SUFFIXES = (".lightgrid", ".lightgridpack")
@@ -340,10 +341,11 @@ def prepare_assets(run, game: Path, retail: Path, q4: Path, runtime: Path, engin
             "fileCount": len(files), "bytes": sum(entry["size"] for entry in files.values())}
 
 
-def selected_game_module(log: str, runtime: Path) -> Path:
-    paths = {Path(value).resolve(strict=True) for value in SP_MODULE.findall(log)}
+def selected_game_module(log: str, runtime: Path, *, multiplayer: bool = False) -> Path:
+    module_pattern = MP_MODULE if multiplayer else SP_MODULE
+    paths = {Path(value).resolve(strict=True) for value in module_pattern.findall(log)}
     if len(paths) != 1:
-        raise RuntimeError("The staged client did not identify one JKX single-player module")
+        raise RuntimeError("The staged client did not identify one JKX module for the requested mode")
     module = paths.pop()
     if module.parent != runtime / "jkx":
         raise RuntimeError(f"The selected game module is outside the staged JKX directory: {module}")
@@ -452,7 +454,8 @@ def test_config_arguments(profile: Path, cinematics: bool) -> list[str]:
 
 
 def native_run(client: Path, runtime: Path, q4: Path, profile: Path, cache: Path, label: str,
-               command: list[str], timeout: int, *, cinematics: bool = False, visible: bool = False) -> str:
+               command: list[str], timeout: int, *, cinematics: bool = False, visible: bool = False,
+               arena_mode: str | None = None) -> str:
     engine_log = profile / "jkx/logs" / f"{label}.log"
     process_log = profile / f"{label}-process.log"
     variables = {
@@ -465,6 +468,10 @@ def native_run(client: Path, runtime: Path, q4: Path, profile: Path, cache: Path
         "s_musicVolume": "0", "ui_autoJoin": "0", "logFile": "2",
         "logFileName": f"logs/{engine_log.name}",
     }
+    if arena_mode:
+        variables.update(com_gameMode="MP", si_gameType=arena_mode, ui_autoJoin="1", net_serverDedicated="0",
+                         net_ip="127.0.0.1", net_LANServer="1", net_allowCheats="1", net_enableIPv6="0",
+                         si_pure="0", bot_minPlayers="0", g_mapRotation="0", si_warmup="1")
     if visible:
         size = re.fullmatch(r"([1-9]\d*)x([1-9]\d*)", os.environ.get("JKX_TEST_WINDOW_SIZE", "1280x720"))
         if not size:
@@ -500,7 +507,7 @@ def native_run(client: Path, runtime: Path, q4: Path, profile: Path, cache: Path
     if (receipts.get("fs_game") != "jkx" or "Ignoring fs_game" in text or
             any(not receipts.get(key) or Path(receipts[key]).resolve() != value for key, value in expected.items())):
         raise RuntimeError(f"Engine filesystem roots were not verified for {label}: {process_log}")
-    selected_game_module(text, runtime)
+    selected_game_module(text, runtime, multiplayer=bool(arena_mode))
     return text
 
 
@@ -874,7 +881,7 @@ def record_surface_light_outputs(profile: Path, kind: str, hashes: dict[str, str
 
 
 def bake_scene_grid(run, profile: Path, kind: str, *, compiled_proc: Path | None = None, bounces: int = 2,
-                    map_dir: Path | None = None) -> dict:
+                    map_dir: Path | None = None, multiplayer: bool = False) -> dict:
     stem = STEMS.get(kind, kind)
     directory = map_dir or campaign_map_dir(kind)
     scene = (directory.relative_to("jkx/maps") / stem).as_posix()
@@ -898,7 +905,8 @@ def bake_scene_grid(run, profile: Path, kind: str, *, compiled_proc: Path | None
     marker = f"JKX_CAMPAIGN_{kind.upper()}_GRID_END"
     # Published grids are parked before a refresh. A forced bake could delete
     # a different map's published pack if a mission exit runs during the wait.
-    commands = (f"devmap {scene}", "wait 160", "set g_stopTime 1", f"bakeLightGrids {settings}",
+    launch = "spawnServer" if multiplayer else "devmap"
+    commands = (f"{launch} {scene}", "wait 160", "set g_stopTime 1", f"bakeLightGrids {settings}",
                 "set g_stopTime 0", f"echo {marker}", "quit", "")
     with cfg.open("x", encoding="ascii") as stream:
         stream.write("\n".join(commands))
