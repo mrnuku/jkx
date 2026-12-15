@@ -322,3 +322,11 @@ Both MP variants dispatch `ForceTeamHeal` and `ForceTeamForceReplenish` from gam
 [ForceTeamPower](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::ForceTeamPower") owns Academy approval on the server. Q4 carries the input and snapshots and supplies the PVS. The server filters by instance, team, life, capacity and radius before spending once. No eligible player means no cost or deadline. Alignment makes the two commands mutually exclusive per life. Recipient audiovisual events and exclusions such as private duels and Ysalamiri remain open.
 
 Two-client Team DM, staged Academy Pit contact arena, 2026-12-15. The --team-power heal fixture raised 35 HP to 85. The energy fixture with 100 ms latency raised 23 Force to 73. Both recipients observed the server result in local state. Each rank-one caster retained 50 Force and the second request 500 ms later produced no second transfer. Empty selection and larger groups have policy checks only.
+
+## Academy multiplayer Mind Trick
+
+[ForceTelepathy](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::ForceTelepathy") shares the 256-unit direct query, victim mask, deadlines and command replay with Outcast MP. Both campaigns keep their own NPC influence paths. Academy MP follows codemp ForceTelepathy and InFieldOfVision. Rank two checks a 512-unit half-extent box with inclusive 90-degree pitch and yaw limits. Rank three uses 1,024 units without a PVS filter. Outcast retains its full rank-two arc and rank-three PVS. Q4 provides the traces and angles. Academy flag possession blocks activation and clears a running cast. CTF and team interactions still need live qualification.
+
+Two clients at 100 ms on jk3/pit_mp_contact with --academy-contact --trick 1, 2 and 3. Each legalized loadout produced one predicted and authoritative cast, spent 20 points, set 20/25/30 second deadlines and changed the viewer's concealment once each way after cancellation. The native policy test checks the angle boundaries, rear and outside-box rejection. Live players faced each other.
+
+The Outcast two-client rank-two regression also passed with a 3,084-bit baseline. Academy used 3,139 bits.

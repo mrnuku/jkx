@@ -382,6 +382,14 @@ static_assert( jkx::EffectiveTitle( jkx::TITLE_UNSET, jkx::GAME_JK3 ) == jkx::TI
 #include "src/game/jkx/jk2mp/SaberContact.h"
 #include "src/game/jkx/jk2mp/SaberAttack.h"
 #include "src/game/jkx/jk2mp/ForcePowers.h"
+#include "src/game/jkx/jk3mp/Telepathy.h"
+static_assert( jkx::MindTrickRadiusJK3MP( 2 ) == 512 && jkx::MindTrickRadiusJK3MP( 3 ) == 1024 );
+static_assert( jkx::MindTrickTargetJK3MP( 1, true, false, 0, 0 ) );
+static_assert( jkx::MindTrickTargetJK3MP( 2, false, true, -90, 90 ) );
+static_assert( !jkx::MindTrickTargetJK3MP( 2, false, true, 0, -91 ) );
+static_assert( !jkx::MindTrickTargetJK3MP( 2, false, true, 91, 0 ) );
+static_assert( !jkx::MindTrickTargetJK3MP( 3, false, false, 0, 0 ) );
+static_assert( jkx::MindTrickTargetJK3MP( 3, false, true, 0, 180 ) );
 #include "src/game/jkx/jk2mp/Holdable.h"
 
 static_assert( jkx::CanUseSentry( true, false, true, false ) );
