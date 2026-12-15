@@ -191,7 +191,7 @@
           "classification": "exclusive",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/vehicle/Mount.cpp:jkxMount::ProcessMoveCommandsJK3",
-          "notes": "Forward, braking and reverse commands feed Q4 physics. Mounted combat, complete terrain transitions and autonomous control remain open.",
+          "notes": "Throttle feeds Q4 physics. Airborne input preserves momentum and hover support applies profile friction. Mounted combat, complete terrain transitions and autonomous control remain open.",
           "status": {
             "behavior": "partial"
           }
