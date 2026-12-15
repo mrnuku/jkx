@@ -6149,10 +6149,21 @@ static void Cmd_OpenQ4ReportMPState_f( const idCmdArgs &args ) {
 		idPlayer *player = static_cast< idPlayer * >( entity );
 		{
 			const int currentWeapon = player->GetCurrentWeapon();
-			const int ammoIndex = currentWeapon >= 0 ? player->inventory.AmmoIndexForWeaponIndex( currentWeapon ) : 0;
-			gameLocal.Printf( "MP_LOADOUT slot=%d weapons=0x%x current=%d ammo=%d powerups=0x%x armor=%d\n", slot, player->inventory.weapons,
-				currentWeapon, ( ammoIndex > 0 && ammoIndex < MAX_AMMO ) ? player->inventory.ammo[ ammoIndex ] : 0,
-				player->inventory.powerups, player->inventory.armor );
+			int		  ammo			= 0;
+			if ( player->IsType( jkxMultiplayerPlayer::Type ) ) {
+				const arsenalPickupPolicy_t *policy = ArsenalPickupPolicy( currentWeapon );
+				if ( currentWeapon == 1 || ( policy && policy->maximum > 0 ) ) {
+					ammo = static_cast<jkxMultiplayerPlayer *>( player )->WeaponReserve( currentWeapon );
+				}
+			} else if ( currentWeapon >= 0 && currentWeapon < MAX_WEAPONS ) {
+				const int ammoIndex = player->inventory.AmmoIndexForWeaponIndex( currentWeapon );
+				if ( ammoIndex > 0 && ammoIndex < MAX_AMMO ) {
+					ammo = player->inventory.ammo[ ammoIndex ];
+				}
+			}
+			gameLocal.Printf( "MP_LOADOUT slot=%d weapons=0x%x current=%d ammo=%d powerups=0x%x armor=%d\n", slot,
+							  player->inventory.weapons, currentWeapon, ammo, player->inventory.powerups,
+							  player->inventory.armor );
 		}
 		gameLocal.Printf( "MP_PLAYER slot=%d bot=%d team=%d health=%d spectating=%d wantSpectate=%d ingame=%d score=%d teamScore=%d\n",
 			slot, botManager.IsBot( slot ), player->team, player->health, player->spectating,
