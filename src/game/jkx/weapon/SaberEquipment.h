@@ -1,6 +1,10 @@
 #pragma once
 
 namespace jkx {
+inline int SaberStyleBits( ) {
+	return gameLocal.GameVariant( ) == gameVariant_t::JK3MP ? 3 : 2;
+}
+
 inline const idDict *SaberDefinition( const char *name ) {
 	if ( !*name || strlen( name ) > 64 ||
 		 strspn( name, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_" ) != strlen( name ) ) {
