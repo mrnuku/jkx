@@ -994,7 +994,9 @@ def academy_spawn(args):
         'waitMsec 1100\nset in_presentationViewProbeZoom 1\nwaitMsec 740\n'
         'set in_presentationViewProbeZoom 0\nwaitMsec 1300\n')
     if args.team_power:
-        allocations = (allocations[0 if args.team_power == "heal" else 1],) * 2
+        # Request rank-three offense to test a committed stance across the team-change respawn.
+        request = "7-1-011000000001000333" if args.team_power == "heal" else "7-2-011000000000100333"
+        allocations = ((request,),) * 2
     arena_name = "jk3/" + args.academy_spawn
     if not (RUNTIME / f"jkx/maps/{arena_name}.proc").is_file():
         raise FileNotFoundError(arena_name)
@@ -1027,7 +1029,7 @@ def academy_spawn(args):
                 command = 'force_healother' if args.team_power == 'heal' else 'force_forcepowerother'
                 prepare = ('set in_presentationViewProbeAttack 1\nwaitMsec 4500\nset in_presentationViewProbeAttack 0\n'
                            if args.team_power == 'heal' else 'waitMsec 2500\n')
-                actions = ('waitMsec 2500\nset ui_team Marine\nwaitMsec 4500\n_impulse0\nwaitMsec 2000\n' +
+                actions = ('waitMsec 1500\n_impulse59\nwaitMsec 1000\nset ui_team Marine\nwaitMsec 4500\n_impulse0\nwaitMsec 2000\n' +
                            (prepare + f'{command}\nwaitMsec 500\n{command}\n' if i == 2 else
                             ('_impulse56\nwaitMsec 5000\n' * 8 if args.team_power == 'energy' else 'waitMsec 7000\n')) +
                            'waitMsec 1800\necho ACADEMY_SPAWN_END\n')
@@ -1051,6 +1053,9 @@ def academy_spawn(args):
             time_ms, remaining, before, after = map(int, events[0])
             if remaining != 50 or before >= after or after != min(100, before + 50):
                 raise RuntimeError(events)
+            styles = re.findall(r"JKX_FFA_START slot=1 life=\d+ weapons=5 ammo=100 style=(\d+)", authority)
+            if styles[-2:] != ["1", "2"]:
+                raise RuntimeError(f"Expected fresh fast stance then retained medium stance, got {styles}")
             key = "hp" if heal else "energy"
             recipient = clients[0].read_text(errors="replace")
             samples = re.findall(rf"JKX_MOVE client=0 .*?frame=(\d+) replay=0 .*?{key}=(\d+)", recipient)
@@ -1081,7 +1086,7 @@ def academy_spawn(args):
                     predicted = list(dict.fromkeys(re.findall(cut, local)))
                     if phases != predicted or [row[3] for row in phases] != ["1", "2", "4"]:
                         raise RuntimeError(f"Saber sequence mismatch {phases} vs {predicted}")
-                    style = min(int(powers[15]), 2)
+                    style = 1  # Fresh Academy sessions start fast even at offense rank three.
                     if any(int(row[4]) != style or not row[5].startswith(f"BOTH_{prefix}{style}_")
                            for prefix, row in zip("SAR", phases)):
                         raise RuntimeError(f"Saber pose mismatch for style {style} in {phases}")
@@ -1191,7 +1196,8 @@ def run(args):
                     "waitMsec 2000\nset in_presentationViewProbeAttack 0\nwaitMsec 800\n")
                 if args.academy_contact:
                     # FFA starts with the saber equipped. Keep the target on its free pistol.
-                    actions = actions.replace("_impulse1", "_impulse0").replace("_impulse2", "")
+                    # Keep the existing medium contact baseline by cycling from fast.
+                    actions = actions.replace("_impulse1", "_impulse0").replace("_impulse2", "_impulse59")
                 if args.idle_blade and i == 2:
                     actions = ("waitMsec 1500\nset in_movementProbe _forward\nwaitMsec 800\n"
                                'set in_movementProbe ""\nwaitMsec 2200\n')
