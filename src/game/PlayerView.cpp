@@ -8,6 +8,7 @@
 
 #include "Game_local.h"
 #include "jkx/weapon/SaberClash.h"
+#include "jkx/jk3sp/script/Campaign.h"
 #include "jkx/hud/ClassicHud.h"
 #include "gamesys/ScriptedDepthOfField.h"
 #include "gamesys/CinematicDepthOfField.h"
@@ -1652,6 +1653,8 @@ void idPlayerView::RenderPlayerView( idUserInterface *hud, bool menuPaused ) {
 
 		ScreenFade();
 	}
+
+	jkxCampaign::Draw( *player );
 
 	if ( net_clientLagOMeter.GetBool() && gameLocal.isClient && !( gameLocal.GetDemoState() == DEMO_PLAYING && ( gameLocal.IsServerDemoPlaying() || gameLocal.IsTimeDemo() ) ) ) {
 		gameLocal.lagometer.Draw();
