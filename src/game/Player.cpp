@@ -5802,7 +5802,7 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 			} else {
 				vehicleController.DrawHUD( );
 			}
-			if ( !jk2Emplaced && cursor && health > 0 && weaponWheelBlend <= 0.01f ) {
+			if ( !jk2Emplaced && !classicMount && cursor && health > 0 && weaponWheelBlend <= 0.01f ) {
 				// mekberg: adjustable crosshair size.
 				int crossSize = cvarSystem->GetCVarInteger( "g_crosshairSize" );
 				crossSize = crossSize - crossSize % 8;

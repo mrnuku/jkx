@@ -135,6 +135,32 @@ bool jkxMount::RemoveDriver( int position, bool force ) {
 	return true;
 }
 
+// SP CG_ScanForCrosshairEntity distinguishes exposed riders from enclosed pilots.
+// The camera boom is never a firing origin.
+bool jkxMount::GetNominalShotRay( idVec3 &start, idVec3 &direction ) {
+	const rvVehiclePosition *seat = GetPosition( 0 );
+	if ( !seat->GetDriver( ) || !seat->fl.inputValid || health <= 0 ||
+		 gameLocal.time < spawnArgs.GetInt( "boardingUntil" ) ) {
+		return false;
+	}
+	if ( spawnArgs.GetBool( "legacy_walker" ) ) {
+		const int index = spawnArgs.GetBool( "sideGuns" ) ? 3 : 1;
+		idVec3	  offset;
+		if ( spawnArgs.GetInt( va( "armDamage%d", index ) ) > 40 || !TagPoint( va( "muzzle%d", index ), offset ) ) {
+			return false;
+		}
+		start	  = physicsObj.GetOrigin( ) + offset * viewAxis;
+		direction = seat->mInputAngles.ToForward( );
+	} else if ( seat->fl.driverVisible ) {
+		start	  = seat->GetDriver( )->GetEyePosition( );
+		direction = seat->mInputAngles.ToForward( );
+	} else {
+		start	  = physicsObj.GetOrigin( );
+		direction = viewAxis[ 0 ];
+	}
+	return true;
+}
+
 void jkxMount::GetEyePosition( int position, idVec3 &origin, idMat3 &axis ) {
 	const rvVehiclePosition *seat = GetPosition( position );
 	axis						  = seat->fl.inputValid ? seat->mInputAngles.ToMat3( ) : viewAxis;
