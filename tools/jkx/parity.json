@@ -113,7 +113,7 @@
           "classification": "specialized",
           "owner": "src/tools/q3converter/Q3Vehicles.inl:Vehicles",
           "decisionOwner": "JKX",
-          "notes": "Native profiles resolve equipment, actor definitions, NPC hulls and model choices. Sound and effect dependencies remain open.",
+          "notes": "Native profiles resolve mounted shot definitions, muzzle tags, equipment, actor definitions, NPC hulls and model choices. Sound and effect dependencies remain open.",
           "status": {
             "behavior": "partial"
           }
@@ -191,7 +191,7 @@
           "classification": "exclusive",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/vehicle/Mount.cpp:jkxMount::ProcessMoveCommandsJK3",
-          "notes": "The body driver tag seats Jaden and Classic reads speed, health and turbo recharge. Throttle feeds Q4 physics. Airborne input preserves momentum and hover support applies profile friction. Mounted combat, complete terrain transitions and autonomous control remain open.",
+          "notes": "The body driver tag seats Jaden and Classic reads speed, health and turbo recharge. Throttle feeds Q4 physics. Airborne input preserves momentum and hover support applies profile friction. Mounted lasers fire through the configured muzzles. Complete terrain transitions and autonomous control remain open.",
           "status": {
             "behavior": "partial"
           }
@@ -275,7 +275,7 @@
           "classification": "exclusive",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/vehicle/Mount.cpp:jkxMount::ProcessMoveCommandsJK3",
-          "notes": "Forward, braking and reverse commands feed Q4 physics. Mounted combat, complete terrain transitions and autonomous control remain open.",
+          "notes": "Forward, braking and reverse commands feed Q4 physics. Primary and alternate mounted shots consume ammo. Complete terrain transitions and autonomous control remain open.",
           "status": {
             "behavior": "partial"
           }
@@ -317,7 +317,7 @@
           "classification": "exclusive",
           "owner": "src/game/jkx/jk3sp/vehicle/Pilot.inl:jkxNPC::PilotMasterUpdate",
           "decisionOwner": "JKX",
-          "notes": "Nearest free speeder within 1000 and same AAS route, retain target, board at 80 and steer through native input. Flank combat, avoidance and loss recovery are incomplete.",
+          "notes": "Nearest free speeder within 1000 and same AAS route, retain target, board at 80 and steer through native input. Forward shots request primary fire. Flank combat, avoidance and loss recovery are incomplete.",
           "status": {
             "behavior": "partial"
           }

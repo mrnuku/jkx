@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "Mount.h"
+#include "../../Projectile.h"
 #include "Boarding.h"
 #include "../jk3sp/vehicle/Movement.h"
 
@@ -76,26 +77,34 @@ void jkxMount::Think( ) {
 	rvVehicle::Think( );
 }
 
+bool jkxMount::TagPoint( const char *prefix, idVec3 &point ) {
+	point = vec3_origin;
+	for ( int i = 0; i < 4; ++i ) {
+		const char *bone = spawnArgs.GetString( va( "%sBone%d", prefix, i ) );
+		if ( !bone[ 0 ] ) {
+			return i > 0;
+		}
+		idVec3				origin;
+		idMat3				axis;
+		const jointHandle_t joint = animator.GetJointHandle( bone );
+		if ( joint == INVALID_JOINT || !animator.GetJointTransform( joint, gameLocal.time, origin, axis ) ) {
+			return false;
+		}
+		point += ( origin + spawnArgs.GetVector( va( "%sPoint%d", prefix, i ) ) * axis ) *
+				 spawnArgs.GetFloat( va( "%sWeight%d", prefix, i ) );
+	}
+	return true;
+}
+
 void jkxMount::AttachRiders( ) {
 	rvVehiclePosition *seat	  = GetPosition( 0 );
 	idActor			  *driver = seat->GetDriver( );
 	if ( !driver || !seat->fl.driverVisible || seat->mDriverJoint == INVALID_JOINT ) {
 		return;
 	}
-	idVec3 point = vec3_origin;
-	for ( int i = 0; i < 4; ++i ) {
-		const char *bone = spawnArgs.GetString( va( "driverBone%d", i ) );
-		if ( !bone[ 0 ] ) {
-			break;
-		}
-		idVec3				origin;
-		idMat3				axis;
-		const jointHandle_t joint = animator.GetJointHandle( bone );
-		if ( joint == INVALID_JOINT || !animator.GetJointTransform( joint, gameLocal.time, origin, axis ) ) {
-			return;
-		}
-		point += ( origin + spawnArgs.GetVector( va( "driverPoint%d", i ) ) * axis ) *
-				 spawnArgs.GetFloat( va( "driverWeight%d", i ) );
+	idVec3 point;
+	if ( !TagPoint( "driver", point ) ) {
+		return;
 	}
 	seat->mDriverOffset = point;
 	const bool	animal	= !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" );
@@ -128,6 +137,7 @@ void jkxMount::RunPrePhysics( ) {
 		DriveATST( *seat );
 	} else {
 		ProcessMoveCommandsJK3( *seat );
+		UpdateWeapons( *seat );
 		AttachRiders( );
 	}
 	if ( spawnArgs.GetBool( "trace_vehicle" ) &&
@@ -296,4 +306,83 @@ void jkxMount::Save( idSaveGame *savefile ) const {
 void jkxMount::Restore( idRestoreGame *savefile ) {
 	savefile->ReadFloat( speed );
 	savefile->ReadInt( turboTime );
+}
+
+// Academy g_vehicles.cpp and g_weapon.cpp. All current SP ground mounts have unlinked muzzles.
+void jkxMount::UpdateWeapons( const rvVehiclePosition &seat ) {
+	for ( int slot = 1; slot <= 2; ++slot ) {
+		const char *weapon = spawnArgs.GetString( va( "veh_weap%d", slot ) );
+		if ( !*weapon ) {
+			continue;
+		}
+		const int maximum  = spawnArgs.GetInt( va( "veh_weap%dAmmoMax", slot ) );
+		const int recharge = spawnArgs.GetInt( va( "veh_weap%dAmmoRechargeMS", slot ) );
+		int		  ammo	   = maximum;
+		spawnArgs.GetInt( va( "rounds%d", slot ), va( "%d", maximum ), ammo );
+		if ( ammo < maximum && recharge > 0 &&
+			 gameLocal.time - spawnArgs.GetInt( va( "lastAmmoInc%d", slot ) ) >= recharge ) {
+			spawnArgs.SetInt( va( "lastAmmoInc%d", slot ), gameLocal.time );
+			spawnArgs.SetInt( va( "rounds%d", slot ), ++ammo );
+		}
+		if ( ( seat.mInputCmd.buttons & ( slot == 1 ? BUTTON_ATTACK : BUTTON_ZOOM ) ) && ammo > 0 &&
+			 gameLocal.time > spawnArgs.GetInt( va( "muzzleWait%d", slot ) ) && IsShootingEnabled( ) &&
+			 seat.GetDriver( )->health > 0 ) {
+			FireVehicleWeapon( seat, slot, weapon, ammo );
+		}
+	}
+}
+
+void jkxMount::FireVehicleWeapon( const rvVehiclePosition &seat, int slot, const char *weapon, int ammo ) {
+	const idDict *info = gameLocal.FindEntityDefDict( va( "jk3_vehicle_weapon_%s", weapon ), false );
+	if ( !info || ammo < info->GetInt( "veh_ammoPerShot" ) ) {
+		return;
+	}
+	const int previous = spawnArgs.GetInt( va( "lastMuzzle%d", slot ) );
+	for ( int i = 0; i < 10; ++i ) {
+		const int index = ( previous + i ) % 10 + 1;
+		if ( idStr::Icmp( weapon, spawnArgs.GetString( va( "veh_weapMuzzle%d", index ) ) ) ) {
+			continue;
+		}
+		idVec3 offset;
+		if ( !TagPoint( va( "muzzle%d", index ), offset ) ) {
+			continue;
+		}
+		idActor	  *driver = seat.GetDriver( );
+		const bool scaled =
+			driver->IsType( idPlayer::Type ) && !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_SPEEDER" );
+		const idDict *definition =
+			gameLocal.FindEntityDefDict( va( scaled ? "mount_player_%s" : "mount_%s", weapon ), false );
+		if ( !definition ) {
+			return;
+		}
+		const idVec3   muzzle = physicsObj.GetOrigin( ) + offset * viewAxis;
+		trace_t		   trace;
+		const idBounds bounds( definition->GetVector( "mins" ), definition->GetVector( "maxs" ) );
+		gameLocal.TraceBounds( this, trace, physicsObj.GetAbsBounds( ).GetCenter( ), muzzle, bounds, MASK_SOLID, this );
+		if ( trace.fraction < 1.0f ) {
+			return;
+		}
+		const idVec3 forward =
+			spawnArgs.GetBool( va( "veh_weap%dAim", slot ) ) ? seat.mInputAngles.ToForward( ) : viewAxis[ 0 ];
+		idEntity *entity = NULL;
+		if ( !gameLocal.SpawnEntityDef( *definition, &entity ) || !entity || !entity->IsType( idProjectile::Type ) ) {
+			if ( entity ) {
+				entity->PostEventMS( &EV_Remove, 0 );
+			}
+			return;
+		}
+		idProjectile *shot = static_cast<idProjectile *>( entity );
+		shot->Create( driver, muzzle, forward, this, driver );
+		shot->Launch( muzzle, forward, vec3_origin );
+		ammo -= info->GetInt( "veh_ammoPerShot" );
+		spawnArgs.SetInt( va( "rounds%d", slot ), ammo );
+		spawnArgs.SetInt( va( "lastMuzzle%d", slot ), index );
+		spawnArgs.SetInt( va( "muzzleWait%d", slot ),
+						  gameLocal.time + spawnArgs.GetInt( va( "veh_weap%dDelay", slot ) ) );
+		if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
+			gameLocal.Printf( "vehicleShot %d %s %s muzzle=%d ammo=%d origin=%s\n", gameLocal.time, GetName( ),
+							  shot->GetEntityDefName( ), index, ammo, muzzle.ToString( 1 ) );
+		}
+		return;
+	}
 }

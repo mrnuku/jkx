@@ -51,6 +51,9 @@ void jkxNPC::PilotSteerVehicle( rvVehicle &ride, idEntity &opponent ) {
 			   : jkx::PilotTurbo( distance, enemySpeed ) ) {
 		cmd.buttons |= BUTTON_ZOOM;
 	}
+	if ( distance < 2000.0f && accuracy > 0.95f ) {
+		cmd.buttons |= BUTTON_ATTACK;
+	}
 	vehicleController.SetInput( cmd, direction.ToAngles( ) );
 }
 

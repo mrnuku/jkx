@@ -87,7 +87,7 @@ static bool VehicleModels( assetSet_t &assets, const idDict &fields, idDict &see
 	return true;
 }
 
-static bool DriverTag( assetSet_t &assets, const idStr &model, idStr &output ) {
+static bool VehicleTags( assetSet_t &assets, const idStr &model, const idDict &fields, idStr &output ) {
 	const idStr		 root = "models/players/" + model + "/";
 	assetReference_t ref;
 	idStr			 skeleton = root + model + ".gla";
@@ -102,24 +102,59 @@ static bool DriverTag( assetSet_t &assets, const idStr &model, idStr &output ) {
 		 !rig.Open( gla.Ptr( ), gla.Num( ) - 1 ) || !mesh.Open( glm.Ptr( ), glm.Num( ) - 1, rig ) ) {
 		return false;
 	}
-	for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
-		glmSurface_t surface;
-		if ( !mesh.ReadSurface( i, surface ) ) {
-			return false;
-		}
-		if ( idStr::Icmp( surface.name, "*driver" ) ) {
+	const bool walker = !idStr::Icmp( fields.GetString( "type" ), "VH_WALKER" );
+	for ( int n = 0; n <= 10; ++n ) {
+		if ( n == 0 ? walker : !fields.FindKey( va( "weapMuzzle%d", n ) ) ) {
 			continue;
 		}
-		ravenTagInfluence_t parts[ 4 ];
-		const int			count = ReadRavenTagOrigin( mesh, rig, i, parts );
-		for ( int j = 0; j < count; ++j ) {
-			output += va( "\"driverBone%d\" \"%s\"\n\"driverPoint%d\" \"%s\"\n\"driverWeight%d\" \"%.8f\"\n", j,
-						  parts[ j ].joint, j, parts[ j ].offset.ToString( 7 ), j, parts[ j ].weight );
+		const idStr tag	   = n ? va( walker ? "*flash%d" : "*muzzle%d", n ) : "*driver";
+		const idStr prefix = n ? va( "muzzle%d", n ) : "driver";
+		bool		found  = false;
+		for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
+			glmSurface_t surface;
+			if ( !mesh.ReadSurface( i, surface ) ) {
+				return false;
+			}
+			if ( tag.Icmp( surface.name ) ) {
+				continue;
+			}
+			ravenTagInfluence_t parts[ 4 ];
+			const int			count = ReadRavenTagOrigin( mesh, rig, i, parts );
+			for ( int j = 0; j < count; ++j ) {
+				output += va( "\"%sBone%d\" \"%s\"\n\"%sPoint%d\" \"%s\"\n\"%sWeight%d\" \"%.8f\"\n", prefix.c_str( ),
+							  j, parts[ j ].joint, prefix.c_str( ), j, parts[ j ].offset.ToString( 7 ), prefix.c_str( ),
+							  j, parts[ j ].weight );
+			}
+			found = count > 0;
+			break;
 		}
-		return count != 0;
+		if ( !found ) {
+			common->Warning( "jkxQ3Convert: missing %s on %s", tag.c_str( ), model.c_str( ) );
+			return false;
+		}
 	}
-	common->Warning( "jkxQ3Convert: missing *driver on %s", model.c_str( ) );
-	return false;
+	return true;
+}
+
+// SP WP_FireVehicleWeapon scales the player's speeder only. NPC pilots use the base shot.
+static void VehicleShot( const idStr &key, const idDict &fields, int scale, idStr &output ) {
+	const idStr name   = ( scale == 1 ? "mount_" : "mount_player_" ) + key;
+	const int	splash = fields.GetInt( "splashDamage" ) * scale;
+	output += "entityDef " + name + "_hit {\n\"inherit\" \"emplaced_damage\"\n";
+	output += va( "\"damage\" \"%d\"\n}\n", fields.GetInt( "damage" ) * scale );
+	if ( splash > 0 ) {
+		output += "entityDef " + name + "_blast {\n\"inherit\" \"emplaced_damage\"\n";
+		output += va( "\"damage\" \"%d\"\n\"radius\" \"%g\"\n}\n", splash, fields.GetFloat( "splashRadius" ) * scale );
+	}
+	output += "entityDef " + name + " {\n\"inherit\" \"emplaced_projectile\"\n\"def_damage\" \"" + name + "_hit\"\n";
+	if ( splash > 0 ) {
+		output += "\"def_splash_damage\" \"" + name + "_blast\"\n";
+	}
+	const float halfWidth  = fields.GetFloat( "width" ) * 0.5f;
+	const float halfHeight = fields.GetFloat( "height" ) * 0.5f;
+	output += va( "\"velocity\" \"%g 0 0\"\n\"fuse\" \"10\"\n", fields.GetFloat( "speed" ) );
+	output += va( "\"mins\" \"%g %g %g\"\n\"maxs\" \"%g %g %g\"\n}\n", -halfWidth, -halfWidth, -halfHeight, halfWidth,
+				  halfWidth, halfHeight );
 }
 
 static bool VehicleActor( assetSet_t &assets, const idList<assetReference_t> &sources, const idStr &key,
@@ -142,7 +177,7 @@ static bool VehicleActor( assetSet_t &assets, const idList<assetReference_t> &so
 	output += "\"title\" \"jk3\"\n\"spawnclass\" \"jkxMount\"\n\"use_combat_bbox\" \"1\"\n\"sound_bone\" \"origin\"\n";
 	output += va( "\"def_position\" \"mount_%s_position\"\n\"mins\" \"-%d -%d 0\"\n\"maxs\" \"%d %d %d\"\n", seat,
 				  radius, radius, radius, radius, height );
-	if ( type.Icmp( "VH_WALKER" ) && !DriverTag( assets, model, output ) ) {
+	if ( !VehicleTags( assets, model, fields, output ) ) {
 		return false;
 	}
 	skins += "|";
@@ -252,6 +287,13 @@ static bool VehicleRecords( assetSet_t &assets, bool equipment, idDict &weapons,
 				output += "\t\"veh_" + field->GetKey( ) + "\" \"" + field->GetValue( ) + "\"\n";
 			}
 			output += "}\n\n";
+			if ( equipment &&
+				 ( !key.Icmp( "swoop_laser" ) || !key.Icmp( "atst_laser" ) || !key.Icmp( "atst_rocket" ) ) ) {
+				VehicleShot( key, fields, 1, output );
+				if ( !key.Icmp( "swoop_laser" ) ) {
+					VehicleShot( key, fields, 20, output );
+				}
+			}
 			audit += prefix + key + " " + source + "\n";
 		}
 		if ( lex.HadError( ) ) {
