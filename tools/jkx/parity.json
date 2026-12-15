@@ -279,7 +279,7 @@
           "classification": "exclusive",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/vehicle/Mount.cpp:jkxMount::ProcessMoveCommandsJK3",
-          "notes": "Forward, braking and reverse commands feed Q4 physics. Primary and alternate mounted shots consume ammo. Complete terrain transitions and autonomous control remain open.",
+          "notes": "Forward, braking and reverse commands feed Q4 physics. Primary and alternate mounted shots consume ammo. Classic shows the primary reserve. Complete terrain transitions and autonomous control remain open.",
           "status": {
             "behavior": "partial"
           }
