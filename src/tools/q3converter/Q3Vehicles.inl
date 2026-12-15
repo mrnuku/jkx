@@ -87,6 +87,41 @@ static bool VehicleModels( assetSet_t &assets, const idDict &fields, idDict &see
 	return true;
 }
 
+static bool DriverTag( assetSet_t &assets, const idStr &model, idStr &output ) {
+	const idStr		 root = "models/players/" + model + "/";
+	assetReference_t ref;
+	idStr			 skeleton = root + model + ".gla";
+	if ( !assets.Find( skeleton, ref ) ) {
+		skeleton = root + "model.gla";
+	}
+	idList<byte> glm;
+	idList<byte> gla;
+	glmView_t	 mesh;
+	glaView_t	 rig;
+	if ( !Source( assets, root + "model.glm", glm ) || !Source( assets, skeleton, gla ) ||
+		 !rig.Open( gla.Ptr( ), gla.Num( ) - 1 ) || !mesh.Open( glm.Ptr( ), glm.Num( ) - 1, rig ) ) {
+		return false;
+	}
+	for ( int i = 0; i < mesh.SurfaceCount( ); ++i ) {
+		glmSurface_t surface;
+		if ( !mesh.ReadSurface( i, surface ) ) {
+			return false;
+		}
+		if ( idStr::Icmp( surface.name, "*driver" ) ) {
+			continue;
+		}
+		ravenTagInfluence_t parts[ 4 ];
+		const int			count = ReadRavenTagOrigin( mesh, rig, i, parts );
+		for ( int j = 0; j < count; ++j ) {
+			output += va( "\"driverBone%d\" \"%s\"\n\"driverPoint%d\" \"%s\"\n\"driverWeight%d\" \"%.8f\"\n", j,
+						  parts[ j ].joint, j, parts[ j ].offset.ToString( 7 ), j, parts[ j ].weight );
+		}
+		return count != 0;
+	}
+	common->Warning( "jkxQ3Convert: missing *driver on %s", model.c_str( ) );
+	return false;
+}
+
 static bool VehicleActor( assetSet_t &assets, const idList<assetReference_t> &sources, const idStr &key,
 						  const idDict &fields, idStr &output ) {
 	idDict npc;
@@ -107,6 +142,9 @@ static bool VehicleActor( assetSet_t &assets, const idList<assetReference_t> &so
 	output += "\"title\" \"jk3\"\n\"spawnclass\" \"jkxMount\"\n\"use_combat_bbox\" \"1\"\n\"sound_bone\" \"origin\"\n";
 	output += va( "\"def_position\" \"mount_%s_position\"\n\"mins\" \"-%d -%d 0\"\n\"maxs\" \"%d %d %d\"\n", seat,
 				  radius, radius, radius, radius, height );
+	if ( type.Icmp( "VH_WALKER" ) && !DriverTag( assets, model, output ) ) {
+		return false;
+	}
 	skins += "|";
 	int start = 0;
 	int count = 0;

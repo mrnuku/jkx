@@ -712,6 +712,16 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 		out += "}\n";
 		return true;
 	}
+	if ( family || role == "jaden" ) {
+		for ( int i = 0; i < library.GetNumKeyVals( ); ++i ) {
+			const idKeyValue *entry = library.GetKeyVal( i );
+			const idStr		 &name	= entry->GetKey( );
+			if ( ( !name.Icmpn( "BOTH_VS_", 8 ) || !name.Icmpn( "BOTH_VT_", 8 ) ) && name.Find( "_AT" ) < 0 &&
+				 !BindClip( out, name, entry->GetValue( ) ) ) {
+				return false;
+			}
+		}
+	}
 	// Match the Academy saber animation groups by name, never by the numerical GLA index.
 	if ( !companion ) {
 		for ( int i = 0; i < library.GetNumKeyVals( ); ++i ) {

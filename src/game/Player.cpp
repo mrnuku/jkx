@@ -11938,12 +11938,12 @@ idPlayer::ExitVehicle
 */
 bool idPlayer::ExitVehicle ( bool force ) {
 	const rvVehicle *mounted	 = vehicleController.GetVehicle( );
-	const bool		 jk2Emplaced = mounted != NULL && mounted->IsType( jkxEmplaced::Type );
+	const bool mountedActor = mounted && ( mounted->IsType( jkxEmplaced::Type ) || mounted->IsType( jkxMount::Type ) );
 	if ( !idActor::ExitVehicle ( force ) ) {
 		return false;
 	}
 	vrVehicleYawValid = false;
-	if ( jk2Emplaced && health > 0 ) {
+	if ( mountedActor && health > 0 ) {
 		animator.Clear( ANIMCHANNEL_ALL, gameLocal.time, 0 );
 		UpdateAnimState( );
 		animator.ForceUpdate( );

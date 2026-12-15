@@ -62,7 +62,8 @@ bool jkxMount::RemoveDriver( int position, bool force ) {
 void jkxMount::GetEyePosition( int position, idVec3 &origin, idMat3 &axis ) {
 	const rvVehiclePosition *seat = GetPosition( position );
 	axis						  = seat->fl.inputValid ? seat->mInputAngles.ToMat3( ) : viewAxis;
-	const idVec3 pivot			  = physicsObj.GetOrigin( ) + seat->mEyeOffset * viewAxis;
+	const idVec3 pivot = physicsObj.GetOrigin( ) +
+						 ( seat->fl.driverVisible ? seat->mDriverOffset + idVec3( 0, 0, 30 ) : vec3_origin ) * viewAxis;
 	const idVec3 goal			  = pivot - axis[ 0 ] * spawnArgs.GetFloat( "veh_cameraRange" ) +
 									idVec3( 0, 0, spawnArgs.GetFloat( "veh_cameraVertOffset" ) );
 	trace_t		 trace;
@@ -73,6 +74,43 @@ void jkxMount::GetEyePosition( int position, idVec3 &origin, idMat3 &axis ) {
 void jkxMount::Think( ) {
 	// Keep Q4's seat and physics tick without accumulating a second root delta.
 	rvVehicle::Think( );
+}
+
+void jkxMount::AttachRiders( ) {
+	rvVehiclePosition *seat	  = GetPosition( 0 );
+	idActor			  *driver = seat->GetDriver( );
+	if ( !driver || !seat->fl.driverVisible || seat->mDriverJoint == INVALID_JOINT ) {
+		return;
+	}
+	idVec3 point = vec3_origin;
+	for ( int i = 0; i < 4; ++i ) {
+		const char *bone = spawnArgs.GetString( va( "driverBone%d", i ) );
+		if ( !bone[ 0 ] ) {
+			break;
+		}
+		idVec3				origin;
+		idMat3				axis;
+		const jointHandle_t joint = animator.GetJointHandle( bone );
+		if ( joint == INVALID_JOINT || !animator.GetJointTransform( joint, gameLocal.time, origin, axis ) ) {
+			return;
+		}
+		point += ( origin + spawnArgs.GetVector( va( "driverPoint%d", i ) ) * axis ) *
+				 spawnArgs.GetFloat( va( "driverWeight%d", i ) );
+	}
+	seat->mDriverOffset = point;
+	const bool	animal	= !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" );
+	const char *pose	= animal ? "BOTH_VT_IDLE1" : "BOTH_VS_IDLE";
+	if ( gameLocal.time < turboTime ) {
+		pose = animal ? "BOTH_VT_TURBO" : "BOTH_VS_TURBO";
+	} else if ( animal && speed > 0 ) {
+		pose = speed > spawnArgs.GetFloat( "veh_speedMax" ) * 0.275f ? "BOTH_VT_RUN_FWD" : "BOTH_VT_WALK_FWD";
+	}
+	idAnimator *rider = driver->GetAnimator( );
+	const int	clip  = rider->GetAnim( pose );
+	if ( clip && rider->CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) != clip ) {
+		rider->ClearAllAnims( gameLocal.time, 0 );
+		rider->CycleAnim( ANIMCHANNEL_ALL, clip, gameLocal.time, 0 );
+	}
 }
 
 void jkxMount::RunPrePhysics( ) {
@@ -90,6 +128,7 @@ void jkxMount::RunPrePhysics( ) {
 		DriveATST( *seat );
 	} else {
 		ProcessMoveCommandsJK3( *seat );
+		AttachRiders( );
 	}
 	if ( spawnArgs.GetBool( "trace_vehicle" ) &&
 		 gameLocal.time / 250 != ( gameLocal.time - gameLocal.GetMSec( ) ) / 250 ) {
