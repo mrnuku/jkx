@@ -18,6 +18,7 @@ bool InKnockdown( const idAnimBlend &legs, int now );
 
 class jkxNPC : public idAI {
 public:
+	void FinishPilotSidearm( );
 	int PlayNumberedVoice( const char *key, int variant, bool interrupt = false );
 	void Charm( idPlayer &caster, int duration );
 	void BeginControl( );

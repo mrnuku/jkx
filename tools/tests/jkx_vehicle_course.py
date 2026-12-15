@@ -649,6 +649,39 @@ def pilot_loss(q4, restore, detour):
         raise RuntimeError("Pilot did not retire after losing sight beyond the perimeter")
 
 
+def sidearm(q4, side, restore):
+    y = -370 if side == "left" else -1166
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                "set g_skill 1", "devmap jk3/vehicle_course", "waitMsec 1200", "god",
+                "setviewpos -1250 -768 72 0 180 0",
+                'spawn jk3_vehicle_swoop name ride angle 0 origin "-1700 -768 3" trace_vehicle 1 neverDormant 1',
+                'spawn academy_saboteursniper pilot 1 name scout team 1 origin "-1980 -768 4" angle 0 neverDormant 1',
+                "waitMsec 2140", f"setviewpos -1700 {y} 72 0 0 0", "waitMsec 2300", "quit"]
+    if restore:
+        commands[-2:-2] = ["waitMsec 400", "saveGame course_sidearm", "wait 15", "loadGame course_sidearm"]
+    log = run_course(q4, "vehicle-course-side-" + side, commands)
+    if restore and not re.search(r"pilotPose .*?Saved 'course_sidearm'.*?loading a v.*?vehicleShot ", log, re.S):
+        raise RuntimeError("Did not restore during a mounted blaster attack")
+    shots = re.findall(r"^pilotShot (\d+) scout side=(-?\d) alignment=(\S+) refire=(\d+)", log, re.M)
+    poses = re.findall(r"^pilotPose (\d+) ride BOTH_VS_AT([LR])_G clip=(\d+)", log, re.M)
+    velocity = re.findall(r"^pilotBolt \d+ scout velocity=(\S+) (\S+) (\S+)", log, re.M)
+    print(shots, poses, velocity)
+    sign = 1 if side == "left" else -1
+    if len(velocity) != len(shots) or any(sign * float(y) <= abs(float(x)) for x, y, _ in velocity):
+        raise RuntimeError("Pilot projectile did not leave on the selected side")
+    if not shots or not poses or len(poses) != len(shots) or "WEAPON_SHOT actor=scout weapon=weapon_e11 alt=0" not in log:
+        raise RuntimeError("Pilot sidearm or its attack animation missing")
+    for i, (start, direction, alignment, refire) in enumerate(shots):
+        if float(alignment) < -0.20 or float(alignment) > 0.20 or int(refire) <= 0:
+            raise RuntimeError("Invalid pilot alignment or refire")
+        if int(direction) != (-1 if side == "left" else 1) or poses[i][1] != side[0].upper():
+            raise RuntimeError("Incorrect pilot shot direction")
+        if i and int(start) < int(shots[i-1][0]) + int(shots[i-1][3]):
+            raise RuntimeError("Repeated sidearm discharge during cooldown")
+    if not re.search(r"^vehicleShot \d+ ride ", log, re.M):
+        raise RuntimeError("Pilot failed to resume forward fire")
+
+
 def pilot(q4, skill, mounted_clips):
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
                 f"set g_skill {skill}", "devmap jk3/vehicle_course", "waitMsec 1200", "god",
@@ -820,6 +853,7 @@ if __name__ == "__main__":
     parser.add_argument("--destroy", action="store_true")
     parser.add_argument("--hud", action="store_true")
     parser.add_argument("--pilot", action="store_true")
+    parser.add_argument("--sidearm", choices=("left", "right"))
     parser.add_argument("--pilot-clips", action="store_true")
     parser.add_argument("--skill", type=int, choices=(0, 1, 2), default=1)
     parser.add_argument("--fire", action="store_true")
@@ -877,6 +911,8 @@ if __name__ == "__main__":
         pursuit(args.q4, args.restore)
     elif args.autonomous:
         autonomous(args.q4, args.autonomous, args.skill)
+    elif args.sidearm:
+        sidearm(args.q4, args.sidearm, args.restore)
     elif args.pilot or args.pilot_clips:
         pilot(args.q4, args.skill, args.pilot_clips)
     else:

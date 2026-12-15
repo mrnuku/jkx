@@ -54,6 +54,27 @@ constexpr bool StartSlideBrake( int now, int turboUntil, bool flying, int forwar
 	return now > turboUntil && !flying && forward < 0 && ( roll > 25.0f || roll < -25.0f );
 }
 
+enum class pilotAttack_t {
+	NONE,
+	FORWARD,
+	AIM_SIDE,
+	FIRE_SIDE
+};
+
+// AI_GalakMech.cpp Pilot_Steer_Vehicle. Aim and fire have distinct cones.
+constexpr pilotAttack_t PilotAttack( float distance, float accuracy ) {
+	if ( distance >= 2000 ) {
+		return pilotAttack_t::NONE;
+	}
+	if ( accuracy > 0.95f ) {
+		return pilotAttack_t::FORWARD;
+	}
+	if ( accuracy <= -0.60f || accuracy >= 0.60f ) {
+		return pilotAttack_t::NONE;
+	}
+	return accuracy > -0.20f && accuracy < 0.20f ? pilotAttack_t::FIRE_SIDE : pilotAttack_t::AIM_SIDE;
+}
+
 constexpr bool PilotAccelerate( float distance, float enemySpeed, float accuracy, bool riding ) {
 	return ( !riding && accuracy > 0.99f && distance < 500.0f ) || ( distance > 500.0f && enemySpeed > 20.0f ) ||
 		   distance > 1000.0f;

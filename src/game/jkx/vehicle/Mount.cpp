@@ -132,8 +132,12 @@ static jkxWeaponSaber *RiderSaber( idActor *driver ) {
 
 bool jkxMount::RemoveDriver( int position, bool force ) {
 	jkxWeaponSaber *saber = spawnArgs.GetBool( "riderSaber" ) ? RiderSaber( GetPosition( 0 )->GetDriver( ) ) : NULL;
+	idActor		   *previous = GetPosition( 0 )->GetDriver( );
 	if ( !rvVehicleAnimated::RemoveDriver( position, force ) ) {
 		return false;
+	}
+	if ( previous && previous->IsType( jkxNPC::Type ) && previous->spawnArgs.FindKey( "pilotSide" ) ) {
+		static_cast<jkxNPC *>( previous )->FinishPilotSidearm( );
 	}
 	if ( saber ) {
 		saber->EndRiderAttack( );
@@ -146,6 +150,8 @@ bool jkxMount::RemoveDriver( int position, bool force ) {
 	}
 	spawnArgs.Delete( "riderSaber" );
 	spawnArgs.Delete( "pilotSpeed" );
+	spawnArgs.Delete( "pilotShotPose" );
+	spawnArgs.Delete( "pilotPoseUntil" );
 	spawnArgs.Delete( "pilotAvoidSide" );
 	spawnArgs.Delete( "ramFrames" );
 	spawnArgs.Delete( "slideBraking" );
@@ -419,6 +425,32 @@ void jkxMount::AttachRiders( ) {
 	if ( !animal && !spawnArgs.GetBool( "vehFlying" ) && gameLocal.time >= turboTime &&
 		 gameLocal.time < spawnArgs.GetInt( "riderLanding" ) ) {
 		return;
+	}
+	if ( gameLocal.time < spawnArgs.GetInt( "pilotPoseUntil" ) && driver->IsType( jkxNPC::Type ) ) {
+		return;
+	}
+	const int side = driver->spawnArgs.GetInt( "pilotSide" );
+	if ( side && !animal && driver->IsType( jkxNPC::Type ) ) {
+		const int until = driver->spawnArgs.GetInt( "pilotShotUntil" );
+		if ( gameLocal.time < until ) {
+			const char *attack = side < 0 ? "BOTH_VS_ATL_G" : "BOTH_VS_ATR_G";
+			const int	anim   = rider->GetAnim( attack );
+			if ( anim ) {
+				if ( spawnArgs.GetInt( "pilotShotPose" ) != until ) {
+					spawnArgs.SetInt( "pilotShotPose", until );
+					rider->ClearAllAnims( gameLocal.time, 0 );
+					rider->PlayAnim( ANIMCHANNEL_ALL, anim, gameLocal.time, 0 );
+					spawnArgs.SetInt( "pilotPoseUntil", rider->CurrentAnim( ANIMCHANNEL_ALL )->GetEndTime( ) );
+					if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
+						gameLocal.Printf( "pilotPose %d %s %s clip=%d\n", gameLocal.time, GetName( ), attack, anim );
+					}
+				}
+				return;
+			}
+		}
+		if ( !idStr::Icmp( pose, "BOTH_VS_IDLE" ) ) {
+			pose = "BOTH_VS_IDLE_G";
+		}
 	}
 	if ( !animal && speed < -0.018f * spawnArgs.GetFloat( "veh_speedMax" ) ) {
 		pose = "BOTH_VS_REV";
