@@ -43,3 +43,7 @@ The default skin failed at the first lbody surface in models.shader. [Material p
 ## Driver course
 
 [Course builder](../../tools/build/vehicle_arena.py) uses the existing isolated profile. Its two worldspawns load player_pit and player_jaden respectively. Both native builds generated matching geometry, collision and aas32 CRCs within each title and 7,425 valid probes out of 7,425 at one bounce with surface lights at 3. No campaign map was touched. Vehicle hull route clearance and mounted input remain separate checks.
+
+## Campaign seat handoff
+
+The [mobile seat](../../src/game/jkx/vehicle/Mount.cpp "jkxMount::AddDriver") accepts one eligible driver. The Q4 controller retains occupancy, binding and clear exit responsibility. The [course fixture](../../tools/tests/jkx_vehicle_course.py) used ordinary Use and Jump on the Academy walker. At 2192 ms the seat accepted player1 and the camera moved behind the walker. At 4480 ms Q4 released it without force. This test isolated handoff, before throttle integration. Moving transfers, direction gates, pilot ownership and destruction remain open.
