@@ -94,6 +94,30 @@ def pursuit(q4, restore):
                 raise RuntimeError(f"Check pilot cooldown across restore {name}: {prior}, {resumed[:2]}")
 
 
+def jump_off(q4, family):
+    if family not in ("animal", "speeder"):
+        raise ValueError("Choose animal or speeder for the moving jump")
+    profile, radius = FAMILIES[family]
+    aim = "32 0 0" if family == "speeder" else "0"
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                "set g_skill 1", "devmap jk3/vehicle_course", "waitMsec 1200",
+                f'spawn jk3_vehicle_{profile} name ride angle 0 origin "-2500 -768 3" trace_vehicle 1 neverDormant 1 focusLength_enter 80',
+                "waitMsec 450", f"setviewpos {-2500-radius-28} -768 72 {aim}", "waitMsec 400",
+                "openq4_testInput 160 use", "waitMsec 1200", "openq4_testInput 2000 run forward 127",
+                "waitMsec 1800", "openq4_testInput 80 jump right 127 forward 127 run", "waitMsec 100",
+                "openq4_testInput 400 run forward 127", "waitMsec 350",
+                "openq4_viewReport", "openq4_testInput 48 jump", "waitMsec 48", "openq4_viewReport",
+                "waitMsec 180", "openq4_viewReport", "waitMsec 1100", "openq4_viewReport", "quit"]
+    log = run_course(q4, "vehicle-course-jump-" + family, commands)
+    launches = re.findall(r"^jumpOff \d+ ride velocity=(\S+) \S+ (\S+)", log, re.M)
+    views = re.findall(r"openq4_viewReport: \d+ origin (\S+) \S+ (\S+).*? vehicle (\d+)", log)
+    print(family, launches, views)
+    if len(launches) != 1 or [v[2] for v in views] != ["1", "0", "0", "0"]:
+        raise RuntimeError("Unexpected moving dismount ownership")
+    if float(launches[0][0]) < 150 or float(launches[0][1]) < 200 or float(views[2][1]) <= float(views[1][1]) or float(views[3][1]) > 75:
+        raise RuntimeError("Missing jump impulse or recovery")
+
+
 def ram(q4, side, restore):
     sign = 1 if side == "right" else -1
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
@@ -376,6 +400,7 @@ if __name__ == "__main__":
     parser.add_argument("--fire", action="store_true")
     parser.add_argument("--autonomous", choices=("jk2", "jk3"))
     parser.add_argument("--detour", action="store_true")
+    parser.add_argument("--jump-off", action="store_true")
     parser.add_argument("--ram", choices=("left", "right"))
     parser.add_argument("--ramp", action="store_true")
     parser.add_argument("--impact", action="store_true")
@@ -383,7 +408,9 @@ if __name__ == "__main__":
     parser.add_argument("--loss", action="store_true")
     parser.add_argument("--pair", action="store_true")
     args = parser.parse_args()
-    if args.ram:
+    if args.jump_off:
+        jump_off(args.q4, args.family)
+    elif args.ram:
         ram(args.q4, args.ram, args.restore)
     elif args.ramp:
         ramp(args.q4)
