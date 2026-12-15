@@ -9,6 +9,7 @@
 #include "../framework/BuildVersion.h"
 
 #include "jkx/ai/AlertEvents.h"
+#include "jkx/jk3sp/script/Campaign.h"
 #include "jkx/ai/Squad.h"
 #include "jkx/weapon/SaberMoveController.h"
 #include "awakening/MissionScripts.h"
@@ -3909,6 +3910,7 @@ void idGameLocal::MapShutdown( void ) {
 	}
 
 	// openQ4: a camera rig ends with its level, and puts its lens back
+	jkxCampaign::FreePortrait( );
 	gameCameraRig.MapShutdown();
 
 	// openQ4 (PAD-03): no aim assistance outlives the map

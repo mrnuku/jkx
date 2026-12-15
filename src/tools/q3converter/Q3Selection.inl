@@ -235,6 +235,11 @@ bool Selection( assetSet_t &assets ) {
 			common->Warning( "jkxQ3Convert: invalid mission acknowledgment %s (%s)", key.c_str( ), source.c_str( ) );
 			return false;
 		}
+		const int end = source.Find( '/', 12 );
+		if ( source.Find( "sound/chars/" ) != 0 || end <= 12 ) {
+			return false;
+		}
+		media.fields.Set( idStr( "speaker_" ) + missions[ i ], source.Mid( 12, end - 12 ) );
 		media.fields.Set( key, target );
 	}
 	for ( const char *language : languages ) {

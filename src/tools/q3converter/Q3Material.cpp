@@ -772,6 +772,7 @@ void materialPlan_t::Clear( ) {
 	nativeReflectionGain	   = 0;
 	nativeReflectionStage	   = -1;
 	reflectionModulatesDestination = false;
+	reflectionDoubleModulate	   = false;
 	nativeReflectionAlpha		   = false;
 	replacedEnvironmentStages = 0;
 	enabledDetailStages		  = 0;
@@ -1140,7 +1141,8 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			continue;
 		}
 		if ( stage.sourceAlphaSpecular ) {
-			const bool afterGlow = kept == 2 && plan.stages[ 1 ].glow && plan.stages[ 1 ].blend == MATERIAL_ADD;
+			const bool afterGlow = kept == 2 && ( plan.stages[ 1 ].glow || plan.reflectionDoubleModulate ) &&
+								   plan.stages[ 1 ].blend == MATERIAL_ADD;
 			const bool opaqueModelBase =
 				( kept == 1 || afterGlow ) && plan.stages[ 0 ].diffuse &&
 				( plan.stages[ 0 ].alphaTest != MATERIAL_ALPHA_NONE || plan.stages[ 0 ].sourceLightingDiffuse ||
@@ -1261,13 +1263,15 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			plan.sourceCrystalReflectionUv = true;
 			++plan.approximations;
 		}
+		const bool doubleModulate =
+			stage.sourceFactor == FACTOR_DST_COLOR && stage.destinationFactor == FACTOR_SRC_COLOR;
 		const bool modulateDestination =
 			stage.sourceFactor == FACTOR_DST_COLOR && stage.destinationFactor == FACTOR_ONE;
 		const bool alphaWeighted = stage.blend == MATERIAL_ALPHA_ADD && stage.constantAlpha;
 		if ( stage.environment && kept > 0 && !plan.sourceSprite && !plan.nativeReflectionImage[ 0 ] &&
 			 !plan.replacedEnvironmentStages &&
-			 ( stage.blend == MATERIAL_ADD || alphaWeighted || modulateDestination ) && stage.image[ 0 ] != '$' &&
-			 strcmp( stage.image, "_white" ) != 0 && !stage.clamp && !stage.constantRgb &&
+			 ( stage.blend == MATERIAL_ADD || alphaWeighted || modulateDestination || doubleModulate ) &&
+			 stage.image[ 0 ] != '$' && strcmp( stage.image, "_white" ) != 0 && !stage.clamp && !stage.constantRgb &&
 			 !stage.sourceLightingDiffuse && !stage.sourceAlphaSpecular && !stage.animated && stage.frameCount == 1 &&
 			 ( stage.modifierCount == 0 ||
 			   ( stage.modifierCount == 1 && stage.modifiers[ 0 ].kind == materialStage_t::UV_SCROLL ) ) &&
@@ -1283,6 +1287,7 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 				plan.reflectionScroll[ 1 ] = stage.modifiers[ 0 ].values[ 1 ];
 			}
 			plan.reflectionModulatesDestination = modulateDestination;
+			plan.reflectionDoubleModulate		= doubleModulate;
 			plan.nativeReflectionStage = kept;
 			plan.nativeSpecular		  = false;
 			++plan.approximations;
@@ -1391,7 +1396,10 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		}
 		const bool straightAlpha =
 			settings.actorFill && actorAlpha && stage.blend == MATERIAL_ALPHA && !plan.sourceSprite;
-		if ( straightAlpha || ( actorAlpha && ambientVertexLitBase && !plan.sourceOnlyVertexLighting ) ||
+		// Single-pass pilot visors modulate the framebuffer with both authored color factors.
+		const bool actorFilter = settings.actorFill && actorAlpha && stage.sourceFactor == FACTOR_DST_COLOR &&
+								 stage.destinationFactor == FACTOR_SRC_COLOR;
+		if ( actorFilter || straightAlpha || ( actorAlpha && ambientVertexLitBase && !plan.sourceOnlyVertexLighting ) ||
 			 vertexLitAlphaOverlay || vertexLitCutoutOverlay || ( bactaShell && stage.sourceLightingDiffuse ) ) {
 			// A native diffuse interaction would discard the authored alpha blend.
 			++plan.approximations;
@@ -1399,7 +1407,8 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		if ( ( kept != 0 && stage.blend == MATERIAL_OPAQUE && !vertexLitCutoutOverlay ) ||
 			 ( stage.depthWrite && !stage.diffuse ) ||
 			 ( stage.sourceLightingDiffuse && !stage.diffuse && !ambientVertexLitBase && !straightAlpha &&
-			   !additiveGlow && !invertedMask && !bactaShell && !vertexLitAlphaOverlay && !vertexLitCutoutOverlay ) ) {
+			   !actorFilter && !additiveGlow && !invertedMask && !bactaShell && !vertexLitAlphaOverlay &&
+			   !vertexLitCutoutOverlay ) ) {
 			plan.stages.Clear( );
 			return Fail( source, diagnostic, MATERIAL_UNSUPPORTED,
 						 source.Directive( source.Stage( i )->firstDirective )->firstToken );
@@ -1877,7 +1886,9 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	imageOffset = 0;
 	for ( int i = 0; i <= plan.stages.Num( ); ++i ) {
 		if ( reflection && i == plan.nativeReflectionStage ) {
-			out.Text( plan.reflectionModulatesDestination ? "{\nblend gl_dst_color, gl_one\n" : "{\nblend add\n" );
+			out.Text( plan.reflectionDoubleModulate			? "{\nblend gl_dst_color, gl_src_color\n"
+					  : plan.reflectionModulatesDestination ? "{\nblend gl_dst_color, gl_one\n"
+															: "{\nblend add\n" );
 			if ( plan.reflectionScroll[ 0 ] || plan.reflectionScroll[ 1 ] ) {
 				out.Text( "scroll time * " );
 				out.Scalar( plan.reflectionScroll[ 0 ] );

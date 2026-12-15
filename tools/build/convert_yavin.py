@@ -749,12 +749,15 @@ def publish_duelists(base, run, *, gaits_only=False):
     print("Academy duelist skins", len(jobs), "published files", len(keys))
 
 
-def publish_followup_cast(base, run, ceremony=False):
+def publish_followup_cast(base, run, ceremony=False, portraits=False):
     task = "ceremony" if ceremony else "followup"
     prefix = "academy1" if ceremony else "y1b"
     game = PROFILE / "jkx"
     installed = RUNTIME / "jkx"
     receipt = ROOT / ".tmp/jkx" / ("academy1-cast.json" if ceremony else "yavin-followup-cast.json")
+    if portraits:
+        task, prefix = "portraits", "portrait"
+        receipt = receipt.with_name("portraits-cast.json")
     previous = json.loads(receipt.read_text()) if receipt.exists() else {}
     for key, digest in previous.items():
         if sha256((installed / key).read_bytes()).hexdigest() != digest:
@@ -1157,6 +1160,7 @@ def main():
         publish_movies(base, run)
         return
     if args.step in ("selection", "presentation"):
+        publish_followup_cast(base, run, portraits=True)
         publish_campaign(base, run, "selection", "jk3-selection.json")
         if args.step == "selection":
             return

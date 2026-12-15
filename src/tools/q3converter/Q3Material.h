@@ -156,6 +156,7 @@ struct materialPlan_t {
 	float					reflectionScroll[ 2 ]		   = { };
 	float					nativeReflectionGain		 = 0;
 	int						nativeReflectionStage		 = -1;
+	bool					reflectionDoubleModulate	   = false;
 	bool					reflectionModulatesDestination = false;
 	bool					nativeReflectionAlpha		 = false;
 	int						replacedEnvironmentStages	 = 0;

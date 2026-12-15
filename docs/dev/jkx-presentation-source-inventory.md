@@ -201,3 +201,7 @@ Academy SP [mounted primary reserve](jkx-vehicle-source-inventory.md#primary-amm
 Vehicle audio uses positional Q4 channels. See [occupied mount sounds](jkx-vehicle-source-inventory.md#occupied-mount-sounds) for the import counts, missing turbo asset and muted checks.
 
 Academy mounts distinguish vehicle-following and stationary audio. See [shift and flyby playback](jkx-vehicle-source-inventory.md#shift-and-flyby-playback).
+
+#### Academy animated response speakers
+
+See [Animated response speakers](jkx-mission-source-inventory.md#animated-response-speakers--2026-12-15) for the JK3SP-only presentation path and evidence.
