@@ -3782,6 +3782,7 @@ struct runLink_t {
 	void		   *loadContext;
 	icarusSound_t	sound;
 	void		   *soundContext;
+	bool			actorSpawn;
 	int				instructions = 0;
 };
 
@@ -3847,7 +3848,7 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 	}
 	idStr::snPrintf( link.failurePath, sizeof( link.failurePath ), "%s", link.bindings[ index ].path );
 	if ( !WriteIcarusLinkedScript( script, link.bindings[ index ].stem, &link.output, link.result, link.sound,
-								   link.soundContext, &link.bindings ) ) {
+								   link.soundContext, &link.bindings, link.actorSpawn && depth == 0 ) ) {
 		return false;
 	}
 	link.instructions += link.result.instructions;
@@ -3858,7 +3859,8 @@ static bool LinkIcarusRun( runLink_t &link, const icarusView_t &script, int inde
 
 bool WriteIcarusScriptWithRuns( const icarusView_t &script, const char *sourcePath, const char *stem, idFile *file,
 								icarusTranslation_t &result, char ( &failurePath )[ 512 ], uint64_t &remainingWork,
-								icarusRunLoad_t load, void *loadContext, icarusSound_t sound, void *soundContext ) {
+								icarusRunLoad_t load, void *loadContext, icarusSound_t sound, void *soundContext,
+								bool actorSpawn ) {
 	result			  = icarusTranslation_t( );
 	failurePath[ 0 ]  = '\0';
 	runBinding_t root = { };
@@ -3867,7 +3869,8 @@ bool WriteIcarusScriptWithRuns( const icarusView_t &script, const char *sourcePa
 		return false;
 	}
 	idStr::snPrintf( root.stem, sizeof( root.stem ), "%s", stem );
-	runLink_t link = { { }, { }, result, failurePath, remainingWork, stem, load, loadContext, sound, soundContext };
+	runLink_t link = { { },	 { },		  result, failurePath,	remainingWork, stem,
+					   load, loadContext, sound,  soundContext, actorSpawn };
 	link.bindings.Append( root );
 	idStr::snPrintf( failurePath, sizeof( failurePath ), "%s", root.path );
 	if ( !LinkIcarusRun( link, script, 0, 0 ) ) {

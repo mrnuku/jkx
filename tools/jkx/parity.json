@@ -2491,6 +2491,51 @@
       }
     },
     {
+      "id": "mission.spawn-loops",
+      "weight": 1,
+      "area": "mission",
+      "outcomes": {
+        "scope": "Bind indefinite root loops only to the spawning actor",
+        "lifetime": "Observe actor death interrupting a linked spawn loop"
+      },
+      "variants": {
+        "jk2sp": {
+          "excluded": "Academy-only campaign adapter.",
+          "reference": "jkx-mission-source-inventory.md"
+        },
+        "jk2mp": {
+          "excluded": "No SP campaign scripting.",
+          "reference": "jkx-mission-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": [
+            "icarus/Sequencer.cpp:CSequencer::Run"
+          ],
+          "decisionOwner": "JKX",
+          "classification": "exclusive",
+          "notes": "JKX grants actor lifetime only to the root spawn program and uses native Q4 threads to execute it.",
+          "status": {
+            "scope": "implemented",
+            "lifetime": "open"
+          },
+          "owner": "src/tools/q3converter/Q3Icarus.cpp:LinkIcarusRun",
+          "reference": "jkx-mission-source-inventory.md#academy-spawn-loop-ownership",
+          "reviewed": [
+            "icarus/Sequencer.cpp:CSequencer::Run"
+          ],
+          "ownershipPlan": {
+            "owner": "JKX",
+            "confidence": "Confirmed",
+            "basis": "JKX grants actor lifetime only to the root spawn program and uses native Q4 threads to execute it."
+          }
+        },
+        "jk3mp": {
+          "excluded": "No SP campaign scripting.",
+          "reference": "jkx-mission-source-inventory.md"
+        }
+      }
+    },
+    {
       "id": "mission.alignment", "weight": 1, "area": "mission",
       "outcomes": {"silent": "Complete an objective without notification", "status": "Expose alignment status to ICARUS", "team": "Apply the dark-side allegiance and saber policy"},
       "variants": {
