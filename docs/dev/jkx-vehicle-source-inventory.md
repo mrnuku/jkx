@@ -143,7 +143,7 @@ The current disposition below supersedes earlier open questions only where a lat
 | Area | Staged evidence | Still open |
 |---|---|---|
 | Import | Five Swoops, two Tauntauns, configurable walker, separate Outcast walker assets. Six Jaden libraries resolve 61 rider aliases each. | Scripted spawns, variant skin selection, equipment effects and nonstandard pilot rigs. |
-| Control | Use, forward and Jump on both legacy walkers and eight Academy profiles. Swoop ramp traversal, moving jump exits, directional entry, interrupted animal boarding and unoccupied pack travel passed. Moving Swoop transfers passed both directions with a compatible pilot. | Banks, obstructed exits, pilot saber choices, animal threat reactions and long routes. |
+| Control | Use, forward and Jump on both legacy walkers and eight Academy profiles. Swoop ramp traversal, moving jump exits, directional entry, interrupted animal boarding and unoccupied pack travel passed. Moving Swoop transfers passed both directions with a compatible pilot. | Banks, obstructed exits, pilot saber choices, animal alert flight and long routes. |
 | Combat | Both legacy banks, configurable walker and Swoop launches. Three medium autonomous walker runs per title. Paired pilot reload, gate detour, contact expiry, stationary target damage, walker component masks and lateral player rams passed. | Projectile joint attribution, damage effects, pilot ramming and hit rates, multiple obstacles, extended tactics and loss of control. |
 | Presentation | Seated rider and camera checks on four profiles, Classic gauges, primary ammunition row, projected reticle, style handoff, shift and flyby requests. | Empty ammunition, targeting colors, exhaust, damage effects, Stock visuals and full camera transitions. |
 | Regression | Native policy, material and synthetic map checks. Shared controller stayed in the unified module. | Live stationary gun, mixed-title occupants and multiplayer regression. No campaign or stock maps tested. |
@@ -272,3 +272,7 @@ Academy SP [Pilot_Steer_Vehicle](../../references/OpenJK/code/game/AI_GalakMech.
 In --transfer brake a left tap initiated a ram at 5472. The enemy maintained yaw -0.2 through 5984 against a 5972 deadline. Reverse input produced a slide at -32 degrees at 5536 and released at 5792. The native policy assertions check exact time, bank and turbo boundaries.
 
 [Master update](../../references/OpenJK/code/game/AI_GalakMech.cpp#L265) distinguishes lost enemies during confusion from ordinary departures. The --transfer confused fixture injected the existing confusion deadline and cleared the pilot's enemy. The released Swoop accelerated to 1125 units/s at 5376 and struck the wall at 9312. This tests the response, not the player cast. The right transfer still passed through reload.
+
+## Academy animal reactions and Mind Trick
+
+The staged Academy course ran a player rank-one Mind Trick at 1808 ms. With a mid-effect reload, the animal held X = -1800 and speed zero from 2000 through 11760, then resumed at 137.5 units/s by 12752. Both herd and mounted animal reloads passed. Reproduce with `jkx_vehicle_course.py --reactions --restore`, `--herd --restore` and `--family animal --restore`. Long routes, terrain transitions and alert-driven flight remain unqualified.

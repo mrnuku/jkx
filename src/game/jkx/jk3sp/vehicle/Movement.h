@@ -1,6 +1,20 @@
 #pragma once
 
 namespace jkx {
+enum class animalReaction_t {
+	APPROACH,
+	STOP,
+	FLEE,
+	NORMAL
+};
+
+constexpr animalReaction_t AnimalReaction( int now, int charm, int confusion, int alert ) {
+	return now < charm		 ? animalReaction_t::APPROACH
+		   : now < confusion ? animalReaction_t::STOP
+		   : now < alert	 ? animalReaction_t::FLEE
+							 : animalReaction_t::NORMAL;
+}
+
 // ProcessMoveCommands uses increments per 60 Hz reference frame in all three families.
 constexpr float VehicleSpeedJK3( float speed, int forward, float speedInc, float speedIdleDec, float speedIdle,
 								 float speedMin, float speedMax ) {

@@ -492,3 +492,7 @@ The [pilot course](jkx-vehicle-source-inventory.md#pilot-acquisition-and-control
 Academy [unoccupied animal decisions](jkx-vehicle-source-inventory.md#unoccupied-animals) belong to the mount. Driver input and scripted movement preempt them.
 
 Academy pilots relinquish control during the [moving seat handoff](jkx-vehicle-source-inventory.md#moving-seat-handoff). Their own throw animation controls the release deadline.
+
+## Academy animal reactions and Mind Trick
+
+Academy AI_Animal.cpp and g_navigator.cpp prioritize charm approach, confusion stop, then investigation flight before normal steering. JKX consumes these deadlines on unoccupied animals, shares the leader's trailing point, separates neighbours and slows near the goal. Retail disables automatic proximity fear. The course verified herd travel after reload and a player-induced stop. Alert and charm triggers remain unverified. Neither Outcast path supplies this mount behavior. Academy MP is separate.
