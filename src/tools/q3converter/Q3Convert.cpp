@@ -10351,7 +10351,7 @@ struct placedMd3Export_t {
 
 static bool ExportStaticMd3( const char *base, const char *member, const char *stem, idList<idStr> *published = NULL,
 							 const char *entityModeShader = NULL, const placedMd3Export_t *placed = NULL,
-							 bool sourcePath = false );
+							 bool sourcePath = false, int *modelFrames = NULL );
 
 // Keep the retail model hierarchy. Source subdirectories disambiguate equal basenames.
 static idStr StaticModelPath( const char *member, const idVec3 &scale ) {
@@ -10508,7 +10508,13 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		const bool displaySaber = entities.Equal( *type, "weapon_saber" ) && saberType &&
 								  entities.Equal( *saberType, "player" ) && spawnFlags &&
 								  entities.Equal( *spawnFlags, "65" );
-		const bool placed		= displaySaber || cinematicProp || entities.Equal( *type, "misc_model_static" );
+		// USE_NOT_BREAK alone is an externally animated prop. Do not
+		// absorb destructible or player-usable entities into static scenery.
+		const bool animated = entities.Equal( *type, "misc_model_breakable" ) && spawnFlags &&
+							  entities.Equal( *spawnFlags, "64" ) && entities.Find( i, "script_targetname" ) &&
+							  !entities.Find( i, "health" ) && !entities.Find( i, "usescript" ) &&
+							  !entities.Find( i, "target" );
+		const bool placed	= animated || displaySaber || cinematicProp || entities.Equal( *type, "misc_model_static" );
 		const bool tag	  = entities.Equal( *type, "ref_tag" );
 		const bool exit	  = entities.Equal( *type, "target_level_change" );
 		const int  goal	  = NavGoalSize( entities, *type );
@@ -10810,6 +10816,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			continue;
 		}
 		runner.scriptedMover = cinematicProp;
+		runner.modelFrames	 = animated ? -1 : 0;
 		if ( displaySaber ) {
 			if ( !entities.Vector( i, "angles", runner.placedAngles, found ) || !found ) {
 				return false;
@@ -10878,7 +10885,8 @@ static bool ExportPlacedModels( const char *base, const char *scene, assetSet_t 
 			}
 			--work;
 			const mapScriptRunner_t &previous = campaign.entries[ j ];
-			if ( previous.placedModel[ 0 ] != '\0' && strcmp( runner.placedSource, previous.placedSource ) == 0 &&
+			if ( previous.placedModel[ 0 ] != '\0' && !runner.modelFrames && !previous.modelFrames &&
+				 strcmp( runner.placedSource, previous.placedSource ) == 0 &&
 				 memcmp( runner.placedScale, previous.placedScale, sizeof( runner.placedScale ) ) == 0 &&
 				 ( outputNamespace.academy ||
 				   memcmp( runner.placedAngles, previous.placedAngles, sizeof( runner.placedAngles ) ) == 0 ) ) {
@@ -10897,9 +10905,13 @@ static bool ExportPlacedModels( const char *base, const char *scene, assetSet_t 
 				pose.placedScale[ axis ] = scale[ axis ];
 			}
 			const placedMd3Export_t placed = { pose, assets, externalMemory + PathMemory( owned ), work, output };
-			const idStr				path   = StaticModelPath( runner.placedSource, scale );
+			idStr					path   = StaticModelPath( runner.placedSource, scale );
+			if ( runner.modelFrames ) {
+				path.SetFileExtension( "md3" );
+			}
 			if ( size_t( path.Length( ) ) >= sizeof( runner.placedModel ) ||
-				 !ExportStaticMd3( base, runner.placedSource, NULL, &owned, NULL, &placed, true ) ) {
+				 !ExportStaticMd3( base, runner.placedSource, NULL, &owned, NULL, &placed, true,
+								   runner.modelFrames ? &runner.modelFrames : NULL ) ) {
 				common->Warning( "jkxQ3Convert: cannot export Academy model %s at entity %d", runner.placedSource,
 								 runner.sourceEntity );
 				return false;
@@ -14314,7 +14326,8 @@ static bool SameModelFile( const char *first, const char *second ) {
 }
 
 static bool ExportStaticMd3( const char *base, const char *member, const char *stem, idList<idStr> *published,
-							 const char *entityModeShader, const placedMd3Export_t *placed, bool sourcePath ) {
+							 const char *entityModeShader, const placedMd3Export_t *placed, bool sourcePath,
+							 int *modelFrames ) {
 	char logical[ 512 ];
 	if ( ( !sourcePath && ( !idGameDirPolicy::IsPortableSegment( stem ) || strlen( stem ) > 180 ) ) ||
 		 !archiveView_t::Normalize( member, logical ) || idStr::Cmpn( logical, "models/", 7 ) != 0 ||
@@ -14325,8 +14338,13 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 	const idVec3 scale = placed == NULL ? idVec3( 1, 1, 1 )
 										: idVec3( placed->runner.placedScale[ 0 ], placed->runner.placedScale[ 1 ],
 												  placed->runner.placedScale[ 2 ] );
-	const idStr	 output =
-		sourcePath ? StaticModelPath( logical, scale ) : outputNamespace.Assets( "models" ) + stem + ".lwo";
+	idStr output = sourcePath ? StaticModelPath( logical, scale ) : outputNamespace.Assets( "models" ) + stem + ".lwo";
+	if ( modelFrames ) {
+		if ( !sourcePath || scale != idVec3( 1, 1, 1 ) ) {
+			return false;
+		}
+		output.SetFileExtension( "md3" );
+	}
 	const idStr pending = output + ".pending";
 	const bool	exists	= fileSystem->ReadFile( output, NULL ) >= 0;
 	if ( ( exists && !sourcePath ) || fileSystem->ReadFile( pending, NULL ) >= 0 ) {
@@ -14355,13 +14373,15 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 	limits.memoryLimit -= size_t( assets.MemoryBytes( ) );
 	limits.maximumReferences -= assets.Diagnostic( ).references;
 	idList<surfaceMesh_t> meshes;
-	if ( !ReadStaticMd3( bytes.Ptr( ), bytes.Num( ), limits, meshes ) ) {
+	if ( !ReadStaticMd3( bytes.Ptr( ), bytes.Num( ), limits, meshes, modelFrames ) ) {
 		common->Warning( "jkxQ3Convert: malformed or unsupported static MD3 %s", logical );
 		return false;
 	}
-	bytes.Clear( );
+	if ( !modelFrames ) {
+		bytes.Clear( );
+	}
 
-	uint64_t meshBytes = uint64_t( meshes.NumAllocated( ) ) * sizeof( surfaceMesh_t );
+	uint64_t meshBytes = bytes.Num( ) + uint64_t( meshes.NumAllocated( ) ) * sizeof( surfaceMesh_t );
 	uint64_t work	   = limits.maximumReferences;
 	for ( int i = 0; i < meshes.Num( ); ++i ) {
 		const surfaceMesh_t &mesh = meshes[ i ];
@@ -14393,7 +14413,18 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 	bool				 success =
 		BindStaticMd3Materials( assets, meshes, sourcePath ? sharedStem.c_str( ) : stem, meshBytes + held, names,
 								materials, owned, work, outputBudget, entityModeShader, false, sourcePath );
-	if ( success ) {
+	if ( success && modelFrames ) {
+		report				= lwoReport_t( );
+		report.bytesWritten = bytes.Num( );
+		report.materials	= materials.Num( );
+		success				= report.bytesWritten <= outputBudget && BindMd3Frames( bytes, materials );
+		if ( success ) {
+			idFileLocal destination( fileSystem->OpenFileWrite( pending.c_str( ) ) );
+			staged = static_cast<idFile *>( destination ) != NULL;
+			success =
+				staged && destination->Write( bytes.Ptr( ), bytes.Num( ) ) == bytes.Num( ) && destination->Sync( );
+		}
+	} else if ( success ) {
 		lwoSettings_t settings;
 		settings.geometry.limits				   = limits;
 		settings.geometry.limits.maximumReferences = work;
@@ -14433,9 +14464,8 @@ static bool ExportStaticMd3( const char *base, const char *member, const char *s
 			published->Append( output );
 		}
 	}
-	common->Printf( "jkxQ3Convert: exported static MD3 %s -> %s (%u vertices, %u triangles, %d native materials)\n",
-					logical, output.c_str( ), unsigned( report.vertices ), unsigned( report.triangles ),
-					report.materials );
+	common->Printf( "jkxQ3Convert: exported MD3 %s -> %s (%u vertices, %u triangles, %d native materials)\n", logical,
+					output.c_str( ), unsigned( report.vertices ), unsigned( report.triangles ), report.materials );
 	return true;
 }
 

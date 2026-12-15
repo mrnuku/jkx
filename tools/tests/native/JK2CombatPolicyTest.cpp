@@ -225,6 +225,13 @@ static_assert( jkx::BotWeaponCanLead( 3 ) == 0 );
 #include "src/game/jkx/GameVariant.h"
 #include "src/game/jkx/vehicle/Boarding.h"
 #include "src/game/jkx/sp/script/ActorPolicy.h"
+#include "src/game/jkx/sp/script/FramePolicy.h"
+static_assert( jkx::NextModelFrame( 0, 0, 4 ) == 1 );
+static_assert( jkx::NextModelFrame( 4, 0, 4 ) == 4 );
+static_assert( jkx::NextModelFrame( 3, 4, 0 ) == 2 );
+static_assert( jkx::NextModelFrame( 0, 2, 4 ) == 2 );
+static_assert( jkx::SetAnimFrame( 3, 2, 4, 1 ) == 3 );
+static_assert( jkx::SetAnimFrame( 3, 2, 4, 9 ) == 4 );
 static_assert( jkx::ScriptAggression( 1 ) && jkx::ScriptAggression( 5 ) );
 static_assert( !jkx::ScriptAggression( 0 ) && !jkx::ScriptAggression( 6 ) );
 static_assert( jkx::ScriptSurvives( 1, -8, true, false ) );

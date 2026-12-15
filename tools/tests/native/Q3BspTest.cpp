@@ -4327,6 +4327,30 @@ static void TestStaticMd3( ) {
 
 	bspSettings_t		  limits;
 	idList<surfaceMesh_t> meshes;
+	idList<unsigned char> animated;
+	animated.SetNum( 480 );
+	memset( animated.Ptr( ), 0, 480 );
+	memcpy( animated.Ptr( ), bytes, 164 );
+	memcpy( animated.Ptr( ) + 220, surface, 236 );
+	PutInt( animated.Ptr( ) + 76, 2 );
+	PutInt( animated.Ptr( ) + 96, 220 );
+	PutInt( animated.Ptr( ) + 100, 220 );
+	PutInt( animated.Ptr( ) + 104, 480 );
+	PutInt( animated.Ptr( ) + 220 + 72, 2 );
+	PutInt( animated.Ptr( ) + 220 + 104, 260 );
+	animated[ 456 ] = 42;
+	int frames		= 0;
+	Check( !ReadStaticMd3( animated.Ptr( ), animated.Num( ), limits, meshes ) &&
+			   ReadStaticMd3( animated.Ptr( ), animated.Num( ), limits, meshes, &frames ) && frames == 2,
+		   "MD3 animation must require explicit frame retention" );
+	idList<const char *> bindings;
+	bindings.Append( "textures/jk3/switch" );
+	Check( BindMd3Frames( animated, bindings ) && animated[ 456 ] == 42 &&
+			   strcmp( reinterpret_cast<const char *>( animated.Ptr( ) + 340 ), bindings[ 0 ] ) == 0,
+		   "MD3 material binding corrupted a vertex frame" );
+	PutInt( animated.Ptr( ) + 220 + 72, 1 );
+	Check( !ReadStaticMd3( animated.Ptr( ), animated.Num( ), limits, meshes, &frames ),
+		   "MD3 accepted a surface missing a vertex frame" );
 	if ( !ReadStaticMd3( bytes, sizeof( bytes ), limits, meshes ) ) {
 		Check( false, "static MD3 fixture failed to decode" );
 		return;
@@ -7807,6 +7831,25 @@ static void TestIcarusRandomUseScript( ) {
 		   "ICARUS accepted inverted random bounds" );
 }
 
+static void TestAcademyFrameRange( ) {
+	unsigned char bytes[ 256 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
+	int			  offset	   = 8;
+	for ( int i = 0; i < 2; ++i ) {
+		offset = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+		offset = AddCameraFixtureText( bytes, offset, i ? "SET_ENDFRAME" : "SET_STARTFRAME" );
+		offset = AddIcarusLoopFixtureNumber( bytes, offset, i ? 4.0f : 0.0f );
+	}
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && WriteIcarusScript( view, "frames", &output, result ),
+		   "Academy scripted frame range" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	const char *start  = strstr( script, "owner.jkxSetBrushFrame( 3, 0 )" );
+	Check( start && strstr( start, "owner.jkxSetBrushFrame( 2, 4 )" ), "incorrect scripted frame order" );
+}
+
 static void TestAcademySkipFlush( ) {
 	unsigned char bytes[ 256 ] = { 'I', 'B', 'I', 0, 0xc3, 0xf5, 0xc8, 0x3f };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
@@ -8552,6 +8595,7 @@ int main( int argc, char **argv ) {
 	TestIcarusLiteralRotation( );
 	TestIcarusTimedBodyHold( );
 	TestIcarusRandomUseScript( );
+	TestAcademyFrameRange( );
 	TestAcademySkipFlush( );
 	TestIcarusAffectEntryFlush( );
 	TestIcarusAnnouncer( );

@@ -8,8 +8,11 @@ namespace q3converter {
 
 // Import a one-frame model with one material per surface. Tags are validated
 // for bounds and deliberately excluded from the native static geometry.
-bool ReadStaticMd3( const unsigned char *bytes, int length, const bspSettings_t &limits,
-					idList<surfaceMesh_t> &meshes );
+bool ReadStaticMd3( const unsigned char *bytes, int length, const bspSettings_t &limits, idList<surfaceMesh_t> &meshes,
+					int *frameCount = NULL );
+
+// Rebind validated MD3 shader records without changing vertex frames or tags.
+bool BindMd3Frames( idList<unsigned char> &bytes, const idList<const char *> &materials );
 
 // Bake positive scale and a proper Raven row-basis rotation. Cancelled or
 // malformed geometry is discarded rather than exposing a partial transform.

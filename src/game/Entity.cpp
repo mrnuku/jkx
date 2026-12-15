@@ -70,6 +70,7 @@ const idEventDef		AI_SetActor( "jkxSetActor", "sf", 'd' );
 static const idEventDef EV_LoopSound( "jkxLoopSound", "s", 'd' );
 const idEventDef		EV_Objective( "jkxObjective", "sd", 'd' );
 const idEventDef		EV_SetBrushFrame( "jkxSetBrushFrame", "df", 'd' );
+static const idEventDef EV_AdvanceModelFrame( "<advanceModelFrame>" );
 const idEventDef		EV_SetScriptInvisible( "jkxSetInvisible", "f", 'd' );
 const idEventDef		EV_TrySolid( "jkxTrySolid", NULL, 'd' );
 const idEventDef		EV_MakeNonSolid( "jkxMakeNonSolid", NULL, 'd' );
@@ -204,6 +205,7 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_Objective, idEntity::Event_Objective )
 	EVENT( EV_LoopSound, idEntity::Event_LoopSound )
 	EVENT( EV_SetBrushFrame, idEntity::Event_SetBrushFrame )
+	EVENT( EV_AdvanceModelFrame, idEntity::Event_AdvanceModelFrame )
 	EVENT( EV_SetScriptInvisible, idEntity::Event_SetScriptInvisible )
 	EVENT( EV_TrySolid, idEntity::Event_TrySolid )
 	EVENT( EV_MakeNonSolid, idEntity::Event_MakeNonSolid )
