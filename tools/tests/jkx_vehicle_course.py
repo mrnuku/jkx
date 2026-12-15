@@ -709,7 +709,7 @@ def pilot(q4, skill, mounted_clips):
         raise RuntimeError("Pilot failed acquisition, boarding or pursuit")
 
 
-def run(q4, family, restore, destroy, hud, fire):
+def run(q4, family, restore, destroy, hud, fire, turbo=False):
     profile, radius = FAMILIES[family]
     label = "vehicle-course-" + family
     title = "jk2" if family == "legacy" else "jk3"
@@ -761,6 +761,28 @@ def run(q4, family, restore, destroy, hud, fire):
         commands.insert(0, "set cg_hudStyle classic")
         at = commands.index("openq4_testInput 2400 run forward 127")
         commands[at+1:at+2] = ["waitMsec 1850", f'screenshot "screenshots/{label}.png"', "waitMsec 750"]
+    if turbo:
+        if family not in ("speeder", "red") or fire or hud or destroy:
+            raise ValueError("Turbo requires the standard or red Swoop on a normal drive")
+        at = commands.index("openq4_testInput 2400 run forward 127")
+        commands[at:] = ["waitMsec 6000", "set bse_debug 1", "openq4_testInput 650 zoom forward 127", "waitMsec 700"]
+        if restore:
+            commands.extend(["saveGame course_boost", "wait 15", "loadGame course_boost", "wait 3"])
+        commands.extend(["openq4_testInput 400 zoom forward 127", "waitMsec 1650", "quit"])
+        log = run_course(q4, label, commands)
+        bursts = re.findall(r"Playing effect: effects/jk3/ships/swoop_turbo_start at (.*)", log)
+        sounds = re.findall(r"^mountSound (\d+) ride snd_turboStart started=1", log, re.M)
+        frames = [(int(t), float(v), int(end)) for t, v, end in
+                  re.findall(r"^drive (\d+) ride speed=(\S+) origin=.* turbo=([1-9]\d*)", log, re.M)]
+        print(bursts, sounds, frames[:1], frames[-1:])
+        ports = re.findall(r"^turboPort (\d+) ride [12] origin=(.*)", log, re.M)
+        if len(bursts) != 2 or len(sounds) != 1 or [t for t, _ in ports] != sounds * 2 or len({o for _, o in ports}) != 2:
+            raise RuntimeError("Expected one burst at each distinct exhaust and one start sound")
+        if not frames or frames[0][1] <= 900 or len({end for _, _, end in frames}) != 1 or frames[-1][0] <= frames[0][2]:
+            raise RuntimeError("Turbo did not carry one deadline through recharge rejection")
+        if restore and not re.search(r"loading a v.*?^drive \d+ ride .* turbo=[1-9]", log, re.S | re.M):
+            raise RuntimeError("Missing restored boost")
+        return
     log = run_course(q4, label, commands)
     if speeder or animal:
         pose = "BOTH_VT_MOUNT_B" if animal else "BOTH_VS_MOUNTJUMP_L"
@@ -848,6 +870,7 @@ def run(q4, family, restore, destroy, hud, fire):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
+    parser.add_argument("--turbo", action="store_true")
     parser.add_argument("--family", choices=FAMILIES, default="walker")
     parser.add_argument("--restore", action="store_true")
     parser.add_argument("--destroy", action="store_true")
@@ -916,4 +939,4 @@ if __name__ == "__main__":
     elif args.pilot or args.pilot_clips:
         pilot(args.q4, args.skill, args.pilot_clips)
     else:
-        run(args.q4, args.family, args.restore, args.destroy, args.hud, args.fire)
+        run(args.q4, args.family, args.restore, args.destroy, args.hud, args.fire, args.turbo)
