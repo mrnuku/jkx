@@ -26,6 +26,11 @@ static_assert( jkx::TroopCanFire( true, 1499 ) && !jkx::TroopCanFire( true, 1500
 static_assert( !jkx::TroopCanFire( false, 0 ) );
 static_assert( jkx::TroopCanKneel( 0.9f, false, 51, 50 ) && !jkx::TroopCanKneel( 1, false, 51, 50 ) );
 static_assert( !jkx::TroopCanKneel( 0, true, 51, 50 ) && !jkx::TroopCanKneel( 0, false, 50, 50 ) );
+static_assert( jkx::RocketBackoffDelay( 50, false, 5, 0 ) == 0 );
+static_assert( jkx::RocketBackoffDelay( 51, false, 0, 30 ) == 30 );
+static_assert( jkx::RocketBackoffDelay( 51, false, 30, 0 ) == 29 );
+static_assert( jkx::RocketBackoffDelay( 51, false, 1, 0 ) == 0 );
+static_assert( jkx::RocketBackoffDelay( 51, true, 0, 30 ) == 0 );
 static_assert( !jkx::JetJumpRange( true, 255, 31 ) && jkx::JetJumpRange( true, 255, 32 ) );
 static_assert( jkx::JetJumpRange( true, 1200, -1000 ) && !jkx::JetJumpRange( true, 1201, -1000 ) );
 static_assert( !jkx::JetJumpRange( false, 751, 0 ) && !jkx::JetJumpRange( false, 500, -451 ) );

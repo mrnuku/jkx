@@ -300,7 +300,7 @@
           "status": {
             "decision": "partial"
           },
-          "notes": "Yavin1b verified officer takeoff, hover and approach, ground rocket readiness and a blocked crewman jump. Native policy checks explosive range. Rocket lock deadlines and two native hull-checked strafe choices. Native effects sample the weighted jet1 and jet2 tags."
+          "notes": "Yavin1b verified officer takeoff, hover and approach, ground rocket readiness and a blocked crewman jump. Native policy checks explosive range. Rocket lock deadlines and two native hull-checked strafe choices. Native effects sample the weighted jet1 and jet2 tags. RT_Flying_Hunt uses decision-counted backoff and visible pursuit impulses, leaving obstructed distant pursuit to AAS."
         },
         "jk3mp": {
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
