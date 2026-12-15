@@ -363,3 +363,5 @@ See [mobile vehicle ownership and outstanding dependencies](jkx-vehicle-source-i
 ### Academy mobile profiles
 
 [Vehicle course evidence](jkx-vehicle-source-inventory.md#academy-mounted-shots) covers unlinked launch, alternating animated origins and recharge. The mounted owner reads converted equipment data, leaving stationary emplacements and portable weapon selection separate.
+
+[Academy vehicle impacts](jkx-vehicle-source-inventory.md#posed-impact-and-ramp-traversal) measure target health and primary reserve separately.

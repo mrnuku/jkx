@@ -94,6 +94,45 @@ def pursuit(q4, restore):
                 raise RuntimeError(f"Check pilot cooldown across restore {name}: {prior}, {resumed[:2]}")
 
 
+def ramp(q4):
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                "set g_skill 1", "devmap jk3/vehicle_course", "waitMsec 1200",
+                'spawn jk3_vehicle_swoop name ride angle 0 origin "-2500 700 3" trace_vehicle 1 neverDormant 1 focusLength_enter 80',
+                "waitMsec 450", "setviewpos -2552 700 72 32 0 0", "waitMsec 400",
+                "openq4_testInput 160 use", "waitMsec 1000", "openq4_testInput 5400 run forward 127",
+                "waitMsec 5650", "openq4_viewReport", "quit"]
+    log = run_course(q4, "vehicle-course-ramp", commands)
+    points = [(float(x), float(z)) for x, z in re.findall(r"^drive \d+ ride speed=\S+ origin=(\S+) \S+ (\S+)", log, re.M)]
+    print(points)
+    if not any(-640 < x < -128 and z > 145 for x, z in points):
+        raise RuntimeError("Missed the first elevated platform")
+    if not any(x > 1550 and z < 40 for x, z in points):
+        raise RuntimeError("Failed to return to lane height")
+
+
+def impact(q4, family):
+    if family not in ("walker", "speeder"):
+        raise ValueError("Choose walker or speeder for the impact course")
+    profile, radius = FAMILIES[family]
+    aim = "32 0 0" if family == "speeder" else "0"
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                "set g_skill 1", "devmap jk3/vehicle_course", "waitMsec 1200",
+                f'spawn jk3_vehicle_{profile} name ride angle 0 origin "-2500 -768 3" trace_vehicle 1 neverDormant 1 focusLength_enter 80',
+                'spawn jk3_vehicle_atst_vehicle name victim angle 180 origin "-1800 -768 3" neverDormant 1',
+                "waitMsec 450", f"setviewpos {-2500-radius-28} -768 72 {aim}",
+                "waitMsec 400", "openq4_testInput 160 use", "waitMsec 1800",
+                'script "sys.println($victim.getHealth())"', "waitMsec 100", "openq4_testInput 48 attack",
+                "waitMsec 1000", 'script "sys.println($victim.getHealth())"', "waitMsec 200", "quit"]
+    log = run_course(q4, "vehicle-course-impact-" + family, commands)
+    shots = re.findall(r"^vehicleShot \d+ ride (\w+) muzzle=1 ammo=(\d+)", log, re.M)
+    health = [int(x) for x in re.findall(r"^(\d+)$", log, re.M)]
+    expected = ("mount_player_swoop_laser", "1999") if family == "speeder" else ("mount_atst_laser", "49")
+    damage = 200 if family == "speeder" else 75
+    print(family, shots, health)
+    if shots != [expected] or health != [1500, 1500 - damage]:
+        raise RuntimeError(f"Check driver launch and target health {shots} {health}")
+
+
 def herd(q4, restore):
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
                 "set g_skill 1", "devmap jk3/vehicle_course", "waitMsec 1200",
@@ -304,11 +343,17 @@ if __name__ == "__main__":
     parser.add_argument("--fire", action="store_true")
     parser.add_argument("--autonomous", choices=("jk2", "jk3"))
     parser.add_argument("--detour", action="store_true")
+    parser.add_argument("--ramp", action="store_true")
+    parser.add_argument("--impact", action="store_true")
     parser.add_argument("--herd", action="store_true")
     parser.add_argument("--loss", action="store_true")
     parser.add_argument("--pair", action="store_true")
     args = parser.parse_args()
-    if args.herd:
+    if args.ramp:
+        ramp(args.q4)
+    elif args.impact:
+        impact(args.q4, args.family)
+    elif args.herd:
         herd(args.q4, args.restore)
     elif args.loss or args.detour:
         pilot_loss(args.q4, args.restore, args.detour)
