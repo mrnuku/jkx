@@ -28,7 +28,7 @@ void idPlayer::RefreshObjectives( ) {
 		  objective					  = presentation->MatchPrefix( "objective_", objective ) ) {
 		const char *id	  = objective->GetKey( ).c_str( ) + sizeof( "objective_" ) - 1;
 		const int	state = spawnArgs.GetInt( va( "obj_%s", id ) );
-		if ( ( state & jkx::OBJECTIVE_VISIBLE ) == 0 ) {
+		if ( ( state & jkx::OBJECTIVE_VISIBLE ) == 0 || ( state & jkx::OBJECTIVE_FAILED ) ) {
 			continue;
 		}
 		idObjectiveInfo info;
@@ -44,7 +44,8 @@ void idPlayer::RefreshObjectives( ) {
 }
 
 bool idPlayer::SetObjective( const char *id, int action ) {
-	if ( action < jkx::OBJECTIVE_HIDE || action > jkx::OBJECTIVE_CLEAR_ALL ) {
+	if ( action < jkx::OBJECTIVE_HIDE || action > jkx::OBJECTIVE_SUCCEED_SILENT ||
+		 ( action == jkx::OBJECTIVE_SUCCEED_SILENT && gameLocal.CampaignTitle( ) != jkx::GAME_JK3 ) ) {
 		return false;
 	}
 	const idDict *presentation = MissionPresentation( );
@@ -81,6 +82,11 @@ bool idPlayer::SetObjective( const char *id, int action ) {
 	const int	previous = spawnArgs.GetInt( key );
 	const int	state	 = jkx::ObjectiveState( previous, action );
 	spawnArgs.SetInt( key, state );
+	if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 && !idStr::Icmp( id, "LIGHTSIDE_OBJ" ) ) {
+		// Q3_GetFloat exposes the status independent of datapad visibility.
+		const int status = ( state & jkx::OBJECTIVE_FAILED ) ? 2 : ( state & jkx::OBJECTIVE_COMPLETE ) ? 1 : 0;
+		spawnArgs.SetInt( "obj_alignment", status );
+	}
 	spawnArgs.SetBool( "obj_initialized", true );
 	RefreshObjectives( );
 	if ( objectiveSystem != NULL && jkxClassicHud::ClassicHudActive( ) ) {

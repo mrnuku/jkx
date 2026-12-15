@@ -421,6 +421,7 @@ bool AddString( idStr &output, int slot, idStr value ) {
 }
 
 bool Presentation( assetSet_t &assets ) {
+	idStr declaration = "entityDef jk3_presentation\n{\n";
 	for ( const char *language : languages ) {
 		idDict values;
 		idStr  text = "{\n";
@@ -455,19 +456,32 @@ bool Presentation( assetSet_t &assets ) {
 			return false;
 		}
 		text = "{\n";
-		if ( !StringTable( assets, language, "objectives", values ) ||
-			 !AddString( text, 91000001, values.GetString( "YAVIN1_OBJ1" ) ) ||
-			 !AddString( text, 91000002, values.GetString( "YAVIN1_OBJ2" ) ) ||
-			 !StringTable( assets, language, "sp_ingame", values ) ||
-			 !AddString( text, 91000003, values.GetString( "MISSIONFAILED_ROSH" ) ) ||
-			 !WriteText( va( "strings/%s_jk3_objectives.lang", language ), text + "}\n" ) ) {
+		for ( int tableIndex = 0; tableIndex < 2; ++tableIndex ) {
+			const bool	failure = tableIndex == 1;
+			const char *source	= failure ? "sp_ingame" : "objectives";
+			if ( !StringTable( assets, language, source, values ) ) {
+				return false;
+			}
+			for ( int i = 0;; ++i ) {
+				const char *name = AcademyMissionKey( i, failure );
+				if ( !name ) {
+					break;
+				}
+				const int key = AcademyMissionId( name, failure );
+				if ( !AddString( text, key, values.GetString( name ) ) ) {
+					common->Warning( "Missing %s %s entry %s", language, source, name );
+					return false;
+				}
+				if ( !idStr::Icmp( language, "english" ) ) {
+					declaration += va( "\"%s_%s\" \"#str_%d\"\n", failure ? "failure" : "objective", name, key );
+				}
+			}
+		}
+		if ( !WriteText( va( "strings/%s_jk3_objectives.lang", language ), text + "}\n" ) ) {
 			return false;
 		}
 	}
-	return WriteText(
-		"def/jk3_presentation.def",
-		"entityDef jk3_presentation\n{\n\"objective_YAVIN1_OBJ1\" \"#str_91000001\"\n"
-		"\"objective_YAVIN1_OBJ2\" \"#str_91000002\"\n\"failure_MISSIONFAILED_ROSH\" \"#str_91000003\"\n}\n" );
+	return WriteText( "def/jk3_presentation.def", declaration + "}\n" );
 }
 
 // Mounted content can take priority over fs_savepath. Link the fresh

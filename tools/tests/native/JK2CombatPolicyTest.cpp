@@ -229,6 +229,10 @@ static_assert( jkx::ObjectiveState( 0, jkx::OBJECTIVE_SHOW ) == 1 );
 static_assert( jkx::ObjectiveState( 1, jkx::OBJECTIVE_SUCCEED ) == 3 );
 static_assert( jkx::ObjectiveState( 3, jkx::OBJECTIVE_HIDE ) == 2 );
 static_assert( jkx::ObjectiveState( 2, jkx::OBJECTIVE_SHOW ) == 1 );
+static_assert( jkx::ObjectiveState( 3, jkx::OBJECTIVE_FAIL ) == 5 );
+static_assert( jkx::ObjectiveState( 5, jkx::OBJECTIVE_SUCCEED_SILENT ) == 3 );
+static_assert( jkx::ObjectiveState( 4, jkx::OBJECTIVE_SUCCEED_SILENT ) == 2 );
+static_assert( jkx::ObjectiveState( 5, jkx::OBJECTIVE_SHOW ) == 1 );
 
 #include "src/game/jkx/jk3sp/vehicle/Movement.h"
 

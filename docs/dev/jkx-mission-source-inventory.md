@@ -234,3 +234,11 @@ Academy has 272 first failures at SET and 70 at AFFECT. Yavin1 has 22 dry transl
 ### Campaign objective dispatch
 
 M12 looks up the presentation table from the active campaign through MissionPresentation, independently of the player movement bounds and receiving actor title. An unset title, multiplayer or absent world has no table. The shared ObjectiveState decision preserves the existing hidden, shown and completed bits. Native policy checks cover show → succeed → hide → show (1, 3, 2, 1). Before and after extraction the mixed-title Yavin1b test accepted YAVIN1_OBJ2 and rejected KEJIM_POST_OBJ1.
+
+### Academy objective status
+
+The earlier two-objective restriction is superseded. The native [registry](../../src/tools/q3converter/Q3Icarus.cpp "AcademyMissionKey") maps all 97 SP objective identifiers and the 12 failure names with Academy SP_INGAME entries, preserving the original three Yavin keys. The installed English, German, French and Spanish tables exported successfully. Jan, Lando and Warden are residual failure enums without Academy strings or IBI callers. The remaining JKX languages retain their existing Yavin translations.
+
+[FormatObjective](../../src/tools/q3converter/Q3Icarus.cpp "FormatObjective") distinguishes a failed objective from mission failure. [SetObjective](../../src/game/jkx/sp/script/Objectives.inl "idPlayer::SetObjective") clears obsolete status bits on change. Failed entries leave the active list. Academy silent success bypasses both notices. GET reads LIGHTSIDE_OBJ status as pending 0, succeeded 1 or failed 2. The existing obj_ persistence path includes the status. Dark-side team and blade changes from G_CheckPlayerDarkSide and distinct failed-entry graphics remain open.
+
+The staged mixed-title Yavin1b fixture recorded TITLE_ALIGNMENT_OK and TITLE_OBJECTIVES_OK after failing and reopening T2_RANCOR_OBJ2, silently completing LIGHTSIDE_OBJ, then setting failed status and rejecting a Kejim ID. The native campaign audit translated 610 of 1011 Academy roots (+50), including t2_rancor/failed, taspir2/setdark, taspir2/prelightsidechosen and kor1/memad. Outcast remained at 873 of 1356. These later scripts have translation evidence only.
