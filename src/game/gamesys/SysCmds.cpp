@@ -6,6 +6,7 @@
 #include "../jkx/jk3sp/Character.h"
 #include "../jkx/hud/ClassicHud.h"
 #include "../jkx/jk2mp/Holdable.h"
+#include "../jkx/mp/TeamForce.h"
 #include "../jkx/weapon/ArsenalPickupPolicy.h"
 #include "../jkx/weapon/JK2CombatPolicy.h"
 #include "../Target.h"
@@ -1273,6 +1274,14 @@ static void Cmd_UseLightAmpGoggles_f( const idCmdArgs &args ) {
 	player->spawnArgs.SetBool( "disruptor_zoom", false );
 	player->spawnArgs.SetBool( "goggles_active", enable );
 	player->spawnArgs.SetInt( "goggles_drain_time", gameLocal.time );
+}
+
+static void Cmd_ForceTeamPower_f( const idCmdArgs &args ) {
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && gameLocal.GetLocalPlayer( ) ) {
+		const int impulse =
+			!idStr::Icmp( args.Argv( 0 ), "force_healother" ) ? jkx::teamHealImpulse : jkx::teamForceImpulse;
+		cmdSystem->BufferCommandText( CMD_EXEC_INSERT, va( "_impulse%d\n", impulse ) );
+	}
 }
 
 static void Cmd_UseShield_f( const idCmdArgs &args ) {
@@ -6903,6 +6912,9 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "opticsZoomOut", Cmd_AdjustOptics_f, CMD_FL_GAME, "decrease optical magnification" );
 	cmdSystem->AddCommand( "use_lightamp_goggles", Cmd_UseLightAmpGoggles_f, CMD_FL_GAME,
 						   "toggle carried light amplification goggles" );
+	cmdSystem->AddCommand( "force_healother", Cmd_ForceTeamPower_f, CMD_FL_GAME, "heal nearby teammates" );
+	cmdSystem->AddCommand( "force_forcepowerother", Cmd_ForceTeamPower_f, CMD_FL_GAME,
+						   "replenish nearby teammates' Force" );
 	cmdSystem->AddCommand( "use_shield", Cmd_UseShield_f, CMD_FL_GAME, "deploy a carried Outcast portable shield" );
 	cmdSystem->AddCommand( "use_seeker", Cmd_UseSeeker_f, CMD_FL_GAME, "deploy a carried Outcast seeker drone" );
 	cmdSystem->AddCommand( "use_sentry", Cmd_UseSentry_f, CMD_FL_GAME, "place a carried personal assault sentry" );

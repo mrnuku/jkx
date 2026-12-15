@@ -225,6 +225,7 @@ static_assert( jkx::BotWeaponCanLead( 3 ) == 0 );
 #include "src/game/jkx/mp/PlayerDefinition.h"
 #include "src/game/jkx/mp/ForceLoadout.h"
 #include "src/game/jkx/mp/Armor.h"
+#include "src/game/jkx/mp/TeamForce.h"
 #include "src/game/jkx/jk3mp/Pistol.h"
 #include "src/game/jkx/jk3mp/SaberContact.h"
 #include "src/game/jkx/vehicle/Boarding.h"
@@ -2284,3 +2285,11 @@ static_assert( jkx::CheckArmorMP( 60, 24, false, false ).healthDamage == 36 );
 static_assert( jkx::CheckArmorMP( 35, 0, false, false ).healthDamage == 35 );
 static_assert( jkx::CheckArmorMP( 7, 25, true, false ).shieldSpent == 4 );
 static_assert( jkx::CheckArmorMP( 7, 25, false, true ).shieldSpent == 3 );
+
+static_assert( jkx::TeamPowerAmount( 0 ) == 0 && jkx::TeamPowerAmount( 1 ) == 50 );
+static_assert( jkx::TeamPowerAmount( 2 ) == 33 && jkx::TeamPowerAmount( 3 ) == 25 );
+static_assert( jkx::TeamPowerRadius( 1 ) == 256 && jkx::TeamPowerRadius( 2 ) == 384 &&
+			   jkx::TeamPowerRadius( 3 ) == 512 );
+static_assert( !jkx::CanUseTeamPower( 0, 100, 1, 0 ) && !jkx::CanUseTeamPower( 3, 24, 1, 0 ) );
+static_assert( !jkx::CanUseTeamPower( 1, 50, 2000, 2000 ) && jkx::CanUseTeamPower( 1, 50, 2001, 2000 ) );
+static_assert( jkx::TeamPowerCost( 2 ) == 33 && jkx::CanUseTeamPower( 3, 25, 1, 0 ) );

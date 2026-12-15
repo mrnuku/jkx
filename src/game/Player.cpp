@@ -17,6 +17,7 @@
 #include "jkx/mp/Player.h"
 #include "jkx/mp/PlayerDefinition.h"
 #include "jkx/mp/Armor.h"
+#include "jkx/mp/TeamForce.h"
 #include "jkx/gamesys/ForceBindings.h"
 #include "jkx/force/Powers.h"
 #include "jkx/hud/ClassicHud.h"
@@ -12404,6 +12405,12 @@ void idPlayer::PerformImpulse( int impulse ) {
 		if ( currentWeapon == IMPULSE_2 && idealWeapon == currentWeapon && weapon && weapon->ToggleSaber( ) ) {
 			return;
 		}
+	}
+	// Team powers depend on server-only target acceptance. The client already sent EVENT_IMPULSE.
+	if ( ( impulse == jkx::teamHealImpulse || impulse == jkx::teamForceImpulse ) &&
+		 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && IsType( jkxMultiplayerPlayer::Type ) ) {
+		static_cast<jkxMultiplayerPlayer *>( this )->ForceTeamPower( impulse == jkx::teamHealImpulse );
+		return;
 	}
 	if ( IsType( jkxMultiplayerPlayer::GetClassType( ) ) && impulse >= jkx::useShieldImpulse &&
 		 impulse <= jkx::useSeekerImpulse ) {
