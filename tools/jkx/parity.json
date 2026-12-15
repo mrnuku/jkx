@@ -273,7 +273,7 @@
           "classification": "native",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/jk2mp/ArenaPickup.cpp:jkxArenaPickup::RestoreItemPose",
-          "notes": "JKX restores the model skeleton after Q4 reconstructs the render entity. Icon art and pickup eligibility are separate.",
+          "notes": "Q4 pose restoration covers the arena meshes. FFA2 now imports all 47 retail items including three more equipped models and nine loose ammo pickups. Item eligibility is separate.",
           "status": {
             "pose": "implemented"
           },
