@@ -706,7 +706,7 @@ static void TestEntities( ) {
 	arena.entities			  = &mixedEntities;
 	arena.starts			  = markers;
 	arena.startCount		  = 2;
-	arena.jk2Arena			  = true;
+	arena.multiplayerArena	  = true;
 	arena.botLevelFlags		  = 3;
 	testFile_t arenaMap;
 	Check( WriteCollisionMap( mixedBsp, 0, arenaMap, arena, report ) && report.playerStarts == 2,
@@ -718,6 +718,15 @@ static void TestEntities( ) {
 	Check( strstr( arenaText, "\"info_player_start\"\n\"name\" \"q3_start_1\"" ) != NULL &&
 			   strstr( arenaText, "\"info_player_deathmatch\"\n\"name\" \"q3_start_2\"" ) != NULL,
 		   "mixed start classes lost their source identities" );
+	arena.academyScene = true;
+	testFile_t academyMap;
+	Check( WriteCollisionMap( mixedBsp, 0, academyMap, arena, report ) && report.playerStarts == 2,
+		   "Academy multiplayer starts lost" );
+	academyMap.bytes.Append( 0 );
+	const char *academyText = reinterpret_cast<const char *>( academyMap.bytes.Ptr( ) );
+	Check( strstr( academyText, "\"title\" \"jk3\"" ) && !strstr( academyText, "player_jaden" ) &&
+			   !strstr( academyText, "\"title\" \"jk2\"" ),
+		   "Arena leaked campaign or Outcast player identity" );
 	const char vehicles[] =
 		"{ classname worldspawn }\n{ classname NPC_Vehicle origin \"1 2 32\" NPC_type TaunTaun angle 90 }\n"
 		"{ classname NPC_Droid_ATST origin \"4 5 24\" }\n{ classname misc_atst_drivable origin \"7 8 24\" health 1200 "
@@ -747,7 +756,7 @@ static void TestEntities( ) {
 	testFile_t legacy;
 	Check( WriteCollisionMap( vehicleBsp, 0, legacy, course, report ) && report.vehicleCount == 2,
 		   "Outcast walker dispatch" );
-	course.jk2Arena = true;
+	course.multiplayerArena = true;
 	testFile_t multiplayer;
 	Check( WriteCollisionMap( vehicleBsp, 0, multiplayer, course, report ) && report.vehicleCount == 0,
 		   "SP walker leaked into MP" );

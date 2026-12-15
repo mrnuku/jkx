@@ -529,9 +529,9 @@ AcceptBotCommand U - No verified FFA equivalent assigned.
 [game/g_bot.c]
 trap_Cvar_VariableValue U - No verified FFA equivalent assigned.
 G_ParseInfos U - No verified FFA equivalent assigned.
-G_LoadArenasFromFile P conv.ReadJK2Arena Arena metadata enters the native converter.
+G_LoadArenasFromFile P conv.ReadMultiplayerArena Arena metadata enters the native converter.
 G_GetMapTypeBits U - No verified FFA equivalent assigned.
-G_DoesMapSupportGametype P conv.PublishJK2Arena Converted arena declarations expose supported modes only.
+G_DoesMapSupportGametype P conv.PublishMultiplayerArena Converted arena declarations expose supported modes only.
 G_RefreshNextMap U - No verified FFA equivalent assigned.
 G_LoadArenas U - No verified FFA equivalent assigned.
 G_GetArenaInfoByMap U - No verified FFA equivalent assigned.

@@ -769,7 +769,9 @@ void materialPlan_t::Clear( ) {
 		specularColor[ i ] = 0.1f;
 	}
 	nativeReflectionImage[ 0 ] = '\0';
-	nativeReflectionGain	   = 0;
+	nativeReflectionGain		   = 0;
+	reflectionScale[ 0 ]		   = 1;
+	reflectionScale[ 1 ]		   = 1;
 	nativeReflectionStage	   = -1;
 	reflectionModulatesDestination = false;
 	reflectionDoubleModulate	   = false;
@@ -1268,12 +1270,20 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		const bool modulateDestination =
 			stage.sourceFactor == FACTOR_DST_COLOR && stage.destinationFactor == FACTOR_ONE;
 		const bool alphaWeighted = stage.blend == MATERIAL_ALPHA_ADD && stage.constantAlpha;
-		if ( stage.environment && kept > 0 && !plan.sourceSprite && !plan.nativeReflectionImage[ 0 ] &&
-			 !plan.replacedEnvironmentStages &&
-			 ( stage.blend == MATERIAL_ADD || alphaWeighted || modulateDestination || doubleModulate ) &&
+		const bool reflectionBase =
+			i == record->firstStage && record->stageCount > 1 && stage.blend == MATERIAL_OPAQUE &&
+			!stage.constantAlpha &&
+			( stage.modifierCount == 0 ||
+			  ( stage.modifierCount == 1 && stage.modifiers[ 0 ].kind == materialStage_t::UV_SCALE &&
+				stage.modifiers[ 0 ].values[ 0 ] > 0 && stage.modifiers[ 0 ].values[ 0 ] <= 1 &&
+				stage.modifiers[ 0 ].values[ 1 ] > 0 && stage.modifiers[ 0 ].values[ 1 ] <= 1 ) );
+		if ( stage.environment && ( kept > 0 || reflectionBase ) && !plan.sourceSprite &&
+			 !plan.nativeReflectionImage[ 0 ] && !plan.replacedEnvironmentStages &&
+			 ( reflectionBase || stage.blend == MATERIAL_ADD || alphaWeighted || modulateDestination ||
+			   doubleModulate ) &&
 			 stage.image[ 0 ] != '$' && strcmp( stage.image, "_white" ) != 0 && !stage.clamp && !stage.constantRgb &&
 			 !stage.sourceLightingDiffuse && !stage.sourceAlphaSpecular && !stage.animated && stage.frameCount == 1 &&
-			 ( stage.modifierCount == 0 ||
+			 ( reflectionBase || stage.modifierCount == 0 ||
 			   ( stage.modifierCount == 1 && stage.modifiers[ 0 ].kind == materialStage_t::UV_SCROLL ) ) &&
 			 !stage.video && !stage.depthWrite && stage.alphaTest == MATERIAL_ALPHA_NONE && !stage.vertexColor &&
 			 !stage.inverseVertexColor && !stage.glow && stage.alphaWave.kind == materialWave_t::NONE &&
@@ -1282,7 +1292,10 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			memcpy( plan.nativeReflectionImage, stage.image, strlen( stage.image ) + 1 );
 			plan.nativeReflectionGain  = alphaWeighted ? stage.color[ 3 ] : 1.0f;
 			plan.nativeReflectionAlpha = alphaWeighted;
-			if ( stage.modifierCount == 1 ) {
+			if ( reflectionBase && stage.modifierCount == 1 ) {
+				plan.reflectionScale[ 0 ] = stage.modifiers[ 0 ].values[ 0 ];
+				plan.reflectionScale[ 1 ] = stage.modifiers[ 0 ].values[ 1 ];
+			} else if ( stage.modifierCount == 1 ) {
 				plan.reflectionScroll[ 0 ] = stage.modifiers[ 0 ].values[ 0 ];
 				plan.reflectionScroll[ 1 ] = stage.modifiers[ 0 ].values[ 1 ];
 			}
@@ -1336,7 +1349,22 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			}
 			plan.translucent = stage.blend != MATERIAL_OPAQUE;
 			plan.noShadows	 = true;
+		} else if ( kept == 0 && plan.nativeReflectionStage == 0 ) {
+			// The opaque cube already supplies depth. Preserve the covering image's alpha mask.
+			if ( stage.blend != MATERIAL_ALPHA &&
+				 ( stage.sourceFactor != FACTOR_ONE_MINUS_SRC_ALPHA || stage.destinationFactor != FACTOR_SRC_ALPHA ) ) {
+				return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
+			}
+			stage.diffuse	 = false;
+			plan.translucent = false;
 		} else if ( kept == 0 ) {
+			// A depth-writing inverse-alpha grate leaves the destination visible at high alpha.
+			if ( record->stageCount == 1 && stage.depthWrite && plan.sourceNoLightmap && stage.vertexColor &&
+				 stage.sourceFactor == FACTOR_ONE && stage.destinationFactor == FACTOR_SRC_ALPHA &&
+				 stage.alphaTest == MATERIAL_ALPHA_NONE && !stage.animated && !stage.video ) {
+				stage.alphaTest = MATERIAL_ALPHA_LT128;
+				++plan.approximations;
+			}
 			// Lit hair cards also need perforated coverage. Q4 diffuse interactions discard alpha blending.
 			const bool actorCutout =
 				!stage.depthWrite && settings.actorFill && stage.sourceLightingDiffuse && record->stageCount == 1;
@@ -1886,7 +1914,8 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	imageOffset = 0;
 	for ( int i = 0; i <= plan.stages.Num( ); ++i ) {
 		if ( reflection && i == plan.nativeReflectionStage ) {
-			out.Text( plan.reflectionDoubleModulate			? "{\nblend gl_dst_color, gl_src_color\n"
+			out.Text( i == 0								? "{\nblend gl_one, gl_zero\n"
+					  : plan.reflectionDoubleModulate		? "{\nblend gl_dst_color, gl_src_color\n"
 					  : plan.reflectionModulatesDestination ? "{\nblend gl_dst_color, gl_one\n"
 															: "{\nblend add\n" );
 			if ( plan.reflectionScroll[ 0 ] || plan.reflectionScroll[ 1 ] ) {

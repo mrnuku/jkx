@@ -153,6 +153,7 @@ struct materialPlan_t {
 	bool					nativeSpecular			  = false;
 	float					specularColor[ 3 ]		  = { 0.1f, 0.1f, 0.1f };
 	char					nativeReflectionImage[ 512 ] = { 0 };
+	float					reflectionScale[ 2 ]		   = { 1, 1 };
 	float					reflectionScroll[ 2 ]		   = { };
 	float					nativeReflectionGain		 = 0;
 	int						nativeReflectionStage		 = -1;

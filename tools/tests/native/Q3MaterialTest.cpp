@@ -698,6 +698,18 @@ int MaterialFixtures( ) {
 			   strstr( floorText, "blend add\ntexgen reflect\ncubeMap \"textures/test/cube\"" ) != NULL &&
 			   strstr( floorText, "blend specularmap" ) == NULL,
 		   "Kejim floor cubemap stage replaced the lit base or retained the white specular approximation" );
+	const unsigned char grate[] = "textures/test/grate {\nq3map_nolightmap\n{map grate blendFunc GL_ONE GL_SRC_ALPHA "
+								  "depthWrite rgbGen vertex tcMod scale 4 4}\n}";
+	Check( source.Open( grate, sizeof( grate ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.stages[ 0 ].alphaTest == MATERIAL_ALPHA_LT128 && plan.stages[ 0 ].diffuse && !plan.translucent,
+		   "depth-writing grate lost inverse coverage" );
+	const unsigned char metal[] =
+		"textures/test/metal {\n{map metal_env tcGen environment tcMod scale 0.25 0.25}\n"
+		"{map metal blendFunc GL_ONE_MINUS_SRC_ALPHA GL_SRC_ALPHA}\n{map $lightmap blendFunc filter}\n}";
+	Check( source.Open( metal, sizeof( metal ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.nativeReflectionStage == 0 && plan.reflectionScale[ 0 ] == 0.25f && !plan.translucent &&
+			   plan.stages.Num( ) == 1 && !plan.stages[ 0 ].diffuse,
+		   "masked reflection lost its opaque backing or UV scale" );
 	const unsigned char securityGlass[] =
 		"textures/tests/glass_security_border {\nsurfaceparm trans\n"
 		"{map textures/tests/glass2 blendFunc GL_ZERO GL_ONE_MINUS_SRC_COLOR}\n"
