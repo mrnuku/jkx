@@ -1,4 +1,11 @@
 // Raven SP AI_Atst.cpp, wp_atst.cpp and G_DriveATST. Q4 owns both movement and projectile flight.
+const char *jkxMount::ExitWeapon( ) const {
+	if ( !spawnArgs.GetBool( "legacy_walker" ) ) {
+		return NULL;
+	}
+	return GetGameTitle( ) == jkx::GAME_JK2 ? "weapon_bryar" : "weapon_e11";
+}
+
 void jkxMount::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &dir, const char *damageDefName,
 					   float damageScale, int location ) {
 	const int before = health;
