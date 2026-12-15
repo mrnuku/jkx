@@ -1040,6 +1040,40 @@ def check_pickup_joints(text, *, saber_only=False):
         raise RuntimeError(f"Unexpected weapon samples for {saber_only=}: {weapons}")
 
 
+def academy_duel_drop(jobs, clients, log, departing):
+    """Leave a live Duel from either seat or the waiting line."""
+    opponent = 1 - departing
+    for slot, path in enumerate(clients):
+        # Give the survivor a negative round score so the reset is observable.
+        setup = "kill\n" if slot == opponent else ""
+        finish = ("disconnect\n" if slot == departing else
+                  "waitMsec 8500\nopenq4_reportMPState\necho DUEL_SURVIVOR\n")
+        (path.parent.parent / "duel_action.cfg").write_text(
+            'set duelPump ""\n' + setup + 'waitMsec 4500\nopenq4_reportMPState\nwaitMsec 1500\n' + finish)
+    for slot, path in enumerate(clients):
+        if slot != departing:
+            wait(jobs[slot + 1], path, "DUEL_SURVIVOR", timeout=60, server=jobs[0])
+    authority = log.read_text(errors="replace")
+    if f"client {departing} disconnected" not in authority or "JKX_DUEL_RESULT" in authority:
+        raise RuntimeError("Missing server departure or duplicate round review")
+    for slot, path in enumerate(clients):
+        if slot == departing:
+            continue
+        reports = path.read_text(errors="replace").split("MP_STATE time=")
+        for report, finished in zip(reports[-2:], (False, True), strict=True):
+            watching = int(slot == 2 and not finished)
+            wins = int(finished and slot == opponent)
+            record = f"JKX_DUEL_RECORD slot={slot} wins={wins} losses=0"
+            if " phase=3 " not in report.splitlines()[0] or record not in report or not re.search(
+                    rf"MP_LOCAL client={slot} entity={slot} .*?spectating={watching} ", report):
+                raise RuntimeError(f"Expected {record} watching={watching}, got {report[:550]}")
+            if slot == opponent:
+                score = 0 if finished else -1
+                if not re.search(rf"MP_PLAYER slot={slot} .*?score={score} ", report):
+                    raise RuntimeError(f"Expected survivor score {score} in {report[:1200]}")
+    print("Duel disconnect", departing, "winner", opponent if opponent >= 0 else "none")
+
+
 def academy_spawn(args):
     """Check authoritative FFA loadouts and receipt of local player commands for every slot."""
     # Request and expected server correction, in retail MP power order.
@@ -1136,6 +1170,8 @@ def academy_spawn(args):
             clients.append(path)
             token = "JKX_MOVE client=0" if args.team_power and i == 1 else "ACADEMY_SPAWN_END"
             wait(client, path, token, timeout=420, server=server)
+        if args.duel_drop is not None:
+            return academy_duel_drop(jobs, clients, log, args.duel_drop)
         if rotation:
             for slot, path in enumerate(clients):
                 concede = 'forfeit\n' if not args.duel_draw and slot == loser else ''
@@ -3122,10 +3158,12 @@ if __name__ == "__main__":
     scenario.add_argument("--academy-stores", action="store_true")
     scenario.add_argument("--academy-pickup", action="store_true")
     scenario.add_argument("--team-power", choices=("energy", "heal"))
-    parser.add_argument("--duel-draw", action="store_true", help="Resolve a scoreless one-minute Academy Duel")
+    duel_test = parser.add_mutually_exclusive_group()
+    duel_test.add_argument("--duel-drop", type=int, choices=(0, 1, 2))
+    duel_test.add_argument("--duel-draw", action="store_true", help="Resolve a scoreless one-minute Academy Duel")
     args = parser.parse_args()
-    if args.duel_draw and (args.academy_spawn != "duel8" or args.clients != 3):
-        parser.error("--duel-draw requires --academy-spawn duel8 --clients 3")
+    if (args.duel_draw or args.duel_drop is not None) and (args.academy_spawn != "duel8" or args.clients != 3):
+        parser.error("Duel rotation requires --academy-spawn duel8 --clients 3")
     if args.academy_spawn == "duel8" and (args.clients not in (2, 3) or args.academy_teams or args.academy_combat):
         parser.error("Duel requires two or three clients without teams or pistol combat")
     if args.academy_restrictions and (args.academy_spawn != "ffa2" or args.clients != 1 or args.academy_combat

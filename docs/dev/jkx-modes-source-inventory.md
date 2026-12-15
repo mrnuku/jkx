@@ -55,7 +55,9 @@ Neither campaign has tournament standings. Outcast MP AdjustTournamentScores tak
 
 A second staged three-client run with --duel-draw used a one-minute limit and 100 ms latency. Both scores were zero with 100 combined health and armor apiece. The server recorded exactly one result, kept slot 0, retired slot 1 and admitted slot 2. Each local record matched before and after restart. Unequal scores and unequal vitality have deterministic checks only. The native ranking, match commands and managed Duel result contracts passed.
 
-Remaining work includes the tournament win limit, disconnect scoring, full scoreboard presentation and comparing exact ties with retail across platforms.
+Academy ClientDisconnect clears round frags and awards a win to the remaining contestant regardless of rank during live Duel. Outcast awards a win only when the trailing contestant leaves and does not clear the survivor's score there. Neither campaign has tournament disconnects. The [server hook](../../src/game/MultiplayerGame.cpp "idMultiplayerGame::DisconnectClient") runs the [Academy decision](../../src/game/jkx/jk3mp/DuelDisconnect.inl "DuelDisconnectJK3MP") before deleting the departing player. The player destructor also runs during teardown and only releases the seat. Q4 retains population checks and promotion.
+
+The three-client control at 100 ms recorded slot 1 on −1 frags when the leader disconnected. The next match reset frags but left wins at zero. With the correction, slot 1 received one win, reset to zero frags and faced slot 2. A second run dropped only the waiting challenger and both records stayed at zero. Q4 still restarts the round on population loss. Academy normally fills the vacancy in place. Remaining work includes the tournament win limit, intermission departures, scoreboard presentation and comparing exact ties with retail across platforms.
 
 ### Tatooine City conversion
 
