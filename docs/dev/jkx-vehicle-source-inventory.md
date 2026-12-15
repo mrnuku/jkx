@@ -331,7 +331,7 @@ The [course builder](../../tools/build/vehicle_arena.py) accepts --navigation-on
 
 [RouteToGoal](../../src/game/jkx/vehicle/Mount.cpp "jkxMount::RouteToGoal") uses native reachable areas, point projection and WalkPathToGoal for the configured vehicle hull. Both SP walkers use the resulting heading for patrol and pursuit, retaining independent sight and attack checks. Patrol measures progress toward intermediate points because a detour can initially increase distance to the marker. Without navigation data the former direct drive remains available. No multiplayer steering or serialized structures changed.
 
-Before routing, --gate jk3 stopped at Y -344.2 and failed at 6272 ms. With routing, --gate jk2 and --gate jk3 --restore crossed west of the low roof and arrived at (-1617.5, 736, 0.2) at 9616 ms. Both began in area 9 and ended in 60. The Outcast idle reload retained the unreachable-height timeout. On the unobstructed Academy medium hunt the gun selection and timestamps matched the earlier run (1328, 3808, 6656, 7424 ms). Static patrol clearance was exercised. A moving obstruction and a blocked combat pursuit remain separate checks.
+Before routing, --gate jk3 stopped at Y -344.2 and failed at 6272 ms. With routing, --gate jk2 and --gate jk3 --restore crossed west of the low roof and arrived at (-1617.5, 736, 0.2) at 9616 ms. Both began in area 9 and ended in 60. The Outcast idle reload retained the unreachable-height timeout. On the unobstructed Academy medium hunt the gun selection and timestamps matched the earlier run (1328, 3808, 6656, 7424 ms). Static patrol clearance was exercised. The blocked hunt check below covers combat. Moving obstructions remain open.
 
 ## Mounted pilot route selection
 
@@ -342,3 +342,7 @@ The original --gates pilot requested speed 900 while pinned at X -1816.2 through
 An intermediate run of --detour --restore stopped at Y 989.3 after the player moved against the perimeter. The corrected run reached Y 1223.5 and fired at 7408 and 7520 ms after crossing. The longer --gates --restore cleared both gate walls and crossed the target lane. Route selection is recomputed from native position and target after loading. These fixtures verify pursuit, not braking distance or exact steering equivalence.
 
 Both long pursuits cleared the two gates. The standard run ended at X 2834.2 and the reload run at X 2856.8, beyond the player placement at X 2600. Paired pilot reload preserved counts of 56 and 50 mounted shots. Right-side fire occurred once at 3584 ms. The out-of-bounds target test released the pilot at the loss deadline of 25264 ms.
+
+## Walker pursuit across cover
+
+In --hunt-gate the walker acquired a visible opponent before the player relocated across the low gate. No patrol marker was assigned. Both autonomous walkers crossed outside the gate's footprint and continued attacking on the far side. Outcast's last route sample was (-1651.6, 674.7) and Academy's was (-1651.5, 674.6) after a mid-hunt reload. Both first fired at 1328 ms and recorded six shots each. This checks retained pursuit and combat resumption, not target damage, continuous target tracking through occlusion or dynamic traffic.
