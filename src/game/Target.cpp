@@ -9,6 +9,7 @@ Invisible entities that affect other entities or the world when activated.
 
 #include "Game_local.h"
 #include "jkx/entity/HallTrailPulse.h"
+#include "jkx/jk3sp/script/Campaign.h"
 #include "../framework/GameDirPolicy.h"
 #include "Projectile.h"
 #include "vehicle/VehicleStatic.h"
@@ -255,8 +256,18 @@ void idTarget_EndLevel::Event_Activate( idEntity *activator ) {
 			 !activator ||
 			 ( !activator->IsType( idPlayer::Type ) &&
 			   !( idThread::CurrentThread( ) &&
-				  ( activator->IsType( idActor::Type ) || activator->IsType( jkxScriptRunner::Type ) ) ) ) ||
-			 path.Cmpn( directory, directory.Length( ) ) != 0 ||
+				  ( activator->IsType( idActor::Type ) || activator->IsType( jkxScriptRunner::Type ) ) ) ) ) {
+			gameLocal.Warning( "JKX exit has no valid campaign activator" );
+			return;
+		}
+		if ( nextMap[ 0 ] == '+' && gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ) {
+			idPlayer *player = gameLocal.GetLocalPlayer( );
+			if ( !player || !jkxCampaign::Open( *player, spawnArgs ) ) {
+				gameLocal.Warning( "Unsupported Academy campaign menu '%s'", nextMap.c_str( ) );
+			}
+			return;
+		}
+		if ( path.Cmpn( directory, directory.Length( ) ) != 0 ||
 			 !idGameDirPolicy::IsPortableSegment( path.c_str( ) + directory.Length( ) ) ||
 			 fileSystem->ReadFile( path + ".map", NULL ) <= 0 || fileSystem->ReadFile( path + ".proc", NULL ) <= 0 ) {
 			gameLocal.Warning( "JKX exit cannot enter the configured compiled map '%s'", nextMap.c_str( ) );
@@ -264,6 +275,9 @@ void idTarget_EndLevel::Event_Activate( idEntity *activator ) {
 		}
 	}
 
+	if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 && gameLocal.GetLocalPlayer( ) ) {
+		jkxCampaign::RecordExit( gameLocal.GetLocalPlayer( )->spawnArgs, spawnArgs );
+	}
 	if ( spawnArgs.GetInt( "devmap", "0" ) ) {
 		gameLocal.sessionCommand = "devmap ";	// only for special demos
 	} else {
