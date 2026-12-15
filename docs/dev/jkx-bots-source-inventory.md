@@ -168,3 +168,7 @@ Generate the [local source and ownership tables](jkx-parity.md#reproduction) for
 ## Academy multiplayer specialization
 
 Academy CTFTakesPriority and CommanderBotCTFAI arbitrate team orders separately from FFA pickup goals. The retail archive has 20 WNT files. Siege ships NAV data but no WNT and skips automatic minimum-player population. Siege bot trials remain deferred.
+
+## Academy arena import
+
+The SP titles do not load multiplayer trails. JK2MP and JK3MP read ordered points and directed neighbor slots in LoadPathData. The shared native [reader](../../src/tools/q3converter/Q3Arena.cpp "ReadBotRoute") resolves Academy routes under botroutes/mp after the source BSP matches the retail bytes. The FFA3 conversion matched 555 points, 554 successive links and 1,555 ordered shortcut destinations against the original route. This checks import only. Server consumption, jump decisions and bot navigation remain unqualified.

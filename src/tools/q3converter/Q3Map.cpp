@@ -1406,7 +1406,7 @@ static bool OmitEmptyPlanarSurfaces( const bspView_t &bsp, const bspModel_t &mod
 // SP_NPC_Vehicle and SP_NPC_Droid_ATST can be dormant spawners. Do not materialize
 // a deferred or script-owned spawn as a live driver seat at map load.
 static bool WriteCampaignVehicles( mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report ) {
-	if ( settings.jk2Arena || ( !settings.academyScene && !settings.jk2Campaign ) || !settings.entities ) {
+	if ( settings.multiplayerArena || ( !settings.academyScene && !settings.jk2Campaign ) || !settings.entities ) {
 		return true;
 	}
 	const entityView_t &entities = *settings.entities;
@@ -1541,13 +1541,13 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 	}
 	mapWriter_t out( file, settings, report );
 	out.Text( "Version 3\n{\n\"classname\" \"worldspawn\"\n" );
-	if ( settings.jk2Arena ) {
+	if ( settings.multiplayerArena ) {
 		if ( settings.botLevelFlags >= 0 ) {
 			out.Text( "\"bot_levelFlags\" \"" );
 			out.Integer( settings.botLevelFlags );
 			out.Text( "\"\n" );
 		}
-		out.Text( "\"title\" \"jk2\"\n" );
+		out.Text( settings.academyScene ? "\"title\" \"jk3\"\n" : "\"title\" \"jk2\"\n" );
 	}
 	out.Text( "\"q3_source_model\" \"" );
 	out.Integer( modelIndex );
@@ -1555,7 +1555,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 	if ( settings.nativeSurfaces != NULL ) {
 		out.Text( "\"q3_brush_world\" \"1\"\n" );
 	}
-	if ( settings.jk2Campaign || settings.jk2TavionDuel || settings.academyScene ) {
+	if ( !settings.multiplayerArena && ( settings.jk2Campaign || settings.jk2TavionDuel || settings.academyScene ) ) {
 		out.Text( settings.academyScene ? "\"title\" \"jk3\"\n\"player\" \"player_jaden\"\n" : "\"title\" \"jk2\"\n" );
 		float gravity = 0.0f;
 		bool  found	  = false;
