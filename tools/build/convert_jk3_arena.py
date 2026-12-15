@@ -36,6 +36,19 @@ def lighting_files(game, stem):
     return keys
 
 
+def model_cubes(game, installed, keys):
+    """Native cubeMap names omit the six face suffixes and file extensions."""
+    for key in keys:
+        if not key.startswith("materials/jk3/md3_") or not key.endswith(".mtr"):
+            continue
+        path = game / key
+        if not path.exists():
+            path = installed / key
+        for base in re.findall(r'(?im)^\s*cubeMap\s+"(textures/jk3/md3_[\w]+/[\w-]+)"', path.read_text()):
+            for axis in ("px", "nx", "py", "ny", "pz", "nz"):
+                yield f"{base}_{axis}.tga"
+
+
 def publish(stem):
     """Promote only validated native outputs and dependencies used by this arena."""
     game = PROFILE / "jkx"
@@ -61,6 +74,7 @@ def publish(stem):
         raise ValueError("Invalid arena model path")
     keys.update(meshes)
     keys.update(model_dependencies(game, [game / key for key in meshes if (game / key).exists()], installed))
+    keys.update(set(model_cubes(game, installed, keys)))
     fresh = []
     for key in sorted(keys):
         target = installed / key

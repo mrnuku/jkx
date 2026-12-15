@@ -196,3 +196,5 @@ The 100 ms JK2MP Pit regression passed. Server and client agreed on jump frame 6
 ### Snapshot capacity and jump evidence
 
 The diagnostic in Game_network now measures both JK MP variants without adding payload fields. With one FFA2 client at latency 100, jitter 10 and drop 1, the largest observed state used 3,084 of 4,096 bits. Client and server agreed on jump frame 998 and world apex Z 380.19 after a 100 ms upward command. This tests the existing jump and snapshot path. It does not bound future Academy loadouts or qualify retail acrobatics. The four-client runs above predate this extra assertion.
+
+At 226c3c4f9 the extended four-client test (latency 150, jitter 10, drop 1) matched server/client launch frames 945, 2192, 3516 and 4831, with world apex Z values 536.19, 88.19, 188.19 and 624.10 respectively. All four baselines peaked at 3,084 of 4,096 bits. A subsequent zero-impairment client matched frame 817 and apex Z 184.19 after staging the missing reflection faces. The remaining 25 null-joint messages concerned weapon pickup meshes, so the model presentation check remains open.

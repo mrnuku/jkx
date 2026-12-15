@@ -172,3 +172,5 @@ Academy CTFTakesPriority and CommanderBotCTFAI arbitrate team orders separately 
 ## Academy arena import
 
 The SP titles do not load multiplayer trails. JK2MP and JK3MP read ordered points and directed neighbor slots in LoadPathData. The shared native [reader](../../src/tools/q3converter/Q3Arena.cpp "ReadBotRoute") resolves Academy routes under botroutes/mp after the source BSP matches the retail bytes. The FFA3 conversion matched 555 points, 554 successive links and 1,555 ordered shortcut destinations against the original route. This checks import only. Server consumption, jump decisions and bot navigation remain unqualified.
+
+Outcast regression at 226c3c4f9 used the 25-second FFA Raven server fixture. Desann and Jedi spawned, traversed 46 ordered legs, took two shortcuts and collected four pickups across 1,592 frames. No combat occurred during the sample.
