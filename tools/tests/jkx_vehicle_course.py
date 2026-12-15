@@ -713,6 +713,49 @@ def herd(q4, restore):
             raise RuntimeError(f"No movement for {actor}")
 
 
+def queue(q4, restore, reverse):
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                "set g_skill 1", "devmap jk3/vehicle_course", "waitMsec 1200", "god",
+                "setviewpos -300 -768 72 0 180 0"]
+    riders = [("front", -1100), ("middle", -1700), ("rear", -2300)]
+    for ride, x in reversed(riders) if reverse else riders:
+        commands += [
+            f'spawn jk3_vehicle_swoop name {ride} angle 0 origin "{x} -768 3" trace_vehicle 1 neverDormant 1',
+            f'spawn academy_hazardtrooper name p{ride} team 1 locked_enemy 1 origin "{x-150} -768 4" angle 0 neverDormant 1']
+    commands += ["waitMsec 200", "testMission call assignQueue", "waitMsec 3700"]
+    if restore:
+        commands += ["saveGame course_queue", "wait 15", "loadGame course_queue"]
+    commands += ["waitMsec 6800", "echo queue_release", "setviewpos 2300 -768 72 0 180 0", "waitMsec 6500", "quit"]
+    script = PROFILE / "jkx/maps/jk3/vehicle_course.script"
+    with script.open("x", encoding="ascii") as output:
+        output.write("void assignQueue() { " + " ".join(
+            f"$p{ride}.setEnemy($player1);" for ride, _ in riders) + " }\n")
+    try:
+        log = run_course(q4, "vehicle-course-queue", commands)
+    finally:
+        script.unlink()
+    before, _, after = log.partition("queue_release")
+    if restore and "loading a v" not in before:
+        raise RuntimeError("Queue did not reload")
+    links = set(re.findall(r"^pilotQueue \d+ (\w+) behind=(\w+)", log, re.M))
+    if links != {("middle", "front"), ("rear", "middle")}:
+        raise RuntimeError(f"Incorrect queue leaders {links}")
+    if restore and "pilotQueue " not in before.partition("loading a v")[0]:
+        raise RuntimeError("Save preceded queue formation")
+    positions = []
+    for ride, _ in riders:
+        pattern = rf"^drive \d+ {ride} speed=(\S+) origin=(\S+)"
+        held = re.findall(pattern, before, re.M)
+        released = re.findall(pattern, after, re.M)
+        print(ride, held[-1:], released[-1:])
+        if (len(held) < 3 or any(abs(float(speed)) > 1 for speed, _ in held[-3:])
+                or not any(float(x) > 800 for _, x in released)):
+            raise RuntimeError(f"{ride} failed to stop and resume")
+        positions.append(float(held[-1][1]))
+    if "trafficContact " in log or any(not 70 < a - b < 400 for a, b in zip(positions, positions[1:])):
+        raise RuntimeError("Unsafe or excessive queue separation")
+
+
 def opposing(q4, restore, reverse):
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
                 "set g_skill 1", "devmap jk3/vehicle_course", "waitMsec 1200", "notarget",
@@ -1111,6 +1154,7 @@ if __name__ == "__main__":
     parser.add_argument("--gate", choices=("jk2", "jk3"))
     parser.add_argument("--patrol", choices=("jk2", "jk3"))
     parser.add_argument("--autonomous", choices=("jk2", "jk3"))
+    parser.add_argument("--queue", action="store_true")
     parser.add_argument("--opposing", action="store_true")
     parser.add_argument("--reverse-order", action="store_true")
     parser.add_argument("--pilot-brake", action="store_true")
@@ -1163,6 +1207,8 @@ if __name__ == "__main__":
         reactions(args.q4, args.restore)
     elif args.herd:
         herd(args.q4, args.restore)
+    elif args.queue:
+        queue(args.q4, args.restore, args.reverse_order)
     elif args.opposing:
         opposing(args.q4, args.restore, args.reverse_order)
     elif args.pilot_brake:
