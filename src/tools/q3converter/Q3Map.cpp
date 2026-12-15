@@ -1403,6 +1403,88 @@ static bool OmitEmptyPlanarSurfaces( const bspView_t &bsp, const bspModel_t &mod
 	return true;
 }
 
+// SP_NPC_Vehicle and SP_NPC_Droid_ATST can be dormant spawners. Do not materialize
+// a deferred or script-owned spawn as a live driver seat at map load.
+static bool WriteCampaignVehicles( mapWriter_t &out, const mapSettings_t &settings, mapReport_t &report ) {
+	if ( settings.jk2Arena || ( !settings.academyScene && !settings.jk2Campaign ) || !settings.entities ) {
+		return true;
+	}
+	const entityView_t &entities = *settings.entities;
+	for ( int i = 1; i < entities.Count( ); ++i ) {
+		const entityString_t *type = entities.Find( i, "classname" );
+		if ( !type ) {
+			continue;
+		}
+		const bool drivable		= entities.Equal( *type, "misc_atst_drivable" );
+		const bool npc			= entities.Equal( *type, "NPC_Droid_ATST" );
+		const bool configurable = settings.academyScene && entities.Equal( *type, "NPC_Vehicle" );
+		if ( !drivable && !npc && !configurable ) {
+			continue;
+		}
+		if ( ( !drivable && entities.Find( i, "targetname" ) ) || entities.Find( i, "spawnscript" ) ) {
+			++report.deferredVehicles;
+			continue;
+		}
+		const char *definition = NULL;
+		if ( drivable ) {
+			definition = settings.academyScene ? "academy_atst_drivable" : "misc_atst_drivable";
+		} else if ( npc ) {
+			definition = settings.academyScene ? "academy_droid_atst" : "npc_droid_atst";
+		} else {
+			const entityString_t *profile	  = entities.Find( i, "NPC_type" );
+			const char *const	  supported[] = { "swoop",		  "swoop_cin", "swoop_mp",	  "swoop_mp2",
+												  "atst_vehicle", "tauntaun",  "wildtauntaun" };
+			for ( const char *candidate : supported ) {
+				if ( !profile || entities.Equal( *profile, candidate ) ) {
+					definition = candidate;
+					break;
+				}
+			}
+			if ( !definition ) {
+				++report.deferredVehicles;
+				continue;
+			}
+		}
+		float origin[ 3 ];
+		float angles[ 3 ] = { };
+		float flags		  = 0.0f;
+		float health	  = 0.0f;
+		bool  found;
+		if ( !entities.Vector( i, "origin", origin, found ) || !found ||
+			 !entities.Vector( i, "angles", angles, found ) ||
+			 ( !found && !entities.Scalar( i, "angle", angles[ 1 ], found ) ) ||
+			 !entities.Scalar( i, "spawnflags", flags, found ) || !entities.Scalar( i, "health", health, found ) ) {
+			report.error = MAP_BAD_INPUT;
+			return false;
+		}
+		// Native hulls use the foot plane. The SP hull bottom is DEFAULT_MINS_2.
+		origin[ 2 ] -= 24.0f;
+		out.Text( "{\n\"classname\" \"" );
+		if ( configurable ) {
+			out.Text( "jk3_vehicle_" );
+		}
+		out.Text( definition );
+		out.Text( "\"\n\"name\" \"q3_vehicle_" );
+		out.Integer( i );
+		out.Text( "\"\n\"q3_source_entity\" \"" );
+		out.Integer( i );
+		out.Text( "\"\n\"q3_spawnflags\" \"" );
+		out.Scalar( flags );
+		out.Text( "\"\n\"angle\" \"" );
+		out.Scalar( angles[ 1 ] );
+		out.Text( "\"\n" );
+		if ( health > 0.0f ) {
+			out.Text( configurable ? "\"veh_armor\" \"" : "\"health\" \"" );
+			out.Scalar( health );
+			out.Text( "\"\n" );
+		}
+		out.VectorKey( "origin", origin );
+		out.Text( "}\n" );
+		++report.vehicleCount;
+	}
+	return report.error == MAP_OK;
+}
+
 bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, const mapSettings_t &settings,
 						mapReport_t &report ) {
 	report = mapReport_t( );
@@ -3638,6 +3720,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		out.Text( "}\n" );
 	}
 	report.sourceEntities = settings.entities != NULL ? settings.entities->Count( ) : 0;
+	if ( modelIndex == 0 && !WriteCampaignVehicles( out, settings, report ) ) {
+		return false;
+	}
 	if ( settings.jk2TavionDuel ) {
 		int tavion = -1;
 		for ( int i = 0; i < report.sourceEntities; ++i ) {
