@@ -532,3 +532,11 @@ N07, 2026-12-15. Both SP Q3_SetNavGoal implementations call NPC_SetMoveGoal for 
 Foot contact remains open. In a 64 ms window centered on the low stance of each ankle (within 1.5 units of its minimum, excluding starts and stops), the Academy single-saber run moved forward 7.62–7.65 units versus 6.62–7.09 in OpenJK and 5.65 before rate correction. Only four to seven complete windows were available per case. The Outcast tarsal traveled 4.60 versus 3.73–4.99. The 100 ms transition reduced peak per-tick relative movement but did not remove the initial boot dip. Minimum skin hits on Luke and Tavion were 2.87 and 2.84 units below the floor, previously 2.58 and 2.23 with the same clips at the shorter blend. Staff Reborn dipped 3.16 units. These are transient mesh observations, separate from actor travel and timing. No IK, collision or asset offset adjustment was made.
 
 JK2MP bots take the player command path. Academy MP PM_Footsteps has its own desiredAnim branches including staff and dual. No MP changes or live MP qualification in this pass.
+
+### Academy order and specialist review
+
+[State_Trooper](../../src/game/jkx/ai/Stormtrooper.cpp "jkxStormtrooper::State_Trooper") yields to scripted and leader behavior before specialist combat. Boba, rocket flight, troop orders, ranged orders and Tusken attacks short-circuit in that order. The ordinary surrender and recovery path follows a declined request. This covers one dispatch chain. Mechanical and creature families still require independent review.
+
+The [ranged policy](../../src/game/jkx/jk3sp/ai/Infantry.h "RangedOrderJK3") checks approach, weapon, range and shot clearance. A blocked muzzle can prompt relocation without proving general splash safety. The sniper, squad membership, Boba re-entry and Kothos pulse findings above and in the [Jedi inventory](jkx-jedi-source-inventory.md#academy-linked-healing) apply to their narrow decisions. Retreat destination scoring and all rocket landing transitions remain partial.
+
+Common orders reach [the NPC actor](../../src/game/jkx/ai/NPC.cpp "jkxNPC::SetBehaviorOrder"). Goal overlap, jump orders, follower aim and pain callbacks have separate owners. An inherited order path establishes source coverage only.
