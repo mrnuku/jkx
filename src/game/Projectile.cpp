@@ -2204,7 +2204,9 @@ void idProjectile::Explode( const trace_t *collision, const bool showExplodeFX, 
 		Bind( gameLocal.entities[collision->c.entityNum], true );
 	}
 
-	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && syncPhysics ) {
+	if ( ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ||
+		   gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) &&
+		 syncPhysics ) {
 		// Synchronized projectiles leave impacts to the server. Keep their
 		// terminal state across two snapshot opportunities even when local
 		// projectile prediction is disabled.
@@ -2563,7 +2565,8 @@ void idProjectile::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	// Launch initializes effects and resets physics to the muzzle, so restore
 	// the received pose before processing the authoritative state transition.
 	if ( syncPhysics && state < LAUNCHED && ( newState == LAUNCHED || newState == STUCK ) &&
-		 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+		 ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ||
+		   gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) ) {
 		Create( ownerEnt, launchOrig, launchDir );
 		Launch( launchOrig, launchDir, vec3_origin );
 		launchTime = newLaunchTime;

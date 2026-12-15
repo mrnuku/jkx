@@ -4107,7 +4107,7 @@ bool rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread
 	}
 
 	const bool predictAmmo =
-		gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && owner->IsLocalClient( ) && gameLocal.isNewFrame;
+		owner->IsType( jkxMultiplayerPlayer::Type ) && owner->IsLocalClient( ) && gameLocal.isNewFrame;
 	if ( !gameLocal.isClient || predictAmmo ) {
 		// check if we're out of ammo or the clip is empty
 		const bool noReload = OpenQ4_TurboWeaponReloadsDisabled();
@@ -4134,7 +4134,7 @@ bool rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread
 			ammoClip -= ammoCost;
 		}
 
-		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		if ( owner->IsType( jkxMultiplayerPlayer::Type ) && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 			gameLocal.Printf( "JKX_SHOT slot=%d frame=%d weapon=%d alt=%d cost=%d remaining=%d projectiles=%d\n",
 							  owner->entityNumber, gameLocal.framenum, owner->GetCurrentWeapon( ), altAttack, required,
 							  AmmoAvailable( ), num_attacks );
@@ -4274,8 +4274,7 @@ bool rvWeapon::AttackWithAmmoCost( bool altAttack, int num_attacks, float spread
 		Hitscan( altAttack ? attackAltDict : attackDict, muzzleOrigin, muzzleAxis, num_attacks, spread, power );
 	}
 	// openQ4 END
-	else if ( predictAmmo && owner->IsType( jkxMultiplayerPlayer::Type ) &&
-			  !( altAttack ? wfl.attackAltHitscan : wfl.attackHitscan ) ) {
+	else if ( predictAmmo && !( altAttack ? wfl.attackAltHitscan : wfl.attackHitscan ) ) {
 		const idDict &projectile = altAttack ? attackAltDict : attackDict;
 		static_cast<jkxMultiplayerPlayer *>( owner )->predictedBolts.Start(
 			*owner, projectile, muzzleOrigin, GetAttackAimAxis( muzzleAxis ), num_attacks, int( power ) );
@@ -4422,7 +4421,7 @@ void rvWeapon::LaunchProjectiles( idDict &dict, const idVec3 &muzzleOrigin, cons
 		
 		// Increment the projectile launch count and let the derived classes
 		// mess with it if they want.
-		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		if ( owner->IsType( jkxMultiplayerPlayer::Type ) && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 			gameLocal.Printf( "JKX_LAUNCH slot=%d weapon=%d spawn=%d\n", owner->entityNumber,
 							  owner->GetCurrentWeapon( ), gameLocal.GetSpawnId( proj ) );
 		}

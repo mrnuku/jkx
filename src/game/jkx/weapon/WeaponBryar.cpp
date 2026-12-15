@@ -3,6 +3,7 @@
 #include "WeaponBryar.h"
 #include "WeaponFire.h"
 #include "../jk2mp/Charge.h"
+#include "../mp/Player.h"
 
 
 CLASS_DECLARATION( rvWeapon, jkxWeaponBryar )
@@ -47,20 +48,21 @@ void jkxWeaponBryar::Restore( idRestoreGame *savefile ) {
 
 void jkxWeaponBryar::FireBryarPistol( bool altFire, int charge, float impactCharge ) {
 	// The projectile carries visual charge separately from its stepped damage.
-	const bool mp = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP;
+	const bool mp = owner->IsType( jkxMultiplayerPlayer::Type );
 	if ( mp && altFire && !gameLocal.isClient ) {
 		const char *base = spawnArgs.GetString( "def_altprojectile" );
 		if ( !idStr::Icmp( base, "bryar_player_projectile_alt" ) ) {
 			attackAltDict.Set( "classname", charge > 1 ? va( "%s_%d", base, charge ) : base );
 		}
 	}
-	const int cost = mp ? jkx::ChargeRule( jkx::weapon_t::WP_BRYAR_PISTOL ).energyPerShot : charge;
+	const jkx::weaponFireProfile_t profile =
+		jkxWeaponFire::Profile( *owner, jkxWeaponFire::Equipped( *owner ), altFire );
+	const int cost = mp ? profile.energyPerShot : charge;
 	if ( !AttackWithAmmoCost( altFire, 1, 0.0f, 0.0f, float( charge ), cost, true, impactCharge ) ) {
 		return;
 	}
 	const int previousDeadline = nextAttackTime;
-	nextAttackTime =
-		gameLocal.time + jkxWeaponFire::Profile( *owner, jkxWeaponFire::Equipped( *owner ), altFire ).fireTime;
+	nextAttackTime			   = gameLocal.time + profile.fireTime;
 	if ( !altFire && previousDeadline > gameLocal.previousTime ) {
 		nextAttackTime -= gameLocal.time - previousDeadline;
 	}
@@ -139,7 +141,8 @@ stateResult_t jkxWeaponBryar::State_Idle( const stateParms_t &parms ) {
 		PlayCycle( ANIMCHANNEL_ALL, "idle", 0 );
 		shotAnimating = false;
 	}
-	const int ammo = AmmoAvailable( );
+	const bool freeShot = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	const int  ammo		= freeShot ? -1 : AmmoAvailable( );
 	const bool mp	= gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP;
 	const bool empty = mp ? ( !gameLocal.isClient || owner->IsLocalClient( ) ) &&
 								!jkx::WeaponSelectable( jkx::weapon_t::WP_BRYAR_PISTOL, ammo, false )
@@ -155,7 +158,7 @@ stateResult_t jkxWeaponBryar::State_Idle( const stateParms_t &parms ) {
 			weaponChargeTime = gameLocal.time;
 			StartSound( "snd_charge", SND_CHANNEL_ITEM, 0, false, NULL );
 		}
-		if ( weaponChargeTime < 0 || jkxWeaponFire::HoldCharge( *owner, weaponChargeTime ) ) {
+		if ( weaponChargeTime < 0 || freeShot || jkxWeaponFire::HoldCharge( *owner, weaponChargeTime ) ) {
 			return SRESULT_WAIT;
 		}
 	}
