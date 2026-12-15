@@ -276,3 +276,9 @@ In --transfer brake a left tap initiated a ram at 5472. The enemy maintained yaw
 ## Academy animal reactions and Mind Trick
 
 The staged Academy course ran a player rank-one Mind Trick at 1808 ms. With a mid-effect reload, the animal held X = -1800 and speed zero from 2000 through 11760, then resumed at 137.5 units/s by 12752. Both herd and mounted animal reloads passed. Reproduce with `jkx_vehicle_course.py --reactions --restore`, `--herd --restore` and `--family animal --restore`. Long routes, terrain transitions and alert-driven flight remain unqualified.
+
+## Displaced pilot death and figure handoff
+
+Academy SP SpeederNPC.cpp AnimateRiders requests BOTH_DEATHBACKWARD1 after displacing the pilot. Neither Outcast variant has the Swoop transfer, and Academy MP SpeederNPC.c does not request this death clip. [PilotThrown](../../src/game/jkx/jk3sp/vehicle/Pilot.inl "jkxNPC::PilotThrown") now supplies the available clip to native lethal damage. Q4 owns death playback and articulated physics. The native converter assigns the Academy humanoid figure to infantry using that skeleton. The calves include the ankle joints because that skeleton lacks the separate Outcast toe segments. Armored rigs remain separate.
+
+The earlier Saboteur figure warning is resolved. The staged course checked all 54 joints exactly once on Saboteur, Gran, Noghri, Tusken and Boba Fett. With --transfer left the Saboteur was released at 6784 ms against 6776. With --transfer right --restore the release was at 6800 against 6792. Each reached backward death frame 40 once without unknown or unassigned joints. These checks cover clip selection and handoff, leaving hinge calibration and visual motion ungraded.
