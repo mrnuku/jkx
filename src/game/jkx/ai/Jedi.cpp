@@ -5740,6 +5740,24 @@ void jkxJedi::PlayBladeSwitchSound( bool active, s_channelType channel ) {
 	}
 }
 
+bool jkxJedi::SetSaberActive( bool active ) {
+	if ( gameLocal.isMultiplayer || health <= 0 || !spawnArgs.GetBool( "saber_equipped", "1" ) || SaberUnavailable( ) ||
+		 ( active && heldSaberInWater ) ) {
+		return false;
+	}
+	spawnArgs.SetBool( "scriptSaberControl", true );
+	if ( active != spawnArgs.GetBool( "saber_active" ) ) {
+		if ( active ) {
+			IgniteBlade( NULL, false );
+		} else {
+			spawnArgs.SetBool( "saber_active", false );
+			PlayBladeSwitchSound( false, SND_CHANNEL_WEAPON );
+		}
+		UpdateBladeTravel( );
+	}
+	return true;
+}
+
 void jkxJedi::IgniteBlade( const idEntity *enemy, bool finishingGesture ) {
 	if ( heldSaberInWater || spawnArgs.GetBool( "saber_active" ) ) {
 		return;
@@ -6511,9 +6529,15 @@ void jkxJedi::ThinkNPC( ) {
 	const bool idleBlade =
 		( watching && spawnArgs.GetBool( "watchIgnite" ) ) || ( maintain && spawnArgs.GetBool( "saber_active" ) );
 	spawnArgs.Delete( "watchIgnite" );
-	const bool bladeActive = ( !AcademyBehavior( ) || spawnArgs.GetBool( "saber_equipped", "1" ) ) && !gripped &&
-							 !heldSaberInWater && !spawnArgs.GetBool( "saberReturningUnlit" ) &&
-							 ( active ? ( !taunting || spawnArgs.GetBool( "saber_active" ) ) : idleBlade );
+	const bool bladeActive =
+		( !AcademyBehavior( ) || spawnArgs.GetBool( "saber_equipped", "1" ) ) && !gripped && !heldSaberInWater &&
+		!spawnArgs.GetBool( "saberReturningUnlit" ) &&
+		( ( cinematic || aifl.scripted || gameLocal.inCinematic ) && spawnArgs.GetBool( "scriptSaberControl" )
+			  ? spawnArgs.GetBool( "saber_active" )
+			  : ( active ? ( !taunting || spawnArgs.GetBool( "saber_active" ) ) : idleBlade ) );
+	if ( !cinematic && !aifl.scripted && !gameLocal.inCinematic ) {
+		spawnArgs.Delete( "scriptSaberControl" );
+	}
 	if ( bladeActive && !spawnArgs.GetBool( "saber_active" ) ) {
 		IgniteBlade( enemy, false );
 	}
