@@ -292,3 +292,11 @@ Academy Jedi arbitration and nine casting bindings are tracked in the Jedi cross
 ## Academy animal reactions and Mind Trick
 
 Academy SP wp_saber.cpp uses 10/15/30 seconds for confusion and excludes armed potential pilots from rank-three charm when speeders are available. JKX checks living unoccupied speeders, equipment and Tusken/Noghri exceptions. Outcast retains its existing durations. Only the Academy rank-one animal branch passed a live save/load check. Higher ranks, pilot eligibility and MP equivalence remain unverified.
+
+### Academy Force outcome review
+
+The register separates the effect requested by each power from complete counter coverage. The Yavin1b Heal, Protect, Absorb and Drain observations and the Rage recovery checks above support their individual outcomes. Sight through a portal does not demonstrate a Mind Trick counter. Animal confusion does not establish possession recovery. Neither gets that credit.
+
+Academy `ForceSpeed` and [ForceSpeed](../../src/game/jkx/gamesys/PlayerForce.inl "idPlayer::ForceSpeed") scale a 10,000 ms simulation deadline by 0.75, 0.5 or 0.25. [ForceSpeed.h](../../src/game/jkx/weapon/ForceSpeed.h) stops applying Speed at expiry and evaluates Rage independently. Academy checks manual cancellation before the saber lock guard. JKX checks the pair first, so a locked player can miss an otherwise legal cancellation.
+
+The shared player binding still routes Grip and Lightning through the historically named JK2 updates. Rank three selects the wide Lightning pass. [Throw resolution](../../src/game/jkx/sp/force/Throw.inl "ApplyForceThrow") covers actors and loose objects separately. These are source findings. The earlier playbacks retain their original scope and revision.
