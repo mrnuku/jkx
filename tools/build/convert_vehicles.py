@@ -9,8 +9,27 @@ from convert_yavin import (CONVERT, PROFILE, ROOT, RUNTIME, campaign_assets, nat
                            promote_scene, read_jobs, require_file)
 
 
-def stage(base, run):
-    receipt = ROOT / ".tmp/jkx/vehicle-assets.json"
+def collect_mesh(game, installed, keys, mesh, stem, title):
+    require_file(mesh)
+    for folder, pattern in ((f"models/{title}", stem + ".*"), (f"models/{title}", stem + "_*.md5mesh"),
+                            (f"textures/{title}", stem + "_skin_*"), (f"materials/{title}", stem + "_skin_*"),
+                            ("def", f"{title}_sight_{stem}.def")):
+        for path in (game / folder).glob(pattern):
+            for file in (path.rglob("*") if path.is_dir() else [path]):
+                if file.is_file():
+                    keys.add(file.relative_to(game).as_posix())
+    library = mesh.with_suffix(".q3anims").read_text().strip().strip('"')
+    if not re.fullmatch(rf"models/{title}/anims/\w+/clips", library):
+        raise ValueError(library)
+    if (installed / library).exists():
+        require_file(installed / library)
+    else:
+        require_file(game / library)
+        keys.update(f.relative_to(game).as_posix() for f in (game / library).parent.iterdir() if f.is_file())
+
+
+def stage(base, run, outcast=False):
+    receipt = ROOT / ".tmp/jkx" / ("walker-assets.json" if outcast else "vehicle-assets.json")
     game = PROFILE / "jkx"
     installed = RUNTIME / "jkx"
     if receipt.exists():
@@ -20,50 +39,55 @@ def stage(base, run):
                 raise ValueError(f"Modified vehicle output {key}")
         print("Verified", len(previous), "installed files")
         return
-    plan, = campaign_assets(base, run, "vehicle-plan")
-    keys = set()
-    jobs = read_jobs(game / plan, {"skeletal-skin"})
-    for job in jobs:
-        stem = job[4]
-        if not re.fullmatch(r"vehicle_\w+", stem):
-            raise ValueError(stem)
-        mesh = game / f"models/jk3/{stem}.md5mesh"
+    if outcast:
+        stem = "legacy_atst_default"
+        mesh = game / f"models/jk2/{stem}.md5mesh"
         if not mesh.exists():
-            run(stem, CONVERT + [job[0], str(base), *job[1:], "+quit"])
-        require_file(mesh)
-        for folder, pattern in (("models/jk3", stem + ".*"), ("models/jk3", stem + "_*.md5mesh"),
-                                ("textures/jk3", stem + "_skin_*"), ("materials/jk3", stem + "_skin_*"),
-                                ("def", f"jk3_sight_{stem}.def")):
-            for path in (game / folder).glob(pattern):
-                for file in (path.rglob("*") if path.is_dir() else [path]):
-                    if file.is_file():
-                        keys.add(file.relative_to(game).as_posix())
-        library = mesh.with_suffix(".q3anims").read_text().strip().strip('"')
-        if not re.fullmatch(r"models/jk3/anims/\w+/clips", library):
-            raise ValueError(library)
-        if (installed / library).exists():
-            require_file(installed / library)
-        else:
-            require_file(game / library)
-            keys.update(f.relative_to(game).as_posix() for f in (game / library).parent.iterdir() if f.is_file())
-    for task in ("vehicle-models", "vehicles"):
-        for key in campaign_assets(base, run, task):
-            if key.startswith("jobs/"):
-                (game / key).replace(ROOT / ".tmp/jkx/vehicle-import.txt")
-            else:
-                keys.add(key)
+            run(stem, ["+jkxQ3Convert", "skeletal-skin", str(base), "models/players/atst/model.glm",
+                       "models/players/atst/atst.gla", "models/players/atst/model_default.skin", stem,
+                       "actor-fill", "+quit"])
+        keys = set()
+        collect_mesh(game, installed, keys, mesh, stem, "jk2")
+        key = "def/jk2_walker.def"
+        source = game / "q3campaign" / key
+        if source.exists() or (game / key).exists():
+            raise FileExistsError(key)
+        run("walker-model", ["+jkxQ3Convert", "walker-model", "+quit"])
+        (game / key).parent.mkdir(exist_ok=True)
+        source.replace(game / key)
+        keys.add(key)
+    else:
+        plan, = campaign_assets(base, run, "vehicle-plan")
+        keys = set()
+        jobs = read_jobs(game / plan, {"skeletal-skin"})
+        for job in jobs:
+            stem = job[4]
+            if not re.fullmatch(r"vehicle_\w+", stem):
+                raise ValueError(stem)
+            mesh = game / f"models/jk3/{stem}.md5mesh"
+            if not mesh.exists():
+                run(stem, CONVERT + [job[0], str(base), *job[1:], "+quit"])
+            collect_mesh(game, installed, keys, mesh, stem, "jk3")
+        for task in ("vehicle-models", "vehicles"):
+            for key in campaign_assets(base, run, task):
+                if key.startswith("jobs/"):
+                    (game / key).replace(ROOT / ".tmp/jkx/vehicle-import.txt")
+                else:
+                    keys.add(key)
     for key in keys:
         dest = installed / key
         if dest.exists() or dest.resolve() != dest:
             raise FileExistsError(dest)
     promote_scene(game, installed, sorted(keys), {}, receipt)
-    print(len(jobs), "vehicle meshes,", len(keys), "files")
+    print(1 if outcast else len(jobs), "vehicle meshes,", len(keys), "files")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
-    parser.add_argument("--academy", type=Path, required=True)
+    title = parser.add_mutually_exclusive_group(required=True)
+    title.add_argument("--academy", type=Path)
+    title.add_argument("--outcast", type=Path)
     args = parser.parse_args()
 
     def run(label, command):
@@ -75,7 +99,7 @@ def main():
             raise RuntimeError(f"Check {label} diagnostics")
         return log
 
-    stage(args.academy.resolve(strict=True), run)
+    stage((args.academy or args.outcast).resolve(strict=True), run, bool(args.outcast))
 
 
 if __name__ == "__main__":

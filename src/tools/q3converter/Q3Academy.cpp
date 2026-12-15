@@ -537,14 +537,14 @@ bool Script( const idCmdArgs &args, bool link ) {
 	return !output.IsEmpty( ) && WriteText( "lipsync/jk3_" + stem + "_captions.lipsync", output );
 }
 
-bool ReadLibrary( const idStr &actor, idDict &clips ) {
+bool ReadLibrary( const idStr &actor, idDict &clips, const idStr &root = "models/jk3/" ) {
 	idStr index;
-	if ( !ReadGenerated( "models/jk3/" + actor + ".q3anims", index ) ) {
+	if ( !ReadGenerated( root + actor + ".q3anims", index ) ) {
 		return false;
 	}
 	index.StripTrailingWhitespace( );
 	index.Strip( '"' );
-	if ( index.Find( "models/jk3/anims/" ) != 0 || index.Find( ".." ) >= 0 ) {
+	if ( index.Find( root + "anims/" ) != 0 || index.Find( ".." ) >= 0 ) {
 		return false;
 	}
 	idStr	library;
@@ -557,7 +557,7 @@ bool ReadLibrary( const idStr &actor, idDict &clips ) {
 		if ( token == "clip" ) {
 			idToken name;
 			idToken path;
-			if ( !lex.ReadTokenOnLine( &name ) || !lex.ReadTokenOnLine( &path ) || path.Find( "models/jk3/" ) != 0 ||
+			if ( !lex.ReadTokenOnLine( &name ) || !lex.ReadTokenOnLine( &path ) || path.Find( root ) != 0 ||
 				 path.Find( ".." ) >= 0 ) {
 				return false;
 			}
@@ -1487,6 +1487,25 @@ bool Arsenal( assetSet_t &assets ) {
 }
 
 } // namespace
+
+bool ExportLegacyWalker( ) {
+	idDict clips;
+	if ( !ReadLibrary( "legacy_atst_default", clips, "models/jk2/" ) ) {
+		return false;
+	}
+	idStr out = "model legacy_atst_default {\nmesh models/jk2/legacy_atst_default.md5mesh\n";
+	if ( !BindClip( out, "idle", clips.GetString( "BOTH_STAND1" ) ) ) {
+		return false;
+	}
+	for ( int i = 0; i < clips.GetNumKeyVals( ); ++i ) {
+		const idKeyValue *clip = clips.GetKeyVal( i );
+		if ( !BindClip( out, clip->GetKey( ), clip->GetValue( ) ) ) {
+			return false;
+		}
+	}
+	out += "}\n";
+	return WriteText( "def/jk2_walker.def", out );
+}
 
 bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 	const idStr task = args.Argv( 3 );
