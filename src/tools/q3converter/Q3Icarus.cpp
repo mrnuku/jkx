@@ -427,6 +427,24 @@ static bool IsInsertedLoopClear( const icarusView_t &script, const scriptBlock_t
 		   script.ReadMember( clear, 1, sample ) && sample.Text( ) != NULL && AsciiEqual( sample.Text( ), "null" );
 }
 
+// Instant concealment changes can run on the receiver without taking its task queue.
+static bool IsInsertedConcealment( const icarusView_t &script, const scriptBlock_t &block ) {
+	for ( int offset = block.begin; offset < block.end; ) {
+		icarusInstruction_t instruction;
+		icarusMember_t		field;
+		icarusMember_t		value;
+		if ( !script.ReadInstruction( offset, instruction ) || instruction.opcode != ID_SET || instruction.flags ||
+			 instruction.memberCount != 2 || !script.ReadMember( instruction, 0, field ) || !field.Text( ) ||
+			 ( !AsciiEqual( field.Text( ), "set_notarget" ) && !AsciiEqual( field.Text( ), "set_invisible" ) ) ||
+			 !script.ReadMember( instruction, 1, value ) || !value.Text( ) ||
+			 ( !AsciiEqual( value.Text( ), "true" ) && !AsciiEqual( value.Text( ), "false" ) ) ) {
+			return false;
+		}
+		offset = instruction.nextOffset;
+	}
+	return block.begin < block.end;
+}
+
 static bool IsInsertedActorRestore( const icarusView_t &script, const scriptBlock_t &block ) {
 	if ( block.begin == block.end ) {
 		return false;
@@ -909,6 +927,7 @@ static bool CollectScriptBlocks( const icarusView_t &script, scriptBlock_t ( &bl
 																		  AsciiEqual( owner->name, "imp_booth1" ) &&
 																		  IsInsertedAlarmNavigation( script, block ) );
 				if ( janRestore || doorContinuation || armContinuation || walkwaySafety || alarmJan ||
+					 ( depth == 0 && IsInsertedConcealment( script, block ) ) ||
 					 IsInsertedPresentation( script, block, blocks, count ) ) {
 					block.insertPresentation = true;
 				} else {
@@ -1862,6 +1881,55 @@ static bool FormatCameraGroupSet( const icarusView_t &script, const icarusInstru
 	const int milliOffset = int( magnitude * 1000.0f + 0.5f );
 	idStr::snPrintf( line, sizeof( line ), "\tif ( !sys.jkxCameraFollowOffset( %s%d.%03d ) ) { return%s; }\n",
 					 offset < 0.0f ? "-" : "", milliOffset / 1000, milliOffset % 1000, taskBody ? " 0" : "" );
+	return true;
+}
+
+static bool FormatAngles( const icarusView_t &script, const icarusInstruction_t &instruction, const char *field,
+						  char ( &line )[ 384 ], bool taskBody ) {
+	icarusMember_t operand;
+	if ( !field || !AsciiEqual( field, "set_angles" ) || !script.ReadMember( instruction, 1, operand ) ) {
+		return false;
+	}
+	if ( instruction.memberCount == 4 && operand.type == ID_TAG && operand.length == 4 &&
+		 ReadU32( operand.data ) == EncodedIdentifier( ID_TAG ) ) {
+		icarusMember_t tag;
+		icarusMember_t selector;
+		if ( !script.ReadMember( instruction, 2, tag ) || !ScriptText( tag.Text( ) ) || tag.length < 2 ||
+			 tag.length > 64 || !script.ReadMember( instruction, 3, selector ) || selector.type != TK_FLOAT ||
+			 selector.length != 4 || ReadU32( selector.data ) != EncodedIdentifier( TYPE_ANGLES ) ) {
+			return false;
+		}
+		idStr::snPrintf( line, sizeof( line ), "\tif ( !jkxIcarusTagAngles( owner, \"%s\" ) ) { return%s; }\n",
+						 tag.Text( ), taskBody ? " 0" : "" );
+		return true;
+	}
+	float angles[ 3 ];
+	if ( instruction.memberCount == 2 && operand.Text( ) ) {
+		// SET_ANGLES may be a quoted three-component operand rather than a TK_VECTOR.
+		char trailing;
+		if ( sscanf( operand.Text( ), "%f %f %f %c", &angles[ 0 ], &angles[ 1 ], &angles[ 2 ], &trailing ) != 3 ) {
+			return false;
+		}
+	} else if ( instruction.memberCount == 5 && operand.type == TK_VECTOR && operand.length == 4 &&
+				ReadU32( operand.data ) == EncodedIdentifier( TK_VECTOR ) ) {
+		for ( int i = 0; i < 3; ++i ) {
+			icarusMember_t axis;
+			if ( !script.ReadMember( instruction, i + 2, axis ) || axis.type != TK_FLOAT || axis.length != 4 ) {
+				return false;
+			}
+			const uint32_t bits = ReadU32( axis.data );
+			memcpy( &angles[ i ], &bits, sizeof( bits ) );
+		}
+	} else {
+		return false;
+	}
+	for ( float value : angles ) {
+		if ( !( value >= -3600 && value <= 3600 ) ) {
+			return false;
+		}
+	}
+	idStr::snPrintf( line, sizeof( line ), "\tjkxIcarusSetAngles( owner, '%.6f %.6f %.6f' );\n", angles[ 0 ],
+					 angles[ 1 ], angles[ 2 ] );
 	return true;
 }
 
@@ -3040,6 +3108,7 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 						!FormatCinematicHandProp( script, instruction, fieldName, blocks, count, line, taskBody ) &&
 						!FormatObjective( script, instruction, fieldName, line, taskBody ) &&
 						!FormatTaggedOrigin( script, instruction, fieldName, line, taskBody ) &&
+						!FormatAngles( script, instruction, fieldName, line, taskBody ) &&
 						!FormatNamedTarget( script, instruction, fieldName, line, taskBody ) &&
 						!FormatCameraGroupSet( script, instruction, fieldName, line, taskBody ) &&
 						!FormatLoopSound( script, instruction, fieldName, line, taskBody, sound, context ) &&
@@ -3267,6 +3336,13 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "scriptEvent float setNamedLeader( string target );\n"
 					   "scriptEvent float jkxGetArmor();\n#endif\n"
 					   "#ifndef JKX_NATIVE_TAGGED_ORIGIN\n#define JKX_NATIVE_TAGGED_ORIGIN\n"
+					   "void jkxIcarusSetAngles( entity owner, vector angles ) {\n"
+					   "\tif ( owner == sys.getEntity( \"player1\" ) ) { owner.setViewAngles( angles ); }\n"
+					   "\telse { owner.setAngles( angles ); }\n}\n"
+					   "float jkxIcarusTagAngles( entity owner, string tag ) {\n"
+					   "\tentity marker = sys.getEntity( \"q3_ref_tag_\" + tag );\n"
+					   "\tif ( !owner || !marker || !marker.getFloatKey( \"ref_tag\" ) ) { return 0; }\n"
+					   "\tjkxIcarusSetAngles( owner, marker.getAngles() );\n\treturn 1;\n}\n"
 					   "float jkxIcarusSetTaggedOrigin( entity owner, string tag ) {\n"
 					   "\tentity marker = sys.getEntity( \"q3_ref_tag_\" + tag );\n"
 					   "\tif ( !owner || !marker || !marker.getFloatKey( \"ref_tag\" ) ) {\n"

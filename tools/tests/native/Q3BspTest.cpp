@@ -6586,6 +6586,25 @@ static void TestIcarusWalkwaySafetyInsert( ) {
 		   "ICARUS walkway safety INSERT accepted the wrong operand" );
 }
 
+static void TestIcarusAngles( ) {
+	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_ANGLES" );
+	const int			end	   = AddCameraFixtureText( bytes, offset, "0 21 0" );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, end ) && WriteIcarusScript( view, "facing", &output, result ), "ICARUS player facing" );
+	output.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( output.bytes.Ptr( ) ),
+				   "jkxIcarusSetAngles( owner, '0.000000 21.000000 0.000000'" ) != NULL,
+		   "ICARUS orientation order" );
+	const int  invalid = AddCameraFixtureText( bytes, offset, "0 21 0 x" );
+	testFile_t rejected;
+	Check( view.Open( bytes, invalid ) && !WriteIcarusScript( view, "bad_facing", &rejected, result ),
+		   "ICARUS malformed facing accepted" );
+}
+
 static void TestIcarusTaggedOrigin( ) {
 	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 4 );
@@ -8460,6 +8479,7 @@ int main( int argc, char **argv ) {
 	TestIcarusMusicState( );
 	TestIcarusCombatPointCondition( );
 	TestIcarusLocationCondition( );
+	TestIcarusAngles( );
 	TestIcarusTaggedOrigin( );
 	TestIcarusClearAnimationHold( );
 	TestIcarusKill( );
