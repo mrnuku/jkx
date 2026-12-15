@@ -1045,7 +1045,8 @@ def academy_duel_drop(jobs, clients, log, departing):
     opponent = 1 - departing
     for slot, path in enumerate(clients):
         # Give the survivor a negative round score so the reset is observable.
-        setup = "kill\n" if slot == opponent else ""
+        setup = ("kill\nwaitMsec 3200\nset in_presentationViewProbeAttack 1\nwaitMsec 160\n"
+                 "set in_presentationViewProbeAttack 0\n" if slot == opponent else "waitMsec 3360\n")
         finish = ("disconnect\n" if slot == departing else
                   "waitMsec 8500\nopenq4_reportMPState\necho DUEL_SURVIVOR\n")
         (path.parent.parent / "duel_action.cfg").write_text(
@@ -1054,6 +1055,14 @@ def academy_duel_drop(jobs, clients, log, departing):
         if slot != departing:
             wait(jobs[slot + 1], path, "DUEL_SURVIVOR", timeout=60, server=jobs[0])
     authority = log.read_text(errors="replace")
+    for slot in (0, 1):
+        lives = re.findall(rf"JKX_DUEL_LOADOUT slot={slot} life=(\d+)", authority)
+        if not lives:
+            raise RuntimeError(f"No initial Duel spawn for slot {slot}")
+    after = authority.partition(f"client {departing} disconnected")[2]
+    starts = re.findall(r"JKX_DUEL_START slot=(\d+)", after)
+    if starts != (["2"] if departing != 2 else []):
+        raise RuntimeError(f"Unexpected spawn wave after departure: {starts}")
     if f"client {departing} disconnected" not in authority or "JKX_DUEL_RESULT" in authority:
         raise RuntimeError("Missing server departure or duplicate round review")
     for slot, path in enumerate(clients):
