@@ -42,7 +42,10 @@ public:
 
 	static int				GetSimpleItemStyle( void );
 	static bool				UsesFlatOpponentWeapons( void );
-	static void				ResolveFlatDiffuseColor( const idDict &args, idVec4 &color );
+	static void ResolveFlatDiffuseColor( const idDict &args, idVec4 &color );
+
+	virtual void RestoreItemPose( ) {
+	}
 	void					UpdateFlatDiffusePresentation( void );
 
 // RAVEN BEGIN

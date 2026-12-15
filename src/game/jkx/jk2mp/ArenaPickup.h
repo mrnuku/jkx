@@ -7,6 +7,7 @@ public:
 	CLASS_PROTOTYPE( jkxArenaPickup );
 
 	void Spawn( );
+	void RestoreItemPose( ) override;
 	void ClientPredictionThink( ) override;
 	bool GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis ) override;
 	bool GiveToPlayer( idPlayer *player, bool updateHud = true ) override;

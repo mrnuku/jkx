@@ -226,6 +226,58 @@
       }
     },
     {
+      "id": "presentation.pickup-pose",
+      "area": "presentation",
+      "weight": 1,
+      "outcomes": {
+        "pose": "Retain a usable weapon model pose when rebuilding a multiplayer pickup"
+      },
+      "variants": {
+        "jk2sp": {
+          "excluded": "No multiplayer simple-item rebuild during campaign play.",
+          "reference": "jkx-presentation-source-inventory.md#multiplayer-pickup-poses"
+        },
+        "jk2mp": {
+          "source": [
+            "cgame/cg_ents.c:CG_Item"
+          ],
+          "reviewed": [
+            "cgame/cg_ents.c:CG_Item"
+          ],
+          "classification": "native",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/jk2mp/ArenaPickup.cpp:jkxArenaPickup::RestoreItemPose",
+          "notes": "JKX restores the model skeleton after Q4 reconstructs the render entity. Icon art and pickup eligibility are separate.",
+          "status": {
+            "pose": "implemented"
+          },
+          "reference": "jkx-presentation-source-inventory.md#multiplayer-pickup-poses",
+          "fixture": "tools/tests/jkx_mp_prediction.py"
+        },
+        "jk3sp": {
+          "excluded": "No multiplayer simple-item rebuild during campaign play.",
+          "reference": "jkx-presentation-source-inventory.md#multiplayer-pickup-poses"
+        },
+        "jk3mp": {
+          "source": [
+            "cgame/cg_ents.c:CG_Item"
+          ],
+          "reviewed": [
+            "cgame/cg_ents.c:CG_Item"
+          ],
+          "classification": "native",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/jk2mp/ArenaPickup.cpp:jkxArenaPickup::RestoreItemPose",
+          "notes": "JKX restores the model skeleton after Q4 reconstructs the render entity. Icon art and pickup eligibility are separate.",
+          "status": {
+            "pose": "implemented"
+          },
+          "reference": "jkx-presentation-source-inventory.md#multiplayer-pickup-poses",
+          "fixture": "tools/tests/jkx_mp_prediction.py"
+        }
+      }
+    },
+    {
       "id": "presentation.siege",
       "area": "presentation",
       "weight": 2,
