@@ -11938,9 +11938,19 @@ idPlayer::ExitVehicle
 */
 bool idPlayer::ExitVehicle ( bool force ) {
 	const rvVehicle *mounted	 = vehicleController.GetVehicle( );
-	const bool mountedActor = mounted && ( mounted->IsType( jkxEmplaced::Type ) || mounted->IsType( jkxMount::Type ) );
+	const jkxMount	*mobile =
+		mounted && mounted->IsType( jkxMount::Type ) ? static_cast<const jkxMount *>( mounted ) : NULL;
+	const bool	mountedActor  = mobile || ( mounted && mounted->IsType( jkxEmplaced::Type ) );
+	const char *restoreWeapon = mobile ? mobile->ExitWeapon( ) : NULL;
 	if ( !idActor::ExitVehicle ( force ) ) {
 		return false;
+	}
+	if ( mobile ) {
+		// Seat input bypasses EvaluateControls. Consume its final sequence before returning on foot.
+		oldFlags = usercmd.flags;
+		if ( health > 0 && restoreWeapon && CanSelectWeapon( restoreWeapon ) >= 0 ) {
+			SelectWeapon( restoreWeapon );
+		}
 	}
 	vrVehicleYawValid = false;
 	if ( mountedActor && health > 0 ) {
