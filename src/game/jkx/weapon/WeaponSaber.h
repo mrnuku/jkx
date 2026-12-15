@@ -12,6 +12,8 @@ public:
 	void Spawn( );
 	void Think( ) override;
 	void CleanupWeapon( ) override;
+	bool RiderAttack( bool animal, bool attack, int rightMove, bool trace );
+	void EndRiderAttack( );
 	static void AdjustSaberAttackStates( idPlayer &player );
 	static bool RestrictsMovement( const idPlayer &player, const char *flag );
 	static bool UsingForceInFlight( const idPlayer &player );

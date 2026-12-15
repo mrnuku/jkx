@@ -2,6 +2,7 @@
 #include "Mount.h"
 #include "../../Projectile.h"
 #include "Boarding.h"
+#include "../weapon/WeaponSaber.h"
 #include "../jk3sp/vehicle/Movement.h"
 
 static const idEventDef EV_MountDeathUpdate( "<mountDeathUpdate>", "EEdvd" );
@@ -100,10 +101,23 @@ int jkxMount::AddDriver( int position, idActor *driver ) {
 	return added;
 }
 
+static jkxWeaponSaber *RiderSaber( idActor *driver ) {
+	if ( !driver || !driver->IsType( idPlayer::Type ) || driver->GetGameTitle( ) != jkx::GAME_JK3 ) {
+		return NULL;
+	}
+	rvWeapon *weapon = static_cast<idPlayer *>( driver )->weapon;
+	return weapon && weapon->IsType( jkxWeaponSaber::Type ) ? static_cast<jkxWeaponSaber *>( weapon ) : NULL;
+}
+
 bool jkxMount::RemoveDriver( int position, bool force ) {
+	jkxWeaponSaber *saber = spawnArgs.GetBool( "riderSaber" ) ? RiderSaber( GetPosition( 0 )->GetDriver( ) ) : NULL;
 	if ( !rvVehicleAnimated::RemoveDriver( position, force ) ) {
 		return false;
 	}
+	if ( saber ) {
+		saber->EndRiderAttack( );
+	}
+	spawnArgs.Delete( "riderSaber" );
 	spawnArgs.Delete( "pilotSpeed" );
 	spawnArgs.Delete( "pilotAvoidSide" );
 	spawnArgs.Delete( "ramFrames" );
@@ -176,6 +190,24 @@ void jkxMount::AttachRiders( ) {
 		return;
 	}
 	const bool	animal	= !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" );
+	if ( jkxWeaponSaber *saber = RiderSaber( driver ) ) {
+		const usercmd_t &input = seat->mInputCmd;
+		const bool		 toggle =
+			( ( input.flags ^ seat->mOldInputFlags ) & UCF_IMPULSE_SEQUENCE ) && input.impulse == IMPULSE_2;
+		const bool active = spawnArgs.GetBool( "riderSaber" );
+		if ( active != toggle && gameLocal.time >= turboTime && health > 0 &&
+			 saber->RiderAttack( animal, IsShootingEnabled( ) && ( input.buttons & BUTTON_ATTACK ), input.rightmove,
+								 spawnArgs.GetBool( "trace_vehicle" ) ) ) {
+			if ( !active ) {
+				spawnArgs.SetBool( "riderSaber", true );
+			}
+			return;
+		}
+		if ( active ) {
+			saber->EndRiderAttack( );
+			spawnArgs.Delete( "riderSaber" );
+		}
+	}
 	const char *pose	= animal ? "BOTH_VT_IDLE1" : "BOTH_VS_IDLE";
 	if ( !animal && speed < -0.018f * spawnArgs.GetFloat( "veh_speedMax" ) ) {
 		pose = "BOTH_VS_REV";
@@ -268,8 +300,8 @@ void jkxMount::RunPrePhysics( ) {
 		}
 	} else {
 		ProcessMoveCommandsJK3( *seat );
-		UpdateWeapons( *seat );
 		AttachRiders( );
+		UpdateWeapons( *seat );
 	}
 	if ( spawnArgs.GetBool( "trace_vehicle" ) &&
 		 gameLocal.time / 250 != ( gameLocal.time - gameLocal.GetMSec( ) ) / 250 ) {
@@ -468,7 +500,8 @@ void jkxMount::UpdateWeapons( const rvVehiclePosition &seat ) {
 			spawnArgs.SetInt( va( "lastAmmoInc%d", slot ), gameLocal.time );
 			spawnArgs.SetInt( va( "rounds%d", slot ), ++ammo );
 		}
-		if ( ( seat.mInputCmd.buttons & ( slot == 1 ? BUTTON_ATTACK : BUTTON_ZOOM ) ) && ammo > 0 &&
+		if ( !spawnArgs.GetBool( "riderSaber" ) &&
+			 ( seat.mInputCmd.buttons & ( slot == 1 ? BUTTON_ATTACK : BUTTON_ZOOM ) ) && ammo > 0 &&
 			 gameLocal.time > spawnArgs.GetInt( va( "muzzleWait%d", slot ) ) && IsShootingEnabled( ) &&
 			 seat.GetDriver( )->health > 0 ) {
 			FireVehicleWeapon( seat, slot, weapon, ammo );
