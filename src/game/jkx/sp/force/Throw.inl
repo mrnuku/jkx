@@ -1,12 +1,19 @@
 static bool ForceThrowable( const idEntity *entity ) {
 	return entity != NULL &&
-		   ( entity->IsType( idMoveable::Type ) || entity->IsType( jkxJedi::Type ) || IsLooseForceTarget( *entity ) ) &&
+		   ( entity->IsType( idMoveable::Type ) || entity->IsType( jkxJedi::Type ) ||
+			 ( entity->IsType( jkxStormtrooper::Type ) &&
+			   static_cast<const jkxStormtrooper *>( entity )->BobaReceiver( ) ) ||
+			 IsLooseForceTarget( *entity ) ) &&
 		   !entity->IsHidden( ) && entity->GetBindMaster( ) == NULL && !entity->spawnArgs.GetBool( "force_immune" );
 }
 
 static bool ApplyForceThrow( idPlayer *player, idEntity *entity, bool pull, int powerLevel ) {
 	if ( IsLooseForceTarget( *entity ) ) {
 		return ThrowLooseTarget( *player, *entity, pull, powerLevel );
+	}
+	if ( entity->IsType( jkxStormtrooper::Type ) ) {
+		static_cast<jkxStormtrooper *>( entity )->ReceiveBobaThrow( *player, pull, powerLevel );
+		return true;
 	}
 	if ( entity->IsType( jkxJedi::Type ) ) {
 		powerLevel = jkx::AbsorbConversion( *entity, powerLevel, 15 );

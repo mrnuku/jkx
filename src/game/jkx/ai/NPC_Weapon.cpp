@@ -196,12 +196,16 @@ bool jkxNPC::StartStaffAttack( const char *attackName, bool lunge ) {
 
 // AI_Tusken.cpp and AI_Stormtrooper.cpp share three posed samples per decision.
 // Academy G_Knockdown, strength 300. The contact supplies direction without an extra impulse.
-void jkxNPC::StaffKnockdown( idActor &victim, const idVec3 &direction ) {
+void jkxNPC::StaffKnockdown( idActor &victim, const idVec3 &direction, bool force ) {
 	idAnimator		  &rig	= *victim.GetAnimator( );
 	const idAnimBlend &legs = *rig.CurrentAnim( ANIMCHANNEL_LEGS );
 	const char		  *pose = legs.AnimFullName( );
 	if ( jk2::InKnockdown( legs, gameLocal.time ) || jkx::SpinFlipOrRollPose( pose ) ||
 		 !idStr::Icmp( victim.spawnArgs.GetString( "npc_class" ), "rockettrooper" ) ) {
+		return;
+	}
+	if ( victim.IsType( jkxStormtrooper::Type ) &&
+		 static_cast<jkxStormtrooper &>( victim ).BobaStopKnockdown( direction, force ) ) {
 		return;
 	}
 	const idVec3 forward = idAngles( 0, victim.viewAxis[ 0 ].ToYaw( ), 0 ).ToForward( );

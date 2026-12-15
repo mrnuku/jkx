@@ -1,3 +1,5 @@
+#include "../../ai/JediTactics.h"
+
 // Academy AI_BobaFett.cpp. Tactical state lives with the actor, including
 // deadlines and encounter count. Movement and projectile creation stay native.
 // NPC_spawn sets FL_UNDYING. The SDK's undying flag would prevent even
@@ -210,6 +212,101 @@ void jkxStormtrooper::BobaTacticsSelect( float distance, int count ) {
 	}
 }
 
+bool jkxStormtrooper::BobaReceiver( ) const {
+	return AcademyBehavior( ) && health > 0 && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "bobafett" ) &&
+		   !IsHidden( ) && !aifl.scripted && !CinematicOwnsBehavior( ) && !ForcedMarch( ) && !leader &&
+		   !spawnArgs.GetInt( "navgoal_riding_goal" );
+}
+
+// G_Throw precedes WP_ForceKnockdown. Avoiding the fall doesn't undo the shove.
+void jkxStormtrooper::ReceiveBobaThrow( idActor &caster, bool pull, int rank ) {
+	idVec3		dir		 = physicsObj.GetOrigin( ) - caster.GetPhysics( )->GetOrigin( );
+	const float distance = dir.Normalize( );
+	if ( pull ) {
+		dir = -dir;
+	}
+	const float strength = jk2::JediThrowStrength( pull, rank, distance );
+	const float mass	 = spawnArgs.GetFloat( "physicsBounce" );
+	const float speed	 = g_knockback.GetFloat( ) * strength / ( mass > 0 ? mass : 200 );
+	idVec3		impulse	 = dir * speed;
+	if ( g_gravity.GetFloat( ) > 0 ) {
+		impulse *= 0.8f;
+		if ( physicsObj.OnGround( ) ) {
+			impulse.z = dir.z * speed * 1.5f;
+		}
+	}
+	if ( physicsObj.OnGround( ) ) {
+		impulse.z = Max( impulse.z, strength - physicsObj.GetLinearVelocity( ).z );
+	}
+	physicsObj.ApplyImpulse( 0, physicsObj.GetOrigin( ), impulse * physicsObj.GetMass( ) );
+	spawnArgs.SetInt( "forcePushTime", gameLocal.time + 600 );
+	StaffKnockdown( *this, dir, true );
+}
+
+bool jkxStormtrooper::BobaStopKnockdown( const idVec3 &direction, bool force ) {
+	if ( !BobaReceiver( ) ) {
+		return false;
+	}
+	if ( move.moveType == MOVETYPE_FLY ) {
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "JK3_BOBA_COUNTER actor=%s flying=1\n", GetName( ) );
+		}
+		return true;
+	}
+	const int				  strafeTime = DecisionDelay( 1000, 2000 );
+	const int				  evade		 = DecisionDelay( 0, 2 );
+	const int				  choice	 = DecisionDelay( 0, 1 );
+	const jkx::bobaResponse_t response	 = jkx::BobaResponse( force, evade, choice );
+	idVec3					  dir		 = direction;
+	dir.Normalize( );
+	const idMat3 yaw  = idAngles( 0, viewAxis[ 0 ].ToYaw( ), 0 ).ToMat3( );
+	const int	 side = jkx::BobaDirection( dir * yaw[ 0 ], -dir * yaw[ 1 ] );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "JK3_BOBA_COUNTER actor=%s force=%d side=%d evade=%d choice=%d duration=%d\n", GetName( ),
+						  force, side, evade, choice, strafeTime );
+	}
+	if ( response == jkx::bobaResponse_t::Fall ) {
+		return false;
+	}
+	if ( response == jkx::bobaResponse_t::Resist ) {
+		StartReaction( "BOTH_RESISTPUSH" );
+		return true;
+	}
+	const bool	 roll	  = response == jkx::bobaResponse_t::Roll;
+	const char	*suffix[] = { "F", "B", "L", "R" };
+	const idVec3 axes[]	  = { yaw[ 0 ], -yaw[ 0 ], yaw[ 1 ], -yaw[ 1 ] };
+	if ( !physicsObj.OnGround( ) ) {
+		return true;
+	}
+	if ( roll ) {
+		// Hull replacement returns the legs to idle, so claim the clip afterwards.
+		SetCombatPointCrouch( true );
+	}
+	const idStr clip = va( "BOTH_%s_%s", roll ? "ROLL" : "FLIP", suffix[ side ] );
+	if ( !StartReaction( clip ) ) {
+		if ( roll ) {
+			SetCombatPointCrouch( false );
+		}
+		return false;
+	}
+	const int now = gameLocal.time;
+	if ( roll ) {
+		spawnArgs.SetInt( "duck", now + strafeTime );
+		spawnArgs.SetBool( "bobaRolling", true );
+	}
+	spawnArgs.SetInt( "bobaEvadeUntil", now + strafeTime );
+	spawnArgs.SetVector( "bobaEvadeDirection", axes[ side ] );
+	idVec3 velocity = physicsObj.GetLinearVelocity( );
+	if ( roll ) {
+		physicsObj.ApplyImpulse( 0, physicsObj.GetOrigin( ), axes[ side ] * ( 200 * physicsObj.GetMass( ) ) );
+	} else {
+		velocity += axes[ side ] * 100;
+		velocity.z += 280;
+		physicsObj.SetLinearVelocity( velocity );
+	}
+	return true;
+}
+
 bool jkxStormtrooper::BobaUpdate( ) {
 	if ( idStr::Icmp( spawnArgs.GetString( "npc_class" ), "bobafett" ) || spawnArgs.GetBool( "weapon_none" ) ||
 		 spawnArgs.GetInt( "navgoal_riding_goal" ) ) {
@@ -217,6 +314,15 @@ bool jkxStormtrooper::BobaUpdate( ) {
 	}
 	const int now	= gameLocal.time;
 	const int count = spawnArgs.GetInt( "bobaCount" );
+	if ( now < spawnArgs.GetInt( "bobaEvadeUntil" ) && !IsHoldingPosition( ) && RangedChaseEnabled( ) ) {
+		if ( physicsObj.OnGround( ) && !move.fl.moving ) {
+			const float distance =
+				spawnArgs.GetFloat( "runSpeed", "300" ) * MS2SEC( spawnArgs.GetInt( "bobaEvadeUntil" ) - now );
+			MoveTo( physicsObj.GetOrigin( ) + spawnArgs.GetVector( "bobaEvadeDirection" ) * distance, 8 );
+		}
+		TurnToward( enemy.lastKnownPosition );
+		return true;
+	}
 	TurnToward( enemy.lastKnownPosition );
 	if ( health < spawnArgs.GetInt( "health" ) / 10 && !spawnArgs.GetInt( "bobaFlee" ) &&
 		 now >= spawnArgs.GetInt( "bobaRetry" ) ) {

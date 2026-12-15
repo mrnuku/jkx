@@ -101,6 +101,24 @@ constexpr bool JetJumpRange( bool rocket, float span, float height ) {
 	return span > 0 && span <= ( rocket ? 1200 : 750 ) && height >= ( rocket ? -1000 : -450 ) &&
 		   ( span >= 256 || height <= -32 || height >= 32 );
 }
+enum class bobaResponse_t {
+	Fall,
+	Flip,
+	Roll,
+	Resist
+};
+
+constexpr bobaResponse_t BobaResponse( bool force, int evade, int choice ) {
+	if ( evade ) {
+		return choice ? bobaResponse_t::Roll : bobaResponse_t::Flip;
+	}
+	return force && !choice ? bobaResponse_t::Resist : bobaResponse_t::Fall;
+}
+
+constexpr int BobaDirection( float forward, float right ) {
+	return forward >= 0.4f ? 0 : forward <= -0.4f ? 1 : right > 0 ? 3 : 2;
+}
+
 constexpr bool BobaRocketRange( float distance ) {
 	return distance > 300 && distance < 2000;
 }

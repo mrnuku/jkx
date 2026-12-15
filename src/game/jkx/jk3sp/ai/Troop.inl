@@ -65,6 +65,10 @@ void jkxStormtrooper::UpdateReaction( ) {
 	spawnArgs.Delete( "smackTarget" );
 	spawnArgs.Delete( "Trooper_SmackAway" );
 	spawnArgs.Delete( "specialistClip" );
+	if ( spawnArgs.GetBool( "bobaRolling" ) ) {
+		spawnArgs.Delete( "bobaRolling" );
+		SetCombatPointCrouch( false );
+	}
 	if ( torso && health > 0 ) {
 		SetAnimState( ANIMCHANNEL_TORSO, "Torso_Idle", 3 );
 	}
