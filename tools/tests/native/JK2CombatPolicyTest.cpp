@@ -6,6 +6,9 @@ namespace {
 using jkx::infantryOrder_t;
 using jkx::weapon_t;
 
+static_assert( jkx::RangedOrderJK3( weapon_t::WP_THERMAL, false, 40000, true, false, true, true, false, 40000 ) ==
+			   infantryOrder_t::Pursue );
+
 constexpr infantryOrder_t OrderAt( weapon_t weapon, int range, bool alt = false, bool clear = true,
 								   bool saber = false ) {
 	return jkx::RangedOrderJK3( weapon, alt, range * range, clear, saber, true, true, true, range * range );

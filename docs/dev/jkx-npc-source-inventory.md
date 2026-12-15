@@ -434,3 +434,7 @@ Native conversion retains three weighted GLM vertices per bolt. The staged Yavin
 ### Rocket approach and close retreat
 
 Academy RT_Flying_Hunt distinguishes visible approach impulses from distant occluded AAS pursuit. Strafe gets first refusal. Delay counts decisions and the active retreat deadline is in milliseconds. Native tests cover 50 versus 51 health, countdown and active retreat. The staged Yavin1b backoff fixture observed eight retreat requests on medium and horizontal separation grew from 56 to 137 units after two seconds. The normal officer and crewman left 388 and 140 health respectively, with two guided launches. Kejim Post escort passed at 165.7 units. Frame cadence and native collision integration can affect displacement.
+
+### Grenadier shot eligibility during relocation
+
+Academy Grenadier_Attack requires enemyCS before stopping a thermal chase. Eye visibility alone previously left the Gran holding behind an 80-unit barrier. The staged Yavin1b wide and routes checks now require actual shot events after relocation. The Gran emitted four thermal shots in each case and the sniper emitted one and two disruptor shots respectively. The separate ranged check left 475, 470 and 260 health from 500 for the sniper, melee Gran and thermal Gran.

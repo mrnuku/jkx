@@ -714,9 +714,18 @@ bool jkxStormtrooper::RangedAttackJK3( ) {
 	}
 	const bool activeSaber =
 		jkxWeaponFire::Equipped( *target ) == jkx::weapon_t::WP_SABER && target->spawnArgs.GetBool( "saber_active" );
+	// Grenadier_Attack only stops pursuit with a clear NPC_ShotEntity result.
+	// Keep eye visibility separate so a low obstruction does not erase sight history.
+	bool clearShot = clearLOS;
+	if ( clearLOS && weapon == jkx::weapon_t::WP_THERMAL && target->IsType( idActor::Type ) ) {
+		idEntity	*hit	= NULL;
+		const idVec3 muzzle = InfantryMuzzle( jkxWeaponFire::AttackName( weapon ) );
+		clearShot =
+			HasRifleShot( *static_cast<idActor *>( target ), muzzle, &hit ) && ( !hit || hit->IsType( idActor::Type ) );
+	}
 	const jkx::infantryOrder_t order =
 		jkx::RangedOrderJK3( weapon, alt, delta.LengthSqr( ), clear, activeSaber, spawnArgs.GetBool( "owns_thermal" ),
-							 spawnArgs.GetBool( "owns_melee" ), clearLOS, delta.ToVec2( ).LengthSqr( ) );
+							 spawnArgs.GetBool( "owns_melee" ), clearShot, delta.ToVec2( ).LengthSqr( ) );
 	if ( order == jkx::infantryOrder_t::Ordinary ) {
 		return false;
 	}
