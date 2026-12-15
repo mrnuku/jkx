@@ -1613,15 +1613,24 @@
           ]
         },
         "jk3sp": {
-          "source": ["game/wp_saber.cpp:ForceHeal", "game/wp_saber.cpp:FP_MaxForceHeal"],
+          "source": [
+            "game/wp_saber.cpp:ForceHeal",
+            "game/wp_saber.cpp:FP_MaxForceHeal"
+          ],
           "classification": "parameterized",
           "notes": "Four energy per tick. Medium Heal restored 25 to 75 in Yavin1b. Easy and hard amounts have native checks. NPC healing is separately scheduled.",
-          "status": {"restore": "partial", "limits": "partial"},
+          "status": {
+            "restore": "implemented",
+            "limits": "partial"
+          },
           "owner": "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::UpdateJK2ForceHeal",
           "decisionOwner": "JKX",
           "fixture": "tools/tests/jkx_academy_force.py",
-          "reviewed": ["game/wp_saber.cpp:ForceHeal", "game/wp_saber.cpp:FP_MaxForceHeal"],
-          "reference": "jkx-force-source-inventory.md"
+          "reviewed": [
+            "game/wp_saber.cpp:ForceHeal",
+            "game/wp_saber.cpp:FP_MaxForceHeal"
+          ],
+          "reference": "jkx-force-source-inventory.md#academy-force-outcome-review"
         },
         "jk3mp": {
           "source": [
@@ -1697,14 +1706,19 @@
           "source": [
             "game/wp_saber.cpp:ForceSpeed"
           ],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "classification": "specialized",
+          "notes": "Rank scales 10000 ms to 7500, 5000 or 2500. Movement reads the deadline. The paired-lock guard precedes manual cancellation in JKX and follows it in Academy.",
           "status": {
-            "duration": "open",
-            "cancel": "open",
-            "expiry": "open"
+            "duration": "implemented",
+            "cancel": "partial",
+            "expiry": "implemented"
           },
-          "reference": "jkx-force-source-inventory.md"
+          "reference": "jkx-force-source-inventory.md#academy-force-outcome-review",
+          "owner": "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::ForceSpeed",
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "game/wp_saber.cpp:ForceSpeed"
+          ]
         },
         "jk3mp": {
           "source": [
@@ -3894,11 +3908,20 @@
           "reviewed": ["game/w_force.c:ForceThrow"]
         },
         "jk3sp": {
-          "source": ["game/wp_saber.cpp:ForceThrow", "game/wp_saber.cpp:G_Throw"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"impulse": "open", "loose": "open", "counters": "open"},
-          "reference": "jkx-force-source-inventory.md"
+          "source": [
+            "game/wp_saber.cpp:ForceThrow",
+            "game/wp_saber.cpp:G_Throw"
+          ],
+          "classification": "specialized",
+          "notes": "Shared actor and loose-object dispatch applies impulses. Immunities and knockdown selection remain separate checks.",
+          "status": {
+            "impulse": "implemented",
+            "loose": "implemented",
+            "counters": "partial"
+          },
+          "reference": "jkx-force-source-inventory.md#academy-force-outcome-review",
+          "owner": "src/game/jkx/sp/force/Throw.inl:ApplyForceThrow",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/w_force.c:ForceThrow", "game/g_utils.c:G_Throw"],
@@ -3937,11 +3960,20 @@
           "reviewed": ["game/w_force.c:ForceTelepathy"]
         },
         "jk3sp": {
-          "source": ["game/wp_saber.cpp:ForceTelepathy", "game/wp_saber.cpp:WP_CheckBreakControl"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"rank": "open", "cancel": "open", "counters": "open"},
-          "reference": "jkx-force-source-inventory.md"
+          "source": [
+            "game/wp_saber.cpp:ForceTelepathy",
+            "game/wp_saber.cpp:WP_CheckBreakControl"
+          ],
+          "classification": "specialized",
+          "notes": "Rank, animal confusion and pilot exclusions are present. Clearing an affected actor does not establish full player possession and restoration.",
+          "status": {
+            "rank": "partial",
+            "cancel": "partial",
+            "counters": "partial"
+          },
+          "reference": "jkx-force-source-inventory.md#academy-force-outcome-review",
+          "owner": "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::ForceTelepathy",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/w_force.c:ForceTelepathy", "game/w_force.c:WP_AddAsMindtricked", "game/w_force.c:G_IsMindTricked", "game/w_force.c:RemoveTrickedEnt", "game/w_force.c:WP_UpdateMindtrickEnts"],
@@ -3980,11 +4012,20 @@
           "reviewed": ["game/w_force.c:ForceGrip"]
         },
         "jk3sp": {
-          "source": ["game/wp_saber.cpp:ForceGrip", "game/wp_saber.cpp:WP_ForcePowerRun", "game/wp_saber.cpp:WP_ForcePowerStop"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"hold": "open", "resist": "open"},
-          "reference": "jkx-force-source-inventory.md"
+          "source": [
+            "game/wp_saber.cpp:ForceGrip",
+            "game/wp_saber.cpp:WP_ForcePowerRun",
+            "game/wp_saber.cpp:WP_ForcePowerStop"
+          ],
+          "classification": "specialized",
+          "notes": "Held input acquires a target and sustains the timed grip. Resistance and friendly exceptions remain incomplete.",
+          "status": {
+            "hold": "implemented",
+            "resist": "partial"
+          },
+          "reference": "jkx-force-source-inventory.md#academy-force-outcome-review",
+          "owner": "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::UpdateJK2ForceGrip",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/w_force.c:ForceGrip", "game/w_force.c:WP_ForcePowerRun", "game/w_force.c:WP_ForcePowerStop", "game/w_force.c:DoGripAction"],
@@ -4026,11 +4067,20 @@
           "reviewed": ["game/w_force.c:ForceLightning"]
         },
         "jk3sp": {
-          "source": ["game/wp_saber.cpp:ForceLightning", "game/wp_saber.cpp:ForceShootLightning", "game/wp_saber.cpp:ForceLightningDamage"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"fan": "open", "defense": "open"},
-          "reference": "jkx-force-source-inventory.md"
+          "source": [
+            "game/wp_saber.cpp:ForceLightning",
+            "game/wp_saber.cpp:ForceShootLightning",
+            "game/wp_saber.cpp:ForceLightningDamage"
+          ],
+          "classification": "specialized",
+          "notes": "Rank three selects the wide multi-target pass. Absorb and blocking cover a subset of defense combinations.",
+          "status": {
+            "fan": "implemented",
+            "defense": "partial"
+          },
+          "reference": "jkx-force-source-inventory.md#academy-force-outcome-review",
+          "owner": "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::UpdateJK2ForceLightning",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/w_force.c:ForceLightning", "game/w_force.c:ForceShootLightning", "game/w_force.c:ForceLightningDamage"],
@@ -5532,15 +5582,21 @@
           "reviewed": ["game/w_force.c:ForceProtect"]
         },
         "jk3sp": {
-          "source": ["game/wp_saber.cpp:ForceProtect"],
+          "source": [
+            "game/wp_saber.cpp:ForceProtect"
+          ],
           "classification": "specialized",
           "notes": "Yavin1b rank three reduced 20 world crush to 5 and left 20 gas unchanged. Fatal impact, actor crush and knockback have source evidence.",
-          "status": {"activate": "partial"},
-          "reference": "jkx-force-source-inventory.md",
+          "status": {
+            "activate": "implemented"
+          },
+          "reference": "jkx-force-source-inventory.md#academy-force-outcome-review",
           "owner": "src/game/jkx/jk3sp/force/Powers.inl:ForcePowerStartJK3",
           "decisionOwner": "JKX",
           "fixture": "tools/tests/jkx_academy_force.py",
-          "reviewed": ["game/wp_saber.cpp:ForceProtect"]
+          "reviewed": [
+            "game/wp_saber.cpp:ForceProtect"
+          ]
         },
         "jk3mp": {
           "source": ["game/w_force.c:ForceProtect"],
@@ -5568,15 +5624,21 @@
           "reviewed": ["game/w_force.c:ForceAbsorb"]
         },
         "jk3sp": {
-          "source": ["game/wp_saber.cpp:ForceAbsorb"],
+          "source": [
+            "game/wp_saber.cpp:ForceAbsorb"
+          ],
           "classification": "specialized",
           "notes": "Rank three prevented 10 lightning damage in the actor damage fixture. Live aimed casts and counters remain partial.",
-          "status": {"activate": "partial"},
-          "reference": "jkx-force-source-inventory.md",
+          "status": {
+            "activate": "implemented"
+          },
+          "reference": "jkx-force-source-inventory.md#academy-force-outcome-review",
           "owner": "src/game/jkx/jk3sp/force/Powers.inl:ForcePowerStartJK3",
           "decisionOwner": "JKX",
           "fixture": "tools/tests/jkx_academy_force.py",
-          "reviewed": ["game/wp_saber.cpp:ForceAbsorb"]
+          "reviewed": [
+            "game/wp_saber.cpp:ForceAbsorb"
+          ]
         },
         "jk3mp": {
           "source": ["game/w_force.c:ForceAbsorb", "game/w_force.c:WP_AbsorbConversion"],
@@ -5604,15 +5666,21 @@
           "reviewed": ["game/w_force.c:ForceRage"]
         },
         "jk3sp": {
-          "source": ["game/wp_saber.cpp:ForceRage"],
+          "source": [
+            "game/wp_saber.cpp:ForceRage"
+          ],
           "classification": "specialized",
           "notes": "Activation, exhaustion and early stop measured. Native fixtures cover timing and damage modifiers. Pit verified activation inside a paired lock without pose replacement. Duel damage and victory balance remain unqualified.",
-          "status": {"activate": "partial"},
-          "reference": "jkx-force-source-inventory.md",
+          "status": {
+            "activate": "implemented"
+          },
+          "reference": "jkx-force-source-inventory.md#academy-force-outcome-review",
           "owner": "src/game/jkx/jk3sp/force/Powers.inl:ForcePowerStartJK3",
           "decisionOwner": "JKX",
           "fixture": "tools/tests/jkx_academy_force.py",
-          "reviewed": ["game/wp_saber.cpp:ForceRage"]
+          "reviewed": [
+            "game/wp_saber.cpp:ForceRage"
+          ]
         },
         "jk3mp": {
           "source": ["game/w_force.c:ForceRage"],
@@ -5640,15 +5708,21 @@
           "reviewed": ["game/w_force.c:ForceDrain"]
         },
         "jk3sp": {
-          "source": ["game/wp_saber.cpp:ForceDrain"],
+          "source": [
+            "game/wp_saber.cpp:ForceDrain"
+          ],
           "classification": "specialized",
           "notes": "Ranged transfer, grounded grab, a Jedi push escape before transfer and channel restoration exercised. Jetpack escapes require the actor port.",
-          "status": {"activate": "partial"},
-          "reference": "jkx-force-source-inventory.md",
+          "status": {
+            "activate": "implemented"
+          },
+          "reference": "jkx-force-source-inventory.md#academy-force-outcome-review",
           "owner": "src/game/jkx/jk3sp/force/Drain.inl:ForceDrainJK3",
           "decisionOwner": "JKX",
           "fixture": "tools/tests/jkx_academy_force.py",
-          "reviewed": ["game/wp_saber.cpp:ForceDrain"]
+          "reviewed": [
+            "game/wp_saber.cpp:ForceDrain"
+          ]
         },
         "jk3mp": {
           "source": ["game/w_force.c:ForceDrain", "game/w_force.c:ForceDrainDamage", "game/w_force.c:ForceShootDrain"],
@@ -11294,11 +11368,18 @@
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ApplyForceImpulse"
         },
         "jk3sp": {
-          "source": ["game/wp_saber.cpp:WP_ForcePowerAvailable", "game/wp_saber.cpp:WP_ForcePowerUsable"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-force-source-inventory.md"
+          "source": [
+            "game/wp_saber.cpp:WP_ForcePowerAvailable",
+            "game/wp_saber.cpp:WP_ForcePowerUsable"
+          ],
+          "classification": "specialized",
+          "notes": "Shared player eligibility precedes per-power energy, rank and animation guards. The complete matrix is unqualified.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-force-source-inventory.md#academy-force-outcome-review",
+          "owner": "src/game/jkx/sp/force/Throw.inl:CanUseJK2Force",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/w_force.c:WP_ForcePowerAvailable", "game/w_force.c:WP_ForcePowerUsable", "game/w_force.c:ForcePowerUsableOn"],
@@ -11334,11 +11415,20 @@
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ApplyForceImpulse"
         },
         "jk3sp": {
-          "source": ["game/wp_saber.cpp:WP_ForcePowerStart", "game/wp_saber.cpp:WP_ForcePowerRun", "game/wp_saber.cpp:WP_ForcePowerStop", "game/wp_saber.cpp:WP_ForcePowersUpdate"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-force-source-inventory.md"
+          "source": [
+            "game/wp_saber.cpp:WP_ForcePowerStart",
+            "game/wp_saber.cpp:WP_ForcePowerRun",
+            "game/wp_saber.cpp:WP_ForcePowerStop",
+            "game/wp_saber.cpp:WP_ForcePowersUpdate"
+          ],
+          "classification": "specialized",
+          "notes": "Academy timed powers share a lifecycle alongside separate held input, Grip, Drain and Lightning update paths. Interruption coverage remains partial.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-force-source-inventory.md#academy-force-outcome-review",
+          "owner": "src/game/jkx/jk3sp/force/Powers.inl:ForcePowerStartJK3",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/w_force.c:WP_ForcePowerStart", "game/w_force.c:WP_ForcePowerRun", "game/w_force.c:WP_ForcePowerStop", "game/w_force.c:WP_ForcePowerInUse", "game/w_force.c:WP_ForcePowersUpdate"],
@@ -11378,11 +11468,18 @@
           "fixture": "tools/tests/jkx_mp_prediction.py"
         },
         "jk3sp": {
-          "source": ["game/wp_saber.cpp:WP_ForcePowerDrain", "game/wp_saber.cpp:WP_ForcePowerRegenerate"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-force-source-inventory.md"
+          "source": [
+            "game/wp_saber.cpp:WP_ForcePowerDrain",
+            "game/wp_saber.cpp:WP_ForcePowerRegenerate"
+          ],
+          "classification": "specialized",
+          "notes": "Power-specific costs write the SP regeneration deadline. Sustained power and interruption cases require separate comparison.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-force-source-inventory.md#academy-force-outcome-review",
+          "owner": "src/game/jkx/sp/force/Powers.inl:RegenerateForce",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/w_force.c:WP_ForcePowerRegenerate", "game/bg_saber.c:BG_ForcePowerDrain"],
@@ -11422,11 +11519,18 @@
           "fixture": "tools/tests/jkx_mp_prediction.py"
         },
         "jk3sp": {
-          "source": ["game/wp_saber.cpp:WP_ResistForcePush", "game/wp_saber.cpp:WP_ForceKnockdown"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-force-source-inventory.md"
+          "source": [
+            "game/wp_saber.cpp:WP_ResistForcePush",
+            "game/wp_saber.cpp:WP_ForceKnockdown"
+          ],
+          "classification": "specialized",
+          "notes": "Jedi resistance is one branch of throw resolution. Other targets and knockdown exceptions remain open.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-force-source-inventory.md#academy-force-outcome-review",
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ResistJediThrow",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/w_force.c:CanCounterThrow"],
@@ -11459,11 +11563,17 @@
           "reference": "jkx-force-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["cgame/cg_players.cpp:CG_ForcePushBlur"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-force-source-inventory.md"
+          "source": [
+            "cgame/cg_players.cpp:CG_ForcePushBlur"
+          ],
+          "classification": "common",
+          "notes": "Shared hand and affected-actor presentation uses native rendering. This outcome covers glow placement only.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-force-source-inventory.md#academy-force-outcome-review",
+          "owner": "src/game/jkx/weapon/ForcePresentation.h:PresentForceGlow",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["cgame/cg_players.c:CG_ForcePushBlur"],
@@ -14766,11 +14876,19 @@
           "reference": "jkx-saber-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/wp_saber.cpp:ForceJumpCharge", "game/wp_saber.cpp:WP_GetVelocityForForceJump", "game/wp_saber.cpp:ForceJump"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "game/wp_saber.cpp:ForceJumpCharge",
+            "game/wp_saber.cpp:WP_GetVelocityForForceJump",
+            "game/wp_saber.cpp:ForceJump"
+          ],
+          "classification": "specialized",
+          "notes": "Jedi consume a charge after native clearance checks. Player held ascent uses separate movement logic.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-force-source-inventory.md#academy-force-outcome-review",
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::JumpWithClearance",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/w_force.c:ForceJumpCharge", "game/w_force.c:WP_GetVelocityForForceJump", "game/w_force.c:ForceJump"],
@@ -14798,11 +14916,17 @@
           "reference": "jkx-saber-source-inventory.md"
         },
         "jk3sp": {
-          "source": ["game/bg_pmove.cpp:PM_CheckForceUseButton"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "game/bg_pmove.cpp:PM_CheckForceUseButton"
+          ],
+          "classification": "specialized",
+          "notes": "Player binding entry and release feed the shared SP update with separate Academy power dispatch.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-force-source-inventory.md#academy-force-outcome-review",
+          "owner": "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::UseJK2ForceBinding",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "excluded": "This outcome concerns campaign actors or script state.",
