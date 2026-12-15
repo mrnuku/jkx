@@ -15,6 +15,7 @@ GROUPS = {
     "bounty": (("boba_fett", 420), ("boba_fett", 100)),
     "rocket": (("rockettrooper2officer", 420), ("rockettrooper2", 420)),
     "lane": (),
+    "shove": (),
     "backoff": (),
     "heavy": (("hazardtrooper", 420), ("hazardtrooperconcussion", 420)),
     "cloak": (("saboteursniper", 420),),
@@ -84,6 +85,12 @@ def run(q4, skill, group):
                          "waitMsec 2200", "testMission scout",
                          f'spawn func_static name barrier angle 0 origin "406 -4656 320" mins "-10 -{width} -40" maxs "10 {width} 150" solid 1', "testMission barrier",
                          "waitMsec 6000", "testMission scout", "remove barrier", "remove mark", "remove scout", "waitMsec 1000"]
+    if group == "shove":
+        commands += [
+            'spawn rosh_penin_noforce name mark team 0 ignore_enemies 1 health 5000 origin "600 -4643 905" angle 180 passive 1 neverDormant 1',
+            "waitMsec 500",
+            'spawn academy_hazardtrooper name guard no_groups 1 origin "563 -4643 905" angle 0 neverDormant 1',
+            "waitMsec 780", "testMission mark", "waitMsec 2220", "testMission guard", "testMission mark"]
     if group == "lane":
         commands += [
             'spawn rosh_penin_noforce name mark team 0 follow_distance 1000 ignore_enemies 1 health 5000 origin "600 -4643 905" angle 180 passive 1 neverDormant 1',
@@ -114,6 +121,17 @@ def run(q4, skill, group):
             assert "scout: attack " in after_move
             weapon = "disruptor" if sniper else "thermal"
             assert f"WEAPON_SHOT actor=scout weapon=weapon_{weapon} " in after_move
+    if group == "shove":
+        start = re.search(r"JK3_SMACK_START actor=guard t=(\d+) deadline=(\d+)", log)
+        hit = re.search(r"JK3_SMACK actor=guard target=mark distance=([\d.]+) t=(\d+)", log)
+        assert start and hit
+        position = re.search(r"testMission: name=mark health=5000 .*?origin=\(([-.\d]+)", log)
+        print(start[0], hit[0], position and position[1])
+        assert position and float(position[1]) > 600
+        times = list(map(int, re.findall(r"JK3_SMACK actor=guard .*? t=(\d+)", log)))
+        assert all(b - a >= 100 for a, b in zip(times, times[1:]))
+        assert "WEAPON_SHOT actor=guard" in log.split(hit[0], 1)[1]
+        assert int(start[1]) < int(start[2]) <= int(hit[2]) and float(hit[1]) < 100
     if group == "lane":
         assert "JK3_KNEEL actor=rear blocker=front" in log
         assert "legsClip=BOTH_STAND_TO_KNEEL" in log

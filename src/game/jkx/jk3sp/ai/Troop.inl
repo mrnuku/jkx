@@ -1,3 +1,78 @@
+stateResult_t jkxStormtrooper::State_Reaction( const stateParms_t &parms ) {
+	return SRESULT_WAIT;
+}
+
+bool jkxStormtrooper::StartReaction( const char *clip ) {
+	const int anim = animator.GetAnim( clip );
+	if ( !anim || aifl.scripted || CinematicOwnsBehavior( ) || ForcedMarch( ) || leader ||
+		 spawnArgs.GetInt( "navgoal_riding_goal" ) || spawnArgs.FindKey( "specialistClip" ) ) {
+		return false;
+	}
+	StopMove( MOVE_STATUS_DONE );
+	SetAnimState( ANIMCHANNEL_TORSO, "SpecialistReaction", 0 );
+	SetAnimState( ANIMCHANNEL_LEGS, "SpecialistReaction", 0 );
+	animator.PlayAnim( ANIMCHANNEL_TORSO, anim, gameLocal.time, 0 );
+	animator.PlayAnim( ANIMCHANNEL_LEGS, anim, gameLocal.time, 0 );
+	spawnArgs.Set( "specialistClip", clip );
+	return true;
+}
+
+// Trooper_UpdateSmackAway rechecks reach after a quarter of the animation.
+void jkxStormtrooper::UpdateReaction( ) {
+	const bool		   torso = torsoAnim.GetStateThread( ).CurrentStateIs( "SpecialistReaction" );
+	const bool		   legs	 = legsAnim.GetStateThread( ).CurrentStateIs( "SpecialistReaction" );
+	const idAnimBlend &pose	 = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
+	if ( health > 0 && torso && legs && !aifl.scripted && !ForcedMarch( ) && !CinematicOwnsBehavior( ) && !leader &&
+		 !IsHidden( ) && pose.GetEndTime( ) > gameLocal.time &&
+		 pose.AnimNum( ) == animator.GetAnim( spawnArgs.GetString( "specialistClip" ) ) ) {
+		if ( !spawnArgs.FindKey( "smackTarget" ) ) {
+			return;
+		}
+		idEntity *target = GetEnemy( );
+		if ( target && target->health > 0 && gameLocal.GetSpawnId( target ) == spawnArgs.GetInt( "smackTarget" ) ) {
+			if ( gameLocal.time >= spawnArgs.GetInt( "Trooper_SmackAway" ) ) {
+				// NPC_Think evaluates non-saber behavior once per Raven FRAMETIME.
+				spawnArgs.SetInt( "Trooper_SmackAway", gameLocal.time + 100 );
+				idPhysics  *body	 = target->GetPhysics( );
+				idVec3		dir		 = body->GetOrigin( ) - physicsObj.GetOrigin( );
+				const float distance = dir.Normalize( );
+				const char *kind	 = target->spawnArgs.GetString( "npc_class" );
+				if ( distance < 100 && distance > 0 && idStr::Icmp( kind, "atst" ) && idStr::Icmp( kind, "rancor" ) &&
+					 idStr::Icmp( kind, "sand_creature" ) ) {
+					const float mass	= target->spawnArgs.GetFloat( "physicsBounce" );
+					const float speed	= g_knockback.GetFloat( ) * 200 / ( mass > 0 ? mass : 200 );
+					idVec3		impulse = dir * speed;
+					if ( g_gravity.GetFloat( ) > 0 ) {
+						impulse *= 0.8f;
+						if ( body->HasGroundContacts( ) ) {
+							impulse.z = dir.z * speed * 1.5f;
+						}
+					}
+					body->ApplyImpulse( 0, body->GetOrigin( ), impulse * body->GetMass( ) );
+					if ( target->IsType( idPlayer::Type ) ) {
+						static_cast<idPhysics_Player *>( static_cast<idPlayer *>( target )->GetPlayerPhysics( ) )
+							->SetKnockBack( 200 );
+					}
+					if ( DebugActions( ) ) {
+						gameLocal.Printf( "JK3_SMACK actor=%s target=%s distance=%.1f t=%d\n", GetName( ),
+										  target->GetName( ), distance, gameLocal.time );
+					}
+				}
+			}
+			return;
+		}
+	}
+	spawnArgs.Delete( "smackTarget" );
+	spawnArgs.Delete( "Trooper_SmackAway" );
+	spawnArgs.Delete( "specialistClip" );
+	if ( torso && health > 0 ) {
+		SetAnimState( ANIMCHANNEL_TORSO, "Torso_Idle", 3 );
+	}
+	if ( legs && health > 0 ) {
+		SetAnimState( ANIMCHANNEL_LEGS, "Legs_Idle", 3 );
+	}
+}
+
 // Academy AI_HazardTrooper.cpp. SCF_NO_GROUPS bypasses the stormtrooper
 // commander and selects the smaller troop. Rebuild slots from living actors
 // so scripted takeovers, disarms and removal cannot strand an old order.
@@ -85,7 +160,18 @@ bool jkxStormtrooper::TrooperThinkJK3( ) {
 	}
 	const idVec3 muzzle = InfantryMuzzle( spawnArgs.GetString( "weapon_attack" ) );
 	idEntity	*hit	= NULL;
-	if ( HasRifleShot( *static_cast<idActor *>( GetEnemy( ) ), muzzle, &hit ) ) {
+	const bool	 clear	  = HasRifleShot( *static_cast<idActor *>( GetEnemy( ) ), muzzle, &hit );
+	idVec3		 toward	  = jk2::ActorHeadSpot( *static_cast<idActor *>( GetEnemy( ) ) ) - idVec3( 0, 0, 10 ) - muzzle;
+	const float	 distance = toward.Normalize( );
+	if ( jkx::TrooperSmackAway( kneeling, distance, toward * viewAxis[ 0 ], clear ) && !aifl.action &&
+		 StartReaction( "BOTH_MELEE1" ) ) {
+		const int deadline = now + ( animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( ) - now ) / 4;
+		spawnArgs.SetInt( "Trooper_SmackAway", deadline );
+		spawnArgs.SetInt( "smackTarget", gameLocal.GetSpawnId( GetEnemy( ) ) );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "JK3_SMACK_START actor=%s t=%d deadline=%d\n", GetName( ), now, deadline );
+		}
+	} else if ( clear ) {
 		UpdateAction( );
 	} else if ( kneeling ) {
 		if ( now > spawnArgs.GetInt( "kneelTime" ) ) {

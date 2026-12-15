@@ -442,3 +442,7 @@ Academy Grenadier_Attack requires enemyCS before stopping a thermal chase. Eye v
 ### Specialist audio and reaction bindings
 
 Native conversion now stages Academy's two shadowtrooper samples and registers both Saboteur sound keys. The muted Yavin1b fixture observed cloak at 16272 ms and decloak at 16288 ms on the item channel. Volume and mixing remain unverified. The generated Hazard model resolves BOTH_MELEE1. Boba resolves all four directional rolls and flips, which alone does not verify the decisions.
+
+### Hazard close response
+
+Trooper_SmackAway uses BOTH_MELEE1 on both channels and checks reach after one quarter of the clip at non-saber NPC_Think cadence. In Yavin1b the first velocity-only version left the passive target at x 600. Native monster impulse at 16640 ms after a deadline of 16634 moved the same target to x 791.89 with health unchanged at 5000. The guard resumed ranged fire. Lane and heavy checks also passed. This verifies activation, contact and recovery, not exact displacement.
