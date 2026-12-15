@@ -330,7 +330,12 @@
           },
           "reviewed": [
             "game/AI_GalakMech.cpp:Pilot_MasterUpdate"
-          ]
+          ],
+          "revision": "8e9d1af9d",
+          "gameplay": {
+            "behavior": "recorded"
+          },
+          "evidence": "jkx-vehicle-source-inventory.md#pilot-contact-expiry"
         },
         "jk3mp": {
           "reference": "jkx-vehicle-source-inventory.md",
@@ -1652,7 +1657,12 @@
             "game/wp_saber.cpp:ForceHeal",
             "game/wp_saber.cpp:FP_MaxForceHeal"
           ],
-          "reference": "jkx-force-source-inventory.md#academy-force-outcome-review"
+          "reference": "jkx-force-source-inventory.md#academy-force-outcome-review",
+          "revision": "358aeedae",
+          "gameplay": {
+            "restore": "recorded"
+          },
+          "evidence": "jkx-force-source-inventory.md#academy-power-interactions-and-recovery"
         },
         "jk3mp": {
           "source": [
@@ -2666,7 +2676,13 @@
             "owner": "JKX",
             "confidence": "Confirmed",
             "basis": "JKX maps actor aliases, script callbacks and death counters onto Q4 activation."
-          }
+          },
+          "revision": "c9b107328",
+          "gameplay": {
+            "puzzle": "recorded",
+            "encounter": "recorded"
+          },
+          "evidence": "jkx-mission-source-inventory.md#academy-welcome-ceremony"
         },
         "jk3mp": {
           "excluded": "No SP campaign scripting.",
@@ -2715,7 +2731,13 @@
             "owner": "JKX",
             "confidence": "Confirmed",
             "basis": "JKX resolves Academy roles, schedules their callbacks before the opening affects and chooses campaign destinations. Native events, AAS and animation channels execute the requests."
-          }
+          },
+          "revision": "c9b107328",
+          "gameplay": {
+            "ceremony": "recorded",
+            "skip": "recorded"
+          },
+          "evidence": "jkx-mission-source-inventory.md#academy-welcome-ceremony"
         },
         "jk3mp": {
           "excluded": "No SP campaign scripting.",
@@ -4329,7 +4351,12 @@
           "fixture": "tools/tests/jkx_campaign_fire.py",
           "reviewed": [
             "game/wp_concussion.cpp:WP_Concussion"
-          ]
+          ],
+          "revision": "99951d08a",
+          "gameplay": {
+            "rule": "recorded"
+          },
+          "evidence": "jkx-weapon-source-inventory.md#animated-staff-and-stick-contacts"
         },
         "jk3mp": {
           "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
@@ -4368,7 +4395,12 @@
           "fixture": "tools/tests/jkx_academy_npc_fire.py",
           "reviewed": [
             "game/g_weapon.cpp:FireWeapon"
-          ]
+          ],
+          "revision": "f9408c8f3",
+          "gameplay": {
+            "rule": "recorded"
+          },
+          "evidence": "jkx-weapon-source-inventory.md#academy-specialist-requests"
         },
         "jk3mp": {
           "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
@@ -4450,7 +4482,12 @@
             "game/AI_Tusken.cpp:G_TuskenAttackAnimDamage",
             "game/AI_Stormtrooper.cpp:Noghri_StickTrace",
             "game/g_combat.cpp:G_Knockdown"
-          ]
+          ],
+          "revision": "99951d08a",
+          "gameplay": {
+            "rule": "recorded"
+          },
+          "evidence": "jkx-weapon-source-inventory.md#animated-staff-and-stick-contacts"
         },
         "jk3mp": {
           "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
@@ -4528,7 +4565,12 @@
           "fixture": "tools/tests/jkx_academy_npc_fire.py",
           "reviewed": [
             "game/g_weapon.cpp:WP_FireScepter"
-          ]
+          ],
+          "revision": "f9408c8f3",
+          "gameplay": {
+            "rule": "recorded"
+          },
+          "evidence": "jkx-weapon-source-inventory.md#academy-specialist-requests"
         },
         "jk3mp": {
           "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
@@ -4567,7 +4609,12 @@
           "reviewed": [
             "game/g_cmds.cpp:Cmd_UseSeeker_f"
           ],
-          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-outcomes"
+          "reference": "jkx-weapon-source-inventory.md#academy-arsenal-outcomes",
+          "revision": "49bea8c3e",
+          "gameplay": {
+            "rule": "recorded"
+          },
+          "evidence": "jkx-weapon-source-inventory.md#seeker-navigation-and-restore"
         },
         "jk3mp": {
           "excluded": "Academy campaign dispatch only. Other variants have independent weapon rules.",
@@ -5861,7 +5908,12 @@
           "fixture": "tools/tests/jkx_academy_force.py",
           "reviewed": [
             "game/wp_saber.cpp:ForceProtect"
-          ]
+          ],
+          "revision": "358aeedae",
+          "gameplay": {
+            "activate": "recorded"
+          },
+          "evidence": "jkx-force-source-inventory.md#academy-power-interactions-and-recovery"
         },
         "jk3mp": {
           "source": ["game/w_force.c:ForceProtect"],
@@ -5903,7 +5955,12 @@
           "fixture": "tools/tests/jkx_academy_force.py",
           "reviewed": [
             "game/wp_saber.cpp:ForceAbsorb"
-          ]
+          ],
+          "revision": "358aeedae",
+          "gameplay": {
+            "activate": "recorded"
+          },
+          "evidence": "jkx-force-source-inventory.md#academy-power-interactions-and-recovery"
         },
         "jk3mp": {
           "source": ["game/w_force.c:ForceAbsorb", "game/w_force.c:WP_AbsorbConversion"],
@@ -5945,7 +6002,12 @@
           "fixture": "tools/tests/jkx_academy_force.py",
           "reviewed": [
             "game/wp_saber.cpp:ForceRage"
-          ]
+          ],
+          "revision": "2d81aaaa9",
+          "gameplay": {
+            "activate": "recorded"
+          },
+          "evidence": "jkx-force-source-inventory.md#academy-sp-force-ownership-baseline"
         },
         "jk3mp": {
           "source": ["game/w_force.c:ForceRage"],
@@ -5987,7 +6049,12 @@
           "fixture": "tools/tests/jkx_academy_force.py",
           "reviewed": [
             "game/wp_saber.cpp:ForceDrain"
-          ]
+          ],
+          "revision": "358aeedae",
+          "gameplay": {
+            "activate": "recorded"
+          },
+          "evidence": "jkx-force-source-inventory.md#academy-power-interactions-and-recovery"
         },
         "jk3mp": {
           "source": ["game/w_force.c:ForceDrain", "game/w_force.c:ForceDrainDamage", "game/w_force.c:ForceShootDrain"],
@@ -7359,7 +7426,12 @@
           },
           "reference": "jkx-mission-source-inventory.md#academy-campaign-paths",
           "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::Event_StartNavGoal",
-          "decisionOwner": "JKX"
+          "decisionOwner": "JKX",
+          "revision": "e96d536f1",
+          "gameplay": {
+            "goal": "recorded"
+          },
+          "evidence": "jkx-mission-source-inventory.md#companion-camera-ownership"
         },
         "jk3mp": {
           "source": ["game/g_ICARUScb.c:Q3_SetNavGoal"],
@@ -10464,13 +10536,24 @@
           "reviewed": ["game/bg_saber.c:PM_SetAnimFrame"]
         },
         "jk3sp": {
-          "source": ["game/bg_pmove.cpp:PM_SetAnimFrame", "game/bg_pangles.cpp:PM_AdjustAnglesForSaberLock", "game/bg_pmove.cpp:PM_SaberLockAnim"],
+          "source": [
+            "game/bg_pmove.cpp:PM_SetAnimFrame",
+            "game/bg_pangles.cpp:PM_AdjustAnglesForSaberLock",
+            "game/bg_pmove.cpp:PM_SaberLockAnim"
+          ],
           "classification": "specialized",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::ShowFrame",
           "notes": "Paired top and side clips follow the two styles. ShowFrame restores the saved contest pose.",
-          "status": {"pose": "implemented"},
-          "reference": "jkx-saber-source-inventory.md"
+          "status": {
+            "pose": "implemented"
+          },
+          "reference": "jkx-saber-source-inventory.md",
+          "revision": "a0022ba57",
+          "gameplay": {
+            "pose": "recorded"
+          },
+          "evidence": "jkx-saber-source-inventory.md#academy-paired-lock-binding-m037"
         },
         "jk3mp": {
           "source": ["game/bg_saber.c:PM_SetAnimFrame"],
@@ -10576,7 +10659,12 @@
           },
           "reference": "jkx-saber-source-inventory.md#academy-controller-outcomes",
           "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::BreakSaberLock",
-          "decisionOwner": "JKX"
+          "decisionOwner": "JKX",
+          "revision": "a0022ba57",
+          "gameplay": {
+            "release": "recorded"
+          },
+          "evidence": "jkx-saber-source-inventory.md#academy-paired-lock-binding-m037"
         },
         "jk3mp": {
           "source": ["game/bg_saber.c:PM_SaberLockBreak", "game/bg_saber.c:PM_SaberLockWinAnim", "game/bg_saber.c:PM_SaberLockLoseAnim"],
@@ -11264,7 +11352,12 @@
           "reviewed": [
             "cgame/cg_weapons.cpp:CG_NextWeapon_f",
             "cgame/cg_weapons.cpp:CG_PrevWeapon_f"
-          ]
+          ],
+          "revision": "95a149c8e",
+          "gameplay": {
+            "select": "recorded"
+          },
+          "evidence": "jkx-weapon-source-inventory.md#academy-selection-timing"
         },
         "jk3mp": {
           "source": ["game/bg_pmove.c:PM_BeginWeaponChange", "game/bg_pmove.c:PM_FinishWeaponChange"],
@@ -14111,7 +14204,12 @@
           },
           "reference": "jkx-saber-source-inventory.md#academy-controller-outcomes",
           "owner": "src/game/jkx/jk3sp/weapon/SaberCombat.h:SaberPowerJK3",
-          "decisionOwner": "JKX"
+          "decisionOwner": "JKX",
+          "revision": "acb7e7b9b",
+          "gameplay": {
+            "rule": "recorded"
+          },
+          "evidence": "jkx-saber-source-inventory.md#academy-blade-passes-and-power-windows"
         },
         "jk3mp": {
           "source": ["game/w_saber.c:CheckSaberDamage"],
