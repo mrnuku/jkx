@@ -26,7 +26,7 @@ def practice_wall(x, y, z, side, *, transpose=False):
         for a, b, c, d in planes) + "}\n}\n"
 
 
-def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars=False, sentry=False):
+def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars=False, sentry=False, rifle=False):
     entities = re.split(r'(?m)(?=^\{\n"classname" )', source)
     header = entities.pop(0)
     world, = [e for e in entities if e.startswith('{\n"classname" "worldspawn"')]
@@ -66,6 +66,10 @@ def arena(source, walls=False, rear=False, fanout=False, bacta=False, binoculars
         result += ('{\n"classname" "info_player_deathmatch"\n'
                    f'"name" "duel_start_{i}"\n"origin" "{x+dx:g} {y+offset:g} {z:g}"\n'
                    f'{facing}\n' + '}\n')
+        if rifle:
+            result += ('{\n"classname" "arena_pickup"\n"arena_item" "weapon_blaster"\n'
+                       '"model" "e11_world_model"\n'
+                       f'"name" "rifle_{i}"\n"origin" "{x:g} {y+offset:g} {z:g}"\n' + '}\n')
         if sentry:
             result += ('{\n"classname" "item_sentry_gun"\n"respawn" "1"\n'
                        f'"name" "pas_{i}"\n"origin" "{x:g} {y+offset:g} {z:g}"\n' + '}\n')
@@ -102,6 +106,9 @@ def launch(args, role, options, commands):
     if getattr(args, 'academy_contact', False):
         settings.update(forcepowers='7-1-032330000000001333', g_debugDamage=1, win_noActivate=1, com_showFPS=1,
                         com_showLightCount=1, net_clientServerTimeout=240, net_serverClientTimeout=240)
+    if getattr(args, "academy_pickup", False) and role != "compile":
+        settings.update(si_gameType="Team DM", si_warmup=0, win_noActivate=1,
+                        com_showFPS=1, com_showLightCount=1, forcepowers="7-1-032330000000001333")
     if args.hud_arena:
         settings.update(developer=1, r_useLightGrid=1)
     if args.hud:
@@ -1138,7 +1145,9 @@ def run(args):
         walls = "front" if args.charge_guard or args.sentry == "blocked" else args.acrobatics
         three_spawns = args.fanout or args.reconnect
         arena_name = MAP + ("_sentry_" + ("clear" if args.sentry == "reject" else args.sentry) if args.sentry else "_optics" if args.binoculars == "pickup" else "_bacta" if args.bacta else "_fanout" if three_spawns else "_rear" if rear else "_front" if walls == "front" else "_walls" if walls else "")
-        if args.academy_contact:
+        if args.academy_pickup:
+            arena_name = "jk3/pit_mp_pickup"
+        elif args.academy_contact:
             arena_name = "jk3/pit_mp_contact"
         if args.hud_arena:
             if not args.hud or args.compile or arena_name != MAP or not re.fullmatch(r"[a-z0-9_]+", args.hud_arena):
@@ -1152,8 +1161,8 @@ def run(args):
         if args.compile:
             directory = RUNTIME / "jkx/maps/jk2"
             fixture = arena((directory / "pit.map").read_text(), walls, rear, three_spawns, args.bacta,
-                            args.binoculars == "pickup", args.sentry)
-            if args.academy_contact:
+                            args.binoculars == "pickup", args.sentry, args.academy_pickup)
+            if args.academy_contact or args.academy_pickup:
                 directory = RUNTIME / "jkx/maps/jk3"
                 directory.mkdir(exist_ok=True)
                 fixture = fixture.replace('"title" "jk2"\n"predictionArsenal" "1"', '"title" "jk3"', 1)
@@ -1610,6 +1619,11 @@ def run(args):
                 (game / "hud_gate.cfg").write_text("waitMsec 500\nexec hud_gate.cfg\n")
                 (game / "hud_gate.ready").write_text("\n".join(commands[3:]))
                 (game / "actions.cfg").write_text("\n".join(commands[:3] + ["exec hud_gate.cfg", ""]))
+            if args.academy_pickup:
+                (game / "actions.cfg").write_text(
+                    "waitMsec 3000\necho PREDICT_START\n_impulse1\nwaitMsec 1800\n"
+                    "set in_presentationViewProbeAttack 1\nwaitMsec 350\n"
+                    "set in_presentationViewProbeAttack 0\nwaitMsec 1000\necho PREDICT_END\n")
             proc, path = launch(args, role, dict(net_port=28990+i, ui_name=role, ui_spectate="Play",
                                 d_saberBattleLog=int(args.guard == "mutual" or args.shock_respawn),
                                 net_forceLatency=args.latency, net_forceJitter=args.jitter,
@@ -1618,6 +1632,17 @@ def run(args):
                                 ["+connect", "127.0.0.1:28990"])
             jobs.append(proc)
             wait(proc, path, "PREDICT_START", timeout=420 if args.hud else 60, server=server)
+        if args.academy_pickup:
+            wait(proc, path, "PREDICT_END", server=server)
+            for record in (log, path):
+                text = record.read_text(errors="replace")
+                shot = re.search(r"JKX_SHOT slot=0 frame=\d+ weapon=1 alt=0 cost=(\d+) remaining=(\d+)", text)
+                if not shot or sum(map(int, shot.groups())) != 200:
+                    raise RuntimeError(f"Team rifle grant should yield 200 before firing, got {shot} in {record}")
+                if record == path:
+                    check_pickup_joints(text)
+                print(record.name, shot.group())
+            return
         if args.hud:
             for i in range(1, args.clients+1):
                 gate = OUT / f"client{i}/jkx/hud_gate.cfg"
@@ -2866,6 +2891,7 @@ if __name__ == "__main__":
     scenario.add_argument("--respawn", action="store_true")
     scenario.add_argument("--reconnect", action="store_true")
     parser.add_argument("--last-alt", action="store_true", help="Request guided fire with one remaining rocket")
+    scenario.add_argument("--academy-pickup", action="store_true")
     scenario.add_argument("--team-power", choices=("energy", "heal"))
     args = parser.parse_args()
     if args.team_power:

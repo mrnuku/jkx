@@ -17,6 +17,7 @@
 #include "PlayerDefinition.h"
 #include "ForceLoadout.h"
 #include "TeamForce.h"
+#include "Pickup.h"
 #include "../jk2mp/Charge.h"
 #include "../jk2mp/SeekerDrone.h"
 #include "../jk2mp/PortableShield.h"
@@ -2131,8 +2132,8 @@ bool jkxMultiplayerPlayer::PickupArenaItem( const idDict &args ) {
 			return false;
 		}
 		const bool isWeapon = item[ 0 ] == 'w';
-		const int  maximum =
-			slot == 1 ? inventory.MaxAmmoForAmmoClass( this, "ammo_blaster" ) : ArsenalPickupPolicy( slot )->maximum;
+		const int  maximum	= slot == 1 ? inventory.MaxAmmoForAmmoClass( this, "ammo_blaster" )
+										: jkx::ArenaAmmoLimit( slot, ArsenalPickupPolicy( slot )->maximum );
 		const int current = WeaponReserve( slot );
 		if ( isWeapon ? ( inventory.weapons & ( 1 << slot ) ) != 0 : current >= maximum ) {
 			return false;
@@ -2140,7 +2141,8 @@ bool jkxMultiplayerPlayer::PickupArenaItem( const idDict &args ) {
 		int quantity = count ? count : 100;
 		if ( isWeapon ) {
 			inventory.weapons |= 1 << slot;
-			quantity = current < quantity / 2 ? quantity - current : quantity / 2;
+			quantity = jkx::ArenaWeaponQuantity( args.GetInt( "count" ) < 0 ? -1 : count, current,
+												 gameLocal.gameType == GAME_TDM );
 		}
 		SetWeaponReserve( slot, Min( maximum, current + quantity ) );
 	}
@@ -2159,8 +2161,8 @@ bool jkxMultiplayerPlayer::PickupDroppedWeapon( const idDict &args ) {
 							gameLocal.time ) ) {
 		return false;
 	}
-	const int maximum =
-		slot == 1 ? inventory.MaxAmmoForAmmoClass( this, "ammo_blaster" ) : ArsenalPickupPolicy( slot )->maximum;
+	const int maximum = slot == 1 ? inventory.MaxAmmoForAmmoClass( this, "ammo_blaster" )
+								  : jkx::ArenaAmmoLimit( slot, ArsenalPickupPolicy( slot )->maximum );
 	const int reserve = WeaponReserve( slot );
 	inventory.weapons |= 1 << slot;
 	SetWeaponReserve( slot, Max( reserve, Min( maximum, reserve + count ) ) );

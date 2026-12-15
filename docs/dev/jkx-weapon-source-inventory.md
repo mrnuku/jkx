@@ -382,3 +382,11 @@ The FFA2 baseline at latency 100 drained blaster ammo down to 94 before release.
 The JK2MP Pit two-client regression at latency 100 rendered the close shot on both clients and matched target and authority at 89 HP.
 
 The subsequent two-client Academy combat check at latency 100 matched three server launches from slot 1 to the remote client's render records. Spawn IDs 944039, 948135 and 952231 drew three, three and seven layers respectively.
+
+### Multiplayer placed weapons
+
+Both MP versions of `Pickup_Weapon` grant full ammo in GT_TEAM, honor a negative count as zero ammo and add through the weapon's ammo class. Both bg_weapons.c tables cap metal bolts at 300. Campaign [ArsenalPickup](../../src/game/jkx/weapon/ArsenalPickup.cpp "jkxArsenalPickup::GiveToPlayer") keeps its independent capacities, including 400 bolts.
+
+[PickupArenaItem](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::PickupArenaItem") covers blaster, bowcaster, repeater and flechette map grants. [PickupDroppedWeapon](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::PickupDroppedWeapon") applies the same MP bolt ceiling to reclaimed reserves. Other placed weapons remain open. The non-team comparison in retail indexes ammo by weapon tag before adding through the ammo class. JKX compares the resolved ammo pool, which can differ. Team weapon respawn time and adaptive timing are separate outstanding rules.
+
+2026-12-15 Team DM, staged Academy Pit pickup fixture at 100 ms. Before the fix the first rifle shot on both peers had 149 remaining. After the fix the server and client both recorded frame 860, cost one, 199 remaining. Native tests cover the 300-bolt ceiling, negative count and odd quantities. The Outcast FFA Raven observer recorded three pickups and 15 rendered pickup types in 25 seconds, with no combat in that sample.
