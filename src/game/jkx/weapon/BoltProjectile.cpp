@@ -5,6 +5,7 @@
 #include "../../Projectile.h"
 #include "../../spawner.h"
 #include "BoltProjectile.h"
+#include "../jk3mp/Pistol.h"
 #include "../ai/AlertEvents.h"
 #include "../OutcastRandom.h"
 
@@ -207,7 +208,16 @@ void jkxBoltProjectile::Launch( const idVec3 &start, const idVec3 &direction, co
 			const bool alternate = spawnArgs.GetString( "def_bolt_charged" )[ 0 ] != '\0';
 			spawnArgs.Set( "def_bolt", npc && !alternate ? "bolt_bryar_npc" : "bolt_bryar" );
 			spawnArgs.SetInt( "bolt_charge", idMath::ClampInt( 1, 5, charge ) );
-			damage *= spawnArgs.GetInt( "bolt_charge" );
+			if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && !npc ) {
+				speed			   = jkx::pistolSpeedJK3MP;
+				damage			   = jkx::PistolDamageJK3MP( alternate, spawnArgs.GetInt( "bolt_charge" ) );
+				const idDict *base = gameLocal.FindEntityDefDict( spawnArgs.GetString( "def_damage" ), false );
+				if ( base && base->GetInt( "damage" ) > 0 ) {
+					damagePower = float( damage ) / base->GetInt( "damage" );
+				}
+			} else {
+				damage *= spawnArgs.GetInt( "bolt_charge" );
+			}
 		}
 		spawnArgs.SetFloat( "speed", speed );
 		const idVec3 muzzle = owner ? TraceSetStart( *owner, start ) : start;

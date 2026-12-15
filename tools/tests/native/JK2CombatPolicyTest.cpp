@@ -224,6 +224,7 @@ static_assert( !jkx::BotIsAChickenWuss( 100, 1, false, true, 512 ) );
 static_assert( jkx::BotWeaponCanLead( 3 ) == 0 );
 #include "src/game/jkx/mp/PlayerDefinition.h"
 #include "src/game/jkx/mp/ForceLoadout.h"
+#include "src/game/jkx/jk3mp/Pistol.h"
 #include "src/game/jkx/vehicle/Boarding.h"
 #include "src/game/jkx/sp/script/ActorPolicy.h"
 #include "src/game/jkx/sp/script/FramePolicy.h"
@@ -2242,3 +2243,8 @@ static_assert( invalid.level[ allocation::SaberOffense ] == 1 && invalid.level[ 
 constexpr allocation unarmed = jkx::LegalizedForcePowers( "7-1-010000000000000033", 7, false, 0, false, 0 );
 static_assert( !unarmed.level[ allocation::SaberDefense ] && !unarmed.level[ allocation::SaberThrow ] );
 }
+
+static_assert( jkx::PistolDamageJK3MP( false, 1 ) == 10 );
+static_assert( jkx::PistolDamageJK3MP( true, 1 ) == 15 );
+static_assert( jkx::PistolDamageJK3MP( true, 3 ) == 51 );
+static_assert( jkx::PistolDamageJK3MP( true, 5 ) == 85 );

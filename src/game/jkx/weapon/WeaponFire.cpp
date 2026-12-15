@@ -7,6 +7,7 @@
 #include "DeployedCharge.h"
 #include "../mp/Player.h"
 #include "../jk2mp/Charge.h"
+#include "../jk3mp/Pistol.h"
 #include "ArsenalPickupPolicy.h"
 
 static idCVar cg_autoswitch( "cg_autoswitch", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_INTEGER,
@@ -223,7 +224,10 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( const idActor &wielder, jkx::we
 			result.energyPerShot = cost;
 		}
 	}
-	if ( variant == gameVariant_t::JK2MP ) {
+	if ( variant == gameVariant_t::JK3MP && weapon == weapon_t::WP_BRYAR_PISTOL ) {
+		result.energyPerShot = 0;
+		result.fireTime		 = pistolIntervalJK3MP;
+	} else if ( variant == gameVariant_t::JK2MP ) {
 		const jkx::fireRule_t rule = jkx::FireRule( weapon, altFire );
 		if ( rule.fireTime ) {
 			result.energyPerShot  = rule.energyPerShot;

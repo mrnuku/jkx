@@ -2185,12 +2185,12 @@
           "source": [
             "game/g_missile.c:CreateMissile"
           ],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {
-            "launch": "open"
-          },
-          "reference": "jkx-weapon-source-inventory.md"
+          "classification": "parameterized",
+          "owner": "src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::Launch",
+          "decisionOwner": "JKX",
+          "notes": "Academy MP pistol uses native launch at 1600. Remaining weapon profiles need independent checks.",
+          "status": {"launch": "partial"},
+          "reference": "jkx-weapon-source-inventory.md#academy-multiplayer-pistol"
         }
       }
     },
@@ -4976,10 +4976,12 @@
         },
         "jk3mp": {
           "source": ["game/g_weapon.c:WP_FireBryarPistol"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"release": "open", "remote": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "classification": "parameterized",
+          "owner": "src/game/jkx/weapon/WeaponBryar.cpp:jkxWeaponBryar::FireBryarPistol",
+          "decisionOwner": "JKX",
+          "notes": "Free primary and charged release at 800 ms. Verified local presentation and authoritative handoff, remote observer pending.",
+          "status": {"release": "implemented", "remote": "partial"},
+          "reference": "jkx-weapon-source-inventory.md#academy-multiplayer-pistol"
         }
       }
     },
