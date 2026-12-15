@@ -67,6 +67,52 @@ void idEntity::Event_CrystalProperty( int property, float value ) {
 	idThread::ReturnInt( 1 );
 }
 
+// Both SP versions of Q3_SetInvisible clear contents on hide. Revealing
+// leaves solidity to SET_SOLID. Avoid idAI::Hide cancelling a movement task.
+void idEntity::Event_SetScriptInvisible( float invisible ) {
+	if ( !gameLocal.world || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || !GetPhysics( ) ||
+		 ( invisible != 0 && invisible != 1 ) ) {
+		idThread::ReturnInt( 0 );
+		return;
+	}
+	const int contents = GetPhysics( )->GetContents( );
+	if ( IsType( idActor::Type ) ) {
+		idActor *actor = static_cast<idActor *>( this );
+		if ( invisible ) {
+			actor->idActor::Hide( );
+		} else {
+			actor->idActor::Show( );
+		}
+	} else if ( invisible ) {
+		idEntity::Hide( );
+	} else {
+		idEntity::Show( );
+	}
+	GetPhysics( )->SetContents( invisible ? 0 : contents );
+	idThread::ReturnInt( 1 );
+}
+
+// Q3_SetSolid and SpotWouldTelefrag2. The requesting script thread owns
+// the retry, so cancellation cannot leave behind a delayed solidification.
+void idEntity::Event_TrySolid( ) {
+	if ( !gameLocal.world || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || !GetPhysics( ) ) {
+		idThread::ReturnInt( -1 );
+		return;
+	}
+	idEntity *touching[ MAX_GENTITIES ];
+	const int count = gameLocal.EntitiesTouchingBounds( this, GetPhysics( )->GetAbsBounds( ), CONTENTS_BODY, touching,
+														MAX_GENTITIES );
+	for ( int i = 0; i < count; ++i ) {
+		if ( touching[ i ] != this && ( touching[ i ]->GetPhysics( )->GetContents( ) & CONTENTS_BODY ) ) {
+			idThread::ReturnInt( 0 );
+			return;
+		}
+	}
+	GetPhysics( )->SetContents( CONTENTS_BODY );
+	GetPhysics( )->SetClipMask( GetPhysics( )->GetClipMask( ) | CONTENTS_BODY );
+	idThread::ReturnInt( 1 );
+}
+
 void idEntity::Event_MakeNonSolid( ) {
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || gameLocal.gameTitle == jkx::TITLE_UNSET || GetPhysics( ) == NULL ) {
 		idThread::ReturnInt( 0 );

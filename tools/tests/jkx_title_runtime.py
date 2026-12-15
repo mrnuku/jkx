@@ -13,6 +13,8 @@ from convert_yavin import PROFILE, RUNTIME, native_run
 CALLBACK = """scriptEvent float jkxStartNavGoal( string goal );
 scriptEvent float jkxNavGoalStatus( string goal );
 scriptEvent float jkxMakeNonSolid();
+scriptEvent float jkxSetInvisible( float invisible );
+scriptEvent float jkxTrySolid();
 scriptEvent float jkxCameraVector( float pan, vector destination, float seconds );
 namespace jk3 {
 void prepare() {
@@ -50,6 +52,14 @@ void cinematicRequests() {
     if ( !actor.jkxSetActor( "SET_RENDER_CULL_RADIUS", 0 ) ) { return; }
     entity fixture = sys.getEntity( "q3_ref_tag_fixture" );
     if ( !fixture.jkxMakeNonSolid() ) { return; }
+    if ( !actor.jkxSetInvisible( 1 ) || !actor.isHidden() ) { return; }
+    if ( !actor.jkxSetInvisible( 0 ) || actor.isHidden() ) { return; }
+    vector clearPosition = actor.getOrigin();
+    actor.setOrigin( player.getOrigin() );
+    if ( actor.jkxTrySolid() != 0 ) { return; }
+    actor.setOrigin( clearPosition );
+    if ( actor.jkxTrySolid() != 1 ) { return; }
+    sys.println( "TITLE_SOLID_OK" );
     if ( !sys.jkxCameraBegin( "", 90 ) ) { return; }
     if ( !sys.jkxCameraVector( 0, '304 -4848 510', 0 ) ) { return; }
     if ( !sys.jkxCameraBegin( "fixture", 90 ) ) { return; }
@@ -246,7 +256,7 @@ def main():
         fixture.unlink(missing_ok=True)
         cfg.unlink(missing_ok=True)
     print(PROFILE / f"jkx/logs/{label}.log")
-    for marker in ["TITLE_ALIGNMENT_OK", "TITLE_OBJECTIVES_OK", "TITLE_CAMERA_OK", "TITLE_CHECK_DONE", "TITLE_SIGNAL_OK", "TITLE_SETUP_OK", "TITLE_CALLBACK visitor", "TITLE_CALLBACK resident",
+    for marker in ["TITLE_SOLID_OK", "TITLE_ALIGNMENT_OK", "TITLE_OBJECTIVES_OK", "TITLE_CAMERA_OK", "TITLE_CHECK_DONE", "TITLE_SIGNAL_OK", "TITLE_SETUP_OK", "TITLE_CALLBACK visitor", "TITLE_CALLBACK resident",
                    "name=visitor mission=jk3 effective=jk2", "name=resident mission=jk3 effective=jk3",
                    "name=player1 mission=jk3 effective=jk3 model=jedi_tf_model"]:
         if marker not in log:
