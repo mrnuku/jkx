@@ -172,6 +172,10 @@ def launch(args, role, options, commands):
     if args.kick and role != "server":
         settings.update(s_noSound=0, s_showStartSound=1)
     settings.update(options)
+    if role == "server":
+        # The dedicated process has no renderer. Keep room for mode-specific rules.
+        settings = {k: v for k, v in settings.items() if not k.startswith("r_")}
+        settings.setdefault("si_teamDamage", 0)
     exe = 'ded' if role == "server" else 'client'
     cmd = [RUNTIME / f"openQ4-{exe}_x64.exe"]
     for k, v in settings.items():
@@ -221,8 +225,12 @@ def position_server_console(server, x):
 def wait(proc, log, token, timeout=60, server=None):
     end = time.monotonic() + timeout
     while time.monotonic() < end:
-        if log.exists() and token in log.read_text(errors="replace"):
-            return
+        if log.exists():
+            data = log.read_text(errors="replace")
+            if "extra commands were ignored" in data:
+                raise RuntimeError(f"Truncated command line in {log}")
+            if token in data:
+                return
         if proc.poll() is not None or (server and server.poll() is not None):
             break
         time.sleep(0.25)
@@ -1059,6 +1067,7 @@ def academy_spawn(args):
         request = "7-1-011000000001000333" if args.team_power == "heal" else "7-2-011000000000100333"
         allocations = ((request,),) * 2
     duel = args.academy_spawn.startswith("duel")
+    rotation = duel and args.clients == 3
     restrictions = {"selective": (1 << 6) | (1 << 11), "saber": (1 << 19) - 1 - 9}
     arena_name = "jk3/" + args.academy_spawn
     if not (RUNTIME / f"jkx/maps/{arena_name}.proc").is_file():
@@ -1068,7 +1077,7 @@ def academy_spawn(args):
     settings = dict(win_noActivate=1, com_showFPS=1, com_showLightCount=1, r_useLightGrid=1,
                     net_clientServerTimeout=240, net_serverClientTimeout=240, si_warmup=0)
     if duel:
-        settings.update(si_gameType="Duel", g_duelWeaponDisable=1 << 4)
+        settings.update(si_gameType="Duel", g_duelWeaponDisable=1 << 4, g_gameReviewPause=5)
     if args.academy_hilts:
         settings["developer"] = 1
     if args.academy_teams:
@@ -1085,6 +1094,8 @@ def academy_spawn(args):
         jobs.append(server)
         position_server_console(server, args.x)
         wait(server, log, "Server spawned on port 28990", timeout=420)
+        if duel:
+            del settings["g_gameReviewPause"], settings["g_duelWeaponDisable"]
         for i in range(1, args.clients + 1):
             role = f"client{i}"
             game = OUT / role / "jkx"
@@ -1103,6 +1114,11 @@ def academy_spawn(args):
                            (prepare + f'{command}\nwaitMsec 500\n{command}\n' if i == 2 else
                             ('_impulse56\nwaitMsec 5000\n' * 8 if args.team_power == 'energy' else 'waitMsec 7000\n')) +
                            'waitMsec 1800\necho ACADEMY_SPAWN_END\n')
+            if rotation:
+                actions = 'waitMsec 2000\nopenq4_reportMPState\necho ACADEMY_SPAWN_END\n'
+                (game / "duel_action.cfg").write_text('// Waiting for challenger\n')
+                (game / "duel_pump.cfg").write_text('waitMsec 500\nexec duel_action.cfg\nvstr duelPump\n')
+                actions += 'set duelPump "exec duel_pump.cfg"\nvstr duelPump\n'
             (game / "academy_spawn.cfg").write_text(actions)
             equipment = (("single_2", "single_3", 3, 5), ("dual_1", "single_1", 2, 1),
                          ("tavion", "dual_2", 4, 5), ("SINGLE_9", "remove", 0, 3))
@@ -1118,7 +1134,32 @@ def academy_spawn(args):
             clients.append(path)
             token = "JKX_MOVE client=0" if args.team_power and i == 1 else "ACADEMY_SPAWN_END"
             wait(client, path, token, timeout=420, server=server)
+        if rotation:
+            for slot, path in enumerate(clients):
+                concede = 'forfeit\n' if slot == 1 else ''
+                (path.parent.parent / "duel_action.cfg").write_text(
+                    'set duelPump ""\nopenq4_reportMPState\nwaitMsec 1500\n' + concede +
+                    'waitMsec 13500\nopenq4_reportMPState\necho DUEL_ROTATED\n')
+            for job, path in zip(jobs[1:], clients, strict=True):
+                wait(job, path, "DUEL_ROTATED", timeout=60, server=server)
         authority = log.read_text(errors="replace")
+        if rotation:
+            # Each client can omit players outside its PVS. Read its own competitive seat.
+            for slot, path in enumerate(clients):
+                reports = path.read_text(errors="replace").split("MP_STATE time=")
+                for report, expected in zip(reports[-2:], ({0, 1}, {0, 2}), strict=True):
+                    watching = int(slot not in expected)
+                    if " phase=3 " not in report.splitlines()[0] or not re.search(
+                            rf"MP_LOCAL client={slot} entity={slot} .*?spectating={watching} ", report):
+                        raise RuntimeError(f"Slot {slot} expected live seats {expected}, got {report[:600]}")
+            before, marker, after = authority.partition("Match forfeited")
+            if not marker or "JKX_DUEL_START slot=2 " in before:
+                raise RuntimeError("Missing forfeit or early challenger spawn")
+            starts = re.findall(r"JKX_DUEL_START slot=(\d+) source=(\d+)", after)
+            if {slot for slot, _ in starts} != {"0", "2"}:
+                raise RuntimeError(f"Unexpected respawn {starts}")
+            print("Duel contestants 0/1 then 0/2", starts)
+            return
         if duel:
             arena_text = (RUNTIME / f"jkx/maps/{arena_name}.map").read_text()
             expected = set(re.findall(r'"classname" "info_player_duel"\n"name" "q3_start_(\d+)"', arena_text))
@@ -3073,8 +3114,8 @@ if __name__ == "__main__":
     scenario.add_argument("--academy-pickup", action="store_true")
     scenario.add_argument("--team-power", choices=("energy", "heal"))
     args = parser.parse_args()
-    if args.academy_spawn == "duel8" and (args.clients != 2 or args.academy_teams or args.academy_combat):
-        parser.error("Duel start check requires two clients without teams or pistol combat")
+    if args.academy_spawn == "duel8" and (args.clients not in (2, 3) or args.academy_teams or args.academy_combat):
+        parser.error("Duel requires two or three clients without teams or pistol combat")
     if args.academy_restrictions and (args.academy_spawn != "ffa2" or args.clients != 1 or args.academy_combat
                                       or args.academy_teams or args.academy_hilts):
         parser.error("--academy-restrictions requires one --academy-spawn ffa2 client without combat")
