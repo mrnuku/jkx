@@ -2614,9 +2614,10 @@ void idActor::Event_CinematicHandProp( int hand, const char *prop ) {
 	const bool datapad = hand == 0 && idStr::Icmp( prop, "datapad" ) == 0;
 	const bool comlink = hand == 0 && idStr::Icmp( prop, "comlink" ) == 0;
 	const bool crystal = hand == 1 && idStr::Icmp( prop, "crystal" ) == 0;
+	const bool saber   = hand == 1 && !idStr::Icmp( prop, "saber" ) && GetGameTitle( ) == jkx::GAME_JK3;
 	if ( gameLocal.world == NULL || gameLocal.isMultiplayer || health <= 0 || !cinematic ||
 		 gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || !spawnArgs.GetBool( "cinematic_hand_props" ) ||
-		 ( hand != 0 && hand != 1 ) || ( !remove && !comlink && !crystal && !datapad ) ) {
+		 ( hand != 0 && hand != 1 ) || ( !remove && !comlink && !crystal && !datapad && !saber ) ) {
 		gameLocal.Warning( "JKX_CINEMATIC_PROP_INVALID on '%s' (hand %d, prop '%s')", GetName( ), hand, prop );
 		idThread::ReturnInt( 0 );
 		return;
@@ -2638,14 +2639,29 @@ void idActor::Event_CinematicHandProp( int hand, const char *prop ) {
 																	   : "cinematic_crystal_model" );
 		const char		   *side	  = hand == 0 ? "left" : "right";
 		const char		   *jointName = spawnArgs.GetString( va( "cinematic_hand_%s_joint", side ) );
+		if ( saber ) {
+			const idPlayer *player = gameLocal.GetLocalPlayer( );
+			const idDict   &actor =
+				spawnArgs.GetBool( "custom_character" ) && player && player->GetGameTitle( ) == jkx::GAME_JK3
+					? player->spawnArgs
+					: spawnArgs;
+			const char	 *name		 = actor.GetString( "sab_primary", actor.GetString( "saber", "single_1" ) );
+			const idDict *definition = gameLocal.FindEntityDefDict( va( "jk3_saber_%s", name ), false );
+			model					 = definition ? definition->GetString( "hilt" ) : "";
+			jointName				 = spawnArgs.GetString( "saber_hand", "rhang_tag_bone" );
+		}
 		const jointHandle_t joint	  = animator.GetJointHandle( jointName );
 		idVec3				offset;
 		idVec3				angles;
 		idVec3				worldOrigin;
 		idMat3				worldAxis;
+		if ( saber ) {
+			offset = spawnArgs.GetVector( "saber_hand_origin" );
+			angles.Zero( );
+		}
 		if ( joint == INVALID_JOINT ||
-			 !ReadCinematicPropVector( spawnArgs, va( "cinematic_hand_%s_offset", side ), offset ) ||
-			 !ReadCinematicPropVector( spawnArgs, va( "cinematic_hand_%s_angles", side ), angles ) ||
+			 ( !saber && ( !ReadCinematicPropVector( spawnArgs, va( "cinematic_hand_%s_offset", side ), offset ) ||
+						   !ReadCinematicPropVector( spawnArgs, va( "cinematic_hand_%s_angles", side ), angles ) ) ) ||
 			 !GetJointWorldTransform( joint, gameLocal.time, worldOrigin, worldAxis ) ) {
 			gameLocal.Warning( "JKX_CINEMATIC_PROP_BOLT_MISSING '%s' on '%s' (%s hand)", prop, GetName( ), side );
 			idThread::ReturnInt( 0 );
@@ -2665,6 +2681,9 @@ void idActor::Event_CinematicHandProp( int hand, const char *prop ) {
 		args.Set( "model", model );
 		args.Set( "remove", "1" );
 		args.Set( "joint", jointName );
+		if ( saber ) {
+			args.SetBool( "weapon_attachment", true );
+		}
 		args.SetInt( "cinematic_prop_hand", hand );
 		args.SetVector( "joint_local_offset", offset );
 		args.SetAngles( "angles", idAngles( angles.x, angles.y, angles.z ) );
@@ -2683,6 +2702,11 @@ void idActor::Event_CinematicHandProp( int hand, const char *prop ) {
 			gameLocal.Warning( "JKX_CINEMATIC_PROP_BIND_FAILED '%s' on '%s'", prop, GetName( ) );
 			idThread::ReturnInt( 0 );
 			return;
+		}
+		if ( saber ) {
+			spawnArgs.SetBool( "weapon_none", false );
+			spawnArgs.SetBool( "saber_active", false );
+			spawnArgs.SetInt( "sab_mask1", 0 );
 		}
 		if ( IsHidden( ) ) {
 			attachment->Hide( );

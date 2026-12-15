@@ -7855,6 +7855,37 @@ static void TestIcarusRandomUseScript( ) {
 		   "ICARUS accepted inverted random bounds" );
 }
 
+static void TestAcademyDisplayHilt( ) {
+	unsigned char bytes[ 256 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 19, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "actor" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 56.0f );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_WEAPON" );
+	offset					   = AddCameraFixtureText( bytes, offset, "WP_SABER" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_SABERACTIVE" );
+	offset					   = AddCameraFixtureText( bytes, offset, "false" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_SABER1BLADEOFF" );
+	const int blade			   = offset;
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 0.0f );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 25, 0 );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && WriteIcarusScript( view, "hilt", &output, result ),
+		   "cinematic display hilt translation" );
+	output.bytes.Append( 0 );
+	Check(
+		strstr( reinterpret_cast<const char *>( output.bytes.Ptr( ) ), "owner.jkxCinematicHandProp( 1, \"saber\" )" ),
+		"cinematic unlit hilt missing" );
+	PutFloat( bytes + blade + 8, 1.0f );
+	testFile_t rejected;
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && !WriteIcarusScript( view, "hilt", &rejected, result ),
+		   "blade-specific change was treated as a display hilt" );
+}
+
 static void TestAcademyForcePull( ) {
 	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = 8;
@@ -8641,6 +8672,7 @@ int main( int argc, char **argv ) {
 	TestIcarusLiteralRotation( );
 	TestIcarusTimedBodyHold( );
 	TestIcarusRandomUseScript( );
+	TestAcademyDisplayHilt( );
 	TestAcademyForcePull( );
 	TestAcademyFrameRange( );
 	TestAcademySkipFlush( );
