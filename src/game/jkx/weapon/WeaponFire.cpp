@@ -6,6 +6,7 @@
 #include "../jk3sp/weapon/Selection.h"
 #include "DeployedCharge.h"
 #include "../mp/Player.h"
+#include "../mp/Pickup.h"
 #include "../jk2mp/Charge.h"
 #include "../jk3mp/Pistol.h"
 #include "ArsenalPickupPolicy.h"
@@ -707,8 +708,7 @@ const idDecl *idGameLocal::WeaponImpactEffect( const idDict &attack, const trace
 }
 
 static bool UsesJediReserves( ) {
-	return gameLocal.world &&
-		   ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET || gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP );
+	return gameLocal.world && gameLocal.GameVariant( ) != jkx::gameVariant_t::NONE;
 }
 
 bool rvWeapon::UsesMetalBoltAmmo( ) const {
@@ -721,11 +721,11 @@ const char *rvWeapon::ReserveKey( int &maximum ) const {
 	maximum = 0;
 	if ( owner != NULL && UsesJediReserves( ) ) {
 		if ( spawnArgs.GetBool( "tripmine_ammo" ) ) {
-			maximum = TRIPMINE_AMMO_MAX;
+			maximum = gameLocal.isMultiplayer ? jkx::ArenaAmmoLimit( 10, TRIPMINE_AMMO_MAX ) : TRIPMINE_AMMO_MAX;
 			return "ammo_tripmine";
 		}
 		if ( spawnArgs.GetBool( "detpack_ammo" ) ) {
-			maximum = DETPACK_AMMO_MAX;
+			maximum = gameLocal.isMultiplayer ? jkx::ArenaAmmoLimit( 11, DETPACK_AMMO_MAX ) : DETPACK_AMMO_MAX;
 			return "ammo_detpack";
 		}
 	}

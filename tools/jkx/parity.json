@@ -9180,7 +9180,7 @@
           "classification": "common",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::PickupArenaItem",
-          "notes": "Four placed weapon types resolve MP ammo pools. Team DM grants full quantities. Other weapon families and retail comparison-index differences remain open.",
+          "notes": "Seven placed weapons use retail comparison tags and resolved MP ammo pools. Team DM grants full quantities. Loose rockets do not grant the launcher. Additional weapons and respawn rules remain open.",
           "status": {"grant": "partial"},
           "reference": "jkx-weapon-source-inventory.md#multiplayer-placed-weapons"
         },
@@ -9203,7 +9203,7 @@
           "classification": "common",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::PickupArenaItem",
-          "notes": "Four placed weapon types resolve MP ammo pools. Team DM grants full quantities. Other weapon families and retail comparison-index differences remain open.",
+          "notes": "Seven placed weapons use retail comparison tags and resolved MP ammo pools. Team DM grants full quantities. Loose rockets do not grant the launcher. Additional weapons and respawn rules remain open.",
           "status": {"grant": "partial"},
           "reference": "jkx-weapon-source-inventory.md#multiplayer-placed-weapons"
         }
