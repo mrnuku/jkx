@@ -66,6 +66,10 @@ constexpr bool TroopEligible( weapon_t weapon, bool noGroups ) {
 		   weapon != weapon_t::WP_NOGHRI_STICK;
 }
 
+constexpr int HazardStumble( int rank, bool pull, bool front ) {
+	return rank < 3 ? 0 : ( pull == front ? 80 : -40 );
+}
+
 constexpr bool TrooperSmackAway( bool kneeling, float muzzleDistance, float alignment, bool clear ) {
 	return !kneeling && muzzleDistance < 40 && ( alignment <= 0.95f || !clear );
 }

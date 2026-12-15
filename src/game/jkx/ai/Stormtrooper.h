@@ -9,9 +9,10 @@ public:
 	CLASS_STATES_PROTOTYPE( jkxStormtrooper );
 
 public:
-	bool BobaReceiver( ) const;
+	bool ForceThrowReceiver( ) const;
+	void ReceiveForceThrow( idActor &caster, bool pull, int rank );
 	bool BobaStopKnockdown( const idVec3 &direction, bool force );
-	void ReceiveBobaThrow( idActor &caster, bool pull, int rank );
+
 
 protected:
 	bool UsesDefaultSleep( ) const override;
@@ -32,6 +33,8 @@ private:
 	void SaboteurCloak( bool active );
 	bool RangedAttackJK3( );
 	bool ResolveBlockedShotJK3( bool sniper );
+	bool BobaReceiver( ) const;
+	void ReceiveBobaThrow( idActor &caster, bool pull, int rank );
 	bool TrooperThinkJK3( );
 	void TroopFlank( idVec3 &order, bool eligible );
 	bool StartReaction( const char *clip );

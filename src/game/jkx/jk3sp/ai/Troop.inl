@@ -1,3 +1,41 @@
+bool jkxStormtrooper::ForceThrowReceiver( ) const {
+	return BobaReceiver( ) ||
+		   ( AcademyBehavior( ) && health > 0 && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "hazard_trooper" ) &&
+			 !aifl.scripted && !CinematicOwnsBehavior( ) && !ForcedMarch( ) && !leader &&
+			 !spawnArgs.GetInt( "navgoal_riding_goal" ) );
+}
+
+// WP_ForceThrowHazardTrooper does not pass through ordinary G_Throw.
+void jkxStormtrooper::ReceiveForceThrow( idActor &caster, bool pull, int rank ) {
+	if ( BobaReceiver( ) ) {
+		ReceiveBobaThrow( caster, pull, rank );
+		return;
+	}
+	const int now = gameLocal.time;
+	spawnArgs.SetInt( "forcePushTime", now + 600 );
+	if ( !enemy.ent && team != caster.team && !caster.fl.notarget && !combat.fl.ignoreEnemies &&
+		 !spawnArgs.GetBool( "locked_enemy" ) ) {
+		SetEnemy( &caster );
+	}
+	if ( rank <= 1 ) {
+		return;
+	}
+	int until = now + DecisionDelay( 1500, 2500 );
+	Pain( &caster, &caster, 0, physicsObj.GetOrigin( ) - caster.GetPhysics( )->GetOrigin( ), INVALID_JOINT );
+	const idVec3 forward = idAngles( 0, viewAxis[ 0 ].ToYaw( ), 0 ).ToForward( );
+	const bool	 front	 = ( caster.GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( ) ) * forward > 0;
+	const int	 speed	 = jkx::HazardStumble( rank, pull, front );
+	if ( speed && StartReaction( speed > 0 ? "BOTH_PAIN4" : "BOTH_PAIN1" ) ) {
+		until += animator.CurrentAnim( ANIMCHANNEL_TORSO )->GetEndTime( ) - now;
+		physicsObj.ApplyImpulse( 0, physicsObj.GetOrigin( ), forward * ( speed * physicsObj.GetMass( ) ) );
+	}
+	spawnArgs.SetInt( "hazardStunUntil", until );
+	if ( DebugActions( ) ) {
+		gameLocal.Printf( "JK3_HAZARD_PUSH actor=%s t=%d pull=%d speed=%d until=%d\n", GetName( ), now, pull, speed,
+						  until );
+	}
+}
+
 stateResult_t jkxStormtrooper::State_Reaction( const stateParms_t &parms ) {
 	return SRESULT_WAIT;
 }
