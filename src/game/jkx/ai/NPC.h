@@ -31,6 +31,7 @@ public:
 	CLASS_STATES_PROTOTYPE( jkxNPC );
 	void Spawn( );
 	void Think( ) override;
+	bool GetMasterPosition( idVec3 &origin, idMat3 &axis ) const override;
 	void Present( ) override;
 	void Killed( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 
@@ -203,6 +204,9 @@ private:
 	void CustomMove( ) override;
 	void Event_CheckRemoval( );
 	bool WaitingForOrder( ) const;
+	bool PilotMasterUpdate( );
+	void PilotSteerVehicle( rvVehicle &ride, idEntity &opponent );
+	stateResult_t State_PilotApproach( const stateParms_t &parms );
 	stateResult_t State_WaitOrder( const stateParms_t &parms );
 	void Event_SetActor( const char *field, float value );
 	void Event_LookTarget( const char *target );

@@ -14,10 +14,39 @@ FAMILIES = {
 }
 
 
+def run_course(q4, label, commands):
+    cfg = PROFILE / "jkx/configs" / (label + ".cfg")
+    with cfg.open("x", encoding="ascii") as output:
+        output.write("\n".join(commands) + "\n")
+    try:
+        (PROFILE / (label + "-process.log")).unlink(missing_ok=True)
+        log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(strict=True),
+                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
+                         120, visible=True)
+    finally:
+        cfg.unlink()
+    return log
+
+
+def pilot(q4, skill):
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                f"set g_skill {skill}", "devmap jk3/vehicle_course", "waitMsec 1200", "god",
+                "setviewpos -1250 -768 72 0 180 0",
+                'spawn jk3_vehicle_swoop name ride angle 0 origin "-1700 -768 3" trace_vehicle 1 neverDormant 1',
+                'spawn academy_hazardtrooper name scout team 1 origin "-1980 -768 4" angle 0 neverDormant 1',
+                "waitMsec 1800", "listSpawnArgs scout", "setviewpos 150 -768 72 0 180 0", "waitMsec 7200", "getviewpos", "quit"]
+    log = run_course(q4, "vehicle-course-pilot", commands)
+    selected = re.findall(r"pilot (\d+) scout approach ride enemy (\w+)", log)
+    mounted = re.findall(r"mount (\d+) ride driver scout", log)
+    travel = [float(x) for x in re.findall(r"^drive \d+ ride speed=\S+ origin=(\S+)", log, re.M)]
+    print("pilot", skill, selected[:3], mounted, "samples", len(travel), "max X", max(travel, default=None))
+    if not selected or len(mounted) != 1 or not travel or max(travel) < -1450:
+        raise RuntimeError("Pilot failed acquisition, boarding or pursuit")
+
+
 def run(q4, family, restore, destroy, hud):
     profile, radius = FAMILIES[family]
     label = "vehicle-course-" + family
-    cfg = PROFILE / "jkx/configs" / (label + ".cfg")
     title = "jk2" if family == "legacy" else "jk3"
     legacy = family in {"legacy", "academy"}
     entity = profile if legacy else "jk3_vehicle_" + profile
@@ -49,15 +78,7 @@ def run(q4, family, restore, destroy, hud):
         commands.insert(0, "set cg_hudStyle classic")
         at = commands.index("openq4_testInput 2400 run forward 127")
         commands[at+1:at+2] = ["waitMsec 1850", f'screenshot "screenshots/{label}.png"', "waitMsec 750"]
-    with cfg.open("x", encoding="ascii") as output:
-        output.write("\n".join(commands) + "\n")
-    try:
-        (PROFILE / (label + "-process.log")).unlink(missing_ok=True)
-        log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(strict=True),
-                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
-                         120, visible=True)
-    finally:
-        cfg.unlink()
+    log = run_course(q4, label, commands)
     reports = re.findall(r"openq4_viewReport: \d+ origin ([-\d.]+).*? vehicle (\d+)", log)
     if [v for _, v in reports] != ["0", "1", "1", "0"]:
         raise RuntimeError(f"Unexpected seat sequence {reports}")
@@ -99,5 +120,10 @@ if __name__ == "__main__":
     parser.add_argument("--restore", action="store_true")
     parser.add_argument("--destroy", action="store_true")
     parser.add_argument("--hud", action="store_true")
+    parser.add_argument("--pilot", action="store_true")
+    parser.add_argument("--skill", type=int, choices=(0, 1, 2), default=1)
     args = parser.parse_args()
-    run(args.q4, args.family, args.restore, args.destroy, args.hud)
+    if args.pilot:
+        pilot(args.q4, args.skill)
+    else:
+        run(args.q4, args.family, args.restore, args.destroy, args.hud)
