@@ -11,28 +11,11 @@ static bool AcademySaber( const idPlayer *player ) {
 	return player && GameVariant( player->GetGameTitle( ), gameLocal.isMultiplayer ) == gameVariant_t::JK3SP;
 }
 
-static const idDict *SaberDefinition( const char *name ) {
-	if ( !*name || strlen( name ) > 64 ||
-		 strspn( name, "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_" ) != strlen( name ) ) {
-		return NULL;
-	}
-	return gameLocal.FindEntityDefDict( va( "jk3_saber_%s", name ), false );
-}
-
 static const idDict *EquippedSaber( const idPlayer *player, int slot = 1 ) {
 	if ( !AcademySaber( player ) ) {
 		return NULL;
 	}
 	return SaberDefinition( player->spawnArgs.GetString( slot == 1 ? "sab_primary" : "sab_secondary" ) );
-}
-
-static bool ValidHilt( const idDict *def ) {
-	if ( !def || def->GetFloat( "saberLength", "32" ) <= 0 ) {
-		return false;
-	}
-	const idDeclModelDef *model =
-		static_cast<const idDeclModelDef *>( declManager->FindType( DECL_MODELDEF, def->GetString( "hilt" ), false ) );
-	return model && model->ModelHandle( ) && !model->ModelHandle( )->IsDefaultModel( );
 }
 
 static bool SetSaber( idPlayer &actor, const char *first, const char *second ) {
@@ -49,21 +32,7 @@ static bool SetSaber( idPlayer &actor, const char *first, const char *second ) {
 		args.SetInt( "sab_singleStyle", g_fighting_style.GetInteger( ) );
 		args.SetInt( "sab_stylesKnown", args.GetInt( "saberStylesKnown" ) | ( 1 << g_fighting_style.GetInteger( ) ) );
 	}
-	args.Set( "sab_primary", first );
-	args.SetInt( "sab_maxChain", primary->GetInt( "maxChain" ) );
-	args.Set( "sab_secondary", second );
-	for ( int i = 1; i <= 2; ++i ) {
-		const idDict *def	= i == 1 ? primary : secondary;
-		const int	  count = def ? def->GetInt( "numBlades", "1" ) : 0;
-		for ( int blade = count + 1; blade <= 8; ++blade ) {
-			args.Delete( va( "sab_color%d_%d", i, blade ) );
-		}
-		args.SetInt( va( "sab_mask%d", i ), ( 1 << count ) - 1 );
-		for ( int blade = 1; blade <= count; ++blade ) {
-			const char *color = i == 1 ? g_saber_color.GetString( ) : g_saber2_color.GetString( );
-			args.Set( va( "sab_color%d_%d", i, blade ), color );
-		}
-	}
+	BindSabersJK3( args, primary, secondary, first, second, g_saber_color.GetString( ), g_saber2_color.GetString( ) );
 	return true;
 }
 

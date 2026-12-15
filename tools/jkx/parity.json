@@ -14776,7 +14776,7 @@
           "classification": "specialized",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::UpdateHandMount",
-          "notes": "Primary and offhand sockets bind to the animated hands. Only saber zero flies. Independent offhand flight is not required.",
+          "notes": "Shared Academy equipment binding installs blade masks and colors. Primary and offhand sockets bind to the animated hands. Only saber zero flies. Independent offhand flight is not required.",
           "status": {
             "rule": "implemented"
           },
