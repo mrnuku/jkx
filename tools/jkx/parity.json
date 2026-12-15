@@ -6,6 +6,260 @@
   "previous": {},
   "responsibilities": [
     {
+      "id": "network.academy-owner",
+      "area": "network",
+      "weight": 2,
+      "outcomes": {
+        "definition": "Spawn and respawn with Academy MP player defaults",
+        "replay": "Reconcile Academy-specific state on unacknowledged commands"
+      },
+      "variants": {
+        "jk2sp": {
+          "excluded": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
+          "reference": "jkx-network-source-inventory.md#academy-multiplayer-specialization"
+        },
+        "jk2mp": {
+          "excluded": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
+          "reference": "jkx-network-source-inventory.md#academy-multiplayer-specialization"
+        },
+        "jk3sp": {
+          "excluded": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
+          "reference": "jkx-network-source-inventory.md#academy-multiplayer-specialization"
+        },
+        "jk3mp": {
+          "source": [
+            "game/g_client.c:ClientSpawn",
+            "cgame/cg_predict.c:CG_PredictPlayerState"
+          ],
+          "classification": "exclusive",
+          "notes": "Academy MP admission and behavior require independent qualification.",
+          "status": {
+            "definition": "open",
+            "replay": "open"
+          },
+          "reference": "jkx-network-source-inventory.md#academy-multiplayer-specialization"
+        }
+      }
+    },
+    {
+      "id": "modes.power-duel",
+      "area": "modes",
+      "weight": 3,
+      "outcomes": {
+        "roles": "Admit one lone and two paired duelists",
+        "rotation": "Replace losers and preserve the winning side",
+        "health": "Apply role-specific starting health"
+      },
+      "variants": {
+        "jk2sp": {
+          "excluded": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
+          "reference": "jkx-modes-source-inventory.md#academy-multiplayer-specialization"
+        },
+        "jk2mp": {
+          "excluded": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
+          "reference": "jkx-modes-source-inventory.md#academy-multiplayer-specialization"
+        },
+        "jk3sp": {
+          "excluded": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
+          "reference": "jkx-modes-source-inventory.md#academy-multiplayer-specialization"
+        },
+        "jk3mp": {
+          "source": [
+            "game/g_main.c:G_PowerDuelCount",
+            "game/g_main.c:RemovePowerDuelLosers"
+          ],
+          "classification": "exclusive",
+          "notes": "Academy MP admission and behavior require independent qualification.",
+          "status": {
+            "roles": "open",
+            "rotation": "open",
+            "health": "open"
+          },
+          "reference": "jkx-modes-source-inventory.md#academy-multiplayer-specialization"
+        }
+      }
+    },
+    {
+      "id": "modes.siege-round",
+      "area": "modes",
+      "weight": 3,
+      "outcomes": {
+        "objectives": "Advance team objectives and final targets",
+        "round": "Resolve time limit and second-round progress",
+        "spawns": "Select reinforcement wave and active team spawns"
+      },
+      "variants": {
+        "jk2sp": {
+          "excluded": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
+          "reference": "jkx-modes-source-inventory.md#academy-multiplayer-specialization"
+        },
+        "jk2mp": {
+          "excluded": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
+          "reference": "jkx-modes-source-inventory.md#academy-multiplayer-specialization"
+        },
+        "jk3sp": {
+          "excluded": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
+          "reference": "jkx-modes-source-inventory.md#academy-multiplayer-specialization"
+        },
+        "jk3mp": {
+          "source": [
+            "game/g_saga.c:InitSiegeMode",
+            "game/g_saga.c:SiegeObjectiveCompleted"
+          ],
+          "classification": "exclusive",
+          "notes": "Academy MP admission and behavior require independent qualification.",
+          "status": {
+            "objectives": "open",
+            "round": "open",
+            "spawns": "open"
+          },
+          "reference": "jkx-modes-source-inventory.md#academy-multiplayer-specialization"
+        }
+      }
+    },
+    {
+      "id": "modes.siege-class",
+      "area": "modes",
+      "weight": 2,
+      "outcomes": {
+        "select": "Validate the requested team class",
+        "equipment": "Apply the class loadout on spawn"
+      },
+      "variants": {
+        "jk2sp": {
+          "excluded": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
+          "reference": "jkx-modes-source-inventory.md#academy-multiplayer-specialization"
+        },
+        "jk2mp": {
+          "excluded": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
+          "reference": "jkx-modes-source-inventory.md#academy-multiplayer-specialization"
+        },
+        "jk3sp": {
+          "excluded": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
+          "reference": "jkx-modes-source-inventory.md#academy-multiplayer-specialization"
+        },
+        "jk3mp": {
+          "source": [
+            "game/g_cmds.c:Cmd_SiegeClass_f"
+          ],
+          "classification": "exclusive",
+          "notes": "Academy MP admission and behavior require independent qualification.",
+          "status": {
+            "select": "open",
+            "equipment": "open"
+          },
+          "reference": "jkx-modes-source-inventory.md#academy-multiplayer-specialization"
+        }
+      }
+    },
+    {
+      "id": "force.academy-allocation",
+      "area": "force",
+      "weight": 2,
+      "outcomes": {
+        "points": "Validate Academy rank and point cost",
+        "side": "Apply team and alignment restrictions"
+      },
+      "variants": {
+        "jk2sp": {
+          "excluded": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
+          "reference": "jkx-force-source-inventory.md#academy-multiplayer-specialization"
+        },
+        "jk2mp": {
+          "excluded": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
+          "reference": "jkx-force-source-inventory.md#academy-multiplayer-specialization"
+        },
+        "jk3sp": {
+          "excluded": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
+          "reference": "jkx-force-source-inventory.md#academy-multiplayer-specialization"
+        },
+        "jk3mp": {
+          "source": [
+            "game/bg_misc.c:BG_LegalizedForcePowers"
+          ],
+          "classification": "exclusive",
+          "notes": "Academy MP admission and behavior require independent qualification.",
+          "status": {
+            "points": "open",
+            "side": "open"
+          },
+          "reference": "jkx-force-source-inventory.md#academy-multiplayer-specialization"
+        }
+      }
+    },
+    {
+      "id": "bots.academy-ctf",
+      "area": "bots",
+      "weight": 2,
+      "outcomes": {
+        "commands": "Select Academy team bot assignments",
+        "priority": "Arbitrate flag goals against combat"
+      },
+      "variants": {
+        "jk2sp": {
+          "excluded": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
+          "reference": "jkx-bots-source-inventory.md#academy-multiplayer-specialization"
+        },
+        "jk2mp": {
+          "excluded": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
+          "reference": "jkx-bots-source-inventory.md#academy-multiplayer-specialization"
+        },
+        "jk3sp": {
+          "excluded": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
+          "reference": "jkx-bots-source-inventory.md#academy-multiplayer-specialization"
+        },
+        "jk3mp": {
+          "source": [
+            "game/ai_main.c:CTFTakesPriority",
+            "game/ai_main.c:CommanderBotCTFAI"
+          ],
+          "classification": "exclusive",
+          "notes": "Academy MP admission and behavior require independent qualification.",
+          "status": {
+            "commands": "open",
+            "priority": "open"
+          },
+          "reference": "jkx-bots-source-inventory.md#academy-multiplayer-specialization"
+        }
+      }
+    },
+    {
+      "id": "presentation.siege",
+      "area": "presentation",
+      "weight": 2,
+      "outcomes": {
+        "clock": "Show remaining round time",
+        "reinforcement": "Show reinforcement time for the dead player"
+      },
+      "variants": {
+        "jk2sp": {
+          "excluded": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
+          "reference": "jkx-presentation-source-inventory.md#academy-multiplayer-specialization"
+        },
+        "jk2mp": {
+          "excluded": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
+          "reference": "jkx-presentation-source-inventory.md#academy-multiplayer-specialization"
+        },
+        "jk3sp": {
+          "excluded": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
+          "reference": "jkx-presentation-source-inventory.md#academy-multiplayer-specialization"
+        },
+        "jk3mp": {
+          "source": [
+            "cgame/cg_draw.c:CG_DrawSiegeTimer",
+            "cgame/cg_draw.c:CG_DrawSiegeDeathTimer"
+          ],
+          "classification": "exclusive",
+          "notes": "Academy MP admission and behavior require independent qualification.",
+          "status": {
+            "clock": "open",
+            "reinforcement": "open"
+          },
+          "reference": "jkx-presentation-source-inventory.md#academy-multiplayer-specialization"
+        }
+      }
+    },
+    {
       "id": "vehicle.legacy",
       "area": "vehicle",
       "weight": 2,
