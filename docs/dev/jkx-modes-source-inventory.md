@@ -25,6 +25,8 @@ JK2MP duel rotation cannot represent the one-versus-two admission in G_PowerDuel
 | duel7 | chain vertex deformation unsupported |
 | duel8 | Abandoned City compiled without a leak. The initial conversion retained eight deathmatch starts and lost five Duel starts. The revised conversion passed all 13 role and position checks, including source IDs 5, 6, 98, 99 and 100. |
 
+The regenerated Duel arena has 2,277 reachable AAS areas. The initial campaign devmap bake failed because the map contains no single-player start. [Arena staging](../../tools/build/convert_jk3_arena.py) selects the declared MP mode and starts a loopback listen server through the shared bake helper. The staged game_mp module loaded jk3/duel8 and baked one bounce at surface detail 3. All 7,540 probes were valid and publication wrote 101 arena files plus shared images. This qualifies the map load and lighting only.
+
 The first seven failures occurred before dmap. Each has a separate scene log. Abandoned City has 84 converted route points. Its 69 breakables and two speakers still require gameplay conversion. Retaining spawn markers does not establish Power Duel admission or rotation.
 
 ### Tatooine City conversion
