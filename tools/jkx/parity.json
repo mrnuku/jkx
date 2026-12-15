@@ -6118,10 +6118,12 @@
         },
         "jk3mp": {
           "source": ["game/w_force.c:ForceTeamHeal"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"activate": "open"},
-          "reference": "jkx-force-source-inventory.md"
+          "classification": "parameterized",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ForceTeamPower",
+          "notes": "Academy server selects eligible teammates, divides health by recipient count and drains once per cast. Recipient events and special exclusions remain open.",
+          "status": {"activate": "partial"},
+          "reference": "jkx-force-source-inventory.md#academy-multiplayer-team-powers"
         }
       }
     },
@@ -6147,10 +6149,12 @@
         },
         "jk3mp": {
           "source": ["game/w_force.c:ForceTeamForceReplenish"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"activate": "open"},
-          "reference": "jkx-force-source-inventory.md"
+          "classification": "parameterized",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ForceTeamPower",
+          "notes": "Academy server selects eligible teammates, divides Force by recipient count and drains once per cast. Recipient events and special exclusions remain open.",
+          "status": {"activate": "partial"},
+          "reference": "jkx-force-source-inventory.md#academy-multiplayer-team-powers"
         }
       }
     },
