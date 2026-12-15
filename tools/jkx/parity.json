@@ -2094,7 +2094,7 @@
     },
     {
       "id": "mission.selection", "weight": 2, "area": "mission",
-      "outcomes": {"route": "Choose a tier or mandatory loadout", "edit": "Allocate Force and choose weapons with Back", "commit": "Validate and transfer a confirmed loadout", "briefing": "Present the selected mission briefing in the retail languages", "story": "Present tier story and alignment summary"},
+      "outcomes": {"route": "Choose a tier or mandatory loadout", "edit": "Allocate Force and choose weapons with Back", "commit": "Validate and transfer a confirmed loadout", "briefing": "Present the selected mission briefing in the retail languages", "selectionui": "Present the retail galaxy, planet, Force and equipment layouts", "response": "Play the accepted mission response with its caption and speaker model", "story": "Present tier story and alignment summary"},
       "variants": {
         "jk2sp": {"excluded": "Outcast has linear exits.", "reference": "jkx-mission-source-inventory.md"},
         "jk2mp": {"excluded": "No campaign tier menu.", "reference": "jkx-mission-source-inventory.md"},
@@ -2103,8 +2103,8 @@
           "decisionOwner": "JKX",
           "ownershipPlan": {"owner": "JKX", "confidence": "Confirmed", "basis": "JKX decides tier, allowed choices and transition. Q4 provides input, rendering and map load services."},
           "classification": "exclusive",
-          "notes": "Staged Back, rejection and confirmed transfer to Yavin1b passed. Offline checks resolve 21 mission and return briefings per retail language. Later campaign maps are absent.",
-          "status": {"route": "implemented", "edit": "implemented", "commit": "implemented", "briefing": "implemented", "story": "open"},
+          "notes": "Keyboard and controlled pointer paths passed on Yavin1b. Galaxy, briefing, acknowledgment, Force and equipment layouts use retail data. The 15 responses have voice and captions. Animated speaker models remain open. See Retail selection screens.",
+          "status": {"route": "implemented", "edit": "implemented", "commit": "implemented", "briefing": "implemented", "selectionui": "implemented", "response": "partial", "story": "open"},
           "owner": "src/game/jkx/jk3sp/script/Campaign.cpp:jkxCampaign::Open",
           "reference": "jkx-mission-source-inventory.md#academy-mission-selection",
           "reviewed": ["game/g_target.cpp:target_level_change_use", "game/g_utils.cpp:G_ChangeMap"]

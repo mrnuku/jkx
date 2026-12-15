@@ -1,0 +1,278 @@
+// Academy SP ui/ingamemissionselect{1,2,3}, ingameforceselect and ingamewpnselect.
+// Import presentation data only. Campaign.cpp owns commands and progression.
+struct selectionMedia_t {
+	idDict images;
+	idDict fields;
+	idStr  materials;
+
+	bool Image( assetSet_t &assets, idStr name ) {
+		name.ToLower( );
+		if ( images.FindKey( name ) ) {
+			return true;
+		}
+		assetReference_t ref;
+		if ( !assets.Image( name, ref ) || name.Find( ".." ) >= 0 ) {
+			common->Warning( "jkxQ3Convert: missing menu image %s", name.c_str( ) );
+			return false;
+		}
+		const idStr material = "jk3/selection/" + name;
+		const idStr path	 = idStr( "textures/jk3/selection/" ) + ref.name;
+		if ( !CopyImage( assets, ref.name, path ) ) {
+			return false;
+		}
+		images.Set( name, material );
+		materials += material + "\n{\nnoShadows\n{\nblend blend\ncolored\n";
+		if ( name == "gfx/menus/mission_bottomleft_galax1" ) {
+			materials += "scroll time * -0.02, 0\n";
+		} else if ( name == "gfx/menus/mission_bottomleft_galax2" ) {
+			materials += "scroll time * -0.01, 0\n";
+		} else {
+			materials += "clamp\n";
+		}
+		materials += "map " + path + "\n}\n}\n";
+		return true;
+	}
+
+	bool Menu( assetSet_t &assets, const char *path, const char *prefix ) {
+		idList<byte> bytes;
+		if ( !Source( assets, path, bytes ) ) {
+			return false;
+		}
+		idLexer lex( ( const char * )bytes.Ptr( ), bytes.Num( ) - 1, path, lexerFlags | LEXFL_ONLYSTRINGS );
+		idToken token;
+		while ( lex.ReadToken( &token ) ) {
+			if ( token.Icmp( "itemDef" ) ) {
+				continue;
+			}
+			if ( !lex.ExpectTokenString( "{" ) ) {
+				return false;
+			}
+			idToken name;
+			idToken image;
+			idVec4	rect = vec4_zero;
+			while ( lex.ReadToken( &token ) && token != "}" ) {
+				if ( token == "{" ) {
+					int depth = 1;
+					while ( depth && lex.ReadToken( &token ) ) {
+						if ( token == "{" ) {
+							++depth;
+						} else if ( token == "}" ) {
+							--depth;
+						} else if ( !token.Icmp( "playVoice" ) && !name.Icmpn( "accbut", 6 ) ) {
+							if ( !lex.ReadToken( &token ) || token.Icmpn( "sound/chars/", 12 ) ) {
+								return false;
+							}
+							fields.Set( "voice_" + idStr( prefix ) + name, token );
+						}
+					}
+					if ( depth ) {
+						return false;
+					}
+				} else if ( !token.Icmp( "name" ) ) {
+					if ( !lex.ReadToken( &name ) ) {
+						return false;
+					}
+				} else if ( !token.Icmp( "background" ) ) {
+					if ( !lex.ReadToken( &image ) ) {
+						return false;
+					}
+				} else if ( !token.Icmp( "rect" ) ) {
+					for ( int i = 0; i < 4; ++i ) {
+						if ( !lex.ReadToken( &token ) || !token.IsNumeric( ) ) {
+							return false;
+						}
+						rect[ i ] = atof( token );
+					}
+				}
+			}
+			if ( name.IsEmpty( ) || !name.Icmp( "precache" ) ) {
+				continue;
+			}
+			const idStr key = idStr( prefix ) + name;
+			if ( rect.z > 0 && rect.w > 0 && !fields.FindKey( key ) ) {
+				fields.Set( key, rect.ToString( 0 ) );
+			}
+			image.ToLower( );
+			if ( image.IsEmpty( ) || image.Find( "gfx/menus/planets/" ) == 0 ) {
+				continue;
+			}
+			if ( image == "gfx/menus/scanlines" || image == "gfx/menus/menu_buttonback" ) {
+				continue;
+			}
+			if ( !Image( assets, image ) ) {
+				return false;
+			}
+			fields.Set( "pic_" + key, images.GetString( image ) );
+		}
+		return fields.FindKey( idStr( prefix ) + "background" ) != NULL;
+	}
+
+	bool Planets( assetSet_t &assets ) {
+		idList<byte> bytes;
+		if ( !Source( assets, "shaders/ui.shader", bytes ) ) {
+			return false;
+		}
+		idLexer lex( ( const char * )bytes.Ptr( ), bytes.Num( ) - 1, "ui.shader", lexerFlags );
+		idToken shader;
+		int		count = 0;
+		while ( lex.ReadToken( &shader ) ) {
+			if ( shader.Icmpn( "gfx/menus/planets/", 18 ) || !lex.CheckTokenString( "{" ) ) {
+				continue;
+			}
+			idStr planet;
+			shader.ExtractFileName( planet );
+			idToken token;
+			int		depth = 1;
+			while ( depth && lex.ReadToken( &token ) ) {
+				if ( token == "{" ) {
+					++depth;
+				} else if ( token == "}" ) {
+					--depth;
+				} else if ( !token.Icmp( "animMap" ) ) {
+					if ( lex.ParseInt( ) != 8 ) {
+						return false;
+					}
+					for ( int i = 0; i < 32; ++i ) {
+						if ( !lex.ReadToken( &token ) || !Image( assets, token ) ) {
+							return false;
+						}
+						fields.Set( va( "planet_%s_%d", planet.c_str( ), i ), images.GetString( token ) );
+					}
+					++count;
+				}
+			}
+		}
+		if ( count != 14 ) {
+			common->Warning( "jkxQ3Convert: expected 14 planet animations, got %d", count );
+			return false;
+		}
+		return true;
+	}
+
+	bool Font( assetSet_t &assets ) {
+		// Academy qfiles.h dfontdat_t, 256 little-endian glyphInfo_t records.
+		idList<byte> bytes;
+		if ( !Source( assets, "fonts/ergoec.fontdat", bytes ) || bytes.Num( ) != 7181 ||
+			 !Image( assets, "fonts/ergoec" ) ) {
+			return false;
+		}
+		idFile_Memory font( "ergoec", ( const char * )bytes.Ptr( ), bytes.Num( ) - 1 );
+		for ( int i = 0; i < 256; ++i ) {
+			short  width;
+			short  height;
+			short  advance;
+			short  offset;
+			int	   baseline;
+			idVec4 uv;
+			font.ReadShort( width );
+			font.ReadShort( height );
+			font.ReadShort( advance );
+			font.ReadShort( offset );
+			font.ReadInt( baseline );
+			for ( int j = 0; j < 4; ++j ) {
+				font.ReadFloat( uv[ j ] );
+			}
+			fields.Set( va( "glyph_%d", i ),
+						va( "%d %d %d %d %d %s", width, height, advance, offset, baseline, uv.ToString( 8 ) ) );
+		}
+		return true;
+	}
+};
+
+bool Selection( assetSet_t &assets ) {
+	selectionMedia_t media;
+	const char		*menus[]  = { "missionselect1", "missionselect2", "missionselect3", "forceselect", "wpnselect" };
+	const char		*prefix[] = { "tier1_", "tier2_", "tier3_", "power_", "weapon_" };
+	for ( int i = 0; i < 5; ++i ) {
+		const idStr path = va( "ui/ingame%s.menu", menus[ i ] );
+		if ( !media.Menu( assets, path, prefix[ i ] ) ) {
+			common->Warning( "jkxQ3Convert: invalid menu %s", path.c_str( ) );
+			return false;
+		}
+	}
+	for ( int i = 1; i <= 3; ++i ) {
+		if ( !media.Image( assets, va( "gfx/menus/hex_pattern_%d", i ) ) ||
+			 !media.Image( assets, va( "gfx/menus/hex_pattern_%d_gold", i ) ) ) {
+			return false;
+		}
+	}
+	if ( !media.Image( assets, "gfx/menus/mission_bottomleft_galax1" ) ||
+		 !media.Image( assets, "gfx/menus/mission_bottomleft_galax2" ) || !media.Planets( assets ) ||
+		 !media.Font( assets ) ) {
+		return false;
+	}
+	const char *labels[]	= { "TATOOINE",		"BAKURA",	   "BLENJEEL",		"CORELLIA",		 "NAR_KREETA",
+								"ZONJU_V",		"KRIL_DOR",	   "CORUSCANT",		"DOSUUN",		 "CHANDRILA",
+								"TANAAB",		"YALARA",	   "BYSS",			"ORD_MANTELL",	 "ACCEPT",
+								"GALACTIC_MAP", "ALLOCATE_FP", "CHOOSEWEAPONS", "WEAPONSCHOSEN", "ALLOCATED_FP" };
+	const char *abilities[] = { "HEAL", "MIND_TRICK", "PROTECT", "ABSORB", "DRAIN", "GRIP", "LIGHTNING", "RAGE" };
+	const int	labelCount	= sizeof( labels ) / sizeof( labels[ 0 ] );
+	idStrList	keys;
+	const char *requested[ 32 ];
+	for ( const char *ability : abilities ) {
+		keys.Append( va( "FORCE_%s_DESC", ability ) );
+		for ( int i = 1; i <= 3; ++i ) {
+			keys.Append( va( "FORCE_%s_LVL%d_DESC", ability, i ) );
+		}
+	}
+	for ( int i = 0; i < keys.Num( ); ++i ) {
+		requested[ i ] = keys[ i ];
+	}
+	const char *missions[] = { "t1_sour",	"t1_surprise", "t1_fatal", "t1_danger", "t1_rail",
+							   "t2_rancor", "t2_trip",	   "t2_wedge", "t2_rogue",	"t2_dpred",
+							   "t3_rift",	"t3_stamp",	   "t3_hevil", "t3_byss",	"t3_bounty" };
+	idStrList	cues;
+	for ( int i = 0; i < 15; ++i ) {
+		const idStr key	   = va( "voice_tier%d_accbut%d", i / 5 + 1, i % 5 + 1 );
+		const idStr source = media.fields.GetString( key );
+		idStr		cue;
+		source.ExtractFileBase( cue );
+		cues.Append( cue );
+		const idStr	  target = va( "sound/jk3/selection/%s.wav", missions[ i ] );
+		idFile_Memory audio;
+		if ( source.IsEmpty( ) || !BuildCampaignSound( assets, source, audio ) ||
+			 !WriteAsset( target, audio.GetDataPtr( ), audio.Length( ) ) ) {
+			common->Warning( "jkxQ3Convert: invalid mission acknowledgment %s (%s)", key.c_str( ), source.c_str( ) );
+			return false;
+		}
+		media.fields.Set( key, target );
+	}
+	for ( const char *language : languages ) {
+		idDict strings;
+		idDict descriptions;
+		if ( !StringTable( assets, language, "menus", strings, labels, labelCount ) ||
+			 !StringTable( assets, language, "sp_ingame", descriptions, requested, keys.Num( ) ) ) {
+			return false;
+		}
+		idStr text = "{\n";
+		for ( int i = 0; i < labelCount + keys.Num( ); ++i ) {
+			const char *name = i < labelCount ? labels[ i ] : requested[ i - labelCount ];
+			if ( !AddString( text, 91140000 + i, ( i < labelCount ? strings : descriptions ).GetString( name ) ) ) {
+				common->Warning( "jkxQ3Convert: missing %s selection label %s", language, name );
+				return false;
+			}
+			media.fields.Set( name, va( "#str_%d", 91140000 + i ) );
+		}
+		for ( int i = 0; i < cues.Num( ); ++i ) {
+			const char *key = cues[ i ];
+			if ( !StringTable( assets, language, missions[ i ], strings, &key, 1 ) ||
+				 !AddString( text, 91140100 + i, strings.GetString( key ) ) ) {
+				common->Warning( "jkxQ3Convert: missing %s mission acknowledgment %s", language, key );
+				return false;
+			}
+			media.fields.Set( va( "accept_%s", missions[ i ] ), va( "#str_%d", 91140100 + i ) );
+		}
+		// Raven string tables encode line breaks as a literal escape.
+		text.Replace( "\\\\n", "\\n" );
+		if ( !WriteText( va( "strings/%s_jk3_selection.lang", language ), text + "}\n" ) ) {
+			return false;
+		}
+	}
+	idStr declaration = "entityDef academy_selection\n{\n";
+	for ( int i = 0; i < media.fields.GetNumKeyVals( ); ++i ) {
+		const idKeyValue *entry = media.fields.GetKeyVal( i );
+		declaration += va( "\"%s\" \"%s\"\n", entry->GetKey( ).c_str( ), entry->GetValue( ).c_str( ) );
+	}
+	return WriteText( "def/jk3_selection.def", declaration + "}\n" ) &&
+		   WriteText( "materials/jk3/selection.mtr", media.materials );
+}

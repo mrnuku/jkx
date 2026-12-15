@@ -327,6 +327,14 @@ Native fixtures check tagged and literal origin emission, angle validation and i
 
 Offline archive translation reached 713/1,011 Academy programs and 888/1,356 Outcast programs. No invalid inputs were reported. Translation does not confirm runtime behavior.
 
+#### Retail selection screens · 2026-12-15
+
+The native [selection importer](../../src/tools/q3converter/Q3Selection.inl) reads Academy's three ingamemissionselect tier menus, ingameforceselect, ingamewpnselect, ui.shader planet frames, ErgoEC metrics and the referenced voice and string tables. Run tools/build/convert_yavin.py selection with the installed --academy and --q4 paths to refresh an existing Academy installation. The presentation step includes this batch. The earlier briefing-only finding below predates these checks.
+
+[Draw](../../src/game/jkx/jk3sp/script/Campaign.cpp "jkxCampaign::Draw") fits the 640 × 480 menu canvas inside the display. [HandleInput](../../src/game/jkx/jk3sp/script/Campaign.cpp "jkxCampaign::HandleInput") consumes Q4 commands and cursor deltas. Academy UI_AffectForcePowerLevel, UI_DecrementCurrentForcePower and UI_ForcePowerWeaponsButton inform the temporary rank, undo and Weapons control. JKX keeps the rank pending until the destination validates and retains a separate confirmation step. UI_AddWeaponSelection and UI_AddThrowWeaponSelection correspond to the two primary slots and one explosive. The retail action blocks select the response voice. The named speakers' animated menu models, tier story and alignment screens, tutorial overlays and exact transitions remain open.
+
+[Selection checks](../../tools/tests/jkx_campaign_selection.py) resolved 512 materials including 14 sets of 32 frames, 256 glyph records, 15 voice files and 67 additional strings in each of four retail languages. Muted 1280 × 720 Yavin1b runs used a tier-one exit fixture with movement controls and separately --pointer with fixed virtual coordinates and actual attack inputs. Both followed galaxy → briefing → reply → Force → weapons, returned through Back and reached confirmation. Revoking Heal removed its gold level. Missing t1_sour preserved progression. Only the test redirected the retry to Yavin1b, restoring story 1, weapon mask 8718, Heal 1 and 300 power cells. English screens were inspected. Physical mouse sensitivity, audible dialogue and later tiers were not qualified live.
+
 ### Academy mission briefings
 
 Retail ingamemissionselect1.menu and its tier siblings use BRIEFINGS references selected by mission. The [campaign panel](../../src/game/jkx/jk3sp/script/Campaign.cpp "jkxCampaign::Draw") looks these up by map key, including T3_STAMP. The native converter now emits 15 tier entries, three Academy returns and three mandatory destinations per retail language. Return and confirmation labels use localized keys where available. Outcast uses linear exits and MP has no tier interface.
