@@ -44,3 +44,5 @@ Academy SetDefenseTimers uses class and evasion to compute duration before setti
 See [mobile vehicle ownership and outstanding dependencies](jkx-vehicle-source-inventory.md#state-and-consumers).
 
 [Academy vehicle impacts](jkx-vehicle-source-inventory.md#posed-impact-and-ramp-traversal) measure target health and primary reserve separately.
+
+[Legacy walker arms](jkx-vehicle-source-inventory.md#legacy-walker-component-state) preserve the independent joint thresholds and native render mask across reload.

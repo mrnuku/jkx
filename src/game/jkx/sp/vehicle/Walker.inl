@@ -17,13 +17,35 @@ void jkxMount::Damage( idEntity *inflictor, idEntity *attacker, const idVec3 &di
 		const jointHandle_t joint = animator.GetJointHandle( spawnArgs.GetString( va( "muzzle%dBone0", index ) ) );
 		if ( location == joint ) {
 			const idStr key = va( "armDamage%d", index );
-			spawnArgs.SetInt( key, spawnArgs.GetInt( key ) + before - health );
+			const int	previous = spawnArgs.GetInt( key );
+			const int	total	 = previous + before - health;
+			spawnArgs.SetInt( key, total );
+			if ( previous <= 40 && total > 40 && renderEntity.hModel ) {
+				// GLM component names survive conversion. A material mask could hide unrelated panels.
+				const char *surface = index == 3 ? "head_concussion_charger" : "head_light_blaster_cann";
+				for ( int i = 0; i < 32; ++i ) {
+					const char *name = renderEntity.hModel->GetHitSurfaceName( i );
+					if ( !name ) {
+						break;
+					}
+					if ( !idStr::Icmp( name, surface ) ) {
+						renderEntity.suppressSurfaceMask |= 1u << i;
+						UpdateVisuals( );
+						if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
+							gameLocal.Printf( "component %d %s hidden=%s total=%d mask=%x\n", gameLocal.time,
+											  GetName( ), surface, total, renderEntity.suppressSurfaceMask );
+						}
+						break;
+					}
+				}
+			}
 		}
 	}
 }
 
 bool jkxMount::FireATST( idEntity *owner, int index, const idVec3 &aim ) {
-	if ( !index || spawnArgs.GetInt( va( "armDamage%d", index ) ) > 40 || owner->health <= 0 ) {
+	// AI_Atst selects its own surviving side weapon. The player checks the actual bolt.
+	if ( !index || ( owner != this && spawnArgs.GetInt( va( "armDamage%d", index ) ) > 40 ) || owner->health <= 0 ) {
 		return false;
 	}
 	const bool npc	 = owner == this;
@@ -96,8 +118,8 @@ void jkxMount::ATSTAttack( ) {
 	if ( !visible ) {
 		return;
 	}
-	const bool blaster = spawnArgs.GetInt( "armDamage3" ) <= 40;
-	const bool charger = spawnArgs.GetInt( "armDamage4" ) <= 40;
+	const bool blaster = spawnArgs.GetInt( "armDamage4" ) <= 40;
+	const bool charger = spawnArgs.GetInt( "armDamage3" ) <= 40;
 	const bool alt	   = range > Square( 640.0f ) && blaster && charger && gameLocal.random.RandomInt( 2 );
 	const int  index   = jkx::ATSTMuzzle( range, blaster, charger, alt );
 	if ( index && gameLocal.time >= spawnArgs.GetInt( "atkDelay" ) && FireATST( this, index, aim ) ) {
