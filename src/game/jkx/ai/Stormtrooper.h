@@ -28,6 +28,9 @@ private:
 	bool RangedAttackJK3( );
 	bool ResolveBlockedShotJK3( bool sniper );
 	bool TrooperThinkJK3( );
+	bool StartReaction( const char *clip );
+	void UpdateReaction( );
+	stateResult_t State_Reaction( const stateParms_t &parms );
 	void ThinkNPC( ) override;
 	void AdjustFlySpeed( idVec3 &velocity ) override;
 	bool RocketTrooperJK3( );
