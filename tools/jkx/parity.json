@@ -3198,9 +3198,9 @@
         "jk2mp": {
           "source": ["game/bg_pmove.c:PM_Footsteps"],
           "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "notes": "FFA Raven verified run-to-stance selection during bot coasting. Stride and audio remain separate checks.",
           "status": {"cycle": "open", "audio": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "reference": "jkx-player-source-inventory.md#multiplayer-stopping-follow-up"
         },
         "jk3sp": {
           "source": ["game/bg_pmove.cpp:PM_Footsteps"],
@@ -3212,9 +3212,9 @@
         "jk3mp": {
           "source": ["game/bg_pmove.c:PM_Footsteps"],
           "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "notes": "Source shares the zero-input speed threshold, with additional stance decisions. No live Academy MP evidence.",
           "status": {"cycle": "open", "audio": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "reference": "jkx-player-source-inventory.md#multiplayer-stopping-follow-up"
         }
       }
     },
