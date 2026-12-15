@@ -154,6 +154,7 @@ bool jkxMount::RemoveDriver( int position, bool force ) {
 	viewAngles.roll = 0;
 	viewAxis		= viewAngles.ToMat3( );
 	spawnArgs.Delete( "boardingUntil" );
+	spawnArgs.Delete( "boardingVelocity" );
 	if ( health > 0 && !vfl.scripted ) {
 		animator.CycleAnim( ANIMCHANNEL_ALL, animator.GetAnim( "idle" ), gameLocal.time, 100 );
 	}
@@ -321,6 +322,25 @@ void jkxMount::RunPrePhysics( ) {
 		ATSTAttack( );
 		return;
 	}
+	// SP PM_AirMove retains a fixed wish velocity throughout a throw. Q4 owns collision and lift.
+	const bool abandoned = spawnArgs.FindKey( "outOfControlVelocity" ) != NULL;
+	const bool transfer =
+		spawnArgs.FindKey( "boardingVelocity" ) && gameLocal.time < spawnArgs.GetInt( "boardingUntil" );
+	if ( ( abandoned || transfer ) && !IsFrozen( ) && IsMovementEnabled( ) && !vfl.scripted ) {
+		float	   lift	  = 0;
+		const bool flying = !HoverSupport( spawnArgs.GetFloat( "veh_hoverHeight" ), lift );
+		approachVelocity  = physicsObj.GetLinearVelocity( );
+		MoveSpeeder( flying, lift, spawnArgs.GetVector( abandoned ? "outOfControlVelocity" : "boardingVelocity" ) );
+		if ( transfer ) {
+			seat->mInputCmd.upmove		= 0;
+			seat->mInputCmd.forwardmove = 0;
+			seat->mInputCmd.rightmove	= 0;
+			seat->mInputCmd.buttons		= 0;
+			seat->mInputAngles			= viewAngles;
+			AttachRiders( );
+		}
+		return;
+	}
 	if ( !seat->IsOccupied( ) && health > 0 && !vfl.scripted && !IsFrozen( ) && IsMovementEnabled( ) &&
 		 !spawnArgs.GetBool( "inactive" ) && !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" ) ) {
 		AnimalDefault( );
@@ -432,6 +452,46 @@ void jkxMount::DriveATST( const usercmd_t &cmd, const idAngles &angles ) {
 
 #include "../jk3sp/vehicle/Speeder.inl"
 
+bool jkxMount::HoverSupport( float hoverHeight, float &lift ) {
+	const float	 timeModifier = MS2SEC( gameLocal.GetMSec( ) ) * 60.0f;
+	const idVec3 start		  = physicsObj.GetOrigin( );
+	trace_t		 ground;
+	gameLocal.TraceBounds( this, ground, start, start - idVec3( 0, 0, hoverHeight * 3.0f ), physicsObj.GetBounds( ),
+						   MASK_SOLID, this );
+	const bool flying = ground.fraction >= 0.3f || ground.c.normal.z < spawnArgs.GetFloat( "veh_maxSlope" );
+	if ( spawnArgs.GetBool( "vehFlying" ) != flying ) {
+		spawnArgs.SetBool( "vehFlying", flying );
+	}
+	if ( !flying ) {
+		lift = ( 0.3f - ground.fraction ) * spawnArgs.GetFloat( "veh_hoverStrength" ) * timeModifier;
+	}
+	return !flying;
+}
+
+void jkxMount::MoveSpeeder( bool flying, float lift, const idVec3 &wishVelocity ) {
+	const float seconds = MS2SEC( gameLocal.GetMSec( ) );
+	physicsObj.UseFlyMove( !flying );
+	// PM_AirMove supplies no wish velocity above the hover plane. Preserve
+	// physical momentum there and let Q4 handle gravity and impacts.
+	idVec3 velocity = physicsObj.GetLinearVelocity( );
+	if ( !flying ) {
+		// Q4 hoverpad damping projected onto this vertical support trace.
+		velocity.z *= Max( 0.0f, 1.0f - spawnArgs.GetFloat( "dampen", "10" ) * seconds );
+		velocity.z += lift;
+	}
+	const float magnitude = velocity.Length( );
+	if ( magnitude > 0.0f ) {
+		const float friction = flying ? 0.1f : spawnArgs.GetFloat( "veh_friction" );
+		const float drop	 = Max( magnitude, 100.0f ) * friction * seconds;
+		velocity *= Max( 0.0f, magnitude - drop ) / magnitude;
+	}
+	if ( !flying ) {
+		velocity.x = wishVelocity.x;
+		velocity.y = wishVelocity.y;
+	}
+	physicsObj.SetLinearVelocity( velocity );
+}
+
 void jkxMount::ProcessMoveCommandsJK3( const rvVehiclePosition &seat ) {
 	const usercmd_t &cmd		  = seat.mInputCmd;
 	const float		 seconds	  = MS2SEC( gameLocal.GetMSec( ) );
@@ -441,21 +501,8 @@ void jkxMount::ProcessMoveCommandsJK3( const rvVehiclePosition &seat ) {
 	const float		 hoverHeight  = spawnArgs.GetFloat( "veh_hoverHeight" );
 	const bool		 animal		  = !idStr::Icmp( spawnArgs.GetString( "veh_type" ), "VH_ANIMAL" );
 	const bool		 speeder	  = hoverHeight > 0.0f;
-	bool			 flying		  = false;
 	float			 lift		  = 0.0f;
-	if ( speeder ) {
-		const idVec3 start = physicsObj.GetOrigin( );
-		trace_t		 ground;
-		gameLocal.TraceBounds( this, ground, start, start - idVec3( 0, 0, hoverHeight * 3.0f ), physicsObj.GetBounds( ),
-							   MASK_SOLID, this );
-		flying = ground.fraction >= 0.3f || ground.c.normal.z < spawnArgs.GetFloat( "veh_maxSlope" );
-		if ( spawnArgs.GetBool( "vehFlying" ) != flying ) {
-			spawnArgs.SetBool( "vehFlying", flying );
-		}
-		if ( !flying ) {
-			lift = ( 0.3f - ground.fraction ) * spawnArgs.GetFloat( "veh_hoverStrength" ) * timeModifier;
-		}
-	}
+	const bool		 flying		  = speeder && !HoverSupport( hoverHeight, lift );
 	const float prevSpeed = speed;
 	if ( ( cmd.buttons & BUTTON_ZOOM ) &&
 		 jkx::VehicleTurboReadyJK3( gameLocal.time, turboTime, spawnArgs.GetInt( "veh_turboRecharge" ), duration,
@@ -494,28 +541,10 @@ void jkxMount::ProcessMoveCommandsJK3( const rvVehiclePosition &seat ) {
 		viewAngles.yaw = seat.mInputAngles.yaw;
 		viewAxis	   = viewAngles.ToMat3( );
 	}
-	physicsObj.UseFlyMove( speeder && !flying );
 	if ( speeder ) {
-		// PM_AirMove supplies no wish velocity above the hover plane. Preserve
-		// physical momentum there and let Q4 handle gravity and impacts.
-		idVec3 velocity = physicsObj.GetLinearVelocity( );
-		if ( !flying ) {
-			// Q4 hoverpad damping projected onto this vertical support trace.
-			velocity.z *= Max( 0.0f, 1.0f - spawnArgs.GetFloat( "dampen", "10" ) * seconds );
-			velocity.z += lift;
-		}
-		const float magnitude = velocity.Length( );
-		if ( magnitude > 0.0f ) {
-			const float friction = flying ? 0.1f : spawnArgs.GetFloat( "veh_friction" );
-			const float drop	 = Max( magnitude, 100.0f ) * friction * seconds;
-			velocity *= Max( 0.0f, magnitude - drop ) / magnitude;
-		}
-		if ( !flying ) {
-			velocity.x = viewAxis[ 0 ].x * speed;
-			velocity.y = viewAxis[ 0 ].y * speed;
-		}
-		physicsObj.SetLinearVelocity( velocity );
+		MoveSpeeder( flying, lift, viewAxis[ 0 ] * speed );
 	} else {
+		physicsObj.UseFlyMove( false );
 		physicsObj.SetDelta( viewAxis[ 0 ] * speed * seconds );
 	}
 	const char *gait = "idle";
