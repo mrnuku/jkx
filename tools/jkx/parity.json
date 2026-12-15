@@ -15331,7 +15331,7 @@
           "classification": "specialized",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ApplyImpulseCommand",
-          "notes": "Single stance cycle and busy queue share the player command path. Siege, hilt restrictions and blade toggles remain open.",
+          "notes": "New Academy sessions start fast. A respawn retains the committed single stance within the newly admitted offense limit. Siege, hilt restrictions and blade toggles remain open.",
           "status": {"rule": "partial"},
           "reference": "jkx-saber-source-inventory.md#multiplayer-stance-requests"
         }
