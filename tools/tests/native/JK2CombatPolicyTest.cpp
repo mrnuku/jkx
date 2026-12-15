@@ -223,6 +223,7 @@ static_assert( jkx::BotIsAChickenWuss( 100, 2, false, false, 256 ) );
 static_assert( !jkx::BotIsAChickenWuss( 100, 1, false, true, 512 ) );
 static_assert( jkx::BotWeaponCanLead( 3 ) == 0 );
 #include "src/game/jkx/mp/PlayerDefinition.h"
+#include "src/game/jkx/mp/ForceLoadout.h"
 #include "src/game/jkx/vehicle/Boarding.h"
 #include "src/game/jkx/sp/script/ActorPolicy.h"
 #include "src/game/jkx/sp/script/FramePolicy.h"
@@ -2224,3 +2225,20 @@ static_assert( !jkx::StartWithBryar( jkx::gameVariant_t::JK2MP, 8 ) );
 static_assert( jkx::SpawnWeaponSlot( jkx::gameVariant_t::JK3MP, true, true ) == 2 );
 static_assert( jkx::SpawnWeaponSlot( jkx::gameVariant_t::JK2MP, true, true ) == 0 );
 static_assert( jkx::SpawnWeaponSlot( jkx::gameVariant_t::JK3MP, false, false ) == 12 );
+
+namespace {
+using allocation		  = jkx::forceLoadout_t;
+constexpr allocation dark = jkx::LegalizedForcePowers( "7-2-111111111111111111", 7, false, 0, false, 0 );
+static_assert( dark.level[ allocation::Heal ] == 0 && dark.level[ allocation::Grip ] == 1 );
+static_assert( dark.level[ allocation::TeamForce ] == 0 && dark.level[ allocation::TeamHeal ] == 0 );
+constexpr allocation blue =
+	jkx::LegalizedForcePowers( "7-2-111111111111111111", 7, false, 1, true, 1 << allocation::Speed );
+static_assert( blue.side == 1 && blue.level[ allocation::TeamHeal ] == 1 && !blue.level[ allocation::Grip ] &&
+			   !blue.level[ allocation::Speed ] );
+constexpr allocation low = jkx::LegalizedForcePowers( "7-1-032330000000001333", 1, false, 0, false, 0 );
+static_assert( low.level[ allocation::Levitation ] == 1 && low.level[ allocation::SaberOffense ] == 1 );
+constexpr allocation invalid = jkx::LegalizedForcePowers( "short", 0, true, 0, false, 0 );
+static_assert( invalid.level[ allocation::SaberOffense ] == 1 && invalid.level[ allocation::SaberDefense ] == 1 );
+constexpr allocation unarmed = jkx::LegalizedForcePowers( "7-1-010000000000000033", 7, false, 0, false, 0 );
+static_assert( !unarmed.level[ allocation::SaberDefense ] && !unarmed.level[ allocation::SaberThrow ] );
+}
