@@ -69,3 +69,7 @@ Academy acrobatic state persists via idEntity::Save and Restore (spawnArgs) with
 [Academy arsenal baseline](jkx-weapon-source-inventory.md#academy-arsenal-baseline). Map transitions must retain campaign equipment and ammo only within the same campaign. MP snapshot indices remain independent.
 
 See [mobile vehicle ownership and outstanding dependencies](jkx-vehicle-source-inventory.md#state-and-consumers).
+
+### Academy runtime ownership
+
+[RunFrame](../../src/game/Game_local.cpp "idGameLocal::RunFrame") dispatches simulation and events for both campaigns. [SavePersistantInfo](../../src/game/Player.cpp "idPlayer::SavePersistantInfo") copies inventory and selected slots. The Academy character dictionary additionally requires an Academy player in an Academy campaign. The earlier title-switch fixture covers its recorded route. It does not certify every transient HUD selection on travel.

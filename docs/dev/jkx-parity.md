@@ -25,11 +25,11 @@ Each cell shows raw citations · reviewed / eligible definitions by primary sour
 
 | Subsystem | Responsibilities | JK2SP | JK2MP | JK3SP | JK3MP |
 |---|---:|---:|---:|---:|---:|
-| [Player](jkx-player-source-inventory.md) | 32 | 161 · 24/243 · 10/32 | 82 · 41/203 · 21/33 | 154 · 23/361 · 7.13/37 | 89 · 0/341 · 0/33 |
-| [Combat](jkx-combat-source-inventory.md) | 6 | 25 · 4/42 · 4/7 | 14 · 1/28 · 0/7 | 25 · 1/46 · 0/7 | 17 · 0/43 · 0/7 |
+| [Player](jkx-player-source-inventory.md) | 32 | 161 · 24/243 · 22/32 | 82 · 41/203 · 21/33 | 154 · 23/361 · 23.13/37 | 89 · 0/341 · 0/33 |
+| [Combat](jkx-combat-source-inventory.md) | 6 | 25 · 4/42 · 4/7 | 14 · 1/28 · 0/7 | 25 · 1/46 · 2/7 | 17 · 0/43 · 0/7 |
 | [World](jkx-world-source-inventory.md) | 19 | 136 · 18/291 · 16.33/27 | 124 · 0/160 · 0/17 | 142 · 4/340 · 6/30 | 130 · 0/280 · 0/19 |
 | [Presentation](jkx-presentation-source-inventory.md) | 27 | 271 · 18/817 · 11/19 | 232 · 35/687 · 3/28 | 271 · 7/896 · 2/19 | 234 · 0/875 · 0/28 |
-| [Systems](jkx-systems-source-inventory.md) | 7 | 81 · 7/214 · 6.5/10 | 50 · 0/1060 · 0/5 | 117 · 2/762 · 1.5/10 | 62 · 0/1272 · 0/6 |
+| [Systems](jkx-systems-source-inventory.md) | 7 | 81 · 7/214 · 6.5/10 | 50 · 0/1060 · 0/5 | 117 · 2/762 · 3.5/10 | 62 · 0/1272 · 0/6 |
 | [Npc](jkx-npc-source-inventory.md) | 66 | 603 · 64/703 · 40.17/62 | 0 · N/A · 0/1 | 539 · 26/898 · 12.17/72 | 609 · 0/726 · 0/65 |
 | [Jedi](jkx-jedi-source-inventory.md) | 38 | 56 · 39/56 · 39/41 | 0 · N/A · 0/1 | 52 · 26/84 · 19/41 | 0 · N/A · 0/41 |
 | [Saber](jkx-saber-source-inventory.md) | 58 | 65 · 30/65 · 34.5/62 | 23 · 36/46 · 24.5/73 | 86 · 8/307 · 29.5/64 | 51 · 1/326 · 0/75 |
@@ -68,9 +68,9 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 
 | Variant | Budget | Implemented | Partial | Missing | Blocked | Open | Recorded | Verified | Failed | Stale |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 367 | 230.33 | 33.5 | 0 | 1.5 | 101.67 | 55 | 0 | 0 | 0 |
+| JK2SP | 367 | 242.33 | 33.5 | 0 | 1.5 | 89.67 | 55 | 0 | 0 | 0 |
 | JK2MP | 285 | 90.5 | 63.5 | 15 | 0 | 116 | 55.5 | 0 | 0 | 0 |
-| JK3SP | 423 | 141.74 | 71.92 | 2 | 1 | 206.33 | 24.6 | 0 | 0 | 0 |
+| JK3SP | 423 | 161.74 | 74.92 | 2 | 1 | 183.33 | 24.6 | 0 | 0 | 0 |
 | JK3MP | 437 | 0 | 0 | 20 | 0 | 417 | 0 | 0 | 0 | 0 |
 
 ## Decision ownership
@@ -79,9 +79,9 @@ Count each registered outcome once, including partial work. Q4 owns inherited de
 
 | Variant | Q4 | Q4+JKX | JKX | Missing | Unresolved | Retain | Extract | SDK share |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 10 | 12 | 250 | 0 | 107 | 12 | 0 | 8.1% |
+| JK2SP | 20 | 14 | 250 | 0 | 95 | 14 | 0 | 12.0% |
 | JK2MP | 25 | 6 | 126 | 14 | 117 | 3 | 3 | 19.7% |
-| JK3SP | 1 | 11 | 223 | 2 | 215 | 11 | 0 | 5.1% |
+| JK3SP | 16 | 16 | 226 | 2 | 192 | 16 | 0 | 12.4% |
 | JK3MP | 0 | 0 | 0 | 14 | 425 | 0 | 0 | — |
 
 Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+JKX / JKX counts. A dash means no attributed outcomes.
@@ -89,17 +89,17 @@ Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+
 | Subsystem | JK2SP | JK2MP | JK3SP | JK3MP |
 |---|---|---|---|---|
 | [Bots](jkx-bots-source-inventory.md) | — | 3 / 4 / 20 | — | — |
-| [Combat](jkx-combat-source-inventory.md) | 1 / 1 / 3 | — | — | — |
+| [Combat](jkx-combat-source-inventory.md) | 1 / 1 / 3 | — | 1 / 1 / 1 | — |
 | [Force](jkx-force-source-inventory.md) | 0 / 0 / 18 | 0 / 0 / 20 | 0 / 0 / 27 | — |
 | [Jedi](jkx-jedi-source-inventory.md) | 0 / 0 / 40 | — | 0 / 0 / 27 | — |
 | [Mission](jkx-mission-source-inventory.md) | 1 / 5 / 37 | — | 0 / 3 / 40 | — |
 | [Modes](jkx-modes-source-inventory.md) | — | 0 / 0 / 1 | — | — |
 | [Network](jkx-network-source-inventory.md) | — | 4 / 2 / 4 | — | — |
 | [Npc](jkx-npc-source-inventory.md) | 0 / 1 / 45 | — | 0 / 0 / 24 | — |
-| [Player](jkx-player-source-inventory.md) | 2 / 3 / 7 | 18 / 0 / 6 | 1 / 2 / 14 | — |
+| [Player](jkx-player-source-inventory.md) | 12 / 5 / 7 | 18 / 0 / 6 | 14 / 4 / 16 | — |
 | [Presentation](jkx-presentation-source-inventory.md) | 0 / 0 / 12 | 0 / 0 / 15 | 0 / 0 / 2 | — |
 | [Saber](jkx-saber-source-inventory.md) | 0 / 0 / 41 | 0 / 0 / 39 | 0 / 0 / 40 | — |
-| [Systems](jkx-systems-source-inventory.md) | 3 / 2 / 1 | — | 0 / 1 / 0 | — |
+| [Systems](jkx-systems-source-inventory.md) | 3 / 2 / 1 | — | 1 / 3 / 0 | — |
 | [Vehicle](jkx-vehicle-source-inventory.md) | 0 / 0 / 2 | — | 0 / 1 / 7 | — |
 | [Weapon](jkx-weapon-source-inventory.md) | 0 / 0 / 28 | 0 / 0 / 21 | 0 / 0 / 40 | — |
 | [World](jkx-world-source-inventory.md) | 3 / 0 / 16 | — | 0 / 4 / 2 | — |
