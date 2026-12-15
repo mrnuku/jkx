@@ -4482,10 +4482,14 @@
         },
         "jk3mp": {
           "source": ["game/w_force.c:ForceTelepathy", "game/w_force.c:WP_AddAsMindtricked", "game/w_force.c:G_IsMindTricked", "game/w_force.c:RemoveTrickedEnt", "game/w_force.c:WP_UpdateMindtrickEnts"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"rank": "open", "cancel": "open", "counters": "open"},
-          "reference": "jkx-force-source-inventory.md"
+          "classification": "specialized",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ForceTelepathy",
+          "notes": "Academy uses the direct trace, 180 degree box and doubled full arc box. Explicit cancellation restores visibility. Team, Sight and flag interactions require separate checks.",
+          "status": {"rank": "implemented", "cancel": "implemented", "counters": "partial"},
+          "reference": "jkx-force-source-inventory.md#academy-multiplayer-mind-trick",
+          "fixture": "tools/tests/jkx_mp_prediction.py",
+          "reviewed": ["game/w_force.c:ForceTelepathy"]
         }
       }
     },
