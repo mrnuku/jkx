@@ -438,3 +438,7 @@ Academy RT_Flying_Hunt distinguishes visible approach impulses from distant occl
 ### Grenadier shot eligibility during relocation
 
 Academy Grenadier_Attack requires enemyCS before stopping a thermal chase. Eye visibility alone previously left the Gran holding behind an 80-unit barrier. The staged Yavin1b wide and routes checks now require actual shot events after relocation. The Gran emitted four thermal shots in each case and the sniper emitted one and two disruptor shots respectively. The separate ranged check left 475, 470 and 260 health from 500 for the sniper, melee Gran and thermal Gran.
+
+### Specialist audio and reaction bindings
+
+Native conversion now stages Academy's two shadowtrooper samples and registers both Saboteur sound keys. The muted Yavin1b fixture observed cloak at 16272 ms and decloak at 16288 ms on the item channel. Volume and mixing remain unverified. The generated Hazard model resolves BOTH_MELEE1. Boba resolves all four directional rolls and flips, which alone does not verify the decisions.

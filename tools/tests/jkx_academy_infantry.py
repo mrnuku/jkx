@@ -177,6 +177,8 @@ def run(q4, skill, group):
         elif group == "heavy":
             assert "JK3_TROOP actor=hunter head=hunter slot=0" in section
         elif group == "cloak":
+            for state, cue in ((1, "cloak"), (0, "decloak")):
+                assert re.search(rf"JK3_CLOAK actor=hunter active={state} t=\d+ sound=duelist_{cue}", section)
             assert "JK3_CLOAK actor=hunter active=0" in section.split("JK3_CLOAK actor=hunter active=1", 1)[1]
         elif group == "ranged":
             attack = {"saboteursniper": "disruptor", "gran": "thermal", "gran2": "melee"}[role]

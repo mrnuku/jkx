@@ -588,11 +588,14 @@ void jkxStormtrooper::SaboteurCloak( bool active ) {
 	}
 	if ( wasActive != active ) {
 		spawnArgs.SetBool( "saboteurCloaked", active );
+		const char *sound = active ? "snd_cloak" : "snd_decloak";
+		StartSound( sound, SND_CHANNEL_ITEM, 0, false, NULL );
 		if ( !active ) {
 			spawnArgs.SetInt( "nocloak", now + 2000 );
 		}
 		if ( DebugActions( ) ) {
-			gameLocal.Printf( "JK3_CLOAK actor=%s active=%d t=%d\n", GetName( ), active, now );
+			gameLocal.Printf( "JK3_CLOAK actor=%s active=%d t=%d sound=%s\n", GetName( ), active, now,
+							  spawnArgs.GetString( sound ) );
 		}
 	}
 }
