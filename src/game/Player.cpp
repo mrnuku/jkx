@@ -8,6 +8,7 @@
 
 #include "Game_local.h"
 #include "jkx/jk3sp/Character.h"
+#include "jkx/jk3sp/script/Campaign.h"
 #include "jkx/vehicle/Mount.h"
 #include "jkx/jk3sp/MovementReset.h"
 #include "jkx/sp/Roll.h"
@@ -883,7 +884,10 @@ void idInventory::RestoreInventory( idPlayer *owner, const idDict &dict ) {
 
 // RAVEN BEGIN
 // mekberg: removed nightmare weapon check.
-	Give( owner, dict, "weapon", dict.GetString( "weapon" ), NULL, false );
+	// An explicit empty grant must not match the first unbound weapon slot.
+	if ( *dict.GetString( "weapon" ) ) {
+		Give( owner, dict, "weapon", dict.GetString( "weapon" ), NULL, false );
+	}
 // RAVEN END
 
 	// weapon mods
@@ -4344,6 +4348,9 @@ void idPlayer::SavePersistantInfo( void ) {
 		playerInfo.SetInt( "ammo_tripmine", spawnArgs.GetInt( "ammo_tripmine" ) );
 		playerInfo.SetInt( "ammo_detpack", spawnArgs.GetInt( "ammo_detpack" ) );
 		playerInfo.SetInt( "battery_charge", spawnArgs.GetInt( "battery_charge", "2500" ) );
+		if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ) {
+			jkxCampaign::Store( spawnArgs, playerInfo );
+		}
 	}
 }
 
@@ -4381,6 +4388,11 @@ void idPlayer::RestorePersistantInfo( void ) {
 		spawnArgs.SetInt( "armor", spawnArgs.GetInt( "start_armor" ) );
 	}
 	inventory.RestoreInventory( this, spawnArgs );
+	if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 && persistent.GetBool( "tier_loadout" ) ) {
+		gameLocal.DPrintf( "JKX campaign restored story=%d weapons=%d heal=%d powercell=%d\n",
+						   spawnArgs.GetInt( "tier_storyinfo" ), inventory.weapons,
+						   spawnArgs.GetInt( "force_heal_level" ), spawnArgs.GetInt( "ammo_powercell" ) );
+	}
 	if ( IsJK2ForceWorld( ) && gameLocal.FindEntityDef( "weapon_baton", false ) != NULL ) {
 		const int  saberSlot = GetWeaponIndex( "weapon_saber" );
 		const bool ownsSaber =
@@ -14118,7 +14130,16 @@ void idPlayer::Think( void ) {
 	}
 
 	UpdateObjectiveNotice( *this );
-	HandleObjectiveInput();
+	if ( jkxCampaign::HandleInput( *this, usercmd ) ) {
+		SetViewAngles( viewAngles );
+		usercmd.forwardmove = 0;
+		usercmd.rightmove	= 0;
+		usercmd.upmove		= 0;
+		usercmd.buttons		= 0;
+		oldFlags			= usercmd.flags;
+	} else {
+		HandleObjectiveInput( );
+	}
 	if ( objectiveSystemOpen && jkxClassicHud::ClassicHudActive( ) && cvarSystem->GetCVarBool( "ui_retained" ) &&
 		 cvarSystem->GetCVarInteger( "ui_hudLayout" ) != 0 ) {
 		jkxDatapad::HandleDatapadInput( *this, usercmd, oldCmd );
