@@ -740,6 +740,25 @@ const char *jkxNPC::ForwardGaitAlias( const char *clip ) {
 	return NULL;
 }
 
+int jkxNPC::GaitBlendTime( int channel, const idAnim *next, int requested ) {
+	if ( requested <= 0 || !next || gameLocal.isMultiplayer || GetGameTitle( ) == jkx::TITLE_UNSET ||
+		 ( channel != ANIMCHANNEL_LEGS && channel != ANIMCHANNEL_TORSO ) ) {
+		return requested;
+	}
+	const char *from	 = animator.CurrentAnim( channel )->AnimFullName( );
+	const char *to		 = next->FullName( );
+	const bool	leaving	 = ForwardGaitAlias( from ) != NULL;
+	const bool	entering = ForwardGaitAlias( to ) != NULL;
+	const bool	fromIdle = !idStr::Cmp( from, "idle" ) || !idStr::Cmpn( from, "BOTH_STAND", 10 );
+	const bool	toIdle	 = !idStr::Cmp( to, "idle" ) || !idStr::Cmpn( to, "BOTH_STAND", 10 );
+	// Both SP PM_SetAnim defaults are in milliseconds. Preserve explicit
+	// cuts and combat, cinematic and pain transitions.
+	if ( ( entering && ( fromIdle || leaving ) ) || ( leaving && toIdle ) ) {
+		return 100;
+	}
+	return requested;
+}
+
 void jkxNPC::UpdateGait( idVec3 &delta ) {
 	const bool academy = AcademyBehavior( );
 	const bool jedi	   = IsType( jkxJedi::Type );
