@@ -218,6 +218,7 @@ static bool CheckLockFinishers( ) {
 }
 
 #include "../../../src/game/jkx/jk3sp/Movement.h"
+#include "../../../src/game/jkx/sp/MovementSpeed.h"
 #include "../../../src/game/jkx/movement/Movement.h"
 #include "../../../src/game/jkx/sp/Roll.h"
 
@@ -269,11 +270,11 @@ int main( ) {
 			}
 		}
 	}
-	if ( jkx::ClientAlterSpeedJK3( 2, false, false, false, false, true, true ) != 250 ||
-		 jkx::ClientAlterSpeedJK3( 3, true, false, true, true, true, true ) != 84 ||
-		 jkx::ClientAlterSpeedJK3( 2, false, true, true, false, true, true ) != 125 ||
-		 jkx::ClientAlterSpeedJK3( 2, false, false, true, false, true, true ) != 212 ||
-		 jkx::ClientAlterSpeedJK3( 1, false, false, false, true, true, false ) != 250 ) {
+	if ( jkx::ClientAlterSpeed( 2, false, false, false, false, true, true ) != 250 ||
+		 jkx::ClientAlterSpeed( 3, true, false, true, true, true, true ) != 84 ||
+		 jkx::ClientAlterSpeed( 2, false, true, true, false, true, true ) != 125 ||
+		 jkx::ClientAlterSpeed( 2, false, false, true, false, true, true ) != 212 ||
+		 jkx::ClientAlterSpeed( 1, false, false, false, true, true, false ) != 250 ) {
 		return 1;
 	}
 	if ( jkx::RollLandingSeverity( 80.0f, true ) != 40.0f || jkx::RollLandingSeverity( 80.0f, false ) != 80.0f ) {
