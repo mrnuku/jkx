@@ -494,7 +494,7 @@ bool Presentation( assetSet_t &assets ) {
 			"T1_RAIL_TITLE",   "T2_RANCOR_TITLE", "T2_TRIP_TITLE",	   "T2_WEDGE_TITLE", "T2_ROGUE_TITLE",
 			"T2_DPRED_TITLE",  "T3_RIFT_TITLE",	  "T3_STAMPEDE_TITLE", "T3_HEVIL_TITLE", "T3_BYSS_TITLE",
 			"T3_BOUNTY_TITLE", "FORCE_HEAL",	  "FORCE_MINDTRICK",   "FORCE_PROTECT",	 "FORCE_ABSORB",
-			"FORCE_DRAIN",	   "FORCE_GRIP",	  "FORCE_LIGHTNING",   "DARK_RAGE" };
+			"FORCE_DRAIN",	   "FORCE_GRIP",	  "FORCE_LIGHTNING",   "DARK_RAGE",		 "RETURN_TO_ACADEMY" };
 		if ( !StringTable( assets, language, "menus", values, menu, sizeof( menu ) / sizeof( menu[ 0 ] ) ) ) {
 			return false;
 		}
@@ -508,6 +508,27 @@ bool Presentation( assetSet_t &assets ) {
 				declaration += va( "\"menu_%s\" \"#str_%d\"\n", name, menuId );
 			}
 			++menuId;
+		}
+		// Briefing references use map identifiers, including T3_STAMP rather
+		// than the selection menu's T3_STAMPEDE_TITLE.
+		static const char *const briefings[] = {
+			"T1_SOUR",	 "T1_SURPRISE", "T1_FATAL", "T1_DANGER", "T1_RAIL",	 "T2_RANCOR", "T2_TRIP",
+			"T2_WEDGE",	 "T2_ROGUE",	"T2_DPRED", "T3_RIFT",	 "T3_STAMP", "T3_HEVIL",  "T3_BYSS",
+			"T3_BOUNTY", "ACADEMY2",	"ACADEMY4", "ACADEMY6",	 "HOTH2",	 "VJUN1",	  "TASPIR1" };
+		if ( !StringTable( assets, language, "briefings", values, briefings,
+						   sizeof( briefings ) / sizeof( briefings[ 0 ] ) ) ) {
+			return false;
+		}
+		int briefingId = 91130100;
+		for ( const char *name : briefings ) {
+			if ( !AddString( text, briefingId, values.GetString( name ) ) ) {
+				common->Warning( "Missing %s campaign briefing %s", language, name );
+				return false;
+			}
+			if ( !idStr::Icmp( language, "english" ) ) {
+				declaration += va( "\"briefing_%s\" \"#str_%d\"\n", name, briefingId );
+			}
+			++briefingId;
 		}
 		if ( !WriteText( va( "strings/%s_jk3_objectives.lang", language ), text + "}\n" ) ) {
 			return false;
