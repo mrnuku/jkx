@@ -718,6 +718,39 @@ static void TestEntities( ) {
 	Check( strstr( arenaText, "\"info_player_start\"\n\"name\" \"q3_start_1\"" ) != NULL &&
 			   strstr( arenaText, "\"info_player_deathmatch\"\n\"name\" \"q3_start_2\"" ) != NULL,
 		   "mixed start classes lost their source identities" );
+	const char vehicles[] =
+		"{ classname worldspawn }\n{ classname NPC_Vehicle origin \"1 2 32\" NPC_type TaunTaun angle 90 }\n"
+		"{ classname NPC_Droid_ATST origin \"4 5 24\" }\n{ classname misc_atst_drivable origin \"7 8 24\" health 1200 "
+		"}\n"
+		"{ classname NPC_Vehicle origin \"1 2 32\" targetname delayed }\n{ classname NPC_Vehicle origin \"1 2 32\" "
+		"NPC_type xwing }\n";
+	idList<unsigned char> vehicleBytes = EntityFixture( vehicles, sizeof( vehicles ) );
+	bspView_t			  vehicleBsp;
+	entityView_t		  vehicleEntities;
+	Check( vehicleBsp.Open( vehicleBytes.Ptr( ), vehicleBytes.Num( ) ) && vehicleEntities.Open( vehicleBsp ),
+		   "vehicle entities invalid" );
+	mapSettings_t course;
+	course.entities		= &vehicleEntities;
+	course.academyScene = true;
+	testFile_t fixture;
+	Check( WriteCollisionMap( vehicleBsp, 0, fixture, course, report ) && report.vehicleCount == 3 &&
+			   report.deferredVehicles == 2,
+		   "Academy mount dispatch" );
+	fixture.bytes.Append( 0 );
+	const char *textVehicles = reinterpret_cast<const char *>( fixture.bytes.Ptr( ) );
+	Check( strstr( textVehicles, "jk3_vehicle_tauntaun" ) && strstr( textVehicles, "academy_droid_atst" ) &&
+			   strstr( textVehicles, "academy_atst_drivable" ) && strstr( textVehicles, "\"origin\" \"1 2 8\"" ) &&
+			   strstr( textVehicles, "\"health\" \"1200\"" ),
+		   "Academy vehicle bindings or pose" );
+	course.academyScene = false;
+	course.jk2Campaign	= true;
+	testFile_t legacy;
+	Check( WriteCollisionMap( vehicleBsp, 0, legacy, course, report ) && report.vehicleCount == 2,
+		   "Outcast walker dispatch" );
+	course.jk2Arena = true;
+	testFile_t multiplayer;
+	Check( WriteCollisionMap( vehicleBsp, 0, multiplayer, course, report ) && report.vehicleCount == 0,
+		   "SP walker leaked into MP" );
 	testFile_t json;
 	Check( WriteEntityProvenance( json, mapSettings, report ) && report.sourceEntities == 2,
 		   "entity provenance export failed" );
