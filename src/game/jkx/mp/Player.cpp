@@ -43,6 +43,7 @@ static idCVar d_rejectFirstInput(
 	"d_rejectFirstInput", "0", CVAR_GAME | CVAR_BOOL | CVAR_CHEAT,
 	"Reject initial jump and attack holds and a first sentry impulse on the JKX prediction test server" );
 
+#include "../jk3mp/Telepathy.h"
 #include "../jk3mp/ForceLoadout.inl"
 #include "../jk3mp/SaberLoadout.inl"
 
@@ -2240,6 +2241,10 @@ int jkxMultiplayerPlayer::ForceRank( const char *key ) const {
 
 void jkxMultiplayerPlayer::ForceTelepathy( int rank ) {
 	const int now = gameLocal.time;
+	const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	if ( academy && ( IsFlagCarrier( ) || SaberBusy( ) ) ) {
+		return;
+	}
 	if ( predicted.trickUntil > now ) {
 		if ( now > predicted.trickCancelTime ) {
 			predicted.trickTargets = 0;
@@ -2247,15 +2252,16 @@ void jkxMultiplayerPlayer::ForceTelepathy( int rank ) {
 		}
 		return;
 	}
-	if ( !jkx::MindTrickDuration( rank ) || predicted.forcePower < 20 || SaberBusy( ) ) {
+	if ( !jkx::MindTrickDuration( rank ) || predicted.forcePower < 20 || ( !academy && SaberBusy( ) ) ) {
 		return;
 	}
 	static_assert( MAX_CLIENTS <= 32 );
 	const idVec3	origin = GetPhysics( )->GetOrigin( );
-	const idBounds	box( origin, origin );
+	const int		radius = academy ? jkx::MindTrickRadiusJK3MP( rank ) : jkx::mindTrickDistance;
+	const idBounds	box	   = idBounds( origin, origin ).Expand( radius );
 	const idPlayer *aimed = rank == 1 ? AimedPlayer( jkx::mindTrickDistance / 2 ) : NULL;
 	pvsHandle_t		pvs	  = { };
-	if ( rank == 3 ) {
+	if ( !academy && rank == 3 ) {
 		pvs = gameLocal.pvs.SetupCurrentPVS( origin );
 	}
 	unsigned int targets = 0;
@@ -2265,18 +2271,27 @@ void jkxMultiplayerPlayer::ForceTelepathy( int rank ) {
 			 viewer->GetInstance( ) != GetInstance( ) || ( gameLocal.IsTeamGame( ) && viewer->team == team ) ) {
 			continue;
 		}
-		const bool inBox =
-			rank == 2 &&
-			box.Expand( jkx::mindTrickDistance ).IntersectsBounds( viewer->GetPhysics( )->GetAbsBounds( ) );
-		const bool inPVS = rank == 3 && gameLocal.pvs.InCurrentPVS( pvs, viewer->GetPhysics( )->GetOrigin( ) );
-		if ( jkx::MindTrickTarget( rank, viewer == aimed, inBox, inPVS ) ) {
+		const bool inBox = box.IntersectsBounds( viewer->GetPhysics( )->GetAbsBounds( ) );
+		bool	   affected;
+		if ( academy ) {
+			idAngles delta = ang_zero;
+			if ( rank == 2 && inBox ) {
+				delta = ( viewer->GetPhysics( )->GetOrigin( ) - GetEyePosition( ) ).ToAngles( ) - viewAngles;
+				delta.Normalize180( );
+			}
+			affected = jkx::MindTrickTargetJK3MP( rank, viewer == aimed, inBox, delta.pitch, delta.yaw );
+		} else {
+			const bool inPVS = rank == 3 && gameLocal.pvs.InCurrentPVS( pvs, viewer->GetPhysics( )->GetOrigin( ) );
+			affected		 = jkx::MindTrickTarget( rank, viewer == aimed, inBox, inPVS );
+		}
+		if ( affected ) {
 			targets |= jkx::MindTrickBit( i );
 			if ( !gameLocal.isClient ) {
 				trickSpawnIds[ i ] = gameLocal.GetSpawnId( viewer );
 			}
 		}
 	}
-	if ( rank == 3 ) {
+	if ( !academy && rank == 3 ) {
 		gameLocal.pvs.FreeCurrentPVS( pvs );
 	}
 	if ( !targets ) {
@@ -2298,7 +2313,8 @@ void jkxMultiplayerPlayer::UpdateMindTrickEnts( ) {
 	if ( !predicted.trickTargets ) {
 		return;
 	}
-	if ( predicted.trickUntil <= gameLocal.time ) {
+	if ( predicted.trickUntil <= gameLocal.time ||
+		 ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && IsFlagCarrier( ) ) ) {
 		predicted.trickUntil   = 0;
 		predicted.trickTargets = 0;
 		return;

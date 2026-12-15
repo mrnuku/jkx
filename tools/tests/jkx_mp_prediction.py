@@ -107,7 +107,8 @@ def launch(args, role, options, commands):
         pair = args.paired_contact if role == "client2" else None
         if role.startswith("client"):
             settings.update(saber1="dual_1" if pair == "staff" else "Kyle", saber2="single_2" if pair == "dual" else "none")
-        settings.update(forcepowers='7-1-032330000000001333', g_debugDamage=1, win_noActivate=1, com_showFPS=1,
+        allocation = f"7-1-01000{args.trick}000000000111" if args.trick else "7-1-032330000000001333"
+        settings.update(forcepowers=allocation, g_debugDamage=1, win_noActivate=1, com_showFPS=1,
                         com_showLightCount=1, net_clientServerTimeout=240, net_serverClientTimeout=240)
     if getattr(args, "academy_pickup", False) and role != "compile":
         settings.update(si_gameType="Team DM", si_warmup=0, win_noActivate=1,
@@ -2956,8 +2957,8 @@ if __name__ == "__main__":
         if not args.contact:
             parser.error("--paired-contact requires --contact")
         args.academy_contact = True
-    if args.academy_contact and not (args.contact or args.idle_blade):
-        parser.error("--academy-contact requires --contact or --idle-blade")
+    if args.academy_contact and not (args.contact or args.idle_blade or args.trick):
+        parser.error("--academy-contact requires --contact, --idle-blade or --trick")
     if (args.academy_teams or args.academy_combat) and not args.academy_spawn:
         parser.error("--academy-teams and --academy-combat require --academy-spawn")
     if args.academy_spawn:
