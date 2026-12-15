@@ -2047,17 +2047,34 @@ static bool FormatBrushSet( const icarusView_t &script, const icarusInstruction_
 	if ( field == NULL || instruction.memberCount != 2 ) {
 		return false;
 	}
-	if ( AsciiEqual( field, "set_solid" ) ) {
-		icarusMember_t solid;
-		if ( !script.ReadMember( instruction, 1, solid ) || solid.Text( ) == NULL ||
-			 !AsciiEqual( solid.Text( ), "false" ) ) {
+	const bool invisible = AsciiEqual( field, "set_invisible" );
+	if ( invisible || AsciiEqual( field, "set_solid" ) ) {
+		icarusMember_t operand;
+		if ( !script.ReadMember( instruction, 1, operand ) || operand.Text( ) == NULL ) {
 			return false;
 		}
-		idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxMakeNonSolid() ) { return%s; }\n",
-						 taskBody ? " 0" : "" );
+		const bool enabled = AsciiEqual( operand.Text( ), "true" );
+		if ( !enabled && !AsciiEqual( operand.Text( ), "false" ) ) {
+			return false;
+		}
+		if ( invisible ) {
+			idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxSetInvisible( %d ) ) { return%s; }\n",
+							 enabled ? 1 : 0, taskBody ? " 0" : "" );
+		} else if ( enabled ) {
+			idStr::snPrintf( line, sizeof( line ),
+							 "\tfloat solid%d = owner.jkxTrySolid();\n"
+							 "\twhile ( solid%d == 0 ) { sys.waitFrame(); if ( !owner ) { return%s; } solid%d = "
+							 "owner.jkxTrySolid(); }\n"
+							 "\tif ( solid%d < 0 ) { return%s; }\n",
+							 instruction.offset, instruction.offset, taskBody ? " 0" : "", instruction.offset,
+							 instruction.offset, taskBody ? " 0" : "" );
+		} else {
+			idStr::snPrintf( line, sizeof( line ), "\tif ( !owner.jkxMakeNonSolid() ) { return%s; }\n",
+							 taskBody ? " 0" : "" );
+		}
 		return true;
 	}
-	const bool setMode = AsciiEqual( field, "set_shader_anim" );
+	const bool setMode	  = AsciiEqual( field, "set_shader_anim" );
 	const bool setVisible = AsciiEqual( field, "set_func_usable_visible" );
 	const bool setEnd	  = AsciiEqual( field, "set_endframe" );
 	if ( !setMode && !setVisible && !setEnd && !AsciiEqual( field, "set_animframe" ) ) {
@@ -3018,8 +3035,8 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 						!FormatActorCallbackClear( script, instruction, fieldName, line ) &&
 						!FormatActorSet( script, instruction, fieldName, line, taskBody ) &&
 						!FormatTriggerInactive( script, instruction, fieldName, blocks, count, line ) &&
-						!FormatBrushSet( script, instruction, fieldName, line, taskBody ) &&
 						!FormatCrystalProperty( script, instruction, fieldName, blocks, count, line, taskBody ) &&
+						!FormatBrushSet( script, instruction, fieldName, line, taskBody ) &&
 						!FormatCinematicHandProp( script, instruction, fieldName, blocks, count, line, taskBody ) &&
 						!FormatObjective( script, instruction, fieldName, line, taskBody ) &&
 						!FormatTaggedOrigin( script, instruction, fieldName, line, taskBody ) &&
@@ -3275,6 +3292,9 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "scriptEvent float jkxWatchTarget( string target );\n#endif\n"
 					   "#ifndef JKX_NATIVE_OBJECTIVE_EVENT\n#define JKX_NATIVE_OBJECTIVE_EVENT\n"
 					   "scriptEvent float jkxObjective( string id, float action );\n#endif\n"
+					   "#ifndef JKX_NATIVE_SOLIDITY_EVENT\n#define JKX_NATIVE_SOLIDITY_EVENT\n"
+					   "scriptEvent float jkxSetInvisible( float invisible );\n"
+					   "scriptEvent float jkxTrySolid();\n#endif\n"
 					   "#ifndef JKX_NATIVE_BRUSH_FRAME_EVENT\n#define JKX_NATIVE_BRUSH_FRAME_EVENT\n"
 					   "scriptEvent float jkxSetBrushFrame( float setMode, float value );\n"
 					   "scriptEvent float jkxMakeNonSolid();\n"
