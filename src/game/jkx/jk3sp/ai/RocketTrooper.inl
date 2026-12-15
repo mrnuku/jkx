@@ -208,7 +208,7 @@ void jkxStormtrooper::AdjustFlySpeed( idVec3 &velocity ) {
 
 // RT_CheckJump / NPC_TryJump. Convert Raven's launch speed to a Q4
 // ballistic request. The physics hull has to clear the entire arc.
-bool jkxStormtrooper::CheckJetJump( bool rocket ) {
+bool jkxStormtrooper::CheckJetJump( bool rocket, const idVec3 *blockedGoal ) {
 	const int now = gameLocal.time;
 	if ( !physicsObj.OnGround( ) || spawnArgs.GetInt( "jetPackTime" ) || !spawnArgs.GetBool( "nav_can_jump" ) ||
 		 spawnArgs.GetBool( "no_acrobatics" ) || IsHoldingPosition( ) || !RangedChaseEnabled( ) ||
@@ -216,9 +216,10 @@ bool jkxStormtrooper::CheckJetJump( bool rocket ) {
 		return false;
 	}
 	const idVec3 origin = physicsObj.GetOrigin( );
-	const idVec3 delta	= enemy.lastKnownPosition - origin;
+	const idVec3 target = blockedGoal ? *blockedGoal : enemy.lastKnownPosition;
+	const idVec3 delta	= target - origin;
 	const float	 span	= delta.ToVec2( ).Length( );
-	if ( !jkx::JetJumpRange( rocket, span, delta.z ) ) {
+	if ( !blockedGoal && !jkx::JetJumpRange( rocket, span, delta.z ) ) {
 		return false;
 	}
 	const idAnimBlend &legs = *animator.CurrentAnim( ANIMCHANNEL_LEGS );
@@ -227,29 +228,34 @@ bool jkxStormtrooper::CheckJetJump( bool rocket ) {
 	}
 	const idAngles direction = ( delta * viewAxis.Transpose( ) ).ToAngles( );
 	const bool	   blocked	 = move.fl.blocked && now - move.lastMoveTime >= 2000;
-	if ( !blocked && ( ( !enemy.fl.visible && now - enemy.lastVisibleTime > 500 ) ||
-					   idMath::Fabs( idMath::AngleNormalize180( direction.yaw ) ) > 20 ||
-					   idMath::Fabs( idMath::AngleNormalize180( direction.pitch ) ) > 60 ) ) {
+	if ( !blockedGoal && !blocked &&
+		 ( ( !enemy.fl.visible && now - enemy.lastVisibleTime > 500 ) ||
+		   idMath::Fabs( idMath::AngleNormalize180( direction.yaw ) ) > 20 ||
+		   idMath::Fabs( idMath::AngleNormalize180( direction.pitch ) ) > 60 ) ) {
 		return false;
 	}
-	trace_t path;
-	gameLocal.TraceBounds( this, path, origin, enemy.lastKnownPosition, physicsObj.GetBounds( ), MASK_MONSTERSOLID,
-						   this );
-	if ( path.fraction == 1 || gameLocal.GetTraceEntity( path ) == GetEnemy( ) ) {
-		return false;
+	if ( !blockedGoal ) {
+		trace_t path;
+		gameLocal.TraceBounds( this, path, origin, target, physicsObj.GetBounds( ), MASK_MONSTERSOLID, this );
+		if ( path.fraction == 1 || gameLocal.GetTraceEntity( path ) == GetEnemy( ) ) {
+			return false;
+		}
 	}
 	spawnArgs.SetInt( "jumpNextCheckTime", now + DecisionDelay( 1000, 2000 ) );
-	const idVec3 target = enemy.lastKnownPosition;
+
 	trace_t		 floor;
 	gameLocal.TracePoint( this, floor, target + idVec3( 0, 0, 1 ), target + idVec3( 0, 0, -72 ), MASK_SOLID, this );
 	if ( floor.fraction >= 1 || floor.c.normal.z < 0.7f ) {
+		return false;
+	}
+	if ( delta.LengthSqr( ) < 1 ) {
 		return false;
 	}
 	const float travel = delta.Length( ) / idMath::ClampFloat( 30, 500, delta.Length( ) );
 	const float speed  = ( delta / travel - physicsObj.GetGravity( ) * ( 0.5f * travel ) ).Length( );
 	idVec3		aim;
 	if ( !PredictTrajectory( origin, target, speed, physicsObj.GetGravity( ), physicsObj.GetClipModel( ),
-							 MASK_MONSTERSOLID, 1024, this, GetEnemy( ), 0, aim ) ) {
+							 MASK_MONSTERSOLID, 1024, this, blockedGoal ? NULL : GetEnemy( ), 0, aim ) ) {
 		return false;
 	}
 	StopMove( MOVE_STATUS_DONE );

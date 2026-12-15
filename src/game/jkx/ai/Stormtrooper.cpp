@@ -180,6 +180,8 @@ bool jkxStormtrooper::CheckActions( ) {
 	if ( accepted && AcademyBehavior( ) && !idStr::Icmp( spawnArgs.GetString( "npc_class" ), "bobafett" ) ) {
 		const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
 		if ( weapon == jkx::weapon_t::WP_ROCKET_LAUNCHER || weapon == jkx::weapon_t::WP_DISRUPTOR ) {
+			SetAlternateFire( spawnArgs.GetInt( "bobaFireDelay" ) != 0 );
+			spawnArgs.Delete( "bobaFireDelay" );
 			const int wait = DecisionDelay( 1000, weapon == jkx::weapon_t::WP_DISRUPTOR ? 4000 : 2000 );
 			spawnArgs.SetInt( "nextAttackDelay", gameLocal.time + wait );
 		}
@@ -202,6 +204,28 @@ bool jkxStormtrooper::CheckAction_RangedAttack( rvAIAction *action, int animNum 
 		return false;
 	}
 	const bool available = InfantryShotAvailable( *static_cast<idActor *>( GetEnemy( ) ) );
+	if ( BobaReceiver( ) ) {
+		const jkx::weapon_t weapon = jkxWeaponFire::Equipped( *this );
+		if ( weapon == jkx::weapon_t::WP_DISRUPTOR || weapon == jkx::weapon_t::WP_ROCKET_LAUNCHER ) {
+			const int now	 = gameLocal.time;
+			const int target = gameLocal.GetSpawnId( GetEnemy( ) );
+			const int delay	 = spawnArgs.GetInt( "bobaFireDelay" );
+			if ( !available || ( delay && target != spawnArgs.GetInt( "bobaFireTarget" ) ) ) {
+				spawnArgs.Delete( "bobaFireDelay" );
+				return false;
+			}
+			if ( !delay && DecisionDelay( 0, 3 ) == 0 ) {
+				spawnArgs.SetInt( "bobaFireDelay", now + DecisionDelay( 1000, 3000 ) );
+				spawnArgs.SetInt( "bobaFireTarget", target );
+				if ( DebugActions( ) ) {
+					gameLocal.Printf( "JK3_BOBA_CHARGE actor=%s t=%d fire=%d\n", GetName( ), now,
+									  spawnArgs.GetInt( "bobaFireDelay" ) );
+				}
+				return false;
+			}
+			return !delay || now >= delay;
+		}
+	}
 	if ( !AcademyBehavior( ) || idStr::Icmp( spawnArgs.GetString( "npc_class" ), "rockettrooper" ) ||
 		 jkxWeaponFire::Equipped( *this ) != jkx::weapon_t::WP_ROCKET_LAUNCHER || spawnArgs.GetBool( "alt_fire" ) ) {
 		return available;
@@ -534,6 +558,11 @@ void jkxStormtrooper::ThinkNPC( ) {
 		spawnArgs.Delete( "troopKneel" );
 		spawnArgs.Delete( "troopPostureTime" );
 		SetCombatPointCrouch( false );
+	}
+	if ( spawnArgs.GetInt( "bobaFireDelay" ) &&
+		 ( !enemy.ent || !enemy.fl.visible || !BobaReceiver( ) || spawnArgs.FindKey( "specialistClip" ) ||
+		   spawnArgs.GetInt( "bobaFireTarget" ) != gameLocal.GetSpawnId( GetEnemy( ) ) ) ) {
+		spawnArgs.Delete( "bobaFireDelay" );
 	}
 	if ( spawnArgs.GetInt( "rocketFireDelay" ) &&
 		 ( !enemy.ent || !enemy.fl.visible || health <= 0 || aifl.scripted || CinematicOwnsBehavior( ) ||

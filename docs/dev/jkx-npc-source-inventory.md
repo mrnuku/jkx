@@ -466,3 +466,7 @@ Academy's WP_ForceThrowHazardTrooper selects alert only at rank one, a firing pa
 ### Hazard flank arrival
 
 Academy Trooper_Think uses a ten-unit arrival radius and a four-second movement timeout. JKX now tracks progress toward the reserved order across transient Q4 blocks. The earlier order was lost after only 16 ms. In staged Yavin1b the rear member stalled on south, retried at perch3 and stopped at 31040 ms within 9.7 units of its settled goal. It fired before squad0 removal and rejoined squad1 in slot three. The flank fixture checks the final approach and shot in addition to reservation and reassignment.
+
+### Boba sniper orders
+
+Academy Boba_DoSniper revisits NPC_CollectCombatPoints at 15–25 seconds. Occupied points include the current perch. The earlier implementation reselected rim at expiry. Staged Yavin1b now reports entry at 49.1 units, a 16336 ms deadline, then ridge at 48.7 units. Both positions produced disruptor shots. Charged attacks fired at 29920 and 40416 ms after their 29817 and 40256 deadlines. The native policy checks exact range and sight boundaries. The three-second blocked jump uses Q4 trajectory checks and still requires live obstruction evidence. Neither Outcast campaign nor MP uses this Boba decision.

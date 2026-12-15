@@ -20,6 +20,8 @@ static_assert( OrderAt( weapon_t::WP_TUSKEN_RIFLE, 70, true, false ) == infantry
 static_assert( OrderAt( weapon_t::WP_DISRUPTOR, 256 ) == infantryOrder_t::Ordinary );
 static_assert( OrderAt( weapon_t::WP_DISRUPTOR, 257 ) == infantryOrder_t::Scope );
 static_assert( jkx::TroopEligible( weapon_t::WP_REPEATER, true ) );
+static_assert( jkx::BobaSniperReady( 49, 999 ) );
+static_assert( !jkx::BobaSniperReady( 50, 0 ) && !jkx::BobaSniperReady( 0, 1000 ) );
 static_assert( jkx::BobaBetterPoint( 16, false, 64, false ) && !jkx::BobaBetterPoint( 64, false, 16, false ) );
 static_assert( jkx::BobaBetterPoint( 64, true, 16, false ) && !jkx::BobaBetterPoint( 16, false, 64, true ) );
 static_assert( !jkx::BobaBetterPoint( 2048 * 2048, true, 1, false ) );

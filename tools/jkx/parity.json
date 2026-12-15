@@ -330,7 +330,7 @@
           "reviewed": [
             "game/AI_BobaFett.cpp:Boba_Update"
           ],
-          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "reference": "jkx-npc-source-inventory.md#boba-sniper-orders",
           "source": [
             "game/AI_BobaFett.cpp:Boba_Update"
           ],
@@ -338,7 +338,7 @@
           "status": {
             "decision": "partial"
           },
-          "notes": "BobaUpdate owns flame, blaster, timed flight and routed escape. Yavin1b verified blaster and flame hits, a jump with jet activation and re-entry from one health. Flee, return and sniper points use nearest horizontal collection and hidden movement samples. Flame feedback follows the authored bolt. BobaStopKnockdown checks flight, Force resistance and directional evasion before a fall. Long-range tactics and interruption partial."
+          "notes": "BobaUpdate owns flame, blaster, timed flight and routed escape. Yavin1b verified blaster and flame hits, a jump with jet activation and re-entry from one health. Flee, return and sniper points use nearest horizontal collection and hidden movement samples. Flame feedback follows the authored bolt. BobaStopKnockdown checks flight, Force resistance and directional evasion before a fall. Boba_DoSniper now gates fire at the perch, retries occupied destinations and handles delayed alternate fire. Interruption partial."
         },
         "jk3mp": {
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",

@@ -43,7 +43,7 @@ private:
 	void ThinkNPC( ) override;
 	void AdjustFlySpeed( idVec3 &velocity ) override;
 	bool RocketTrooperJK3( );
-	bool CheckJetJump( bool rocket );
+	bool CheckJetJump( bool rocket, const idVec3 *blockedGoal = NULL );
 	bool BobaUpdate( );
 	void AdjustHealthByDamage( int damage ) override;
 	void Event_BobaRespawn( );
