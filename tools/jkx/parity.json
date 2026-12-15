@@ -277,7 +277,7 @@
           "status": {
             "pose": "implemented"
           },
-          "revision": "9dc3a2a03",
+          "revision": "689cbb15a",
           "gameplay": {"pose": "recorded"},
           "evidence": "jkx-presentation-source-inventory.md#multiplayer-pickup-poses",
           "reference": "jkx-presentation-source-inventory.md#multiplayer-pickup-poses",
