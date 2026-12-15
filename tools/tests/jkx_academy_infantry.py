@@ -14,6 +14,7 @@ GROUPS = {
     "wide": (),
     "restore": (),
     "interrupt": (),
+    "air": (),
     "counter": (),
     "resist": (),
     "bounty": (("boba_fett", 420), ("boba_fett", 100)),
@@ -58,6 +59,18 @@ def run(q4, skill, group):
                              "testMission receiver", "testMission call inspectEvade"]
             commands += ["testMission call interruptEvade", "waitMsec 180", "testMission receiver",
                          "testMission call inspectEvade", "waitMsec 1000", "remove receiver", "waitMsec 700"]
+    if group == "air":
+        commands += ["setviewpos 180 -4790 971 0 90 0", "waitMsec 500",
+                     f'testMission call preparePush "configs/{label}.script"',
+                     'spawn rosh_penin_noforce name victim team 0 ignore_enemies 1 health 500 origin "600 -4643 905" angle 180 passive 1 neverDormant 1',
+                     "waitMsec 500", 'spawn academy_boba_fett name hunter team 1 origin "180 -4643 905" angle 0 neverDormant 1',
+                     "waitMsec 300", "testMission call launchHunter", "waitMsec 450", "testMission hunter",
+                     "openq4_testInput 100 impulse 55 aim hunter",
+                     "waitMsec 300", "testMission hunter", "testMission call readPush", "remove hunter", "remove victim",
+                     "waitMsec 1600", "setviewpos 600 -4643 971 0 180 0", "notarget", "waitMsec 500",
+                     'spawn academy_rockettrooper2officer name officer team 1 origin "180 -4643 905" angle 0 neverDormant 1',
+                     "waitMsec 650", "openq4_testInput 1500 jump", "waitMsec 750", "testMission player1",
+                     "waitMsec 2000", "testMission player1", "testMission officer"]
     if group == "counter":
         commands += ["setviewpos 300 -4643 971 0 0 0", "waitMsec 500",
                      f'testMission call preparePush "configs/{label}.script"', "waitMsec 500", "testMission player1", "testMission call readPush"]
@@ -156,14 +169,16 @@ def run(q4, skill, group):
         with cfg.with_suffix(".script").open("x", encoding="ascii") as script:
             script.write('void obscure() { entity wall = sys.getEntity("screen"); wall.setContents(3); }\n')
             script.write('void releaseFett() { entity actor = sys.getEntity("fett"); actor.setKey("no_enemy_chase","0"); actor.setKey("Boba_TacticsSelect","0"); }\n')
-    if group in ("counter", "resist", "interrupt"):
+    if group in ("counter", "resist", "interrupt", "air"):
         with cfg.with_suffix(".script").open("x", encoding="ascii") as script:
+            if group == "air":
+                script.write("void launchHunter() { entity bot = sys.getEntity(\"hunter\"); bot.setLinearVelocity('0 0 400'); }\n")
             if group == "interrupt":
                 script.write('void interruptEvade() { entity bot = sys.getEntity("receiver"); bot.setKey("forced_march","1"); }\n')
                 script.write('void inspectEvade() { entity bot = sys.getEntity("receiver"); sys.println("EVASION_STATE end=" + bot.getKey("bobaEvadeUntil") + " roll=" + bot.getKey("bobaRolling") + " hull=" + bot.getKey("crouch_hull_applied") + " clip=" + bot.getKey("specialistClip")); }\n')
             for rank in (1, 2, 3):
                 script.write(f'void setPush{rank}() {{ $player1.setKey("force_push_level","{rank}"); }}\n')
-            script.write('void preparePush() { $player1.setKey("force_push_level","3"); $player1.setKey("force_pull_level","3"); $player1.setKey("forcePower","100"); }\nvoid readPush() { sys.println("PUSH_TEST rank=" + $player1.getKey("force_push_level") + " energy=" + $player1.getKey("forcePower") + " ready=" + $player1.getKey("force_throw_ready")); }\n')
+            script.write('void preparePush() { $player1.setKey("force_jump_level","3"); $player1.setKey("force_push_level","3"); $player1.setKey("force_pull_level","3"); $player1.setKey("forcePower","100"); }\nvoid readPush() { sys.println("PUSH_TEST rank=" + $player1.getKey("force_push_level") + " energy=" + $player1.getKey("forcePower") + " ready=" + $player1.getKey("force_throw_ready")); }\n')
     try:
         (PROFILE / (label + "-process.log")).unlink(missing_ok=True)
         log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(strict=True),
@@ -171,7 +186,7 @@ def run(q4, skill, group):
                          180, visible=True)
     finally:
         cfg.unlink(missing_ok=True)
-        if group in ("counter", "resist", "interrupt", "perch"):
+        if group in ("counter", "resist", "interrupt", "air", "perch"):
             cfg.with_suffix(".script").unlink(missing_ok=True)
     assert not re.search(r"WARNING: .*file effects/jk3/(?:boba|rockettrooper)/.*\.fx, line", log)
     if group == "backoff":
@@ -214,6 +229,16 @@ def run(q4, skill, group):
                 assert "torsoClip=TORSO_SURRENDER_START" in case
             assert all(value in ("", "0") for value in states[-1]), states
         assert {"ROLL", "FLIP"} <= kinds
+    if group == "air":
+        print(*re.findall(r"(?:JK3_BOBA_COUNTER|JK3_JET|JK3_HOVER_JUMP|PUSH_TEST).*", log), sep="\n")
+        assert "JK3_BOBA_COUNTER actor=hunter flying=1" in log
+        before, after = log.split("JK3_BOBA_COUNTER actor=hunter flying=1", 1)
+        assert "JK3_JET actor=hunter" in before and "PUSH_TEST rank=3 energy=85" in after
+        pose = re.search(r"testMissionAnim: name=hunter .*?legsClip=(\S+) torsoClip=(\S+)", after)
+        assert pose and all("KNOCKDOWN" not in clip for clip in pose.groups())
+        heights = re.findall(r"JK3_HOVER_JUMP actor=officer t=\d+ target=([.\d]+) takeoff=([.\d]+)", log)
+        assert len(heights) >= 3 and len({floor for _, floor in heights}) == 1
+        assert max(float(z) - float(floor) for z, floor in heights) > 100
     if group == "counter":
         requests = re.findall(r"JK3_BOBA_COUNTER actor=receiver force=1 side=(\d+) evade=(\d+) choice=(\d+)", log)
         print("Boba counters", requests)
