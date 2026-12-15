@@ -15,6 +15,55 @@ stateResult_t jkxNPC::State_PilotApproach( const stateParms_t &parms ) {
 	return SRESULT_WAIT;
 }
 
+// Test the occupied vehicle hull. The pilot's walking AAS does not guarantee clearance for the bike.
+static bool PilotAvoidObstacles( rvVehicle &ride, idEntity &target, idVec3 &direction ) {
+	const idVec3 origin	   = ride.GetPhysics( )->GetOrigin( );
+	idVec3		 goal	   = target.GetPhysics( )->GetOrigin( );
+	goal.z				   = origin.z;
+	const idBounds &bounds = ride.GetPhysics( )->GetBounds( );
+	trace_t			wall;
+	gameLocal.TraceBounds( &ride, wall, origin, goal, bounds, MASK_SOLID, &ride );
+	if ( wall.fraction >= 1.0f || wall.c.entityNum == target.entityNumber || wall.c.normal.z > 0.7f ) {
+		ride.spawnArgs.Delete( "pilotAvoidSide" );
+		return false;
+	}
+	idVec3 tangent = wall.c.normal.Cross( idVec3( 0, 0, 1 ) );
+	if ( !tangent.Normalize( ) ) {
+		return false;
+	}
+	const float	 width	   = Max( bounds.Size( ).x, bounds.Size( ).y );
+	const int	 preferred = ride.spawnArgs.GetInt( "pilotAvoidSide" );
+	const int	 first	   = preferred ? preferred : ( tangent * direction < 0 ? -1 : 1 );
+	const idVec3 approach  = wall.endpos + wall.c.normal * width;
+	for ( int i = 1; i <= 16; ++i ) {
+		for ( int side = 0; side < 2; ++side ) {
+			const int	 sign = side ? -first : first;
+			const idVec3 turn = approach + tangent * ( width * i * sign );
+			trace_t		 path;
+			gameLocal.TraceBounds( &ride, path, origin, turn, bounds, MASK_SOLID, &ride );
+			if ( path.fraction < 1.0f ) {
+				continue;
+			}
+			gameLocal.TraceBounds( &ride, path, turn, turn - wall.c.normal * ( width * 3.0f ), bounds, MASK_SOLID,
+								   &ride );
+			if ( path.fraction < 1.0f ) {
+				continue;
+			}
+			if ( preferred != sign ) {
+				ride.spawnArgs.SetInt( "pilotAvoidSide", sign );
+				if ( ride.spawnArgs.GetBool( "trace_vehicle" ) ) {
+					gameLocal.Printf( "avoid %d %s via %s\n", gameLocal.time, ride.GetName( ), turn.ToString( 1 ) );
+				}
+			}
+			direction = turn - origin;
+			direction.Normalize( );
+			return true;
+		}
+	}
+	direction.Zero( );
+	return true;
+}
+
 void jkxNPC::PilotSteerVehicle( rvVehicle &ride, idEntity &opponent ) {
 	const idVec3 origin = ride.GetPhysics( )->GetOrigin( );
 	idEntity	*target = &opponent;
@@ -66,6 +115,15 @@ void jkxNPC::PilotSteerVehicle( rvVehicle &ride, idEntity &opponent ) {
 	}
 	if ( aimDistance < 2000.0f && accuracy > 0.95f ) {
 		cmd.buttons |= BUTTON_ATTACK;
+	}
+	if ( PilotAvoidObstacles( ride, *target, direction ) ) {
+		const float alignment = Max( 0.0f, direction * ride.GetAxis( )[ 0 ] );
+		ride.spawnArgs.SetFloat( "pilotSpeed", alignment * ride.spawnArgs.GetFloat( "veh_speedMax" ) );
+		cmd.buttons		= 0;
+		cmd.forwardmove = 0;
+		if ( direction == vec3_origin ) {
+			direction = ride.GetAxis( )[ 0 ];
+		}
 	}
 	// NPC_UpdateAngles excludes mounted pilots from the infantry aim multiplier.
 	const idAngles desired = direction.ToAngles( );
