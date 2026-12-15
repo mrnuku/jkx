@@ -57,6 +57,50 @@ static void BindPlayerSabers( idPlayer &player, int first, int second, int color
 	}
 }
 
+// All admitted two-handed player hilts are two-bladed staffs with a medium single-blade stance.
+static int PairedStyleJK3MP( const idDict &args ) {
+	const int bits = args.GetInt( "mp_sabers" );
+	return ( bits & 15 ) >= 11 ? 7 : ( bits & 240 ) ? 6 : 0;
+}
+
+static bool SecondBladeActive( const idDict &args ) {
+	return ( args.GetInt( "sab_mask1" ) & 2 ) || args.GetInt( "sab_mask2" );
+}
+
+static void SetSecondBlade( idPlayer &player, bool active ) {
+	idDict	 &args	= player.spawnArgs;
+	const int style = PairedStyleJK3MP( args );
+	if ( !style || SecondBladeActive( args ) == active ) {
+		return;
+	}
+	if ( style == 7 ) {
+		args.SetInt( "sab_mask1", active ? 3 : 1 );
+	} else {
+		args.SetInt( "sab_mask2", active ? 1 : 0 );
+	}
+	if ( d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_BLADE slot=%d active=%d masks=%d/%d\n", player.entityNumber, active,
+						  args.GetInt( "sab_mask1" ), args.GetInt( "sab_mask2" ) );
+	}
+}
+
+static void CyclePairedSaber( idPlayer &player, saberStyle_t &style, int paired, bool busy, bool inFlight ) {
+	const bool activate = !SecondBladeActive( player.spawnArgs );
+	if ( !player.spawnArgs.GetBool( "saber_active", "1" ) || ( paired == 7 && activate && inFlight ) ) {
+		return;
+	}
+	SetSecondBlade( player, activate );
+	style.saberCycleQueue = activate ? paired : paired == 7 ? 2 : 1;
+	style.Update( paired == 7 && busy );
+	if ( gameLocal.isNewFrame && player.IsLocalClient( ) ) {
+		const idDict *def =
+			SaberDefinition( player.spawnArgs.GetString( paired == 7 ? "sab_primary" : "sab_secondary" ) );
+		if ( def ) {
+			PlayHiltSound( player, player.GetEyePosition( ), def->GetString( activate ? "soundOn" : "soundOff" ) );
+		}
+	}
+}
+
 static int SpawnSabersJK3MP( idPlayer &player, int previous ) {
 	const idDict &info		= *player.GetUserInfo( );
 	const int	  first		= PlayerHilt( info.GetString( "saber1", "Kyle" ), false );
@@ -67,11 +111,13 @@ static int SpawnSabersJK3MP( idPlayer &player, int previous ) {
 	const int	  teamColor = player.team == TEAM_MARINE ? 0 : 4;
 	BindPlayerSabers( player, first, second, teams ? teamColor : SaberColorMP( info.GetInt( "color1", "4" ) ),
 					  teams ? teamColor : SaberColorMP( info.GetInt( "color2", "4" ) ) );
+	SetSecondBlade( player, true );
 	return staff ? 7 : second ? 6 : SpawnSaberStyleJK3MP( previous, player.spawnArgs.GetInt( "saber_offense" ) );
 }
 
 static void ReadSabersJK3MP( idPlayer &player, const idBitMsgDelta &msg ) {
 	const int bits = msg.ReadBits( 14 );
 	BindPlayerSabers( player, bits & 15, ( bits >> 4 ) & 15, ( bits >> 8 ) & 7, ( bits >> 11 ) & 7 );
+	SetSecondBlade( player, msg.ReadBits( 1 ) != 0 );
 }
 } // namespace jkx

@@ -2619,6 +2619,8 @@ Outcast Pit contact regression at latency 100 preserved two medium 60-point hits
 
 ### Multiplayer stance requests
 
+Academy MP uses Cmd_SaberAttackCycle_f on the equipped saber. The offhand toggles fast/dual immediately. The staff changes its blade mask immediately and queues medium/staff until recovery if busy. A fully extended staff blocks launch, and the second blade cannot ignite during flight. FFA2 with two clients at 100 ms verified ready cycles 6 → 1 → 6 and 7 → 2 → 7 on the server and owners. The observer saw staff masks 1/0 then 3/0. Busy staff, in-flight rejection, remote audio and Siege class limits remain unverified.
+
 Both MP implementations of `Cmd_SaberAttackCycle_f` advance from the queued level when busy, otherwise the committed level, wrapping at saber offense. `WP_SaberPositionUpdate` commits on weapon recovery or death. The SP console commands use campaign equipment and learned styles instead. Academy MP additionally checks intermission, hilt capabilities, blade toggles and Siege class limits.
 
 [ApplyImpulseCommand](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::ApplyImpulseCommand") uses the shared [style queue](../../src/game/jkx/mp/SaberStyle.h). This move keeps both two-bit fields and their order. The native fixture checks medium to queued strong, a second request to fast while still busy, release and offense-one wrap. Death timing and the additional Academy cases need separate qualification.
@@ -2635,12 +2637,12 @@ Academy SP `WP_SetSaber` and MP `G_SetSaber` / `WP_SetSaber` resolve two slots a
 
 2026-12-15 staged extraction check. The Academy saber fixture passed dual, staff, color, toggle, saved equipment and invalid combination checks in Yavin1b. Pit kept Outcast presentation without Academy extras.
 
-[Academy MP spawn selection](../../src/game/jkx/jk3mp/SaberLoadout.inl) follows codemp/game/g_client.c ClientSpawn and g_cmds.c G_SetSaber. The server resolves saber1, saber2, color1 and color2 against converted definitions. Kyle, nine single and five staff hilts are selectable. Missing or restricted hilts resolve to Kyle. A two-handed hilt in either slot removes the offhand. Team colors override ordinary colors. The campaign settings remain separate. Siege class overrides, menu selection, blade toggles and detailed combat behavior require separate checks.
+[Academy MP spawn selection](../../src/game/jkx/jk3mp/SaberLoadout.inl) follows codemp/game/g_client.c ClientSpawn and g_cmds.c G_SetSaber. The server resolves saber1, saber2, color1 and color2 against converted definitions. Kyle, nine single and five staff hilts are selectable. Missing or restricted hilts resolve to Kyle. A two-handed hilt in either slot removes the offhand. Team colors override ordinary colors. The campaign settings remain separate. Siege class overrides, menu selection and detailed combat behavior require separate checks.
 
 FFA2 at 100 ms, two clients. Server and owners agreed on dual 21/7/28 and staff 18/4/25 windup, strike and recovery. The remote observer received staff move 4 with BOTH_A7_TL_BR ending at 45,260 ms. The offhand emitted blade 1 at length 40 and staff blade 2 at length 32. This verifies socket sampling and clip selection. It does not prove separate damage from each blade.
 
 ### Academy multiplayer paired contact
 
-The [MP trace](../../src/game/jkx/jk3mp/SaberContact.h "jkx::SaberTraceDamageJK3MP") follows codemp CheckSaberDamage and BG_SaberInSpecial for the shared move range. Ordinary dual and staff swings peak at 70 halfway through the strike and shared special attacks peak at 90. Academy-only move selection, including kick, spin and kata exceptions, remains open. Outcast uses its own contact policy.
+The [MP trace](../../src/game/jkx/jk3mp/SaberContact.h "SaberTraceDamageJK3MP") follows codemp CheckSaberDamage and BG_SaberInSpecial for the shared move range. Ordinary dual and staff swings peak at 70 halfway through the strike and shared special attacks peak at 90. Academy-only move selection, including kick, spin and kata exceptions, remains open. Outcast uses its own contact policy.
 
 Before the change, four dual contacts each requested 35. With two clients at 100 ms on the Academy Pit contact fixture, --paired-contact dual observed 44/42/37/42 and staff observed 44/42/37/50. Each matched its strike window, attack deadline, shield split and replicated health. These checks cover paired equipment against a pistol user. They do not isolate which blade touched.
