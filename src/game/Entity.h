@@ -643,6 +643,7 @@ protected:
 	void Event_SetActorUnsupported( const char *field, float value );
 	void Event_Objective( const char *id, int action );
 	void Event_LoopSound( const char *sample );
+	void Event_SetScriptOrigin( const idVec3 &origin );
 	void Event_AdvanceModelFrame( );
 	void Event_SetBrushFrame( int setMode, float value );
 	void Event_SetScriptInvisible( float invisible );

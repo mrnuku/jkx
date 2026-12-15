@@ -6659,6 +6659,12 @@ static void TestIcarusActorStats( ) {
 	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
 	offset					   = AddCameraFixtureText( bytes, offset, "SET_UNDYING" );
 	offset					   = AddCameraFixtureText( bytes, offset, "true" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_NO_KNOCKBACK" );
+	offset					   = AddCameraFixtureText( bytes, offset, "false" );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_NO_FALLTODEATH" );
+	offset					   = AddCameraFixtureText( bytes, offset, "true" );
 	icarusView_t		view;
 	icarusTranslation_t result;
 	testFile_t			output;
@@ -6667,7 +6673,9 @@ static void TestIcarusActorStats( ) {
 	output.bytes.Append( 0 );
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( script, "owner.jkxSetActor( \"SET_AGGRESSION\", 4 )" ) &&
-			   strstr( script, "owner.jkxSetActor( \"SET_UNDYING\", 1 )" ),
+			   strstr( script, "owner.jkxSetActor( \"SET_UNDYING\", 1 )" ) &&
+			   strstr( script, "owner.jkxSetActor( \"SET_NO_KNOCKBACK\", 0 )" ) &&
+			   strstr( script, "owner.jkxSetActor( \"SET_NO_FALLTODEATH\", 1 )" ),
 		   "ICARUS actor stat values" );
 }
 
@@ -6690,6 +6698,22 @@ static void TestIcarusAngles( ) {
 		   "ICARUS malformed facing accepted" );
 }
 
+static void TestIcarusLiteralOrigin( ) {
+	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_ORIGIN" );
+	offset					   = AddCameraFixtureText( bytes, offset, "-4900 21 24" );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset, bspSettings_t( ), true ) && WriteIcarusScript( view, "position", &output, result ),
+		   "literal Academy position" );
+	output.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( output.bytes.Ptr( ) ),
+				   "owner.jkxSetScriptOrigin( '-4900.000000 21.000000 24.000000' )" ),
+		   "literal coordinates must reach receiver unchanged" );
+}
+
 static void TestIcarusTaggedOrigin( ) {
 	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 4 );
@@ -6709,7 +6733,7 @@ static void TestIcarusTaggedOrigin( ) {
 	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
 	Check( strstr( script, "jkxIcarusSetTaggedOrigin( owner, \"jan_in_trouble\" )" ) != NULL &&
 			   strstr( script, "marker.getFloatKey( \"ref_tag\" )" ) != NULL &&
-			   strstr( script, "owner.setOrigin( marker.getOrigin() - '0 0 24' )" ) != NULL,
+			   strstr( script, "owner.jkxSetScriptOrigin( marker.getOrigin() )" ) != NULL,
 		   "tagged actor placement lost the marker guard or feet-relative origin" );
 	PutFloat( bytes + selector + 8, 55.0f );
 	testFile_t rejected;
@@ -8611,6 +8635,7 @@ int main( int argc, char **argv ) {
 	TestAcademyInsertedNavigation( );
 	TestIcarusActorStats( );
 	TestIcarusAngles( );
+	TestIcarusLiteralOrigin( );
 	TestIcarusTaggedOrigin( );
 	TestIcarusClearAnimationHold( );
 	TestIcarusKill( );

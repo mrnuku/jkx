@@ -6,6 +6,11 @@ void idPlayer::Event_SetActor( const char *field, float value ) {
 		return;
 	}
 	if ( value == 0.0f || value == 1.0f ) {
+		if ( idStr::Icmp( field, "SET_NO_KNOCKBACK" ) == 0 ) {
+			fl.noknockback = value != 0.0f;
+			idThread::ReturnInt( 1 );
+			return;
+		}
 		if ( idStr::Icmp( field, "SET_UNDYING" ) == 0 ) {
 			spawnArgs.SetBool( "script_undying", value != 0.0f );
 			idThread::ReturnInt( 1 );

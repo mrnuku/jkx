@@ -2334,6 +2334,71 @@
       }
     },
     {
+      "id": "mission.scripted-movement",
+      "weight": 1,
+      "area": "mission",
+      "outcomes": {
+        "anticipate": "Suppress fatal-fall prediction separately from impact damage",
+        "push": "Set native knockback policy across scripted jumps",
+        "live": "Check actual launch and landing after script relocation"
+      },
+      "variants": {
+        "jk2sp": {
+          "source": [
+            "game/Q3_Interface.cpp:Q3_SetNoFallToDeath",
+            "game/Q3_Interface.cpp:Q3_SetNoKnockback"
+          ],
+          "decisionOwner": "JKX",
+          "classification": "common",
+          "notes": "JKX maps the authored movement restrictions and protects the temporary scripted jump override. Q4 owns physics and trigger contacts.",
+          "status": {
+            "anticipate": "implemented",
+            "push": "implemented",
+            "live": "open"
+          },
+          "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor",
+          "reference": "jkx-mission-source-inventory.md#scripted-movement-safeguards",
+          "reviewed": [
+            "game/Q3_Interface.cpp:Q3_SetNoFallToDeath",
+            "game/Q3_Interface.cpp:Q3_SetNoKnockback"
+          ]
+        },
+        "jk2mp": {
+          "excluded": "No SP campaign scripting.",
+          "reference": "jkx-mission-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": [
+            "game/Q3_Interface.cpp:Q3_SetNoFallToDeath",
+            "game/Q3_Interface.cpp:Q3_SetNoKnockback"
+          ],
+          "decisionOwner": "JKX",
+          "classification": "common",
+          "notes": "JKX maps the authored movement restrictions and protects the temporary scripted jump override. Q4 owns physics and trigger contacts.",
+          "status": {
+            "anticipate": "implemented",
+            "push": "implemented",
+            "live": "open"
+          },
+          "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor",
+          "reference": "jkx-mission-source-inventory.md#scripted-movement-safeguards",
+          "reviewed": [
+            "game/Q3_Interface.cpp:Q3_SetNoFallToDeath",
+            "game/Q3_Interface.cpp:Q3_SetNoKnockback"
+          ],
+          "ownershipPlan": {
+            "owner": "JKX",
+            "confidence": "Confirmed",
+            "basis": "JKX maps the authored movement restrictions and protects the temporary scripted jump override. Q4 owns physics and trigger contacts."
+          }
+        },
+        "jk3mp": {
+          "excluded": "No SP campaign scripting.",
+          "reference": "jkx-mission-source-inventory.md"
+        }
+      }
+    },
+    {
       "id": "mission.alignment", "weight": 1, "area": "mission",
       "outcomes": {"silent": "Complete an objective without notification", "status": "Expose alignment status to ICARUS", "team": "Apply the dark-side allegiance and saber policy"},
       "variants": {
