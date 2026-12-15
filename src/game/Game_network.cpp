@@ -3888,7 +3888,8 @@ gameReturn_t idGameLocal::ClientPrediction( int clientNum, const usercmd_t *clie
 			}
 		}
 
-		if ( isNewFrame && GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+		if ( isNewFrame &&
+			 ( GameVariant( ) == jkx::gameVariant_t::JK2MP || GameVariant( ) == jkx::gameVariant_t::JK3MP ) ) {
 			jkxSaberMoveController::ResolveContacts( );
 		}
 		// service any pending events
