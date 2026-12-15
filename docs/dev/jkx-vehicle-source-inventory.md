@@ -31,3 +31,7 @@ The SP parser misses conditional movement bodies for [walker](../../references/O
 [Vehicles](../../src/tools/q3converter/Q3Vehicles.inl "Vehicles") reads effective archive entries, retains authored properties under the veh_ prefix and resolves both equipment slots. [Archive fixture](../../tools/tests/jkx_vehicle_profiles.py) ran the staged client with the installed Academy base. Eight in-scope records, thirteen equipment records and nine deferred records were emitted. The eighteen vehicle files include one comment-only template, seven actual fighters and two deferred creature mounts. Both Swoop records survive. Archive order selects swoop.veh for Swoop and the shadowed record has a distinct export key swoop_red. This does not establish a second selectable retail identifier.
 
 The fixture checks the seven random skins, negative minimum speed, turbo duration and equipment references. These data declarations alone do not spawn actors or qualify movement.
+
+## Swoop material regression
+
+The default skin failed at the first lbody surface in models.shader. [Material planning](../../src/tools/q3converter/Q3Material.cpp "PlanMaterial") required a textured highlight immediately after diffuse. An intervening additive glow is now legal, and the writer locates the actual highlight. The native materials suite checks both stage orders. Staged skeletal conversion then produced the default Swoop mesh with 4/4 clips. Separate default AT-ST and Tauntaun runs resolved 23/23 and 28/28. This measures clip export only.
