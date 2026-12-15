@@ -997,10 +997,19 @@ def academy_spawn(args):
         for slot, path in enumerate(clients):
             if not re.search(rf"JKX_FFA_START slot={slot} life=\d+ weapons=5 ammo=100\b", authority):
                 raise RuntimeError(f"Incorrect Academy loadout for {slot} in {log}")
-            for data in (authority, path.read_text(errors="replace")):
+            local = path.read_text(errors="replace")
+            if "Couldn't load image: lights/" + arena_name + "/" in local:
+                raise RuntimeError(f"Missing surface light image in {path}")
+            positions = []
+            for data in (authority, local):
+                if not re.search(rf"JKX_GAIT slot={slot} .*forward=127 ", data):
+                    raise RuntimeError(f"Missing forward input for slot {slot} in {path} or {log}")
                 samples = re.findall(rf"JKX_MOVE client={slot} life=\d+ frame=\d+ replay=0 .*? x=([-\d.]+) y=([-\d.]+)", data)
                 if len(set(samples)) < 2:
                     raise RuntimeError(f"No movement for slot {slot} in {path} or {log}")
+                positions.append(samples[-1])
+            if positions[0] != positions[1]:
+                raise RuntimeError(f"Settled coordinates differ for {slot}: {positions}")
         if any(job.poll() is not None for job in jobs):
             raise RuntimeError("Loopback process exited before all clients joined")
         print(f"{arena_name} passed spawn and movement for {args.clients} clients")

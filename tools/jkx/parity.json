@@ -3255,17 +3255,18 @@
           "reference": "jkx-network-source-inventory.md"
         },
         "jk3mp": {
-          "source": [
-            "cgame/cg_predict.c:CG_PredictPlayerState"
-          ],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {
-            "replay": "open",
-            "triggers": "open",
-            "recoil": "open"
-          },
-          "reference": "jkx-network-source-inventory.md"
+          "source": ["cgame/cg_predict.c:CG_PredictPlayerState"],
+          "reviewed": ["cgame/cg_predict.c:CG_PredictPlayerState"],
+          "classification": "native",
+          "decisionOwner": {"replay": "Q4"},
+          "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ClientPredictionThink",
+          "notes": "Q4 replays movement commands from its snapshot cursor. Four local clients converged on FFA2. This does not establish Academy movement rules, trigger prediction or recoil.",
+          "status": {"replay": "implemented", "triggers": "open", "recoil": "open"},
+          "reference": "jkx-network-source-inventory.md#academy-ffa-loopback",
+          "gameplay": {"replay": "recorded"},
+          "revision": "40d99a476",
+          "fixture": "tools/tests/jkx_mp_prediction.py",
+          "evidence": "jkx-network-source-inventory.md#academy-ffa-loopback"
         }
       }
     },
