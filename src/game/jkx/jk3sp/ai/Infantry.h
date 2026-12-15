@@ -92,7 +92,24 @@ constexpr int TroopSide( int index, bool hazard ) {
 	return index == 0 ? 0 : ( index % 2 ? 1 : -1 ) * ( hazard ? 50 : 20 );
 }
 
-// RT_Flying_Hunt counts decisions, not milliseconds. Roll only when starting a delay.
+constexpr float RocketHeightLimit( float horizontal ) {
+	return horizontal < 512 ? 200 * horizontal / 512 : 200;
+}
+
+constexpr float RocketMaintainHeight( float diff, float horizontal, float speed ) {
+	if ( diff > RocketHeightLimit( horizontal ) ) {
+		if ( speed <= 0 ) {
+			return speed - 4;
+		}
+		return speed * 0.7f < 2 ? 0 : speed * 0.7f;
+	}
+	if ( diff < -200 && speed < 0 ) {
+		return 0;
+	}
+	return speed;
+}
+
+// RT_Flying_Hunt counts decisions. Roll only when starting a delay.
 constexpr int RocketBackoffDelay( int health, bool backing, int delay, int roll ) {
 	return health <= 50 || backing ? 0 : ( delay > 0 ? delay - 1 : roll );
 }

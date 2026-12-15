@@ -215,6 +215,10 @@ def run(q4, skill, group):
             if officer:
                 for tag in ("jet1", "jet2"):
                     assert f"JK3_EXHAUST actor=hunter tag={tag}" in section
+                hover = [(int(t), int(end)) for t, end in re.findall(r"JK3_HOVER actor=hunter t=(\d+) until=(\d+)", section)]
+                print("hover", hover)
+                assert len(hover) >= 2 and all(1000 <= end - t <= 3000 for t, end in hover)
+                assert all(end <= t for (_, end), (t, _) in zip(hover, hover[1:]))
                 assert "JK3_STRAFE actor=hunter" in section
                 height = re.search(r"testMission: name=hunter .*?origin=\(.*? .*? ([.\d]+)", section)
                 assert height and float(height[1]) > 920, height
