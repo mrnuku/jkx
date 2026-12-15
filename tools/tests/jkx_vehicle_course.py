@@ -53,6 +53,10 @@ def run(q4, family, restore):
         raise RuntimeError(f"No forward travel {reports}")
     if legacy and not restore and not 300 <= float(reports[2][0]) - float(reports[1][0]) <= 360:
         raise RuntimeError(f"Check walker run-start displacement {reports}")
+    if family == "speeder" and not restore:
+        cruise = [float(z) for z in re.findall(r"^drive \d+ ride speed=900\.0 origin=\S+ \S+ (\S+)", log, re.M)]
+        if len(cruise) < 3 or min(cruise) <= 0 or max(cruise) - min(cruise) > 2:
+            raise RuntimeError(f"Unstable flat-lane hover {cruise}")
     print(family, [line for line in log.splitlines() if "openq4_viewReport:" in line or "mount " in line][-6:])
     if not re.search(r"mount \d+ ride driver ", log) or not re.search(r"mount \d+ ride released force=0", log):
         raise RuntimeError(f"Check {label}.log")

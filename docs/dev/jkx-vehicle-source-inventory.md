@@ -65,3 +65,7 @@ The staged course fixture passed Use, 2400 ms of run-forward and Jump on the Aca
 The native vehicle-actors task joins the eight retained profiles to CLASS_VEHICLE NPC records by identifier. NPC width sets the radius and height sets the total vertical extent. The Swoop uses 24 by 32, the walker 80 by 272 and both Tauntauns inherit 16 by 64. The Swoop exposes seven skin choices selected at spawn. Use convert_vehicles.py with --academy to publish the actor batch separately from the meshes.
 
 The course now supplies only an entity definition, placement and diagnostic keys. Use, travel and normal release passed on Swoop, Tauntaun and the configurable walker (including reload). The fixture did not select a mesh or inject a hull. The walker resumed with reduced speed during the input gap. Matching command replay across that gap is unverified.
+
+## Flat hover correction
+
+Academy's PM_Friction scales vertical momentum too, and PM_AirMove clears wish velocity above support. Friction alone still produced 13.2 to 30.0 units at cruise. Applying Q4's vertical hoverpad damping to the support trace before lift settled at 27.2 units. Seven samples at 900 units/sec spanned 25.4 to 27.2. The course now rejects more than two units of variation at cruise. This qualifies the flat lane only.
