@@ -2499,6 +2499,17 @@ void jkxNPC::SetBehaviorOrder( int order ) {
 	}
 	spawnArgs.Delete( "temporaryStandGuard" );
 	SetNoClipOrder( order == 5 );
+	// Run an Academy companion's movement while Q4 suspends unrelated
+	// actors during a camera shot. Only release the flag this order acquired.
+	if ( AcademyBehavior( ) ) {
+		if ( order == 7 && !cinematic ) {
+			spawnArgs.SetBool( "scriptCinematicUpdate", true );
+			cinematic = true;
+		} else if ( order != 7 && spawnArgs.GetBool( "scriptCinematicUpdate" ) ) {
+			spawnArgs.Delete( "scriptCinematicUpdate" );
+			cinematic = false;
+		}
+	}
 	spawnArgs.Set( "behavior", behaviorOrders[ order ] );
 	CancelEvents( &AI_CheckRemoval );
 	if ( order == 4 ) {
