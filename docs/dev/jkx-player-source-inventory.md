@@ -164,6 +164,12 @@ JK3SP opted-in characters resolve g_char_* before render-entity creation. The pl
 
 See [Academy character qualification](jkx-sp-parity.md#academy-character-qualification) for the selection, tint and persistence fixtures. The existing saberStyle default of 2 agrees with the Academy medium fallback when no style is known. Authored style grants and full new-game equipment rules remain outside that observation.
 
+## Campaign movement speed
+
+P02. Before correction, [AdjustSpeed](../../src/game/Player.cpp "idPlayer::AdjustSpeed") selected Q4 defaults for Outcast. In staged Pit, full run covered 69.12 units in 432 ms (160 units/s), walk and crouch reached 80 and reverse run reached 160. Both retail SP g_active.cpp paths start at 250. MP uses independent command and prediction paths.
+
+The first extraction moves the existing Academy calculation to [ClientAlterSpeed](../../src/game/jkx/sp/MovementSpeed.h) without changing its callers or decision order. Five native regression cases cover ordinary running, backwards heavy attack, spinning, medium attack input and airborne reversal.
+
 ## Academy movement
 
 The four bg_pmove implementations contain PM_CheckJump, PM_CrashLand, PM_CheckDuck, PM_Footsteps and PM_TryRoll. Outcast SP and Academy SP agree on the 32/96/192/384 unit ascent caps. Both MP implementations predict user commands separately. Academy MP has rebound animations but lacks the SP long leap branch. SP long leap checks the Speed activation age in milliseconds. PM_AdjustAngleForWallRunUp tests view-relative forward clearance. PM_AdjustAngleForWallJump consumes the remaining animation timer and wall direction. The active single-saber lateral returns in bg_panimate select a left cartwheel and right aerial. In bg_pmove the separate ground-only player cartwheel assignment is commented out. NPC and debug-only branches are separate.
