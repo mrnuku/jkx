@@ -12209,11 +12209,17 @@
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ForceRank"
         },
         "jk3sp": {
-          "source": ["game/wp_saber.cpp:WP_InitForcePowers"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-force-source-inventory.md"
+          "source": [
+            "game/wp_saber.cpp:WP_InitForcePowers"
+          ],
+          "classification": "specialized",
+          "notes": "Academy actor setters import authored ranks and release affected powers on rank zero. Complete spawn defaults, resource reset and cheat grants are separate from runner initialization.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-force-source-inventory.md#academy-initial-ranks--2026-12-12",
+          "owner": "src/game/jkx/sp/script/PlayerEvents.inl:idPlayer::Event_SetActor",
+          "decisionOwner": "JKX"
         },
         "jk3mp": {
           "source": ["game/w_force.c:WP_InitForcePowers", "game/w_force.c:WP_SpawnInitForcePowers"],
