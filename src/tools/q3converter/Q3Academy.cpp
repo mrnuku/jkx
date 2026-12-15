@@ -431,6 +431,8 @@ bool AddString( idStr &output, int slot, idStr value ) {
 	return true;
 }
 
+#include "Q3Selection.inl"
+
 bool Presentation( assetSet_t &assets ) {
 	idStr declaration = "entityDef jk3_presentation\n{\n";
 	for ( const char *language : languages ) {
@@ -1861,6 +1863,9 @@ bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 	}
 	if ( task == "movies" ) {
 		return Movies( assets );
+	}
+	if ( task == "selection" ) {
+		return Selection( assets );
 	}
 	if ( task == "presentation" ) {
 		return Presentation( assets );

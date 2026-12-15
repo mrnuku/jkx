@@ -10,7 +10,9 @@ enum page_t {
 	MISSIONS,
 	FORCE,
 	WEAPONS,
-	CONFIRM
+	CONFIRM,
+	BRIEFING,
+	ACKNOWLEDGMENT
 };
 
 struct option_t {
@@ -50,7 +52,7 @@ bool Completed( const idDict &state, const char *map ) {
 
 void SetPage( idDict &state, int page ) {
 	state.SetInt( "selection_page", page );
-	state.SetInt( "selection_cursor", 0 );
+	state.SetInt( "selection_cursor", page == FORCE && state.GetInt( "selection_power", "-1" ) >= 0 ? 8 : 0 );
 	state.SetBool( "selection_failed", false );
 	gameLocal.Printf( "JKX campaign page=%d tier=%d story=%d\n", page, state.GetInt( "selection_tier" ),
 					  state.GetInt( "selection_story" ) );
@@ -70,12 +72,114 @@ int Rows( const idDict &state ) {
 		case MISSIONS:
 			return state.GetInt( "selection_story" ) % 6 == 5 || state.GetInt( "selection_story" ) % 6 == 0 ? 6 : 5;
 		case FORCE:
-			return 9;
+			return 10;
 		case WEAPONS:
 			return 13;
 		default:
 			return 2;
 	}
+}
+
+const char *powerItems[]  = { "heal", "mindtrick", "protect", "absorb", "drain", "grip",   "lightning", "rage",
+							  "jump", "pull",	   "push",	  "sense",	"speed", "sabdef", "saboff",	"sabthrow" };
+const char *weaponItems[] = { "brifle", "disruptor", "bowcaster", "repeater", "demp",  "flechette", "concussion",
+							  "rocket", "thermal",	 "tripmine",  "detpack",  "saber", "bpistol" };
+
+bool Hit( const idVec4 &r, int x, int y ) {
+	return x >= r.x && x < r.x + r.z && y >= r.y && y < r.y + r.w;
+}
+
+int MenuHit( const idDict &layout, const idDict &state, int page, int x, int y ) {
+	const int tier = state.GetInt( "selection_tier" ) + 1;
+	if ( page == MISSIONS ) {
+		for ( int i = 0; i < 5; ++i ) {
+			if ( Hit( layout.GetVec4( va( "tier%d_miss%d", tier, i + 1 ) ), x, y ) ) {
+				return i;
+			}
+		}
+		if ( Rows( state ) == 6 && Hit( idVec4( 52, 443, 290, 19 ), x, y ) ) {
+			return 5;
+		}
+	} else if ( page == ACKNOWLEDGMENT ) {
+		if ( Hit( layout.GetVec4( va( "tier%d_nextscreen_button", tier ) ), x, y ) ) {
+			return 0;
+		}
+		if ( Hit( layout.GetVec4( va( "tier%d_backbut", tier ) ), x, y ) ) {
+			return 1;
+		}
+	} else if ( page == BRIEFING || state.GetBool( "selection_return" ) ) {
+		if ( Hit( layout.GetVec4( va( "tier%d_accbut1", tier ) ), x, y ) ) {
+			return 0;
+		}
+		if ( Hit( layout.GetVec4( va( "tier%d_backbut", tier ) ), x, y ) ) {
+			return 1;
+		}
+	} else if ( page == FORCE ) {
+		for ( int i = 0; i < 8; ++i ) {
+			if ( Hit( layout.GetVec4( va( "power_%s_fbutton", powerItems[ i ] ) ), x, y ) ) {
+				return i;
+			}
+		}
+		if ( Hit( layout.GetVec4( "power_backbut" ), x, y ) ) {
+			return 9;
+		}
+		if ( Hit( layout.GetVec4( "power_weaponbutton" ), x, y ) ) {
+			return 8;
+		}
+	} else {
+		if ( Hit( layout.GetVec4( "weapon_backbut" ), x, y ) ) {
+			return page == WEAPONS ? 12 : 1;
+		}
+		if ( Hit( layout.GetVec4( "weapon_beginmission" ), x, y ) ) {
+			return page == WEAPONS ? 11 : 0;
+		}
+		if ( page == WEAPONS ) {
+			int guns = 0;
+			for ( int i = 0; i < 11; ++i ) {
+				if ( Hit( layout.GetVec4( va( "weapon_%s_button", weaponItems[ i ] ) ), x, y ) ) {
+					return i;
+				}
+				if ( state.GetInt( "selection_weapons" ) & ( 1 << i ) ) {
+					const char *slot =
+						i < 8 ? va( "weapon_chosenweapon%d_button", ++guns ) : "weapon_chosenthrowweapon_button";
+					if ( Hit( layout.GetVec4( slot ), x, y ) ) {
+						return i;
+					}
+				}
+			}
+		}
+	}
+	return -1;
+}
+
+bool UpdatePointer( idDict &state, const usercmd_t &cmd, int page, int move ) {
+	const bool initialized = state.GetBool( "selection_mouse_init" );
+	const int  dx		   = short( cmd.mx - state.GetInt( "selection_mx" ) );
+	const int  dy		   = short( cmd.my - state.GetInt( "selection_my" ) );
+	state.SetInt( "selection_mx", cmd.mx );
+	state.SetInt( "selection_my", cmd.my );
+	state.SetBool( "selection_mouse_init", true );
+	if ( !initialized || move ) {
+		state.SetBool( "selection_pointer", false );
+		return false;
+	}
+	if ( dx || dy ) {
+		state.SetBool( "selection_pointer", true );
+		state.SetInt( "selection_x", idMath::ClampInt( 0, 639, state.GetInt( "selection_x", "320" ) + dx ) );
+		state.SetInt( "selection_y", idMath::ClampInt( 0, 479, state.GetInt( "selection_y", "240" ) + dy ) );
+	}
+	if ( !state.GetBool( "selection_pointer" ) ) {
+		return false;
+	}
+	const idDict *layout = gameLocal.FindEntityDefDict( "academy_selection", false );
+	if ( !layout ) {
+		return false;
+	}
+	const int hit = MenuHit( *layout, state, page, state.GetInt( "selection_x" ), state.GetInt( "selection_y" ) );
+	if ( hit >= 0 ) {
+		state.SetInt( "selection_cursor", hit );
+	}
+	return hit < 0;
 }
 
 void Confirm( idPlayer &player ) {
@@ -240,6 +344,9 @@ bool jkxCampaign::HandleInput( idPlayer &player, const usercmd_t &cmd ) {
 		return false;
 	}
 	if ( player.health <= 0 ) {
+		if ( page == ACKNOWLEDGMENT ) {
+			player.StopSound( SND_CHANNEL_RADIO, false );
+		}
 		ClearSelection( state );
 		return false;
 	}
@@ -248,9 +355,10 @@ bool jkxCampaign::HandleInput( idPlayer &player, const usercmd_t &cmd ) {
 																	   : 0;
 	const bool accept  = ( cmd.buttons & ( BUTTON_ATTACK | BUTTON_USE ) ) != 0;
 	const bool back	   = ( cmd.buttons & BUTTON_ZOOM ) != 0;
+	const bool outside = UpdatePointer( state, cmd, page, move );
 	const bool pressed = state.GetBool( "selection_pressed" );
 	state.SetBool( "selection_pressed", move || accept || back );
-	if ( pressed || state.GetBool( "selection_committed" ) ) {
+	if ( pressed || ( outside && accept && !back ) || state.GetBool( "selection_committed" ) ) {
 		return true;
 	}
 	const int cursor = state.GetInt( "selection_cursor" );
@@ -263,10 +371,13 @@ bool jkxCampaign::HandleInput( idPlayer &player, const usercmd_t &cmd ) {
 		state.SetInt( "selection_cursor", ( cursor + move + count ) % count );
 		return true;
 	}
+	if ( page == ACKNOWLEDGMENT && ( back || accept ) ) {
+		player.StopSound( SND_CHANNEL_RADIO, false );
+	}
 	if ( back || ( accept && page != MISSIONS && cursor == count - 1 ) ) {
 		if ( page == MISSIONS || ( page == WEAPONS && state.GetInt( "selection_mandatory" ) ) ) {
 			ClearSelection( state );
-		} else if ( page == CONFIRM && state.GetBool( "selection_return" ) ) {
+		} else if ( page == BRIEFING || ( page == CONFIRM && state.GetBool( "selection_return" ) ) ) {
 			SetPage( state, MISSIONS );
 		} else {
 			SetPage( state, page == WEAPONS && !CanAllocate( state ) ? MISSIONS : page - 1 );
@@ -286,11 +397,29 @@ bool jkxCampaign::HandleInput( idPlayer &player, const usercmd_t &cmd ) {
 		}
 		state.Set( "selection_map", map );
 		state.SetBool( "selection_return", cursor == 5 );
-		SetPage( state, cursor == 5 ? CONFIRM : CanAllocate( state ) ? FORCE : WEAPONS );
+		state.SetInt( "selection_mission", cursor );
+		SetPage( state, cursor == 5 ? CONFIRM : BRIEFING );
+	} else if ( page == BRIEFING ) {
+		const idDict *layout = gameLocal.FindEntityDefDict( "academy_selection", false );
+		if ( layout ) {
+			const char *path = layout->GetString( va( "voice_tier%d_accbut%d", state.GetInt( "selection_tier" ) + 1,
+													  state.GetInt( "selection_mission" ) + 1 ) );
+			player.StartSoundShader( declManager->FindSound( path ), SND_CHANNEL_RADIO, SSF_GLOBAL, false, NULL );
+		}
+		SetPage( state, ACKNOWLEDGMENT );
+	} else if ( page == ACKNOWLEDGMENT ) {
+		SetPage( state, CanAllocate( state ) ? FORCE : WEAPONS );
 	} else if ( page == FORCE ) {
-		if ( state.GetInt( powers[ cursor ].key ) < 3 ) {
+		const int pending = state.GetInt( "selection_power", "-1" );
+		if ( cursor == 8 ) {
+			if ( pending >= 0 ) {
+				SetPage( state, WEAPONS );
+			}
+		} else if ( cursor == pending ) {
+			state.SetInt( "selection_power", -1 );
+		} else if ( pending < 0 && state.GetInt( powers[ cursor ].key ) < 3 ) {
 			state.SetInt( "selection_power", cursor );
-			SetPage( state, WEAPONS );
+			state.SetInt( "selection_cursor", 8 );
 		}
 	} else if ( page == WEAPONS ) {
 		int bits = state.GetInt( "selection_weapons" );
@@ -303,7 +432,7 @@ bool jkxCampaign::HandleInput( idPlayer &player, const usercmd_t &cmd ) {
 				SetPage( state, CONFIRM );
 			}
 		} else if ( cursor >= 8 ) {
-			state.SetInt( "selection_weapons", ( bits & 255 ) | ( 1 << cursor ) );
+			state.SetInt( "selection_weapons", ( bits & 255 ) | ( ( bits & ( 1 << cursor ) ) ? 0 : ( 1 << cursor ) ) );
 		} else if ( guns < 2 || ( bits & ( 1 << cursor ) ) ) {
 			state.SetInt( "selection_weapons", bits ^ ( 1 << cursor ) );
 		}
@@ -313,32 +442,306 @@ bool jkxCampaign::HandleInput( idPlayer &player, const usercmd_t &cmd ) {
 	return true;
 }
 
-static void DrawBriefing( const idDict &strings, const char *map, const idMaterial *font, int y ) {
-	const char *key = strings.GetString( va( "briefing_%s", map ) );
-	if ( !key[ 0 ] ) {
-		return;
+namespace {
+const idVec4 menuBlue( 0.549f, 0.854f, 1, 1 );
+const idVec4 menuGold( 1, 0.682f, 0, 1 );
+const idVec4 menuDim( 0.55f, 0.55f, 0.55f, 1 );
+
+// The retail menus use a 640 by 480 canvas. Keep planets round on wide displays.
+void MenuQuad( float x, float y, float w, float h, float s, float t, float s2, float t2, const idMaterial *material ) {
+	const float ratio = ( 640.0f * Max( 1, renderSystem->GetScreenHeight( ) ) ) /
+						( 480.0f * Max( 1, renderSystem->GetScreenWidth( ) ) );
+	const float sx	  = Min( 1.0f, ratio );
+	const float sy	  = Min( 1.0f, 1.0f / ratio );
+	renderSystem->DrawStretchPic( 320 + ( x - 320 ) * sx, 240 + ( y - 240 ) * sy, w * sx, h * sy, s, t, s2, t2,
+								  material );
+}
+
+void Picture( const idVec4 &r, const char *path, const idVec4 &tint = colorWhite ) {
+	if ( path[ 0 ] && r.z > 0 && r.w > 0 ) {
+		renderSystem->SetColor( tint );
+		MenuQuad( r.x, r.y, r.z, r.w, 0, 0, 1, 1, declManager->FindMaterial( path ) );
 	}
-	const idStr text	= common->GetLocalizedString( key );
-	const int	columns = 480 / SMALLCHAR_WIDTH;
-	int			first	= 0;
-	while ( first < text.Length( ) && y + SMALLCHAR_HEIGHT <= 448 ) {
-		int end = Min( text.Length( ), first + columns );
-		if ( end < text.Length( ) ) {
-			while ( end > first && text[ end ] != ' ' ) {
-				--end;
+}
+
+const char *Localized( const idDict &dict, const char *key ) {
+	return common->GetLocalizedString( dict.GetString( key ) );
+}
+
+struct menuGlyph_t {
+	float  width;
+	float  height;
+	float  advance;
+	float  offset;
+	float  baseline;
+	idVec4 uv;
+};
+
+// Cache only the glyphs touched by this draw. A decl reload cannot leave old metrics behind.
+struct selectionView_t {
+	const idDict	 &layout;
+	const idDict	 &strings;
+	const idDict	 &hud;
+	const idDict	 &state;
+	const idMaterial *font;
+	bool			  loaded[ 256 ] = { };
+	menuGlyph_t		  glyphs[ 256 ];
+
+	void Item( const idStr &name, const idVec4 &tint = colorWhite ) const {
+		Picture( layout.GetVec4( name ), layout.GetString( "pic_" + name ), tint );
+	}
+
+	const menuGlyph_t &Glyph( byte ch ) {
+		menuGlyph_t &g = glyphs[ ch ];
+		if ( !loaded[ ch ] ) {
+			const char *data = layout.GetString( va( "glyph_%d", ch ) );
+			if ( sscanf( data, "%f %f %f %f %f %f %f %f %f", &g.width, &g.height, &g.advance, &g.offset, &g.baseline,
+						 &g.uv.x, &g.uv.y, &g.uv.z, &g.uv.w ) != 9 ) {
+				g = menuGlyph_t{ };
+				g.uv.Zero( );
 			}
-			if ( end == first ) {
-				end = first + columns;
+			loaded[ ch ] = true;
+		}
+		return g;
+	}
+
+	float Width( const char *text ) {
+		float width = 0;
+		while ( *text ) {
+			width += Glyph( *text++ ).advance;
+		}
+		return width;
+	}
+
+	void Label( const idVec4 &r, const char *text, const idVec4 &color, float scale = 0.8f, bool centered = true ) {
+		const float width = Width( text );
+		if ( width <= 0 ) {
+			return;
+		}
+		scale		  = Min( scale, r.z / width );
+		float		x = r.x + ( centered ? ( r.z - width * scale ) * 0.5f : 0 );
+		const float y = r.y + r.w * 0.5f + 6 * scale;
+		renderSystem->SetColor( color );
+		while ( *text ) {
+			const menuGlyph_t &g = Glyph( *text++ );
+			if ( g.width && g.height ) {
+				MenuQuad( x + g.offset * scale, y - g.baseline * scale, g.width * scale, g.height * scale, g.uv.x,
+						  g.uv.y, g.uv.z, g.uv.w, font );
+			}
+			x += g.advance * scale;
+		}
+	}
+
+	void Paragraph( const idVec4 &r, const char *text, const idVec4 &color ) {
+		idStrList lines;
+		float	  scale = 0.78f;
+		for ( ;; ) {
+			lines.Clear( );
+			const char *p = text;
+			while ( *p ) {
+				while ( *p && *p <= ' ' && *p > 0 ) {
+					++p;
+				}
+				const char *start = p;
+				const char *space = NULL;
+				float		width = 0;
+				while ( *p && *p != '\n' && *p != '\r' ) {
+					if ( *p == ' ' ) {
+						space = p;
+					}
+					width += Glyph( *p ).advance * scale;
+					if ( width > r.z && p != start ) {
+						if ( space ) {
+							p = space;
+						}
+						break;
+					}
+					++p;
+				}
+				if ( p != start ) {
+					lines.Append( idStr( start, 0, int( p - start ) ) );
+				}
+			}
+			if ( lines.Num( ) * 22 * scale <= r.w || scale <= 0.45f ) {
+				break;
+			}
+			scale -= 0.04f;
+		}
+		const float height = Min( 22 * scale, r.w / Max( 1, lines.Num( ) ) );
+		float		y	   = r.y;
+		for ( int i = 0; i < lines.Num( ); ++i ) {
+			const idStr &line = lines[ i ];
+			Label( idVec4( r.x, y, r.z, height ), line, color, Min( scale, height / 20 ), false );
+			y += height;
+		}
+	}
+
+	void Button( const idVec4 &rect, const char *key, bool active ) {
+		if ( active ) {
+			Picture( rect, "jk3/classic/menu_buttonback" );
+		}
+		Label( rect, Localized( strings, key ), active ? colorWhite : menuGold );
+	}
+
+	void Missions( int page, int cursor ) {
+		const int	tier  = state.GetInt( "selection_tier" );
+		const idStr group = va( "tier%d_", tier + 1 );
+		Item( group + "background" );
+		const idVec4 grid = layout.GetVec4( group + "eyecandy1" );
+		Picture( grid, "jk3/selection/gfx/menus/mission_bottomleft_galax2" );
+		Picture( grid, "jk3/selection/gfx/menus/mission_bottomleft_galax1" );
+		Item( group + "eyecandy1" );
+		Item( group + "botlf" );
+		const int	index	  = page == MISSIONS ? cursor : state.GetInt( "selection_mission" );
+		const char *planets[] = { "tatooine",  "tatooine", "bakura",  "blenjeel",  "core",
+								  "narkreeta", "zonju",	   "krildor", "coruscant", "dosuun",
+								  "chandrila", "tanaab",   "yalara",  "byss",	   "ordman" };
+		const char *names[]	  = { "TATOOINE",	"TATOOINE", "BAKURA",	"BLENJEEL",	 "CORELLIA",
+								  "NAR_KREETA", "ZONJU_V",	"KRIL_DOR", "CORUSCANT", "DOSUUN",
+								  "CHANDRILA",	"TANAAB",	"YALARA",	"BYSS",		 "ORD_MANTELL" };
+		const int	location  = tier * 5 + Min( 4, index );
+		if ( page == MISSIONS ) {
+			Item( group + "starfield" );
+			Item( group + "galaxy" );
+			Label( layout.GetVec4( group + "map_title" ), Localized( layout, "GALACTIC_MAP" ), menuBlue, 1 );
+			Label( idVec4( 40, 302, 320, 22 ), Localized( strings, "menu_MISSIONS" ), menuBlue, 1 );
+			for ( int i = 0; i < Rows( state ); ++i ) {
+				const bool returning = i == 5;
+				const int  row		 = tier * 5 + Min( 4, i );
+				const bool done =
+					!returning && idStr( state.GetString( "selection_complete" ) ).Find( missions[ row ].key ) >= 0;
+				if ( !returning && i != cursor ) {
+					Item( group + va( "loc_but%02d_off", i + 1 ), done ? menuDim : colorWhite );
+				}
+				idVec4 r = returning ? idVec4( 52, 443, 290, 19 ) : layout.GetVec4( group + va( "miss%d", i + 1 ) );
+				if ( cursor == i ) {
+					Picture( idVec4( 20, r.y - 2, 380, 22 ), "jk3/classic/menu_buttonback" );
+				}
+				r.x += 8;
+				const char *label = returning ? "menu_RETURN_TO_ACADEMY" : va( "menu_%s", missions[ row ].label );
+				Label( r, Localized( strings, label ),
+					   done			 ? menuDim
+					   : cursor == i ? colorWhite
+									 : menuGold,
+					   0.7f, false );
+			}
+			if ( index < 5 ) {
+				const idStr marker = group + va( "loc_but%02d_on", index + 1 );
+				Item( marker );
+				const idVec4 pos = layout.GetVec4( marker );
+				Label( idVec4( idMath::ClampFloat( 24, 450, pos.x + pos.z * 0.5f - 80 ), pos.y + pos.w, 160, 20 ),
+					   Localized( layout, names[ location ] ), menuBlue );
+			}
+		} else {
+			Item( group + "stars_close" );
+			if ( !state.GetBool( "selection_return" ) ) {
+				Picture( idVec4( 192, 20, 256, 256 ),
+						 layout.GetString( va( "planet_%s_%d", planets[ location ], ( gameLocal.time / 125 ) % 32 ) ) );
+				Label( idVec4( 192, 250, 256, 20 ), Localized( layout, names[ location ] ), menuBlue );
+			}
+			if ( page == ACKNOWLEDGMENT ) {
+				Paragraph( idVec4( 34, 313, 320, 116 ),
+						   Localized( layout, va( "accept_%s", state.GetString( "selection_map" ) ) ), colorWhite );
+				Button( layout.GetVec4( group + "backbut" ), "menu_BACK_CAPS", cursor == 1 );
+				Button( idVec4( 520, 440, 94, 24 ), "menu_NEXT", cursor == 0 );
+				return;
+			}
+			Paragraph( layout.GetVec4( group + "briefing_text" ),
+					   Localized( strings, va( "briefing_%s", state.GetString( "selection_map" ) ) ), colorWhite );
+			Button( layout.GetVec4( group + "backbut" ), "menu_BACK_CAPS", cursor == 1 );
+			idVec4 accept = layout.GetVec4( group + "accbut1" );
+			accept.z	  = Min( accept.z, 368 - accept.x );
+			if ( !cursor ) {
+				Picture( accept, "jk3/classic/menu_buttonback" );
+			}
+			Label( accept, Localized( layout, "ACCEPT" ), cursor ? menuGold : colorWhite );
+		}
+	}
+
+	void Force( int cursor ) {
+		Item( "power_background" );
+		Label( layout.GetVec4( "power_allocate_text" ),
+			   Localized( layout, state.GetInt( "selection_power", "-1" ) >= 0 ? "ALLOCATED_FP" : "ALLOCATE_FP" ),
+			   menuBlue );
+		const char *core[] = { "force_jump_level",	"force_pull_level", "force_push_level", "force_sight_level",
+							   "force_speed_level", "saber_defense",	"saber_offense",	"force_saber_throw_level" };
+		for ( int i = 0; i < 16; ++i ) {
+			const idStr	 key	 = idStr( "power_" ) + powerItems[ i ];
+			const bool	 pending = state.GetInt( "selection_power", "-1" ) == i;
+			const int	 level	 = state.GetInt( i < 8 ? powers[ i ].key : core[ i - 8 ] );
+			const int	 rank	 = idMath::ClampInt( 0, 3, level + ( pending ? 1 : 0 ) );
+			const idVec4 r		 = layout.GetVec4( key + "_hexpic" );
+			const bool	 focus	 = i < 8 && ( i == cursor || ( cursor >= 8 && pending ) );
+			const idVec4 tint	 = focus ? colorWhite : i < 8 ? idVec4( 0.65f, 0.65f, 0.65f, 1 ) : menuDim;
+			Picture( r, va( "jk3/selection/gfx/menus/hex_pattern_%d%s", rank, pending ? "_gold" : "" ), tint );
+			Item( key + "_iconpic", tint );
+			if ( focus ) {
+				Picture( layout.GetVec4( "power_force_icon" ), layout.GetString( "pic_" + key + "_iconpic" ) );
+				const char *power = i == 1 ? "MIND_TRICK" : powerItems[ i ];
+				Paragraph( layout.GetVec4( "power_force_desc" ), Localized( layout, va( "FORCE_%s_DESC", power ) ),
+						   colorWhite );
+				Paragraph( layout.GetVec4( key + va( "_level%ddesc", Min( 3, level + 1 ) ) ),
+						   Localized( layout, va( "FORCE_%s_LVL%d_DESC", power, Min( 3, level + 1 ) ) ), menuBlue );
 			}
 		}
-		const idStr line = text.Mid( first, end - first );
-		renderSystem->DrawSmallStringExt( 80, y, line, colorWhite, true, font );
-		y += SMALLCHAR_HEIGHT;
-		first = end;
-		while ( first < text.Length( ) && text[ first ] == ' ' ) {
-			++first;
+		Button( layout.GetVec4( "power_backbut" ), "menu_BACK_CAPS", cursor == 9 );
+		if ( state.GetInt( "selection_power", "-1" ) >= 0 ) {
+			Button( layout.GetVec4( "power_weaponbutton" ), "menu_WEAPONS", cursor == 8 );
 		}
 	}
+
+	void Weapons( int page, int cursor ) {
+		Item( "weapon_background" );
+		const bool	confirm	   = page == CONFIRM;
+		const int	bits	   = state.GetInt( "selection_weapons" );
+		const char *slots[]	   = { "weapon_chosenweapon1", "weapon_chosenweapon2", "weapon_chosenthrowweapon" };
+		int			guns	   = 0;
+		int			explosives = 0;
+		for ( int i = 0; i < 13; ++i ) {
+			const idStr key		 = idStr( "weapon_" ) + weaponItems[ i ];
+			const bool	selected = i >= 11 || ( bits & ( 1 << i ) );
+			const bool	focus	 = !confirm && i < 11 && cursor == i;
+			Item( key + "_hex_background", focus ? menuGold : selected ? colorGreen : menuDim );
+			Item( key + ( focus || selected ? "_icon_lit" : "_icon" ) );
+			if ( selected && i < 11 ) {
+				const int slot = i >= 8 ? 2 : guns++;
+				if ( i >= 8 ) {
+					++explosives;
+				}
+				if ( slot < 3 ) {
+					Item( idStr( slots[ slot ] ) + "_hex_background", colorGreen );
+					Picture( layout.GetVec4( idStr( slots[ slot ] ) + "_icon" ),
+							 layout.GetString( "pic_" + key + "_icon_lit" ) );
+				}
+			}
+			if ( focus ) {
+				Picture( layout.GetVec4( "weapon_weapon_icon" ), layout.GetString( "pic_" + key + "_icon_lit" ) );
+				Paragraph( idVec4( 150, 193, 450, 146 ), Localized( hud, academyWeapons[ i + 2 ].description ),
+						   colorWhite );
+			}
+		}
+		Item( "weapon_chosensaber_hex_background", colorGreen );
+		Item( "weapon_chosenblaster_hex_background", colorGreen );
+		Item( "weapon_chosen_sabericon" );
+		Item( "weapon_chosen_blastericon" );
+		const bool ready = guns == 2 && explosives == 1;
+		Label( layout.GetVec4( "weapon_choose_weapons_text" ),
+			   Localized( layout, ready ? "WEAPONSCHOSEN" : "CHOOSEWEAPONS" ), menuBlue );
+		if ( confirm ) {
+			const char *map = state.GetString( "selection_map" );
+			for ( const option_t &mission : missions ) {
+				if ( !idStr::Icmp( mission.key, map ) ) {
+					Label( idVec4( 56, 192, 528, 24 ), Localized( strings, va( "menu_%s", mission.label ) ), menuGold,
+						   1 );
+				}
+			}
+			Paragraph( idVec4( 50, 220, 540, 116 ), Localized( strings, va( "briefing_%s", map ) ), colorWhite );
+		}
+		Button( layout.GetVec4( "weapon_backbut" ), "menu_BACK_CAPS", cursor == ( confirm ? 1 : 12 ) );
+		Button( layout.GetVec4( "weapon_beginmission" ), confirm ? "menu_BEGIN_MISSION" : "menu_NEXT",
+				cursor == ( confirm ? 0 : 11 ) );
+	}
+};
 }
 
 void jkxCampaign::Draw( const idPlayer &player ) {
@@ -349,94 +752,30 @@ void jkxCampaign::Draw( const idPlayer &player ) {
 	}
 	const idDict *strings = gameLocal.FindEntityDefDict( "jk3_presentation", false );
 	const idDict *hud	  = gameLocal.FindEntityDefDict( "academy_classic", false );
-	if ( !strings || !hud ) {
+	const idDict *layout  = gameLocal.FindEntityDefDict( "academy_selection", false );
+	if ( !strings || !hud || !layout ) {
 		return;
 	}
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
-	renderSystem->SetUseUIViewportFor2D( true );
-	const idMaterial *font = declManager->FindMaterial( "fonts/english/bigchars" );
-	renderSystem->SetColor( idVec4( 0.02f, 0.04f, 0.1f, 0.96f ) );
-	renderSystem->DrawStretchPic( 58, 24, 524, 432, 0, 0, 1, 1, declManager->FindMaterial( "_white" ) );
-	static const char *const headers[] = { "", "menu_MISSIONS", "menu_FORCE_POWERS", "menu_WEAPONS",
-										   "menu_BEGIN_MISSION" };
-	renderSystem->DrawBigStringExt( 80, 48, common->GetLocalizedString( strings->GetString( headers[ page ] ) ),
-									colorWhite, true, font );
-	const int rows = Rows( state );
-	for ( int i = 0; i < rows; ++i ) {
-		idStr label;
-		bool  chosen = false;
-		if ( page == MISSIONS && i < 5 ) {
-			const option_t &mission = missions[ state.GetInt( "selection_tier" ) * 5 + i ];
-			label					= strings->GetString( va( "menu_%s", mission.label ) );
-			chosen					= idStr( state.GetString( "selection_complete" ) ).Find( mission.key ) >= 0;
-		} else if ( page == MISSIONS ) {
-			label = strings->GetString( "menu_RETURN_TO_ACADEMY" );
-		} else if ( i == rows - 1 ) {
-			label = strings->GetString( "menu_BACK_CAPS" );
-		} else if ( page == FORCE ) {
-			label = common->GetLocalizedString( strings->GetString( va( "menu_%s", powers[ i ].label ) ) );
-			label += va( "   %d/3", state.GetInt( powers[ i ].key ) );
-		} else if ( page == WEAPONS && i < 11 ) {
-			label  = hud->GetString( academyWeapons[ i + 2 ].title );
-			chosen = ( state.GetInt( "selection_weapons" ) & ( 1 << i ) ) != 0;
-		} else {
-			label = strings->GetString( page == CONFIRM ? "menu_BEGIN_MISSION" : "menu_NEXT" );
-		}
-		const bool cursor = i == state.GetInt( "selection_cursor" );
-		renderSystem->DrawSmallStringExt(
-			84, 88 + ( page == MISSIONS ? 19 : 25 ) * i,
-			va( "%s %s %s", cursor ? ">" : " ", chosen ? "[x]" : "[ ]", common->GetLocalizedString( label ) ),
-			cursor ? colorYellow : colorWhite, true, font );
+	renderSystem->SetUseUIViewportFor2D( false );
+	renderSystem->SetColor( colorBlack );
+	renderSystem->DrawStretchPic( 0, 0, 640, 480, 0, 0, 1, 1, declManager->FindMaterial( "_white" ) );
+	selectionView_t view{ *layout, *strings, *hud, state, declManager->FindMaterial( "jk3/selection/fonts/ergoec" ) };
+	const int		cursor = state.GetInt( "selection_cursor" );
+	if ( page == MISSIONS || page == ACKNOWLEDGMENT || page == BRIEFING || state.GetBool( "selection_return" ) ) {
+		view.Missions( page, cursor );
+	} else if ( page == FORCE ) {
+		view.Force( cursor );
+	} else {
+		view.Weapons( page, cursor );
 	}
-	if ( page == MISSIONS ) {
-		const int tier	 = state.GetInt( "selection_tier" );
-		const int cursor = state.GetInt( "selection_cursor" );
-		DrawBriefing( *strings, cursor == 5 ? academy[ tier ] : missions[ tier * 5 + cursor ].key, font, 220 );
-	}
-	if ( page == CONFIRM ) {
-		int y = 210;
-		if ( !state.GetBool( "selection_return" ) ) {
-			const int power = state.GetInt( "selection_power", "-1" );
-			if ( power >= 0 && power < 8 ) {
-				renderSystem->DrawSmallStringExt(
-					84, y, common->GetLocalizedString( strings->GetString( va( "menu_%s", powers[ power ].label ) ) ),
-					colorYellow, true, font );
-				y += 22;
-			}
-			for ( int i = 0; i < 11; ++i ) {
-				if ( state.GetInt( "selection_weapons" ) & ( 1 << i ) ) {
-					renderSystem->DrawSmallStringExt(
-						84, y, common->GetLocalizedString( hud->GetString( academyWeapons[ i + 2 ].title ) ),
-						colorWhite, true, font );
-					y += 22;
-				}
-			}
-		}
-		const char *map	  = state.GetString( "selection_map" );
-		const char *title = state.GetBool( "selection_return" ) ? strings->GetString( "menu_RETURN_TO_ACADEMY" ) : NULL;
-		for ( const option_t &mission : missions ) {
-			if ( !idStr::Icmp( mission.key, map ) ) {
-				title = strings->GetString( va( "menu_%s", mission.label ) );
-				break;
-			}
-		}
-		if ( title && title[ 0 ] ) {
-			renderSystem->DrawSmallStringExt( 84, 165, common->GetLocalizedString( title ), colorWhite, true, font );
-		} else {
-			DrawBriefing( *strings, map, font, 310 );
-		}
-	}
-	if ( page == WEAPONS ) {
-		const int selection = state.GetInt( "selection_weapons" );
-		int		  count		= 0;
-		for ( int i = 0; i < 8; ++i ) {
-			count += ( selection >> i ) & 1;
-		}
-		renderSystem->DrawSmallStringExt( 84, 418, va( "%d/2    +    %d/1", count, ( selection & 0x700 ) ? 1 : 0 ),
-										  colorWhite, true, font );
-	}
+	Picture( idVec4( 0, 0, 640, 640 ), "jk3/classic/scanlines" );
 	if ( state.GetBool( "selection_failed" ) ) {
-		renderSystem->DrawSmallStringExt( 84, 416, common->GetLocalizedString( "#str_41105" ), colorRed, true, font );
+		view.Label( idVec4( 20, 423, 600, 20 ), common->GetLocalizedString( "#str_41105" ), colorRed );
+	}
+	if ( state.GetBool( "selection_pointer" ) ) {
+		Picture( idVec4( state.GetInt( "selection_x" ), state.GetInt( "selection_y" ), 24, 24 ),
+				 "jk3/classic/cursor1" );
 	}
 	renderSystem->SetColor( colorWhite );
 	renderSystem->SetUseUIViewportFor2D( viewport );

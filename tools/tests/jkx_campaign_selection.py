@@ -29,12 +29,51 @@ def check_briefings():
         print(language, len(keys), "briefings")
 
 
+def check_selection():
+    game = RUNTIME / "jkx"
+    data = (game / "def/jk3_selection.def").read_text(encoding="ascii")
+    entries = re.findall(r'^"([^"]+)" "([^"]+)"$', data, re.M)
+    fields = {key.casefold(): value for key, value in entries}
+    if len(fields) != len(entries):
+        raise ValueError("Duplicate menu field")
+    materials = (game / "materials/jk3/selection.mtr").read_text(encoding="ascii")
+    paths = set(re.findall(r"^jk3/selection/[\w./-]+$", materials, re.M))
+    for key, value in entries:
+        if key.startswith(("planet_", "pic_")) and value not in paths:
+            raise ValueError(f"{key} references missing material {value}")
+    for path in re.findall(r"^map ([\w./-]+)$", materials, re.M):
+        if not (game / path).is_file():
+            raise FileNotFoundError(path)
+    for tier in range(1, 4):
+        for row in range(1, 6):
+            for item in (f"miss{row}", f"loc_but0{row}_off", f"loc_but0{row}_on", f"accbut{row}"):
+                if not fields.get(f"tier{tier}_{item}"):
+                    raise ValueError(f"Missing tier {tier} {item}")
+            sound = game / fields[f"voice_tier{tier}_accbut{row}"]
+            if sound.stat().st_size <= 44:
+                raise ValueError(f"Empty voice cue {sound}")
+    for planet in "tatooine bakura blenjeel core narkreeta zonju krildor coruscant dosuun chandrila tanaab yalara byss ordman".split():
+        if len({fields[f"planet_{planet}_{i}"] for i in range(32)}) != 32:
+            raise ValueError(planet)
+    keys = {value for value in fields.values() if value.startswith("#str_")}
+    if len(keys) != 67 or any(f"glyph_{i}" not in fields for i in range(256)):
+        raise ValueError("Missing menu text or glyph metrics")
+    for language in ("english", "french", "german", "spanish"):
+        text = (game / f"strings/{language}_jk3_selection.lang").read_text(encoding="utf-8-sig")
+        if set(re.findall(r'^"(#str_\d+)"\s+".+"$', text, re.M)) != keys or r"\\n" in text:
+            raise ValueError(f"Invalid menu text {language}")
+    print(len(paths), "menu materials, 14 animated planets, 15 responses and 67 strings per language")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path)
     parser.add_argument("--briefings-only", action="store_true")
+    parser.add_argument("--captures", action="store_true")
+    parser.add_argument("--pointer", action="store_true", help="Drive the menu at fixed virtual cursor positions")
     args = parser.parse_args()
     check_briefings()
+    check_selection()
     if args.briefings_only:
         return
     if not args.q4:
@@ -52,8 +91,31 @@ def main():
         'spawn post_exit name tier_test nextMap "+ingameGotoTier" tier_storyinfo 1',
         "wait 6", "trigger tier_test", "wait 6",
     ]
-    # Mission, Force, Back, Force, two guns, one explosive, Next, Back, Next, confirm.
-    for key in "AAUAA" + "ADA" + "D" * 7 + "ADDDA" + "UA" + "UUAA":
+    # Mission, briefing, acknowledgment, allocate, Weapons, Back, Weapons, two guns,
+    # one explosive, Next, Back, Next, confirm.
+    inputs = "AAAAAUAA" + "ADA" + "D" * 7 + "ADDDA" + "UA" + "UUAA"
+    captures = {0: "galaxy", 1: "briefing", 2: "response", 3: "force", 4: "allocated", 5: "weapons", 19: "loadout", 23: "confirm"}
+    pointer_functions = []
+    if args.pointer:
+        # Use the same attack binding after positioning the virtual cursor.
+        # The three clicks on Heal test assigning, revoking and reassigning it.
+        positions = [(100, 339), (320, 440), (560, 452), (65, 110), (65, 110), (65, 110),
+                     (380, 458), (90, 460), (380, 458), (157, 69), (157, 130), (530, 61),
+                     (505, 458), (90, 460), (505, 458), (505, 458)]
+        inputs = "A" * len(positions)
+        captures = {0: "map", 3: "heal", 5: "revoked", 9: "gear"}
+    for index, key in enumerate(inputs):
+        if args.pointer:
+            x, y = positions[index]
+            pointer_functions.append(f"""void point{index}() {{
+    entity player = sys.getEntity( "player1" );
+    player.setKey( "selection_pointer", "1" );
+    player.setKey( "selection_x", "{x}" );
+    player.setKey( "selection_y", "{y}" );
+}}""")
+            commands += [f"testMission call jk3::point{index} configs/campaign_check.script", "wait 6"]
+        if args.captures and index in captures:
+            commands += ["waitMsec 420", f'screenshot "screenshots/academy-{captures[index]}.png"', "wait 4"]
         command = {"A": "attack", "D": "back 127", "U": "forward 127"}[key]
         commands.extend([f"openq4_testInput 100 {command}", "waitMsec 160", "openq4_testInput 0", "waitMsec 140"])
     # Only the fixture redirects the pending map after checking the retail failure.
@@ -66,10 +128,11 @@ def main():
         raise FileExistsError(cfg)
     (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
     try:
-        fixture.write_text("""namespace jk3 {
+        fixture.write_text("namespace jk3 {\n" + "\n".join(pointer_functions) + """\n
 void redirect() {
     entity player = sys.getEntity( "player1" );
     if ( player.getFloatKey( "selection_failed" ) != 1 || player.getFloatKey( "tier_storyinfo" ) != 0 ) { return; }
+    player.setKey( "selection_pointer", "0" );
     player.setKey( "selection_map", "yavin1b" );
     sys.println( "SELECTION_REJECT_OK" );
 }
@@ -91,7 +154,7 @@ void verify() {
         cfg.unlink(missing_ok=True)
     pages = re.findall(r"JKX campaign page=(\d+) tier=0 story=1", log)
     print("Campaign pages", pages)
-    if pages != list("12323434"):
+    if pages != list("1562323434"):
         raise ValueError("Unexpected menu navigation")
     for marker in ["configured compiled map 'jk3/missing_test_exit'", "campaign destination unavailable: t1_sour",
                    "SELECTION_REJECT_OK", "campaign restored story=1 weapons=8718 heal=1 powercell=300",
