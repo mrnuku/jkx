@@ -12834,21 +12834,19 @@ void idPlayer::AdjustSpeed( void ) {
 	}
 
 	float crouchSpeed = pm_crouchspeed.GetFloat( );
-	if ( jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP && !spectating &&
-		 !noclip && !physicsObj.OnLadder( ) ) {
-		const bool				   saber = weapon && weapon->IsType( jkxWeaponSaber::Type );
-		const jkx::saberMoveName_t move =
-			saber ? static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( ).Current( ) : jkx::LS_READY;
-		const bool	attack	= ( move >= jkx::LS_A_TL2BR && move <= jkx::LS_A_FLIP_SLASH ) ||
-							  ( move >= jkx::LS_JUMPATTACK_CART_LEFT && move <= jkx::LS_LEAP_ATTACK );
-		const bool	running = ( usercmd.buttons & BUTTON_RUN ) != 0;
-		const float limit =
-			jkx::ClientAlterSpeed( spawnArgs.GetInt( "sab_style", "2" ), attack,
-								   jkx::SpinningSaberAnim( animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) ),
-								   saber && ( usercmd.buttons & BUTTON_ATTACK ), usercmd.forwardmove < 0, running,
-								   physicsObj.HasWalkableSupport( ) );
+	const jkx::gameTitle_t campaign	   = jkx::CampaignTitle( GetGameTitle( ), gameLocal.isMultiplayer );
+	if ( campaign != jkx::TITLE_UNSET && !spectating && !noclip && !physicsObj.OnLadder( ) && !IsInVehicle( ) ) {
+		const bool running	= ( usercmd.buttons & BUTTON_RUN ) != 0;
+		const bool backward = usercmd.forwardmove < 0;
+		const bool grounded = physicsObj.HasWalkableSupport( );
+		int		   limit	= jkx::ClientAlterSpeed( 0, false, false, false, backward, running, grounded );
+		if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
+			limit = static_cast<jkxWeaponSaber *>( weapon )->MovementSpeed(
+				animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ), ( usercmd.buttons & BUTTON_ATTACK ) != 0,
+				backward, running, grounded );
+		}
 		crouchSpeed = limit * 0.5f;
-		speed		= running ? limit : Min( speed, limit );
+		speed		= jkx::CampaignMoveSpeed( limit, running );
 	}
 
 	speed *= PowerUpModifier(PMOD_SPEED);

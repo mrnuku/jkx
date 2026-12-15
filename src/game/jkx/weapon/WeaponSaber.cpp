@@ -11,6 +11,7 @@
 #include "WeaponSaber.h"
 #include "../jk3sp/weapon/SaberCombat.h"
 #include "../jk3sp/Movement.h"
+#include "../sp/MovementSpeed.h"
 #include "../sp/LookEnemy.h"
 #include "LooseSaber.h"
 #include "../mp/Player.h"
@@ -533,6 +534,15 @@ void jkxWeaponSaber::CleanupWeapon( ) {
 	ClearFirstPersonHilt( );
 	ClearBlade( true );
 	StopSwing( );
+}
+
+int jkxWeaponSaber::MovementSpeed( const char *legs, bool attack, bool backward, bool running, bool grounded ) const {
+	const jkx::saberMoveName_t move = saberMoves.Current( );
+	const bool				   strike =
+		( move >= jkx::LS_A_TL2BR && move <= jkx::LS_A_FLIP_SLASH ) ||
+		( jkx::AcademySaber( owner ) && move >= jkx::LS_JUMPATTACK_CART_LEFT && move <= jkx::LS_HILT_BASH );
+	return jkx::ClientAlterSpeed( MoveStyle( ), strike, jkx::SpinningSaberAnim( legs ), attack, backward, running,
+								  grounded );
 }
 
 void jkxWeaponSaber::Think( ) {
