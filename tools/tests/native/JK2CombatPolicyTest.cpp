@@ -226,6 +226,11 @@ static_assert( jkx::BotWeaponCanLead( 3 ) == 0 );
 #include "src/game/jkx/vehicle/Boarding.h"
 #include "src/game/jkx/jk3sp/vehicle/Movement.h"
 
+static_assert( jkx::BoardingDurationJK3( true, 1300 ) == 910 );
+static_assert( jkx::BoardingDurationJK3( false, 1150 ) == 460 );
+static_assert( jkx::BoardingAnimJK3( true, 0.5f )[ 14 ] == 'R' );
+static_assert( jkx::BoardingAnimJK3( true, -0.5f )[ 14 ] == 'L' );
+static_assert( jkx::BoardingAnimJK3( true, 0.49f )[ 14 ] == 'B' );
 static_assert( jkx::PilotFlankSpeed( 1000, false, 500, 125, 1 ) == 700 );
 static_assert( jkx::PilotFlankSpeed( 1000, false, 500, 125, -0.5f ) == 350 );
 static_assert( jkx::PilotFlankSpeed( 1000, true, 1000, 125, -1 ) == 1350 );
