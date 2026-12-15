@@ -676,6 +676,16 @@ bool jkxWeaponSaber::ToggleSaber( ) {
 	if ( gameLocal.isClient && owner->IsLocalClient( ) && owner->IsType( jkxMultiplayerPlayer::Type ) ) {
 		static_cast<jkxMultiplayerPlayer *>( owner )->PredictBladeState( );
 	}
+	return SetSaberActive( active );
+}
+
+bool jkxWeaponSaber::SetSaberActive( bool active ) {
+	if ( !owner || owner->health <= 0 || flight != FLIGHT_HELD ) {
+		return false;
+	}
+	if ( owner->spawnArgs.GetBool( "saber_active", "1" ) == active ) {
+		return true;
+	}
 	owner->spawnArgs.SetBool( "saber_active", active );
 	StopSwing( );
 	SetBladeTravel( active );

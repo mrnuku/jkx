@@ -350,3 +350,11 @@ Native checks cover the three operations and reject changing a different blade. 
 Academy actor spawn callbacks may bind their execution to the actor. A standalone foreground script or a nested RUN has no such permission. The native linker now forwards the spawn context from both explicit translation and spawn-role runner conversion to the root alone. The fixture accepts the actor root and rejects the same indefinite loop as a child dependency. Outcast keeps its restricted authored patrol paths. Neither MP mode uses SP spawn scripts.
 
 The native audit retains each generic blocker and additionally reports actor-spawn candidates. 715 of 1,011 Academy programs translate generically. Of the 296 generic failures, 26 pass under actor lifetime. Caller eligibility must be established separately. All three remaining Yavin student programs are spawn callbacks, giving 29 generic and three actor-scoped translations out of 32. Outcast passes 888 of 1,356 generic programs. Neither audit found structurally invalid input. No gameplay qualification is implied.
+
+## Scripted blade state
+
+Both SP Q3_SetSaberActive implementations accept explicit held blade state. Outcast requires a saber in hand. Academy also switches to a saber in inventory. Neither MP variant uses these campaign calls.
+
+[Player](../../src/game/jkx/sp/script/PlayerEvents.inl) selects an owned Academy saber before applying the request through [SetSaberActive](../../src/game/jkx/weapon/WeaponSaber.cpp "jkxWeaponSaber::SetSaberActive"). [Jedi](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::SetSaberActive") preserve the scripted selection during cinematic or scripted ownership. A redundant request does not replay blade travel. General NPC inventory switches, dropped or flying hilts and retail weapon-change feedback remain outside this held-state result.
+
+TestScriptedIgnition checks both source titles and ordered on/off output. Offline generic translation reaches 724/1011 Academy and 895/1356 Outcast programs. Another 26 Academy programs translate under actor lifetime only. No campaign execution or map rebinding was checked.

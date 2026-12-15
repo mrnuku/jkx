@@ -6,6 +6,22 @@ void idPlayer::Event_SetActor( const char *field, float value ) {
 		return;
 	}
 	if ( value == 0.0f || value == 1.0f ) {
+		if ( idStr::Icmp( field, "SET_SABERACTIVE" ) == 0 ) {
+			if ( ( !weapon || !weapon->IsType( jkxWeaponSaber::Type ) ) && health > 0 &&
+				 jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP ) {
+				const int slot = GetWeaponIndex( "weapon_saber" );
+				if ( slot >= 0 && slot < MAX_WEAPONS && ( inventory.weapons & ( 1u << slot ) ) &&
+					 !idStr::Icmp( spawnArgs.GetString( va( "def_weapon%d", slot ) ), "weapon_saber" ) ) {
+					idealWeapon = slot;
+					SetWeapon( slot );
+					weaponCatchup = false;
+					weapon->SetReadyState( );
+				}
+			}
+			idThread::ReturnInt( !gameLocal.isMultiplayer && weapon && weapon->IsType( jkxWeaponSaber::Type ) &&
+								 static_cast<jkxWeaponSaber *>( weapon )->SetSaberActive( value != 0.0f ) );
+			return;
+		}
 		if ( idStr::Icmp( field, "SET_NO_KNOCKBACK" ) == 0 ) {
 			fl.noknockback = value != 0.0f;
 			idThread::ReturnInt( 1 );
