@@ -35,3 +35,7 @@ The fixture checks the seven random skins, negative minimum speed, turbo duratio
 ## Swoop material regression
 
 The default skin failed at the first lbody surface in models.shader. [Material planning](../../src/tools/q3converter/Q3Material.cpp "PlanMaterial") required a textured highlight immediately after diffuse. An intervening additive glow is now legal, and the writer locates the actual highlight. The native materials suite checks both stage orders. Staged skeletal conversion then produced the default Swoop mesh with 4/4 clips. Separate default AT-ST and Tauntaun runs resolved 23/23 and 28/28. This measures clip export only.
+
+## Skeletal conversion
+
+[VehicleModels](../../src/tools/q3converter/Q3Vehicles.inl "VehicleModels") derives mesh jobs and animation bindings from each profile. [Staging](../../tools/build/convert_vehicles.py) converted seven Swoop skins, standard and wild Tauntauns and the Academy AT-ST. Re-reading the receipt verified 126 installed files including shared images. Each skin has its own mesh binding and shares the rig's converted clip library. Rider bolts, detachable surfaces, sound and effects still require runtime binding. The Academy AT-ST mesh supplies no evidence about the Outcast asset.

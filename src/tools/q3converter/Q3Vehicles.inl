@@ -27,7 +27,68 @@ static bool VehicleFields( idLexer &lex, idDict &fields ) {
 	return false;
 }
 
-static bool VehicleRecords( assetSet_t &assets, bool equipment, idDict &weapons, idStr &output, idStr &audit ) {
+static bool VehicleModels( assetSet_t &assets, const idDict &fields, idDict &seen, bool plan, idStr &output ) {
+	const idStr model = fields.GetString( "model" );
+	if ( !idGameDirPolicy::IsPortableSegment( model ) ) {
+		return false;
+	}
+	const idStr		 root	  = "models/players/" + model + "/";
+	idStr			 skeleton = root + model + ".gla";
+	assetReference_t ref;
+	if ( !assets.Find( skeleton, ref ) ) {
+		skeleton = root + "model.gla";
+	}
+	idStr choices = fields.GetString( "skin", "default" );
+	choices += "|";
+	int start = 0;
+	for ( int i = 0; i < choices.Length( ); ++i ) {
+		if ( choices[ i ] != '|' ) {
+			continue;
+		}
+		const idStr skin = choices.Mid( start, i - start );
+		start			 = i + 1;
+		if ( !idGameDirPolicy::IsPortableSegment( skin ) ) {
+			return false;
+		}
+		const idStr mesh = "vehicle_" + model + "_" + skin;
+		if ( seen.FindKey( mesh ) ) {
+			continue;
+		}
+		seen.Set( mesh, skin );
+		const idStr binding = root + "model_" + skin + ".skin";
+		if ( !assets.Find( binding, ref ) || !assets.Find( root + "model.glm", ref ) ||
+			 !assets.Find( skeleton, ref ) ) {
+			common->Warning( "jkxQ3Convert: unresolved vehicle skin or skeleton %s %s", binding.c_str( ),
+							 skeleton.c_str( ) );
+			return false;
+		}
+		if ( plan ) {
+			output += "skeletal-skin " + root + "model.glm " + skeleton + " " + binding + " " + mesh + " actor-fill\n";
+			continue;
+		}
+		idDict clips;
+		if ( !ReadLibrary( mesh, clips ) ) {
+			return false;
+		}
+		output += "model " + mesh + " {\nmesh models/jk3/" + mesh + ".md5mesh\n";
+		const char *idle = fields.GetString( "type" );
+		const char *pose = !idStr::Icmp( idle, "VH_SPEEDER" ) ? "ROOT" : "BOTH_STAND1";
+		if ( !BindClip( output, "idle", clips.GetString( pose ) ) ) {
+			return false;
+		}
+		for ( int j = 0; j < clips.GetNumKeyVals( ); ++j ) {
+			const idKeyValue *clip = clips.GetKeyVal( j );
+			if ( !BindClip( output, clip->GetKey( ), clip->GetValue( ) ) ) {
+				return false;
+			}
+		}
+		output += "}\n\n";
+	}
+	return true;
+}
+
+static bool VehicleRecords( assetSet_t &assets, bool equipment, idDict &weapons, idStr &output, idStr &audit,
+							idStr *models, bool plan ) {
 	idList<assetReference_t> sources;
 	if ( !assets.List( equipment ? "ext_data/vehicles/weapons" : "ext_data/vehicles", equipment ? ".vwp" : ".veh",
 					   sources ) ) {
@@ -44,6 +105,7 @@ static bool VehicleRecords( assetSet_t &assets, bool equipment, idDict &weapons,
 		}
 		sources[ j ] = item;
 	}
+	idDict seen;
 	idDict primary;
 	idDict declarations;
 	for ( int i = 0; i < sources.Num( ); ++i ) {
@@ -82,6 +144,9 @@ static bool VehicleRecords( assetSet_t &assets, bool equipment, idDict &weapons,
 			if ( equipment ) {
 				weapons.Set( key, source );
 			} else {
+				if ( models && !VehicleModels( assets, fields, seen, plan, *models ) ) {
+					return false;
+				}
 				const char *const slots[] = { "weap1", "weap2" };
 				for ( const char *slot : slots ) {
 					if ( fields.FindKey( slot ) && !weapons.FindKey( fields.GetString( slot ) ) ) {
@@ -106,11 +171,18 @@ static bool VehicleRecords( assetSet_t &assets, bool equipment, idDict &weapons,
 	return declarations.GetNumKeyVals( ) > 0;
 }
 
-static bool Vehicles( assetSet_t &assets ) {
-	idStr  output;
-	idStr  audit;
+static bool Vehicles( assetSet_t &assets, const idStr &task ) {
+	idStr	   output;
+	idStr	   audit;
+	idStr	   models;
 	idDict weapons;
-	return VehicleRecords( assets, true, weapons, output, audit ) &&
-		   VehicleRecords( assets, false, weapons, output, audit ) && WriteText( "jobs/vehicles.txt", audit ) &&
-		   WriteText( "def/jk3_vehicle_data.def", output );
+	const bool plan = task == "vehicle-plan";
+	if ( !VehicleRecords( assets, true, weapons, output, audit, NULL, false ) ||
+		 !VehicleRecords( assets, false, weapons, output, audit, task == "vehicles" ? NULL : &models, plan ) ) {
+		return false;
+	}
+	if ( !models.IsEmpty( ) ) {
+		return WriteText( plan ? "jobs/vehicle-models.txt" : "def/jk3_vehicle_models.def", models );
+	}
+	return WriteText( "jobs/vehicles.txt", audit ) && WriteText( "def/jk3_vehicle_data.def", output );
 }
