@@ -1244,6 +1244,21 @@ int MaterialFixtures( ) {
 	Check( strstr( armorText, "blend specularmap" ) && strstr( armorText, "textures/test/highlight" ) &&
 			   !strstr( armorText, "map _white" ),
 		   "model highlight texture replaced by constant specular" );
+	const unsigned char engineSkin[] =
+		"models/engine {\nq3map_nolightmap\n{ map metal rgbGen lightingDiffuse }\n"
+		"{ map light blendFunc add glow rgbGen identity }\n"
+		"{ map highlight blendFunc GL_SRC_ALPHA GL_ONE detail alphaGen lightingSpecular }\n}";
+	const char	  *engineImages[] = { "textures/test/metal", "textures/test/light", "textures/test/highlight" };
+	materialFile_t engine;
+	Check( source.Open( engineSkin, sizeof( engineSkin ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   WriteMaterial( source, plan, "textures/test/engine", engineImages, 3, engine, settings, diagnostic ),
+		   "model glow before specular failed" );
+	engine.bytes.Append( 0 );
+	const char *engineText = reinterpret_cast<const char *>( engine.bytes.Ptr( ) );
+	const char *emission   = strstr( engineText, "blend add" );
+	Check( emission && strstr( emission, "blend specularmap" ) && strstr( emission, "textures/test/highlight" ) &&
+			   !strstr( engineText, "map _white" ),
+		   "engine glow or textured specular lost" );
 	const unsigned char forceGem[]	= "models/gem {\nq3map_nolightmap\n{ map gem blendFunc GL_ONE GL_ZERO }\n"
 									  "{ map gem blendFunc GL_SRC_ALPHA GL_ONE alphaGen lightingSpecular }\n"
 									  "{ map gem blendFunc add rgbGen wave sin 0.4 0.28 0.5 0.45 tcMod rotate 16 }\n}";
