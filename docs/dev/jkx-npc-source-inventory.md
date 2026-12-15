@@ -474,3 +474,7 @@ Academy Boba_DoSniper revisits NPC_CollectCombatPoints at 15–25 seconds. Occup
 ### Boba evasion interruption
 
 Boba_StopKnockdown assigns a direction and a 1000–2000 ms movement timer. The Q4 wait branch could bypass ThinkNPC, leaving an interrupted roll crouched. The specialist now checks both channels before jkxNPC::Think dispatch. Six real push and pull inputs on staged Yavin1b included a forced march during two backward rolls and a forward flip. The saved roll retained 19904–21138 ms animation bounds and a 21247 ms movement deadline across reload. At 20144 ms march cleared the deadline, clip, rolling flag and crouch, with no second launch decision. This verifies scripted takeover rather than every possible pain and death sequence.
+
+### Airborne specialist checks
+
+The staged Yavin1b air fixture provides an upward velocity opportunity and leaves jet activation to the AI. Boba entered flight at 16880 ms. A rank-three pull spent 15 Force and reached Boba_StopKnockdown in flight. Both channels stayed out of knockdown. In the separate player jump RT_Flying_MaintainHeight held the takeoff reference at 900.2 for 20 decisions while the sampled player height rose to 1277.1 and returned to ground. These are Academy SP decisions using native Q4 movement. The previous grounded pull was insufficient evidence. Jan rounded the Kejim shuttle crates and finished 165.6 units from Kyle.
