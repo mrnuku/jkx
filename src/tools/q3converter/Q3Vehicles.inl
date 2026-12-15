@@ -118,14 +118,20 @@ static bool VehicleTags( assetSet_t &assets, const idStr &model, const idDict &f
 			if ( tag.Icmp( surface.name ) ) {
 				continue;
 			}
-			ravenTagInfluence_t parts[ 4 ];
-			const int			count = ReadRavenTagOrigin( mesh, rig, i, parts );
-			for ( int j = 0; j < count; ++j ) {
-				output += va( "\"%sBone%d\" \"%s\"\n\"%sPoint%d\" \"%s\"\n\"%sWeight%d\" \"%.8f\"\n", prefix.c_str( ),
-							  j, parts[ j ].joint, prefix.c_str( ), j, parts[ j ].offset.ToString( 7 ), prefix.c_str( ),
-							  j, parts[ j ].weight );
+			for ( int vertex = n ? 0 : 2; vertex <= 2; ++vertex ) {
+				const idStr			key = vertex == 2 ? prefix : idStr( va( "%sVertex%d", prefix.c_str( ), vertex ) );
+				ravenTagInfluence_t parts[ 4 ];
+				const int			count = ReadRavenTagOrigin( mesh, rig, i, parts, vertex );
+				if ( !count ) {
+					return false;
+				}
+				for ( int j = 0; j < count; ++j ) {
+					output += va( "\"%sBone%d\" \"%s\"\n\"%sPoint%d\" \"%s\"\n\"%sWeight%d\" \"%.8f\"\n", key.c_str( ),
+								  j, parts[ j ].joint, key.c_str( ), j, parts[ j ].offset.ToString( 7 ), key.c_str( ),
+								  j, parts[ j ].weight );
+				}
 			}
-			found = count > 0;
+			found = true;
 			break;
 		}
 		if ( !found ) {
