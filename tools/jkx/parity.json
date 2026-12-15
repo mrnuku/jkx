@@ -2536,6 +2536,53 @@
       }
     },
     {
+      "id": "mission.scene-bank",
+      "weight": 1,
+      "area": "mission",
+      "outcomes": {
+        "binding": "Select a separate scene animation set for the configured cinematic player",
+        "playback": "Observe the same selected family through the getdown and outro shots"
+      },
+      "variants": {
+        "jk2sp": {
+          "excluded": "Academy-only campaign adapter.",
+          "reference": "jkx-mission-source-inventory.md"
+        },
+        "jk2mp": {
+          "excluded": "No SP campaign scripting.",
+          "reference": "jkx-mission-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": [
+            "game/g_client.cpp:G_SetG2PlayerModelInfo",
+            "game/NPC_spawn.cpp:NPC_Spawn_Go"
+          ],
+          "decisionOwner": "JKX",
+          "classification": "exclusive",
+          "notes": "JKX resolves the Academy cinematic model prefix at spawn and binds retail clip names through native model declarations.",
+          "status": {
+            "binding": "implemented",
+            "playback": "open"
+          },
+          "owner": "src/game/jkx/jk3sp/Character.cpp:characterSelection_t::Apply",
+          "reference": "jkx-mission-source-inventory.md#academy-cinematic-animation-banks",
+          "reviewed": [
+            "game/g_client.cpp:G_SetG2PlayerModelInfo",
+            "game/NPC_spawn.cpp:NPC_Spawn_Go"
+          ],
+          "ownershipPlan": {
+            "owner": "JKX",
+            "confidence": "Confirmed",
+            "basis": "JKX resolves the Academy cinematic model prefix at spawn and binds retail clip names through native model declarations."
+          }
+        },
+        "jk3mp": {
+          "excluded": "No SP campaign scripting.",
+          "reference": "jkx-mission-source-inventory.md"
+        }
+      }
+    },
+    {
       "id": "mission.alignment", "weight": 1, "area": "mission",
       "outcomes": {"silent": "Complete an objective without notification", "status": "Expose alignment status to ICARUS", "team": "Apply the dark-side allegiance and saber policy"},
       "variants": {
