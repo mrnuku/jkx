@@ -1,3 +1,73 @@
+// Raven g_vehicles.cpp and SpeederNPC.cpp share one shift deadline for acceleration and rams.
+static void VehicleShiftSound( jkxMount &ride ) {
+	const idStr key = va( "snd_soundShift%d", 1 + gameLocal.random.RandomInt( 4 ) );
+	if ( ride.spawnArgs.FindKey( key ) ) {
+		ride.spawnArgs.SetInt( "vehSoundDebounce", gameLocal.time + 1000 + gameLocal.random.RandomInt( 3001 ) );
+		PlayMountSound( ride, key, SND_CHANNEL_ANY );
+	}
+}
+
+static const char *FlyBySound( const idDict &args ) {
+	if ( args.FindKey( "snd_soundFlyBy2" ) &&
+		 ( !args.FindKey( "snd_soundFlyBy" ) || !gameLocal.random.RandomInt( 2 ) ) ) {
+		return "snd_soundFlyBy2";
+	}
+	return "snd_soundFlyBy";
+}
+
+// AI_GalakMech.cpp Pilot_Steer_Vehicle plays the cue on the passing pilot's vehicle.
+void jkxMount::PilotFlyBy( idActor &pilot, float distance, float enemySpeed, float alignment ) {
+	if ( distance >= 800.0f || physicsObj.GetLinearVelocity( ).LengthSqr( ) <= Square( 500.0f ) ||
+		 gameLocal.time < pilot.spawnArgs.GetInt( "flybySoundDebouncer" ) ||
+		 ( enemySpeed >= 100.0f && alignment * ( distance / 800.0f ) >= -0.5f ) ||
+		 ( !spawnArgs.FindKey( "snd_soundFlyBy" ) && !spawnArgs.FindKey( "snd_soundFlyBy2" ) ) ) {
+		return;
+	}
+	pilot.spawnArgs.SetInt( "flybySoundDebouncer", gameLocal.time + 2000 );
+	PlayMountSound( *this, FlyBySound( spawnArgs ), SND_CHANNEL_ANY );
+}
+
+// Pilot_Update places the player's cue at the projected obstruction, independent of the moving vehicle.
+static void PilotUpdateFlyBy( jkxMount &ride, idActor &driver ) {
+	if ( gameLocal.time < driver.spawnArgs.GetInt( "flybySoundArchitectureDebounce" ) ) {
+		return;
+	}
+	driver.spawnArgs.SetInt( "flybySoundArchitectureDebounce", gameLocal.time + 300 );
+	const idVec3 velocity = ride.GetPhysics( )->GetLinearVelocity( );
+	if ( velocity.LengthSqr( ) <= Square( 500.0f ) ||
+		 ( !ride.spawnArgs.FindKey( "snd_soundFlyBy" ) && !ride.spawnArgs.FindKey( "snd_soundFlyBy2" ) ) ) {
+		return;
+	}
+	const idVec3 start	= driver.GetPhysics( )->GetOrigin( );
+	idAngles	 angles = ride.GetAxis( ).ToAngles( );
+	angles.roll			= 0;
+	const idMat3 axis	= angles.ToMat3( );
+	const idVec3 end	= start + velocity * 1.2f - axis[ 1 ] * ( 200.0f * gameLocal.random.CRandomFloat( ) );
+	trace_t		 wall;
+	gameLocal.TracePoint( &ride, wall, start, end, MASK_SHOT_RENDERMODEL, &ride );
+	if ( wall.fraction <= 0 || wall.fraction >= 0.99f || wall.c.normal.z >= 0.5f ||
+		 axis[ 0 ] * wall.c.normal >= -0.5f ) {
+		return;
+	}
+	driver.spawnArgs.SetInt( "flybySoundArchitectureDebounce",
+							 gameLocal.time + 1000 + gameLocal.random.RandomInt( 1001 ) );
+	idSoundWorld *world = soundSystem->GetSoundWorldFromId( SOUNDWORLD_GAME );
+	if ( !world ) {
+		return;
+	}
+	const char				*key	   = FlyBySound( ride.spawnArgs );
+	idSoundEmitter			*emitter   = world->AllocSoundEmitter( );
+	const soundShaderParms_t overrides = { };
+	emitter->UpdateEmitter( wall.endpos, 0, &overrides );
+	const int length =
+		emitter->StartSound( declManager->FindSound( ride.spawnArgs.GetString( key ) ), SND_CHANNEL_ANY );
+	emitter->Free( false );
+	if ( ride.spawnArgs.GetBool( "trace_vehicle" ) ) {
+		gameLocal.Printf( "flyby %d %s %s length=%d at=%s\n", gameLocal.time, ride.GetName( ), key, length,
+						  wall.endpos.ToString( 1 ) );
+	}
+}
+
 // SP SpeederNPC.cpp and g_active.cpp. Signed frames preserve the direction through collision.
 bool jkxMount::StartStrafeRam( bool right ) {
 	const idVec3 velocity  = physicsObj.GetLinearVelocity( );
@@ -9,6 +79,9 @@ bool jkxMount::StartStrafeRam( bool right ) {
 	spawnArgs.SetVector( "ramVelocity", velocity + viewAxis[ 1 ] * ( right ? -magnitude : magnitude ) );
 	spawnArgs.SetInt( "ramFrames", right ? 8 : -8 );
 	spawnArgs.Delete( "ramVictim" );
+	if ( gameLocal.time > spawnArgs.GetInt( "vehSoundDebounce" ) && !gameLocal.random.RandomInt( 2 ) ) {
+		VehicleShiftSound( *this );
+	}
 	if ( spawnArgs.GetBool( "trace_vehicle" ) ) {
 		gameLocal.Printf( "ram %d %s right=%d speed=%.1f\n", gameLocal.time, GetName( ), right, magnitude );
 	}
