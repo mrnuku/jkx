@@ -248,6 +248,8 @@ CG_DrawSiegeTimer uses the match deadline. CG_DrawSiegeDeathTimer uses the local
 
 ## Multiplayer pickup poses
 
+2026-12-16 One-bounce FFA2 refresh published 513 arena files. A staged client at 100 ms logged 16 distinct item poses including all seven weapon types and the three new ammunition types. The joint warning check passed and jump frame 885 matched the server.
+
 Both retail MP versions select a simple icon or a world model in CG_Item. SP does not run the MP item style rebuild. In Q4, CommonRun clears renderEntity when the simple-item setting changes, including during connection. The native spawn-argument parser restores the mesh but has no pickup animator. The [pose owner](../../src/game/jkx/jk2mp/ArenaPickup.cpp "jkxArenaPickup::RestoreItemPose") reuses its animator on restoration and binds it on first entry from sprite mode. This leaves the separate pickup trigger and spin unchanged.
 
 On FFA2 the initial client emitted 25 missing-joint warnings across four weapon meshes. After rebinding there were zero, with pose samples for all four and normal jump and movement completion. This checks model binding only.

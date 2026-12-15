@@ -3,7 +3,38 @@
 namespace jkx {
 // Both MP ammoData tables cap blaster cells, power cells and metal bolts at 300.
 constexpr int ArenaAmmoLimit( int slot, int maximum ) {
+	if ( slot == 8 ) {
+		return 25;
+	}
+	if ( slot >= 9 && slot <= 11 ) {
+		return 10;
+	}
 	return slot == 5 || slot == 7 ? 300 : maximum;
+}
+
+// Pickup_Weapon reads ammo[giTag] for the top-up comparison, then credits
+// weaponData[giTag].ammoIndex. Translate those distinct retail indexes separately.
+// Unused and emplacement reserves are zero in an on-foot match.
+constexpr int ArenaComparisonSlot( int slot, bool academy ) {
+	const int tag = ( slot == 1 ? 4 : slot + 2 ) + int( academy );
+	switch ( tag ) {
+		case 4:
+			return 5; // AMMO_METAL_BOLTS
+		case 5:
+			return 8; // AMMO_ROCKETS
+		case 7:
+			return 9; // AMMO_THERMAL
+		case 8:
+			return 10; // AMMO_TRIPMINE
+		case 9:
+			return 11; // AMMO_DETPACK
+		default:
+			return 0;
+	}
+}
+
+constexpr int ArenaPickupQuantity( int slot ) {
+	return slot == 9 ? 4 : slot == 8 || slot == 10 || slot == 11 ? 3 : 100;
 }
 
 // Pickup_Weapon for placed arena weapons. GT_TEAM grants the full amount.
