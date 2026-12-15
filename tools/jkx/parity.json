@@ -2113,6 +2113,71 @@
       }
     },
     {
+      "id": "mission.actor-stats",
+      "weight": 1,
+      "area": "mission",
+      "outcomes": {
+        "aggression": "Apply authored aggression in range",
+        "undying": "Preserve one health point under ordinary lethal damage",
+        "callback": "Verify threshold callbacks during linked fights"
+      },
+      "variants": {
+        "jk2sp": {
+          "source": [
+            "game/Q3_Interface.cpp:Q3_SetAggression",
+            "game/Q3_Interface.cpp:Q3_SetUndying"
+          ],
+          "decisionOwner": "JKX",
+          "classification": "common",
+          "notes": "JKX interprets script flags and applies the health floor after native damage.",
+          "status": {
+            "aggression": "implemented",
+            "undying": "implemented",
+            "callback": "open"
+          },
+          "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor",
+          "reference": "jkx-mission-source-inventory.md#scripted-actor-stats",
+          "reviewed": [
+            "game/Q3_Interface.cpp:Q3_SetAggression",
+            "game/Q3_Interface.cpp:Q3_SetUndying"
+          ]
+        },
+        "jk2mp": {
+          "excluded": "No SP campaign scripting.",
+          "reference": "jkx-mission-source-inventory.md"
+        },
+        "jk3sp": {
+          "source": [
+            "game/Q3_Interface.cpp:Q3_SetAggression",
+            "game/Q3_Interface.cpp:Q3_SetUndying"
+          ],
+          "decisionOwner": "JKX",
+          "classification": "common",
+          "notes": "JKX interprets script flags and applies the health floor after native damage.",
+          "status": {
+            "aggression": "implemented",
+            "undying": "implemented",
+            "callback": "open"
+          },
+          "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor",
+          "reference": "jkx-mission-source-inventory.md#scripted-actor-stats",
+          "reviewed": [
+            "game/Q3_Interface.cpp:Q3_SetAggression",
+            "game/Q3_Interface.cpp:Q3_SetUndying"
+          ],
+          "ownershipPlan": {
+            "owner": "JKX",
+            "confidence": "Confirmed",
+            "basis": "JKX interprets script flags and applies the health floor after native damage."
+          }
+        },
+        "jk3mp": {
+          "excluded": "No SP campaign scripting.",
+          "reference": "jkx-mission-source-inventory.md"
+        }
+      }
+    },
+    {
       "id": "mission.alignment", "weight": 1, "area": "mission",
       "outcomes": {"silent": "Complete an objective without notification", "status": "Expose alignment status to ICARUS", "team": "Apply the dark-side allegiance and saber policy"},
       "variants": {

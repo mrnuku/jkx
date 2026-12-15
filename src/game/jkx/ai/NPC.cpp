@@ -2,6 +2,7 @@
 #include "../../Target.h"
 #include "../../ai/AI_Manager.h"
 #include "NPC.h"
+#include "../sp/script/ActorPolicy.h"
 #include "../vehicle/Mount.h"
 #include "../jk3sp/vehicle/Movement.h"
 #include "../sp/ai/Companion.h"
@@ -2687,6 +2688,10 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 	} else if ( idStr::Icmp( field, "SET_WEAPON" ) == 0 && ( value == 1.0f || value == 2.0f ) ) {
 		idThread::ReturnInt( EquipBlaster( value == 2.0f ) );
 		return;
+	} else if ( idStr::Icmp( field, "SET_AGGRESSION" ) == 0 ) {
+		if ( value >= 1 && value < 6 && jkx::ScriptAggression( int( value ) ) ) {
+			spawnArgs.SetInt( "aggression", int( value ) );
+		}
 	} else if ( idStr::Icmp( field, "SET_SHOOTDIST" ) == 0 ) {
 		if ( FLOAT_IS_NAN( value ) ) {
 			idThread::ReturnInt( 0 );
@@ -2811,6 +2816,8 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 			spawnArgs.SetBool( "ignore_alerts", enabled );
 		} else if ( idStr::Icmp( field, "SET_IGNOREPAIN" ) == 0 ) {
 			spawnArgs.SetBool( "ignore_pain", enabled );
+		} else if ( idStr::Icmp( field, "SET_UNDYING" ) == 0 ) {
+			spawnArgs.SetBool( "script_undying", enabled );
 		} else if ( idStr::Icmp( field, "SET_INVINCIBLE" ) == 0 ) {
 			spawnArgs.SetBool( "actor_invincible", enabled );
 		} else if ( idStr::Icmp( field, "SET_PLAYER_USABLE" ) == 0 ) {

@@ -6586,6 +6586,26 @@ static void TestIcarusWalkwaySafetyInsert( ) {
 		   "ICARUS walkway safety INSERT accepted the wrong operand" );
 }
 
+static void TestIcarusActorStats( ) {
+	unsigned char bytes[ 256 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_AGGRESSION" );
+	offset					   = AddIcarusLoopFixtureNumber( bytes, offset, 4 );
+	offset					   = AddIcarusLoopFixtureBlock( bytes, offset, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_UNDYING" );
+	offset					   = AddCameraFixtureText( bytes, offset, "true" );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			output;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "stats", &output, result ),
+		   "ICARUS actor statistics" );
+	output.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( output.bytes.Ptr( ) );
+	Check( strstr( script, "owner.jkxSetActor( \"SET_AGGRESSION\", 4 )" ) &&
+			   strstr( script, "owner.jkxSetActor( \"SET_UNDYING\", 1 )" ),
+		   "ICARUS actor stat values" );
+}
+
 static void TestIcarusAngles( ) {
 	unsigned char bytes[ 192 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
 	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
@@ -8479,6 +8499,7 @@ int main( int argc, char **argv ) {
 	TestIcarusMusicState( );
 	TestIcarusCombatPointCondition( );
 	TestIcarusLocationCondition( );
+	TestIcarusActorStats( );
 	TestIcarusAngles( );
 	TestIcarusTaggedOrigin( );
 	TestIcarusClearAnimationHold( );
