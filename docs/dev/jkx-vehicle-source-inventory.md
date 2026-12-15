@@ -244,3 +244,9 @@ The staged --armed-crash right and left runs held LAND_SR and LAND_SL respective
 Academy [movement](../../references/OpenJK/code/game/g_vehicles.cpp#L2125) and [lateral rams](../../references/OpenJK/code/game/SpeederNPC.cpp#L137) share a 1–4 second shift deadline on the mount. The pilot's [close pass](../../references/OpenJK/code/game/AI_GalakMech.cpp#L550) plays on the vehicle with a separate 2 second pilot gate. The [player projection](../../references/OpenJK/code/game/AI_GalakMech.cpp#L127) uses a native shot trace and a stationary emitter at the obstruction. These are Academy SP decisions. The MP shift call is a TODO in the reference.
 
 Native conversion produced three flyby and fourteen shift bindings. Both Swoop profiles supply soundShift instead of the parser's soundShift1. A slot one draw therefore stays silent. The muted --crash run logged shift 4 at 3552 ms and a 1358 ms cue at X 3071.8 at 8752, ahead of the 9712 wall contact. The cut test logged two cues 1072 ms apart. In --pair --restore the east pilot emitted a 1750 ms flyby at 3024 and both pilots fired after loading. The speeder loop reload and animal turbo checks passed. Ram-triggered audio and listening quality remain unverified.
+
+### Pilot animation capabilities
+
+The [native actor converter](../../src/tools/q3converter/Q3Academy.cpp) binds mounted poses for infantry when present in their own animation library. Five generated models expose BOTH_VS_MOUNTTHROWEE (Saboteur, Gran, Tusken, Noghri and Boba Fett). The armored hazard and rocket rigs have zero BOTH_VS clips. They still use the native seat without a rider pose.
+
+In --pilot-clips the Saboteur with an explicit pilot flag acquired the Swoop at 1344 ms, played MOUNTJUMP_L from 3120 to the 3580 deadline, entered IDLE at 3584 and fired at 3904. This verifies a capable rig independently of default pilot eligibility.
