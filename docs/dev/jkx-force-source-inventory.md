@@ -288,3 +288,7 @@ ReadAcademyScenery imports forcevisible on supported placed models, usable brush
 Academy spin danger takes precedence over ordinary distance power selection. Existing JediForceJK3 and UpdateJediForceJK3 still own power decisions and sustained effects.
 
 Academy Jedi arbitration and nine casting bindings are tracked in the Jedi crosswalk. Power execution stays with existing Force owners.
+
+## Academy animal reactions and Mind Trick
+
+Academy SP wp_saber.cpp uses 10/15/30 seconds for confusion and excludes armed potential pilots from rank-three charm when speeders are available. JKX checks living unoccupied speeders, equipment and Tusken/Noghri exceptions. Outcast retains its existing durations. Only the Academy rank-one animal branch passed a live save/load check. Higher ranks, pilot eligibility and MP equivalence remain unverified.
