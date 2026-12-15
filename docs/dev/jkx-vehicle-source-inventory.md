@@ -143,9 +143,9 @@ The current disposition below supersedes earlier open questions only where a lat
 | Area | Staged evidence | Still open |
 |---|---|---|
 | Import | Five Swoops, two Tauntauns, configurable walker, separate Outcast walker assets. Six Jaden libraries resolve 57 rider aliases each. | Scripted spawns, variant skin selection, equipment effects and nonstandard pilot rigs. |
-| Control | Use, forward and Jump on both legacy walkers and eight Academy profiles. Swoop flat cruise, directional entry deadlines and selected save/reload cases passed. | Banks, ramps, obstructed exits, moving transfers, interruption during boarding, mounted saber actions and unoccupied animal behavior. |
-| Combat | Both legacy banks, configurable walker and Swoop launches. Three medium autonomous walker runs per title. Paired pilots continued shooting after reload. | Verify damage at the target, component visuals, ramming, autonomous avoidance, extended pilot tactics and loss of control. |
-| Presentation | Seated rider and camera checks on four profiles, Classic gauges. | Ammo and targeting feedback, audio, exhaust, damage effects, Stock and full camera transitions. |
+| Control | Use, forward and Jump on both legacy walkers and eight Academy profiles. Swoop ramp traversal, moving jump exits, directional entry, interrupted animal boarding and unoccupied pack travel passed. | Banks, landing response, obstructed exits, moving transfers, mounted saber actions, animal threat reactions and long routes. |
+| Combat | Both legacy banks, configurable walker and Swoop launches. Three medium autonomous walker runs per title. Paired pilot reload, gate detour, contact expiry, stationary target damage, walker component masks and lateral player rams passed. | Projectile joint attribution, damage effects, pilot ramming and hit rates, multiple obstacles, extended tactics and loss of control. |
+| Presentation | Seated rider and camera checks on four profiles, Classic gauges and primary ammunition row. | Empty ammunition and targeting feedback, audio, exhaust, damage effects, Stock and full camera transitions. |
 | Regression | Native policy, material and synthetic map checks. Shared controller stayed in the unified module. | Live stationary gun, mixed-title occupants and multiplayer regression. No campaign or stock maps tested. |
 
 After adding contact expiry, the medium solo pilot boarded at 4704 ms and reached X 114.5. In the paired reload run the two drivers boarded at 2976 and 2992 ms and the trace contained 56 and 50 launches. These are requests accepted by the launch path. They do not measure hits. The course remains deliberately strict about single seat assignment and cooldown continuity across reload.
@@ -189,3 +189,14 @@ Native checks cover 299 and 300 ms and speed 400 versus 401. On the course a 96 
 [Damage](../../src/game/jkx/sp/vehicle/Walker.inl "jkxMount::Damage") attributes joint damage to the actual weighted mesh. Both converted rigs bind head_concussion_charger to r_gun and head_light_blaster_cann to l_gun. Above 40 per side the native saved surface mask hides that mesh only. The retail [driver gate](../../references/OpenJK/code/game/g_weapon.cpp#L1239) checks the charger for primary and light blaster for alternate. [NPC selection](../../references/OpenJK/code/game/AI_Atst.cpp#L235) checks blaster for primary and charger for alternate. Both SP titles have this distinction.
 
 The --components jk2 and jk3 runs with --restore fired muzzle 3 at 40 damage, suppressed mesh bit 0x80 at 41, reloaded, rejected 3 and fired 4. After the other side took 41 damage the mask became 0x90 and only muzzle 1 fired. These tests use joint-directed native damage. They verify the render mask and firing gates, not projectile joint attribution or debris effects. The normal medium Academy autonomous encounter still switched from side to main.
+
+### Interrupted boarding
+
+The [course fixture](../../tools/tests/jkx_vehicle_course.py) applies lethal mount damage after Use but before the recorded boarding deadline. It requires a single reservation, destruction with an empty seat, no vehicle movement command, an on-foot view beyond the old deadline and resumed forward travel.
+
+| Profile | Board / deadline (ms) | Destroyed (ms) | Forward travel after release |
+|---|---|---|---|
+| Tauntaun, --family animal --interrupt-boarding --restore | 2176 / 3086 | 2368 | 245.2 units |
+| Wild Tauntaun, --family wild --interrupt-boarding | 2160 / 3070 | 2336 | 243.8 units |
+
+Both runs used the Academy course. This covers immediate animal destruction. Armored mounts use delayed destruction, so those results do not establish an immediate interruption for a Swoop.

@@ -121,6 +121,35 @@ def components(q4, title, restore):
         raise RuntimeError(f"Walker component state failed {events} {shots}")
 
 
+def interrupt_boarding(q4, family, restore):
+    profile, radius = FAMILIES[family]
+    if profile not in ("tauntaun", "wildtauntaun"):
+        raise ValueError("Boarding interruption requires an animal with immediate destruction")
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                "devmap jk3/vehicle_course", "waitMsec 1200",
+                f'spawn jk3_vehicle_{profile} name ride angle 0 origin "-2500 -768 3" trace_vehicle 1 neverDormant 1 focusLength_enter 80',
+                "waitMsec 450", f"setviewpos {-2500-radius-28} -768 72 0", "waitMsec 400",
+                "openq4_testInput 80 use", "waitMsec 200", "openq4_viewReport"]
+    if restore:
+        commands.extend(["saveGame course_boarding", "wait 15", "loadGame course_boarding", "wait 3"])
+    commands.extend(["damage ride 10000", "waitMsec 250", "openq4_viewReport", "waitMsec 1000",
+                     "openq4_viewReport", "openq4_testInput 1000 run forward 127", "waitMsec 1100",
+                     "openq4_viewReport", "quit"])
+    log = run_course(q4, "vehicle-course-interrupt-" + family, commands)
+    seat = re.findall(r"^boarding (\d+) ride \w+ until=(\d+)", log, re.M)
+    deaths = re.findall(r"^mount (\d+) ride destroyed occupied=(\d)", log, re.M)
+    views = re.findall(r"openq4_viewReport: \d+ origin (\S+).*? vehicle (\d+)", log)
+    print(family, seat, deaths, views)
+    if restore and not re.search(r"loading a v\d+ savegame", log):
+        raise RuntimeError("Boarding reload did not run")
+    if len(seat) != 1 or len(deaths) != 1 or deaths[0][1] != "0":
+        raise RuntimeError("Expected one boarding and one forced release")
+    if not int(seat[0][0]) < int(deaths[0][0]) < int(seat[0][1]) or re.search(r"^drive \d+ ride ", log, re.M):
+        raise RuntimeError("Expected interruption before control transfer")
+    if [v for _, v in views] != ["1", "0", "0", "0"] or float(views[-1][0]) - float(views[-2][0]) < 50:
+        raise RuntimeError("Rider did not regain movement")
+
+
 def jump_off(q4, family):
     if family not in ("animal", "speeder"):
         raise ValueError("Choose animal or speeder for the moving jump")
@@ -427,6 +456,7 @@ if __name__ == "__main__":
     parser.add_argument("--fire", action="store_true")
     parser.add_argument("--autonomous", choices=("jk2", "jk3"))
     parser.add_argument("--detour", action="store_true")
+    parser.add_argument("--interrupt-boarding", action="store_true")
     parser.add_argument("--jump-off", action="store_true")
     parser.add_argument("--ram", choices=("left", "right"))
     parser.add_argument("--ramp", action="store_true")
@@ -438,6 +468,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.components:
         components(args.q4, args.components, args.restore)
+    elif args.interrupt_boarding:
+        interrupt_boarding(args.q4, args.family, args.restore)
     elif args.jump_off:
         jump_off(args.q4, args.family)
     elif args.ram:
