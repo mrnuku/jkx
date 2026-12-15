@@ -47,3 +47,9 @@ The default skin failed at the first lbody surface in models.shader. [Material p
 ## Campaign seat handoff
 
 The [mobile seat](../../src/game/jkx/vehicle/Mount.cpp "jkxMount::AddDriver") accepts one eligible driver. The Q4 controller retains occupancy, binding and clear exit responsibility. The [course fixture](../../tools/tests/jkx_vehicle_course.py) used ordinary Use and Jump on the Academy walker. At 2192 ms the seat accepted player1 and the camera moved behind the walker. At 4480 ms Q4 released it without force. This test isolated handoff, before throttle integration. Moving transfers, direction gates, pilot ownership and destruction remain open.
+
+## Legacy walker travel
+
+[Outcast](../../references/OpenJK/codeJK2/game/g_active.cpp#L2604) and [Academy](../../references/OpenJK/code/game/g_active.cpp#L4616) suppress movement while BOTH_RUN1START has more than 100 ms left. [RunPrePhysics](../../src/game/jkx/vehicle/Mount.cpp "jkxMount::RunPrePhysics") applies the gate to Q4 monster displacement. Use the vehicle converter with --outcast for the separate 23-clip rig. Each family uses the rider's own character underneath the hidden seat.
+
+In the driver course both configurations moved 332 units under 2400 ms of forward run input. The Outcast driver occupied the seat from 2176 to 5424 ms, Academy from 2192 to 5456 ms. Both restored on-foot view after Jump. No autonomous, equipment, hull-on-slopes or damage claim follows. Legacy third-person range is 240. Pitch-dependent height, view fade and exit weapon selection remain open.

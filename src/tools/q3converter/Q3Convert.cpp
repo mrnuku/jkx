@@ -25558,6 +25558,12 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		}
 		return;
 	}
+	if ( !outputNamespace.academy && args.Argc( ) == 2 && !idStr::Cmp( args.Argv( 1 ), "walker-model" ) ) {
+		if ( !ExportLegacyWalker( ) ) {
+			common->Warning( "jkxQ3Convert: missing Outcast walker library" );
+		}
+		return;
+	}
 	if ( outputNamespace.academy && args.Argc( ) >= 4 && !idStr::Cmp( args.Argv( 1 ), "campaign-assets" ) ) {
 		assetSet_t assets;
 		if ( !OpenSources( args.Argv( 2 ), assets ) || !ExportAcademyCampaign( assets, args ) ) {

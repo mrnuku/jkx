@@ -19,9 +19,11 @@
             "game/g_client.cpp:G_DriveATST"
           ],
           "classification": "specialized",
-          "notes": "Transfer control and restore rider inventory and appearance. No mobile runtime owner qualified.",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/vehicle/Mount.cpp:jkxMount::RunPrePhysics",
+          "notes": "Native seats preserve player models. Forward run start gates motion through the final 100 ms. Legacy equipment restoration remains open.",
           "status": {
-            "behavior": "missing"
+            "behavior": "partial"
           }
         },
         "jk2mp": {
@@ -34,9 +36,11 @@
             "game/g_vehicles.cpp:G_DriveATST"
           ],
           "classification": "specialized",
-          "notes": "Transfer control and restore rider inventory and appearance. No mobile runtime owner qualified.",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/vehicle/Mount.cpp:jkxMount::RunPrePhysics",
+          "notes": "Native seats preserve player models. Forward run start gates motion through the final 100 ms. Legacy equipment restoration remains open.",
           "status": {
-            "behavior": "missing"
+            "behavior": "partial"
           }
         },
         "jk3mp": {

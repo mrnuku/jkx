@@ -24,3 +24,25 @@ entityDef mount_animal_position {
 	"eyeOffset" "0 0 124"
 	"driverOffset" "0 0 76"
 }
+
+entityDef misc_atst_drivable {
+	"spawnclass" "jkxMount"
+	"model" "legacy_atst_default"
+	"title" "jk2"
+	"veh_type" "VH_WALKER"
+	"legacy_walker" "1"
+	"def_position" "mount_walker_position"
+	"mins" "-40 -40 0"
+	"maxs" "40 40 272"
+	"health" "800"
+	"veh_cameraRange" "240"
+	"veh_cameraVertOffset" "300"
+	"sound_bone" "origin"
+	"use_combat_bbox" "1"
+}
+
+entityDef academy_atst_drivable {
+	"inherit" "misc_atst_drivable"
+	"title" "jk3"
+	"model" "vehicle_atst_default"
+}
