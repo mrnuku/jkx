@@ -967,29 +967,51 @@ def publish_character_voice(base, run, speaker="rosh"):
     """Use the same profile keys consumed by jkxNPC::BindVoiceProfile."""
     receipt = ROOT / f".tmp/jkx/{speaker}-voice.json"
     game = PROFILE / "jkx"
-    if receipt.exists():
-        for key, digest in json.loads(receipt.read_text()).items():
-            if sha256((RUNTIME / "jkx" / key).read_bytes()).hexdigest() != digest:
+    previous = json.loads(receipt.read_text()) if receipt.exists() else {}
+    if previous:
+        for key, digest in previous.items():
+            path = RUNTIME / "jkx" / key
+            if (not path.is_relative_to(RUNTIME / "jkx") or path.resolve() != path
+                    or sha256(path.read_bytes()).hexdigest() != digest):
                 raise ValueError(f"Changed voice asset {key}")
-        return
+        # ICARUS numbers samples in traversal order. Rebuild the alternate
+        # declarations from both current scripts even when every old file exists.
+        if speaker != "jaden_fmle":
+            return
     keys = campaign_assets(base, run, "voice", speaker)
     keys.remove("jobs/voice.txt")
     commands = []
     for _, path, stem in read_jobs(game / "jobs/voice.txt", {"sound"}):
-        keys.append(f"sound/jk3/{stem}.wav")
+        key = f"sound/jk3/{stem}.wav"
+        if key in previous:
+            continue
+        keys.append(key)
         commands.append(CONVERT + ["sound", str(base), path, stem])
     for key in keys:
         installed = RUNTIME / "jkx" / key
         path = game / key
-        if installed.exists() or installed.resolve() != installed or path.resolve() != path or (
+        if (installed.exists() and key not in previous) or installed.resolve() != installed or path.resolve() != path or (
                 key.endswith(".wav") and path.exists()):
             raise FileExistsError(key)
+    backups = {}
     try:
         for i in range(0, len(commands), 12):
             run(f"{speaker}-voice-{i}", [arg for cmd in commands[i:i+12] for arg in cmd] + ["+quit"])
         for key in keys:
             require_file(game / key)
-        promote_scene(game, RUNTIME / "jkx", keys, {}, receipt)
+            if key in previous:
+                path = RUNTIME / "jkx" / key
+                data = path.read_bytes()
+                if sha256(data).hexdigest() != previous[key]:
+                    raise FileExistsError(path)
+                backups[path] = data
+        try:
+            promote_scene(game, RUNTIME / "jkx", keys, previous, receipt)
+        except BaseException:
+            for path, data in backups.items():
+                if not path.exists():
+                    path.write_bytes(data)
+            raise
     finally:
         for key in keys:
             (game / key).unlink(missing_ok=True)
@@ -1271,9 +1293,13 @@ def main():
         return
     if args.step == "refresh-script":
         refresh_script(args.map, members, base, run)
+        if args.map == "yavin1b":
+            publish_character_voice(base, run, "jaden_fmle")
         return
     if args.step == "refresh":
         refresh_scene(args)
+        if args.map in ("yavin1", "yavin1b") and (RUNTIME / "jkx/maps/jk3/yavin1b.script").exists():
+            publish_character_voice(base, run, "jaden_fmle")
         return
     if args.step == "scripts":
         report = inventory(args.map, members, maps)
@@ -1329,8 +1355,10 @@ def main():
     if args.step == "publish":
         if args.map != "yavin1":
             publish_followup(PROFILE / "jkx", stem=args.map)
-            return
-        publish(PROFILE / "jkx")
+        else:
+            publish(PROFILE / "jkx")
+        if args.map in ("yavin1", "yavin1b") and (RUNTIME / "jkx/maps/jk3/yavin1b.script").exists():
+            publish_character_voice(base, run, "jaden_fmle")
         return
     if args.step == "refresh-students":
         if args.map != "yavin1":
