@@ -2477,6 +2477,10 @@ void Cmd_Teleport_f( const idCmdArgs &args ) {
 	angles.Zero();
 	angles.yaw = ent->GetPhysics()->GetAxis()[ 0 ].ToYaw();
 	origin = ent->GetPhysics()->GetOrigin();
+	// World-space trigger brushes have a zero transform, not a local entity anchor.
+	if ( serverTarget && ent->spawnArgs.GetBool( "brush_trigger" ) && !ent->spawnArgs.FindKey( "origin" ) ) {
+		origin = ent->GetPhysics( )->GetAbsBounds( ).GetCenter( );
+	}
 
 	// openQ4: a driver's position follows its vehicle, so teleporting only the
 	// player left the vehicle behind and the separated driver died (walker,
