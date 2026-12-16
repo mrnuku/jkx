@@ -77,8 +77,13 @@ def validate_starts(maps, stem):
             index = flags[0]["id"]
             marker = (f'"classname" "mp_ctf_{kind}_flag"\n"name" "q3_flag_{index}"\n'
                       f'"q3_source_entity" "{index}"\n"arena_item" "{key}"')
+            marker += f'\n"model" "models/jk3/flags/{side[0]}_flag.md3"\n"skin" ""\n"origin" "'
+            expected_point = tuple(map(float, dict(flags[0]["pairs"])["origin"].split()))
             if text.count(marker) != 1:
-                raise ValueError(f"{stem}: missing or duplicate {key}")
+                raise ValueError(f"{stem}: missing or duplicate {key} or incorrect flag binding")
+            point = tuple(map(float, text.split(marker)[1].split('"', 1)[0].split()))
+            if len(point) != 3 or any(abs(a - b) > 0.001 for a, b in zip(point, expected_point, strict=True)):
+                raise ValueError(f"{stem}: {key} moved from {expected_point} to {point}")
     actual = [(role, int(index), tuple(map(float, xyz.split()))) for role, index, xyz in re.findall(
         r'(?:"classname"|"arena_start") "(info_player_(?:deathmatch|duel[12]?)|team_CTF_\w+)"\n"name" "q3_start_([0-9]+)"\n'
         r'"q3_source_entity" "\2"\n"origin" "([^"]+)"', text)]

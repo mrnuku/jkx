@@ -11812,8 +11812,15 @@ static bool ExportArenaItems( const bspView_t &bsp, const char *base, idStr &out
 			idStr model = item.model;
 			if ( idStr::CheckExtension( item.model, ".md3" ) ) {
 				model = StaticModelPath( item.model, idVec3( 1, 1, 1 ) );
+				// Retail flag models may contain animated cloth. Rebind the native
+				// MD3 material slots without discarding frames or tags.
+				if ( item.flag ) {
+					model.SetFileExtension( "md3" );
+				}
 				if ( converted.FindIndex( model ) < 0 ) {
-					if ( !ExportStaticMd3( base, item.model, NULL, &owned, NULL, NULL, true ) ) {
+					int frames = 0;
+					if ( !ExportStaticMd3( base, item.model, NULL, &owned, NULL, NULL, true,
+										   item.flag ? &frames : NULL ) ) {
 						return false;
 					}
 					converted.Append( model );

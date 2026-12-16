@@ -3435,7 +3435,7 @@
             "game/g_team.c:Team_FragBonuses"
           ],
           "classification": "common",
-          "notes": "Academy conversion preserves both team roles and the two native flag entities. Runtime selection, flag handling and scoring still need qualification.",
+          "notes": "CTF1 compiled with 44 validated team positions, 177 route nodes and both flag bases with original model frames. Runtime selection, flag handling and scoring still need qualification.",
           "status": {
             "spawns": "open",
             "flags": "open",
