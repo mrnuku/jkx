@@ -1220,11 +1220,11 @@ def academy_ctf_starts(jobs, clients, log, arena):
 
         step([f"teleport {defender} q3_trigger_110"], "CTF_LIFT_START")
         segment = observe("CTF_LIFT_START", 4500)
-        # Door 205 spans z=-136..64. Its eight-unit lip leaves 192 units of travel.
+        # Door 205 spans z=-136..64. CM adds one unit at either end before subtracting lip 8.
         samples = re.findall(rf"JKX_MOVE client={defender} .*? z=(-?[.\d]+) .*? x=(-?[.\d]+) y=(-?[.\d]+)", segment)
         heights = [float(z) for z, x, y in samples if abs(float(x)) <= 60 and 420 <= float(y) <= 540]
         bottom = next((i for i, z in enumerate(heights) if abs(z - 64) < 1), None)
-        if bottom is None or not any(abs(z - 256) < 1 for z in heights[bottom + 1:]):
+        if bottom is None or not any(abs(z - 258) < 1 for z in heights[bottom + 1:]):
             raise RuntimeError(f"CTF lift travel {min(heights, default=None)}..{max(heights, default=None)}")
         print("CTF lift travel", min(heights), max(heights))
         step([f"teleport {defender} q3_trigger_198"], "CTF_FALL_START", last=True)
