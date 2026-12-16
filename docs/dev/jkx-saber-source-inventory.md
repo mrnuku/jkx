@@ -1,5 +1,13 @@
 # Lightsaber source inventory and function crosswalk
 
+## SP phase and transition review
+
+Source review on 2026-12-16 checked the original JK2 and JK3 SP tables and both clean OpenJK trees. The registered phase predicate bodies in each title agree with their original releases. The identical `PM_SaberInTransitionAny` bodies call different return tests.
+
+- **Narrow transition.** [Phase](../../src/game/jkx/weapon/SaberMoveController.cpp "jkxSaberMoveController::Phase@1") and both retail predicates include exactly `LS_T1_BR__R` through `LS_T1_BL__L`. Start and return moves are separate.
+- **Combined transition.** Both releases combine start, transition and return. Outcast compares both return bounds to `LS_R_TL2BR`. Academy extends through `LS_R_T2B`. [SaberInTransitionAny](../../src/game/jkx/weapon/SaberMoveData.h "SaberInTransitionAny") implements Outcast’s single return for both titles. Six Academy returns miss this test, including the committed transition-damage conditional and attack-like reflection spread test when other gates permit. Phase recognizes all returns but does not replace these calls. The existing native SaberSweepTest explicitly expects the Outcast result.
+- **Phase versus predicates.** Comparing named cases gives seven Outcast special moves and 51 Academy special moves. Each title also treats its specials as attacks. JKX separates ordinary strikes from specials, recognizes all 51 names across the two special ranges and uses one guard phase for several defensive families. Retail bounce includes deflections except straight down, while the deflection predicate includes down. JKX puts all of them in recoil and [Successor](../../src/game/jkx/weapon/SaberMoveController.cpp "jkxSaberMoveController::Successor") separately tests downward release. Ready, draw and putaway have no dedicated idle phase. These distinctions require inspecting the consumer before replacing any predicate with a phase comparison. The merged classification is partial as a substitute for all eleven predicates. No new gameplay observation is claimed.
+
 ## Shared SP broken response audit
 
 Source review on 2026-12-16 separates the two decisions in M021. Both Raven SP releases use identical response mappings. The first Outcast OpenJK import `a09d4827` changes the attacking top case. OpenJK `260c59c2` retains that change in codeJK2 only.
