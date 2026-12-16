@@ -7825,9 +7825,1625 @@
         "complete": "Mark it complete",
         "isolate": "Reject objectives belonging to another campaign"
       },
+      "blockMap": [
+        {
+          "id": "mission.objectives.sp.1",
+          "mode": "sp",
+          "label": "Script display and status",
+          "relationship": "common",
+          "jk2": [
+            {
+              "symbol": "game/Q3_Interface.cpp:Q3_SetObjective"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/Q3_Interface.cpp:Q3_SetObjective"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/sp/script/Objectives.inl:idPlayer::SetObjective",
+              "descriptor": {
+                "file": "src/game/jkx/sp/script/Objectives.inl",
+                "function": "idPlayer::SetObjective",
+                "usr": "c:@S@idPlayer@F@SetObjective#*1C#I#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 75,
+                "column": 1,
+                "endLine": 144,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "6d8ceca111e36f40fa1b2e978ce3d9f8ec21a1654f15931e88d5da111afd8598",
+                "structure": "b270f8e6deec9e39c1cb07d0893abb13ada9a83fbfcfe4b450fba82eb99ce7bd",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "action",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OBJECTIVE_HIDE",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "action",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OBJECTIVE_SUCCEED_SILENT",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "action",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OBJECTIVE_SUCCEED_SILENT",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "CampaignTitle",
+                    "usr": "c:@S@idGameLocal@F@CampaignTitle#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAME_JK3",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MissionPresentation",
+                    "usr": "c:Objectives.inl@F@MissionPresentation#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "presentation",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "action",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OBJECTIVE_MISSION_FAILED",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "presentation",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "id",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "reason",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FailObjective",
+                    "usr": "c:@S@idPlayer@F@FailObjective#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "reason",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "action",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OBJECTIVE_CLEAR_ALL",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "MatchPrefix",
+                    "usr": "c:@S@idDict@F@MatchPrefix#*1C#*1$@S@idKeyValue#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "objective",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idStr",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetKey",
+                    "usr": "c:@S@idKeyValue@F@GetKey#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "objective",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Delete",
+                    "usr": "c:@S@idDict@F@Delete#*1C#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator const char *",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "key",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetBool",
+                    "usr": "c:@S@idDict@F@SetBool#*1C#b#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "RefreshObjectives",
+                    "usr": "c:@S@idPlayer@F@RefreshObjectives#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "objectiveSystem",
+                    "usr": "c:@S@idPlayer@FI@objectiveSystem"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Delete",
+                    "usr": "c:@S@idDict@F@Delete#*1C#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "CancelEvents",
+                    "usr": "c:@S@idClass@F@CancelEvents#*1$@S@idEventDef#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "HideObjective",
+                    "usr": "c:@S@idPlayer@F@HideObjective#*1C#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "presentation",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "id",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "title",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idStr",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "id",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator const char *",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "key",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ObjectiveState",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "previous",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "action",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator const char *",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "key",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "CampaignTitle",
+                    "usr": "c:@S@idGameLocal@F@CampaignTitle#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAME_JK3",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "id",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OBJECTIVE_FAILED",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OBJECTIVE_COMPLETE",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "status",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetBool",
+                    "usr": "c:@S@idDict@F@SetBool#*1C#b#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "RefreshObjectives",
+                    "usr": "c:@S@idPlayer@F@RefreshObjectives#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "action",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OBJECTIVE_SHOW",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "action",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OBJECTIVE_SUCCEED",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetBool",
+                    "usr": "c:@S@idDict@F@SetBool#*1C#b#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "objectiveSystem",
+                    "usr": "c:@S@idPlayer@FI@objectiveSystem"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "action",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OBJECTIVE_SHOW",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "presentation",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "id",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetStateString",
+                    "usr": "c:@S@idUserInterface@F@SetStateString#*1C#S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "objectiveSystem",
+                    "usr": "c:@S@idPlayer@FI@objectiveSystem"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetLocalizedString",
+                    "usr": "c:@S@idCommon@F@GetLocalizedString#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "common",
+                    "usr": "c:@common"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "title",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetStateString",
+                    "usr": "c:@S@idUserInterface@F@SetStateString#*1C#S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "objectiveSystem",
+                    "usr": "c:@S@idPlayer@FI@objectiveSystem"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "image",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "StateChanged",
+                    "usr": "c:@S@idUserInterface@F@StateChanged#I#b#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "objectiveSystem",
+                    "usr": "c:@S@idPlayer@FI@objectiveSystem"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetBool",
+                    "usr": "c:@S@idDict@F@SetBool#*1C#b#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "objectiveSystem",
+                    "usr": "c:@S@idPlayer@FI@objectiveSystem"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "action",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OBJECTIVE_SUCCEED",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "previous",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OBJECTIVE_VISIBLE",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetStateString",
+                    "usr": "c:@S@idUserInterface@F@SetStateString#*1C#S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "objectiveSystem",
+                    "usr": "c:@S@idPlayer@FI@objectiveSystem"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetLocalizedString",
+                    "usr": "c:@S@idCommon@F@GetLocalizedString#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "common",
+                    "usr": "c:@common"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "title",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "StateChanged",
+                    "usr": "c:@S@idUserInterface@F@StateChanged#I#b#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "objectiveSystem",
+                    "usr": "c:@S@idPlayer@FI@objectiveSystem"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ShowObjective",
+                    "usr": "c:@S@idPlayer@F@ShowObjective#*1C#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "CancelEvents",
+                    "usr": "c:@S@idClass@F@CancelEvents#*1$@S@idEventDef#"
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/sp/script/ObjectiveState.h:ObjectiveState",
+              "descriptor": {
+                "file": "src/game/jkx/sp/script/ObjectiveState.h",
+                "function": "jkx::ObjectiveState",
+                "usr": "c:@N@jkx@F@ObjectiveState#I#I#",
+                "kind": "Function",
+                "context": [],
+                "line": 25,
+                "column": 1,
+                "endLine": 39,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "9adb2e08a3d1526f4e17cb2adcc0848a3a7167a42593f84c04fa51801e48d96d",
+                "structure": "e82cf9a40e70c43392a14890f9e89a298f31930a78001be768ad3a4e8e5a91b3",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "action",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OBJECTIVE_HIDE",
+                    "usr": "c:@N@jkx@E@objectiveAction_t@OBJECTIVE_HIDE"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "previous",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OBJECTIVE_VISIBLE",
+                    "usr": "c:@N@jkx@E@objectiveState_t@OBJECTIVE_VISIBLE"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OBJECTIVE_SHOW",
+                    "usr": "c:@N@jkx@E@objectiveAction_t@OBJECTIVE_SHOW"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OBJECTIVE_VISIBLE",
+                    "usr": "c:@N@jkx@E@objectiveState_t@OBJECTIVE_VISIBLE"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OBJECTIVE_SUCCEED",
+                    "usr": "c:@N@jkx@E@objectiveAction_t@OBJECTIVE_SUCCEED"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OBJECTIVE_SUCCEED_SILENT",
+                    "usr": "c:@N@jkx@E@objectiveAction_t@OBJECTIVE_SUCCEED_SILENT"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "previous",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OBJECTIVE_VISIBLE",
+                    "usr": "c:@N@jkx@E@objectiveState_t@OBJECTIVE_VISIBLE"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OBJECTIVE_COMPLETE",
+                    "usr": "c:@N@jkx@E@objectiveState_t@OBJECTIVE_COMPLETE"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OBJECTIVE_FAIL",
+                    "usr": "c:@N@jkx@E@objectiveAction_t@OBJECTIVE_FAIL"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "previous",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OBJECTIVE_VISIBLE",
+                    "usr": "c:@N@jkx@E@objectiveState_t@OBJECTIVE_VISIBLE"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OBJECTIVE_FAILED",
+                    "usr": "c:@N@jkx@E@objectiveState_t@OBJECTIVE_FAILED"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "previous",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_Objective",
+              "descriptor": {
+                "file": "src/game/jkx/sp/script/PropertyEvents.inl",
+                "function": "idEntity::Event_Objective",
+                "usr": "c:@S@idEntity@F@Event_Objective#*1C#I#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 20,
+                "column": 1,
+                "endLine": 28,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "af42d6bc11724f955edaf8070bd28071c1a9bab53d4c31fc88111d1c07ade824",
+                "structure": "8af580646b0ab78414c59ca8b0ca4984208c826be72c5f620bb9f69bf3213a25",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "GetLocalPlayer",
+                    "usr": "c:@S@idGameLocal@F@GetLocalPlayer#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetObjective",
+                    "usr": "c:@S@idPlayer@F@SetObjective#*1C#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "id",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "action",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ReturnInt",
+                    "usr": "c:@S@idThread"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Warning",
+                    "usr": "c:@S@idGameLocal@F@Warning#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "id",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "action",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ReturnInt",
+                    "usr": "c:@S@idThread"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "mission.objectives.sp.2",
+          "mode": "sp",
+          "label": "Player death and pending status",
+          "relationship": "common",
+          "jk2": [
+            {
+              "symbol": "game/g_objectives.cpp:OBJ_SetPendingObjectives"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/g_objectives.cpp:OBJ_SetPendingObjectives"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/sp/script/Objectives.inl:idPlayer::SetPendingObjectives",
+              "descriptor": {
+                "file": "src/game/jkx/sp/script/Objectives.inl",
+                "function": "idPlayer::SetPendingObjectives",
+                "usr": "c:@S@idPlayer@F@SetPendingObjectives#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 17,
+                "column": 1,
+                "endLine": 44,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "b9d6612456d80be996de405e5d2992b7630e3f74a9cf819e131407cb3de97a94",
+                "structure": "050c78c51c645e1a0cf80c36bf90eb81b305904e34e6eb948b84ad4e90f0961a",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MissionPresentation",
+                    "usr": "c:Objectives.inl@F@MissionPresentation#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "presentation",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "MatchPrefix",
+                    "usr": "c:@S@idDict@F@MatchPrefix#*1C#*1$@S@idKeyValue#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "presentation",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "entry",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "entry",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "MatchPrefix",
+                    "usr": "c:@S@idDict@F@MatchPrefix#*1C#*1$@S@idKeyValue#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "presentation",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "entry",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c_str",
+                    "usr": "c:@S@idStr@F@c_str#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetKey",
+                    "usr": "c:@S@idKeyValue@F@GetKey#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "entry",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idStr",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "id",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator const char *",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "key",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "PendingObjective",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator const char *",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "key",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ObjectiveState",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OBJECTIVE_FAIL",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "CampaignTitle",
+                    "usr": "c:@S@idGameLocal@F@CampaignTitle#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAME_JK3",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "id",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "changed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "changed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "RefreshObjectives",
+                    "usr": "c:@S@idPlayer@F@RefreshObjectives#"
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/sp/script/ObjectiveState.h:PendingObjective",
+              "descriptor": {
+                "file": "src/game/jkx/sp/script/ObjectiveState.h",
+                "function": "jkx::PendingObjective",
+                "usr": "c:@N@jkx@F@PendingObjective#I#",
+                "kind": "Function",
+                "context": [],
+                "line": 21,
+                "column": 1,
+                "endLine": 23,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "e28888465868d15e2e71b103fbe7e8dd67ec26efa19a8e8ccbbd6cab5749683a",
+                "structure": "05ead7ed2615c8d83d95de52cd86b96a6ad50d1fb93429708c8892837cabb94c",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OBJECTIVE_VISIBLE",
+                    "usr": "c:@N@jkx@E@objectiveState_t@OBJECTIVE_VISIBLE"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OBJECTIVE_COMPLETE",
+                    "usr": "c:@N@jkx@E@objectiveState_t@OBJECTIVE_COMPLETE"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OBJECTIVE_FAILED",
+                    "usr": "c:@N@jkx@E@objectiveState_t@OBJECTIVE_FAILED"
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/Player.cpp:idPlayer::Killed",
+              "descriptor": {
+                "file": "src/game/Player.cpp",
+                "function": "idPlayer::Killed",
+                "usr": "c:@S@idPlayer@F@Killed#*$@S@idEntity#S0_#I#&1$@S@idVec3#I#",
+                "kind": "If",
+                "context": [
+                  "CXXMethod",
+                  "Compound"
+                ],
+                "line": 15072,
+                "column": 2,
+                "endLine": 15074,
+                "endColumn": 3,
+                "provisional": false,
+                "fingerprint": "0cfb1e72f55b56706d42e5687b0333208eb54889076a099225e2f4f32a99b54b",
+                "structure": "0b6753c7ad9dc22e70e9946ce0d0eab09ccd686fbb06d8b0d76464c5a680a1fe",
+                "before": "9b79ef879770d9b1308c5ffab8c5cb991c2ed7ce445242514cb0e4510158f2a6",
+                "after": "274a52b7c076c6fe8c713ab1360f13ca70a4def88fe936e836ca5a4723deb51f",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "CampaignTitle",
+                    "usr": "c:@S@idGameLocal@F@CampaignTitle#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TITLE_UNSET",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetPendingObjectives",
+                    "usr": "c:@S@idPlayer@F@SetPendingObjectives#"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "mission.objectives.sp.3",
+          "mode": "sp",
+          "label": "Persist objective flags",
+          "relationship": "common",
+          "jk2": [
+            {
+              "symbol": "game/g_objectives.cpp:OBJ_SaveMissionObjectives"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/g_objectives.cpp:OBJ_SaveMissionObjectives"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/Entity.cpp:idEntity::Save",
+              "descriptor": {
+                "file": "src/game/Entity.cpp",
+                "function": "idEntity::Save",
+                "usr": "c:@S@idEntity@F@Save#*$@S@idSaveGame#1",
+                "kind": "Statements",
+                "context": [
+                  "CXXMethod"
+                ],
+                "line": 913,
+                "column": 2,
+                "endLine": 913,
+                "endColumn": 35,
+                "provisional": false,
+                "width": 1,
+                "fingerprint": "250d1e2e988a410a49de710d7ebe7132b7f8a3a1f48713a2738fe39f4f367a13",
+                "structure": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "before": "86649c470487a587a8b62fbbed19238ae7f83df4d143ecd95390df21a684948c",
+                "after": "8b74745d3c1f9a5fee28b1e0628d085706a7c37601eb6081b6e82878eb1dff64",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "WriteDict",
+                    "usr": "c:@S@idSaveGame@F@WriteDict#*1$@S@idDict#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "savefile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "mission.objectives.sp.4",
+          "mode": "sp",
+          "label": "Restore flags and rebuild display",
+          "relationship": "common",
+          "jk2": [
+            {
+              "symbol": "game/g_objectives.cpp:OBJ_LoadMissionObjectives"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/g_objectives.cpp:OBJ_LoadMissionObjectives"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/Entity.cpp:idEntity::Restore",
+              "descriptor": {
+                "file": "src/game/Entity.cpp",
+                "function": "idEntity::Restore",
+                "usr": "c:@S@idEntity@F@Restore#*$@S@idRestoreGame#",
+                "kind": "Statements",
+                "context": [
+                  "CXXMethod"
+                ],
+                "line": 1056,
+                "column": 2,
+                "endLine": 1056,
+                "endColumn": 34,
+                "provisional": false,
+                "width": 1,
+                "fingerprint": "e95cdf92815aa489497a4c8a65cfc5e4b334c1e3b79ab2e6127b8dcf8ff788da",
+                "structure": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "before": "51ccf299d5fff63ce489314e666247b9693d841dd1c44531a0b97515c5be946b",
+                "after": "5934cd72e2a422d8f3f4a095e5bce2a8ebb453e0ea2745b3062d5b62d7d4eaec",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "ReadDict",
+                    "usr": "c:@S@idRestoreGame@F@ReadDict#*$@S@idDict#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "savefile",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/sp/script/Objectives.inl:idPlayer::RefreshObjectives",
+              "descriptor": {
+                "file": "src/game/jkx/sp/script/Objectives.inl",
+                "function": "idPlayer::RefreshObjectives",
+                "usr": "c:@S@idPlayer@F@RefreshObjectives#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 46,
+                "column": 1,
+                "endLine": 73,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "f2c6d9f3ed91af362cfd4609c08e770c48897b07454b3f64fde7d614caefede4",
+                "structure": "36829c094b6a27f1ed46baa5c581341f2782ee673bfee973a7229087a0067a37",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MissionPresentation",
+                    "usr": "c:Objectives.inl@F@MissionPresentation#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "presentation",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Clear",
+                    "usr": "c:@ST>1#T@idList@F@Clear#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "objectiveNames",
+                    "usr": "c:@S@idInventory@FI@objectiveNames"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "inventory",
+                    "usr": "c:@S@idPlayer@FI@inventory"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Clear",
+                    "usr": "c:@ST>1#T@idList@F@Clear#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "completedObjectives",
+                    "usr": "c:@S@idInventory@FI@completedObjectives"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "inventory",
+                    "usr": "c:@S@idPlayer@FI@inventory"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "MatchPrefix",
+                    "usr": "c:@S@idDict@F@MatchPrefix#*1C#*1$@S@idKeyValue#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "presentation",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "objective",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "objective",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "MatchPrefix",
+                    "usr": "c:@S@idDict@F@MatchPrefix#*1C#*1$@S@idKeyValue#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "presentation",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "objective",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c_str",
+                    "usr": "c:@S@idStr@F@c_str#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetKey",
+                    "usr": "c:@S@idKeyValue@F@GetKey#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "objective",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "id",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OBJECTIVE_VISIBLE",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OBJECTIVE_FAILED",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idObjectiveInfo",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@S@idStr@F@operator=#*1C#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "title",
+                    "usr": "c:@S@idObjectiveInfo@FI@title"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "info",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetLocalizedString",
+                    "usr": "c:@S@idCommon@F@GetLocalizedString#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "common",
+                    "usr": "c:@common"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator const char *",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetValue",
+                    "usr": "c:@S@idKeyValue@F@GetValue#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "objective",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@S@idStr@F@operator=#*1C#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "screenshot",
+                    "usr": "c:@S@idObjectiveInfo@FI@screenshot"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "info",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "presentation",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "id",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OBJECTIVE_COMPLETE",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Append",
+                    "usr": "c:@ST>1#T@idList@F@Append#&1t0.0#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "completedObjectives",
+                    "usr": "c:@S@idInventory@FI@completedObjectives"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "inventory",
+                    "usr": "c:@S@idPlayer@FI@inventory"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "info",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Append",
+                    "usr": "c:@ST>1#T@idList@F@Append#&1t0.0#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "objectiveNames",
+                    "usr": "c:@S@idInventory@FI@objectiveNames"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "inventory",
+                    "usr": "c:@S@idPlayer@FI@inventory"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "info",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "UpdateObjectiveInfo",
+                    "usr": "c:@S@idPlayer@F@UpdateObjectiveInfo#"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "split",
+              "notes": "Native events delegate to player state and a separate death pass. Dictionary serialization replaces per-client chunks.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-objective-state-and-death",
+              "bindings": {
+                "game/Q3_Interface.cpp:Q3_SetObjective": [
+                  "src/game/jkx/sp/script/Objectives.inl:idPlayer::SetObjective",
+                  "src/game/jkx/sp/script/ObjectiveState.h:ObjectiveState",
+                  "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_Objective"
+                ],
+                "game/g_objectives.cpp:OBJ_SetPendingObjectives": [
+                  "src/game/jkx/sp/script/Objectives.inl:idPlayer::SetPendingObjectives",
+                  "src/game/jkx/sp/script/ObjectiveState.h:PendingObjective",
+                  "src/game/Player.cpp:idPlayer::Killed"
+                ],
+                "game/g_objectives.cpp:OBJ_SaveMissionObjectives": [
+                  "src/game/Entity.cpp:idEntity::Save"
+                ],
+                "game/g_objectives.cpp:OBJ_LoadMissionObjectives": [
+                  "src/game/Entity.cpp:idEntity::Restore",
+                  "src/game/jkx/sp/script/Objectives.inl:idPlayer::RefreshObjectives"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Script commands reach the local player through Event_Objective. Killed visits pending slots once. Restore rebuilds the presentation after dictionary restoration.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-objective-state-and-death"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "Visible pending objectives fail on death without rewriting other slots. Title-specific alignment consequences and save continuation are not qualified here.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-objective-state-and-death"
+            }
+          },
           "decisionOwner": "JKX",
           "source": [
             "game/Q3_Interface.cpp:Q3_SetObjective",
@@ -7854,7 +9470,42 @@
           "reference": "jkx-mission-source-inventory.md"
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "split",
+              "notes": "Native events delegate to player state and a separate death pass. Dictionary serialization replaces per-client chunks.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-objective-state-and-death",
+              "bindings": {
+                "game/Q3_Interface.cpp:Q3_SetObjective": [
+                  "src/game/jkx/sp/script/Objectives.inl:idPlayer::SetObjective",
+                  "src/game/jkx/sp/script/ObjectiveState.h:ObjectiveState",
+                  "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_Objective"
+                ],
+                "game/g_objectives.cpp:OBJ_SetPendingObjectives": [
+                  "src/game/jkx/sp/script/Objectives.inl:idPlayer::SetPendingObjectives",
+                  "src/game/jkx/sp/script/ObjectiveState.h:PendingObjective",
+                  "src/game/Player.cpp:idPlayer::Killed"
+                ],
+                "game/g_objectives.cpp:OBJ_SaveMissionObjectives": [
+                  "src/game/Entity.cpp:idEntity::Save"
+                ],
+                "game/g_objectives.cpp:OBJ_LoadMissionObjectives": [
+                  "src/game/Entity.cpp:idEntity::Restore",
+                  "src/game/jkx/sp/script/Objectives.inl:idPlayer::RefreshObjectives"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Script commands reach the local player through Event_Objective. Killed visits pending slots once. Restore rebuilds the presentation after dictionary restoration.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-objective-state-and-death"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "Visible pending objectives fail on death without rewriting other slots. Title-specific alignment consequences and save continuation are not qualified here.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-objective-state-and-death"
+            }
+          },
           "decisionOwner": "JKX",
           "ownershipPlan": {"owner": "JKX", "confidence": "Confirmed", "basis": "Academy objective IDs are resolved in the mission title table."},
           "source": ["game/Q3_Interface.cpp:Q3_SetObjective", "game/g_objectives.cpp:OBJ_SetPendingObjectives", "game/g_objectives.cpp:OBJ_SaveMissionObjectives", "game/g_objectives.cpp:OBJ_LoadMissionObjectives"],
