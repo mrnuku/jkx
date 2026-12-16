@@ -74,6 +74,7 @@ static const idEventDef EV_SetScriptOrigin( "jkxSetScriptOrigin", "v" );
 static const idEventDef EV_AdvanceModelFrame( "<advanceModelFrame>" );
 const idEventDef		EV_SetScriptInvisible( "jkxSetInvisible", "f", 'd' );
 const idEventDef		EV_TrySolid( "jkxTrySolid", NULL, 'd' );
+const idEventDef		EV_RetrySolid( "jkxRetrySolid", NULL, 'd' );
 const idEventDef		EV_MakeNonSolid( "jkxMakeNonSolid", NULL, 'd' );
 const idEventDef		EV_SetBrushVisible( "jkxSetBrushVisible", "f", 'd' );
 static const idEventDef EV_CrystalProperty( "jkxCrystalProperty", "df", 'd' );
@@ -210,6 +211,7 @@ ABSTRACT_DECLARATION( idClass, idEntity )
 	EVENT( EV_AdvanceModelFrame, idEntity::Event_AdvanceModelFrame )
 	EVENT( EV_SetScriptInvisible, idEntity::Event_SetScriptInvisible )
 	EVENT( EV_TrySolid, idEntity::Event_TrySolid )
+	EVENT( EV_RetrySolid, idEntity::Event_RetrySolid )
 	EVENT( EV_MakeNonSolid, idEntity::Event_MakeNonSolid )
 	EVENT( EV_SetBrushVisible, idEntity::Event_SetBrushVisible )
 	EVENT( EV_CrystalProperty, idEntity::Event_CrystalProperty )

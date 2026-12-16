@@ -2195,7 +2195,7 @@ static bool FormatBrushSet( const icarusView_t &script, const icarusInstruction_
 			idStr::snPrintf( line, sizeof( line ),
 							 "\tfloat solid%d = owner.jkxTrySolid();\n"
 							 "\twhile ( solid%d == 0 ) { sys.waitFrame(); if ( !owner ) { return%s; } solid%d = "
-							 "owner.jkxTrySolid(); }\n"
+							 "owner.jkxRetrySolid(); }\n"
 							 "\tif ( solid%d < 0 ) { return%s; }\n",
 							 instruction.offset, instruction.offset, taskBody ? " 0" : "", instruction.offset,
 							 instruction.offset, taskBody ? " 0" : "" );
@@ -3508,7 +3508,8 @@ static bool WriteIcarusLinkedScript( const icarusView_t &script, const char *ste
 					   "scriptEvent float jkxObjective( string id, float action );\n#endif\n"
 					   "#ifndef JKX_NATIVE_SOLIDITY_EVENT\n#define JKX_NATIVE_SOLIDITY_EVENT\n"
 					   "scriptEvent float jkxSetInvisible( float invisible );\n"
-					   "scriptEvent float jkxTrySolid();\n#endif\n"
+					   "scriptEvent float jkxTrySolid();\n#endif\n#ifndef JKX_NATIVE_RETRY_SOLID_EVENT\n#define "
+					   "JKX_NATIVE_RETRY_SOLID_EVENT\nscriptEvent float jkxRetrySolid();\n#endif\n"
 					   "#ifndef JKX_NATIVE_BRUSH_FRAME_EVENT\n#define JKX_NATIVE_BRUSH_FRAME_EVENT\n"
 					   "scriptEvent float jkxSetBrushFrame( float setMode, float value );\n"
 					   "scriptEvent float jkxMakeNonSolid();\n"

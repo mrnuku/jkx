@@ -648,6 +648,7 @@ protected:
 	void Event_SetBrushFrame( int setMode, float value );
 	void Event_SetScriptInvisible( float invisible );
 	void Event_TrySolid( );
+	void Event_RetrySolid( );
 	void Event_MakeNonSolid( );
 	void Event_SetBrushVisible( float value );
 	void Event_CrystalProperty( int property, float value );

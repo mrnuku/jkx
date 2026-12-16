@@ -15,6 +15,7 @@ scriptEvent float jkxNavGoalStatus( string goal );
 scriptEvent float jkxMakeNonSolid();
 scriptEvent float jkxSetInvisible( float invisible );
 scriptEvent float jkxTrySolid();
+scriptEvent float jkxRetrySolid();
 scriptEvent float jkxCameraVector( float pan, vector destination, float seconds );
 namespace jk3 {
 void prepare() {
@@ -57,7 +58,9 @@ void cinematicRequests() {
     vector clearPosition = actor.getOrigin();
     actor.setOrigin( player.getOrigin() );
     if ( actor.jkxTrySolid() != 0 ) { return; }
+    if ( actor.jkxRetrySolid() != 0 ) { return; }
     actor.setOrigin( clearPosition );
+    if ( actor.jkxRetrySolid() != 1 ) { return; }
     if ( actor.jkxTrySolid() != 1 ) { return; }
     sys.println( "TITLE_SOLID_OK" );
     if ( !sys.jkxCameraBegin( "", 90 ) ) { return; }
