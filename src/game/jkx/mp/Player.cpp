@@ -1618,7 +1618,7 @@ idVec3 jkxMultiplayerPlayer::CommandEyePosition( ) const {
 }
 
 // Power Duel has partners even though Q4 runs it as a non-team tournament.
-static bool OnSameTeam( const idPlayer &actor, const idPlayer &target ) {
+bool jkxMultiplayerPlayer::OnSameTeam( const idPlayer &actor, const idPlayer &target ) {
 	if ( rvDuelGameState::PowerDuel( ) && gameLocal.mpGame.GetGameState( ) ) {
 		const rvDuelGameState *duel = static_cast<const rvDuelGameState *>( gameLocal.mpGame.GetGameState( ) );
 		return duel->PairedDuelists( actor.entityNumber, target.entityNumber );
@@ -1627,8 +1627,9 @@ static bool OnSameTeam( const idPlayer &actor, const idPlayer &target ) {
 }
 
 static bool GripTeammateBlocked( const idPlayer &actor, const idPlayer &target ) {
-	return OnSameTeam( actor, target ) && ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP ||
-											!gameLocal.serverInfo.GetBool( "si_teamDamage" ) );
+	return jkxMultiplayerPlayer::OnSameTeam( actor, target ) &&
+		   ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP ||
+			 !gameLocal.serverInfo.GetBool( "si_teamDamage" ) );
 }
 
 idPlayer *jkxMultiplayerPlayer::AimedPlayer( float range ) {

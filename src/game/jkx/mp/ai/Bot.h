@@ -9,7 +9,7 @@ public:
 	static bool StandardBotAI( jkxMultiplayerPlayer &self, const idDict &profile, float skill, idAngles &angles,
 							   usercmd_t &cmd );
 	static bool UsesRoster( );
-	static bool UsesFFACommands( );
+	static bool UsesArenaCommands( );
 	static bool UsesRoutes( );
 	static idStr PlayerDefinition( const char *name );
 	static void FillUserInfoJK3( const char *name, idDict &info );
