@@ -275,3 +275,11 @@ The first two-client FFA2 pass at 100 ms matched 39 and 21 samples, but both nor
 CG_DrawScoreboard delegates to CG_DrawOldScoreboard during held display and intermission. Shared Classic draws the sorted Q4 rows. Local highlight, spectator grouping, warmup, following, votes, team flags and network feedback have shared paths. These remain partial. Native ping/loss and lag flags differ from the rolling samples and oldest-command check. Team votes, relative flag art, portraits, full weapon and power selectors, tournament awards, and Siege and role panels still require work. A HUD sample alone does not qualify those paths.
 
 FFA2 with two clients at 100 ms matched 45 and 23 health and energy samples after the correction. Both showed the two-player board, changed scale to 1.25, switched to Stock and resumed Classic. The scaled capture showed the score clear of the Force dial. Server and client snapshots were unchanged. The observer tests for roles, timed awards and team indicators are separate.
+
+## Multiplayer holdable selection
+
+Both single-player CG_DrawInventorySelect paths read campaign inventory. In both multiplayer games BG_CycleInven skips unavailable tags in each direction and CG_DrawInvenSelect reads the selected tag and possession mask. Academy adds large bacta, jetpack, dispensers, E-Web and cloak. Outcast Classic currently cycles bacta, binoculars and sentry. Academy MP inherited those indices but drew campaign items, so a valid selection could display the wrong icon.
+
+The native Academy HUD export appends seven missing bg_itemlist icons after existing SP media indices. Seeker, normal bacta, binoculars and sentry already have shared declarations. Media availability alone does not establish pickup, selection or use.
+
+The maintained hud step produced 98 image declarations and 102 localized entries. All eleven MP holdable images matched effective retail archive bytes, including the shared shieldwall and both JPEG dispensers. Native material and RBSP fixtures passed. Actual selection rendering remains unverified.
