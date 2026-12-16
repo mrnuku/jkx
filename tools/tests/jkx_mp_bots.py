@@ -428,7 +428,7 @@ def main():
         options.update(si_gameType="CTF" if args.ctf else "Team DM", si_teamDamage=0, g_forceBasedTeams=1)
     if duel:
         options.update(si_gameType="Duel", si_powerDuel=int(args.power_duel), g_duelWeaponDisable=1 << 4,
-                       si_teamDamage=0, duel_fraglimit=10, si_fragLimit=10, g_gameReviewPause=5)
+                       si_spectators=1, si_autoJoin=0, si_allowNoHumans=1, si_teamDamage=0, duel_fraglimit=10, si_fragLimit=10, g_gameReviewPause=5)
     commands = ["+spawnServer", arena]
     if args.gait:
         if args.names or args.route_fixture or args.seconds < 16:
@@ -465,10 +465,11 @@ def main():
         if args.observe:
             shots = OUT / "client1/jkx/ffa_observe.cfg"
             shots.parent.mkdir(exist_ok=True, parents=True)
-            shots.write_text('waitMsec 6000\nscreenshot "screenshots/ffa-observe.png"\n'
+            shots.write_text('waitMsec 6000\nopenq4_reportMPState\nscreenshot "screenshots/ffa-observe.png"\n'
                              'waitMsec 500\nscreenshot "screenshots/ffa-followup.png"\n')
             client, capture = launch(args, "client1", dict(
-                net_port=28991, ui_name="observer", ui_spectate="Spectate" if duel else "Play", com_showFPS=1, com_showLightCount=1,
+                net_port=28991, ui_name="observer", ui_autoJoin=int(not duel),
+                ui_spectate="Spectate" if duel else "Play", com_showFPS=1, com_showLightCount=1,
                 net_forceLatency=args.latency, net_forceJitter=15 if args.latency else 0,
                 net_forceDrop=2 if args.latency else 0, net_forceSeed=40708,
                 g_autoExecAfterMapLoad=shots.name), ["+connect", "127.0.0.1:28990"])
@@ -505,6 +506,8 @@ def main():
             if remote is not None:
                 assert "ERROR:" not in remote and "disconnected from server" not in remote
                 if duel:
+                    if not re.search(rf"MP_LOCAL client={args.bots} .*? spectating=1\b", remote):
+                        raise RuntimeError("Duel observer was not spectating")
                     if "JKX_ITEM_POSE " in remote or "NULL joints on renderEntity" in remote:
                         raise RuntimeError("Unexpected pickup or unbound model on Duel8")
                 elif args.ctf:
