@@ -43,8 +43,8 @@ const char *jkxClassicHud::WeaponHudIcon( const idDict &definition ) {
 }
 
 bool jkxClassicHud::ClassicHudActive( ) {
-	return ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ||
-			 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) &&
+	return ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET || gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ||
+			 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) &&
 		   idStr::Icmp( cg_hudStyle.GetString( ), "classic" ) == 0;
 }
 
@@ -58,7 +58,12 @@ void jkxClassicHud::DrawClassicHud( idPlayer &player, int selected, int switchTi
 		return;
 	}
 	if ( MultiplayerActive( ) ) {
-		if ( !datapad ) {
+		if ( datapad ) {
+			return;
+		}
+		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+			DrawHUDJK3( player, selected, switchTime, NULL );
+		} else {
 			DrawHUDJK2( player, selected, switchTime, false, NULL );
 		}
 		return;

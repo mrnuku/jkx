@@ -184,6 +184,7 @@ public:
 		return predicted.style.saberAnimLevel;
 	}
 
+	bool HasForcePowersJK3MP( ) const;
 	int SaberDrawStyle( ) const {
 		return predicted.style.DrawLevel( );
 	}
