@@ -3283,10 +3283,12 @@
           "source": ["game/bg_misc.c:BG_CycleInven", "cgame/cg_draw.c:CG_DrawInvenSelect"],
           "classification": "specialized",
           "decisionOwner": "JKX",
-          "owner": "src/tools/q3converter/Q3Convert.cpp:ExportAcademyHud",
+          "owner": "src/game/jkx/jk3mp/hud/Inventory.inl:CycleInvenJK3MP",
+          "fixture": "tools/tests/jkx_mp_prediction.py",
+          "reviewed": ["game/bg_misc.c:BG_CycleInven", "cgame/cg_draw.c:CG_DrawInvenSelect"],
           "reference": "jkx-presentation-source-inventory.md#multiplayer-holdable-selection",
-          "notes": "MP item art is imported independently of equipment support. The selector still mixes campaign and Outcast indexes.",
-          "status": {"media": "partial", "cycle": "open", "use": "open"}
+          "notes": "All eleven icons imported. Three replicated holdables have MP tags, selection and impulses. Other item state and pickup priority remain open.",
+          "status": {"media": "implemented", "cycle": "partial", "use": "partial"}
         }
       }
     },

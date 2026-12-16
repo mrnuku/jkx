@@ -154,9 +154,15 @@ static bool HasItem( idPlayer &player, int index ) {
 	return !key[ 0 ] || player.FindInventoryItem( key ) != NULL;
 }
 
+#include "../jk3mp/hud/Inventory.inl"
+
 void jkxClassicHud::InventoryCommand( const idCmdArgs &args ) {
 	if ( MultiplayerActive( ) && gameLocal.GetLocalPlayer( ) ) {
-		jkxClassicMatchHud::InventoryCommand( *gameLocal.GetLocalPlayer( ), args.Argv( 0 ) );
+		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+			CycleInvenJK3MP( *gameLocal.GetLocalPlayer( ), args.Argv( 0 ) );
+		} else {
+			jkxClassicMatchHud::InventoryCommand( *gameLocal.GetLocalPlayer( ), args.Argv( 0 ) );
+		}
 		return;
 	}
 	idPlayer *player = gameLocal.GetLocalPlayer( );
@@ -192,7 +198,20 @@ static void DrawSelection( idPlayer &player, const idDict &layout, int selected,
 	idStaticList<idStr, MAX_WEAPONS> icons;
 	int								 center = -1;
 	const char						*label	= NULL;
-	if ( items ) {
+	const bool						 mpItems = items && player.IsType( jkxMultiplayerPlayer::Type );
+	if ( mpItems ) {
+		const jkxHudState state( static_cast<const jkxMultiplayerPlayer &>( player ) );
+		for ( const academyHoldable_t &item : academyHoldables ) {
+			if ( !( state.*item.owned ) ) {
+				continue;
+			}
+			if ( player.classicSelector.item == item.tag ) {
+				center = icons.Num( );
+				label  = item.label;
+			}
+			icons.Append( va( "jk3/classic/i_icon_%s", item.icon ) );
+		}
+	} else if ( items ) {
 		for ( int i = 0; i < itemCount; ++i ) {
 			if ( !HasItem( player, i ) ) {
 				continue;
@@ -240,10 +259,14 @@ static void DrawSelection( idPlayer &player, const idDict &layout, int selected,
 	}
 	if ( end != player.classicSelector.endTime ) {
 		player.classicSelector.endTime = end;
+		if ( mpItems && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+			gameLocal.Printf( "JKX_MP_ITEM tag=%d icon=%s count=%d\n", player.classicSelector.item,
+							  icons[ center ].c_str( ), icons.Num( ) );
+		}
 		player.StartSoundShader( declManager->FindSound( force || items ? "jk3/hud_select" : "jk3/hud_change" ),
 								 SND_CHANNEL_ITEM, 0, false, NULL );
 	}
-	if ( player.objectiveSystem && label ) {
+	if ( !mpItems && player.objectiveSystem && label ) {
 		player.objectiveSystem->SetStateString( "selector_weapon_name",
 												common->GetLocalizedString( layout.GetString( label ) ) );
 	}
@@ -261,6 +284,10 @@ static void DrawSelection( idPlayer &player, const idDict &layout, int selected,
 		renderSystem->SetColor( colorWhite );
 		jkxClassicHud::ClassicPic( x, 440 - width / 2, width, width,
 								   icons[ ( center + offset + icons.Num( ) ) % icons.Num( ) ], true );
+	}
+	if ( mpItems ) {
+		jkxClassicMatchHud::Text( common->GetLocalizedString( layout.GetString( label ) ), 320, 455, 260,
+								  idVec4( .312f, .75f, .621f, 1.f ) );
 	}
 }
 
