@@ -535,7 +535,12 @@ void rvDuelGameState::Run( void ) {
 			}
 		} else if ( currentState == WARMUP || currentState == INACTIVE || currentState == NEXTGAME ) {
 			PromoteFromQueue();
-			PreferHumanContenders();
+			// AddTournamentPlayer never displaces a seated bot. Keep Q4's
+			// promotion when server rules require a human to leave warmup.
+			if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP || gameLocal.mpGame.IsManagedMatch( ) ||
+				 !gameLocal.serverInfo.GetBool( "si_allowNoHumans" ) ) {
+				PreferHumanContenders( );
+			}
 		} else if ( currentState == GAMEON && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
 					!gameLocal.mpGame.IsManagedMatch( ) ) {
 			// CheckTournament fills vacant seats even after a solo start without warmup.
