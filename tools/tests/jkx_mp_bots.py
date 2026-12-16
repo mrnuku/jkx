@@ -385,10 +385,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--x", type=int, required=True)
-    parser.add_argument("--bots", type=int, choices=(2, 4), default=2)
+    parser.add_argument("--bots", type=int, choices=(2, 3, 4), default=2)
     parser.add_argument("--seconds", type=int, default=25)
     parser.add_argument("--academy", action="store_true", help="Check Academy bot profiles on FFA2")
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--duel", action="store_true", help="Check Academy duelists on Duel8")
+    modes.add_argument("--power-duel", action="store_true", help="Check Academy one-against-two targeting")
     modes.add_argument("--ctf", action="store_true", help="Check flag assignments on Academy CTF1")
     modes.add_argument("--team", action="store_true", help="Check Team FFA target selection on Academy FFA2")
     parser.add_argument("--observe", action="store_true")
@@ -408,6 +410,13 @@ def main():
     arena = "jk3/ffa2" if args.academy else "jk2/ffa_raven"
     if args.ctf:
         arena = "jk3/ctf1"
+    duel = args.duel or args.power_duel
+    if duel:
+        if not args.academy or args.bots != (3 if args.power_duel else 2):
+            parser.error("Use --academy with two Duel bots or three Power Duel bots")
+        arena = "jk3/duel8"
+    elif args.bots == 3:
+        parser.error("Three bots require --power-duel")
     args.hud_arena = arena.split("/")[1]
     args.hud = "ffa"
     args.lock = args.deploy = args.packs = args.empty = args.charge_guard = args.kick = False
@@ -417,6 +426,9 @@ def main():
         if not args.academy or args.bots != 4:
             parser.error("Team modes require --academy --bots 4")
         options.update(si_gameType="CTF" if args.ctf else "Team DM", si_teamDamage=0, g_forceBasedTeams=1)
+    if duel:
+        options.update(si_gameType="Duel", si_powerDuel=int(args.power_duel), g_duelWeaponDisable=1 << 4,
+                       si_teamDamage=0, duel_fraglimit=10, si_fragLimit=10, g_gameReviewPause=5)
     commands = ["+spawnServer", arena]
     if args.gait:
         if args.names or args.route_fixture or args.seconds < 16:
@@ -456,7 +468,7 @@ def main():
             shots.write_text('waitMsec 6000\nscreenshot "screenshots/ffa-observe.png"\n'
                              'waitMsec 500\nscreenshot "screenshots/ffa-followup.png"\n')
             client, capture = launch(args, "client1", dict(
-                net_port=28991, ui_name="observer", ui_spectate="Play", com_showFPS=1, com_showLightCount=1,
+                net_port=28991, ui_name="observer", ui_spectate="Spectate" if duel else "Play", com_showFPS=1, com_showLightCount=1,
                 net_forceLatency=args.latency, net_forceJitter=15 if args.latency else 0,
                 net_forceDrop=2 if args.latency else 0, net_forceSeed=40708,
                 g_autoExecAfterMapLoad=shots.name), ["+connect", "127.0.0.1:28990"])
@@ -488,11 +500,14 @@ def main():
         if args.academy:
             remote = capture.read_text(errors="replace") if client else None
             check_academy_profiles(counts["bots"], args.bots, text, remote)
-            waypoints = 177 if args.ctf else 1707
+            waypoints = 84 if duel else 177 if args.ctf else 1707
             assert f"JK3MP bot trail: {waypoints} waypoints" in text
             if remote is not None:
                 assert "ERROR:" not in remote and "disconnected from server" not in remote
-                if args.ctf:
+                if duel:
+                    if "JKX_ITEM_POSE " in remote or "NULL joints on renderEntity" in remote:
+                        raise RuntimeError("Unexpected pickup or unbound model on Duel8")
+                elif args.ctf:
                     check_pickup_joints(remote)
                 else:
                     check_item_poses(remote)
@@ -513,6 +528,18 @@ def main():
                 counts["flag_orders"] = len(assignments)
             if args.team or args.ctf:
                 counts["enemy_selections"] = check_team_targets(text, args.bots)
+            if duel:
+                starts = re.findall(r"JKX_DUEL_LOADOUT slot=(\d+) life=\d+ health=(\d+) max=\d+ armor=0", text)
+                health = {}
+                for slot, value in starts:
+                    health.setdefault(int(slot), int(value))
+                if sorted(health.values()) != ([100, 100, 150] if args.power_duel else [100, 100]):
+                    raise RuntimeError(f"Unexpected opening seats {health}")
+                targets = re.findall(r"JKX_BOT_TARGET slot=(\d+) target=(\d+)", text)
+                if not targets or any(a == b or int(b) not in health or
+                                      (args.power_duel and health[int(a)] == health[int(b)]) for a, b in targets):
+                    raise RuntimeError(f"Invalid duel targets {targets}")
+                counts["enemy_selections"] = len(targets)
             counts["command_samples"] = len(commands)
             counts["destinations"] = len(re.findall(r"JK3MP bot \d+ trail ", text))
             print(json.dumps(counts))

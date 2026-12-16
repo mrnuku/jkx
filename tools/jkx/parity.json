@@ -16168,10 +16168,13 @@
         },
         "jk3mp": {
           "source": ["game/ai_main.c:SaberCombatHandling"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-bots-source-inventory.md"
+          "classification": "specialized",
+          "notes": "Academy Duel and Power Duel bots request saber attacks, throws and Force via player commands. Stance tactics and defense remain incomplete.",
+          "status": {"rule": "partial"},
+          "reviewed": ["game/ai_main.c:SaberCombatHandling"],
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/mp/ai/Bot.cpp:jkxBot::StandardBotAI",
+          "reference": "jkx-bots-source-inventory.md#academy-duel-bot-decisions"
         }
       }
     },
