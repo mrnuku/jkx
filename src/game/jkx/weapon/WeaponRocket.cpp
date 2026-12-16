@@ -2,7 +2,7 @@
 #include "../../Weapon.h"
 #include "../../Projectile.h"
 #include "WeaponRocket.h"
-#include "../jk2mp/Charge.h"
+#include "../mp/RocketLock.h"
 #include "Weapon.h"
 
 
