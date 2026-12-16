@@ -354,7 +354,7 @@ def check_academy_profiles(names, expected, authority, peer):
         if fields["bot_name"] != name:
             raise RuntimeError(f"Inconsistent roster identity for {name}")
         stem = fields["bot_model"].lower()
-        body = f"JKX_BOT_BODY slot={slot} def=player_bot_jk3_{key} model=mp3bot_{stem}_default_model voice=jk3mp/voice/{key}/death"
+        body = f"JKX_BOT_BODY slot={slot} def=player_bot_jk3_{key.lower()} model=mp3bot_{stem}_default_model voice=jk3mp/voice/{key}/death"
         hilts = f'JKX_HILTS slot={slot} primary={fields["saber1"]} secondary={fields["saber2"]} '
         for text in (authority, peer):
             if text is not None and (body not in text or hilts not in text):
@@ -463,6 +463,12 @@ def main():
             remote = capture.read_text(errors="replace") if client else None
             check_academy_profiles(counts["bots"], args.bots, text, remote)
             assert "JK3MP bot trail: 1707 waypoints" in text
+            if remote is not None:
+                assert "ERROR:" not in remote and "disconnected from server" not in remote
+                check_item_poses(remote)
+                # FFA2's large shield on entity 18 has retail yaw -1, a reserved Q4 pitch value.
+                shield = re.findall(r"JKX_ITEM_POSE id=18 item=item_shield_lrg_instant .*?yaw=(-?[\d.]+)", remote)
+                assert shield and all(abs(float(yaw) % 360 - 359) < 0.1 for yaw in shield), shield
             assert "Invalid bot shortcut" not in text
             commands = re.findall(r"JKX_BOT_COMMAND slot=(\d+) frame=(\d+)", text)
             assert len(set(commands)) == len(commands)
