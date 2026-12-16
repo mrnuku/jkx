@@ -2,6 +2,16 @@
 
 Source baseline: JKX `7e4bfa8b4`, Outcast single-player OpenJK `260c59c2`. Start here for Luke, Tavion, Desann, Reborn and Shadowtrooper decisions. Use the [saber crosswalk](jkx-saber-source-inventory.md) for shared move execution and contact, the [Force crosswalk](jkx-force-source-inventory.md) for power execution, and the [NPC crosswalk](jkx-npc-source-inventory.md) for inherited orders and perception.
 
+## Shared SP reaction voice decisions
+
+Source review on 2026-12-16 covers M079 and M080. Both Raven SP titles and their clean OpenJK counterparts share the bodies in `AI_Jedi.cpp`. Their callers still matter. These are source findings without a new audio or combat trial.
+
+**Deflection**. A living NPC can speak only after the deadline, never at equality. Both games draw once from DEFLECT1 through DEFLECT3 and reserve 3000 ms even if the voice request is suppressed. [PlayDeflectSound](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::PlayDeflectSound") applies the same strict gate, one bounded draw and deadline, including when [PlayNumberedVoice](../../src/game/jkx/ai/NPC.cpp "jkxNPC::PlayNumberedVoice") returns zero. The native voice channel replaces retail task admission. This matches the registered NPC selection rule. Player entity zero can also consume a retail random draw before G_AddVoiceEvent rejects a missing NPC record. No equivalent player draw or global RNG sequence is claimed.
+
+**Throw resistance**. Both helpers request PUSHFAIL without a random draw and reserve the same strict 3000 ms NPC interval. JKX places the voice branch inside [PlayThrowResistance](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::PlayThrowResistance") after animation admission. Outcast calls the helper unconditionally after the resistance effect. Academy’s `wp_saber.cpp` first requires an absent pusher, the current enemy or a different team. The JKX branch lacks this Academy guard. Protected throw targets can receive the no-penalty reaction from the radius scan without that team test. An allied, non-enemy pusher can therefore consume a voice slot or trigger PUSHFAIL when Academy would remain silent. The standard same-team opponent check in ReceiveForceThrow does not cover that separate path.
+
+The two event names lie outside the retail combat and alert talk ranges. Retail checks a pending voice task. JKX tests whether the actor is speaking. The source matches below describe selection and cooldown, without asserting identical channel scheduling.
+
 ## Decision order
 
 In [`Combat`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::Combat"), an active chase jump faces the opponent and returns an attack decision. Otherwise a blocked route can hand the tick to Hunt. On fallthrough, combat timers run before the distance decision. The actor updates enemy memory, checks Grip again because distance can start it, faces, considers evasion, applies movement timers and arbitrates attacks. A distance-phase attack request survives a later hold. These boundaries separate a missing tactical request from a request rejected by movement or saber playback.
