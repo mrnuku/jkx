@@ -19,6 +19,8 @@ enum sourceGridError_t {
 };
 
 struct sourceGridCell_t {
+	void Direction( double direction[ 3 ] ) const;
+
 	unsigned char ambient[ 4 ][ 3 ];
 	unsigned char direct[ 4 ][ 3 ];
 	unsigned char styles[ 4 ];
