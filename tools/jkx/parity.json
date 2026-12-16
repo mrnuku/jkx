@@ -149,29 +149,36 @@
       "variants": {
         "jk2sp": {
           "excluded": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
-          "reference": "jkx-modes-source-inventory.md#academy-multiplayer-specialization"
+          "reference": "jkx-modes-source-inventory.md#siege-spawn-groups"
         },
         "jk2mp": {
           "excluded": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
-          "reference": "jkx-modes-source-inventory.md#academy-multiplayer-specialization"
+          "reference": "jkx-modes-source-inventory.md#siege-spawn-groups"
         },
         "jk3sp": {
           "excluded": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
-          "reference": "jkx-modes-source-inventory.md#academy-multiplayer-specialization"
+          "reference": "jkx-modes-source-inventory.md#siege-spawn-groups"
         },
         "jk3mp": {
           "source": [
             "game/g_saga.c:InitSiegeMode",
-            "game/g_saga.c:SiegeObjectiveCompleted"
+            "game/g_saga.c:SiegeObjectiveCompleted",
+            "game/g_client.c:SP_info_player_siegeteam1",
+            "game/g_client.c:SP_info_player_siegeteam2",
+            "game/g_team.c:SelectRandomTeamSpawnPoint"
           ],
           "classification": "exclusive",
-          "notes": "Academy MP admission and behavior require independent qualification.",
+          "decisionOwner": "JKX",
+          "owner": "src/tools/q3converter/Q3Map.cpp:WriteCollisionMap",
+          "reviewed": ["game/g_client.c:SP_info_player_siegeteam1", "game/g_client.c:SP_info_player_siegeteam2", "game/g_team.c:SelectRandomTeamSpawnPoint"],
+          "fixture": "tools/tests/native/Q3BspTest.cpp",
+          "notes": "Native conversion retains Siege spawn roles, initial activation and target groups. Reinforcement, runtime group toggles and match rules remain open.",
           "status": {
             "objectives": "open",
             "round": "open",
-            "spawns": "open"
+            "spawns": "partial"
           },
-          "reference": "jkx-modes-source-inventory.md#academy-multiplayer-specialization"
+          "reference": "jkx-modes-source-inventory.md#siege-spawn-groups"
         }
       }
     },

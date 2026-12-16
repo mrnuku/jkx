@@ -409,6 +409,7 @@ struct mapStart_t {
 	float origin[ 3 ];
 	float rotation[ 9 ];
 	char  campaignTarget[ 128 ];
+	char  spawnGroup[ 128 ];
 };
 
 struct mapReport_t {
