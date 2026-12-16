@@ -266,7 +266,7 @@ CG_DrawDisconnect P hud.DrawMatch Native match publications. Partial layout and 
 CG_DrawLagometer P hud.DrawMatch Native match publications. Partial layout and lifecycle coverage.
 CG_CenterPrint U - Compare visibility, state source and timing in Classic MP.
 CG_DrawCenterString U - Compare visibility, state source and timing in Classic MP.
-CG_DrawCrosshair U - Compare visibility, state source and timing in Classic MP.
+CG_DrawCrosshair P reticle.DrawReticle Classic multiplayer reaches DrawReticle via PlayerView. Endpoint projection and player color classification are separate.
 CG_WorldCoordToScreenCoordFloat U - Compare visibility, state source and timing in Classic MP.
 CG_WorldCoordToScreenCoord U - Compare visibility, state source and timing in Classic MP.
 CG_SaberClashFlare U - Compare visibility, state source and timing in Classic MP.
@@ -274,7 +274,7 @@ CG_DrawHolocronIcons U - Compare visibility, state source and timing in Classic 
 CG_IsDurationPower U - Compare visibility, state source and timing in Classic MP.
 CG_DrawActivePowers P playerhud.DrawPlayer Available player and held item state only. Retail timing unverified.
 CG_DrawRocketLocking P playerhud.DrawPlayer Available player and held item state only. Retail timing unverified.
-CG_ScanForCrosshairEntity U - Compare visibility, state source and timing in Classic MP.
+CG_ScanForCrosshairEntity P reticle.DrawReticle Classic reticle filters concealed and spectating players. Other target classes remain open.
 CG_DrawCrosshairNames U - Compare visibility, state source and timing in Classic MP.
 CG_DrawSpectator P hud.DrawMatch Native match publications. Partial layout and lifecycle coverage.
 CG_DrawVote P hud.DrawMatch Native match publications. Partial layout and lifecycle coverage.
@@ -350,7 +350,7 @@ CG_CalculateWeaponPosition U - Check weapon presentation separately from gamepla
 CG_LightningBolt U - Check weapon presentation separately from gameplay dispatch.
 CG_AddWeaponWithPowerups U - Check weapon presentation separately from gameplay dispatch.
 CG_AddPlayerWeapon U - Check weapon presentation separately from gameplay dispatch.
-CG_AddViewWeapon U - Check weapon presentation separately from gameplay dispatch.
+CG_AddViewWeapon P b.PresentFirstPersonHilt Local overlay is a JKX option. Retail view selection forces a living saber user into third person.
 CG_DrawIconBackground U - Check weapon presentation separately from gameplay dispatch.
 CG_WeaponCheck U - Check weapon presentation separately from gameplay dispatch.
 CG_WeaponSelectable U - Check weapon presentation separately from gameplay dispatch.
@@ -557,8 +557,8 @@ G_InitBots U - No verified FFA equivalent assigned.
 [cgame/cg_ents.c]
 CG_PositionEntityOnTag U - Outside the bolt flight comparison.
 CG_PositionRotatedEntityOnTag U - Outside the bolt flight comparison.
-CG_SetEntitySoundPosition U - Outside the bolt flight comparison.
-CG_EntityEffects U - Outside the bolt flight comparison.
+CG_SetEntitySoundPosition P b.Think The flying hilt emitter follows the network position. Other continuous sources remain open.
+CG_EntityEffects P b.Think Flying saber spin and return hum use a positional loop. The switch distance differs.
 FX_AddOrientedLine U - Outside the bolt flight comparison.
 FX_DrawPortableShield U - Outside the bolt flight comparison.
 CG_Special U - Outside the bolt flight comparison.

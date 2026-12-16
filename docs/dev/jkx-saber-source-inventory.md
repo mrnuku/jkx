@@ -2662,3 +2662,11 @@ Staged FFA2 with one local client and with two at 100 ms passed the stricter ove
 ### Academy MP leap ownership clarification
 
 The [forward leap](#forward-leap-selection-across-titles) gap concerns the movement request from PM_SaberJumpAttackMove. Academy MP player dispatch and ordinary held contact are active. Neither establishes the forward and vertical launch pair.
+
+## Outcast multiplayer reconciliation
+
+[SubmitBlade](../../src/game/jkx/weapon/SaberMoveController.cpp "jkxSaberMoveController::SubmitBlade") rejects discontinuous history by frame and hilt displacement. [ResolveContacts](../../src/game/jkx/weapon/SaberMoveController.cpp "jkxSaberMoveController::ResolveContacts") runs local speculative bounce separately from the authoritative trace and body parry. Server response is established. Resolving all overlapping blade and body samples in retail order remains partial.
+
+[RunSaberThrow](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::RunSaberThrow") turns at the outgoing hull contact as thrownSaberTouch does. Raven scans MAX_GENTITIES in saberCheckRadiusDamage. [CheckThrownSaberDamage](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::CheckThrownSaberDamage") scans clients only. The first accepted player starts the wound deadline. A non-player object cannot participate in this scan.
+
+[Think](../../src/game/jkx/weapon/WeaponSaber.cpp "jkxWeaponSaber::Think") applies network flight before choosing the held presentation. The held model follows the hand and the blade follows the animated socket. MP retains a broken guard's hilt. SP disarm and dropped-hilt recall cannot be inferred from this path. See [presentation differences](jkx-presentation-source-inventory.md#outcast-multiplayer-reconciliation).
