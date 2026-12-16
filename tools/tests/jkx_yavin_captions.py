@@ -37,14 +37,26 @@ def check():
             assert json.loads(value).strip() not in ("", "#same"), (language, key)
     print("15 languages x 62 references")
     if args.staged:
+        female = {}
+        shaders = (game / "sound/jk3_jaden_fmle.sndshd").read_text()
         for stem in ("yavin1", "yavin1b"):
             script = (game / f"maps/jk3/{stem}.script").read_text()
             markers = re.findall(r"^// ICARUS sample (\S+) (\S+)$", script, re.M)
+            for cue, ref in markers:
+                if ref.lower().startswith("01jak"):
+                    alternate = cue + "_fmle"
+                    sample = f"sound/jk3/jaden_fmle_{ref.lower()}.wav"
+                    match = re.search(rf"^{re.escape(alternate)}\s*\{{([^}}]*)\}}", shaders, re.M)
+                    assert match and sample in match[1].split() and (game / sample).is_file(), cue
+                    female[cue] = alternate
             wanted = {k: CAPTION_KEYS[v.upper()] for k, v in markers if v.upper() in CAPTION_KEYS}
             decls = (game / f"lipsync/jk3_{stem}_captions.lipsync").read_text()
             pairs = re.findall(r'lipSync (\S+)\s*\{\s*text "(\S+)"\s*\}', decls)
             assert wanted and len(wanted) == len(pairs) and wanted == dict(pairs), stem
             print(stem, len(pairs), "bindings,", len(set(wanted.values())), "unique captions")
+        voice = (game / "def/jk3_jaden_fmle_voice.def").read_text()
+        assert female and dict(re.findall(r'"(sound/jk3/[^"]+)" "([^"]+)"', voice)) == female
+        print(len(female), "female Jaden dialogue bindings")
 
 
 if __name__ == "__main__":
