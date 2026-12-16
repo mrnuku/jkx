@@ -161,3 +161,9 @@ The CTF1 export subsequently passed the curved red strip using the existing 8/64
 The Academy arena exporter now retains the original flag MD3 files and rebinds their materials via BindMd3Frames. A binary comparison against assets1.pk3 found only shader name changes. Each flag has two surfaces, 151 vertices and 188 triangles per frame. Blue retains 61 frames and red one, despite the static export counters logging zero for this path. This establishes asset preservation only. CG_Item's 0.7 render scale and carried flag presentation need a live check.
 
 Staged Release scene and dmap commands for ctf1 validated both flag positions, 23 initial and 21 repeat starts (red 15/12, blue 8/9), 177 route nodes and 780 surface projectors. Dmap finished without a pointfile, reporting 9,734 reachable AAS32 areas and 45 unbounded warnings. CTF3 progressed past both compiler directives to textures/yavin/ground_plants. No fallback arena was published.
+
+### Academy spawn occupancy
+
+Academy MP ClientBegin unlinks the joining player before ClientSpawn selects a start. Q4 ServerSpectate restores the player hull at the previous observer position first. [SpotWouldTelefrag](../../src/game/Game_local.cpp "idGameLocal::SpotWouldTelefrag") now ignores a sole self match for Academy MP. A second body still blocks the position. Other variants retain the existing check.
+
+On 39664b0c2 the two-start Academy contact fixture recorded 9,999 telefrag damage on entry. Two 100 ms reruns observed the joining player's own hull on duel_start_0 and duel_start_1 respectively. Both clients entered opposite positions without a telefrag. Both trials failed the later melee contact assertion at 30 units of separation.
