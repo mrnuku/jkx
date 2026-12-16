@@ -16,7 +16,11 @@ void jkxThermalProjectile::Launch( const idVec3 &start, const idVec3 &dir, const
 		gameLocal.Printf( "THERMAL_EVENT %d %d launch %d\n", gameLocal.time, gameLocal.GetSpawnId( this ),
 						  spawnArgs.GetBool( "thermal_alt" ) );
 	}
-	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+	const jkx::gameVariant_t variant = gameLocal.GameVariant( );
+	if ( variant == jkx::gameVariant_t::JK2MP || variant == jkx::gameVariant_t::JK3MP ) {
+		if ( variant == jkx::gameVariant_t::JK3MP ) {
+			spawnArgs.Set( "def_damage", "damage_arena_thermal" );
+		}
 		// WP_FireThermalDetonator leaves the missile immune to splash damage.
 		fl.takedamage = false;
 		if ( !gameLocal.isClient ) {
@@ -89,7 +93,8 @@ void jkxThermalProjectile::Killed( idEntity *, idEntity *, int, const idVec3 &, 
 
 void jkxThermalProjectile::Explode( const trace_t *collision, bool showExplodeFX, idEntity *ignore,
 									const char *sndExplode ) {
-	const bool multiplayer = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP;
+	const jkx::gameVariant_t variant	 = gameLocal.GameVariant( );
+	const bool				 multiplayer = variant == jkx::gameVariant_t::JK2MP || variant == jkx::gameVariant_t::JK3MP;
 	// A terminal snapshot is the result of the server fuse or impact.
 	// Never start a second warning countdown on the receiving client.
 	if ( multiplayer && gameLocal.isClient ) {
