@@ -10331,6 +10331,8 @@ void rvBot::Think( usercmd_t &cmd ) {
 		const bool	 flagGoal	   = !camping && !escaping && jkxBotRoute::CTFTakesPriority( self );
 		const bool	 pursue		   = state.targetId != -1 && !flagGoal && !state.retreatToItem && !camping && !escaping;
 		const bool	 refreshGoal   = jkxBotRoute::UpdateDestination( self, pursue );
+		const bool	 wasRoaming	   = goalType == BOTGOAL_ROAM;
+		const idVec3 previousGoal  = goalOrigin;
 		if ( state.retreatToItem && !escaping && !flagGoal ) {
 			if ( refreshGoal || goalType != BOTGOAL_ROAM || ( origin - goalOrigin ).Length( ) < 32 ||
 				 gameLocal.time >= goalGiveUpTime ) {
@@ -10376,10 +10378,24 @@ void rvBot::Think( usercmd_t &cmd ) {
 				path.Clear( );
 			}
 		}
+		// Corner indices are local to a route. A new waypoint may start farther
+		// away than the old corner. Keep the watchdog on retries of the same leg.
+		if ( goalType == BOTGOAL_ROAM && ( !wasRoaming || previousGoal != goalOrigin ) ) {
+			goalSelectedTime	= gameLocal.time;
+			stuckTime			= gameLocal.time;
+			stuckPathCorner		= -1;
+			stuckCornerDistance = idMath::INFINITY;
+			stuckChecks			= 0;
+			unstickUntil		= 0;
+		}
 		if ( !tracking ) {
 			UpdateAim( self, cmd );
 		}
 		UpdateMovement( self, cmd );
+		if ( cmd.upmove > 0 && bot_debug.GetBool( ) && goalType == BOTGOAL_ROAM ) {
+			gameLocal.Printf( "JKX_BOT_HOP slot=%d time=%d selected=%d unstick=%d dodge=%d\n", clientNum,
+							  gameLocal.time, goalSelectedTime, unstickUntil, dodgeHopActive );
+		}
 		if ( !escaping && tracking && state.strafe && self->pfl.onGround && cmd.upmove == 0 ) {
 			const idVec3 right = aimAngles.ToMat3( )[ 1 ] * ( state.strafe > 0 ? -1.0f : 1.0f );
 			const idVec3 step  = origin + right * 40.0f;
