@@ -15,6 +15,9 @@
 // concrete multiplayer mode classes.
 class idEntity;
 class idPlayer;
+class rvItemCTFFlag;
+
+rvItemCTFFlag *BotObjectiveFindFlag( idPlayer *self, int flagTeam, bool activeOnly, bool baseOnly );
 
 typedef enum {
 	BOTOBJ_NONE,
