@@ -14,6 +14,14 @@ bool jkxBot::UsesRoster( ) {
 	return variant == jkx::gameVariant_t::JK2MP || variant == jkx::gameVariant_t::JK3MP;
 }
 
+bool jkxBot::UsesFFACommands( ) {
+	return UsesRoster( ) && gameLocal.gameType == GAME_DM;
+}
+
+bool jkxBot::UsesRoutes( ) {
+	return gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP || UsesFFACommands( );
+}
+
 static idStr ProfileKey( const char *name ) {
 	idStr key = name;
 	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
@@ -245,6 +253,11 @@ bool jkxBot::StandardBotAI( jkxMultiplayerPlayer &self, const idDict &profile, f
 	const float			  distance = enemy ? ( aim - self.GetEyePosition( ) ).Length( ) : idMath::INFINITY;
 	const int			  weapon   = self.GetCurrentWeapon( );
 	const int			  desired  = jkxBotCombat::BotSelectIdealWeapon( self, profile, enemy, distance );
+	if ( bot_debug.GetInteger( ) && now >= state.nextDecisionReport ) {
+		gameLocal.Printf( "JKX_BOT_COMMAND slot=%d frame=%d weapon=%d desired=%d target=%d\n", self.entityNumber,
+						  gameLocal.framenum, weapon, desired, enemy ? enemy->entityNumber : -1 );
+		state.nextDecisionReport = now + 1000;
+	}
 	if ( desired >= 0 && weapon != desired && now >= state.nextWeaponTime && state.RequestImpulse( cmd, desired ) ) {
 		state.nextWeaponTime = now + 500;
 	}

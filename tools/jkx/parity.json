@@ -16691,11 +16691,14 @@
             "game/ai_main.c:BotAI",
             "game/ai_main.c:StandardBotAI"
           ],
-          "classification": "unresolved",
+          "reviewed": ["game/ai_main.c:BotInputToUserCommand", "game/ai_main.c:BotUpdateInput", "game/ai_main.c:BotAI", "game/ai_main.c:StandardBotAI"],
+          "classification": "specialized",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/mp/ai/Bot.cpp:jkxBot::StandardBotAI",
           "status": {
-            "decision": "open"
+            "decision": "partial"
           },
-          "notes": "Academy dispatch remains disabled. Compare these candidates independently."
+          "notes": "Academy FFA uses the shared per-frame command path with legal player inputs. Full style, power and objective decisions remain open."
         }
       }
     },
