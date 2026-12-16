@@ -2962,9 +2962,503 @@
     {
       "id": "mission.solidity", "weight": 1, "area": "mission",
       "outcomes": {"visibility": "Separate visibility from solid collision", "retry": "Delay solidification while occupied"},
+      "blockMap": [
+        {
+          "id": "mission.solidity.sp.1",
+          "mode": "sp",
+          "label": "Retry occupied solids and clear non-solid contents",
+          "relationship": "common",
+          "jk2": [
+            {
+              "symbol": "game/Q3_Interface.cpp:Q3_SetSolid"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/Q3_Interface.cpp:Q3_SetSolid"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_TrySolid",
+              "descriptor": {
+                "file": "src/game/jkx/sp/script/PropertyEvents.inl",
+                "function": "idEntity::Event_TrySolid",
+                "usr": "c:@S@idEntity@F@Event_TrySolid#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 148,
+                "column": 1,
+                "endLine": 165,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "f290347836a581ac3e66b13c4f4a9fc43d5338a66aa04d0379a3097e463723b8",
+                "structure": "cb43b50b63d7b8e4489d9a4bcf253c392c2680fb8b8926a1d3df0faf38033ec1",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "world",
+                    "usr": "c:@S@idGameLocal@FI@world"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "CampaignTitle",
+                    "usr": "c:@S@idGameLocal@F@CampaignTitle#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TITLE_UNSET",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ReturnInt",
+                    "usr": "c:@S@idThread"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "EntitiesTouchingBounds",
+                    "usr": "c:@S@idGameLocal@F@EntitiesTouchingBounds#*1$@S@idEntity#&1$@S@idBounds#I#**S1_#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetAbsBounds",
+                    "usr": "c:@S@idPhysics@F@GetAbsBounds#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "CONTENTS_BODY",
+                    "usr": "c:@EA@contentsFlags_t@CONTENTS_BODY"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "touching",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "count",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "touching",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetContents",
+                    "usr": "c:@S@idPhysics@F@GetContents#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "touching",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "CONTENTS_BODY",
+                    "usr": "c:@EA@contentsFlags_t@CONTENTS_BODY"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ReturnInt",
+                    "usr": "c:@S@idThread"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetContents",
+                    "usr": "c:@S@idPhysics@F@SetContents#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "CONTENTS_BODY",
+                    "usr": "c:@EA@contentsFlags_t@CONTENTS_BODY"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetClipMask",
+                    "usr": "c:@S@idPhysics@F@SetClipMask#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetClipMask",
+                    "usr": "c:@S@idPhysics@F@GetClipMask#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "CONTENTS_BODY",
+                    "usr": "c:@EA@contentsFlags_t@CONTENTS_BODY"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ReturnInt",
+                    "usr": "c:@S@idThread"
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_MakeNonSolid",
+              "descriptor": {
+                "file": "src/game/jkx/sp/script/PropertyEvents.inl",
+                "function": "idEntity::Event_MakeNonSolid",
+                "usr": "c:@S@idEntity@F@Event_MakeNonSolid#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 167,
+                "column": 1,
+                "endLine": 175,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "a812ce97b40ba3e535df5b28bf195f9eeb88bbe6e0882b91bc09947b4d915eb9",
+                "structure": "9b6a8c3a8035b82239fb9852cdaa72f47070b51ea080d3b27b487bc3d438ff5f",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "world",
+                    "usr": "c:@S@idGameLocal@FI@world"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "isMultiplayer",
+                    "usr": "c:@S@idGameLocal@FI@isMultiplayer"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gameTitle",
+                    "usr": "c:@S@idGameLocal@FI@gameTitle"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TITLE_UNSET",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ReturnInt",
+                    "usr": "c:@S@idThread"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetContents",
+                    "usr": "c:@S@idPhysics@F@SetContents#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsHidden",
+                    "usr": "c:@S@idEntity@F@IsHidden#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "CONTENTS_CORPSE",
+                    "usr": "c:@EA@contentsFlags_t@CONTENTS_CORPSE"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ReturnInt",
+                    "usr": "c:@S@idThread"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "mission.solidity.sp.2",
+          "mode": "sp",
+          "label": "Hide without implicitly restoring solidity",
+          "relationship": "common",
+          "jk2": [
+            {
+              "symbol": "game/Q3_Interface.cpp:Q3_SetInvisible"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/Q3_Interface.cpp:Q3_SetInvisible"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_SetScriptInvisible",
+              "descriptor": {
+                "file": "src/game/jkx/sp/script/PropertyEvents.inl",
+                "function": "idEntity::Event_SetScriptInvisible",
+                "usr": "c:@S@idEntity@F@Event_SetScriptInvisible#f#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 123,
+                "column": 1,
+                "endLine": 144,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "68c19910b20009b3b3d8594688fbf2145169d4f8c6ef27d1ef00a2b2be845bdd",
+                "structure": "865efbdf0f7cd49bcc91dbe70de648fbab0ab367faf6a88f461fdfb4238210f4",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "world",
+                    "usr": "c:@S@idGameLocal@FI@world"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "CampaignTitle",
+                    "usr": "c:@S@idGameLocal@F@CampaignTitle#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TITLE_UNSET",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "invisible",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "invisible",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ReturnInt",
+                    "usr": "c:@S@idThread"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetContents",
+                    "usr": "c:@S@idPhysics@F@GetContents#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@idActor"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "invisible",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Hide",
+                    "usr": "c:@S@idActor@F@Hide#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Show",
+                    "usr": "c:@S@idActor@F@Show#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "invisible",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Hide",
+                    "usr": "c:@S@idEntity@F@Hide#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Show",
+                    "usr": "c:@S@idEntity@F@Show#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetContents",
+                    "usr": "c:@S@idPhysics@F@SetContents#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "invisible",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "contents",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ReturnInt",
+                    "usr": "c:@S@idThread"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "split",
+              "notes": "Solid and nonsolid have separate native events. Visibility has its own event.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-brush-and-frame-decisions",
+              "bindings": {
+                "game/Q3_Interface.cpp:Q3_SetSolid": [
+                  "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_TrySolid",
+                  "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_MakeNonSolid"
+                ],
+                "game/Q3_Interface.cpp:Q3_SetInvisible": [
+                  "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_SetScriptInvisible"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "The script thread retries occupied bounds after a frame in place of a temporary solidifier.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-brush-and-frame-decisions"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "Contents, visibility and retry agree. NPC nonsolid does not clear the body clip-mask bit for the retail eligible case.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-brush-and-frame-decisions"
+            }
+          },
           "source": ["game/Q3_Interface.cpp:Q3_SetSolid", "game/Q3_Interface.cpp:Q3_SetInvisible"],
           "decisionOwner": "JKX",
           "classification": "common",
@@ -2975,7 +3469,32 @@
           "reviewed": ["game/Q3_Interface.cpp:Q3_SetSolid", "game/Q3_Interface.cpp:Q3_SetInvisible"]
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "split",
+              "notes": "Solid and nonsolid have separate native events. Visibility has its own event.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-brush-and-frame-decisions",
+              "bindings": {
+                "game/Q3_Interface.cpp:Q3_SetSolid": [
+                  "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_TrySolid",
+                  "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_MakeNonSolid"
+                ],
+                "game/Q3_Interface.cpp:Q3_SetInvisible": [
+                  "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_SetScriptInvisible"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "The script thread retries occupied bounds after a frame in place of a temporary solidifier.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-brush-and-frame-decisions"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "Contents, visibility and retry agree. NPC nonsolid does not clear the body clip-mask bit for the retail eligible case.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-brush-and-frame-decisions"
+            }
+          },
           "source": ["game/Q3_Interface.cpp:Q3_SetSolid", "game/Q3_Interface.cpp:Q3_SetInvisible"],
           "decisionOwner": "JKX",
           "ownershipPlan": {"owner": "JKX", "confidence": "Confirmed", "basis": "The shared SP adapter controls actor visibility and defers solidity on overlap."},
@@ -3892,9 +4411,610 @@
         "range": "Assign start, end and explicit shader frames independently",
         "playback": "Verify authored switch animation and following activation in game"
       },
+      "blockMap": [
+        {
+          "id": "mission.model-frames.sp.1",
+          "mode": "sp",
+          "label": "Assign frame boundaries and select the current frame",
+          "relationship": "common",
+          "jk2": [
+            {
+              "symbol": "game/Q3_Interface.cpp:Q3_SetStartFrame"
+            },
+            {
+              "symbol": "game/Q3_Interface.cpp:Q3_SetEndFrame"
+            },
+            {
+              "symbol": "game/Q3_Interface.cpp:Q3_SetAnimFrame"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/Q3_Interface.cpp:Q3_SetStartFrame"
+            },
+            {
+              "symbol": "game/Q3_Interface.cpp:Q3_SetEndFrame"
+            },
+            {
+              "symbol": "game/Q3_Interface.cpp:Q3_SetAnimFrame"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_SetBrushFrame",
+              "descriptor": {
+                "file": "src/game/jkx/sp/script/PropertyEvents.inl",
+                "function": "idEntity::Event_SetBrushFrame",
+                "usr": "c:@S@idEntity@F@Event_SetBrushFrame#I#f#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 67,
+                "column": 1,
+                "endLine": 98,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "fbea444d02878cbb901f42242648c3be2ea4634216f8f55987534bd434e598a6",
+                "structure": "a0b0e7194df94f73f9a8717a0847aaa5d7c51e92bb9aa4eabd5e62ac6960732c",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "frames",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "world",
+                    "usr": "c:@S@idGameLocal@FI@world"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "isMultiplayer",
+                    "usr": "c:@S@idGameLocal@FI@isMultiplayer"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gameTitle",
+                    "usr": "c:@S@idGameLocal@FI@gameTitle"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TITLE_UNSET",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "model",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "value",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "value",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "endFrame",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "endFrame",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "setMode",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "setMode",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "setMode",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "value",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "value",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "model",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "setMode",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "setMode",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "value",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "frames",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Warning",
+                    "usr": "c:@S@idGameLocal@F@Warning#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "setMode",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "value",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ReturnInt",
+                    "usr": "c:@S@idThread"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "model",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SHADERPARM_MD3_FRAME",
+                    "usr": "c:RenderWorld.h@SHADERPARM_MD3_FRAME"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "setMode",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetShaderParm",
+                    "usr": "c:@S@idEntity@F@SetShaderParm#I#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "value",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "setMode",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "value",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "setMode",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "value",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetShaderParm",
+                    "usr": "c:@S@idEntity@F@SetShaderParm#I#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "channel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "value",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetShaderParm",
+                    "usr": "c:@S@idEntity@F@SetShaderParm#I#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "channel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SetAnimFrame",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "shaderParms",
+                    "usr": "c:@S@renderEntity_s@FI@shaderParms"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "renderEntity",
+                    "usr": "c:@S@idEntity@FI@renderEntity"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "channel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "endFrame",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "value",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "model",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "CancelEvents",
+                    "usr": "c:@S@idClass@F@CancelEvents#*1$@S@idEventDef#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Event_AdvanceModelFrame",
+                    "usr": "c:@S@idAFAttachment"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "shaderParms",
+                    "usr": "c:@S@renderEntity_s@FI@shaderParms"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "renderEntity",
+                    "usr": "c:@S@idEntity@FI@renderEntity"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "channel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Event_AdvanceModelFrame",
+                    "usr": "c:@S@idAFAttachment"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ReturnInt",
+                    "usr": "c:@S@idThread"
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/sp/script/FramePolicy.h:SetAnimFrame",
+              "descriptor": {
+                "file": "src/game/jkx/sp/script/FramePolicy.h",
+                "function": "jkx::SetAnimFrame",
+                "usr": "c:@N@jkx@F@SetAnimFrame#I#I#I#I#",
+                "kind": "Function",
+                "context": [],
+                "line": 16,
+                "column": 1,
+                "endLine": 21,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "900d6e5c84974bda36d9e4ea274bc5f8193a1dc6b69ceb84dc941a9e0dcd7997",
+                "structure": "77611b28cb91ec474d659515b174ffc7db60d179c096a88453786fb64a223219",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "requested",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "end",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "end",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "requested",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "start",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "requested",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "frame",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_AdvanceModelFrame",
+              "descriptor": {
+                "file": "src/game/jkx/sp/script/PropertyEvents.inl",
+                "function": "idEntity::Event_AdvanceModelFrame",
+                "usr": "c:@S@idEntity@F@Event_AdvanceModelFrame#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 57,
+                "column": 1,
+                "endLine": 65,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "41889919c7200c1e0cfe99152ef7931dd83ed7299e8de1eab52617e44e4f023a",
+                "structure": "9c507f4ee32d0bbbc552d299ff9067758bf721a4cf629f78d13a4ae8a52fcee2",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "shaderParms",
+                    "usr": "c:@S@renderEntity_s@FI@shaderParms"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "renderEntity",
+                    "usr": "c:@S@idEntity@FI@renderEntity"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SHADERPARM_MD3_FRAME",
+                    "usr": "c:RenderWorld.h@SHADERPARM_MD3_FRAME"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "NextModelFrame",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "frame",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "end",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetShaderParm",
+                    "usr": "c:@S@idEntity@F@SetShaderParm#I#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SHADERPARM_MD3_FRAME",
+                    "usr": "c:RenderWorld.h@SHADERPARM_MD3_FRAME"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "next",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "next",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "end",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Event_AdvanceModelFrame",
+                    "usr": "c:@S@idAFAttachment"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "mixed",
+              "notes": "Three SET operations share a mode-based dispatcher, clamp helper and model playback event.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-brush-and-frame-decisions",
+              "bindings": {
+                "game/Q3_Interface.cpp:Q3_SetStartFrame": [
+                  "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_SetBrushFrame",
+                  "src/game/jkx/sp/script/FramePolicy.h:SetAnimFrame",
+                  "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_AdvanceModelFrame"
+                ],
+                "game/Q3_Interface.cpp:Q3_SetEndFrame": [
+                  "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_SetBrushFrame",
+                  "src/game/jkx/sp/script/FramePolicy.h:SetAnimFrame",
+                  "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_AdvanceModelFrame"
+                ],
+                "game/Q3_Interface.cpp:Q3_SetAnimFrame": [
+                  "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_SetBrushFrame",
+                  "src/game/jkx/sp/script/FramePolicy.h:SetAnimFrame",
+                  "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_AdvanceModelFrame"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "The converter selects modes 3, 2 and 0. Model updates replace the pending event while shader values write directly.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-brush-and-frame-decisions"
+            },
+            "behavior": {
+              "result": "matched",
+              "notes": "Valid start writes the displayed frame, end leaves it alone, and explicit requests test the upper bound before the lower bound.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-brush-and-frame-decisions"
+            }
+          },
           "source": [
             "game/Q3_Interface.cpp:Q3_SetStartFrame",
             "game/Q3_Interface.cpp:Q3_SetEndFrame",
@@ -3921,7 +5041,40 @@
           "reference": "jkx-mission-source-inventory.md"
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "mixed",
+              "notes": "Three SET operations share a mode-based dispatcher, clamp helper and model playback event.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-brush-and-frame-decisions",
+              "bindings": {
+                "game/Q3_Interface.cpp:Q3_SetStartFrame": [
+                  "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_SetBrushFrame",
+                  "src/game/jkx/sp/script/FramePolicy.h:SetAnimFrame",
+                  "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_AdvanceModelFrame"
+                ],
+                "game/Q3_Interface.cpp:Q3_SetEndFrame": [
+                  "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_SetBrushFrame",
+                  "src/game/jkx/sp/script/FramePolicy.h:SetAnimFrame",
+                  "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_AdvanceModelFrame"
+                ],
+                "game/Q3_Interface.cpp:Q3_SetAnimFrame": [
+                  "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_SetBrushFrame",
+                  "src/game/jkx/sp/script/FramePolicy.h:SetAnimFrame",
+                  "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_AdvanceModelFrame"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "The converter selects modes 3, 2 and 0. Model updates replace the pending event while shader values write directly.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-brush-and-frame-decisions"
+            },
+            "behavior": {
+              "result": "matched",
+              "notes": "Valid start writes the displayed frame, end leaves it alone, and explicit requests test the upper bound before the lower bound.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-brush-and-frame-decisions"
+            }
+          },
           "source": [
             "game/Q3_Interface.cpp:Q3_SetStartFrame",
             "game/Q3_Interface.cpp:Q3_SetEndFrame",
