@@ -629,6 +629,7 @@ rvVehicleWeapon::rvVehicleWeapon
 */
 rvVehicleWeapon::rvVehicleWeapon ( void ) {
 	zoomGui = NULL;
+	zoomGuiScopeIndex = -2;
 #ifdef _XENON
 	bestEnemy		= 0;
 #endif
@@ -775,9 +776,7 @@ void rvVehicleWeapon::Spawn ( void ) {
 
 	// Zoom
 	zoomFov = spawnArgs.GetInt( "zoomFov", "-1" );
-	zoomGui  = uiManager->FindGui ( spawnArgs.GetString ( "gui_zoom", "" ), true, true );
-	zoomGuiRequested.Clear();
-	UpdateRetainedScope();
+	OpenQ4_InitScopeGui( zoomGui, zoomGuiRequested, spawnArgs, &zoomGuiScopeIndex );
 	zoomTime = spawnArgs.GetFloat ( "zoomTime", ".15" );
 //	wfl.zoomHideCrosshair = spawnArgs.GetBool ( "zoomHideCrosshair", "1" );
 }
@@ -836,7 +835,12 @@ rvVehicleWeapon::UpdateLock
 =====================
 */
 void rvVehicleWeapon::UpdateRetainedScope( void ) {
-	OpenQ4_UpdateScopeGui( zoomGui, zoomGuiRequested, spawnArgs );
+	if ( zoomGuiScopeIndex == -2 ) {
+		zoomGuiScopeIndex = OpenQ4_FindScopeIndex( spawnArgs.GetString( "gui_zoom" ) );
+	}
+	if ( zoomGuiScopeIndex >= 0 ) {
+		OpenQ4_UpdateScopeGui( zoomGui, zoomGuiRequested, spawnArgs );
+	}
 }
 
 void rvVehicleWeapon::UpdateLock ( void ) {
@@ -1091,19 +1095,37 @@ void rvVehicleWeapon::UpdateCursorGUI ( idUserInterface* gui ) const {
 	// thus if the player was in a vehicle, the crosshair was always the player's last held weapon, not the crosshair defined in the vehicle .def.
 	// So I commented the if part out. 
 	//if ( spawnArgs.GetBool( "hide_crosshair", "0" ) ) {
-		gui->SetStateString ( "crossImage", spawnArgs.GetString ( "mtr_crosshair" ) );
-		const idMaterial *material = declManager->FindMaterial( spawnArgs.GetString ( "mtr_crosshair" ) );
-		if ( material ) {
-			material->SetSort( SS_GUI );
-		}			
+		const char *crossImage = spawnArgs.GetString ( "mtr_crosshair" );
+		if ( !cachedCrosshairResolved ) {
+			cachedCrosshairMaterial = declManager->FindMaterial( crossImage );
+			if ( cachedCrosshairMaterial ) {
+				cachedCrosshairMaterial->SetSort( SS_GUI );
+			}
+			cachedCrosshairResolved = true;
+		}
 		
 		// openQ4: the animated crosshair may draw this gun a design of its own
 		crosshairSignals_t signals;
 		GetCrosshairSignals( signals );
+		const char *crossColor = rvAnimatedCrosshair::CursorColor( signals );
+		const int offsetX = spawnArgs.GetInt ( "crosshairOffsetX", "0" );
+		const int offsetY = spawnArgs.GetInt ( "crosshairOffsetY", "0" );
+		if ( lastCursorGui == gui &&
+			 lastCursorCrossColor.Cmp( crossColor ) == 0 &&
+			 lastCursorOffsetX == offsetX &&
+			 lastCursorOffsetY == offsetY &&
+			 idStr::Cmp( gui->State().GetString( "crossImage" ), crossImage ) == 0 ) {
+			return;
+		}
+		gui->SetStateString ( "crossImage", crossImage );
 		gui->SetStateString ( "crossColor", rvAnimatedCrosshair::CursorColor( signals ) );
-		gui->SetStateInt ( "crossOffsetX", spawnArgs.GetInt ( "crosshairOffsetX", "0" ) );
-		gui->SetStateInt ( "crossOffsetY", spawnArgs.GetInt ( "crosshairOffsetY", "0" ) ); 			
- 		gui->StateChanged ( gameLocal.time );
+		gui->SetStateInt ( "crossOffsetX", offsetX );
+		gui->SetStateInt ( "crossOffsetY", offsetY );
+		gui->StateChanged ( gameLocal.time );
+		lastCursorGui = gui;
+		lastCursorCrossColor = crossColor;
+		lastCursorOffsetX = offsetX;
+		lastCursorOffsetY = offsetY;
 	//}
 }
 
@@ -1311,6 +1333,7 @@ void rvVehicleWeapon::Restore ( idRestoreGame* savefile ) {
 	savefile->ReadInt( zoomFov );
 	savefile->ReadUserInterface( zoomGui, &spawnArgs );
 	zoomGuiRequested.Clear();
+	zoomGuiScopeIndex = -2;
 	savefile->ReadFloat( zoomTime );
 }
 
@@ -1443,7 +1466,16 @@ void rvVehicleWeapon::LaunchProjectile( const idVec3& origin, const idVec3& _dir
 	}
 
 	gameLocal.SpawnEntityDef ( *projectileDef, &ent );
-	if ( !ent || !ent->IsType( idProjectile::GetClassType() ) ) {
+	if ( !ent ) {
+		return;
+	}
+	if ( !ent->IsType( idProjectile::GetClassType() ) ) {
+		// Remove what the def spawned and stop launching it, so a bad def warns
+		// once and leaks nothing. Restore looks the def up again.
+		gameLocal.Warning( "vehicle '%s': def_projectile '%s' is not a projectile", parent ? parent->GetName() : "<vehicle>",
+			spawnArgs.GetString( "def_projectile" ) );
+		ent->PostEventMS( &EV_Remove, 0 );
+		projectileDef = NULL;
 		return;
 	}
 										
@@ -2415,11 +2447,14 @@ void rvVehicleHoverpad::RunPhysics ( void ) {
 	float rnd = 0.0f;
 	if ( !position->mInputCmd.forwardmove && !position->mInputCmd.rightmove ) {
 		float angle = DEG2RAD( ( (float)( gameLocal.time % 5000 ) / 5000.0f ) * 360.f );
+		// The shipped game adds these degree values to an angle in radians. The
+		// phases that gives (about 117, 233 and 350 degrees) make the wobble it
+		// shipped with: pitch, roll and heave together, not a pure pitch rock.
 		if ( fl.left ) {
-			angle += idMath::HALF_PI;
+			angle += 90.0f;
 		}
 		if ( fl.front ) {
-			angle += idMath::PI;
+			angle += 180.0f;
 		}
 		rnd = forceRandom * idMath::Sin( angle );
 	}

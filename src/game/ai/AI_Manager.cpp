@@ -82,17 +82,25 @@ void rvAIManager::RunFrame ( void ){
 
 	// Rotate the next K active AIs to the back and stamp them for a complex think this frame
 	// so every active monster gets exact round-robin fairness regardless of entityNumber or count.
+	// Prune corpses, hidden, dormant, stopped, frozen, or noSimpleThink AIs without spending slots.
 	idAI *firstRotated = NULL;
-	for ( int pop = AI_ComplexThinksPerFrame(); pop > 0 && !simpleThink.IsListEmpty(); pop-- ) {
+	int pop = AI_ComplexThinksPerFrame();
+	while ( pop > 0 && !simpleThink.IsListEmpty() ) {
 		idAI *nextAI = simpleThink.Next();
 		if ( nextAI == firstRotated ) {
 			break;
+		}
+		if ( nextAI->aifl.dead || nextAI->IsHidden() || nextAI->fl.isDormant ||
+			!( nextAI->thinkFlags & TH_THINK ) || nextAI->IsFrozenSolid() || nextAI->noSimpleThinkArg ) {
+			nextAI->simpleThinkNode.Remove();
+			continue;
 		}
 		if ( !firstRotated ) {
 			firstRotated = nextAI;
 		}
 		nextAI->complexThinkFrame = gameLocal.framenum;
 		nextAI->simpleThinkNode.AddToEnd ( simpleThink );
+		pop--;
 	}
 
 	// Display current ai speeds
@@ -142,14 +150,14 @@ void rvAIManager::RunFrame ( void ){
 		}
 
 		// DEBUG GRAPHICS
- 		if ( ai_debugMove.GetBool() && b.reach ) {
- 			gameRenderWorld->DebugLine( colorRed, b.reach->start, b.reach->start + idVec3(0,0,40.0f), gameLocal.msec );
+		if ( ai_debugMove.GetBool() && b.reach ) {
+			gameRenderWorld->DebugLine( colorRed, b.reach->start, b.reach->start + idVec3(0,0,40.0f), gameLocal.msec );
 			for ( j=0; j<b.blockers.Num(); j++ ) {
 				if (b.blockers[j].IsValid()) {
- 					gameRenderWorld->DebugArrow( colorRed, b.blockers[j]->GetPhysics()->GetOrigin(), b.reach->start, 8, gameLocal.msec );
+					gameRenderWorld->DebugArrow( colorRed, b.blockers[j]->GetPhysics()->GetOrigin(), b.reach->start, 8, gameLocal.msec );
 				}
 			}
- 		}
+		}
 	}
 	// RAVEN END
 
@@ -202,6 +210,7 @@ void rvAIManager::Clear( void ) {
 	}
 	
 	memset ( &teamTimers, 0, sizeof(teamTimers) );
+	aasStateGeneration++;
 }
 
 /*
@@ -293,12 +302,13 @@ void rvAIManager::ReactToPlayerAttack ( idPlayer* player, const idVec3 &origin, 
 			continue;
 		}
 
-		// Cheap projection & perpendicular distance reject before LineIntersection / TracePoint
+		// Cheap projection & perpendicular distance reject before LineIntersection / TracePoint.
+		// The reject sphere must contain the expanded box, corners included.
 		const idBounds &absBounds = curAI->GetPhysics()->GetAbsBounds();
 		const idVec3 toAI = absBounds.GetCenter() - origin;
 		expandSize = curAI->GetShotAtReactionRange();
-		const float boundRadius = absBounds.GetRadius( absBounds.GetCenter() );
-		const float hitRadius = boundRadius + expandSize;
+		const idBounds expandedBounds = absBounds.Expand( expandSize );
+		const float hitRadius = expandedBounds.GetRadius( absBounds.GetCenter() );
 		const float shotDist = toAI * shotDir;
 		if ( shotDist < -hitRadius || shotDist > curAI->combat.visRange + hitRadius ) {
 			continue;
@@ -309,14 +319,17 @@ void rvAIManager::ReactToPlayerAttack ( idPlayer* player, const idVec3 &origin, 
 		}
 
 		// See if it will pass through an expanded bounding box
-		if ( !absBounds.Expand(expandSize).LineIntersection ( origin, origin + shotDir * curAI->combat.visRange ) ) {
+		if ( !expandedBounds.LineIntersection ( origin, origin + shotDir * curAI->combat.visRange ) ) {
 			 continue;
 		}
 
 		// Ignore shots blocked by solid geometry before reaching the AI
 		if ( shotDist > 0.0f ) {
 			trace_t tr;
-			gameLocal.TracePoint( player, tr, origin, origin + shotDir * shotDist, MASK_OPAQUE, player );
+			idEntity *passEnt = ( player->IsInVehicle() && player->GetVehicleController().GetVehicle() )
+				? static_cast<idEntity *>( player->GetVehicleController().GetVehicle() )
+				: static_cast<idEntity *>( player );
+			gameLocal.TracePoint( player, tr, origin, origin + shotDir * shotDist, MASK_OPAQUE, passEnt );
 			if ( tr.fraction < 1.0f && gameLocal.GetTraceEntity( tr ) != curAI ) {
 				continue;
 			}
@@ -463,7 +476,11 @@ bool rvAIManager::IsSimpleThink ( idAI* ai ) {
 
 	// openQ4: an actor scripted to follow a moving goal needs its path every
 	// frame; a simple think keeps steering at where the goal used to be.
-	if ( ai->noSimpleThinkArg ) {
+	// Also exclude dead, hidden, dormant, stopped, or frozen AIs so they never
+	// enter simpleThink and starve living AIs of complex-think slots.
+	if ( ai->noSimpleThinkArg || ai->aifl.dead || ai->IsHidden() || ai->fl.isDormant ||
+		!( ai->thinkFlags & TH_THINK ) || ai->IsFrozenSolid() ) {
+		ai->simpleThinkNode.Remove();
 		return false;
 	}
 
@@ -561,7 +578,7 @@ bool rvAIManager::ValidateDestination ( idAI* ai, const idVec3& dest, bool skipC
 	
 	ignore = (!skipCurrent && !ai->SkipCurrentDestination ( )) ? ai : NULL;
 
- 	bounds = ai->GetPhysics()->GetBounds ( );
+	bounds = ai->GetPhysics()->GetBounds ( );
 	bounds.TranslateSelf ( dest );
 	bounds.ExpandSelf ( 16.0f );
 
@@ -703,7 +720,9 @@ idEntity* rvAIManager::NearestTeammateEnemy( idActor* from, float maxRange, bool
 				continue;
 			}
 		}
-		if ( !allyEnemy || allyEnemy->health <= 0 || allyEnemy->fl.notarget || allyEnemy->IsHidden() ) {
+		const bool enemyHidden = allyEnemy && allyEnemy->IsHidden() &&
+			!( allyEnemy->IsType( idActor::GetClassType() ) && static_cast<idActor *>( allyEnemy )->IsInVehicle() );
+		if ( !allyEnemy || allyEnemy->health <= 0 || allyEnemy->fl.notarget || enemyHidden ) {
 			continue;
 		}
 		if ( fromAI && !fromAI->IsAllowedTarget( allyEnemy ) ) {
@@ -779,7 +798,9 @@ bool rvAIManager::LocalTeamHasEnemies ( idAI* self, float maxBuddyRange, float m
 		if ( actor->IsType( idAI::GetClassType() ) ) {
 			idAI *allyAI = static_cast<idAI *>( actor );
 			idEntity *allyEnemy = allyAI->GetEnemy();
-			if ( allyEnemy && allyEnemy->health > 0 && !allyEnemy->IsHidden()
+			const bool enemyHidden = allyEnemy && allyEnemy->IsHidden() &&
+				!( allyEnemy->IsType( idActor::GetClassType() ) && static_cast<idActor *>( allyEnemy )->IsInVehicle() );
+			if ( allyEnemy && allyEnemy->health > 0 && !enemyHidden
 				&& ( actorOrigin - allyEnemy->GetPhysics()->GetOrigin() ).LengthSqr() <= maxEnemyRangeSqr ) {
 				if ( !checkPVS ) {
 					return true;

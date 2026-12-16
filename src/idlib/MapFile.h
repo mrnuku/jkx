@@ -166,6 +166,7 @@ public:
 // jsinger: changed to be Lexer instead of idLexer so that we have the ability to read binary files
 	static idMapEntity *	Parse( Lexer &src, bool worldSpawn = false,
 								   int version = CURRENT_MAP_VERSION, bool precacheMaterials = true );
+	static idMapEntity *	ParseEntitiesOnly( Lexer &src, bool worldSpawn, int version, unsigned int &entityGeometryCRC );
 // RAVEN END
 	bool					Write( idFile *fp, int entityNum ) const;
 	int						GetNumPrimitives( void ) const { return primitives.Num(); }
@@ -194,7 +195,7 @@ public:
 							// which is what the game and dmap want, but the editor will want to always
 							// load a .map file
 	bool					Parse( const char *filename, bool ignoreRegion = false, bool osPath = false,
-								   bool precacheMaterials = true );
+								   bool precacheMaterials = true, bool entityOnly = false );
 	// Apply <map>.ent as a complete entity-string replacement, then append
 	// point entities from <map>.entx. Call only after collision geometry loads.
 	bool					ApplyEntityStringFiles( void );
@@ -228,7 +229,7 @@ public:
 	void					RemoveEntities( const char *classname );
 	void					RemoveAllEntities();
 	void					RemovePrimitiveData();
-	bool					HasPrimitiveData() { return hasPrimitiveData; }
+	bool					HasPrimitiveData() const { return hasPrimitiveData; }
 
 // RAVEN BEGIN
 // rjohnson: added export
@@ -281,6 +282,8 @@ ID_INLINE idMapFile::idMapFile( void ) {
 // rhummer: Used to make sure func_groups don't disappear.
 	mHasFuncGroups = false;
 // RAVEN END
+	mHasExportEntities = false;
+	mHasBeenResolved = false;
 	replacementEntityFileTime = 0;
 	extenderEntityFileTime = 0;
 	parsedFromOSPath = false;

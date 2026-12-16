@@ -2358,10 +2358,20 @@ void idProjectile::PlayDetonateEffect( const idVec3& origin, const idMat3& axis,
 			idVec3 down;
 			down = GetPhysics()->GetOrigin() + GetPhysics()->GetGravityNormal()*8.0f;
 			gameLocal.Translation( this, tr, GetPhysics()->GetOrigin(), down, GetPhysics()->GetClipModel(), GetPhysics()->GetClipModel()->GetAxis(), GetPhysics()->GetClipMask(), this );
-			gameLocal.PlayEffect( gameLocal.GetEffect( spawnArgs, "fx_impact", tr.c.materialType ), origin, axis, false, vec3_origin, true, true );
+			gameLocal.PlayEffect( gameLocal.GetEffect( spawnArgs, "fx_impact", tr.c.materialType, tr.c.material ), origin, axis, false, vec3_origin, true, true );
 		} else {
-			gameLocal.PlayEffect( spawnArgs, "fx_impact", origin, axis, false, vec3_origin, true, true );
+			const idMaterial *groundMat = NULL;
+			const rvDeclMatType *groundMatType = NULL;
+			G_ProbeGroundTerrainSurface( this, origin, GetPhysics()->GetGravityNormal(), 48.0f, groundMat, groundMatType );
+			gameLocal.PlayEffect( gameLocal.GetEffect( spawnArgs, "fx_impact", groundMatType, groundMat ), origin, axis, false, vec3_origin, true, true );
 		}
+		return;
+	}
+
+	const idMaterial *groundMat = NULL;
+	const rvDeclMatType *groundMatType = NULL;
+	if ( G_ProbeGroundTerrainSurface( this, origin, GetPhysics()->GetGravityNormal(), 48.0f, groundMat, groundMatType ) ) {
+		gameLocal.PlayEffect( gameLocal.GetEffect( spawnArgs, "fx_detonate", groundMatType, groundMat ), origin, axis, false, vec3_origin, true, true );
 		return;
 	}
 

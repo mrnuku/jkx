@@ -279,6 +279,7 @@ public:
 
 	// Zoom
 	idUserInterface*	GetZoomGui					( void ) const;
+	void				UpdateRetainedScope			( void );
 	float				GetZoomTime					( void ) const;
 	int					GetZoomFov					( void ) const;
 
@@ -373,7 +374,6 @@ public:
 	// openQ4 VR: this draw's view model joints with its arms meeting the
 	// body the headset shows (vr_body); NULL to draw the model as it is.
 	const idJointMat *	PoseVRArms					( const idJointMat *joints, int numJoints, const idVec3 &origin, const idMat3 &axis, int &hideSurfaces );
-	static void			ShortenVRViewForearm		( const vrViewArm_t &arm, float scale, idJointMat *joints );
 	bool				VROffHandBusy				( void ) const;
 	// openQ4 VR: the free support hand's index fingertip as this frame drew
 	// it (PoseVRArms), in its controller's frame (forward, left, up; units).
@@ -467,6 +467,7 @@ public:
 	// zoom
     int								zoomFov;				// variable zoom fov per weapon (-1 is no zoom)
 	idStr						zoomGuiRequested; // transient backend selection; rebuilt after restore
+	int								zoomGuiScopeIndex;		// transient scope slot cache (-2 unknown, -1 none, 0..2 stock scope)
 	idUserInterface*				zoomGui;				// whether or not to overlay a zoom scope
 	float							zoomTime;				// time it takes to zoom in
 

@@ -35,18 +35,19 @@ If you have questions concerning this license or the applicable additional terms
 #import <TargetConditionals.h>
 #if TARGET_OS_IPHONE
 // idlib's Math.h undefines INFINITY (using idMath::INFINITY); restore it only
-// across Apple's Metal headers which reference C INFINITY.
+// across Apple's UIKit headers which may transitively reference C INFINITY.
 #ifndef INFINITY
 #define INFINITY __builtin_inff()
 #define OPENQ4_APPLE_RESTORED_INFINITY 1
 #endif
 #import <UIKit/UIKit.h>
-#import <Metal/Metal.h>
 #import <os/proc.h>
 #ifdef OPENQ4_APPLE_RESTORED_INFINITY
 #undef INFINITY
 #undef OPENQ4_APPLE_RESTORED_INFINITY
 #endif
+// not AppleMobileCore.h: Str.h's snprintf macro breaks it after precompiled.h
+#include "AppleJetsamBudget.h"
 #else
 #import <AppKit/AppKit.h>
 #import <OpenGL/OpenGL.h>
@@ -824,6 +825,83 @@ const char *Sys_DefaultSavePath( void ) {
 
 /*
 ==============
+Sys_DefaultCachePath
+==============
+*/
+const char *Sys_DefaultCachePath( void ) {
+	static idStr cachepath;
+#if TARGET_OS_IPHONE
+	@autoreleasepool {
+		NSArray<NSString *> *paths = NSSearchPathForDirectoriesInDomains( NSCachesDirectory, NSUserDomainMask, YES );
+		NSString *cachesPath = [paths firstObject];
+		if ( cachesPath != nil ) {
+			const char *fsPath = [cachesPath fileSystemRepresentation];
+			if ( fsPath != NULL && fsPath[0] != '\0' ) {
+				cachepath = fsPath;
+				return cachepath.c_str();
+			}
+		}
+	}
+#endif
+	idStr home;
+	if ( Sys_GetMacOSHomeDirectory( home ) ) {
+		idStr candidate = home;
+		candidate.AppendPath( "Library" );
+		candidate.AppendPath( "Caches" );
+#if defined( ID_DEMO_BUILD )
+		candidate.AppendPath( "openQ4 Demo" );
+#else
+		candidate.AppendPath( "openQ4" );
+#endif
+		cachepath = candidate;
+		return cachepath.c_str();
+	}
+	cachepath.Clear();
+	return cachepath.c_str();
+}
+
+/*
+==============
+Sys_DefaultPicturesPath
+==============
+*/
+const char *Sys_DefaultPicturesPath( void ) {
+	static idStr picturesPath;
+#if !TARGET_OS_IPHONE
+	idStr home;
+	if ( Sys_GetMacOSHomeDirectory( home ) ) {
+		picturesPath = home;
+		picturesPath.AppendPath( "Pictures" );
+		picturesPath.AppendPath( "openQ4" );
+		return picturesPath.c_str();
+	}
+#endif
+	picturesPath.Clear();
+	return picturesPath.c_str();
+}
+
+/*
+==============
+Sys_DefaultVideosPath
+==============
+*/
+const char *Sys_DefaultVideosPath( void ) {
+	static idStr videosPath;
+#if !TARGET_OS_IPHONE
+	idStr home;
+	if ( Sys_GetMacOSHomeDirectory( home ) ) {
+		videosPath = home;
+		videosPath.AppendPath( "Movies" );
+		videosPath.AppendPath( "openQ4" );
+		return videosPath.c_str();
+	}
+#endif
+	videosPath.Clear();
+	return videosPath.c_str();
+}
+
+/*
+==============
 Sys_DefaultBasePath
 ==============
 */
@@ -881,7 +959,9 @@ Sys_GetProcessorId
 cpuid_t Sys_GetProcessorId( void ) {
 	cpuid_t cpuid = CPUID_GENERIC;
 #if defined( __i386__ ) || defined( __x86_64__ )
-	cpuid = (cpuid_t)( cpuid | CPUID_INTEL | CPUID_MMX | CPUID_SSE | CPUID_SSE2 | CPUID_SSE3 | CPUID_HTT | CPUID_CMOV | CPUID_FTZ | CPUID_DAZ );
+	// CPUID_FTZ and CPUID_DAZ stay clear: Sys_FPU_SetFTZ and Sys_FPU_SetDAZ
+	// leave MXCSR alone, so float results match the other platforms.
+	cpuid = (cpuid_t)( cpuid | CPUID_INTEL | CPUID_MMX | CPUID_SSE | CPUID_SSE2 | CPUID_SSE3 | CPUID_HTT | CPUID_CMOV );
 #elif defined( __ppc__ ) || defined( __ppc64__ )
 	cpuid = (cpuid_t)( cpuid | CPUID_ALTIVEC );
 #endif
@@ -1009,14 +1089,7 @@ int Sys_GetVideoRam( void ) {
 #if TARGET_OS_IPHONE
 	// On iOS/iPadOS/visionOS unified-memory hardware, the binding limit is the
 	// Jetsam process memory allowance rather than total GPU addressable memory.
-	@autoreleasepool {
-		const uint64_t availBytes = static_cast<uint64_t>( os_proc_available_memory() );
-		if ( availBytes == 0 ) {
-			return 512;
-		}
-		const uint64_t budgetMB = ( availBytes / ( 1024ULL * 1024ULL ) ) / 3ULL;
-		return static_cast<int>( Min( budgetMB, static_cast<uint64_t>( idMath::INT_MAX ) ) );
-	}
+	return openq4::apple::ComputeJetsamBudgetMB( static_cast<std::uint64_t>( os_proc_available_memory() ) );
 #else
 	CGLRendererInfoObj rendererInfo = NULL;
 	GLint rendererCount = 0;
@@ -1127,6 +1200,24 @@ void Sys_SetClipboardData( const char *string ) {
 	}
 
 	[pasteboard setString:clipboardString forType:NSPasteboardTypeString];
+}
+
+bool Sys_SetClipboardImage( const unsigned char *rgbBottomUp, int width, int height, const unsigned char *pngData, int pngBytes ) {
+	(void)rgbBottomUp;
+	(void)width;
+	(void)height;
+	if ( pngData == NULL || pngBytes <= 0 ) {
+		return false;
+	}
+	@autoreleasepool {
+		NSData *data = [NSData dataWithBytes:pngData length:static_cast<NSUInteger>( pngBytes )];
+		if ( data == nil ) {
+			return false;
+		}
+		NSPasteboard *pasteboard = [NSPasteboard generalPasteboard];
+		[pasteboard clearContents];
+		return [pasteboard setData:data forType:NSPasteboardTypePNG] != NO;
+	}
 }
 #endif
 

@@ -1246,6 +1246,10 @@ void idSoundEmitterLocal::Init( int i, idSoundWorldLocal* sw )
 	cachedPointAreaOrigin.Zero();
 	cachedPointArea = -1;
 	cachedPointAreaValid = false;
+	cachedLiquidTestFn = NULL;
+	cachedLiquidOrigin.Zero();
+	cachedLiquidSubmerged = false;
+	cachedLiquidValid = false;
 	spatializedDistance = 0.0f;
 	spatializedOrigin.Zero();
 	occludingPortalCount = 0;
@@ -1535,7 +1539,19 @@ void idSoundEmitterLocal::Update( int currentTime )
 			// because this is already the per-emitter geometry step, and it is the same thread.
 			if( soundWorld->liquidTest != NULL )
 			{
-				const bool emitterSubmerged = soundWorld->liquidTest( origin );
+				bool emitterSubmerged;
+				if( cachedLiquidValid && cachedLiquidTestFn == soundWorld->liquidTest && cachedLiquidOrigin == origin )
+				{
+					emitterSubmerged = cachedLiquidSubmerged;
+				}
+				else
+				{
+					emitterSubmerged = soundWorld->liquidTest( origin );
+					cachedLiquidTestFn = soundWorld->liquidTest;
+					cachedLiquidOrigin = origin;
+					cachedLiquidSubmerged = emitterSubmerged;
+					cachedLiquidValid = true;
+				}
 				crossesLiquidBoundary = ( emitterSubmerged != soundWorld->underwaterActive );
 			}
 			else
@@ -1649,6 +1665,7 @@ void idSoundEmitterLocal::UpdateEmitter( const idVec3& origin, const idVec3& vel
 	{
 		this->origin = origin;
 		cachedPointAreaValid = false;
+		cachedLiquidValid = false;
 	}
 	this->velocity = velocity;
 	this->emitterId = listenerId;
@@ -1745,16 +1762,8 @@ int idSoundEmitterLocal::StartSound( const idSoundShader* shader, const s_channe
 	soundShaderParms_t	chanParms;
 	chanParms = shader->parms;
 	OverrideParms( &chanParms, &parms, &chanParms );
-	if( parms.frequencyShift == 0.0f && ( shader->minFrequencyShift != 1.0f || shader->maxFrequencyShift != 1.0f ) )
-	{
-		const float minShift = SoundSanitizePositiveValue( shader->minFrequencyShift, 1.0f );
-		const float maxShift = SoundSanitizePositiveValue( shader->maxFrequencyShift, minShift );
-		const float lowShift = Min( minShift, maxShift );
-		const float highShift = Max( minShift, maxShift );
-		chanParms.frequencyShift = ( highShift > lowShift )
-			? ( lowShift + ( highShift - lowShift ) * idMath::ClampFloat( 0.0f, 1.0f, soundSystemLocal.random.RandomFloat() ) )
-			: lowShift;
-	}
+	// Retail never reads a shader's frequencyshift min/max at playback; they are
+	// decl metadata only, so the authored pitch plays unless parms override it.
 	chanParms.soundShaderFlags |= shaderFlags;
 	if( chanParms.soundShaderFlags & SSF_LOCAL_ONLY )
 	{
@@ -1853,6 +1862,12 @@ int idSoundEmitterLocal::StartSound( const idSoundShader* shader, const s_channe
 				}
 				channels.RemoveIndex( i );
 				soundWorld->FreeSoundChannel( chan );
+				// The returns below can leave a freed emitter empty, and Update skips
+				// empty emitters; AllocSoundEmitter re-checks the slot before reuse.
+				if( canFree && channels.Num() == 0 )
+				{
+					soundWorld->NoteFreeEmitterHint( index );
+				}
 				break;
 			}
 		}

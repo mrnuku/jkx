@@ -173,7 +173,8 @@ bool SnapshotLexicalForms(const std::string& source) {
 		if (p < source.size() && source[p] == '.') { ++p; if (!digit()) return false; while (digit()) ++p; }
 		if (p < source.size() && (source[p] == 'e' || source[p] == 'E')) {
 			++p; if (p < source.size() && (source[p] == '+' || source[p] == '-')) ++p;
-			if (!digit()) return false; while (digit()) ++p;
+			if (!digit()) return false;
+			while (digit()) ++p;
 		}
 		if (p < source.size() && std::string_view(",]} \t\r\n").find(source[p]) == std::string_view::npos) return false;
 		i = p-1;
@@ -491,7 +492,7 @@ class Renderer final : public Rml::RenderInterface, public ImageSamplingInterfac
 public:
 	Renderer(Host& h, RuntimeStatistics& statistics) : host(h), statistics(statistics) {}
 	bool SubmitLinearMask(const LinearMask& mask, std::shared_ptr<const LinearMask> live) override {
-		if (failed || stack.empty() || !stack.back().pending || !stack.back().draws.empty() ||
+		if (failed || stack.empty() || !stack.back().pending || stack.back().backdropDeferred || !stack.back().draws.empty() ||
 			(clipMaskEnabled && clipPolygon.count) || !host.CanDrawLinearMask()) return false;
 		if (!live) InvalidateFrame();
 		RecordedDraw draw; draw.linearMask=mask; draw.liveLinearMask=std::move(live); draw.linearClip=ClipBounds();
@@ -536,6 +537,14 @@ public:
 		// ordinary traversal rebuilds the recording before any stale slot is read.
 		std::vector<std::uint32_t> backdrops;
 		for (const auto& command:frameCommands) if (command.backdrop) {
+			if (command.maskSlot) {
+				if (!pool || pool->slots[command.maskSlot].owner!=this || !pool->slots[command.maskSlot].cached ||
+					!host.CanSoftenBackdropMaskedDirect(command.blur,command.saturation,command.backdropRegion)) {
+					for (const auto target:backdrops) ReleaseSlot(target);
+					InvalidateFrame(); return false;
+				}
+				backdrops.push_back(0); continue;
+			}
 			const auto& clip=command.clip;
 			const bool whole=command.opacity==1 && command.streak==0 && clip.x<=0 && clip.y<=0 &&
 				clip.x+clip.width>=viewportWidth && clip.y+clip.height>=viewportHeight;
@@ -566,6 +575,16 @@ public:
 		for (auto& command:frameCommands) {
 			if (command.backdrop) {
 				const auto slot=backdrops[backdropIndex++];
+				if (command.maskSlot) {
+					pool->slots[command.maskSlot].frame=host.RenderFrame();
+					for (auto& cached:layerCache) if (cached.slot==command.maskSlot) cached.used=++cacheClock;
+					const float opacity=command.draw.opacitySource ? *command.draw.opacitySource : command.opacity;
+					const bool drawn=host.SoftenBackdropMaskedDirect(command.maskSlot,command.blur,command.saturation,opacity,command.backdropRegion);
+					if (drawn) ++statistics.backdropComposites; else ++statistics.backdropFallbacks;
+					++statistics.layerElisions; ++statistics.layerComposites;
+					++statistics.layerCacheHits; ++statistics.maskApplications; ++statistics.directMaskDraws;
+					continue;
+				}
 				if (command.fault && command.streak==0) {
 					const FaultValues fault=*command.fault;
 					if (!slot && FaultAtRest(fault)) { ++statistics.layerElisions; continue; }
@@ -1062,7 +1081,7 @@ public:
 	}
 	Rml::CompiledFilterHandle SaveLayerAsMaskImage() override {
 		if (failed || stack.empty()) return 0;
-		if (stack.back().pending) {
+		if (stack.back().pending && !stack.back().backdropDeferred) {
 			// Freeze the drawing commands, not a full-viewport GPU copy. Their
 			// shared submissions survive geometry edits/releases and layer reuse.
 			auto* filter=new Filter{1,0,viewportWidth,viewportHeight,viewportGeneration};
@@ -1112,6 +1131,21 @@ public:
 			// optics; soft focus applies otherwise.
 			const Bounds region = ClipBounds();
 			if (auto* target = Find(destination)) {
+				// Defer soft-focus evaluation when the host supports direct
+				// decimated masked resolve: if this layer is composited directly
+				// to the base surface through a mask (weapon scopes) or whole
+				// view, we skip allocating full-resolution intermediate targets.
+				if (!source && mode == Rml::BlendMode::Blend && target->pending && target->draws.empty() &&
+					streak <= 0 && !fault && !death && !wake &&
+					region.width > 0 && region.height > 0 &&
+					host.CanSoftenBackdropMaskedDirect(blur, saturation, region)) {
+					target->backdrop = true;
+					target->backdropDeferred = true;
+					target->blur = blur; target->saturation = saturation; target->streak = 0;
+					target->fault.reset(); target->death.reset(); target->wake.reset();
+					target->backdropRegion = region;
+					return;
+				}
 				// An otherwise empty backdrop layer is one replayable operation.
 				// Its pixels are captured afresh each frame, never frozen. Any
 				// additional artwork or nested composition invalidates recording.
@@ -1152,7 +1186,6 @@ public:
 		if (!source || source == destination || !ActiveLayer(source) || !ActiveLayer(destination) || mode != Rml::BlendMode::Blend) {
 			host.Log(true,"Unsupported retained layer composition"); failed = true; return;
 		}
-		if (recordFrame && destination) InvalidateFrame();
 		float opacity = 1;
 		std::shared_ptr<const float> opacitySource;
 		bool textOpacity=false;
@@ -1174,11 +1207,115 @@ public:
 		auto& layer = *Find(source);
 		// Transparent pixels outside a pending layer's artwork cannot affect the
 		// destination. Small HUD panels must not blend a viewport-sized quad.
-		if (layer.pending) clip=ArtworkClip(layer.draws,clip);
+		if (layer.pending && !layer.backdropDeferred) clip=ArtworkClip(layer.draws,clip);
 		// Over the premultiplied destination a zero opacity composite is exact
 		// identity, so a layer still pending need never be drawn at all. Its
 		// recording stays until the pop, should it be composited again.
 		if (layer.pending && (opacity == 0 || clip.width <= 0 || clip.height <= 0)) { ++statistics.layerElisions; return; }
+		// A deferred full-view soft-focus backdrop composited into an empty
+		// pending layer (RmlUi's backdrop temp layer -> masked element layer)
+		// forwards its deferral without invalidating frame replay.
+		if (layer.backdropDeferred && destination && maskFilters.empty() && opacity==1 &&
+			clip.x<=0 && clip.y<=0 && clip.x+clip.width>=viewportWidth && clip.y+clip.height>=viewportHeight) {
+			if (auto* target = Find(destination); target && target->pending && target->draws.empty() && !target->backdropDeferred) {
+				target->backdrop = true;
+				target->backdropDeferred = true;
+				target->blur = layer.blur; target->saturation = layer.saturation; target->streak = 0;
+				target->fault.reset(); target->death.reset(); target->wake.reset();
+				target->backdropRegion = layer.backdropRegion;
+				++statistics.layerElisions;
+				return;
+			}
+		}
+		if (recordFrame && destination) InvalidateFrame();
+		// A deferred full-view soft-focus backdrop composited straight to the
+		// base surface without a mask can finish directly when ready.
+		if (layer.backdropDeferred && !destination && maskFilters.empty() && opacity==1 &&
+			clip.x<=0 && clip.y<=0 && clip.x+clip.width>=viewportWidth && clip.y+clip.height>=viewportHeight &&
+			host.CanSoftenBackdropDirect(layer.blur,layer.saturation,layer.backdropRegion)) {
+			if (host.SoftenBackdropDirect(layer.blur,layer.saturation,layer.backdropRegion)) {
+				if (recordFrame) {
+					FrameCommand command; command.backdrop=true; command.opacity=opacity; command.clip=clip;
+					command.blur=layer.blur; command.saturation=layer.saturation;
+					command.backdropRegion=layer.backdropRegion;
+					frameCommands.push_back(std::move(command));
+				}
+				++statistics.backdropComposites; ++statistics.layerElisions; ++statistics.layerComposites;
+				return;
+			}
+		}
+		// A deferred full-view soft-focus backdrop modulated by a static mask
+		// caches the mask target and resolves the decimated blur straight onto
+		// the base surface without allocating full-size blur or scratch targets.
+		if (layer.backdropDeferred && !destination && maskFilters.size()==1 && maskFilters[0]->recording &&
+			clip.x<=0 && clip.y<=0 && clip.x+clip.width>=viewportWidth && clip.y+clip.height>=viewportHeight &&
+			host.CanSoftenBackdropMaskedDirect(layer.blur,layer.saturation,layer.backdropRegion)) {
+			const auto& maskDraws = *maskFilters[0]->recording;
+			std::vector<std::pair<std::uint64_t,std::uint64_t>> maskKey;
+			bool maskCacheable = host.CanCacheLayers() && LayerCacheLimit()>0 && !maskDraws.empty();
+			if (maskCacheable) {
+				maskKey.emplace_back(0,maskDraws.size());
+				for (const auto& draw : maskDraws) {
+					if (!draw.mesh || draw.texture || draw.sampling.coordinates || !draw.retained || draw.linearMask) {
+						maskCacheable = false; break;
+					}
+					maskKey.emplace_back(draw.mesh,draw.revision);
+				}
+			}
+			std::uint32_t maskSlot = 0;
+			bool maskCached = false, maskHit = false;
+			if (maskCacheable) {
+				for (auto& cached : layerCache) {
+					if (cached.maskOnly && cached.key==maskKey &&
+						cached.clip.x==clip.x && cached.clip.y==clip.y &&
+						cached.clip.width==clip.width && cached.clip.height==clip.height) {
+						cached.used = ++cacheClock;
+						pool->slots[cached.slot].frame = host.RenderFrame();
+						maskSlot = cached.slot; maskCached = true; maskHit = true;
+						break;
+					}
+				}
+				if (!maskSlot && layerCache.size()>=LayerCacheLimit()) {
+					const auto frame = host.RenderFrame();
+					maskCacheable = std::any_of(layerCache.begin(),layerCache.end(),[&](const CachedLayer& cached) {
+						const auto used = pool->slots[cached.slot].frame;
+						return frame>used && frame-used>1;
+					});
+				}
+			}
+			if (!maskSlot) {
+				maskSlot = AllocateSlot(maskCacheable);
+				if (!maskSlot) return;
+				const bool savedRecord = recordFrame;
+				recordFrame = false;
+				for (const auto& draw : maskDraws) DrawRecorded(draw);
+				recordFrame = savedRecord;
+				if (maskCacheable) {
+					while (layerCache.size()>=LayerCacheLimit()) EvictLayerCache();
+					layerCache.push_back({std::move(maskKey),clip,maskSlot,++cacheClock,false,true});
+					pool->slots[maskSlot].cached = true;
+					maskCached = true;
+				}
+			}
+			const bool drawn = host.SoftenBackdropMaskedDirect(maskSlot,layer.blur,layer.saturation,opacity,layer.backdropRegion);
+			if (!maskCached) ReleaseSlot(maskSlot);
+			if (drawn) {
+				if (recordFrame && maskCached) {
+					FrameCommand command; command.backdrop=true; command.maskSlot=maskSlot;
+					command.opacity=opacity; command.clip=clip;
+					command.blur=layer.blur; command.saturation=layer.saturation;
+					command.backdropRegion=layer.backdropRegion;
+					command.draw.opacitySource=opacitySource;
+					frameCommands.push_back(std::move(command));
+				} else if (recordFrame) InvalidateFrame();
+				++statistics.backdropComposites;
+				if (maskHit) ++statistics.layerCacheHits;
+				++statistics.layerElisions; ++statistics.layerComposites;
+				++statistics.maskApplications; ++statistics.directMaskDraws;
+				return;
+			}
+			host.EndLayer(0);
+		}
 		// A ready coverage atlas already contains the exact pixels of one
 		// non-overlapping solid mesh. Its host can apply group alpha directly,
 		// avoiding a clear and two target transitions. Replay checks continued
@@ -1234,14 +1371,15 @@ public:
 		// Small single meshes still prefer direct drawing/the coverage atlas.
 		const bool cachePlate=maskFilters.empty() && (layer.draws.size()>1 ||
 			(layer.draws.size()==1 && layer.draws.front().Vertices().size()>=1024));
-		bool cacheable=host.CanCacheLayers() && layer.pending && !destination && (!maskFilters.empty() || cacheText || cachePlate) && LayerCacheLimit()>0;
+		bool cacheable=host.CanCacheLayers() && layer.pending && !layer.backdropDeferred && !destination && (!maskFilters.empty() || cacheText || cachePlate) && LayerCacheLimit()>0;
 		const auto appendKey=[&](const std::vector<RecordedDraw>& draws) {
 			cacheKey.emplace_back(0,draws.size());
 			for (const auto& draw:draws) {
 				if (!draw.mesh || (draw.texture && !cacheText) || draw.sampling.coordinates) return false;
 				// Fonts can queue their first GPU upload during the first draw.
-				// Admit only a submission already painted in an earlier frame.
-				if (!draw.retained || host.RenderFrame()<=draw.retained->firstFrame) return false;
+				// Admit only a submission already painted in an earlier frame,
+				// except untextured vector plates during an explicit warm pass.
+				if (!draw.retained || ((!host.AllowImmediateLayerCache() || draw.texture) && host.RenderFrame()<=draw.retained->firstFrame)) return false;
 				cacheKey.emplace_back(draw.mesh,draw.revision);
 			}
 			return true;
@@ -1249,7 +1387,7 @@ public:
 		if (cacheable) cacheable=appendKey(layer.draws);
 		for (const auto* filter:maskFilters) if (cacheable)
 			cacheable=filter->recording && appendKey(*filter->recording);
-		if (cacheable) for (auto& cached:layerCache) if (!cached.sourceOnly && cached.key==cacheKey &&
+		if (cacheable) for (auto& cached:layerCache) if (!cached.sourceOnly && !cached.maskOnly && cached.key==cacheKey &&
 			cached.clip.x==clip.x && cached.clip.y==clip.y && cached.clip.width==clip.width && cached.clip.height==clip.height) {
 			cached.used=++cacheClock;
 			pool->slots[cached.slot].frame=host.RenderFrame();
@@ -1263,7 +1401,7 @@ public:
 			statistics.maskApplications+=maskFilters.size();
 			return;
 		}
-		if (!destination && layer.pending && maskFilters.size()==1 &&
+		if (!destination && layer.pending && !layer.backdropDeferred && maskFilters.size()==1 &&
 			CompositeCachedSource(layer,*maskFilters[0],opacity,clip)) return;
 		// Do not churn a full cache with another plate or a changing mask.
 		// Entries used this frame or the last one remain in the working set.
@@ -1274,13 +1412,14 @@ public:
 				return frame>used && frame-used>1;
 			});
 		}
-		if (recordFrame && layer.backdrop && !destination && maskFilters.empty()) {
+		const bool preserveBackdropFrame = recordFrame && layer.backdrop && !destination && maskFilters.empty();
+		if (preserveBackdropFrame) {
 			FrameCommand command; command.backdrop=true; command.opacity=opacity; command.clip=clip;
 			command.blur=layer.blur; command.saturation=layer.saturation; command.streak=layer.streak; command.fault=layer.fault; command.death=layer.death; command.wake=layer.wake;
 			command.backdropRegion=layer.backdropRegion;
 			frameCommands.push_back(std::move(command));
 		} else if (recordFrame && !layer.pending) InvalidateFrame();
-		Materialize(layer);
+		Materialize(layer,preserveBackdropFrame);
 		if (auto* target = Find(destination)) Materialize(*target);
 		if (failed) return;
 		if (clip.width > 0 && clip.height > 0) {
@@ -1318,7 +1457,7 @@ public:
 	}
 private:
 	struct FrameCommand { RecordedDraw draw; std::vector<Rml::Vector2f> imageFractions; std::vector<std::array<float,4>> baseColours;
-		std::uint32_t slot=0; float opacity=1; Bounds clip;
+		std::uint32_t slot=0, maskSlot=0; float opacity=1; Bounds clip;
 		bool backdrop=false, directOpacity=false; float blur=0, saturation=1, streak=0; Bounds backdropRegion;
 		std::shared_ptr<const FaultValues> fault;
 		std::shared_ptr<const DeathValues> death;
@@ -1423,15 +1562,19 @@ private:
 		std::uint32_t slot=0;
 		std::uint64_t used=0;
 		bool sourceOnly=false;
+		bool maskOnly=false;
 	};
 	std::vector<CachedLayer> layerCache;
 	std::uint64_t cacheClock=0;
 	size_t LayerCacheLimit() const {
 		const auto bytes=std::uint64_t(std::max(1,viewportWidth))*std::max(1,viewportHeight)*4;
+		const auto frame=host.RenderFrame();
 		// All contexts share the host's target storage. Reserve transient space
-		// after accounting for other views' cached pixels, including other DPIs.
+		// after accounting for other active views' cached pixels; stale cached
+		// slots owned by inactive views are reclaimed on demand instead of
+		// starving the active view.
 		std::uint64_t budget=256*1024*1024;
-		if (pool) for (const auto& slot:pool->slots) if (slot.owner!=this && slot.cached) {
+		if (pool) for (const auto& slot:pool->slots) if (slot.owner!=this && slot.cached && !(frame>slot.frame && frame-slot.frame>1)) {
 			const auto used=std::uint64_t(slot.width)*slot.height*4;
 			if (used>=budget) return 0;
 			budget-=used;
@@ -1452,6 +1595,7 @@ private:
 		bool cached = false;
 		std::vector<RecordedDraw> draws; // Recorded while pending, replayed into the target.
 		bool backdrop=false;
+		bool backdropDeferred=false;
 		float blur=0, saturation=1, streak=0;
 		std::shared_ptr<const FaultValues> fault;
 		std::shared_ptr<const DeathValues> death;
@@ -1469,10 +1613,16 @@ private:
 	// A nested layer can remain pending until its first non-recordable operation.
 	void Materialize(Layer& layer,bool preserveFrame=false) {
 		if (!layer.pending) return;
+		const bool deferredBackdrop = layer.backdropDeferred;
+		layer.backdropDeferred = false;
 		layer.pending = false;
 		layer.slot = AllocateSlot(preserveFrame); // Binds and clears the target; fails the frame when exhausted.
 		if (!layer.slot) { layer.draws.clear(); return; }
 		++statistics.layerPushes;
+		if (deferredBackdrop) {
+			if (host.SoftenBackdrop(layer.slot,layer.blur,layer.saturation,layer.backdropRegion)) ++statistics.backdropComposites;
+			else ++statistics.backdropFallbacks;
+		}
 		auto draws = std::move(layer.draws); layer.draws.clear();
 		// Materializing a parent while a child is on the stack must draw into
 		// that parent's bound target, never re-record into the child.
@@ -1515,7 +1665,7 @@ private:
 		std::vector<std::pair<std::uint64_t,std::uint64_t>> key;
 		for (const auto& draw:layer.draws) {
 			if (!draw.mesh || draw.texture || draw.sampling.coordinates || !draw.retained ||
-				host.RenderFrame()<=draw.retained->firstFrame) return false;
+				(!host.AllowImmediateLayerCache() && host.RenderFrame()<=draw.retained->firstFrame)) return false;
 			key.emplace_back(draw.mesh,draw.revision);
 		}
 		if (key.empty()) return false;
@@ -1585,6 +1735,11 @@ private:
 				}
 			}
 		}
+		// Reclaim stale cached targets owned by inactive views first so active
+		// views (e.g. a newly raised weapon scope) keep their working set.
+		for (const auto& slot:pool->slots) if (slot.cached && slot.owner && slot.owner!=this && frame>slot.frame && frame-slot.frame>1) {
+			slot.owner->EvictLayerCache(); return AllocateSlot(preserveFrame);
+		}
 		if (!layerCache.empty()) { EvictLayerCache(); return AllocateSlot(preserveFrame); }
 		// A hidden/idle view must not pin cache targets needed by an active
 		// compositor. Same-size reuse remains ordered by the host draw stream;
@@ -1639,10 +1794,16 @@ private:
 	void Submit(const std::vector<Vertex>& vertices, const std::vector<int>& indices, std::uintptr_t texture,
 		std::uint64_t mesh = 0, std::uint64_t revision = 0, std::shared_ptr<const Geometry::Submission> retained = {}, ImageSampling sampling={}) {
 		if (!stack.empty() && stack.back().pending) {
-			RecordedDraw draw; draw.texture=texture; draw.mesh=mesh; draw.revision=revision; draw.retained=std::move(retained);
-			draw.sampling=std::move(sampling);
-			if (!draw.retained) { draw.vertices=vertices; draw.indices=indices; }
-			stack.back().draws.push_back(std::move(draw)); return;
+			if (stack.back().backdropDeferred) {
+				stack.back().backdrop = false;
+				Materialize(stack.back());
+				if (failed) return;
+			} else {
+				RecordedDraw draw; draw.texture=texture; draw.mesh=mesh; draw.revision=revision; draw.retained=std::move(retained);
+				draw.sampling=std::move(sampling);
+				if (!draw.retained) { draw.vertices=vertices; draw.indices=indices; }
+				stack.back().draws.push_back(std::move(draw)); return;
+			}
 		}
 		DrawNow(vertices,indices,texture,mesh,revision,std::move(retained),std::move(sampling));
 	}
@@ -1897,7 +2058,17 @@ public:
 	// Declares `name: value` in `properties` as the parse of the value's CSS would.
 	bool Declare(Rml::PropertyDictionary& properties, const std::string& name, const Value& value) {
 		Name& entry = Lookup(name);
-		if (entry.shorthand) return Rml::StyleSheetSpecification::ParsePropertyDeclaration(properties,name,value.Css());
+		if (entry.shorthand) {
+			const std::string css = value.Css();
+			auto found = entry.shorthands.find(css);
+			if (found == entry.shorthands.end()) {
+				Rml::PropertyDictionary parsed;
+				if (!Rml::StyleSheetSpecification::ParsePropertyDeclaration(parsed,name,css)) return false;
+				found = entry.shorthands.emplace(css,std::move(parsed)).first;
+			}
+			properties.Merge(found->second);
+			return true;
+		}
 		if (value.type == ValueType::Keyword) {
 			auto found = entry.keywords.find(value.text);
 			if (found == entry.keywords.end()) {
@@ -1931,7 +2102,16 @@ public:
 	// mask-image) from its CSS, parsed once per distinct declaration.
 	bool DeclareEffect(Rml::PropertyDictionary& properties, const std::string& name, const std::string& css) {
 		Name& entry = Lookup(name);
-		if (entry.shorthand) return Rml::StyleSheetSpecification::ParsePropertyDeclaration(properties,name,css);
+		if (entry.shorthand) {
+			auto found = entry.shorthands.find(css);
+			if (found == entry.shorthands.end()) {
+				Rml::PropertyDictionary parsed;
+				if (!Rml::StyleSheetSpecification::ParsePropertyDeclaration(parsed,name,css)) return false;
+				found = entry.shorthands.emplace(css,std::move(parsed)).first;
+			}
+			properties.Merge(found->second);
+			return true;
+		}
 		auto found = entry.keywords.find(css);
 		if (found == entry.keywords.end()) {
 			auto parsed = Parse(name,css);
@@ -1985,6 +2165,7 @@ private:
 		std::optional<Rml::Property> number, colour, font, transform;
 		std::array<std::optional<Rml::Property>,4> lengths; // dp, px, %, em
 		std::unordered_map<std::string,Rml::Property> keywords; // Also an effect property's declarations.
+		std::unordered_map<std::string,Rml::PropertyDictionary> shorthands; // Cached shorthand expansions.
 	};
 	std::unordered_map<std::string,Name> names;
 	struct Fraction { std::uint64_t bits = 0; float result = 0; bool valid = false; };
@@ -2239,6 +2420,19 @@ struct Runtime::Impl {
 	std::string lastTextClickControl;
 	int textClickCount = 0;
 	ColorEditorHit colorEditorPressed;
+	// A press on the colour editor belongs to the edit session that took it.
+	// Once that editor closes, loses the focus or makes way for another
+	// session, the press holds nothing: later moves and the release reach
+	// the page as usual. A revision within the session keeps it.
+	void DropStaleColorEditorPress() {
+		if (colorEditorPressed.kind == ColorEditorHit::Kind::None) return;
+		const auto view = interaction.Widget(colorEditorPressed.control);
+		if (numberView.HasOpenColorEditor() && view && view->number && view->number->active &&
+			interaction.Focused() == colorEditorPressed.control &&
+			view->number->identity.session == colorEditorPressed.identity.session) return;
+		colorEditorPressed = {};
+		if (numberView.SetColorEditorPressed({})) { interactionLayoutDirty = true; paintDirty = true; }
+	}
 	// A touch press (section 13.6) and what it becomes: a tap while it stays
 	// within 8 dp; past that, a drag of the scrolling container it pressed in
 	// (moved more up or down than across) or a swipe across the tab strip it
@@ -3981,6 +4175,9 @@ bool Runtime::AdoptCanvasThread() noexcept {
     if(!canvas || !canvas->alive || canvas->preparing || canvas->retiring)return false;
     canvas->thread=std::this_thread::get_id();
     if(impl && impl->services)impl->services->system.thread=canvas->thread;
+    // A prepared candidate moves with its owner, so the thread that later
+    // publishes or discards it can still shut its context down.
+    if(auto pending=canvas->pending.lock();pending && pending->candidate)pending->candidate->AdoptCanvasThread();
     return true;
 }
 bool Runtime::ObserveNumberNativeCandidate(NumberNativeCandidate& out) const noexcept {
@@ -5125,6 +5322,7 @@ RuntimeStatistics Runtime::Statistics() const {
 void Runtime::PointerMove(float x, float y, double seconds) {
     if(!Mutate())return;
 
+	impl->DropStaleColorEditorPress();
 	const auto lit = impl->LitTarget();
 	impl->SetPointerNavigation(true);
 	impl->pointerPresent = std::isfinite(x) && std::isfinite(y);
@@ -5164,6 +5362,7 @@ void Runtime::PointerMove(float x, float y, double seconds) {
 }
 void Runtime::PointerButton(bool down, double seconds) {
     if(!Mutate())return;
+	impl->DropStaleColorEditorPress();
 	impl->SetPointerNavigation(true);
 	if (std::isfinite(seconds) && seconds >= 0) impl->time = std::max(impl->time,seconds);
 	if (!down && !impl->textDragControl.empty()) {
@@ -5235,7 +5434,11 @@ void Runtime::PointerButton(bool down, double seconds) {
 					NumberCommand(hit->control,hit->identity,TextEditCommand::SelectAll,false,error,seconds);
 				} else if (impl->textClickCount == 2) {
 					const auto view = impl->interaction.Widget(hit->control);
-					if (view && view->number) {
+					if (view && view->number && view->number->masked) {
+						// A mask has no words (NumberCommand gives it no inner word
+						// stops), so the selection cannot show where its spaces are.
+						impl->interaction.SetNumberSelection(hit->control,hit->identity,0,view->number->state.text.size(),error);
+					} else if (view && view->number) {
 						const auto& raw = view->number->state.text;
 						const bool isColor = view->number->colorEscapes;
 						const ColoredString parsed = isColor ? ParseColoredString(raw) : ColoredString{};
@@ -5359,7 +5562,8 @@ bool Runtime::FocusControl(const std::string& id, double seconds) {
 
 	impl->SetPointerNavigation(false); impl->pendingFocus.clear(); impl->fling = {}; impl->detailPin.clear();
 	if (impl->canonical) impl->RefreshStylesForDecision();
-	if(!impl->UpdateInteraction(seconds,false,true))return false; const bool result = impl->interaction.Focus(id);
+	if(!impl->UpdateInteraction(seconds,false,true))return false;
+	const bool result = impl->interaction.Focus(id);
 	if (result) impl->RevealFocus();
 	impl->Feedback(seconds); return result;
 }
@@ -5372,15 +5576,18 @@ bool Runtime::SetControlEnabled(const std::string& id, bool enabled, double seco
 }
 bool Runtime::PushModal(const std::string& id, double seconds) {
     if(!Mutate())return false;
- if(!impl->UpdateInteraction(seconds,false,true))return false; const bool result = impl->interaction.PushModal(id); impl->Feedback(seconds); return result; }
+ if(!impl->UpdateInteraction(seconds,false,true))return false;
+ const bool result = impl->interaction.PushModal(id); impl->Feedback(seconds); return result; }
 bool Runtime::ModalOpen() const { return !impl->interaction.Modal().empty(); }
 bool Runtime::PopModal(double seconds) {
     if(!Mutate())return false;
- if(!impl->UpdateInteraction(seconds,false,true))return false; const bool result = impl->interaction.PopModal(); impl->Feedback(seconds); return result; }
+ if(!impl->UpdateInteraction(seconds,false,true))return false;
+ const bool result = impl->interaction.PopModal(); impl->Feedback(seconds); return result; }
 bool Runtime::CanDispatchModalBack(const ControlAction& action, double seconds) {
     if(!Mutate())return false;
 
-	if(!impl->UpdateInteraction(seconds,false,true))return false; return impl->interaction.CanDispatchModalBack(action);
+	if(!impl->UpdateInteraction(seconds,false,true))return false;
+	return impl->interaction.CanDispatchModalBack(action);
 }
 bool Runtime::CanDispatchControlAction(const ControlAction& action, double seconds) {
     if(!Mutate())return false;
@@ -5393,7 +5600,8 @@ bool Runtime::CanDispatchControlAction(const ControlAction& action, double secon
 		impl->ReadStateSources();
 		if (!impl->stateError.empty()) return false;
 	}
-	if(!impl->UpdateInteraction(seconds,false,true))return false; return impl->interaction.CanDispatchControlAction(action);
+	if(!impl->UpdateInteraction(seconds,false,true))return false;
+	return impl->interaction.CanDispatchControlAction(action);
 }
 std::string Runtime::FocusedControl() const { return impl->interaction.Focused(); }
 std::string Runtime::HoveredControl() const { return impl->interaction.Hovered(); }

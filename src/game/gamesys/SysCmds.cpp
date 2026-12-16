@@ -4656,7 +4656,7 @@ static void Cmd_TestHitMaterials_f( const idCmdArgs &args ) {
 			modelTrace_t trace;
 			if ( !gameRenderWorld->ModelTrace( trace, entity->GetModelDefHandle(), start * render->axis + render->origin,
 				end * render->axis + render->origin, 0 ) ) continue;
-			const idDecl *effect = gameLocal.GetEffect( *hitscan, "fx_impact", trace.materialType );
+			const idDecl *effect = gameLocal.GetEffect( *hitscan, "fx_impact", trace.materialType, trace.material );
 			idStr key = va( "material=%s type=%s effect=%s", trace.material ? trace.material->GetName() : "none",
 				trace.materialType ? trace.materialType->GetName() : "none", effect ? effect->GetName() : "none" );
 			counts.SetInt( key, counts.GetInt( key ) + 1 );
@@ -7113,6 +7113,7 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "clientVoiceChatTeam",	idMultiplayerGame::VoiceChatTeam_f,	CMD_FL_GAME,		"team voice chats: clientVoiceChat <sound shader>" );
 	cmdSystem->AddCommand( "serverVoiceMute", idMultiplayerGame::ServerVoiceMute_f, CMD_FL_GAME, "silence a voice sender for this connection: <client slot> <0|1>" );
 	cmdSystem->AddCommand( "serverAdminTarget", idMultiplayerGame::ServerAdminTarget_f, CMD_FL_GAME, "administer an exact connection: <kick|ban|switch> <client slot> <identity>" );
+	cmdSystem->AddCommand( "serverAdminApply", idMultiplayerGame::ServerAdminApply_f, CMD_FL_GAME, "apply the Admin page's server settings: <gametype id> <map> <restart 0|1> <capture limit> <frag limit> <tourney limit> <time limit> <control time> <buying mode> <autobalance 0|1> <shuffle 0|1>" );
 	cmdSystem->AddCommand( "serverVoiceStats", idMultiplayerGame::ServerVoiceStats_f, CMD_FL_GAME, "report per-sender voice admission, forwarding and added delay" );
 // RAVEN BEGIN
 	// jshepard

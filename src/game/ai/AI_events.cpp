@@ -151,8 +151,6 @@ CLASS_DECLARATION( idActor, idAI )
 	EVENT( AI_SetUndying,						idAI::Event_SetUndying )
 	EVENT( AI_EnableAutoBlink,					idAI::Event_EnableAutoBlink )
 	EVENT( AI_DisableAutoBlink,					idAI::Event_DisableAutoBlink )
-	EVENT( AI_EnableMovement,					idAI::Event_EnableMovement )
-	EVENT( AI_DisableMovement,					idAI::Event_DisableMovement )
 
 	// Scripted sequences
 	EVENT( AI_ScriptedMove,						idAI::Event_ScriptedMove )
@@ -177,6 +175,7 @@ CLASS_DECLARATION( idActor, idAI )
 	EVENT( AI_SetScript,						idAI::Event_SetScript )
 	EVENT( AI_SetMoveSpeed,						idAI::Event_SetMoveSpeed )
 	EVENT( AI_SetPassivePrefix,					idAI::Event_SetPassivePrefix )
+	EVENT( AI_SetAnimPrefix,					idAI::Event_SetAnimPrefix )
 	
 	// Misc
 	EVENT( AI_Attack,							idAI::Event_Attack )
@@ -374,6 +373,7 @@ idAI::Event_StopThinking
 =====================
 */
 void idAI::Event_StopThinking( void ) {
+	simpleThinkNode.Remove();
 	BecomeInactive( TH_THINK );
 	idThread *thread = idThread::CurrentThread();
 	if ( thread ) {
@@ -1079,6 +1079,18 @@ void idAI::Event_SetPassivePrefix ( const char* prefix ) {
 
 /*
 ================
+idAI::Event_SetAnimPrefix
+
+Overrides idActor's setAnimPrefix so the cached action anims are resolved again.
+================
+*/
+void idAI::Event_SetAnimPrefix ( const char* prefix ) {
+	animPrefix = prefix;
+	animPrefixGeneration++;
+}
+
+/*
+================
 idAI::Event_Attack
 ================
 */
@@ -1133,27 +1145,6 @@ void idAI::Event_SetKey( const char *key, const char *value ) {
 	spawnArgs.Set( key, value );
 	
 	OnSetKey ( key, value );
-}
-
-/*
-================
-idAI::Event_EnableMovement
-================
-*/
-void idAI::Event_EnableMovement( void ) {
-	move.fl.disabled = false;
-	ForceTacticalUpdate();
-}
-
-/*
-================
-idAI::Event_DisableMovement
-================
-*/
-void idAI::Event_DisableMovement( void ) {
-	move.fl.disabled = true;
-	StopMove( MOVE_STATUS_DONE );
-	ForceTacticalUpdate();
 }
 
 /*

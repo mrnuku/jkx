@@ -100,13 +100,15 @@ bool CinematicDof_GetJointWorldPos( idAnimatedEntity *ent, jointHandle_t joint, 
 	return ent->GetJointWorldTransform( joint, gameLocal.time, outPos, axis );
 }
 
-// Compute the live animated focus point (eyes/head) for an actor or animated
-// cinematic entity without relying on a stale physics origin during root-motion
-// cinematic animations.
-bool CinematicDof_EntityFocusPoint( idEntity *ent, const idVec3 &viewOrg, const idMat3 &viewAxis, idVec3 &outPoint, float &outRadius ) {
+// Compute the live animated focus point (eyes/head, or best in-frustum joint
+// for animated cinematic vehicles/ships) without relying on a stale physics
+// origin during root-motion cinematic animations.
+bool CinematicDof_EntityFocusPoint( idEntity *ent, const renderView_t &view, idVec3 &outPoint, float &outRadius ) {
 	if ( ent == NULL || ent->IsHidden() ) {
 		return false;
 	}
+	const idVec3 &viewOrg = view.vieworg;
+	const idMat3 &viewAxis = view.viewaxis;
 	if ( ent->IsType( idActor::GetClassType() ) ) {
 		idActor *actor = static_cast<idActor *>( ent );
 		idEntity *headEnt = actor->GetHead();
@@ -143,7 +145,9 @@ bool CinematicDof_EntityFocusPoint( idEntity *ent, const idVec3 &viewOrg, const 
 			outRadius = 13.0f;
 			return true;
 		}
-		const jointHandle_t eyeJoint = actor->GetEyeOffsetJoint();
+		// with a separate head the eye joint is a handle on the head's animator,
+		// which means nothing on the body's
+		const jointHandle_t eyeJoint = headEnt == NULL ? actor->GetEyeOffsetJoint() : INVALID_JOINT;
 		if ( eyeJoint != INVALID_JOINT && CinematicDof_GetJointWorldPos( actor, eyeJoint, outPoint ) ) {
 			outRadius = 12.0f;
 			return true;
@@ -172,41 +176,114 @@ bool CinematicDof_EntityFocusPoint( idEntity *ent, const idVec3 &viewOrg, const 
 		idAnimator *animator = animEnt->GetAnimator();
 		if ( animator != NULL ) {
 			const int numJoints = animator->NumJoints();
-			bool foundBest = false;
-			float bestScore = -1.0f;
-			idVec3 bestPt = vec3_origin;
+			const float tanHalfX = idMath::Tan( DEG2RAD( idMath::ClampFloat( 5.0f, 165.0f, view.fov_x ) * 0.5f ) );
+			const float tanHalfY = idMath::Tan( DEG2RAD( idMath::ClampFloat( 5.0f, 165.0f, view.fov_y ) * 0.5f ) );
+			bool hasHeadJoints = false;
 			for ( int j = 0; j < numJoints; ++j ) {
 				const char *jname = animator->GetJointName( static_cast<jointHandle_t>( j ) );
-				if ( jname == NULL ) {
-					continue;
-				}
-				if ( idStr::FindText( jname, "head", false ) < 0 &&
-					idStr::FindText( jname, "neck", false ) < 0 &&
-					idStr::FindText( jname, "jaw", false ) < 0 &&
-					idStr::FindText( jname, "skull", false ) < 0 ) {
-					continue;
-				}
-				idVec3 jpos;
-				if ( !CinematicDof_GetJointWorldPos( animEnt, static_cast<jointHandle_t>( j ), jpos ) ) {
-					continue;
-				}
-				const float d = ( jpos - viewOrg ) * viewAxis[ 0 ];
-				if ( d < 8.0f || d > 2800.0f ) {
-					continue;
-				}
-				const float score = 1.0f / ( d + 32.0f ) + ( idStr::FindText( jname, "head", false ) >= 0 ? 0.05f : 0.0f );
-				if ( !foundBest || score > bestScore ) {
-					foundBest = true;
-					bestScore = score;
-					bestPt = jpos;
+				if ( jname != NULL && (
+					idStr::FindText( jname, "head", false ) >= 0 ||
+					idStr::FindText( jname, "neck", false ) >= 0 ||
+					idStr::FindText( jname, "jaw", false ) >= 0 ||
+					idStr::FindText( jname, "skull", false ) >= 0 ) ) {
+					hasHeadJoints = true;
+					break;
 				}
 			}
-			if ( foundBest ) {
-				outPoint = bestPt;
-				const renderEntity_t *re = ent->GetRenderEntity();
-				const float r = ( re != NULL && !re->bounds.IsCleared() ) ? re->bounds.GetRadius() * 0.25f : 14.0f;
-				outRadius = idMath::ClampFloat( 10.0f, 36.0f, r );
-				return true;
+
+			if ( hasHeadJoints ) {
+				bool foundBest = false;
+				float bestScore = -1.0f;
+				idVec3 bestPt = vec3_origin;
+				for ( int j = 0; j < numJoints; ++j ) {
+					const char *jname = animator->GetJointName( static_cast<jointHandle_t>( j ) );
+					if ( jname == NULL ) {
+						continue;
+					}
+					const bool isHead = idStr::FindText( jname, "head", false ) >= 0;
+					if ( !isHead &&
+						idStr::FindText( jname, "neck", false ) < 0 &&
+						idStr::FindText( jname, "jaw", false ) < 0 &&
+						idStr::FindText( jname, "skull", false ) < 0 ) {
+						continue;
+					}
+					idVec3 jpos;
+					if ( !CinematicDof_GetJointWorldPos( animEnt, static_cast<jointHandle_t>( j ), jpos ) ) {
+						continue;
+					}
+					const idVec3 delta = jpos - viewOrg;
+					const float d = delta * viewAxis[ 0 ];
+					if ( d < 8.0f || d > 2800.0f ) {
+						continue;
+					}
+					const float ndcX = -( delta * viewAxis[ 1 ] ) / ( d * tanHalfX );
+					const float ndcY = ( delta * viewAxis[ 2 ] ) / ( d * tanHalfY );
+					const bool inFrustum = idMath::Fabs( ndcX ) <= 1.15f && idMath::Fabs( ndcY ) <= 1.15f;
+					if ( !inFrustum && ( idMath::Fabs( ndcX ) > 1.70f || idMath::Fabs( ndcY ) > 1.50f ) ) {
+						continue;
+					}
+					const float r2 = ndcX * ndcX + ndcY * ndcY;
+					const float centerW = std::exp( -2.0f * r2 );
+					const float proxW = 1.0f / ( 1.0f + d / 350.0f );
+					const float frustumW = inFrustum ? 1.0f : 0.15f;
+					const float headW = isHead ? 1.15f : 1.0f;
+					const float score = centerW * proxW * frustumW * headW;
+					if ( !foundBest || score > bestScore ) {
+						foundBest = true;
+						bestScore = score;
+						bestPt = jpos;
+					}
+				}
+				if ( foundBest ) {
+					outPoint = bestPt;
+					const renderEntity_t *re = ent->GetRenderEntity();
+					const float r = ( re != NULL && !re->bounds.IsCleared() ) ? re->bounds.GetRadius() * 0.25f : 14.0f;
+					outRadius = idMath::ClampFloat( 10.0f, 36.0f, r );
+					return true;
+				}
+				return false;
+			}
+
+			// Multi-joint non-character animated prop/vehicle (e.g. fleet ships, dropships):
+			// pick the best centered in-frustum animated joint rather than a whole-model
+			// bounding-box center that spans multiple distant sub-objects.
+			if ( numJoints > 1 ) {
+				bool foundBest = false;
+				float bestScore = -1.0f;
+				idVec3 bestPt = vec3_origin;
+				for ( int j = 0; j < numJoints; ++j ) {
+					const char *jname = animator->GetJointName( static_cast<jointHandle_t>( j ) );
+					if ( jname != NULL && idStr::Icmp( jname, "origin" ) == 0 ) {
+						continue;
+					}
+					idVec3 jpos;
+					if ( !CinematicDof_GetJointWorldPos( animEnt, static_cast<jointHandle_t>( j ), jpos ) ) {
+						continue;
+					}
+					const idVec3 delta = jpos - viewOrg;
+					const float d = delta * viewAxis[ 0 ];
+					if ( d < 8.0f || d > 4096.0f ) {
+						continue;
+					}
+					const float ndcX = -( delta * viewAxis[ 1 ] ) / ( d * tanHalfX );
+					const float ndcY = ( delta * viewAxis[ 2 ] ) / ( d * tanHalfY );
+					if ( idMath::Fabs( ndcX ) > 1.15f || idMath::Fabs( ndcY ) > 1.15f ) {
+						continue;
+					}
+					const float r2 = ndcX * ndcX + ndcY * ndcY;
+					const float score = std::exp( -2.0f * r2 ) / ( 1.0f + d / 350.0f );
+					if ( !foundBest || score > bestScore ) {
+						foundBest = true;
+						bestScore = score;
+						bestPt = jpos;
+					}
+				}
+				if ( foundBest ) {
+					outPoint = bestPt;
+					outRadius = 24.0f;
+					return true;
+				}
+				return false;
 			}
 		}
 		const renderEntity_t *re = ent->GetRenderEntity();
@@ -347,7 +424,10 @@ bool CinematicDof_ResolveNamedEntity( const char *name, const renderView_t &view
 		return false;
 	}
 	float radius = 12.0f;
-	if ( !CinematicDof_EntityFocusPoint( ent, view.vieworg, view.viewaxis, outPos, radius ) ) {
+	if ( !CinematicDof_EntityFocusPoint( ent, view, outPos, radius ) ) {
+		if ( ent->IsType( idActor::GetClassType() ) || ent->IsType( idAnimated::GetClassType() ) ) {
+			return false;
+		}
 		outPos = ent->GetPhysics()->GetAbsBounds().GetCenter();
 	}
 	const float dist = ( outPos - view.vieworg ) * view.viewaxis[ 0 ];
@@ -427,7 +507,10 @@ void CinematicDepthOfField::RegisterCommands( void ) {
 
 renderViewDepthOfField_t CinematicDepthOfField::Evaluate( const renderView_t &view ) {
 	renderViewDepthOfField_t out;
-	if ( gameLocal.isMultiplayer || view.asymmetricFov || !g_cinematicDof.GetBool() ) {
+	// with r_depthOfField off the renderer drops every request, so do not spend
+	// a scene scan on one
+	if ( gameLocal.isMultiplayer || view.asymmetricFov || !g_cinematicDof.GetBool() ||
+		!cvarSystem->GetCVarBool( "r_depthOfField" ) ) {
 		if ( cinDofDiag.state.active || cinDofDiag.state.currentBlend > 0.0f ) {
 			CinematicDofCore_Reset( cinDofDiag.state );
 		}
@@ -514,18 +597,25 @@ renderViewDepthOfField_t CinematicDepthOfField::Evaluate( const renderView_t &vi
 
 	for ( int i = 0; i < gameLocal.num_entities && rawCount < CIN_DOF_MAX_CANDIDATES; ++i ) {
 		idEntity *ent = gameLocal.entities[ i ];
-		if ( ent == NULL || ent->IsHidden() || CinematicDof_IsDummyCameraActor( ent ) ) {
+		if ( ent == NULL || ent->IsHidden() ) {
 			continue;
 		}
+		// the class test first: most entities are neither, and the name and
+		// joint scans below cost far more
 		const bool isActor = ent->IsType( idActor::GetClassType() );
-		const bool isAnimChar = !isActor && ent->IsType( idAnimated::GetClassType() ) &&
-			CinematicDof_IsCharacterAnimated( static_cast<idAnimated *>( ent ) );
+		if ( !isActor && !ent->IsType( idAnimated::GetClassType() ) ) {
+			continue;
+		}
+		if ( CinematicDof_IsDummyCameraActor( ent ) ) {
+			continue;
+		}
+		const bool isAnimChar = !isActor && CinematicDof_IsCharacterAnimated( static_cast<idAnimated *>( ent ) );
 		if ( !isActor && !isAnimChar ) {
 			continue;
 		}
 		idVec3 focusPt;
 		float subjectRadius = 12.0f;
-		if ( !CinematicDof_EntityFocusPoint( ent, view.vieworg, view.viewaxis, focusPt, subjectRadius ) ) {
+		if ( !CinematicDof_EntityFocusPoint( ent, view, focusPt, subjectRadius ) ) {
 			continue;
 		}
 		// Never focus on the local player if the camera is at the player's own head.

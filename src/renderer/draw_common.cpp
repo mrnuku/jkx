@@ -1183,6 +1183,14 @@ static int rbWindowViewHeight = 0;
 static int rbWindowViewSamples = 0;
 static bool rbWindowViewWarned = false;
 static unsigned int rbWindowViewMirroredFramebuffer = 0;
+// the stand-in, and the context, on which the window could not be copied into it
+static const idRenderTexture *rbWindowViewSeedRefusedTarget = NULL;
+static int rbWindowViewSeedRefusedGen = -1;
+// the size and samples, and the context, for which no stand-in could be made
+static int rbWindowViewRefusedWidth = 0;
+static int rbWindowViewRefusedHeight = 0;
+static int rbWindowViewRefusedSamples = 0;
+static int rbWindowViewRefusedGen = -1;
 static int rbSceneRenderTargetPreserveFarDepthFrame = -1;
 static const viewDef_t *rbSceneRenderTargetPreserveFarDepthView = NULL;
 static int rbSceneRenderTargetPortalSkyFrame = -1;
@@ -6658,8 +6666,8 @@ static void RB_PresentSceneRenderTargetToBackBuffer( const rbSceneScaleState_t &
 	backEnd.currentScissor = targetScissor;
 
 	RB_BeginFullscreenPostProcessPass(
-		targetViewport.x1 + targetScissor.x1,
-		targetViewport.y1 + targetScissor.y1,
+		tr.viewportOffset[0] + targetViewport.x1 + targetScissor.x1,
+		tr.viewportOffset[1] + targetViewport.y1 + targetScissor.y1,
 		targetScissor.x2 - targetScissor.x1 + 1,
 		targetScissor.y2 - targetScissor.y1 + 1 );
 	GL_SelectTexture( 0 );
@@ -9565,6 +9573,10 @@ void RB_ShutdownScenePostProcess( void ) {
 	rbWindowViewWidth = rbWindowViewHeight = rbWindowViewSamples = 0;
 	rbWindowViewWarned = false;
 	rbWindowViewMirroredFramebuffer = 0;
+	rbWindowViewSeedRefusedTarget = NULL;
+	rbWindowViewSeedRefusedGen = -1;
+	rbWindowViewRefusedWidth = rbWindowViewRefusedHeight = rbWindowViewRefusedSamples = 0;
+	rbWindowViewRefusedGen = -1;
 	rbSceneColorImage = NULL;
 	rbSceneDepthStencilImage = NULL;
 	rbSceneRenderTargetClearedFrame = -1;
@@ -9853,6 +9865,9 @@ static void RB_T_CaptureRVSpecialDepth( const drawSurf_t *surf ) {
 				continue;
 			}
 			if ( pStage->texture.dynamic == DI_REFLECTION_RENDER || pStage->texture.dynamic == DI_REFRACTION_RENDER ) {
+				continue;
+			}
+			if ( pStage->texture.image == NULL ) {
 				continue;
 			}
 
@@ -10443,6 +10458,11 @@ void RB_T_FillDepthBuffer( const drawSurf_t *surf ) {
 				continue;
 			}
 
+			idImage *coverageImage = RB_GLPBR_DepthCoverageImage( surf, pStage );
+			if ( coverageImage == NULL && pStage->texture.image == NULL ) {
+				continue;
+			}
+
 			// if we at least tried to draw an alpha tested stage,
 			// we won't draw the opaque surface
 			didDraw = true;
@@ -10460,7 +10480,6 @@ void RB_T_FillDepthBuffer( const drawSurf_t *surf ) {
 
 			// bind the texture; a native PBR surface masks with its PBR albedo,
 			// so its coverage is exactly what its draws shade
-			idImage *coverageImage = RB_GLPBR_DepthCoverageImage( surf, pStage );
 			( coverageImage != NULL ? coverageImage : pStage->texture.image )->Bind();
 
 			// set texture matrix and texGens
@@ -13051,7 +13070,14 @@ void RB_STD_T_RenderShaderPasses( const drawSurf_t *surf ) {
 					glEnableVertexAttribArrayARB( 9 );
 					glEnableVertexAttribArrayARB( 10 );
 					glEnableVertexAttribArrayARB( 11 );
+					if ( pStage->hasAlphaTest ) {
+						glEnable( GL_ALPHA_TEST );
+						glAlphaFunc( pStage->alphaTestMode, regs[ pStage->alphaTestRegister ] );
+					}
 					RB_DrawElementsWithCounters( tri );
+					if ( pStage->hasAlphaTest ) {
+						glDisable( GL_ALPHA_TEST );
+					}
 					glDisableVertexAttribArrayARB( 9 );
 					glDisableVertexAttribArrayARB( 10 );
 					glDisableVertexAttribArrayARB( 11 );
@@ -13210,7 +13236,14 @@ void RB_STD_T_RenderShaderPasses( const drawSurf_t *surf ) {
 			}
 
 			// draw it
+			if ( pStage->hasAlphaTest ) {
+				glEnable( GL_ALPHA_TEST );
+				glAlphaFunc( pStage->alphaTestMode, regs[ pStage->alphaTestRegister ] );
+			}
 			RB_DrawElementsWithCounters( tri );
+			if ( pStage->hasAlphaTest ) {
+				glDisable( GL_ALPHA_TEST );
+			}
 
 			if ( hazeDepthReject ) {
 				GL_SelectTexture( oq4arbhaze::TEXTURE_UNIT );
@@ -18092,6 +18125,18 @@ static bool RB_WindowView_EnsureTarget( int width, int height, int samples ) {
 			&& rbWindowViewHeight == height && rbWindowViewSamples == samples ) {
 		return true;
 	}
+	// a target this context refused is not built again for every view
+	// (r_glWindowViewMultisample 2 still tries every view)
+	if ( rbWindowViewRefusedGen == tr.glContextGeneration && rbWindowViewRefusedWidth == width
+			&& rbWindowViewRefusedHeight == height && rbWindowViewRefusedSamples == samples
+			&& r_glWindowViewMultisample.GetInteger() < 2 ) {
+		return false;
+	}
+	// refused on this context until the targets below are complete
+	rbWindowViewRefusedWidth = width;
+	rbWindowViewRefusedHeight = height;
+	rbWindowViewRefusedSamples = samples;
+	rbWindowViewRefusedGen = tr.glContextGeneration;
 	rbWindowViewWidth = 0;
 	rbWindowViewHeight = 0;
 	rbWindowViewSamples = 0;
@@ -18128,6 +18173,8 @@ static bool RB_WindowView_EnsureTarget( int width, int height, int samples ) {
 	}
 	rbWindowViewRenderTexture = tr.CreateRenderTexture( rbWindowViewColorImage, rbWindowViewDepthImage );
 	rbWindowViewMirroredFramebuffer = 0;
+	// a new target may reuse the old one's address
+	rbWindowViewSeedRefusedTarget = NULL;
 	if ( rbWindowViewRenderTexture == NULL || !rbWindowViewRenderTexture->EnsureDeviceHandle()
 			|| rbWindowViewRenderTexture->IsKnownIncomplete() ) {
 		return RB_WindowView_Refuse( "incomplete framebuffer" );
@@ -18160,6 +18207,7 @@ static bool RB_WindowView_EnsureTarget( int width, int height, int samples ) {
 	rbWindowViewWidth = width;
 	rbWindowViewHeight = height;
 	rbWindowViewSamples = samples;
+	rbWindowViewRefusedGen = -1;
 	return true;
 }
 
@@ -18248,6 +18296,8 @@ static void RB_WindowView_Begin( const viewDef_t *viewDef, rbWindowViewState_t &
 			printedWindowSamples = R_DefaultFramebufferSamples();
 			glBindFramebuffer( GL_FRAMEBUFFER, 0 );
 			RB_WindowView_PrintSamplePositions( "the window's", printedWindowSamples, false );
+			// that bind went around the state cache
+			R_GLStateCache_InvalidateAll( "window view sample print" );
 		}
 		if ( r_glWindowViewMultisample.GetInteger() == 2 && viewDef != NULL && viewDef->viewEntitys != NULL ) {
 			common->Printf( "GL window view: skipped %dx%d (samples %d, render texture %d, stand-in %d, window carries %d, window samples %d)\n",
@@ -18269,28 +18319,51 @@ static void RB_WindowView_Begin( const viewDef_t *viewDef, rbWindowViewState_t &
 	if ( !RB_WindowView_EnsureTarget( glConfig.vidWidth, glConfig.vidHeight, samples ) ) {
 		return;
 	}
+	// a window that could not be copied into this target is not tried again
+	// on this context (r_glWindowViewMultisample 2 still tries every view)
+	if ( rbWindowViewSeedRefusedTarget == rbWindowViewRenderTexture
+			&& rbWindowViewSeedRefusedGen == tr.glContextGeneration
+			&& r_glWindowViewMultisample.GetInteger() < 2 ) {
+		return;
+	}
 
 	state.x = x0;
 	state.y = y0;
 	state.width = x1 - x0;
 	state.height = y1 - y0;
-	GL_CheckErrors();
+	static int rbWindowViewSeedVerifiedGen = -1;
+	static const idRenderTexture *rbWindowViewSeedVerifiedTarget = NULL;
+	const bool verifySeed = ( rbWindowViewSeedVerifiedGen != tr.glContextGeneration )
+		|| ( rbWindowViewSeedVerifiedTarget != rbWindowViewRenderTexture )
+		|| ( r_glWindowViewMultisample.GetInteger() >= 2 );
+	if ( verifySeed ) {
+		GL_CheckErrors();
+	}
 	glBindFramebuffer( GL_FRAMEBUFFER, 0 );
-	state.windowBuffer = GL_BACK;
-	glGetIntegerv( GL_DRAW_BUFFER, &state.windowBuffer );
+	state.windowBuffer = backEnd.glState.currentWindowDrawBuffer != 0
+		? static_cast<GLint>( backEnd.glState.currentWindowDrawBuffer )
+		: GL_BACK;
 	glReadBuffer( state.windowBuffer );
 	glBindFramebuffer( GL_DRAW_FRAMEBUFFER, rbWindowViewRenderTexture->GetDeviceHandle() );
 	glDrawBuffer( GL_COLOR_ATTACHMENT0 );
 	RB_WindowView_MirrorSamplePositions( rbWindowViewRenderTexture->GetDeviceHandle(), samples );
 	RB_WindowView_Blit( state );
-	const bool seeded = glGetError() == GL_NO_ERROR;
+	const bool seeded = !verifySeed || ( glGetError() == GL_NO_ERROR );
 	if ( seeded ) {
+		rbWindowViewSeedVerifiedGen = tr.glContextGeneration;
+		rbWindowViewSeedVerifiedTarget = rbWindowViewRenderTexture;
 		R_SetDefaultRenderTarget( rbWindowViewRenderTexture );
+	} else {
+		rbWindowViewSeedRefusedTarget = rbWindowViewRenderTexture;
+		rbWindowViewSeedRefusedGen = tr.glContextGeneration;
 	}
 	const bool standing = seeded && R_GetDefaultRenderTarget() == rbWindowViewRenderTexture;
 	if ( !standing ) {
 		R_SetDefaultRenderTarget( NULL );
 	}
+	// The seed bound framebuffers around the state cache, which would skip
+	// BindNull's bind when it last recorded that framebuffer itself.
+	R_GLStateCache_InvalidateAll( "window view seed" );
 	idRenderTexture::BindNull();
 	if ( standing ) {
 		R_SetDefaultDrawAndReadBuffers();
@@ -18346,6 +18419,8 @@ static void RB_WindowView_End( rbWindowViewState_t &state ) {
 		glBindFramebuffer( GL_DRAW_FRAMEBUFFER, 0 );
 		glDrawBuffer( state.windowBuffer );
 		RB_WindowView_Blit( state );
+		// as in RB_WindowView_Begin, these binds went around the state cache
+		R_GLStateCache_InvalidateAll( "window view resolve" );
 	}
 	idRenderTexture::BindNull();
 	glDrawBuffer( state.windowBuffer );

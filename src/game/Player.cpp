@@ -1688,6 +1688,8 @@ idPlayer::idPlayer() {
 		vrBodyViewArm[ vrHand ] = false;
 		vrBodyElbow[ vrHand ].Zero();
 		vrBodyWrist[ vrHand ].Zero();
+		vrBodyWristForward[ vrHand ].Zero();
+		vrBodyWristUp[ vrHand ].Zero();
 	}
 
 	alreadyDidTeamAnnouncerSound = false;
@@ -1969,6 +1971,9 @@ idPlayer::idPlayer() {
 	ResetCash();
 // RITUAL END
 
+	cachedScriptFovOffset	= spawnArgs.GetFloat( "openq4_scriptFovOffset", "0" );
+	lastPresentedScopeGui	= NULL;
+	lastPresentedScopeYaw	= 0.0f;
 	zoomFov.Init ( 0, 0, DefaultFov(), DefaultFov() );
 	zoomed					= false;
 	
@@ -2073,12 +2078,15 @@ void idPlayer::SetWeapon( int weaponIndex ) {
 	}
 
 	const bool switchingFromWeapon = weapon != NULL;
+	const float prevFov = zoomed ? CalcFov( true ) : 0.0f;
+
 	// Clear the weapon entity
 	if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
 		static_cast<jkxWeaponSaber *>( weapon )->ReleaseLooseHilt( );
 	}
 	delete weapon;
 	weapon = NULL;
+	lastPresentedScopeGui = NULL;
 
 	if ( currentWeapon >= 0 ) {
 		previousWeapon	= currentWeapon;
@@ -2112,7 +2120,7 @@ void idPlayer::SetWeapon( int weaponIndex ) {
 	}
 
 	if ( zoomed ) {
-		zoomFov.Init ( gameLocal.time, 100, CalcFov(true), DefaultFov() );
+		zoomFov.Init ( gameLocal.time, 100, prevFov, DefaultFov() );
 		zoomed = false;
 	}				
 
@@ -2315,6 +2323,9 @@ void idPlayer::Init( void ) {
 	zoomed					= false;
 	centerView.Init( 0, 0, 0, 0 );
 	fxFov					= false;
+	cachedScriptFovOffset	= 0.0f;
+	lastPresentedScopeGui	= NULL;
+	lastPresentedScopeYaw	= 0.0f;
 	viewSweepActive			= false;
 	viewSweepStartTime		= 0;
 	viewSweepDurationMS		= 0;
@@ -3642,6 +3653,9 @@ void idPlayer::Restore( idRestoreGame *savefile ) {
 
 	savefile->ReadInterpolate( zoomFov );
 	zoomed = false;
+	cachedScriptFovOffset = spawnArgs.GetFloat( "openq4_scriptFovOffset", "0" );
+	lastPresentedScopeGui = NULL;
+	lastPresentedScopeYaw = 0.0f;
 	zoomFov.Init( 0, 0, DefaultFov(), DefaultFov() );
 	savefile->ReadInterpolate( centerView );
 	savefile->ReadBool( fxFov );
@@ -3781,6 +3795,7 @@ void idPlayer::Restore( idRestoreGame *savefile ) {
 	declManager->FindType( DECL_ENTITYDEF, "damage_openq4_lava", false, false );
 	declManager->FindType( DECL_ENTITYDEF, "damage_openq4_slime", false, false );
 	declManager->FindType( DECL_ENTITYDEF, "liquid_openq4", false, false );
+	G_PrecacheTerrainEffects();
 // openQ4 END
 	declManager->FindType( DECL_ENTITYDEF, "damage_suicide", false, false );
 	declManager->FindType( DECL_ENTITYDEF, "damage_telefrag", false, false );
@@ -4182,7 +4197,8 @@ void idPlayer::SpawnToPoint( const idVec3 &spawn_origin, const idAngles &spawn_a
 
 	// Warmup is for warming up: Quake Live hands out the full arsenal so the
 	// pre-match period is practice rather than a race for the rocket launcher.
-	if ( gameLocal.isMultiplayer && !spectating && !fixedLoadout && gameLocal.serverInfo.GetBool( "si_warmupWeapons" ) ) {
+	if ( gameLocal.isMultiplayer && !spectating && !fixedLoadout && gameLocal.serverInfo.GetBool( "si_warmupWeapons" ) &&
+		( gameLocal.serverInfo.GetBool( "si_warmup" ) || gameLocal.gameType == GAME_TOURNEY ) ) {
 		mpGameState_t mpState = gameLocal.mpGame.GetGameState()->GetMPGameState();
 
 		if ( mpState == WARMUP || mpState == COUNTDOWN ) {
@@ -4888,17 +4904,40 @@ bool idPlayer::UserInfoChanged( void ) {
 		wantSpectate = false;
 	}
 
+	// openQ4: leaving active play to spectate withdraws any ready state so a
+	// player who returns to play later does not arrive pre-readied.
+	if ( wantSpectate && ( ready || forcedReady || readyUserInfo ) ) {
+		ready = false;
+		forcedReady = false;
+		readyUserInfo = false;
+		if ( IsLocalClient() ) {
+			gameLocal.mpGame.ClearLocalReadyUI();
+		}
+	}
+
 	if ( gameLocal.serverInfo.GetBool( "si_useReady" ) ) {
 		newready = ( idStr::Icmp( userInfo->GetString( "ui_ready" ), "Ready" ) == 0 );
 		// openQ4: only act on a real change in the userinfo string.  A resend
 		// carrying a stale ui_ready must not undo a ready set by the reliable
 		// ready message, which is not subject to the userinfo throttle.
+		// Bots are not ready-up voters (MP_RULE_BOTS_CAN_READY = false) and
+		// ready-up is closed during the initial settling delay or unqualified
+		// warmup (MMREX ReadyConditions).
 		if ( newready != readyUserInfo ) {
 			readyUserInfo = newready;
-			if ( ready != newready && gameLocal.mpGame.GetGameState()->GetMPGameState() == WARMUP && !wantSpectate ) {
-				gameLocal.mpGame.AddChatLine( common->GetLocalizedString( "#str_107180" ), userInfo->GetString( "ui_name" ), newready ? common->GetLocalizedString( "#str_104300" ) : common->GetLocalizedString( "#str_104301" ) );
+			rvGameState *mpState = gameLocal.mpGame.GetGameState();
+			const bool warmupActive = mpState != NULL && mpState->GetMPGameState() == WARMUP &&
+				!mpState->IsWarmupDelayed() &&
+				( gameLocal.serverInfo.GetBool( "si_warmup" ) || gameLocal.gameType == GAME_TOURNEY );
+			const bool isHuman = gameLocal.mpGame.IsHumanParticipant( this );
+			const bool readyAllowed = isHuman && ( !newready || gameLocal.mpGame.IsManagedMatch() ||
+				( warmupActive && gameLocal.mpGame.WarmupRosterQualified() ) );
+			if ( readyAllowed ) {
+				if ( ready != newready && warmupActive && !wantSpectate ) {
+					gameLocal.mpGame.AddChatLine( common->GetLocalizedString( "#str_107180" ), userInfo->GetString( "ui_name" ), newready ? common->GetLocalizedString( "#str_104300" ) : common->GetLocalizedString( "#str_104301" ) );
+				}
+				ready = newready;
 			}
-			ready = newready;
 		}
 	}
 
@@ -5145,33 +5184,53 @@ void idPlayer::UpdateHudStats( idUserInterface *_hud ) {
 void idPlayer::DrawInput()
 {
 	rvHudPrimitives presentation;
-	idVec4 highlightColor(1.0f, 0.0f, 0.0f, 0.8f);
-	sscanf( hud_inputColor.GetString(), "%f %f %f", &highlightColor.x, &highlightColor.y, &highlightColor.z );
+	static idVec4 cachedHighlightColor( 1.0f, 0.0f, 0.0f, 0.8f );
+	static bool highlightColorValid = false;
+	if ( !highlightColorValid || hud_inputColor.IsModified() ) {
+		cachedHighlightColor.Set( 1.0f, 0.0f, 0.0f, 0.8f );
+		sscanf( hud_inputColor.GetString(), "%f %f %f", &cachedHighlightColor.x, &cachedHighlightColor.y, &cachedHighlightColor.z );
+		hud_inputColor.ClearModified();
+		highlightColorValid = true;
+	}
+	const idVec4 &highlightColor = cachedHighlightColor;
 
 	const idVec4 normalColor(1.0f, 1.0f, 1.0f, 0.8f);
 
-	idVec2 inputPos(500,90);
-	sscanf( hud_inputPosition.GetString(), "%f %f", &inputPos.x, &inputPos.y );
+	static idVec2 cachedInputPos( 500.0f, 90.0f );
+	static bool inputPosValid = false;
+	if ( !inputPosValid || hud_inputPosition.IsModified() ) {
+		cachedInputPos.Set( 500.0f, 90.0f );
+		sscanf( hud_inputPosition.GetString(), "%f %f", &cachedInputPos.x, &cachedInputPos.y );
+		hud_inputPosition.ClearModified();
+		inputPosValid = true;
+	}
+	const idVec2 &inputPos = cachedInputPos;
 
-	const idMaterial *centerMaterial = declManager->FindMaterial("gfx/guis/showinput/hud_showinput_center");
+	static const idDeclManager *cachedDeclManager = NULL;
+	static const idMaterial *centerMaterial = NULL;
+	static const idMaterial *forwardMaterial = NULL;
+	static const idMaterial *backMaterial = NULL;
+	static const idMaterial *leftMaterial = NULL;
+	static const idMaterial *rightMaterial = NULL;
+	static const idMaterial *upMaterial = NULL;
+	static const idMaterial *downMaterial = NULL;
+	if ( cachedDeclManager != declManager ) {
+		cachedDeclManager = declManager;
+		centerMaterial = declManager->FindMaterial("gfx/guis/showinput/hud_showinput_center");
+		forwardMaterial = declManager->FindMaterial("gfx/guis/showinput/hud_showinput_forward");
+		backMaterial = declManager->FindMaterial("gfx/guis/showinput/hud_showinput_back");
+		leftMaterial = declManager->FindMaterial("gfx/guis/showinput/hud_showinput_moveleft");
+		rightMaterial = declManager->FindMaterial("gfx/guis/showinput/hud_showinput_moveright");
+		upMaterial = declManager->FindMaterial("gfx/guis/showinput/hud_showinput_moveup");
+		downMaterial = declManager->FindMaterial("gfx/guis/showinput/hud_showinput_movedown");
+	}
+
 	presentation.Rect(inputPos.x + 10, inputPos.y + 10, 10.0f, 10.0f, normalColor, centerMaterial);
-
-	const idMaterial *forwardMaterial = declManager->FindMaterial("gfx/guis/showinput/hud_showinput_forward");
 	presentation.Rect(inputPos.x + 10, inputPos.y, 10.0f, 10.0f, (usercmd.forwardmove == 127) ? highlightColor : normalColor, forwardMaterial);
-
-	const idMaterial *backMaterial = declManager->FindMaterial("gfx/guis/showinput/hud_showinput_back");
 	presentation.Rect(inputPos.x + 10, inputPos.y + 20, 10.0f, 10.0f, (usercmd.forwardmove == -127) ? highlightColor : normalColor, backMaterial);
-
-	const idMaterial *leftMaterial = declManager->FindMaterial("gfx/guis/showinput/hud_showinput_moveleft");
 	presentation.Rect(inputPos.x, inputPos.y + 10, 10.0f, 10.0f, (usercmd.rightmove == -127) ? highlightColor : normalColor, leftMaterial);
-
-	const idMaterial *rightMaterial = declManager->FindMaterial("gfx/guis/showinput/hud_showinput_moveright");
 	presentation.Rect(inputPos.x + 20, inputPos.y + 10, 10.0f, 10.0f, (usercmd.rightmove == 127) ? highlightColor : normalColor, rightMaterial);
-
-	const idMaterial *upMaterial = declManager->FindMaterial("gfx/guis/showinput/hud_showinput_moveup");
 	presentation.Rect(inputPos.x + 36, inputPos.y, 14.0f, 14.0f, physicsObj.IsJumping() ? highlightColor : normalColor, upMaterial);
-
-	const idMaterial *downMaterial = declManager->FindMaterial("gfx/guis/showinput/hud_showinput_movedown");
 	presentation.Rect(inputPos.x + 36, inputPos.y + 17, 14.0f, 14.0f, physicsObj.IsCrouching() ? highlightColor : normalColor, downMaterial);
 	presentation.Draw("native/movement-input");
 }
@@ -5586,7 +5645,20 @@ idPlayer::UpdateZoomGuiViewState
 ===============
 */
 void idPlayer::UpdateZoomGuiViewState( void ) {
-	if ( weapon == NULL || weapon->GetZoomGui() == NULL ) {
+	if ( !zoomed && !g_debugYawHud.GetBool() ) {
+		return;
+	}
+
+	idUserInterface *activeZoomGui = NULL;
+	if ( vehicleController.IsDriving() ) {
+		rvVehicle *vehicle = vehicleController.GetVehicle();
+		rvVehiclePosition *position = vehicle ? vehicle->GetPosition( vehicleController.GetPosition() ) : NULL;
+		rvVehicleWeapon *vehicleWeapon = position ? position->GetActiveWeapon() : NULL;
+		activeZoomGui = vehicleWeapon ? vehicleWeapon->GetZoomGui() : NULL;
+	} else if ( weapon != NULL ) {
+		activeZoomGui = weapon->GetZoomGui();
+	}
+	if ( activeZoomGui == NULL ) {
 		return;
 	}
 
@@ -5594,8 +5666,14 @@ void idPlayer::UpdateZoomGuiViewState( void ) {
 	// tick, use the interpolated camera that is actually being drawn instead of
 	// the weapon's last authoritative simulation axis.
 	const idMat3 &presentedViewAxis = renderView != NULL ? renderView->viewaxis : firstPersonViewAxis;
-	weapon->GetZoomGui()->SetStateFloat( "playerYaw", presentedViewAxis.ToAngles().yaw );
-	weapon->GetZoomGui()->StateChanged( gameLocal.time );
+	const float presentedYaw = presentedViewAxis.ToAngles().yaw;
+	if ( activeZoomGui == lastPresentedScopeGui && presentedYaw == lastPresentedScopeYaw ) {
+		return;
+	}
+	lastPresentedScopeGui = activeZoomGui;
+	lastPresentedScopeYaw = presentedYaw;
+	activeZoomGui->SetStateFloat( "playerYaw", presentedYaw );
+	activeZoomGui->StateChanged( gameLocal.time );
 }
 
 /*
@@ -5826,9 +5904,21 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 			}
 			if ( !jk2Emplaced && !classicMount && cursor && health > 0 && weaponWheelBlend <= 0.01f ) {
 				// mekberg: adjustable crosshair size.
-				int crossSize = cvarSystem->GetCVarInteger( "g_crosshairSize" );
-				crossSize = crossSize - crossSize % 8;
-				cvarSystem->SetCVarInteger( "g_crosshairSize", crossSize );
+				static const idCVarSystem *cachedCrossSys = NULL;
+				static idCVar *cvCrossSize = NULL;
+				if ( cachedCrossSys != cvarSystem && cvarSystem != NULL ) {
+					cachedCrossSys = cvarSystem;
+					cvCrossSize = cvarSystem->Find( "g_crosshairSize" );
+				}
+				const int rawCrossSize = cvCrossSize ? cvCrossSize->GetInteger() : cvarSystem->GetCVarInteger( "g_crosshairSize" );
+				const int crossSize = rawCrossSize - rawCrossSize % 8;
+				if ( crossSize != rawCrossSize ) {
+					if ( cvCrossSize ) {
+						cvCrossSize->SetInteger( crossSize );
+					} else {
+						cvarSystem->SetCVarInteger( "g_crosshairSize", crossSize );
+					}
+				}
 				cursor->SetStateInt( "g_crosshairSize", crossSize );
 				cursor->SetStateBool( "vehiclecursor", true );
 
@@ -5867,7 +5957,15 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 	// FIXME: this is temp to allow the sound meter to show up in the hud
 	// it should be commented out before shipping but the code can remain
 	// for mod developers to enable for the same functionality
-	_hud->SetStateInt( "s_debug", cvarSystem->GetCVarInteger( "s_showLevelMeter" ) );
+	{
+		static const idCVarSystem *cachedSoundMeterSys = NULL;
+		static idCVar *cvShowLevelMeter = NULL;
+		if ( cachedSoundMeterSys != cvarSystem && cvarSystem != NULL ) {
+			cachedSoundMeterSys = cvarSystem;
+			cvShowLevelMeter = cvarSystem->Find( "s_showLevelMeter" );
+		}
+		_hud->SetStateInt( "s_debug", cvShowLevelMeter ? cvShowLevelMeter->GetInteger() : cvarSystem->GetCVarInteger( "s_showLevelMeter" ) );
+	}
 
 	// openQ4: an Arena presentation shot is a camera, not the player's eyes. The
 	// crosshair, the zoom and the status bar would sit over the cinematic card;
@@ -5893,9 +5991,21 @@ void idPlayer::DrawHUD( idUserInterface *_hud ) {
 			if ( cursor && health > 0 && !IsVRHandAiming( ) && weaponWheelBlend <= 0.01f &&
 				 !( ReticleDef( ) && ( cg_drawCrosshair.GetInteger( ) == 0 || ReticleMaterial( ) ) ) ) {
 				// Pass the current weapon to the cursor gui for custom crosshairs
-				int crossSize = cvarSystem->GetCVarInteger( "g_crosshairSize" );
-				crossSize = crossSize - crossSize % 8;
-				cvarSystem->SetCVarInteger( "g_crosshairSize", crossSize );
+				static const idCVarSystem *cachedFootCrossSys = NULL;
+				static idCVar *cvFootCrossSize = NULL;
+				if ( cachedFootCrossSys != cvarSystem && cvarSystem != NULL ) {
+					cachedFootCrossSys = cvarSystem;
+					cvFootCrossSize = cvarSystem->Find( "g_crosshairSize" );
+				}
+				const int rawCrossSize = cvFootCrossSize ? cvFootCrossSize->GetInteger() : cvarSystem->GetCVarInteger( "g_crosshairSize" );
+				const int crossSize = rawCrossSize - rawCrossSize % 8;
+				if ( crossSize != rawCrossSize ) {
+					if ( cvFootCrossSize ) {
+						cvFootCrossSize->SetInteger( crossSize );
+					} else {
+						cvarSystem->SetCVarInteger( "g_crosshairSize", crossSize );
+					}
+				}
 				cursor->SetStateInt( "g_crosshairSize", crossSize );
 				cursor->Redraw( gameLocal.time );
 				// openQ4: switching the animated crosshair hands the combat picture
@@ -11678,7 +11788,11 @@ int idPlayer::GetAirReadoutPercent( void ) const {
 // state changes no snapshot layout, demo format or gameplay air reservoir.
 void idPlayer::WriteAirReadoutMessage( idBitMsg &msg, bool reliable ) const {
 	msg.BeginWriting();
-	msg.WriteByte( reliable ? GAME_RELIABLE_MESSAGE_EVENT : GAME_UNRELIABLE_MESSAGE_EVENT );
+	if ( reliable ) {
+		msg.WriteByte( GAME_RELIABLE_MESSAGE_EVENT );
+	} else {
+		msg.WriteByte( GAME_UNRELIABLE_MESSAGE_EVENT );
+	}
 	msg.WriteBits( gameLocal.GetSpawnId( this ), 32 );
 	msg.WriteByte( EVENT_AIR_READOUT );
 	if ( reliable ) {
@@ -16056,8 +16170,9 @@ float idPlayer::DefaultFov( void ) const {
 		}
 	} else {
 		// a map script's g_fov (see idThread::Event_SetCvar), kept with the
-		// spawn args so a savegame carries it
-		fov += spawnArgs.GetFloat( "openq4_scriptFovOffset", "0" );
+		// spawn args so a savegame carries it, cached transiently to avoid
+		// per-frame dictionary lookups
+		fov += cachedScriptFovOffset;
 	}
 
 	return fov;
@@ -16095,8 +16210,9 @@ float idPlayer::CalcFov( bool honorZoom ) {
 		rvVehicleWeapon * weapon		= position ? position->GetActiveWeapon() : 0;
 
 		if ( zoomFov.IsDone( gameLocal.time ) ) {
-			const float zoomTargetFov = ( weapon != NULL ) ? Player_CalcAspectAgnosticZoomFov( static_cast<float>( weapon->GetZoomFov() ) ) : DefaultFov();
- 			fov = ( honorZoom && zoomed && weapon ) ? zoomTargetFov : DefaultFov();
+			fov = ( honorZoom && zoomed && weapon != NULL && weapon->GetZoomFov() > 0 )
+				? Player_CalcAspectAgnosticZoomFov( static_cast<float>( weapon->GetZoomFov() ) )
+				: DefaultFov();
 		} else {
 			fov = zoomFov.GetCurrentValue( gameLocal.time );
 		}
@@ -16105,8 +16221,9 @@ float idPlayer::CalcFov( bool honorZoom ) {
 		}
 	} else {
 		if ( zoomFov.IsDone( gameLocal.time ) ) {
-			const float zoomTargetFov = ( weapon != NULL ) ? Player_CalcAspectAgnosticZoomFov( static_cast<float>( weapon->GetZoomFov() ) ) : DefaultFov();
- 			fov = ( honorZoom && zoomed && weapon ) ? zoomTargetFov : DefaultFov();
+			fov = ( honorZoom && zoomed && weapon != NULL && weapon->GetZoomFov() > 0 )
+				? Player_CalcAspectAgnosticZoomFov( static_cast<float>( weapon->GetZoomFov() ) )
+				: DefaultFov();
 		} else {
 			fov = zoomFov.GetCurrentValue( gameLocal.time );
 		}
@@ -18639,18 +18756,21 @@ void idPlayer::BeginVRBody( void ) {
 ===============
 idPlayer::SolveVRViewArm
 
-openQ4 VR: the view weapon draws this arm's forearm and hand, with its wrist
-at the given place in the world and a forearm of the given length. Returns
-where the body's elbow meets it. hand is the body's arm (vrHand_t).
+openQ4 VR: the view weapon draws this arm's animated hand at wrist (with
+finger-forward and thumb-side axes for forearm twist), while the body's own
+full upper arm and forearm reach that wrist cleanly. Returns where the body's
+elbow sits in the world. hand is the body's arm (vrHand_t).
 ===============
 */
-bool idPlayer::SolveVRViewArm( int hand, const idVec3 &wrist, float forearmLength, idVec3 &elbow ) {
+bool idPlayer::SolveVRViewArm( int hand, const idVec3 &wrist, const idVec3 &forward, const idVec3 &up, idVec3 &elbow ) {
 	if ( !VRBodyHasArms() || hand < 0 || hand >= VR_NUM_HANDS ) {
 		return false;
 	}
 	const idMat3 toBody = vrBodyAxis.Transpose();
 	vrBodyWrist[ hand ] = ( wrist - vrBodyOrigin ) * toBody;
-	vrBodyElbow[ hand ] = VRBody_Elbow( vrBodyRig, vrBodyRest, vrBodyJoints, vrBodyScale, hand, vrBodyWrist[ hand ], forearmLength );
+	vrBodyWristForward[ hand ] = forward * toBody;
+	vrBodyWristUp[ hand ] = up * toBody;
+	vrBodyElbow[ hand ] = VRBody_ArmElbow( vrBodyRig, vrBodyRest, vrBodyJoints, vrBodyScale, hand, vrBodyWrist[ hand ] );
 	vrBodyViewArm[ hand ] = true;
 	elbow = vrBodyOrigin + vrBodyElbow[ hand ] * vrBodyAxis;
 	return true;
@@ -18661,9 +18781,10 @@ bool idPlayer::SolveVRViewArm( int hand, const idVec3 &wrist, float forearmLengt
 idPlayer::FinishVRBody
 
 openQ4 VR: the body's arms, and the body itself into the scene. An arm whose
-forearm the view weapon draws ends at its elbow; any other reaches for its
-controller with the model's own forearm and hand, or hangs at the side while
-the controller is not tracked.
+hand the view weapon draws runs the body's full upper arm and forearm all the
+way to that wrist and folds only the body's own hand inside the glove; any
+other reaches for its controller with the model's own forearm and hand, or
+hangs at the side while the controller is not tracked.
 ===============
 */
 void idPlayer::FinishVRBody( void ) {
@@ -18684,7 +18805,9 @@ void idPlayer::FinishVRBody( void ) {
 			continue;
 		}
 		if ( vrBodyViewArm[ hand ] ) {
-			VRBody_PoseUpperArm( vrBodyRig, parents, vrBodyRest, vrBodyScale, hand, vrBodyElbow[ hand ], vrBodyWrist[ hand ], true, vrBodyJoints );
+			VRBody_PoseUpperArm( vrBodyRig, parents, vrBodyRest, vrBodyScale, hand, vrBodyElbow[ hand ], vrBodyWrist[ hand ], false, vrBodyJoints );
+			VRBody_FoldHand( vrBodyRig, parents, vrBodyRest, vrBodyScale, hand, vrBodyElbow[ hand ], vrBodyWrist[ hand ],
+				vrBodyWristForward[ hand ], vrBodyWristUp[ hand ], vrBodyJoints );
 			continue;
 		}
 		const float forearmLength = VRBody_ForearmLength( vrBodyRig, vrBodyRest, vrBodyScale, hand );
@@ -19097,6 +19220,10 @@ bool idPlayer::IsPresentationViewInterpolated( void ) const {
 	if ( presentationAltViewDrawn ) {
 		return true;
 	}
+	// a camera rig's view drawn on its tic sample (its first tic, a cut) keeps the scene there
+	if ( gameCameraRig.IsActive() && !gameCameraRig.ShowsPlayerView() ) {
+		return false;
+	}
 	if ( !CanInterpolatePresentationView() ) {
 		return false;
 	}
@@ -19478,9 +19605,11 @@ void idPlayer::CalculateRenderView( void ) {
 
 	}
 
-	// openQ4: a playing camera rig films instead of this player's own view
+	// openQ4: a playing camera rig films instead of this player's own view. Like a
+	// cinematic camera it is sampled once per tic and drawn between its samples on
+	// the scene's clock; its cuts set renderView->forceUpdate.
 	if ( gameCameraRig.Apply( renderView ) ) {
-		altViewKind = PRESENTATION_ALT_VIEW_NONE;
+		altViewKind = PRESENTATION_ALT_VIEW_CAMERA;
 		altViewSource = NULL;
 	}
 
@@ -20158,9 +20287,13 @@ void idPlayer::Event_ZoomIn ( void ) {
 		zoomFov.Init( gameLocal.time, SEC2MS(t), currentFov, zoomTargetFov );
 				
 		zoomed = true;
+		lastPresentedScopeGui = NULL;
+		weapon->UpdateRetainedScope();
 		if ( weapon->GetZoomGui() )	{
 			weapon->GetZoomGui()->HandleNamedEvent ( "zoomIn" );
-			weaponViewModel->StartSound ( "snd_zoomin", SND_CHANNEL_ANY, 0, false, NULL );
+			if ( weaponViewModel ) {
+				weaponViewModel->StartSound ( "snd_zoomin", SND_CHANNEL_ANY, 0, false, NULL );
+			}
 		}
 	} else if ( weapon && this->weaponEnabled ) {
 		currentFov = CalcFov ( true );
@@ -20171,9 +20304,13 @@ void idPlayer::Event_ZoomIn ( void ) {
 		zoomFov.Init( gameLocal.time, SEC2MS(t), currentFov, zoomTargetFov );
 				
 		zoomed = true;
+		lastPresentedScopeGui = NULL;
+		weapon->UpdateRetainedScope();
 		if ( weapon->GetZoomGui() )	{
 			weapon->GetZoomGui()->HandleNamedEvent ( "zoomIn" );
-			weaponViewModel->StartSound ( "snd_zoomin", SND_CHANNEL_ANY, 0, false, NULL );
+			if ( weaponViewModel ) {
+				weaponViewModel->StartSound ( "snd_zoomin", SND_CHANNEL_ANY, 0, false, NULL );
+			}
 		}
 	}
 }
@@ -20210,7 +20347,8 @@ void idPlayer::Event_ZoomOut ( void ) {
 
 		zoomFov.Init( gameLocal.time, SEC2MS(t), currentFov, DefaultFov() );
 		zoomed = false;
-		if ( weapon->GetZoomGui() )	{
+		lastPresentedScopeGui = NULL;
+		if ( weapon->GetZoomGui() && weaponViewModel )	{
 			weaponViewModel->StartSound ( "snd_zoomout", SND_CHANNEL_ANY, 0, false, NULL );
 		}
 	} else {
@@ -20228,7 +20366,8 @@ void idPlayer::Event_ZoomOut ( void ) {
 
 		zoomFov.Init( gameLocal.time, SEC2MS(t), currentFov, DefaultFov() );
 		zoomed = false;
-		if ( weapon->GetZoomGui() )	{
+		lastPresentedScopeGui = NULL;
+		if ( weapon->GetZoomGui() && weaponViewModel )	{
 			weaponViewModel->StartSound( "snd_zoomout", SND_CHANNEL_ANY, 0, false, NULL );
 		}
 	}
@@ -23062,6 +23201,7 @@ void idPlayer::PrecacheSpawnDecls( void ) {
 			declManager->FindType( DECL_ENTITYDEF, va( "%s_mp", spawnDefs[ i ] ), false, false );
 		}
 	}
+	G_PrecacheTerrainEffects();
 }
 
 /*
@@ -23342,9 +23482,9 @@ void idPlayer::SetArena( int newArena ) {
 				gameLocal.mpGame.tourneyGUI.ArenaSelect( newArena, TGH_BRACKET );
 			}
 			gameLocal.mpGame.RemoveAnnouncerSoundRange( AS_TOURNEY_JOIN_ARENA_ONE, AS_TOURNEY_JOIN_ARENA_EIGHT );
-			if ( arena < MAX_ARENAS ) {
-				gameLocal.mpGame.ScheduleAnnouncerSound( (announcerSound_t)(AS_TOURNEY_JOIN_ARENA_ONE + arena), gameLocal.time );
-			}
+			// arena MAX_ARENAS is the waiting room, announced as AS_TOURNEY_JOIN_ARENA_WAITING
+			static_assert( AS_TOURNEY_JOIN_ARENA_ONE + MAX_ARENAS == AS_TOURNEY_JOIN_ARENA_WAITING, "the waiting-room announcement follows the arena ones" );
+			gameLocal.mpGame.ScheduleAnnouncerSound( (announcerSound_t)(AS_TOURNEY_JOIN_ARENA_ONE + arena), gameLocal.time );
 		} 
 	}
 }
@@ -24179,12 +24319,16 @@ void idPlayer::PresentClassicHook( void ) {
 	if ( classicHookHead.hModel == NULL ) {
 		return;
 	}
-	classicHookHead.origin = end;
-	classicHookHead.axis = dir.ToMat3();
-	classicHookHead.bounds = classicHookHead.hModel->Bounds( &classicHookHead );
+	const idMat3 headAxis = dir.ToMat3();
 	if ( classicHookHeadHandle == -1 ) {
+		classicHookHead.origin = end;
+		classicHookHead.axis = headAxis;
+		classicHookHead.bounds = classicHookHead.hModel->Bounds( &classicHookHead );
 		classicHookHeadHandle = gameRenderWorld->AddEntityDef( &classicHookHead );
-	} else {
+	} else if ( classicHookHead.origin != end || classicHookHead.axis != headAxis ) {
+		classicHookHead.origin = end;
+		classicHookHead.axis = headAxis;
+		classicHookHead.bounds = classicHookHead.hModel->Bounds( &classicHookHead );
 		gameRenderWorld->UpdateEntityDef( classicHookHeadHandle, &classicHookHead );
 	}
 }

@@ -178,6 +178,8 @@ struct NumberControlView::Impl {
 		bool nativeUnsettled=false;
 		// Derived siblings have no canonical IDs or semantic control identity.
 		std::vector<Rml::ObserverPtr<Rml::Element>> compositions;
+		// The text part, resolved once at Initialize for the destructor.
+		Rml::ObserverPtr<Rml::Element> textElement;
 		float scroll=0, baselineX=0, baselineY=0;
 		std::uintptr_t font=0;
 		float letterSpacing=0;
@@ -224,6 +226,7 @@ struct NumberControlView::Impl {
 	};
 	struct Applied { std::string requested; std::optional<Rml::Property> property; std::string actual; };
 	Rml::ElementDocument* document=nullptr;
+	Rml::ObserverPtr<Rml::Element> documentObserver;
 	std::function<Rml::Element*(const std::string&)> find;
 	NumberTextRunQuery query;
 	std::function<std::string(const std::string&)> translate;
@@ -242,9 +245,10 @@ struct NumberControlView::Impl {
 	const std::map<std::string,Value>& Authored(const std::string& id) const { return *authored.at(id); }
 	~Impl() {
 		// Runtime normally resets us before closing the document. Observers also
-		// make destruction safe if its DOM has already been released.
+		// make destruction safe if its DOM has already been released, and never
+		// call `find`, whose owner may have released its element index first.
 		for (auto& [id,entry]:entries) {
-			if (auto* textEl = dynamic_cast<VectorElement*>(Element(entry.spec.text))) textEl->ClearColoredTextRun();
+			if (auto* textEl = dynamic_cast<VectorElement*>(entry.textElement.get())) textEl->ClearColoredTextRun();
 			for (auto& observer:entry.compositions)
 				if (auto* element=observer.get()) if (auto* parent=element->GetParentNode()) parent->RemoveChild(element);
 		}
@@ -258,7 +262,7 @@ struct NumberControlView::Impl {
 		if (out.empty() || out == key) return fallback;
 		return out;
 	}
-	Rml::Element* Element(const std::string& id) const { return !document ? nullptr : find ? find(id) : document->GetElementById(id); }
+	Rml::Element* Element(const std::string& id) const { return (!document || !documentObserver.get()) ? nullptr : find ? find(id) : document->GetElementById(id); }
 	bool Property(const std::string& id,const std::string& key,const std::string& value) {
 		return Property(Element(id),key,value);
 	}
@@ -690,6 +694,8 @@ struct NumberControlView::Impl {
 		DefaultTextColor(entry.spec.text, defaultColor, defaultAlpha);
 
 		ColorRgb chipColor = activePaint ? activePaint->Resolve(defaultColor) : defaultColor;
+		// Overflow styling marks only a byte-budget refusal. An edit is also refused
+		// when its result would not read back as the same visible text.
 		bool hoveredOverflow = false;
 		bool showProjection = false;
 		std::size_t projectedBytes = usedBytes;
@@ -698,7 +704,7 @@ struct NumberControlView::Impl {
 			if (hasSel) {
 				projectedBytes = colorUi.swatchNeeded[colorUi.hover.swatch];
 				showProjection = projectedBytes != usedBytes || !colorUi.swatchFits[colorUi.hover.swatch];
-				hoveredOverflow = !colorUi.swatchFits[colorUi.hover.swatch];
+				hoveredOverflow = projectedBytes > maxBytes;
 			} else {
 				const ColorPaint inherited = InheritedPaintAt(parsed, visC);
 				const bool needsEscape = ColorPaint::Rainbow(colorUi.hover.swatch) != inherited;
@@ -714,7 +720,7 @@ struct NumberControlView::Impl {
 			if (hasSel) {
 				projectedBytes = colorUi.defaultNeeded;
 				showProjection = projectedBytes != usedBytes || !colorUi.defaultFits;
-				hoveredOverflow = !colorUi.defaultFits;
+				hoveredOverflow = projectedBytes > maxBytes;
 			} else {
 				const ColorPaint inherited = InheritedPaintAt(parsed, visC);
 				const bool needsEscape = !inherited.IsDefault();
@@ -728,7 +734,7 @@ struct NumberControlView::Impl {
 		} else if (colorUi.hover.kind == ColorEditorHit::Kind::Gradient) {
 			projectedBytes = colorUi.gradientNeeded;
 			showProjection = projectedBytes != usedBytes || !colorUi.gradientFits;
-			hoveredOverflow = !colorUi.gradientFits;
+			hoveredOverflow = projectedBytes > maxBytes;
 		} else if (colorUi.hover.kind == ColorEditorHit::Kind::Clear && colorUi.clearEnabled) {
 			chipColor = defaultColor;
 			projectedBytes = colorUi.clearNeeded;
@@ -1113,7 +1119,7 @@ void NumberControlView::SetSafeArea(float left, float top, float right, float bo
 bool NumberControlView::Initialize(std::shared_ptr<const DocumentModel> model,Rml::ElementDocument& document,NumberTextRunQuery query,
 	std::function<std::string(const std::string&)> translate,NumberValidationText validation,std::string& error,
 	std::function<Rml::Element*(const std::string&)> find, Host* host, RuntimeStatistics* statistics) {
-	Reset(); impl->document=&document; impl->find=std::move(find); impl->query=std::move(query); impl->translate=std::move(translate); impl->validation=std::move(validation);
+	Reset(); impl->document=&document; impl->documentObserver=document.GetObserverPtr(); impl->find=std::move(find); impl->query=std::move(query); impl->translate=std::move(translate); impl->validation=std::move(validation);
 	impl->host = host; impl->statistics = statistics;
 	impl->model=std::move(model);
 	std::vector<const Node*> nodes{&impl->model->root};
@@ -1125,7 +1131,9 @@ bool NumberControlView::Initialize(std::shared_ptr<const DocumentModel> model,Rm
 				if (!impl->Element(id)) { error="Missing number part: "+id; Reset(); return false; }
 				if (const auto* part = impl->model->FindNode(id)) impl->authored[part->id] = &part->properties;
 			}
-			impl->entries[node->id].spec=*spec;
+			auto& entry=impl->entries[node->id];
+			entry.spec=*spec;
+			if (auto* text=impl->Element(spec->text)) entry.textElement=text->GetObserverPtr();
 		}
 		for (const auto& child:node->children) nodes.push_back(&child);
 	}

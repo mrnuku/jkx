@@ -196,6 +196,15 @@ def validate_edit_fields(setting: dict, source_text: str) -> None:
         elif edit_field.get("numeric") is False:
             reject(block, "numeric\t1", f"{setting['id']} {edit_name} signed input")
 
+        # A numeric field drops '-' unless numericNegative is set, so one whose
+        # range reaches below zero has to accept the sign.
+        try:
+            negative = float((setting.get("ui_range") or {}).get("low", 0)) < 0
+        except (TypeError, ValueError):
+            negative = False
+        if negative and "numeric\t1" in block:
+            require(block, "numericNegative\t1", f"{setting['id']} {edit_name} negative numeric input")
+
 
 def parse_cpp_string_array(source_text: str, symbol: str) -> list[str]:
     pattern = re.compile(
@@ -1115,6 +1124,45 @@ def check_retained_tab_strips_take_the_pointer() -> None:
             raise AssertionError(f"{page}.rui: the tab strip must follow Back, or Next leaves a tab's last row for the strip")
 
 
+def validate_section_jump_thresholds(gui_text: str, page: str, choice: str, scroll: str, session_menu: str) -> None:
+    """The section selector follows the scroll: every section's own jump must select that section."""
+    context = f"{page} section selector"
+    first = gui_text.find(f'if ( "gui::{choice}" == 0 )')
+    stop = gui_text.find(f'set "cmd" "applySettingsScroll {page}"', first)
+    if first < 0 or stop < 0:
+        raise AssertionError(f"Missing the section jumps in {context}")
+    selector = gui_text[first:stop]
+    scroll_set = r'\)\s*\{\s*set "gui::' + re.escape(scroll) + r'" "(\d+)"'
+    branches = re.findall(r'"gui::' + re.escape(choice) + r'" == (\d+) ' + scroll_set, selector)
+    final = re.findall(r'\} else \{\s*set "gui::' + re.escape(scroll) + r'" "(\d+)"', selector)
+    if [int(index) for index, _ in branches] != list(range(len(branches))) or len(final) != 1:
+        raise AssertionError(f"Unexpected section jump layout in {context}")
+    jumps = [int(value) for _, value in branches] + [int(final[0])]
+
+    body = function_body(session_menu, "static int MainMenuSettingsSectionChoiceForScroll(", "Session_menu.cpp")
+    start = body.find(f'if ( idStr::Icmp( page.name, "{page}" ) == 0 ) {{')
+    end = body.find("\n\t}\n", start)
+    if start < 0 or end < 0:
+        raise AssertionError(f"Missing the {page} thresholds in MainMenuSettingsSectionChoiceForScroll")
+    block = body[start:end]
+    limits = [(int(limit), int(section)) for limit, section in
+              re.findall(r"if \( scrollValue < (\d+) \) \{\s*return (\d+);", block)]
+    last = re.findall(r"\n\t\treturn (\d+);", block)
+    if len(last) != 1 or len(limits) + 1 != len(jumps):
+        raise AssertionError(f"{page} thresholds and section jumps no longer pair up")
+
+    def section_for(value: int) -> int:
+        for limit, section in limits:
+            if value < limit:
+                return section
+        return int(last[0])
+
+    for section, jump in enumerate(jumps):
+        if section_for(jump) != section:
+            raise AssertionError(f"{context}: jumping to section {section} (scroll {jump}) selects "
+                                 f"section {section_for(jump)}")
+
+
 def main() -> None:
     validate_settings_registry()
     check_retained_tab_strips_take_the_pointer()
@@ -1134,6 +1182,8 @@ def main() -> None:
     display_docs = read(ROOT / "docs/user/display-settings.md")
     locales = load_locale_strings()
     validate_value_entry_widgets(mainmenu, system_gui, audio_gui, popups_gui, game_gui)
+    validate_section_jump_thresholds(game_gui, "game", "game_section_choice", "gui_set_game_scroll", session_menu)
+    validate_section_jump_thresholds(system_gui, "system", "sys_section_choice", "gui_set_sys_scroll", session_menu)
     validate_legacy_settings_audit(mainmenu, system_gui, popups_gui)
     validate_settings_popups_extraction(mainmenu, popups_gui)
     validate_controls_pane_extraction(mainmenu, controls_gui)
@@ -1326,6 +1376,11 @@ def main() -> None:
         "set_game_stereodepth",
         "set_game_stereoconvergence",
         "set_game_stereoswap",
+        "set_game_screenshotnaming",
+        "set_game_screenshotclipboard",
+        "set_game_screenshotnotice",
+        "set_game_screenshotsound",
+        "set_game_vr_separateconfig",
     ]
     for row in game_rows:
         require(game_gui, f"windowDef {row}", "Game Options definitions")
@@ -1375,11 +1430,11 @@ def main() -> None:
     for token in (
         "rect\t204,104,377,16",
         "rect\t0,128,640,256",
-        "rect\t-24,-41,640,2690",
+        "rect\t-24,-41,640,2810",
         "rect\t613,128,16,256",
-        "high\t99",
+        "high\t104",
         "cvar\tgui_set_game_scroll",
-        "640,2690",
+        "640,2810",
     ):
         require(game_gui + mainmenu, token, "Game Options scroll coverage")
     for token in (
@@ -1410,7 +1465,7 @@ def main() -> None:
     reject(audio_gui + mainmenu, "set gui_set_audio_scroll", "Audio scroll cvar command")
     for token in (
         'gui_set_sys_scroll( "gui_set_sys_scroll", "0", CVAR_GUI | CVAR_INTEGER, "display menu scroll step", 0, 29 )',
-        'gui_set_game_scroll( "gui_set_game_scroll", "0", CVAR_GUI | CVAR_INTEGER, "game menu scroll step", 0, 99 )',
+        'gui_set_game_scroll( "gui_set_game_scroll", "0", CVAR_GUI | CVAR_INTEGER, "game menu scroll step", 0, 104 )',
         "HandleMainMenuSettingsScrollInput( guiActive, event->evValue )",
         'MainMenuWindowStateEqualsInt( gui, "desktop::curr", page.expectedPage )',
         "MainMenuSettingsPopupIsVisible( gui )",

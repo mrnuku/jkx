@@ -69,12 +69,22 @@ If you have questions concerning this license or the applicable additional terms
 #include "LoadingPresentation.h"
 #include "SaveGameTransaction.h"
 #include "VideoCapture.h"
+#include "UserStorage.h"
 #include <filesystem>
 #if defined( USE_SDL3 )
 #include <SDL3/SDL_filesystem.h>
 #include <SDL3/SDL_error.h>
 #endif
 #include "ParallelJobSystem.h"
+#if defined( __APPLE__ )
+#include <TargetConditionals.h>
+#endif
+
+#if defined( __APPLE__ ) && TARGET_OS_IPHONE
+// Optional shell callback (mobile/apple/shell/openq4_apple_touch.m), called on
+// the engine thread once a map has loaded.
+extern "C" __attribute__((weak)) void OpenQ4_Apple_OnMapLoaded( void );
+#endif
 
 struct sessionSaveStorageJob_t;
 struct sessionSavePreviewJob_t;
@@ -482,13 +492,19 @@ static const char *Session_GetSaveGameWireABI( void ) {
 // dedicated builds compile the commit operations but never call them.
 static inline bool Session_MoveSaveFileDurably( const std::string &from, const std::string &to,
 	std::string &durabilityUnconfirmed, std::string &error ) {
-	// fs_savepath may be relative to the working directory.
+	// fs_savepath may be relative to the working directory. OS paths are narrow
+	// native text (the ANSI code page on Windows), as the narrow path
+	// constructor and string() read and write them; a path they cannot convert
+	// goes through unchanged and the durable move rejects it.
 	const auto native = []( const std::string &path ) {
-		std::error_code code;
-		const auto absolute = std::filesystem::absolute( std::filesystem::u8path( path ), code );
-		if ( code ) return path;
-		const auto bytes = absolute.lexically_normal().u8string();
-		return std::string( reinterpret_cast<const char *>( bytes.data() ), bytes.size() );
+		try {
+			std::error_code code;
+			const auto absolute = std::filesystem::absolute( std::filesystem::path( path ), code );
+			if ( code ) return path;
+			return absolute.lexically_normal().string();
+		} catch ( const std::exception & ) {
+			return path;
+		}
 	};
 	bool moved = false;
 	if ( openq4::DurableMoveExact( native( from ), native( to ), moved, error ) ) return true;
@@ -4490,6 +4506,10 @@ void idSessionLocal::Clear() {
 	retainedNoticesDirty = false;
 	retainedNoticesGui = NULL;
 	retainedNoticeGamepad.Clear();
+	guiCaptureNotice = NULL;
+	captureNoticeText.Clear();
+	captureNoticeShownAt = -1;
+	captureNoticeLeavingAt = -1;
 	retainedDemoRows.Clear();
 	retainedDemoFirst = 0;
 	retainedDemoSelected = -1;
@@ -5096,26 +5116,77 @@ void idSessionLocal::StartWipe( const char *_wipeMaterial, bool hold ) {
 ================
 idSessionLocal::WarmFirstGameFrame
 
-Draws the player's view once into a capture, as a save preview does, while the
-loading screen still owns the screen: nothing is presented, and the next
-loading frame draws over it. Single player only; a network client has no
-snapshot to draw yet.
+Draws one view into a capture, as a save preview does, while the loading screen
+still owns the screen: nothing is presented, and the next loading frame draws
+over it. Single player draws the player's view through game->Draw(0).
+Multiplayer warms the loaded render world directly with a synthetic camera
+inside a valid portal area so render targets, shader/pipeline caches, and
+static GPU buffers warm before the first server snapshot arrives.
 ================
 */
 int idSessionLocal::WarmFirstGameFrame() {
 #ifdef ID_DEDICATED
 	return 0;
 #else
-	if ( IsDedicatedServer() || !com_loadingWarmFirstFrame.GetBool() || idAsyncNetwork::IsActive() || IsMultiplayer() ||
+	if ( IsDedicatedServer() || !com_loadingWarmFirstFrame.GetBool() ||
 			readDemo || timeDemo != TD_NO || com_skipGameDraw.GetBool() || renderSystem == NULL || !renderSystem->IsOpenGLRunning() ) {
+		return 0;
+	}
+	const bool multiplayerWarm = idAsyncNetwork::IsActive() || IsMultiplayer();
+	if ( multiplayerWarm && ( rw == NULL || rw->NumAreas() <= 0 ) ) {
 		return 0;
 	}
 	const int start = Sys_Milliseconds();
 	{
 		sessionCaptureDrawGuard_t warmDraw( *this );
-		sessionRenderCropGuard_t warmCrop( renderSystem->GetScreenWidth(), renderSystem->GetScreenHeight() );
-		common->SetRenderableGameFrame( true );
-		game->Draw( 0 );
+		const int screenW = renderSystem->GetScreenWidth();
+		const int screenH = renderSystem->GetScreenHeight();
+		sessionRenderCropGuard_t warmCrop( screenW, screenH );
+		if ( !multiplayerWarm ) {
+			common->SetRenderableGameFrame( true );
+			game->Draw( 0 );
+		} else {
+			renderView_t warmView;
+			memset( &warmView, 0, sizeof( warmView ) );
+			warmView.x = 0;
+			warmView.y = 0;
+			warmView.width = SCREEN_WIDTH;
+			warmView.height = SCREEN_HEIGHT;
+			warmView.fov_x = 90.0f;
+			warmView.fov_y = 60.0f;
+			warmView.viewaxis.Identity();
+			warmView.vieworg.Zero();
+			warmView.time = 0;
+			warmView.shaderParms[0] = 1.0f;
+			warmView.shaderParms[1] = 1.0f;
+			warmView.shaderParms[2] = 1.0f;
+			warmView.shaderParms[3] = 1.0f;
+			if ( rw->PointInArea( warmView.vieworg ) < 0 ) {
+				const int numAreas = rw->NumAreas();
+				for ( int area = 0; area < numAreas; area++ ) {
+					if ( rw->NumPortalsInArea( area ) > 0 ) {
+						const exitPortal_t portal = rw->GetPortal( area, 0 );
+						if ( portal.w != NULL && portal.w->GetNumPoints() > 0 ) {
+							const idVec3 center = portal.w->GetCenter();
+							idPlane portalPlane;
+							portal.w->GetPlane( portalPlane );
+							const idVec3 normal = portalPlane.Normal();
+							const idVec3 posA = center + normal * 8.0f;
+							const idVec3 posB = center - normal * 8.0f;
+							if ( rw->PointInArea( posA ) >= 0 ) {
+								warmView.vieworg = posA;
+								break;
+							}
+							if ( rw->PointInArea( posB ) >= 0 ) {
+								warmView.vieworg = posB;
+								break;
+							}
+						}
+					}
+				}
+			}
+			rw->RenderScene( &warmView );
+		}
 		// Runs the queued view through the back end without a present.
 		renderSystem->CaptureRenderToImage( "_scratch" );
 	}
@@ -9031,6 +9102,13 @@ void idSessionLocal::ExecuteMapChange( bool noFadeWipe ) {
 	}
 
 	usercmdGen->Clear();
+#if defined( __APPLE__ ) && TARGET_OS_IPHONE
+	// a level change made in play never shows the shell play stopping, so it
+	// drops its own touch state (a latched Objectives toggle) here
+	if ( OpenQ4_Apple_OnMapLoaded != NULL ) {
+		OpenQ4_Apple_OnMapLoaded();
+	}
+#endif
 
 	// start saving commands for possible writeCmdDemo usage
 	logIndex = 0;
@@ -9121,6 +9199,38 @@ void LoadGame_f( const idCmdArgs &args ) {
 	console->Close();
 	sessLocal.LoadGame( Session_CommandLoadGameName( args ) );
 }
+
+#ifndef ID_DEDICATED
+/*
+===============
+LoadNewestGame_f
+
+openq4://continue and the Continue App Intent: the title's CONTINUE. While the
+retained title presents it is that CONTINUE, which opens the Load Game page
+with the reason a load fails; elsewhere the newest save loads. A game already
+running is the one to continue, so it is never replaced by a save.
+===============
+*/
+static void LoadNewestGame_f( const idCmdArgs & ) {
+	console->Close();
+	if ( sessLocal.mapSpawned ) {
+		common->Printf( "loadNewestGame: a game is already running\n" );
+		return;
+	}
+	if ( sessLocal.guiRetainedHome != NULL && sessLocal.guiActive == sessLocal.guiMainMenu ) {
+		sessLocal.HandleRetainedSessionRequest( sessLocal.guiRetainedHome, "continue" );
+		return;
+	}
+	idStrList fileList;
+	idList<fileTIME_T> fileTimes;
+	sessLocal.GetSaveGameList( fileList, fileTimes );
+	if ( fileTimes.Num() == 0 ) {
+		common->Printf( "loadNewestGame: no saved game to continue\n" );
+		return;
+	}
+	sessLocal.LoadGame( fileList[ fileTimes[0].index ].c_str() );
+}
+#endif
 
 /*
 ===============
@@ -9306,7 +9416,7 @@ struct sessionSaveStorageJob_t {
 };
 
 // No game, VFS, console or CVar calls are made by commit workers. Renames are
-// durable (see Session_MoveSaveFileDurably) and SDL's exact remove is
+// durable (see Session_MoveSaveFileDurably) and the exact remove is
 // thread-safe; metadata inspection also rejects nonregular leaf paths and
 // distinguishes a missing file from an access error.
 struct sessionSaveCommitFileOps_t {
@@ -9314,7 +9424,12 @@ struct sessionSaveCommitFileOps_t {
 	std::string durabilityUnconfirmed;
 	bool Exists( const std::string& path, bool& exists, std::string& error ) {
 		std::error_code code;
-		const auto status = std::filesystem::symlink_status( std::filesystem::u8path( path ), code );
+		std::filesystem::file_status status;
+		try {
+			status = std::filesystem::symlink_status( std::filesystem::path( path ), code );
+		} catch ( const std::exception & ) {
+			code = std::make_error_code( std::errc::invalid_argument );
+		}
 		if ( status.type() == std::filesystem::file_type::not_found ) { exists = false; return true; }
 		if ( code || !std::filesystem::is_regular_file( status ) ) {
 			error = "cannot inspect regular save file: " + path;
@@ -9330,12 +9445,17 @@ struct sessionSaveCommitFileOps_t {
 		bool exists = false;
 		if ( !Exists( path, exists, error ) ) return false;
 		if ( !exists ) return true;
-#if defined( USE_SDL3 )
+#if defined( USE_SDL3 ) && !defined( _WIN32 )
 		if ( SDL_RemovePath( path.c_str() ) ) return true;
 		error = SDL_GetError();
 #else
+		// SDL reads paths as UTF-8; Windows OS paths are ANSI code page text.
 		std::error_code code;
-		std::filesystem::remove( std::filesystem::u8path( path ), code );
+		try {
+			std::filesystem::remove( std::filesystem::path( path ), code );
+		} catch ( const std::exception & ) {
+			code = std::make_error_code( std::errc::invalid_argument );
+		}
 		if ( !code ) return true;
 		error = code.message();
 #endif
@@ -10733,6 +10853,32 @@ void idSessionLocal::DrawMovie( ) {
 	renderSystem->SetColor( colorWhite );
 }
 
+bool idSessionLocal::IsLoadingOrInitScreen() const {
+	if ( openQ4_IsAnyToolActive() || RetainedUI_IsOpen() || ( console != NULL && console->Active() ) ) {
+		return false;
+	}
+	if ( guiActive != NULL && guiActive == guiMsg ) {
+		return false;
+	}
+	if ( insideExecuteMapChange || startupLoadingHandoff || loadingSaveGame || StartViewActive() ) {
+		return true;
+	}
+	if ( guiLoadingHold != NULL && !retainedLoadingHoldFading ) {
+		return true;
+	}
+	if ( ( common == NULL || !common->IsInitialized() || openQ4_IsInitializationActive() ) && !IsGUIActive() ) {
+		return true;
+	}
+	if ( !mapSpawned && !IsDemoPlaybackActive() && !IsGUIActive() ) {
+		return true;
+	}
+	return false;
+}
+
+bool Session_IsLoadingOrInitScreen( void ) {
+	return sessLocal.IsLoadingOrInitScreen();
+}
+
 bool idSessionLocal::ProcessEvent( const sysEvent_t *event ) {
     if (!NativeInput_SessionCurrent()) return false;
 	if ( movieCount != 0 ) {
@@ -11556,6 +11702,11 @@ void idSessionLocal::Draw() {
 		if ( guiRetainedReleasing != NULL ) {
 			guiRetainedReleasing->Redraw( presentationTime );
 		}
+		// Prepare loaded weapon scope overlays asynchronously (one step per
+		// frame, out of sight) so first-time zoom incurs no cold compile hitch.
+		if ( !writeDemo && !insideExecuteMapChange ) {
+			UI_RetainedWarmGameplayScopes();
+		}
 	} else {
 #if ID_CONSOLE_LOCK
 		if ( con_allowConsole.GetBool() ) {
@@ -11644,6 +11795,11 @@ void idSessionLocal::Draw() {
 
 	// the on-screen keyboard stands over whichever screen holds the field it types into
 	DrawOnScreenKeyboard( presentationTime );
+
+	// non-interactive gameplay capture confirmation toast (suppressed during screenshot capture)
+	if ( guiActive == NULL && !insideExecuteMapChange && !StartViewActive() && !cvarSystem->GetCVarBool( "r_screenshotInProgress" ) ) {
+		DrawCaptureNotice( presentationTime );
+	}
 
 	// draw the wipe material on top of this if it hasn't completed yet
 	RetainedUI_Draw();
@@ -11812,9 +11968,9 @@ void idSessionLocal::Frame() {
 		return;
 	}
 
-	// if the console is down, we don't need to hold
-	// the mouse cursor
-	if ( console->Active() || com_editorActive ) {
+	// if the console is down, an editor is active, or a loading/init screen
+	// owns the view, do not hold the mouse cursor
+	if ( console->Active() || com_editorActive || Session_IsLoadingOrInitScreen() ) {
 		Sys_GrabMouseCursor( false );
 	} else {
 		Sys_GrabMouseCursor( true );
@@ -12201,6 +12357,11 @@ void Session_DeclareMultiplayerMenuGameCVars( void ) {
 		{ "si_overtime",			"120",	CVAR_INTEGER | CVAR_SERVERINFO },
 		{ "si_mercyLimit",			"0",	CVAR_INTEGER | CVAR_SERVERINFO },
 		{ "si_roundLimit",			"8",	CVAR_INTEGER | CVAR_SERVERINFO },
+		{ "si_hordeWaves",			"12",	CVAR_INTEGER | CVAR_SERVERINFO },
+		{ "si_hordeStartWave",		"1",	CVAR_INTEGER | CVAR_SERVERINFO },
+		{ "si_hordeDifficulty",		"1",	CVAR_INTEGER | CVAR_SERVERINFO },
+		{ "si_hordeLives",			"1",	CVAR_INTEGER | CVAR_SERVERINFO },
+		{ "si_hordeAwakening",		"0",	CVAR_BOOL | CVAR_SERVERINFO },
 		{ "si_maxBrightskin",		"1",	CVAR_FLOAT | CVAR_SERVERINFO },
 		{ "si_forcedModels",		"1",	CVAR_BOOL | CVAR_SERVERINFO },
 		{ "ui_weaponOrder",			"",		CVAR_USERINFO },
@@ -12290,6 +12451,7 @@ void idSessionLocal::Init() {
 	cmdSystem->AddCommand( "writePrecache", Sess_WritePrecache_f, CMD_FL_SYSTEM|CMD_FL_CHEAT, "writes precache commands" );
 
 	VideoCapture_Init();
+	UserStorage_InitCommands();
 
 #ifndef	ID_DEDICATED
 	cmdSystem->AddCommand( "openq4_startSingleplayer", Session_openQ4StartSingleplayer_f, CMD_FL_SYSTEM, "internal helper to start singleplayer after game-module switches" );
@@ -12360,6 +12522,7 @@ void idSessionLocal::Init() {
 	cmdSystem->AddCommand( "saveGame", SaveGame_f, CMD_FL_SYSTEM|CMD_FL_CHEAT, "saves a game" );
 	cmdSystem->AddCommand( "testAutoSave", TestAutoSave_f, CMD_FL_SYSTEM|CMD_FL_CHEAT, "writes a named autosave for developer lifecycle validation" );
 	cmdSystem->AddCommand( "loadGame", LoadGame_f, CMD_FL_SYSTEM|CMD_FL_CHEAT, "loads a game", idCmdSystem::ArgCompletion_SaveGame );
+	cmdSystem->AddCommand( "loadNewestGame", LoadNewestGame_f, CMD_FL_SYSTEM|CMD_FL_CHEAT, "loads the newest saved game when no game is running, as the title's CONTINUE does" );
 	cmdSystem->AddCommand( "resumeAfterRendererRestart", Session_ResumeAfterRendererRestart_f, CMD_FL_SYSTEM|CMD_FL_CHEAT, "loads the game that a renderer restart saved" );
 #endif
 

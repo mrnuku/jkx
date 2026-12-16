@@ -55,9 +55,11 @@ def check_renderer_slots(api: str, system: str) -> None:
 
     services = declarations(api, "typedef struct renderModuleServices_s {", "} renderModuleServices_t;")
     event = (r"\(\s*\*CreateVulkanDeviceForVR\s*\)[^;]*;\s*"
+             r"bool\s*\(\s*\*ResolveInteractiveScreenshotTarget\s*\)[^;]*;\s*"
+             r"void\s*\(\s*\*NotifyScreenshotSaved\s*\)[^;]*;\s*"
              r"void\s*\(\s*\*GenerateEvents\s*\)\s*\(\s*void\s*\)\s*;")
     if not re.search(event, services) or services.count("GenerateEvents") != 1:
-        raise RuntimeError("Check the GenerateEvents service signature and slot after CreateVulkanDeviceForVR")
+        raise RuntimeError("Check the GenerateEvents service signature and slot after the screenshot services")
     interface = declarations(system, "class idRenderSystem {", "extern idRenderSystem")
     extensions = (r"\bSetViewDepthOfField\s*\([^}]*\}\s*"
                   r"virtual\s+void\s+SetLightGridBakeFilter\s*\(\s*renderLightGridBakeFilter_t(?:\s+\w+)?\s*\)\s*=\s*0\s*;\s*"
@@ -110,7 +112,7 @@ def validate(build: Path) -> dict:
     renderer = (ROOT / "src/renderer/RenderModuleAPI.h").read_text(encoding="utf-8")
     check_renderer_slots(renderer, (ROOT / "src/renderer/RenderSystem.h").read_text(encoding="utf-8"))
     renderer_api = int(re.search(r"(?m)^#define\s+RENDER_API_VERSION\s+(\d+)$", renderer).group(1))
-    if (expected_api, renderer_api) != (68, 41):
+    if (expected_api, renderer_api) != (69, 43):
         raise RuntimeError(f"Review the merged game and renderer ABIs: found {expected_api}, {renderer_api}")
     if result["apiVersion"] != expected_api:
         raise RuntimeError("The JKX module was built for a different native game API")

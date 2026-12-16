@@ -485,7 +485,8 @@ bool R_RenderThread_FrameQualifies( void ) {
 		&& !R_LoadingScreenActive()
 		&& ( tr.specialEffectsEnabled & SPECIAL_EFFECT_AL ) == 0
 		&& ( r_forceSpecialEffects.GetInteger() & SPECIAL_EFFECT_AL ) == 0
-		&& !R_ImagePolicyActive();
+		&& !R_ImagePolicyActive()
+		&& ( !R_RenderThread_OverlapRequested() || !R_RayTracing_IsActiveInFrontEnd() );
 }
 
 /*
@@ -2706,6 +2707,10 @@ FreeRenderWorld
 */
 void idRenderSystemLocal::FreeRenderWorld( idRenderWorld *rw ) {
 	R_RenderThread_Sync( "world" );
+#ifdef OPENQ4_RENDERER_VK_MODULE
+	extern void VK_RayTracing_OnWorldChanged( void );
+	VK_RayTracing_OnWorldChanged();
+#endif
 	if ( primaryWorld == rw ) {
 		primaryWorld = NULL;
 	}

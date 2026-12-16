@@ -194,7 +194,7 @@ struct idUsercmdGenLocal {
     // Off the main thread (asynchronous input) the stick family waits for the
     // main thread and look inversion is the main thread's cached copy. Init
     // records the main thread; before it every thread counts as main.
-    std::thread::id mainThreadId;std::atomic<int> pendingRadialStickActive{-1};std::atomic<bool> cachedJoystickInvertLook{false};
+    std::atomic<std::thread::id> mainThreadId{std::thread::id()};std::atomic<int> pendingRadialStickActive{-1};std::atomic<bool> cachedJoystickInvertLook{false};
     @IS_MAIN_THREAD@
     bool IsRunButtonActive(){return run;}bool ButtonState(int){return strafe;}
     float GetZoomLookSensitivityScale(){return zoom;}void JoystickMove();
@@ -437,7 +437,9 @@ def main():
     with tempfile.TemporaryDirectory(prefix="sp-turbo-wheel-", dir=ROOT / ".tmp") as directory:
         cpp, exe = Path(directory) / "test.cpp", Path(directory) / "test.exe"
         cpp.write_text(source, encoding="utf-8")
-        subprocess.run([compiler, "-std=c++17", "-Wall", "-Wextra", "-Werror", str(cpp), "-o", str(exe)], check=True, cwd=directory)
+        # -pthread: the harness starts a std::thread (pthread_create sits in
+        # libpthread before glibc 2.34).
+        subprocess.run([compiler, "-std=c++17", "-pthread", "-Wall", "-Wextra", "-Werror", str(cpp), "-o", str(exe)], check=True, cwd=directory)
         subprocess.run([str(exe)], check=True, cwd=directory)
 
 

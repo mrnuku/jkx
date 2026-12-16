@@ -549,6 +549,7 @@ public:
 	// openQ4 MP-26: the jump pad or teleporter entry a monster should walk to
 	// for a goal it cannot walk to; false when Horde knows none
 	bool			HordeRouteVia( idAI *monster, const idVec3 &goal, idVec3 &via, int &viaArea );
+	bool			HordeChooseJumpPadLanding( idAI *monster, const rvJumpPad *pad, idVec3 &landingOut, bool &steeredOut );
 	// openQ4 MP-26: radial surround-ring or flank approach goal around enemy
 	bool			HordeMoveGoal( idAI *monster, idVec3 &goalPos, int &goalArea, bool &isFlank );
 	// openQ4 MP-26: score a candidate ranged firing position for crossfire & clear LOF
@@ -574,6 +575,7 @@ public:
 	bool			HordePlayerProtected( int clientNum ) const;
 	bool			HordeSelectRespawnPoint( idPlayer *player, idVec3 &origin, idAngles &angles );
 	void			HordeRegisterAuxiliaryMonster( idAI *parent, idAI *child );
+	void			HordeOnMapLoad( void );
 	// openQ4 MP-26: the Horde state while Horde is the gametype, else NULL
 	rvHordeGameState *	GetHordeState( void ) const;
 
@@ -602,6 +604,7 @@ public:
 	void			ResetVoiceState( int client = -1 );
 	static void		ServerVoiceMute_f( const idCmdArgs& args );
 	static void		ServerAdminTarget_f( const idCmdArgs& args );
+	static void		ServerAdminApply_f( const idCmdArgs& args );
 	static void		ServerVoiceStats_f( const idCmdArgs& args );
 
 // jshepard: selects a map at random that will run with the current game type
@@ -1019,6 +1022,12 @@ public:
 	void			EnterGame( int clientNum );
 	bool			CanPlay( idPlayer *p );
 	bool			IsRankedParticipant( idPlayer *player );
+	bool			IsHumanParticipant( const idPlayer *player ) const;
+	bool			WarmupRosterQualified( idStr *reason = NULL ) const;
+	void			ClearAllReadyFlags( void );
+	void			ClearLocalReadyUI( void ) { cvarSystem->SetCVarString( "ui_ready", "Not Ready" ); switchThrottle[ 1 ] = 0; }
+	void			ClearCasualWarmupSettingModifiedFlags( void );
+	void			SyncCasualWarmupSettings( void );
 	bool			IsInGame( int clientNum );
 	bool			WantRespawn( idPlayer *p );
 
@@ -1118,6 +1127,7 @@ public:
 	rvTourneyGUI	tourneyGUI;
 
 	void			ShowStatSummary( void );
+	void			DismissStatSummary( void );
 	// Called by rvGameState at the authoritative GAMEON/GAMEREVIEW
 	// transitions.  Keeping campaign result capture on the transition itself
 	// means disconnect/forfeit paths cannot skip it by changing state outside
@@ -2064,6 +2074,7 @@ private:
 	idUserInterface *arenaPauseGui;			// the single-player Arena's pause menu
 	int				currentMenu;			// 0 - none, 1 - mainGui, 2 - msgmodeGui, 3 - statSummary, 4 - buyMenu, 5 - arenaPauseGui
 	int				nextMenu;				// if 0, will do mainGui
+	bool			dismissMenuPending;		// close active session GUI when leaving post-match summary
 	bool			bCurrentMenuMsg;		// send menu state updates to server
 
 
@@ -2097,7 +2108,8 @@ private:
 	int				hudTransmitSelf;
 	int				hudTransmitOther;
 	// the Remastered HUD's flag, clock-warning and match states last announced
-	// (oq4_flags, oq4_clockWarn, oq4_state start and stop its looping motion)
+	// (oq4_flags and oq4_clockWarn start and stop its looping motion; oq4_state
+	// is for HUDs that follow the match state)
 	int				hudFlagStates[ 3 ];
 	int				hudClockWarn;
 	int				hudMatchState;
@@ -2246,7 +2258,8 @@ private:
 	int				countdownCancelGraceTime;
 
 	bool			TeamsImbalancedForMatchStart( const int teamCounts[ TEAM_MAX ] ) const;
-	void			CancelMatchCountdown( const char *localizedReason );
+	void			BroadcastCountdownCancelled( const char *reasonToken );
+	void			CancelMatchCountdown( const char *localizedReason, bool clearReadyFlags = false );
 	void			UpdateMatchCountdownQualification( void );
 	void			ResetCountdownCancelGrace( void ) { countdownCancelGraceTime = 0; }
 

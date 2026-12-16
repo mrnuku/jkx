@@ -225,7 +225,8 @@ def source():
     backend=(ROOT/'src/sys/sdl3/sdl3_backend.cpp').read_text()
     start = backend.index('static const SDL_Scancode s_sdlExtendedScancodeMap[]')
     definitions += backend[start:backend.index('static int SDL3_MapExtendedScancode(', start)]
-    for name in ('static int SDL3_MapExtendedScancode(', 'static int SDL3_MapPhysicalScancode(', 'static int SDL3_MapKeycode(', 'static int SDL3_MapScancode(', 'unsigned char Sys_GetConsoleKey('):
+    for name in ('static int SDL3_MapExtendedScancode(', 'static int SDL3_MapPhysicalScancode(', 'static int SDL3_MapKeycode(',
+                 'static int SDL3_MapLayoutKey(', 'static bool SDL3_LayoutTypesKey(', 'static int SDL3_MapScancode(', 'unsigned char Sys_GetConsoleKey('):
         definitions+='\n'+function_body(backend,name)+'\n'
     keys=(ROOT/'src/framework/KeyInput.h').read_text()
     key_enum=re.search(r'typedef enum \{\s*K_TAB.*?\}\s*keyNum_t;',keys,re.S)[0]
