@@ -1802,11 +1802,11 @@
           "reference": "jkx-player-source-inventory.md#network-character-selection",
           "source": ["game/g_client.c:ClientUserinfoChanged", "game/g_client.c:SetupGameGhoul2Model"],
           "classification": "specialized",
-          "status": {"body": "partial", "skins": "missing"},
+          "status": {"body": "partial", "skins": "partial"},
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/jk3mp/Character.inl:jkxMultiplayerPlayer::SetupGameModelJK3MP",
           "fixture": "tools/tests/jkx_mp_prediction.py",
-          "notes": "Resolve default skins from converted profiles and check joint compatibility on each peer. All 41 roster rigs inherit the six player attack bindings. Native conversion now imports red and blue models separately from profiles. Runtime selection and modular choices remain open."
+          "notes": "Resolve default skins from converted profiles and check joint compatibility on each peer. All 41 roster rigs inherit the six player attack bindings. Native conversion now imports red and blue models separately from profiles. Academy team modes assign red and blue skins using the player team. FFA accepts either suffix. Custom colors, alternate sets and non-roster models remain open."
         }
       }
     },
