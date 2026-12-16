@@ -12835,12 +12835,95 @@
     {
       "id": "saber.broken-state", "weight": 1, "area": "saber",
       "outcomes": {"predicate": "Recognize the broken parry range"},
+      "blockMap": [
+        {
+          "id": "saber.broken-state.sp.1",
+          "mode": "sp",
+          "label": "Recognize broken parries and reflected attacks",
+          "relationship": "common",
+          "jk2": [
+            {
+              "symbol": "game/bg_panimate.cpp:PM_SaberInBrokenParry"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/bg_panimate.cpp:PM_SaberInBrokenParry"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/weapon/SaberMoveData.h:SaberInBrokenParry",
+              "descriptor": {
+                "file": "src/game/jkx/weapon/SaberMoveData.h",
+                "function": "jkx::SaberInBrokenParry",
+                "usr": "c:@N@jkx@F@SaberInBrokenParry#$@N@jkx@E@saberMoveName_t#",
+                "kind": "Function",
+                "context": [],
+                "line": 248,
+                "column": 1,
+                "endLine": 250,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "32dc92db6a8021fb95b1551c35feff1697ad459765b0f726a440f93f31bfe380",
+                "structure": "05ead7ed2615c8d83d95de52cd86b96a6ad50d1fb93429708c8892837cabb94c",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_V1_BR",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_V1_BR"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_H1_BL",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_H1_BL"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "One shared predicate covers both adjacent retail intervals.",
+              "evidence": "jkx-saber-source-inventory.md#shared-sp-bounce-and-broken-state",
+              "bindings": {
+                "game/bg_panimate.cpp:PM_SaberInBrokenParry": [
+                  "src/game/jkx/weapon/SaberMoveData.h:SaberInBrokenParry"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Player and Jedi consumers use the same move predicate through the shared header.",
+              "evidence": "jkx-saber-source-inventory.md#shared-sp-bounce-and-broken-state"
+            },
+            "behavior": {
+              "result": "matched",
+              "notes": "The V and H intervals are contiguous and stop before the K moves.",
+              "evidence": "jkx-saber-source-inventory.md#shared-sp-bounce-and-broken-state"
+            }
+          },
           "decisionOwner": "JKX",
           "source": ["game/bg_panimate.cpp:PM_SaberInBrokenParry"],
-          "classification": "specialized",
+          "classification": "common",
           "notes": "M020 The controller consults the move table.",
           "status": {"predicate": "implemented"},
           "owner": "src/game/jkx/weapon/SaberMoveData.h:SaberInBrokenParry",
@@ -12859,7 +12942,28 @@
           "reviewed": ["game/bg_saber.c:PM_SaberInBrokenParry"]
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "One shared predicate covers both adjacent retail intervals.",
+              "evidence": "jkx-saber-source-inventory.md#shared-sp-bounce-and-broken-state",
+              "bindings": {
+                "game/bg_panimate.cpp:PM_SaberInBrokenParry": [
+                  "src/game/jkx/weapon/SaberMoveData.h:SaberInBrokenParry"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Player and Jedi consumers use the same move predicate through the shared header.",
+              "evidence": "jkx-saber-source-inventory.md#shared-sp-bounce-and-broken-state"
+            },
+            "behavior": {
+              "result": "matched",
+              "notes": "The V and H intervals are contiguous and stop before the K moves.",
+              "evidence": "jkx-saber-source-inventory.md#shared-sp-bounce-and-broken-state"
+            }
+          },
           "source": [
             "game/bg_panimate.cpp:PM_SaberInBrokenParry"
           ],
@@ -18025,7 +18129,28 @@
       "outcomes": {"rule": "Choose directional recoil for the incoming cut"},
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "One direction lookup follows the move-table read.",
+              "evidence": "jkx-saber-source-inventory.md#shared-sp-bounce-and-broken-state",
+              "bindings": {
+                "game/bg_panimate.cpp:PM_SaberBounceForAttack": [
+                  "src/game/jkx/weapon/SaberMoveData.h:SaberBounceForAttack"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Controller supplies startQuad from current or captured attack instead of a move index.",
+              "evidence": "jkx-saber-source-inventory.md#shared-sp-bounce-and-broken-state"
+            },
+            "behavior": {
+              "result": "matched",
+              "notes": "All eight directions and the invalid default match both releases.",
+              "evidence": "jkx-saber-source-inventory.md#shared-sp-bounce-and-broken-state"
+            }
+          },
           "source": [
             "game/bg_panimate.cpp:PM_SaberBounceForAttack"
           ],
@@ -18050,7 +18175,28 @@
           "reference": "jkx-saber-source-inventory.md"
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "One direction lookup follows the move-table read.",
+              "evidence": "jkx-saber-source-inventory.md#shared-sp-bounce-and-broken-state",
+              "bindings": {
+                "game/bg_panimate.cpp:PM_SaberBounceForAttack": [
+                  "src/game/jkx/weapon/SaberMoveData.h:SaberBounceForAttack"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Controller supplies startQuad from current or captured attack instead of a move index.",
+              "evidence": "jkx-saber-source-inventory.md#shared-sp-bounce-and-broken-state"
+            },
+            "behavior": {
+              "result": "matched",
+              "notes": "All eight directions and the invalid default match both releases.",
+              "evidence": "jkx-saber-source-inventory.md#shared-sp-bounce-and-broken-state"
+            }
+          },
           "source": [
             "game/bg_panimate.cpp:PM_SaberBounceForAttack"
           ],
