@@ -122,16 +122,22 @@
           "classification": "exclusive",
           "decisionOwner": "Q4+JKX",
           "owner": "src/game/mp/Duel.cpp:rvDuelGameState::AddPowerDuelPlayers",
-          "boundary": {"intent": "intentional", "reason": "Q4 owns spectator eligibility and arrival order. JKX assigns roles, gates all three seats and sets role-specific spawn health."},
+          "boundary": {
+            "intent": "intentional",
+            "reason": "Q4 owns spectator eligibility and arrival order. JKX assigns roles, gates all three seats and sets role-specific spawn health."
+          },
           "notes": "Four duel8 clients agreed on the three seats, health and queued observer. The death hook holds eliminated players out of play and review awards living winners. Explicit role changes have separate coverage. A timeout yields the lone seat only without eliminations. Four clients also observed replacement of just the eliminated partner at timeout. CheckTournament reopens admission when one side empties. Force targeting treats the two partners as teammates. Disconnects during elimination still need checks.",
           "status": {
-            "roles": "partial",
+            "roles": "implemented",
             "rotation": "partial",
             "health": "implemented"
           },
           "fixture": "tools/tests/jkx_mp_prediction.py",
           "revision": "5498cc014",
-          "gameplay": {"health": "recorded"},
+          "gameplay": {
+            "health": "recorded",
+            "roles": "recorded"
+          },
           "evidence": "jkx-modes-source-inventory.md#power-duel-admission-and-health",
           "reference": "jkx-modes-source-inventory.md#power-duel-admission-and-health"
         }
@@ -165,7 +171,11 @@
             "game/g_saga.c:SiegeObjectiveCompleted",
             "game/g_saga.c:siegeTriggerUse",
             "game/g_target.c:target_relay_use",
-            "game/g_target.c:target_counter_use", "game/g_mover.c:SP_func_breakable", "game/g_mover.c:funcBBrushUse", "game/g_mover.c:funcBBrushDie", "game/g_mover.c:funcBBrushDieGo",
+            "game/g_target.c:target_counter_use",
+            "game/g_mover.c:SP_func_breakable",
+            "game/g_mover.c:funcBBrushUse",
+            "game/g_mover.c:funcBBrushDie",
+            "game/g_mover.c:funcBBrushDieGo",
             "game/g_client.c:SP_info_player_siegeteam1",
             "game/g_client.c:SP_info_player_siegeteam2",
             "game/g_client.c:SiegePointUse",
@@ -174,7 +184,20 @@
           "classification": "exclusive",
           "decisionOwner": "JKX",
           "owner": "src/tools/q3converter/Q3Map.cpp:WriteCollisionMap",
-          "reviewed": ["game/g_saga.c:InitSiegeMode", "game/g_saga.c:siegeTriggerUse", "game/g_target.c:target_relay_use", "game/g_target.c:target_counter_use", "game/g_mover.c:SP_func_breakable", "game/g_mover.c:funcBBrushUse", "game/g_mover.c:funcBBrushDie", "game/g_mover.c:funcBBrushDieGo", "game/g_client.c:SP_info_player_siegeteam1", "game/g_client.c:SP_info_player_siegeteam2", "game/g_client.c:SiegePointUse", "game/g_team.c:SelectRandomTeamSpawnPoint"],
+          "reviewed": [
+            "game/g_saga.c:InitSiegeMode",
+            "game/g_saga.c:siegeTriggerUse",
+            "game/g_target.c:target_relay_use",
+            "game/g_target.c:target_counter_use",
+            "game/g_mover.c:SP_func_breakable",
+            "game/g_mover.c:funcBBrushUse",
+            "game/g_mover.c:funcBBrushDie",
+            "game/g_mover.c:funcBBrushDieGo",
+            "game/g_client.c:SP_info_player_siegeteam1",
+            "game/g_client.c:SP_info_player_siegeteam2",
+            "game/g_client.c:SiegePointUse",
+            "game/g_team.c:SelectRandomTeamSpawnPoint"
+          ],
           "fixture": "tools/build/convert_jk3_arena.py",
           "notes": "Native conversion retains Siege spawn roles, initial activation and target groups. Korriban compiled with all 95 starts and 22,596 reachable areas. Team starts now filter inactive points and accept activation toggles. Both team themes, timers, objective finals and targets now import from .siege. jkxSiegeTarget dispatches radar reveals, objective targets, relays and counters on the server. jkxSiegeBrush handles gate damage, use and delayed brush removal. Reinforcements, classes, objective replication, item delivery and round results remain open.",
           "status": {
@@ -182,7 +205,13 @@
             "round": "open",
             "spawns": "partial"
           },
-          "reference": "jkx-modes-source-inventory.md#siege-spawn-groups"
+          "reference": "jkx-modes-source-inventory.md#siege-spawn-groups",
+          "evidence": "jkx-modes-source-inventory.md#korriban-gate-and-valley-door",
+          "revision": "d18648548",
+          "gameplay": {
+            "objectives": "recorded",
+            "spawns": "recorded"
+          }
         }
       }
     },
@@ -3549,7 +3578,11 @@
           "reference": "jkx-modes-source-inventory.md#capture-the-flag-arenas"
         },
         "jk3mp": {
-          "gameplay": {"spawns": "recorded", "flags": "recorded", "score": "recorded"},
+          "gameplay": {
+            "spawns": "recorded",
+            "flags": "recorded",
+            "score": "recorded"
+          },
           "revision": "5f597505b",
           "evidence": "jkx-modes-source-inventory.md#capture-the-flag-arenas",
           "source": [
@@ -3562,12 +3595,15 @@
           ],
           "classification": "common",
           "decisionOwner": "Q4+JKX",
-          "boundary": {"intent": "intentional", "reason": "JKX selects retail start pools and awards. Q4 arbitrates flag touches, carried powerups and capture eligibility."},
+          "boundary": {
+            "intent": "intentional",
+            "reason": "JKX selects retail start pools and awards. Q4 arbitrates flag touches, carried powerups and capture eligibility."
+          },
           "owner": "src/game/Game_local.cpp:idGameLocal::SelectSpawnPoint",
           "notes": "JKX selects the initial or repeat role, filters occupied native hulls and samples the team pool. If the CTF role is absent, Academy selects deathmatch starts relative to the world origin. Academy capture, defense and assist bonuses use Q4 team points and existing flag events. Two and four clients at 100 ms passed team respawns and native pickup and capture with individual and team awards. The two-client run also passed carrier death, drop and a defender return for 10. Timeout, assists and remote presentation remain open.",
           "status": {
-            "spawns": "partial",
-            "flags": "partial",
+            "spawns": "implemented",
+            "flags": "implemented",
             "score": "partial"
           },
           "fixture": "tools/tests/jkx_mp_prediction.py",
@@ -3583,13 +3619,22 @@
         "jk2mp": {"excluded": "No Academy Team FFA red and blue priority pools. Outcast general respawn remains separate.", "reference": "jkx-modes-source-inventory.md#academy-team-ffa-starts"},
         "jk3sp": {"excluded": "No competitive team starts.", "reference": "jkx-modes-source-inventory.md#academy-team-ffa-starts"},
         "jk3mp": {
-          "source": ["game/g_client.c:SelectRandomFurthestSpawnPoint", "game/g_client.c:ClientSpawn"],
+          "source": [
+            "game/g_client.c:SelectRandomFurthestSpawnPoint",
+            "game/g_client.c:ClientSpawn"
+          ],
           "classification": "specialized",
           "decisionOwner": "Q4+JKX",
           "owner": "src/game/Game_local.cpp:idGameLocal::SelectSpawnPoint",
-          "boundary": {"intent": "intentional", "reason": "JKX chooses the reference, team and eligible participants. Retain native Q4 hull checks, sorting and random selection from the further half."},
-          "notes": "Dedicated server decisions only. Initial local listen-server starts and equal-distance tie order remain open.",
-          "status": {"pool": "partial", "distance": "partial"},
+          "boundary": {
+            "intent": "intentional",
+            "reason": "JKX chooses the reference, team and eligible participants. Retain native Q4 hull checks, sorting and random selection from the further half."
+          },
+          "notes": "The previous origin is the ranking reference for dedicated Academy FFA and Team FFA. Initial local listen-server starts, pool exclusions when every start is blocked and equal-distance tie order remain open.",
+          "status": {
+            "pool": "partial",
+            "distance": "implemented"
+          },
           "fixture": "tools/tests/jkx_mp_prediction.py",
           "reference": "jkx-modes-source-inventory.md#academy-team-ffa-starts"
         }
@@ -3612,13 +3657,21 @@
           "reference": "jkx-modes-source-inventory.md#academy-duel-starts"
         },
         "jk3mp": {
-          "source": ["game/g_client.c:SelectDuelSpawnPoint", "game/g_client.c:ClientSpawn"],
+          "source": [
+            "game/g_client.c:SelectDuelSpawnPoint",
+            "game/g_client.c:ClientSpawn"
+          ],
           "classification": "exclusive",
           "decisionOwner": "Q4+JKX",
           "owner": "src/game/Game_local.cpp:idGameLocal::SelectSpawnPoint",
-          "boundary": {"intent": "intentional", "reason": "JKX selects the role pool and fallback while Q4 selects a start from the further half using native occupancy and distance ordering."},
+          "boundary": {
+            "intent": "intentional",
+            "reason": "JKX selects the role pool and fallback while Q4 selects a start from the further half using native occupancy and distance ordering."
+          },
           "notes": "JKX selects the regular Duel pool and reference position, then uses the shared Academy arena fallback including info_player_start. Academy ignores the joining player alone in the occupied-start test. Retain the Q4 occupied hull test, furthest-half selection and SDK spawn height. Native conversion preserves bot and human exclusions. Live Duel8 has no restricted spawns.",
-          "status": {"location": "partial"},
+          "status": {
+            "location": "implemented"
+          },
           "reference": "jkx-modes-source-inventory.md#academy-duel-starts",
           "fixture": "tools/tests/jkx_mp_prediction.py"
         }
@@ -6542,11 +6595,32 @@
           "fixture": "tools/tests/jkx_yavin_companion.py"
         },
         "jk3mp": {
-          "source": ["game/g_mover.c:SP_func_breakable"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"spawn": "open", "destroy": "open"},
-          "reference": "jkx-world-source-inventory.md"
+          "source": [
+            "game/g_mover.c:SP_func_breakable",
+            "game/g_mover.c:funcBBrushDie",
+            "game/g_mover.c:funcBBrushDieGo"
+          ],
+          "classification": "specialized",
+          "notes": "Korriban retains damageable solid brush models. SetBroken clears collision before target activation. Scope is the authoritative Siege path. Remote restoration and actor damage attribution still need checks.",
+          "status": {
+            "spawn": "implemented",
+            "destroy": "implemented"
+          },
+          "reference": "jkx-world-source-inventory.md#siege-brush-interaction",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/jk3mp/SiegeBrush.cpp:jkxSiegeBrush::SetBroken",
+          "reviewed": [
+            "game/g_mover.c:SP_func_breakable",
+            "game/g_mover.c:funcBBrushDie",
+            "game/g_mover.c:funcBBrushDieGo"
+          ],
+          "evidence": "jkx-modes-source-inventory.md#korriban-gate-and-valley-door",
+          "revision": "d18648548",
+          "fixture": "tools/build/convert_jk3_arena.py",
+          "gameplay": {
+            "spawn": "recorded",
+            "destroy": "recorded"
+          }
         }
       }
     },
@@ -16781,7 +16855,7 @@
           "owner": "src/game/Game_local.cpp:idGameLocal::SpotWouldTelefrag",
           "fixture": "tools/tests/jkx_mp_prediction.py",
           "status": {
-            "joining": "partial"
+            "joining": "implemented"
           },
           "notes": "The arena start query excludes the observer hull. Contention when all starts are occupied remains unqualified."
         }
