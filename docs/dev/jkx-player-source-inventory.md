@@ -251,3 +251,13 @@ The staged check compared joint names and parents against the default rig for al
 The native Academy Actor conversion now binds BOTH_MELEE1, BOTH_MELEE2, BOTH_ATTACK2 through BOTH_ATTACK4 and BOTH_THERMAL_THROW by retail name. These clips were present in the GLA library but absent from the model declaration. The player-bindings and character-refresh steps in convert_yavin.py refreshed Jaden and six modular families without touching maps. All 42 bindings resolve. All 41 multiplayer bodies inherit jaden_model. An FFA2 --academy-models --academy-combat run passed with three pistol renders and the saber chain. These checks cover clip availability and combat dispatch, leaving actual punch playback to its own test.
 
 FFA2 at 100 ms with --academy-models and four clients checked all four final body and death-cue bindings on the server and each peer. Alora/default, uppercase TAVION_NEW, an unknown model and Luke resolved to Alora, Tavion, Kyle and Luke respectively. Each model reported 54 joints. All four players matched authoritative jump frames and apex heights, displayed 16 pickup types and stayed below 4,096 baseline bits. These traces check voice binding, not audio playback. Other roster identities and live appearance changes remain unverified.
+
+## Academy multiplayer movement audit
+
+Academy client prediction calls Pmove in codemp/cgame/cg_predict.c. On foot, PmoveSingle in game/bg_pmove.c samples water and ground, checks duck clearance, drops timers and chooses water jump, swimming, walking or air movement. The campaign acceleration changes do not establish multiplayer tuning.
+
+Both MP titles reach [MovePlayer](../../src/game/physics/Physics_Player.cpp "idPhysics_Player::MovePlayer"). Noclip exits early. The normal path samples support and immersion around movement. SlideMove owns clipping, contacts and step tests. Native credit covers these operations and landing impact only. Spectator movement does not establish PM_FlyMove, and impact does not establish recovery of the legs channel.
+
+[BeginMove](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::BeginMove") feeds rank, height relative to takeoff, upward speed, held input and the drain deadline to ForceJumpVelocity. Both titles test either wall run with strictly more than 500 ms remaining. Academy PM_AdjustAngleForWallRun also requires a wall normal Z in [0, 0.4] and rejects a head-on obstruction. JKX turns on a side hit alone. This can retain wall travel into a corner. Speed scaling alone does not establish Siege class or roll modifiers.
+
+Source review only. The [command path](jkx-network-source-inventory.md#academy-command-lifetime) does not establish numerical agreement for each gait.

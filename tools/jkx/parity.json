@@ -1975,7 +1975,26 @@
           "revision": "ab494778b",
           "evidence": "jkx-sp-parity.md#academy-movement-qualification"
         },
-        "jk3mp":{"source":["game/bg_pmove.c:PM_CheckJump", "game/bg_pmove.c:PM_JumpForDir", "game/bg_pmove.c:PM_ForceJumpingUp", "game/bg_pmove.c:PM_CrashLand"],"classification":"unresolved","reference":"jkx-player-source-inventory.md#four-way-source-candidates","status":{"ascent":"open","restrictions":"open"},"notes":"Review prediction and vehicle restrictions."}
+        "jk3mp":{
+          "source": [
+            "game/bg_pmove.c:PM_CheckJump",
+            "game/bg_pmove.c:PM_JumpForDir",
+            "game/bg_pmove.c:PM_ForceJumpingUp",
+            "game/bg_pmove.c:PM_CrashLand"
+          ],
+          "classification": "specialized",
+          "reference": "jkx-player-source-inventory.md#academy-multiplayer-movement-audit",
+          "status": {
+            "ascent": "implemented",
+            "restrictions": "partial"
+          },
+          "notes": "BeginMove extends held ascent from the takeoff height and effective rank. Other acrobatics and interruptions remain unresolved.",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::BeginMove",
+          "reviewed": [
+            "game/bg_pmove.c:PM_CheckJump"
+          ]
+        }
       }
     },
     {
@@ -3746,11 +3765,20 @@
           "reference": "jkx-player-source-inventory.md"
         },
         "jk3mp": {
-          "source": ["game/bg_pmove.c:PM_WalkMove"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"integrate": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pmove.c:PM_WalkMove"
+          ],
+          "classification": "native",
+          "notes": "Both MP titles reach WalkMove through native player movement. Credit covers the registered operation only.",
+          "status": {
+            "integrate": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#academy-multiplayer-movement-audit",
+          "decisionOwner": "Q4",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::WalkMove",
+          "reviewed": [
+            "game/bg_pmove.c:PM_WalkMove"
+          ]
         }
       }
     },
@@ -3791,11 +3819,20 @@
           "reference": "jkx-player-source-inventory.md"
         },
         "jk3mp": {
-          "source": ["game/bg_pmove.c:PM_AirMove"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"integrate": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pmove.c:PM_AirMove"
+          ],
+          "classification": "native",
+          "notes": "Both MP titles reach AirMove through native player movement. Credit covers the registered operation only.",
+          "status": {
+            "integrate": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#academy-multiplayer-movement-audit",
+          "decisionOwner": "Q4",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::AirMove",
+          "reviewed": [
+            "game/bg_pmove.c:PM_AirMove"
+          ]
         }
       }
     },
@@ -3902,11 +3939,21 @@
           "decisionOwner": "JKX"
         },
         "jk3mp": {
-          "source": ["game/bg_pmove.c:PM_CrashLand"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"impact": "open", "pose": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pmove.c:PM_CrashLand"
+          ],
+          "classification": "native",
+          "notes": "CrashLand handles impact after native movement. Animation recovery remains unreviewed.",
+          "status": {
+            "impact": "implemented",
+            "pose": "open"
+          },
+          "reference": "jkx-player-source-inventory.md#academy-multiplayer-movement-audit",
+          "decisionOwner": "Q4",
+          "owner": "src/game/Player.cpp:idPlayer::CrashLand",
+          "reviewed": [
+            "game/bg_pmove.c:PM_CrashLand"
+          ]
         }
       }
     },
@@ -12008,11 +12055,20 @@
           }
         },
         "jk3mp": {
-          "source": ["game/bg_pmove.c:PM_CheckDuck"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"native": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pmove.c:PM_CheckDuck"
+          ],
+          "classification": "native",
+          "notes": "Both MP titles reach CheckDuck through native player movement. Credit covers the registered operation only.",
+          "status": {
+            "native": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#academy-multiplayer-movement-audit",
+          "decisionOwner": "Q4",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::CheckDuck",
+          "reviewed": [
+            "game/bg_pmove.c:PM_CheckDuck"
+          ]
         }
       }
     },
@@ -12057,11 +12113,20 @@
           "decisionOwner": "Q4"
         },
         "jk3mp": {
-          "source": ["game/bg_pmove.c:PM_CmdScale"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"native": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pmove.c:PM_CmdScale"
+          ],
+          "classification": "native",
+          "notes": "Both MP titles reach CmdScale through native player movement. Credit covers the registered operation only.",
+          "status": {
+            "native": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#academy-multiplayer-movement-audit",
+          "decisionOwner": "Q4",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::CmdScale",
+          "reviewed": [
+            "game/bg_pmove.c:PM_CmdScale"
+          ]
         }
       }
     },
@@ -12106,11 +12171,20 @@
           "decisionOwner": "Q4"
         },
         "jk3mp": {
-          "source": ["game/bg_pmove.c:PM_DropTimers"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"native": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pmove.c:PM_DropTimers"
+          ],
+          "classification": "native",
+          "notes": "Both MP titles reach DropTimers through native player movement. Credit covers the registered operation only.",
+          "status": {
+            "native": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#academy-multiplayer-movement-audit",
+          "decisionOwner": "Q4",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::DropTimers",
+          "reviewed": [
+            "game/bg_pmove.c:PM_DropTimers"
+          ]
         }
       }
     },
@@ -12143,11 +12217,22 @@
           "reference": "jkx-player-source-inventory.md"
         },
         "jk3mp": {
-          "source": ["game/bg_pmove.c:PM_UpdateViewAngles", "game/bg_pmove.c:PM_SetPMViewAngle"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"native": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pmove.c:PM_UpdateViewAngles",
+            "game/bg_pmove.c:PM_SetPMViewAngle"
+          ],
+          "classification": "native",
+          "notes": "Both MP titles reach UpdateViewAngles through native player movement. Credit covers the registered operation only.",
+          "status": {
+            "native": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#academy-multiplayer-movement-audit",
+          "decisionOwner": "Q4",
+          "owner": "src/game/Player.cpp:idPlayer::UpdateViewAngles",
+          "reviewed": [
+            "game/bg_pmove.c:PM_UpdateViewAngles",
+            "game/bg_pmove.c:PM_SetPMViewAngle"
+          ]
         }
       }
     },
@@ -12177,11 +12262,20 @@
           "reference": "jkx-player-source-inventory.md"
         },
         "jk3mp": {
-          "source": ["game/bg_pmove.c:PM_DoSlowFall"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"gate": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pmove.c:PM_DoSlowFall"
+          ],
+          "classification": "common",
+          "notes": "Both wall runs require strictly more than 500 ms of animation time left.",
+          "status": {
+            "gate": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#academy-multiplayer-movement-audit",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::DoSlowFall",
+          "reviewed": [
+            "game/bg_pmove.c:PM_DoSlowFall"
+          ]
         }
       }
     },
@@ -14099,11 +14193,20 @@
           "reference": "jkx-player-source-inventory.md"
         },
         "jk3mp": {
-          "source": ["game/bg_pmove.c:BG_AdjustClientSpeed"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pmove.c:BG_AdjustClientSpeed"
+          ],
+          "classification": "specialized",
+          "notes": "ForceSpeedScale handles active Speed. Class modifiers and roll scaling remain unresolved.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-player-source-inventory.md#academy-multiplayer-movement-audit",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ForceSpeedScale",
+          "reviewed": [
+            "game/bg_pmove.c:BG_AdjustClientSpeed"
+          ]
         }
       }
     },
@@ -14130,11 +14233,20 @@
           "reference": "jkx-network-source-inventory.md"
         },
         "jk3mp": {
-          "source": ["game/bg_pmove.c:PmoveSingle"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-network-source-inventory.md"
+          "source": [
+            "game/bg_pmove.c:PmoveSingle"
+          ],
+          "classification": "common",
+          "notes": "Both multiplayer variants run BeginMove before physics and EndMove after it.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-network-source-inventory.md#academy-command-lifetime",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::BeginMove",
+          "reviewed": [
+            "game/bg_pmove.c:PmoveSingle"
+          ]
         }
       }
     },
@@ -14161,11 +14273,20 @@
           "reference": "jkx-network-source-inventory.md"
         },
         "jk3mp": {
-          "source": ["game/bg_pmove.c:Pmove"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-network-source-inventory.md"
+          "source": [
+            "game/bg_pmove.c:Pmove"
+          ],
+          "classification": "native",
+          "notes": "The local prediction path runs MovePlayer on the buffered command.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-network-source-inventory.md#academy-command-lifetime",
+          "decisionOwner": "Q4",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::MovePlayer",
+          "reviewed": [
+            "game/bg_pmove.c:Pmove"
+          ]
         }
       }
     },
@@ -14369,11 +14490,24 @@
           "decisionOwner": "Q4"
         },
         "jk3mp": {
-          "source": ["game/bg_slidemove.c:PM_SlideMove", "game/bg_pmove.c:PM_ClipVelocity", "game/bg_pmove.c:PM_AddTouchEnt"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_slidemove.c:PM_SlideMove",
+            "game/bg_pmove.c:PM_ClipVelocity",
+            "game/bg_pmove.c:PM_AddTouchEnt"
+          ],
+          "classification": "native",
+          "notes": "Both MP titles reach SlideMove through native player movement. Credit covers the registered operation only.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#academy-multiplayer-movement-audit",
+          "decisionOwner": "Q4",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::SlideMove",
+          "reviewed": [
+            "game/bg_slidemove.c:PM_SlideMove",
+            "game/bg_pmove.c:PM_ClipVelocity",
+            "game/bg_pmove.c:PM_AddTouchEnt"
+          ]
         }
       }
     },
@@ -14426,11 +14560,20 @@
           }
         },
         "jk3mp": {
-          "source": ["game/bg_slidemove.c:PM_StepSlideMove"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_slidemove.c:PM_StepSlideMove"
+          ],
+          "classification": "native",
+          "notes": "Both MP titles reach SlideMove through native player movement. Credit covers the registered operation only.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#academy-multiplayer-movement-audit",
+          "decisionOwner": "Q4",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::SlideMove",
+          "reviewed": [
+            "game/bg_slidemove.c:PM_StepSlideMove"
+          ]
         }
       }
     },
@@ -14475,11 +14618,20 @@
           "decisionOwner": "Q4"
         },
         "jk3mp": {
-          "source": ["game/bg_pmove.c:PM_Friction"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pmove.c:PM_Friction"
+          ],
+          "classification": "native",
+          "notes": "Both MP titles reach Friction through native player movement. Credit covers the registered operation only.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#academy-multiplayer-movement-audit",
+          "decisionOwner": "Q4",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::Friction",
+          "reviewed": [
+            "game/bg_pmove.c:PM_Friction"
+          ]
         }
       }
     },
@@ -14524,11 +14676,20 @@
           "decisionOwner": "Q4"
         },
         "jk3mp": {
-          "source": ["game/bg_pmove.c:PM_Accelerate"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pmove.c:PM_Accelerate"
+          ],
+          "classification": "native",
+          "notes": "Both MP titles reach Accelerate through native player movement. Credit covers the registered operation only.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#academy-multiplayer-movement-audit",
+          "decisionOwner": "Q4",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::Accelerate",
+          "reviewed": [
+            "game/bg_pmove.c:PM_Accelerate"
+          ]
         }
       }
     },
@@ -14575,11 +14736,22 @@
           "decisionOwner": "Q4"
         },
         "jk3mp": {
-          "source": ["game/bg_pmove.c:PM_CheckWaterJump", "game/bg_pmove.c:PM_WaterJumpMove"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pmove.c:PM_CheckWaterJump",
+            "game/bg_pmove.c:PM_WaterJumpMove"
+          ],
+          "classification": "native",
+          "notes": "Both MP titles reach CheckWaterJump through native player movement. Credit covers the registered operation only.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#academy-multiplayer-movement-audit",
+          "decisionOwner": "Q4",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::CheckWaterJump",
+          "reviewed": [
+            "game/bg_pmove.c:PM_CheckWaterJump",
+            "game/bg_pmove.c:PM_WaterJumpMove"
+          ]
         }
       }
     },
@@ -14624,11 +14796,22 @@
           "decisionOwner": "Q4"
         },
         "jk3mp": {
-          "source": ["game/bg_pmove.c:PM_WaterMove", "game/bg_pmove.c:PM_SetWaterLevel"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pmove.c:PM_WaterMove",
+            "game/bg_pmove.c:PM_SetWaterLevel"
+          ],
+          "classification": "native",
+          "notes": "Both MP titles reach WaterMove through native player movement. Credit covers the registered operation only.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#academy-multiplayer-movement-audit",
+          "decisionOwner": "Q4",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::WaterMove",
+          "reviewed": [
+            "game/bg_pmove.c:PM_WaterMove",
+            "game/bg_pmove.c:PM_SetWaterLevel"
+          ]
         }
       }
     },
@@ -14711,11 +14894,20 @@
           "decisionOwner": "Q4"
         },
         "jk3mp": {
-          "source": ["game/bg_pmove.c:PM_DeadMove"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pmove.c:PM_DeadMove"
+          ],
+          "classification": "native",
+          "notes": "Both MP titles reach DeadMove through native player movement. Credit covers the registered operation only.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#academy-multiplayer-movement-audit",
+          "decisionOwner": "Q4",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::DeadMove",
+          "reviewed": [
+            "game/bg_pmove.c:PM_DeadMove"
+          ]
         }
       }
     },
@@ -14760,11 +14952,20 @@
           "decisionOwner": "Q4"
         },
         "jk3mp": {
-          "source": ["game/bg_pmove.c:PM_NoclipMove"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pmove.c:PM_NoclipMove"
+          ],
+          "classification": "native",
+          "notes": "Both MP titles reach NoclipMove through native player movement. Credit covers the registered operation only.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#academy-multiplayer-movement-audit",
+          "decisionOwner": "Q4",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::NoclipMove",
+          "reviewed": [
+            "game/bg_pmove.c:PM_NoclipMove"
+          ]
         }
       }
     },
@@ -14798,11 +14999,20 @@
           "reference": "jkx-player-source-inventory.md"
         },
         "jk3mp": {
-          "source": ["game/bg_pmove.c:PM_CorrectAllSolid"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pmove.c:PM_CorrectAllSolid"
+          ],
+          "classification": "native",
+          "notes": "Both MP titles reach CorrectAllSolid through native player movement. Credit covers the registered operation only.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#academy-multiplayer-movement-audit",
+          "decisionOwner": "Q4",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::CorrectAllSolid",
+          "reviewed": [
+            "game/bg_pmove.c:PM_CorrectAllSolid"
+          ]
         }
       }
     },
@@ -14849,11 +15059,22 @@
           "decisionOwner": "Q4"
         },
         "jk3mp": {
-          "source": ["game/bg_pmove.c:PM_GroundTrace", "game/bg_pmove.c:PM_GroundTraceMissed"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pmove.c:PM_GroundTrace",
+            "game/bg_pmove.c:PM_GroundTraceMissed"
+          ],
+          "classification": "native",
+          "notes": "Both MP titles reach CheckGround through native player movement. Credit covers the registered operation only.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#academy-multiplayer-movement-audit",
+          "decisionOwner": "Q4",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::CheckGround",
+          "reviewed": [
+            "game/bg_pmove.c:PM_GroundTrace",
+            "game/bg_pmove.c:PM_GroundTraceMissed"
+          ]
         }
       }
     },
@@ -14902,11 +15123,20 @@
           "evidence": "jkx-sp-parity.md#academy-movement-qualification"
         },
         "jk3mp": {
-          "source": ["game/bg_pmove.c:PM_AdjustAngleForWallRun"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "game/bg_pmove.c:PM_AdjustAngleForWallRun"
+          ],
+          "classification": "specialized",
+          "notes": "Yaw follows the side normal. Academy checks slope and forward blockage before accepting the wall.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-player-source-inventory.md#academy-multiplayer-movement-audit",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::AdjustAngleForWallRun",
+          "reviewed": [
+            "game/bg_pmove.c:PM_AdjustAngleForWallRun"
+          ]
         }
       }
     },
@@ -16621,11 +16851,22 @@
           "reference": "jkx-network-source-inventory.md"
         },
         "jk3mp": {
-          "source": ["game/g_cmds.c:SetTeam", "game/g_client.c:ClientBegin"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-network-source-inventory.md"
+          "source": [
+            "game/g_cmds.c:SetTeam",
+            "game/g_client.c:ClientBegin"
+          ],
+          "classification": "common",
+          "notes": "ServerSpectate(false) spawns again. SpawnToPoint replaces the predicted state and increments life before the new command stream.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-network-source-inventory.md#academy-command-lifetime",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::SpawnToPoint",
+          "reviewed": [
+            "game/g_cmds.c:SetTeam",
+            "game/g_client.c:ClientBegin"
+          ]
         }
       }
     },
