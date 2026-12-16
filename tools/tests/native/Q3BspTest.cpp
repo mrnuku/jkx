@@ -7650,6 +7650,22 @@ static void TestIcarusCrystalProperties( ) {
 		   "ICARUS accepted an unsupported scale" );
 }
 
+static void TestSolidRetry( ) {
+	unsigned char bytes[ 128 ] = { 73, 66, 73, 0, 195, 245, 200, 63 };
+	int			  offset	   = AddIcarusLoopFixtureBlock( bytes, 8, 26, 2 );
+	offset					   = AddCameraFixtureText( bytes, offset, "SET_SOLID" );
+	offset					   = AddCameraFixtureText( bytes, offset, "true" );
+	icarusView_t		view;
+	icarusTranslation_t result;
+	testFile_t			file;
+	Check( view.Open( bytes, offset ) && WriteIcarusScript( view, "solid", &file, result ), "SET_SOLID failed" );
+	file.bytes.Append( 0 );
+	const char *script = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+	const char *first  = strstr( script, "owner.jkxTrySolid();" );
+	const char *wait   = first ? strstr( first, "sys.waitFrame(); if ( !owner )" ) : NULL;
+	Check( wait && strstr( wait, "owner.jkxRetrySolid();" ), "Solidification retry lost the delayed mask rule" );
+}
+
 static void TestRoffClip( ) {
 	unsigned char data[ 84 ] = { 'R', 'O', 'F', 'F' };
 	PutInt( data + 4, 2 );
@@ -8763,6 +8779,7 @@ int main( int argc, char **argv ) {
 	TestGlaView( );
 	TestIcarusTimedCameraPan( );
 	TestIcarusCrystalProperties( );
+	TestSolidRetry( );
 	TestRoffClip( );
 	TestFirstWalkwayRoffLength( );
 	TestIcarusCinematicHandProps( );

@@ -7,9 +7,18 @@ constexpr bool ScriptAggression( int value ) {
 }
 
 // Both SP versions of Q3_SetSolid preserve the movement mask for SFB_NOTSOLID spawns.
-constexpr int NonSolidClipMask( int mask, int body, bool npc, int spawnFlags ) {
+constexpr bool ScriptChangesBodyMask( bool npc, int spawnFlags ) {
 	constexpr int notSolid = 64;
-	return npc && !( spawnFlags & notSolid ) ? mask & ~body : mask;
+	return npc && !( spawnFlags & notSolid );
+}
+
+constexpr int NonSolidClipMask( int mask, int body, bool npc, int spawnFlags ) {
+	return ScriptChangesBodyMask( npc, spawnFlags ) ? mask & ~body : mask;
+}
+
+// SolidifyOwner narrows the unconditional write made on immediate Q3_SetSolid success.
+constexpr int SolidClipMask( int mask, int body, bool npc, int spawnFlags, bool retry ) {
+	return !retry || ScriptChangesBodyMask( npc, spawnFlags ) ? mask | body : mask;
 }
 
 // Raven G_Damage checks FL_UNDYING after damage and before Killed.
