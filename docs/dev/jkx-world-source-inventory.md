@@ -110,3 +110,9 @@ In codemp game/g_mover.c, SP_func_breakable installs the brush and funcBBrushDie
 G_SpawnGEntityFromSpawnVars passes a classname to G_CallSpawn. The [native factory](../../src/game/Game_local.cpp "idGameLocal::SpawnEntityDef@1") uses the converted definition and spawnclass. As in G_UseTargets, [ActivateTargets](../../src/game/Entity.cpp "idEntity::ActivateTargets") passes the original activator to live targets. These are native operations for both titles.
 
 The Academy scenery import and StartFallingToDeath guard are title specific. Their existence does not establish Outcast arena conversion of doors, breakables, scripted relays or lethal countdowns. The JK2MP hurt_touch branch for damage -1 still needs a corresponding route.
+
+## Outcast single-player reconciliation
+
+For supported Outcast brush imports Q3Map emits the breakable class, health and brush collision. [BecomeBroken](../../src/game/Misc.cpp "idDamagable::BecomeBroken") latches destruction, disables clipping and then fires targets. The usable brush show path does not establish the spawnflag 16 occupied-volume retry from func_wait_return_solid. That outcome stays open.
+
+Post fuel runners reach rvEffect::Spawn and the pulse event. Orientation and sound across the full fx_runner family remain partial. Ceiling turret Think exits before tracking or firing after death. E04 charges once even when blaster, power cells and bolts all receive ammunition. Post officers drop post_goodie_key into native inventory for the supply door. INV_GoodieKeyGive increments a count, so multiple-key behavior remains partial. These are source findings without a fresh map run.

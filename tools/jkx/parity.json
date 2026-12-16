@@ -3318,16 +3318,21 @@
       "variants": {
         "jk2sp": {
           "decisionOwner": "JKX",
-          "source": ["game/Q3_Interface.cpp:Q3_SetObjective", "game/g_objectives.cpp:OBJ_SetPendingObjectives", "game/g_objectives.cpp:OBJ_SaveMissionObjectives", "game/g_objectives.cpp:OBJ_LoadMissionObjectives"],
+          "source": [
+            "game/Q3_Interface.cpp:Q3_SetObjective",
+            "game/g_objectives.cpp:OBJ_SetPendingObjectives",
+            "game/g_objectives.cpp:OBJ_SaveMissionObjectives",
+            "game/g_objectives.cpp:OBJ_LoadMissionObjectives"
+          ],
           "classification": "common",
-          "notes": "M12 resolves the campaign presentation table and shares ObjectiveState. See Campaign objective dispatch.",
+          "notes": "M12 selects jk2_presentation from the campaign title and rejects missing objective IDs and Academy-only silent success.",
           "status": {
             "show": "implemented",
             "complete": "implemented",
-            "isolate": "open"
+            "isolate": "implemented"
           },
           "owner": "src/game/jkx/sp/script/Objectives.inl:idPlayer::SetObjective",
-          "reference": "jkx-mission-source-inventory.md",
+          "reference": "jkx-mission-source-inventory.md#outcast-single-player-reconciliation",
           "reviewed": [
             "game/Q3_Interface.cpp:Q3_SetObjective"
           ]
@@ -6635,13 +6640,22 @@
       "variants": {
         "jk2sp": {
           "decisionOwner": "JKX",
-          "source": ["icarus/TaskManager.cpp:CTaskManager::Signal", "icarus/TaskManager.cpp:CTaskManager::WaitSignal"],
+          "source": [
+            "icarus/TaskManager.cpp:CTaskManager::Signal",
+            "icarus/TaskManager.cpp:CTaskManager::WaitSignal"
+          ],
           "classification": "common",
-          "notes": "World keys preserve signal names. The first waiter consumes the latch.",
-          "status": {"consume": "implemented", "persist": "open"},
+          "notes": "Event_ScriptSignal stores the latch in world spawnArgs. Entity Save and Restore serialize that dictionary before the first successful waiter consumes it.",
+          "status": {
+            "consume": "implemented",
+            "persist": "implemented"
+          },
           "owner": "src/game/jkx/sp/script/AffectEvents.inl:idEntity::Event_ScriptSignal",
-          "reference": "jkx-mission-source-inventory.md",
-          "reviewed": ["icarus/TaskManager.cpp:CTaskManager::Signal", "icarus/TaskManager.cpp:CTaskManager::WaitSignal"]
+          "reference": "jkx-mission-source-inventory.md#outcast-single-player-reconciliation",
+          "reviewed": [
+            "icarus/TaskManager.cpp:CTaskManager::Signal",
+            "icarus/TaskManager.cpp:CTaskManager::WaitSignal"
+          ]
         },
         "jk2mp": {
           "excluded": "Outcast multiplayer has no campaign ICARUS task interpreter.",
@@ -6802,11 +6816,18 @@
       "outcomes": {"spawn": "Retain the breakable damage brush", "destroy": "Remove its collision when destroyed"},
       "variants": {
         "jk2sp": {
-          "source": ["game/g_breakable.cpp:SP_func_breakable"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"spawn": "open", "destroy": "open"},
-          "reference": "jkx-world-source-inventory.md"
+          "source": [
+            "game/g_breakable.cpp:SP_func_breakable"
+          ],
+          "classification": "common",
+          "notes": "Supported JK2 brush records retain collision and health. BecomeBroken clears contents and disables the clip before firing targets.",
+          "status": {
+            "spawn": "implemented",
+            "destroy": "implemented"
+          },
+          "reference": "jkx-world-source-inventory.md#outcast-single-player-reconciliation",
+          "decisionOwner": "JKX",
+          "owner": "src/game/Misc.cpp:idDamagable::BecomeBroken"
         },
         "jk2mp": {
           "source": ["game/g_mover.c:SP_func_breakable"],
@@ -6865,11 +6886,18 @@
       "outcomes": {"emit": "Spawn the supported environmental runners", "presentation": "Reproduce image orientation and audio"},
       "variants": {
         "jk2sp": {
-          "source": ["game/g_fx.cpp:SP_fx_runner"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"emit": "open", "presentation": "open"},
-          "reference": "jkx-world-source-inventory.md"
+          "source": [
+            "game/g_fx.cpp:SP_fx_runner"
+          ],
+          "classification": "specialized",
+          "notes": "Converted fuel runners reach rvEffect with initial activation and pulse handling. Full authored orientation and sound remain unresolved.",
+          "status": {
+            "emit": "implemented",
+            "presentation": "partial"
+          },
+          "reference": "jkx-world-source-inventory.md#outcast-single-player-reconciliation",
+          "decisionOwner": "JKX",
+          "owner": "src/game/Effect.cpp:rvEffect::Spawn"
         },
         "jk2mp": {
           "source": ["game/g_misc.c:SP_fx_runner"],
@@ -9369,14 +9397,24 @@
       "variants": {
         "jk2sp": {
           "decisionOwner": "Q4+JKX",
-          "boundary": {"intent": "intentional", "reason": "Q4 retains the player inventory. JKX chooses which campaign values accompany it."},
-          "source": ["game/g_session.cpp:G_WriteSessionData"],
+          "boundary": {
+            "intent": "intentional",
+            "reason": "Q4 retains the player inventory. JKX chooses which campaign values accompany it."
+          },
+          "source": [
+            "game/g_session.cpp:G_WriteSessionData"
+          ],
           "classification": "native",
-          "notes": "S05 The native persistent dictionary has a different lifetime from HUD state.",
-          "status": {"inventory": "implemented", "transient": "open"},
+          "notes": "S05 SavePersistantInfo retains campaign values. Init clears classicSelector and weaponSwitchTime independently of inventory.",
+          "status": {
+            "inventory": "implemented",
+            "transient": "implemented"
+          },
           "owner": "src/game/Player.cpp:idPlayer::SavePersistantInfo",
-          "reference": "jkx-systems-source-inventory.md",
-          "reviewed": ["game/g_session.cpp:G_WriteSessionData"]
+          "reference": "jkx-systems-source-inventory.md#outcast-single-player-reconciliation",
+          "reviewed": [
+            "game/g_session.cpp:G_WriteSessionData"
+          ]
         },
         "jk2mp": {
           "source": ["game/g_session.c:G_WriteSessionData"],
@@ -17907,12 +17945,17 @@
       "outcomes": {"rule": "Stop tracking and firing on destruction"},
       "variants": {
         "jk2sp": {
-          "source": ["game/g_turret.cpp:turret_die"],
-          "classification": "unresolved",
-          "notes": "N25. The death callback is separate from target acquisition.",
-          "status": {"rule": "open"},
-          "reference": "jkx-npc-source-inventory.md",
-          "owner": "src/game/jkx/ai/CeilingTurret.cpp:jkxCeilingTurret::Killed"
+          "source": [
+            "game/g_turret.cpp:turret_die"
+          ],
+          "classification": "common",
+          "notes": "Killed transitions to the destroyed state. Think returns before tracking and firing on zero health.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-world-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/game/jkx/ai/CeilingTurret.cpp:jkxCeilingTurret::Killed",
+          "decisionOwner": "JKX"
         },
         "jk2mp": {
           "source": ["game/g_items.c:turret_die"],
@@ -17942,12 +17985,20 @@
       "outcomes": {"rule": "Distribute one ammo packet among eligible pools"},
       "variants": {
         "jk2sp": {
-          "source": ["game/g_misc.cpp:ammo_power_converter_use"],
-          "classification": "unresolved",
-          "notes": "E04. A four-unit transfer can replenish three pools. Check the individual caps.",
-          "status": {"rule": "open"},
-          "reference": "jkx-world-source-inventory.md",
-          "owner": "src/game/jkx/entity/FloorStation.cpp:jkxFloorStation::Event_Use"
+          "source": [
+            "game/g_misc.cpp:ammo_power_converter_use"
+          ],
+          "classification": "common",
+          "notes": "E04 debits one packet and applies it to every eligible pool, capped independently.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-world-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/game/jkx/entity/FloorStation.cpp:jkxFloorStation::Event_Use",
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "game/g_misc.cpp:ammo_power_converter_use"
+          ]
         },
         "jk2mp": {
           "source": ["game/g_misc.c:ammo_power_converter_use"],
@@ -17977,11 +18028,24 @@
       "outcomes": {"rule": "Grant a goodie key"},
       "variants": {
         "jk2sp": {
-          "source": ["game/g_inventory.cpp:INV_GoodieKeyGive"],
-          "classification": "unresolved",
-          "notes": "E08. Security panel checks alone do not establish this inventory grant.",
-          "status": {"rule": "open"},
-          "reference": "jkx-world-source-inventory.md"
+          "source": [
+            "game/g_inventory.cpp:INV_GoodieKeyGive"
+          ],
+          "classification": "specialized",
+          "notes": "Kejim Post uses a named native inventory item consumed by the supply door. Retail stacks an integer count. Multiple key equivalence remains unresolved.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-world-source-inventory.md#outcast-single-player-reconciliation",
+          "decisionOwner": "Q4+JKX",
+          "owner": "src/game/Player.cpp:idPlayer::GiveInventoryItem",
+          "reviewed": [
+            "game/g_inventory.cpp:INV_GoodieKeyGive"
+          ],
+          "boundary": {
+            "intent": "intentional",
+            "reason": "JKX decides which drop and supply lock use the key. Q4 decides inventory insertion and removal. Retain the native inventory path."
+          }
         },
         "jk2mp": {
           "excluded": "This outcome concerns campaign actors or script state.",
@@ -18005,12 +18069,20 @@
       "outcomes": {"rule": "Apply camera shake for the scripted duration"},
       "variants": {
         "jk2sp": {
-          "source": ["cgame/cg_camera.cpp:CGCam_Shake"],
-          "classification": "unresolved",
-          "notes": "M17. The native thread event takes milliseconds. Compare the authored amplitude and expiry.",
-          "status": {"rule": "open"},
-          "reference": "jkx-mission-source-inventory.md",
-          "owner": "src/game/script/Script_Thread.cpp:idThread::Event_CameraShake"
+          "source": [
+            "cgame/cg_camera.cpp:CGCam_Shake"
+          ],
+          "classification": "common",
+          "notes": "The script thread passes amplitude and duration to the player view. ApplyCameraShake bounds the response by elapsed time.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-mission-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/game/script/Script_Thread.cpp:idThread::Event_CameraShake",
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "cgame/cg_camera.cpp:CGCam_Shake"
+          ]
         },
         "jk2mp": {
           "excluded": "This outcome concerns campaign actors or script state.",

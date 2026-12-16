@@ -79,3 +79,7 @@ See [mobile vehicle ownership and outstanding dependencies](jkx-vehicle-source-i
 Raven G_RunFrame visits entities and dispatches due G_RunThink callbacks. [RunFrame](../../src/game/Game_local.cpp "idGameLocal::RunFrame") advances the active list and services events. This credits dispatch across both MP titles without assuming identical callback order.
 
 Raven G_Spawn and G_FreeEntity recycle slots. [RegisterEntity](../../src/game/Game_local.cpp "idGameLocal::RegisterEntity") assigns a spawn generation. The [idEntityPtr lookup](../../src/game/Game_local.h) checks it before resolving a reference. Raw client numbers do not have this guarantee. G_WriteSessionData concerns match membership, so it provides no evidence for the campaign inventory travel row.
+
+## Outcast single-player reconciliation
+
+S05 separates travel inventory from selection display. [Init](../../src/game/Player.cpp "idPlayer::Init") clears classicSelector and weaponSwitchTime, independent of the persistent campaign dictionary. A restored world signal belongs to a saved level, not that dictionary. Callback completion across every task type still requires separate evidence. Source review only.

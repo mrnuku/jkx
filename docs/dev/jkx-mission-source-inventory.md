@@ -430,3 +430,9 @@ The [campaign fixture](../../tools/tests/jkx_campaign_selection.py) passed both 
 The Yavin checkpoints above exercised a subset of [campaign runners](../../src/game/jkx/sp/script/ScriptRunner.cpp "jkxScriptRunner::Event_Run"). Activation also checks pending use, count and the next legal time. The converter handles source parameter slots separately from script variables. Shared animation and navigation requests reach the receiving actor.
 
 [INSERT](../../src/game/jkx/sp/script/AffectEvents.inl "idEntity::Event_InsertAffect") resolves the receiver first. [SetActorOwner](../../src/game/script/Script_Thread.cpp "idThread::SetActorOwner") pairs the new thread with the previous live callback for that spawn ID and cancels its scheduled execution. Timed waits and callback completion are different outcomes. Neither the checkpoint bindings nor an outro skip prove every pending callback survives restore. ROFF notetracks and full variable lifetime remain partial.
+
+## Outcast single-player reconciliation
+
+Source review. M12 uses the live campaign to select the objective table. [SetObjective](../../src/game/jkx/sp/script/Objectives.inl "idPlayer::SetObjective") rejects unknown objective IDs and the Academy-only silent action in Outcast. Signal publishes into the world entity dictionary. idEntity::Save and Restore write and read spawnArgs, preserving an unconsumed signal independently of a waiting thread. This does not qualify every outstanding ICARUS task.
+
+CGCam_Shake stores bounded intensity and duration. Event_CameraShake passes milliseconds into StartCameraShake and SingleView applies the elapsed-time check through ApplyCameraShake. No new camera capture or save round trip.
