@@ -9,7 +9,7 @@
 #include "../weapon/WeaponSaber.h"
 #include "../jk3sp/weapon/Combat.h"
 #include "../jk3sp/ai/Infantry.h"
-#include "../jk3sp/weapon/WeaponMelee.h"
+#include "../weapon/WeaponMelee.h"
 #include "../OutcastRandom.h"
 #include "Squad.h"
 #include "SquadTactics.h"
