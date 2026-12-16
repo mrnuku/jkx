@@ -1,4 +1,5 @@
 #pragma once
+#include "../../mp/Charge.h"
 
 // Raven ai_main.c. Slot numbers here are JKX inventory slots.
 namespace jkx {
@@ -154,11 +155,31 @@ enum class botFire_t {
 };
 
 constexpr botFire_t ShouldSecondaryFire( int weapon, float distance, int ammo, int held, int altChargeTime,
-										 int lockMsec ) {
+										 int lockMsec, bool academy = false ) {
 	if ( weapon == 8 && distance <= 250 ) {
 		return botFire_t::release;
 	}
-	const int cost = weapon == 1 ? 3 : ( weapon == 4 ? 5 : ( weapon == 5 ? 8 : 2 ) );
+	weapon_t alternate;
+	switch ( weapon ) {
+		case 0:
+			alternate = weapon_t::WP_BRYAR_PISTOL;
+			break;
+		case 1:
+			alternate = weapon_t::WP_BLASTER;
+			break;
+		case 4:
+			alternate = weapon_t::WP_BOWCASTER;
+			break;
+		case 5:
+			alternate = weapon_t::WP_REPEATER;
+			break;
+		case 8:
+			alternate = weapon_t::WP_ROCKET_LAUNCHER;
+			break;
+		default:
+			return botFire_t::primary;
+	}
+	const int cost = FireRule( alternate, true, academy ).energyPerShot;
 	if ( ammo < cost ) {
 		return botFire_t::primary;
 	}

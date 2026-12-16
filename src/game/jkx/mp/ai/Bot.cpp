@@ -230,8 +230,8 @@ static void CombatBotAI( jkxMultiplayerPlayer &self, jkxBot &state, usercmd_t &c
 	const int lockMsec =
 		active->IsType( jkxWeaponRocket::Type ) ? static_cast<const jkxWeaponRocket *>( active )->LockTime( ) : 0;
 	const int			 ammo = self.WeaponReserve( weapon == 0 ? 1 : weapon );
-	const jkx::botFire_t choice =
-		jkx::ShouldSecondaryFire( weapon, distance, ammo, held, state.altChargeTime, lockMsec );
+	const jkx::botFire_t choice = jkx::ShouldSecondaryFire( weapon, distance, ammo, held, state.altChargeTime, lockMsec,
+															gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP );
 	if ( held < 0 && ( weapon == 0 || weapon == 4 ) ) {
 		state.altChargeTime = 500 + gameLocal.random.RandomInt( 501 );
 	}
