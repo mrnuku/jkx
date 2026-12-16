@@ -2243,7 +2243,7 @@ def run(args):
                     if slot in (6, 8):
                         commands.extend(["set in_presentationViewProbeZoom 1", "waitMsec 870",
                                          "set in_presentationViewProbeZoom 0", "waitMsec 1400"])
-                commands.extend(["waitMsec 2500", "set in_presentationViewProbeZoom 1", "waitMsec 5200",
+                commands.extend(["waitMsec 2500", "set in_presentationViewProbeZoom 1", "waitMsec 6200",
                                  "set in_presentationViewProbeZoom 0", "waitMsec 2900"])
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.academy_pickup:
@@ -2278,6 +2278,10 @@ def run(args):
                 charge = re.search(r"JKX_TRIGGER slot=0 frame=(\d+) weapon=8 ammo=5 .*?charge=\d+", data)
                 if not charge or (int(releases[0]) - int(charge[1])) * 16 < 750:
                     raise RuntimeError(f"Academy alternate fired before release on {record}")
+                charges = re.findall(r"JKX_TRIGGER slot=0 frame=(\d+) weapon=9 ammo=3 .*?charge=\d+", data)
+                shots = re.findall(r"JKX_SHOT slot=0 frame=(\d+) weapon=9 alt=1 cost=1 remaining=2 ", data)
+                if not charges or len(shots) != 1 or (int(shots[0]) - int(charges[0])) * 16 <= 5000:
+                    raise RuntimeError(f"Academy thermal hold not sustained on {record}: {charges[:1]}, {shots}")
             check_thermal(log, (path,))
             check_mounts(log, (path,), 1)
             held = re.findall(r"JKX_THERMAL_SHOT \d+ 1 (\d+) ", log.read_text(errors="replace"))
