@@ -766,7 +766,9 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 bool jkxMultiplayerPlayer::ScopeZoom( const usercmd_t &cmd, bool enabled, idInterpolate<float> &viewFov ) {
 	jkx::disruptorScope_t &scope = predicted.scope;
 	if ( !gameLocal.isClient || IsLocalClient( ) ) {
-		if ( GetCurrentWeapon( ) != GetIdealWeapon( ) || !weapon || weapon->IsType( jkxWeaponSaber::Type ) ||
+		if ( GetCurrentWeapon( ) != GetIdealWeapon( ) || !weapon ||
+			 !jkx::BinocularWeaponAllowed( weapon->IsType( jkxWeaponSaber::Type ),
+										   gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) ||
 			 health <= 0 || spectating || IsInVehicle( ) ) {
 			predicted.usingBinoculars = false;
 		}
@@ -1862,7 +1864,7 @@ void jkxMultiplayerPlayer::UseBinoculars( ) {
 					   GetCurrentWeapon( ) == GetIdealWeapon( ) && gameLocal.time >= weapon->GetNextAttackTime( ) &&
 					   NetworkChargeStart( weapon ) < 0;
 	if ( jkx::CanUseBinoculars( predicted.binoculars, ready, weapon && weapon->IsType( jkxWeaponSaber::Type ),
-								predicted.scope.active ) ) {
+								predicted.scope.active, gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) ) {
 		predicted.usingBinoculars = !predicted.usingBinoculars;
 	}
 	if ( d_predictionLog.GetBool( ) && gameLocal.isNewFrame ) {

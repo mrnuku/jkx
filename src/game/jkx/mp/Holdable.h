@@ -11,9 +11,14 @@ constexpr bool CanUseSentry( bool carried, bool deployed, bool alive, bool mount
 	return carried && !deployed && alive && !mounted;
 }
 
-// ItemUse_Binoculars never consumes the pickup or replaces Disruptor zoom.
-constexpr bool CanUseBinoculars( bool carried, bool ready, bool saber, bool scoped ) {
-	return carried && ready && !saber && !scoped;
+// Outcast blocks a drawn saber both on activation and during PM_Weapon.
+// Academy retains the ready check but removes both saber restrictions.
+constexpr bool BinocularWeaponAllowed( bool saber, bool academy ) {
+	return !saber || academy;
+}
+
+constexpr bool CanUseBinoculars( bool carried, bool ready, bool saber, bool scoped, bool academy ) {
+	return carried && ready && BinocularWeaponAllowed( saber, academy ) && !scoped;
 }
 
 // G_ItemUsable and ItemUse_MedPack. A rejected use keeps the holdable.
