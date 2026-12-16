@@ -1,7 +1,11 @@
 #pragma once
 #include "../../weapon/SaberMoveData.h"
 
+class idPlayer;
+
 namespace jkx {
+int SaberStyleJK3( const idPlayer &actor );
+
 // Academy SP bg_panimate.cpp PM_PowerLevelForSaberAnim. Both times are in game milliseconds.
 inline int SaberPowerJK3( saberMoveName_t move, int style, int elapsed, int remaining ) {
 	if ( move >= LS_KICK_F && move <= LS_KICK_L_AIR ) {

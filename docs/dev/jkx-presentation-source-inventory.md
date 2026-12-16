@@ -307,3 +307,7 @@ Source comparison. [Present](../../src/game/jkx/weapon/BoltProjectile.cpp "jkxBo
 ### Yavin dialogue rebinding · 2026-12-16
 
 The old female voice receipt validated its own files after ICARUS renumbered samples. Yavin1b cue 4 had become Rosh while Jaden 01jak005 moved to cue 7. Scene and script publication now rerun the native voice adapter against current script identities. Unchanged recordings retain their existing ownership. The staged caption fixture checked 13 alternate shader and WAV links across both Yavin maps and 62 references in 15 languages. This checks asset selection independently of audible playback.
+
+### Academy SP style display · 2026-12-16
+
+The Classic HUD now reads the same equipped style as WeaponSaber via SaberStyleJK3. CG_DrawSaberStyle groups dual and staff with medium and Tavion with fast. MP still reads the viewed player's snapshot. Yavin1b Vulkan qualification deliberately set Outcast saberStyle to 3. The starting single saber displayed the yellow medium arc during the first tree encounter. The session also resolved both sound and lip sync to yavin1b_cue_7_fmle. Audio output was muted.
