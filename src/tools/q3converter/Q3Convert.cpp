@@ -1498,6 +1498,9 @@ static bool PrepareStarts( const bspView_t &bsp, int modelIndex, const entityVie
 		}
 		const idMat3 axis = idAngles( angles[ 0 ], angles[ 1 ], angles[ 2 ] ).ToMat3( );
 		memcpy( start.rotation, axis.ToFloatPtr( ), sizeof( start.rotation ) );
+		if ( academyArena && !RunnerText( entities, i, "targetname", start.spawnGroup, sizeof( start.spawnGroup ) ) ) {
+			return false;
+		}
 		if ( jk2Campaign &&
 			 !RunnerText( entities, i, "target", start.campaignTarget, sizeof( start.campaignTarget ) ) ) {
 			common->Warning( "jkxQ3Convert: invalid player-start target at source entity %d", i );
@@ -11720,9 +11723,12 @@ static bool ReadMultiplayerArena( assetSet_t &assets, const bspView_t &bsp, cons
 	bool deathmatch = false;
 	for ( int i = 1; i < entities.Count( ); i++ ) {
 		const entityString_t *classname = entities.Find( i, "classname" );
-		if ( classname && ( entities.Equal( *classname, "info_player_deathmatch" ) ||
-							( outputNamespace.academy && ( entities.Equal( *classname, "team_CTF_redplayer" ) ||
-														   entities.Equal( *classname, "team_CTF_blueplayer" ) ) ) ) ) {
+		if ( classname &&
+			 ( entities.Equal( *classname, "info_player_deathmatch" ) ||
+			   ( outputNamespace.academy && ( entities.Equal( *classname, "team_CTF_redplayer" ) ||
+											  entities.Equal( *classname, "team_CTF_blueplayer" ) ||
+											  entities.Equal( *classname, "info_player_siegeteam1" ) ||
+											  entities.Equal( *classname, "info_player_siegeteam2" ) ) ) ) ) {
 			deathmatch = true;
 			break;
 		}
@@ -11754,8 +11760,8 @@ static bool ReadMultiplayerArena( assetSet_t &assets, const bspView_t &bsp, cons
 			return false;
 		}
 	}
-	if ( arena.longName.IsEmpty( ) ||
-		 !( arena.deathmatch || arena.duel || arena.team || ( outputNamespace.academy && arena.ctf ) ) ) {
+	if ( arena.longName.IsEmpty( ) || !( arena.deathmatch || arena.duel || arena.team ||
+										 ( outputNamespace.academy && ( arena.ctf || arena.siege ) ) ) ) {
 		return true;
 	}
 	// Only bind retail trails to the exact source scene they describe.
@@ -11915,6 +11921,9 @@ static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idS
 	}
 	if ( outputNamespace.academy && arena.ctf ) {
 		decl += "\"CTF\" \"1\"\n";
+	}
+	if ( outputNamespace.academy && arena.siege ) {
+		decl += "\"Siege\" \"1\"\n";
 	}
 	if ( arena.team ) {
 		decl += "\"Team DM\" \"1\"\n";
@@ -13059,7 +13068,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			exportedUsables.Append( usableModel );
 		}
 	}
-	const bool isArena = arena.deathmatch || arena.duel || arena.team || ( outputNamespace.academy && arena.ctf );
+	const bool isArena =
+		arena.deathmatch || arena.duel || arena.team || ( outputNamespace.academy && ( arena.ctf || arena.siege ) );
 	if ( success && isArena ) {
 		success =
 			PublishMultiplayerArena( arena, stem, owned ) && ExportArenaItems( bsp, retailBase, bakedEntities, owned );

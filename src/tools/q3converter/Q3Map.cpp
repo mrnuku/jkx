@@ -1512,7 +1512,8 @@ const char *PlayerStartClass( const entityView_t &entities, int index, bool acad
 	static const char *const classes[] = { "info_player_start",		"info_player_deathmatch", "info_player_duel",
 										   "info_player_duel1",		"info_player_duel2",	  "team_CTF_redplayer",
 										   "team_CTF_blueplayer",	"team_CTF_redspawn",	  "team_CTF_bluespawn",
-										   "info_player_start_red", "info_player_start_blue" };
+										   "info_player_start_red", "info_player_start_blue", "info_player_siegeteam1",
+										   "info_player_siegeteam2" };
 	const int				 count	   = academyArena ? int( sizeof( classes ) / sizeof( classes[ 0 ] ) ) : 2;
 	for ( int i = 0; i < count; ++i ) {
 		if ( entities.Equal( *classname, classes[ i ] ) ) {
@@ -3858,11 +3859,13 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			return false;
 		}
 		out.Text( "{\n\"classname\" \"" );
-		const bool teamStart = !idStr::Icmpn( classname, "team_CTF_", 9 );
+		const bool siegeRed	  = !idStr::Icmp( classname, "info_player_siegeteam1" );
+		const bool siegeStart = siegeRed || !idStr::Icmp( classname, "info_player_siegeteam2" );
+		const bool teamStart  = siegeStart || !idStr::Icmpn( classname, "team_CTF_", 9 );
 		out.Text( teamStart ? "info_player_team" : classname );
 		if ( teamStart ) {
 			out.Text( "\"\n\"team\" \"" );
-			out.Text( classname[ 9 ] == 'r' ? "marine" : "strogg" );
+			out.Text( ( siegeStart ? siegeRed : classname[ 9 ] == 'r' ) ? "marine" : "strogg" );
 			out.Text( "\"\n\"arena_start\" \"" );
 			out.Text( classname );
 		}
@@ -3871,7 +3874,21 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		out.Integer( start.sourceEntity );
 		out.Text( "\"\n\"q3_source_entity\" \"" );
 		out.Integer( start.sourceEntity );
-		if ( settings.academyScene && settings.multiplayerArena && !teamStart ) {
+		if ( siegeStart ) {
+			float disabled = 0.0f;
+			bool  found;
+			if ( !settings.entities->Scalar( start.sourceEntity, "startoff", disabled, found ) ) {
+				report.error = MAP_BAD_INPUT;
+				return false;
+			}
+			if ( found && ( disabled >= 1.0f || disabled <= -1.0f ) ) {
+				out.Text( "\"\n\"startoff\" \"1" );
+			}
+			if ( start.spawnGroup[ 0 ] ) {
+				out.Text( "\"\n\"source_targetname\" \"" );
+				out.Text( start.spawnGroup );
+			}
+		} else if ( settings.academyScene && settings.multiplayerArena && !teamStart ) {
 			const char *const restrictions[] = { "nobots", "nohumans" };
 			for ( const char *key : restrictions ) {
 				float value = 0.0f;

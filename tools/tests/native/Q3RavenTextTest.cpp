@@ -27,6 +27,11 @@ void TestArena( ) {
 			   arena.duel && arena.team,
 		   "arena metadata" );
 	Check( !ReadArena( info, sizeof( info ) - 1, "ffa_test", arena ), "duplicate arena accepted" );
+	const char siege[] = "{ map \"mp/test\" longname \"Valley\" type \"siege\" }";
+	arena_t	   scenario;
+	Check( ReadArena( siege, sizeof( siege ) - 1, "mp/test", scenario ) && scenario.siege && !scenario.ctf &&
+			   !scenario.team && !scenario.deathmatch && !scenario.duel,
+		   "Siege mode registration" );
 	const char ctf[] = "{ map \"mp/ctf1\" longname \"Drop Zone\" type \"ctf cty\" }";
 	arena_t	   flags;
 	Check( ReadArena( ctf, sizeof( ctf ) - 1, "mp/ctf1", flags ) && flags.ctf && !flags.team && !flags.deathmatch &&

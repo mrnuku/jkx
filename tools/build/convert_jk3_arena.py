@@ -96,6 +96,8 @@ def validate_starts(maps, stem):
     roles.update(("info_player_start", "info_player_start_red", "info_player_start_blue"))
     teams = {f"team_CTF_{side}{kind}": team for side, team in (("red", "marine"), ("blue", "strogg"))
              for kind in ("player", "spawn")}
+    siege = {"info_player_siegeteam1": "marine", "info_player_siegeteam2": "strogg"}
+    teams.update(siege)
     roles.update(teams)
     expected = []
     exclusions = {}
@@ -109,6 +111,21 @@ def validate_starts(maps, stem):
     for team, role in re.findall(r'"classname" "info_player_team"\n"team" "(\w+)"\n"arena_start" "(\w+)"', text):
         if teams.get(role) != team:
             raise ValueError(f"{stem}: {role} assigned to {team}")
+    if stem == "siege_korriban":
+        groups = {}
+        for entity in source["entities"]:
+            fields = dict(entity["pairs"])
+            if fields.get("classname") in siege:
+                groups[entity["id"]] = (int(fields.get("startoff", 0)) != 0, fields.get("targetname", ""))
+        disabled = 0
+        for index, (inactive, group) in groups.items():
+            block = text.split(f'"name" "q3_start_{index}"\n')[-1].split("\n}", 1)[0]
+            if ('"startoff" "1"' in block) != inactive or f'"source_targetname" "{group}"' not in block:
+                raise ValueError(f"{stem}: invalid spawn group {index}")
+            disabled += int(inactive)
+        if (len(groups), disabled) != (94, 63):
+            raise ValueError(f"{stem}: unexpected Siege starting groups {len(groups)}/{disabled}")
+        print(f"Validated {len(groups)} Siege starts, {disabled} initially disabled")
     if stem == "ctf1":
         validate_lifts(source, text)
     if stem.startswith("ctf"):
@@ -129,8 +146,8 @@ def validate_starts(maps, stem):
                 raise ValueError(f"{stem}: {key} moved from {expected_point} to {point}")
     actual = [(role, int(index), tuple(map(float, xyz.split())), flags)
               for role, index, flags, xyz in re.findall(
-        r'(?:"classname"|"arena_start") "(info_player_(?:deathmatch|duel[12]?|start(?:_red|_blue)?)|team_CTF_\w+)"\n"name" "q3_start_([0-9]+)"\n'
-        r'"q3_source_entity" "\2"\n((?:"(?:nobots|nohumans)" "1"\n)*)"origin" "([^"]+)"', text)]
+        r'(?:"classname"|"arena_start") "(info_player_(?:deathmatch|duel[12]?|start(?:_red|_blue)?|siegeteam[12])|team_CTF_\w+)"\n"name" "q3_start_([0-9]+)"\n'
+        r'"q3_source_entity" "\2"\n((?:"(?:nobots|nohumans)" "1"\n)*)(?:"startoff" "1"\n)?(?:"source_targetname" "[^"]*"\n)?"origin" "([^"]+)"', text)]
     if not expected or len(actual) != len(expected):
         raise ValueError(f"{stem}: {len(actual)} arena starts for {len(expected)} source starts")
     for (role, index, xyz), (kind, number, point, flags) in zip(expected, actual):
@@ -257,6 +274,7 @@ def main():
     parser.add_argument("--academy", type=Path, required=True)
     arenas = ["ffa3", "ffa1", "ffa2", "ffa4", "ffa5"] + [f"duel{i}" for i in range(1, 11)]
     arenas += [f"ctf{i}" for i in range(1, 6)]
+    arenas.append("siege_korriban")
     parser.add_argument("--timeout", type=int, default=1800, help="Seconds per native phase, including dense arena grid bakes")
     parser.add_argument("--map", choices=arenas, default="ffa3")
     parser.add_argument("step", choices=["scene", "compile", "grid", "publish", "refresh"])

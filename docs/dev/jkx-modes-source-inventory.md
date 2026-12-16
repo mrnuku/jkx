@@ -177,3 +177,13 @@ At initial integration Academy MP ClientBegin unlinks the joining player before 
 On 39664b0c2 the two-start Academy contact fixture recorded 9,999 telefrag damage on entry. Two 100 ms reruns observed the joining player's own hull on duel_start_0 and duel_start_1 respectively. Both clients entered opposite positions without a telefrag. Both trials failed the later melee contact assertion at 30 units of separation.
 
 The two-client Outcast Pit bacta retest at 100 ms recorded a sole self match for slot 0. Slot 1 joined at the opposite start. Its observer origin coincided with the first player this time, so that draw did not repeat the precise failed ordering. Both retained independent pickup state. The updated fixture waits for 100 health in the pickup life before admitting the second player, excluding earlier spectator readings. Server and owner retained at 100, consumed once from 79 and rejected empty use. Both clients acknowledged all three decisions.
+
+## Siege spawn groups
+
+Academy MP alone uses SP_info_player_siegeteam1 and SP_info_player_siegeteam2. They set genericValue1 from startoff and install SiegePointUse. SelectRandomTeamSpawnPoint filters occupied and inactive spots, prefers idealclass when available and falls back to the first matching point when the pool is empty. The two campaign paths and Outcast MP have no Siege ruleset.
+
+The converter recognizes Siege independently of FFA, CTF and team deathmatch. It maps the team markers to native info_player_team, preserving arena_start, source_targetname, startoff, pose and source identity. The Raven text and RBSP fixtures cover exclusive Siege metadata, variant isolation, both sides and an initially disabled group. This verifies import policy only. The runtime still needs Siege dispatch, relay toggles, class preference, wave timing and round logic.
+
+Korriban Valley starts with spawnset1 enabled (15 red and 16 blue). Spawnset2 has the same counts, spawnset3 has 16 per side. The first objective targets spawnrelay1, which toggles groups one and two. Spawnrelay2 links groups two and three. No retail bot route is required.
+
+First staged Korriban scene export stopped at shader 44, textures/korriban/chain, due to unsupported deformVertexes autoSprite2. No map was emitted. This run establishes neither a leak nor successful compilation.
