@@ -1,6 +1,6 @@
 # Outcast and JKX damage and death
 
-[Gameplay inventory](jkx-parity.md#subsystems) · [SP evidence](jkx-sp-parity.md)
+[Gameplay inventory](jkx-sourcemap.md#subsystems) · [SP evidence](jkx-sp-sourcemap.md)
 
 Source comparison against OpenJK 260c59c2. Read each row from the retail decision to the JKX owner. Runtime status is recorded separately.
 
@@ -35,7 +35,7 @@ Both SP CheckArmor implementations use full protection over half maximum health 
 
 ## Four-way source candidates
 
-Generate the [local source and ownership tables](jkx-parity.md#reproduction) for this subsystem. Name matches require semantic review.
+Generate the [local source and ownership tables](jkx-sourcemap.md#reproduction) for this subsystem. Name matches require semantic review.
 
 [Academy arsenal baseline](jkx-weapon-source-inventory.md#academy-arsenal-baseline). Concussion alternate damage, Tusken strike windows and Noghri gas ticks need independent hit and interruption checks.
 

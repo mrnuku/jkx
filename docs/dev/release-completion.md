@@ -12372,7 +12372,7 @@ The Subtitles setting controls them and starts enabled in new JKX profiles.
 Kejim's mounted blaster plays its original firing motion, and Kyle stands
 again after dismounting. Locked door indicators show red until unlocked.
 Rifle guards can stay alert when intact, unbreakable glass blocks their shot.
-See [Outcast single-player parity evidence](jkx-sp-parity.md) for the
+See [Outcast single-player sourcemap evidence](jkx-sp-sourcemap.md) for the
 qualified scope and outstanding gameplay comparisons.
 
 Kejim Post’s curved wall now gets native collision from its original BSP patch.

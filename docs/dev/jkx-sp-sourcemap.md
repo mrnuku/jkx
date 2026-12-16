@@ -1,6 +1,6 @@
-# Jedi Outcast single-player parity evidence
+# Jedi Outcast single-player sourcemap evidence
 
-> Archived evidence through 2026-12-13. Source locations reflect the recorded revisions. For current results see the [dashboard](jkx-parity.md) and its subsystem links.
+> Archived evidence through 2026-12-13. Source locations reflect the recorded revisions. For current results see the [dashboard](jkx-sourcemap.md) and its subsystem links.
 
 The reference is the installed Jedi Outcast PK3 stack and the original source
 release mirror at `85f58467344d3ccbc6e2501a9af573ff4488a898`. OpenJK2 source at
@@ -26,7 +26,7 @@ The [NPC crosswalk](jkx-npc-source-inventory.md) records N02, N03, N06, N08 and 
 
 ## Source coverage and evidence
 
-The [gameplay inventory](jkx-parity.md#subsystems) indexes Outcast gameplay, ICARUS, client presentation, conversion and shared SDK code. The comparison starts at JKX c28906818 against upstream 9453fe45b. The historical entries below retain their original scope. Current ownership takes precedence over earlier symbol names.
+The [gameplay inventory](jkx-sourcemap.md#subsystems) indexes Outcast gameplay, ICARUS, client presentation, conversion and shared SDK code. The comparison starts at JKX c28906818 against upstream 9453fe45b. The historical entries below retain their original scope. Current ownership takes precedence over earlier symbol names.
 
 - [Movement](jkx-player-source-inventory.md) and [combat](jkx-combat-source-inventory.md) separate player decisions from Q4 contacts and distinguish armor expenditure from health loss.
 - [World interactions](jkx-world-source-inventory.md), [client presentation](jkx-presentation-source-inventory.md) and [lifecycle](jkx-systems-source-inventory.md) cover the previously unindexed beam, trail, floor station and emplacement implementations.
@@ -36,7 +36,7 @@ The [gameplay inventory](jkx-parity.md#subsystems) indexes Outcast gameplay, ICA
 
 The shared SDK diff against 9453fe45b went from 9,587 to 7,486 added lines across 73 files. The 2,101-line reduction measures source placement. Extracted member definitions in JKX include files still compile with the owning SDK class. The move preserves event registration, saves and virtual interfaces.
 
-The [inventory](jkx-parity.md#subsystems) indexes 194 Outcast sources, 162 dedicated JKX files, 73 SDK files and 59 converter inputs. The eleven crosswalks directly cite 1,208 of 1,327 parsed JKX definition starts. Uncited inline definitions, multi-owner files and unresolved retail decisions still require review. The counts measure references, not semantic equivalence.
+The [inventory](jkx-sourcemap.md#subsystems) indexes 194 Outcast sources, 162 dedicated JKX files, 73 SDK files and 59 converter inputs. The eleven crosswalks directly cite 1,208 of 1,327 parsed JKX definition starts. Uncited inline definitions, multi-owner files and unresolved retail decisions still require review. The counts measure references, not semantic equivalence.
 
 - **Player and combat.** Native fixtures cover roll vetoes and station deadlines. The Outcast live-enemy roll exception has no established player target equivalent. Occupied usable brushes and mid-task restoration remain separate checks.
 - **NPCs and weapons.** The staged Kejim Post escort ended 165.6 units from Kyle after Jan rounded the crates. The shuttle guard independently acquired and fired. See the [weapon qualification](jkx-weapon-source-inventory.md) for controlled shots and the officer and animation findings below for the crash.
@@ -4434,7 +4434,7 @@ Transport depth of field (2026-12-12). The pilot close-up retains the cockpit fr
 
 ## Mode comparison
 
-The [four reference review](jkx-mp-parity.md) separates campaign evidence from multiplayer candidates. Existing gameplay observations remain SP-only.
+The [four reference review](jkx-mp-sourcemap.md) separates campaign evidence from multiplayer candidates. Existing gameplay observations remain SP-only.
 
 Academy-only zero-rank mappings live in jk3sp/script/ForceRanks.h. The shared player event retains actor dispatch, range validation and inventory writes. Positive values for those extra powers remain unsupported.
 

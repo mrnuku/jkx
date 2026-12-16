@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "jkx"))
-import parity
+import sourcemap
 
 
 class DashboardTest(unittest.TestCase):
@@ -17,35 +17,35 @@ class DashboardTest(unittest.TestCase):
             "id": "player.jump", "area": "player", "weight": 3,
             "outcomes": {"a": "Jump", "b": "Flip"},
             "variants": {v: {
-                "reconciliation": dict.fromkeys(parity.AXES, "pending"),
+                "reconciliation": dict.fromkeys(sourcemap.AXES, "pending"),
                 "classification": "native", "source": ["jump:Check", "jump:Move"],
                 "reviewed": ["jump:Check"], "owner": "src/player:Jump",
                 "status": {"a": "implemented", "b": "partial"}, "notes": "Check release.",
                 "reference": "jkx-player-source-inventory.md",
-            } for v in parity.ROOTS}
+            } for v in sourcemap.ROOTS}
         }
         self.row = self.parent["variants"]["jk2sp"]
-        self.data = {"schema": 2, "baseline": "abc1234", "retail": dict.fromkeys(parity.ROOTS, "abc1234"),
+        self.data = {"schema": 2, "baseline": "abc1234", "retail": dict.fromkeys(sourcemap.ROOTS, "abc1234"),
                      "responsibilities": [self.parent], "approvedScope": {}, "previous": {}}
         self.records = {v: {(root + "jump", 1, name): ("player", "U") for name in ("Check", "Move")}
-                        for v, root in parity.ROOTS.items()}
-        resolver = patch.object(parity, "resolve", side_effect=lambda _, key: (key.split(":")[0], 1, key.split(":")[1]))
+                        for v, root in sourcemap.ROOTS.items()}
+        resolver = patch.object(sourcemap, "resolve", side_effect=lambda _, key: (key.split(":")[0], 1, key.split(":")[1]))
         resolver.start()
         self.addCleanup(resolver.stop)
 
     def evaluate(self, audit=None):
-        return parity.evaluate(self.data, {}, self.records, audit)
+        return sourcemap.evaluate(self.data, {}, self.records, audit)
 
     def report(self):
-        return parity.render(self.data, {}, self.records, Counter(), Counter(), {}, detailed=True)
+        return sourcemap.render(self.data, {}, self.records, Counter(), Counter(), {}, detailed=True)
 
     def test_compact_dashboard_keeps_totals_and_omits_local_details(self):
-        compact = parity.render(self.data, {}, self.records, Counter(), Counter(), {})
+        compact = sourcemap.render(self.data, {}, self.records, Counter(), Counter(), {})
         detailed = self.report()
         self.assertIn("#### player.jump", detailed)
         self.assertNotIn("#### player.jump", compact)
         self.assertEqual(compact.split("## Subsystems")[0], detailed.split("## Subsystems")[0])
-        self.assertIn(".tmp/parity/", compact)
+        self.assertIn(".tmp/sourcemap/", compact)
 
     def approve(self):
         audit = {}
@@ -74,8 +74,8 @@ class DashboardTest(unittest.TestCase):
             self.evaluate()
 
     def test_require_every_axis_and_evidence(self):
-        for value in (None, {}, {"structure": "pending"}, dict.fromkeys(parity.AXES, "done"),
-                      dict.fromkeys(parity.AXES, {"result": "excluded"})):
+        for value in (None, {}, {"structure": "pending"}, dict.fromkeys(sourcemap.AXES, "done"),
+                      dict.fromkeys(sourcemap.AXES, {"result": "excluded"})):
             with patch.dict(self.row, {"reconciliation": value}), self.assertRaises(ValueError):
                 self.evaluate()
         self.row["reconciliation"]["behavior"] = {"result": "matched", "notes": "Reviewed"}
@@ -89,14 +89,14 @@ class DashboardTest(unittest.TestCase):
 
     def test_academy_audit_counts_outcomes_without_promoting_old_runs(self):
         row = self.parent["variants"]["jk3sp"]
-        row.update(revision="def5678", evidence="jkx-sp-parity.md",
+        row.update(revision="def5678", evidence="jkx-sp-sourcemap.md",
                    gameplay={"a": "recorded", "b": "recorded"})
         audit = self.report().split("## Academy SP outcome audit")[1].split("## Academy MP outcome audit")[0]
         self.assertIn("| Player | 1 | 1 | 0 | 0 | 0 | 1 | 0 |", audit)
         row.update(revision=self.data["baseline"], gameplay={"a": "passed"})
         self.assertIn("| Total | 1 | 1 | 0 | 0 | 0 | 0 | 1 |", self.report())
-        self.parent["variants"]["jk3sp"] = {"excluded": "No Academy jump", "reference": "jkx-sp-parity.md",
-                                            "reconciliation": dict.fromkeys(parity.AXES, "pending")}
+        self.parent["variants"]["jk3sp"] = {"excluded": "No Academy jump", "reference": "jkx-sp-sourcemap.md",
+                                            "reconciliation": dict.fromkeys(sourcemap.AXES, "pending")}
         self.assertIn("| Total | 0 | 0 | 0 | 0 | 0 | 0 | 0 |", self.report())
 
     def test_forecast_does_not_change_coverage(self):
@@ -131,23 +131,23 @@ class DashboardTest(unittest.TestCase):
 
     def test_different_decisions_in_one_responsibility(self):
         self.row["decisionOwner"] = {"a": "Q4", "b": "JKX"}
-        self.assertEqual(parity.ownership.classify(self.row), self.row["decisionOwner"])
+        self.assertEqual(sourcemap.ownership.classify(self.row), self.row["decisionOwner"])
         self.row["status"]["b"] = "open"
         with self.assertRaises(ValueError):
             self.evaluate()
         del self.row["decisionOwner"]["b"]
-        self.assertEqual(parity.ownership.classify(self.row)["b"], "Unresolved")
+        self.assertEqual(sourcemap.ownership.classify(self.row)["b"], "Unresolved")
 
     def test_inventory_and_dashboard_keep_plans_separate(self):
         self.row.update(decisionOwner={"a": "Q4", "b": "JKX"})
         variants = self.parent["variants"]
         variants["jk2mp"] = {"excluded": "No jump", "reference": self.row["reference"],
-                             "reconciliation": dict.fromkeys(parity.AXES, "pending")}
+                             "reconciliation": dict.fromkeys(sourcemap.AXES, "pending")}
         variants["jk3mp"].update(status={"a": "missing", "b": "open"},
                                  ownershipPlan={"owner": "JKX", "confidence": "Expected", "basis": "Jump input"})
-        items = list(parity.ownership.inventory(self.data))
-        matrix = "\n".join(parity.ownership.matrix(items, "player"))
-        self.assertIn("[player.jump](jkx-parity.md#playerjump) | a Q4, b JKX | — | Unresolved | a Missing, b Unresolved", matrix)
+        items = list(sourcemap.ownership.inventory(self.data))
+        matrix = "\n".join(sourcemap.ownership.matrix(items, "player"))
+        self.assertIn("[player.jump](jkx-sourcemap.md#playerjump) | a Q4, b JKX | — | Unresolved | a Missing, b Unresolved", matrix)
         self.assertIn("Expected JKX — Jump input", matrix.split("### Academy ownership planning")[1])
         report = self.report()
         self.assertIn("| JK2SP | 1 | 0 | 1 | 0 | 0 | 0 | 0 | 50.0% |", report)
@@ -193,7 +193,7 @@ class DashboardTest(unittest.TestCase):
         self.row["gameplay"] = {"a": "passed"}
         with self.assertRaisesRegex(ValueError, "evidence"):
             self.evaluate()
-        self.row.update(revision="abc1234", evidence="jkx-sp-parity.md")
+        self.row.update(revision="abc1234", evidence="jkx-sp-sourcemap.md")
         self.approve()
         self.assertIn("50.0% | 100.0% | 50.0%", self.report())
         self.data["baseline"] = "abc1235"
@@ -205,12 +205,12 @@ class DashboardTest(unittest.TestCase):
         self.assertEqual(self.evaluate()[2]["jk2sp"]["player"]["failed"], Fraction(3, 2))
 
     def test_later_evidence_only_applies_to_the_named_outcome(self):
-        self.row.update(revision="abc1234", evidence="jkx-sp-parity.md",
+        self.row.update(revision="abc1234", evidence="jkx-sp-sourcemap.md",
                         gameplay={"a": "recorded", "b": "failed"},
-                        outcomeEvidence={"b": "jkx-mp-parity.md"})
+                        outcomeEvidence={"b": "jkx-mp-sourcemap.md"})
         report = self.report()
-        self.assertIn("[a recorded · abc1234](jkx-sp-parity.md)", report)
-        self.assertIn("[b failed · abc1234](jkx-mp-parity.md)", report)
+        self.assertIn("[a recorded · abc1234](jkx-sp-sourcemap.md)", report)
+        self.assertIn("[b failed · abc1234](jkx-mp-sourcemap.md)", report)
         self.row["outcomeEvidence"]["a"] = "missing.md"
         with self.assertRaisesRegex(ValueError, "Invalid evidence link"):
             self.evaluate()
@@ -219,14 +219,14 @@ class DashboardTest(unittest.TestCase):
             self.evaluate()
 
     def test_bad_inputs(self):
-        for field, value in (("status", {"a": "done"}), ("reference", "jkx-sp-parity.md#missing-section"),
+        for field, value in (("status", {"a": "done"}), ("reference", "jkx-sp-sourcemap.md#missing-section"),
                              ("excluded", ""), ("classification", "unresolved")):
             with self.subTest(field=field), patch.dict(self.row, {field: value}), self.assertRaises(ValueError):
                 self.evaluate()
         with self.assertRaisesRegex(ValueError, "Stale"):
-            parity.publish(Path(__file__), "stale", False)
+            sourcemap.publish(Path(__file__), "stale", False)
         with self.assertRaisesRegex(ValueError, "Duplicate"):
-            parity.unique([("a", 1), ("a", 2)])
+            sourcemap.unique([("a", 1), ("a", 2)])
 
     def test_report_coverage_counts_unique_functions_without_review_credit(self):
         first, second = self.records["jk2sp"]
@@ -234,14 +234,14 @@ class DashboardTest(unittest.TestCase):
         other = (second[0], 2, second[2])
         pairs = {first[:2]: {"player:P01", "player:P02", "combat:D01"},
                  other[:2]: {"player:P02"}}
-        rows = parity.pairing_coverage({"jk2sp": [first, other], "jk2mp": []}, pairs,
+        rows = sourcemap.pairing_coverage({"jk2sp": [first, other], "jk2mp": []}, pairs,
                                        {"jk2sp": {first: ["player.jump"]}}, {"jk2sp": {other}})
         self.assertEqual(len(rows), 2)
         self.assertIn("| 1 | 1 | 0 | 0 |", rows[0])
         self.assertIn("| 2 | 1 | 1 | 1 |", rows[1])
 
     def test_crosswalk_links_are_distinct_from_scored_outcomes(self):
-        retail = parity.ROOTS["jk2sp"] + "game/example.cpp"
+        retail = sourcemap.ROOTS["jk2sp"] + "game/example.cpp"
         data = {retail: [(5, "function", "Run", 8), (9, "variable", "field", 9)],
                 "src/game/example.cpp": [(10, "function", "Tick", 12)]}
         pair = f"| [Run](../../{retail}#L5) | [Tick](../../src/game/example.cpp#L10) |"
@@ -250,11 +250,11 @@ class DashboardTest(unittest.TestCase):
                           "<!-- variants -->", "| P05 " + pair])
         rows = [("game/x.c", i, "F", state, "src/game/example.cpp")
                 for i, state in enumerate(["D", "P", "N", "M", "U", "X"])]
-        with patch.object(parity, "AREAS", ["player"]), patch.object(Path, "read_text", return_value=text):
-            pairs = parity.report_pairs(data, rows)
+        with patch.object(sourcemap, "AREAS", ["player"]), patch.object(Path, "read_text", return_value=text):
+            pairs = sourcemap.report_pairs(data, rows)
         self.assertEqual(pairs[retail, 5], {"player:P01", "player:M002"})
         self.assertEqual(len(pairs), 4)
-        self.assertEqual({line for path, line in pairs if path.startswith(parity.mp.BASE)}, {0, 1, 2})
+        self.assertEqual({line for path, line in pairs if path.startswith(sourcemap.mp.BASE)}, {0, 1, 2})
 
 
 if __name__ == "__main__":

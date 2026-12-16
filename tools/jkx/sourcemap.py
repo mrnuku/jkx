@@ -14,8 +14,8 @@ from report_links import expand_symbols, local_links
 
 ROOT = mp.ROOT
 DOC = ROOT / "docs/dev"
-REPORT = DOC / "jkx-parity.md"
-REGISTER = Path(__file__).with_name("parity.json")
+REPORT = DOC / "jkx-sourcemap.md"
+REGISTER = Path(__file__).with_name("sourcemap.json")
 ROOTS = {"jk2sp": "references/OpenJK/codeJK2/", "jk2mp": mp.BASE,
          "jk3sp": "references/OpenJK/code/", "jk3mp": "references/OpenJK/codemp/"}
 AREAS = "player combat world presentation systems npc jedi saber weapon force mission network modes bots vehicle".split()
@@ -368,12 +368,12 @@ def pairing_coverage(records, pairs, mapped, reviewed):
 
 def render(register, index, records, artifacts, cited, pairs, *, detailed=False):
     mapped, reviewed, scores, approved, details = evaluate(register, index, records)
-    lines = ["# JKX gameplay parity", "",
+    lines = ["# JKX gameplay sourcemap", "",
              f"Review baseline `{register['baseline']}`. " +
              " · ".join(f"{v.upper()} `{rev}`" for v, rev in register["retail"].items()), "",
              "[60% review criteria](roadmap/jkx.md#phase-3--60-architecture-review) · "
              "[Refresh and local reports](#reproduction) · "
-             "[Campaign evidence](jkx-sp-parity.md) · [Multiplayer evidence](jkx-mp-parity.md)", "",
+             "[Campaign evidence](jkx-sp-sourcemap.md) · [Multiplayer evidence](jkx-mp-sourcemap.md)", "",
              "## Milestone", "",
              "Pending means the responsibility register is incomplete. Only reviewed scope unlocks implementation "
              "percentages. Each variant must reach 60% independently and pass the roadmap's gameplay and system gates.", "",
@@ -481,7 +481,7 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
         counts = [sum(row["reconciliation"][axis] == "pending" for row in rows) for axis in AXES]
         counts.extend([len(pending), sum("excluded" in row for row in pending)])
         lines.append(f"| {v.upper()} | " + " | ".join(map(str, counts)) + " |")
-    lines.extend(["", "Use `python tools/jkx/parity.py --audit` for the queue keyed by variant and responsibility. "
+    lines.extend(["", "Use `python tools/jkx/sourcemap.py --audit` for the queue keyed by variant and responsibility. "
                   "Each axis starts as `pending`. Replace only reviewed axes with an object containing "
                   "`result`, `notes` and an `evidence` report heading (file.md#anchor). "
                   "For excluded rows confirm the exclusion with result `excluded`. Reopen a review by resetting "
@@ -497,9 +497,9 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
                   "Recorded revisions identify the report containing the observation. "
                   "Open entries require comparison even if the variants share a function name.", "",
                   *(details if detailed else []), "## Function source map", "",
-                  "Use the [source map generator](../../tools/jkx/source_map.py) after the inventory refresh below. "
-                  "It writes an offline browser and JSON index to `.tmp/parity/source-map.html` and "
-                  "`.tmp/parity/source-map.json`. Search by responsibility, file, function or JKX owner. "
+                  "Use the [source map generator](../../tools/jkx/sourcemap_browser.py) after the inventory refresh below. "
+                  "It writes an offline browser and JSON index to `.tmp/sourcemap/sourcemap.html` and "
+                  "`.tmp/sourcemap/sourcemap.json`. Search by responsibility, file, function or JKX owner. "
                   "Filter SP and MP separately. The comparison never changes scores.", "",
                   "The implementation view follows a function or a block from its reference to JKX. Shared "
                   "decisions default to JK2 and JKX with JK3 expandable. Specialized pairs show all three columns. "
@@ -531,20 +531,20 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
                   "Unmatched names can indicate renames or splits. No name match establishes equivalence.", "",
                   "## Reproduction", "",
                   "The detailed function indexes, source links, ownership tables and per-outcome evidence are local "
-                  "reports in `.tmp/parity/`. The two campaign and multiplayer logs preserve historical observations. "
+                  "reports in `.tmp/sourcemap/`. The two campaign and multiplayer logs preserve historical observations. "
                   "Record new evidence by responsibility in the register and the affected subsystem.", "",
-                  "Edit the [register](../../tools/jkx/parity.json). From the repository root with the local "
+                  "Edit the [register](../../tools/jkx/sourcemap.json). From the repository root with the local "
                   "reference trees and inventory parser dependencies installed, run", "",
                   "```text", "python tools/jkx/gameplay_inventory.py --write", "python tools/jkx/jk2mp_crosswalk.py --write",
-                  "python tools/jkx/parity.py --write", "python tools/jkx/parity.py --check", "```", "",
+                  "python tools/jkx/sourcemap.py --write", "python tools/jkx/sourcemap.py --check", "```", "",
                   "For the optional source map, use full local Git histories. If the Academy mirror is absent, "
                   "run `git clone --bare https://github.com/grayj/Jedi-Academy.git .tmp/references/academy-archive.git` "
-                  "once. Run `python tools/jkx/source_map.py` from the repository root. The existing Outcast "
+                  "once. Run `python tools/jkx/sourcemap_browser.py` from the repository root. The existing Outcast "
                   "mirror can stay sparse. The generator accepts `--academy` and `--outcast` mirror paths.", "",
                   "To include JK2MV, run `git clone --bare https://github.com/mvdevs/mvsdk.git .tmp/references/mvsdk.git` "
-                  "once and generate with `python tools/jkx/source_map.py --mvsdk .tmp/references/mvsdk.git`.", "",
+                  "once and generate with `python tools/jkx/sourcemap_browser.py --mvsdk .tmp/references/mvsdk.git`.", "",
                   "Use `--audit` to export per-definition assignments and scope hashes to "
-                  "`.tmp/jkx-parity-audit.json`. Approve only a reviewed, complete allocation. "
+                  "`.tmp/jkx-sourcemap-audit.json`. Approve only a reviewed, complete allocation. "
                   "See the [scoring rules](roadmap/jkx.md#scoring-rules).", ""])
     text = "\n".join(lines)
     anchors = {name.lower().replace(" ", "-") for name in re.findall(r"^#+ (.+)$", text, re.M)}
@@ -577,14 +577,14 @@ def main():
         for variant in audit.values():
             for item in variant["definitions"]:
                 item["pairings"] = sorted(pairs.get((item["file"], item["line"]), []))
-        output = mp.INDEX.with_name("jkx-parity-audit.json")
+        output = mp.INDEX.with_name("jkx-sourcemap-audit.json")
         publish(output, json.dumps(audit, indent=2) + "\n", True)
     else:
         output = REPORT
         inputs = register, index, records, artifacts, cited, pairs
         full = render(*inputs, detailed=True)
         if args.write:
-            folder = mp.INDEX.parent / "parity"
+            folder = mp.INDEX.parent / "sourcemap"
             folder.mkdir(parents=True, exist_ok=True)
             publish(folder / REPORT.name, local_links(full), True)
         publish(output, render(*inputs), args.write)
@@ -595,4 +595,4 @@ if __name__ == "__main__":
     try:
         main()
     except (ValueError, KeyError, OSError, IndexError) as error:
-        raise SystemExit(f"parity: {error}") from error
+        raise SystemExit(f"sourcemap: {error}") from error

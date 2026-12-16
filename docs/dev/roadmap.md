@@ -349,11 +349,11 @@ Checkpoints, acceptance and evidence: [roadmap/release.md](roadmap/release.md).
 
 ## JKX rebuild from the upstream baseline
 
-Qualify runtime title selection and Yavin alongside Outcast using the [single-player evidence](jkx-sp-parity.md). The opening and all three authored cinematic skips reach Rosh in Yavin1b. Native navigation and both tree strikes run. Keep companion crossings open.
+Qualify runtime title selection and Yavin alongside Outcast using the [single-player evidence](jkx-sp-sourcemap.md). The opening and all three authored cinematic skips reach Rosh in Yavin1b. Native navigation and both tree strikes run. Keep companion crossings open.
 
-Classic selects both campaign HUDs and the [Outcast multiplayer HUD](jkx-mp-parity.md#classic-outcast-multiplayer-hud). Complete the [Academy Moves page](jkx-saber-source-inventory.md#deferred-academy-moves-page) with dual and staff saber support.
+Classic selects both campaign HUDs and the [Outcast multiplayer HUD](jkx-mp-sourcemap.md#classic-outcast-multiplayer-hud). Complete the [Academy Moves page](jkx-saber-source-inventory.md#deferred-academy-moves-page) with dual and staff saber support.
 
-The [gameplay inventory](jkx-parity.md#subsystems) links fourteen four-reference crosswalks, SDK ownership and [multiplayer findings](jkx-mp-parity.md).
+The [gameplay inventory](jkx-sourcemap.md#subsystems) links fourteen four-reference crosswalks, SDK ownership and [multiplayer findings](jkx-mp-sourcemap.md).
 
 Authored-light subgroups now admit only overlapping point lights with matching
 normalized source RGB. Spotlights remain independent. Canonical material-role
@@ -366,7 +366,7 @@ Saber flesh contacts now add the retail smoke emission alongside the shared
 sparks for player and NPC attacks. The Pit contact fixture confirms actual
 damage in both directions and supplies inspected 1080p captures. Parries
 remain spark-only; the native smoke material is an approximation of retail
-`blood_sparks` → `blaster/flesh_impact`. See [parity evidence](jkx-sp-parity.md).
+`blood_sparks` → `blaster/flesh_impact`. See [sourcemap evidence](jkx-sp-sourcemap.md).
 
 Kejim's stable staged campaign now uses `jk2/kejim_post` and
 `jk2/kejim_base` throughout export, compilation, transition and launch.
@@ -374,7 +374,7 @@ The incremental refresh reuses shared actor/weapon assets, validates both
 fresh scripts before baking, and replaces superseded scene files without
 keeping backups. Both packed grids were freshly baked and loaded in the
 staged runtime; this closes the stale launcher-manifest repair, not the
-normal-route campaign acceptance gate. See [parity evidence](jkx-sp-parity.md).
+normal-route campaign acceptance gate. See [sourcemap evidence](jkx-sp-sourcemap.md).
 
 The [Jedi Outcast offline conversion evidence](jkx-jk2-offline-conversion.md)
 tracks the retail BSP inventory, native export and compiler receipts, and
@@ -483,7 +483,7 @@ and a packed source-grid writer remain open.
   Windows Release selected the JKX DLL and reached player spawn on both Kejim
   structural scenes. Normal gameplay and mod-content packaging remain open.
   See [mod evidence](jkx-mod-separation.md).
-- [ ] **JKX-R05 - P1, incremental port rebuild.** Establish system coverage, follow the [Academy port order and parity dashboard plan](roadmap/jkx.md), then review architecture at 60% per variant.
+- [ ] **JKX-R05 - P1, incremental port rebuild.** Establish system coverage, follow the [Academy port order and sourcemap dashboard plan](roadmap/jkx.md), then review architecture at 60% per variant.
   Naming/class-layout follow-up completed: `docs/dev/jkx-naming.json` records
   the 39 class extractions/renames and retail-first runtime mappings. Kejim
   Post/Pit Release checks passed with existing numerical lighting and grids.
@@ -912,7 +912,7 @@ and a packed source-grid writer remain open.
   rifle-ready and relaxed poses. Locomotion parity remains open for
   matched retail movement and combat captures, including roll clearance
   and crouched firing.
-  The [Outcast single-player parity audit](jkx-sp-parity.md) covers all 25
+  The [Outcast single-player sourcemap audit](jkx-sp-sourcemap.md) covers all 25
   retail missions offline. Animation export coverage and Kejim NPC runtime
   evidence are tracked separately from mission completion.
   The campaign driver requests `jk2-player-kyle` for both maps, and
@@ -2243,10 +2243,10 @@ and a packed source-grid writer remain open.
   Campaign loadout, windup and recovery, pickup, defense, throw and
   mid-swing save qualification remain open.
   The saber presentation update uses authored windups, strike transitions
-  and returns across all three styles. See the [Kejim saber qualification](jkx-sp-parity.md#kejim-saber-combat-and-presentation)
+  and returns across all three styles. See the [Kejim saber qualification](jkx-sp-sourcemap.md#kejim-saber-combat-and-presentation)
   for the tested moves and remaining campaign and damage checks.
   Pit now provides a standalone native duel against Tavion. Pursuit and
-  level-five strikes passed the Release check. See the [Pit duel evidence](jkx-sp-parity.md#pit-and-tavion)
+  level-five strikes passed the Release check. See the [Pit duel evidence](jkx-sp-sourcemap.md#pit-and-tavion)
   for pending defense, Force, combo and save checks.
   Tavion and Luke now bind retail voice profiles, including taunts, pain and
   death samples. Windowed Pit checks confirmed both taunts and death playback;
@@ -2286,7 +2286,7 @@ and a packed source-grid writer remain open.
   its positional loop started. Player Use at the red panel with one
   prior success advanced the counter to two, hid the field, cleared the
   trace and stopped the same audio loop. The prior success and digit
-  values were set directly. A later [terminal-room check](jkx-sp-parity.md#kejim-clearance-terminals)
+  values were set directly. A later [terminal-room check](jkx-sp-sourcemap.md#kejim-clearance-terminals)
   entered all three retail codes through player Use, verified bridge extension
   and field shutdown, and captured the combined symbol. The normal approach
   to the terminal room and the linked Post-to-Base route remain open.
@@ -3384,7 +3384,7 @@ the Motion reference bone across generated humanoid declarations, and use its
 live blended transform for NPC ready/firing spine compensation. Refreshed only
 11 existing model declaration files. Native rushing-stormtrooper checks confirm
 movement toward the player with the rifle-ready torso and corrected posture;
-bright final captures and source comparison are recorded in `jkx-sp-parity.md`.
+bright final captures and source comparison are recorded in `jkx-sp-sourcemap.md`.
 Release builds, native RBSP fixtures and fresh diagnostics checked. Other actor
 behaviors remain outside this targeted qualification. Uncommitted/unstaged.
 
@@ -3630,39 +3630,39 @@ JKX-05 first-person weapon parts. All twelve tagged weapon views match the retai
 
 JKX-05 duelist behavior. Release Pit fixtures cover skill-scaled spawn health,
 map health overrides, two-way saber damage and five matched input intervals.
-The [source comparison and measurements](jkx-sp-parity.md#november-24-implementation-and-measured-results)
+The [source comparison and measurements](jkx-sp-sourcemap.md#november-24-implementation-and-measured-results)
 track remaining melee, evasion and ranged NPC behavior differences. Whole-game
 behavior parity remains open.
 
 JKX-05 Pit saber qualification now includes three medium-difficulty spectator
 bouts from each of four Luke placements per engine. Track both ledge
 re-engagement cases, spacing, actor-specific movement, and remaining damage
-and lock differences in the [Pit pursuit evidence](jkx-sp-parity.md#pit-pursuit-and-npc-duel-spacing).
+and lock differences in the [Pit pursuit evidence](jkx-sp-sourcemap.md#pit-pursuit-and-npc-duel-spacing).
 
 JKX-05 held saber moves now use the Outcast move table for player input and
 Jedi decisions. The staged Pit bridge and walkway checks track every early
 ordinary-cut replacement and sample both animation channels. Runtime checks
 cover the seven directional inputs and mid-cut restore. Remaining contact and
-animation comparisons are recorded in the [held saber evidence](jkx-sp-parity.md#held-saber-move-controller-and-pit-playback).
+animation comparisons are recorded in the [held saber evidence](jkx-sp-sourcemap.md#held-saber-move-controller-and-pit-playback).
 
 JKX-05 held saber execution. Player input and Jedi tactics submit moves to one
 controller. The Pit text fixtures check actual playback on both animation
 channels, the first eligible tick for a chained cut, contact interruptions,
 and save restoration. The staged contact suite also checks posed body depth,
-reversed guard evaluation, and recovery from paired locks. See the [controller qualification](jkx-sp-parity.md#shared-held-saber-execution).
+reversed guard evaluation, and recovery from paired locks. See the [controller qualification](jkx-sp-sourcemap.md#shared-held-saber-execution).
 
 JKX-05 Jedi duel decisions. Compare requested pursuit, defense and attack with
 Outcast separately from animation playback. Keep jump clearance failures and
-unfinished encounters visible in the [decision evidence](jkx-sp-parity.md#jedi-combat-decision-order).
+unfinished encounters visible in the [decision evidence](jkx-sp-sourcemap.md#jedi-combat-decision-order).
 Allied follower checks now cover initial leaders, visible opponents and NPC leader
 target assignments in Pit. Keep player-led target inheritance, alert-driven
 acquisition under JKX-05. Luke now lands on the upper floor at both tested Pit rim placements in JKX and Outcast. See the
-[allied target evidence](jkx-sp-parity.md#allied-jedi-choosing-their-npc-leaders-opponent).
-The staged Pit follower now inherits the player damage target in both attack directions. Remaining player-target edge cases are recorded in the [damage-target evidence](jkx-sp-parity.md#following-the-players-damage-target).
-The staged Pit follower now acquires an unseen player by gunfire. Remaining alert producers and the ceiling danger branch are tracked in the [Jedi alert evidence](jkx-sp-parity.md#jedi-hearing-and-sight-alerts).
-Jedi patrol, ceiling ambush, follow, combat and post-kill decisions now use one behavior clock. The staged cloak and save/load checks agree on the first eligible recloak tick. Jedi speech is owned by those behaviors. See the [dispatch and speech evidence](jkx-sp-parity.md#jedi-behavior-dispatch-and-speech-ownership).
+[allied target evidence](jkx-sp-sourcemap.md#allied-jedi-choosing-their-npc-leaders-opponent).
+The staged Pit follower now inherits the player damage target in both attack directions. Remaining player-target edge cases are recorded in the [damage-target evidence](jkx-sp-sourcemap.md#following-the-players-damage-target).
+The staged Pit follower now acquires an unseen player by gunfire. Remaining alert producers and the ceiling danger branch are tracked in the [Jedi alert evidence](jkx-sp-sourcemap.md#jedi-hearing-and-sight-alerts).
+Jedi patrol, ceiling ambush, follow, combat and post-kill decisions now use one behavior clock. The staged cloak and save/load checks agree on the first eligible recloak tick. Jedi speech is owned by those behaviors. See the [dispatch and speech evidence](jkx-sp-sourcemap.md#jedi-behavior-dispatch-and-speech-ownership).
 
-JKX-05 active Jedi decisions are qualified on the scoped Pit and Kejim fixtures. The [qualification record](jkx-sp-parity.md#active-jedi-decision-port-qualification-on-41352d598) identifies the staged module, repeated encounters, unresolved external item dependency and limits of ordinary-gameplay coverage.
+JKX-05 active Jedi decisions are qualified on the scoped Pit and Kejim fixtures. The [qualification record](jkx-sp-sourcemap.md#active-jedi-decision-port-qualification-on-41352d598) identifies the staged module, repeated encounters, unresolved external item dependency and limits of ordinary-gameplay coverage.
 
 JKX-05 shared NPC ownership. Jan uses the registered jkxNPC class. Jedi and SDK-based Outcast droids inherit its actor script events, navigation fallbacks, voice profiles, facial animation and watch behavior. Converted guards and officers use the same base pending their dedicated AI port. The Kejim Post kejim_npc_runtime.py fixture checked Jan's spawnclass, voice binding, scripted follow distance and player leader. The staged Pit bridge fixture placed Luke 80 units below Tavion, recorded his next hit at 3.200 seconds, and ran through Tavion's defeat.
 
@@ -3833,15 +3833,15 @@ JKX-05 armed follower shot selection. NPC_BSFollowLeader evaluates CanShoot agai
 
 JKX-05 follower E-11 aim. The staged Kejim shooter issued 7/5/0/6 shots in the open, head-covered, fully covered and reopened phases. Moving the defender 128 units sideways then exercised the seven-degree pitch/yaw correction and held error over 19 consecutive decision pairs. The emitted bolt stayed within 1.17 degrees per axis of the held aim (alternate-fire spread limit 1.5 degrees). Jan's scripted door burst, the player rifle and repeater, guard combat fire and Luke's Pit follower ledge passed separately. The trace measures decisions and projectile direction; animated joint alignment, scripted angle locks and other follower weapons remain open.
 
-JKX-05 follower weapons. Ported first-enemy aim initialization for allied rifle, repeater, thermal and bowcaster users and timed aim adjustment during armed follow. The same Kejim follower tracked its opponent through E-11, repeater and Bryar releases. The measured angles and scripted-lock source audit are in the default NPC behavior section of jkx-sp-parity.md.
+JKX-05 follower weapons. Ported first-enemy aim initialization for allied rifle, repeater, thermal and bowcaster users and timed aim adjustment during armed follow. The same Kejim follower tracked its opponent through E-11, repeater and Bryar releases. The measured angles and scripted-lock source audit are in the default NPC behavior section of jkx-sp-sourcemap.md.
 
-JKX-05 follower pose measurement. The Kejim escort-shot fixture now measures animated world-model muzzle angle independently of combat aim for Jan's three tested weapons. See the armed follower section of jkx-sp-parity.md for samples and interpretation.
+JKX-05 follower pose measurement. The Kejim escort-shot fixture now measures animated world-model muzzle angle independently of combat aim for Jan's three tested weapons. See the armed follower section of jkx-sp-sourcemap.md for samples and interpretation.
 
 JKX-05 scoped follower aim. Outcast ClientThink_real saves the view before pmove and FireWeapon uses lastAngles for the NPC disruptor alternate shot. At the staged Kejim turn fixture four ordinary releases between decisions and a controlled release during a 6.66-degree turn all used the previous view. Head-covered and fully blocked E-11 lanes continued to produce five and zero shots respectively.
 
 JKX-05 follower vertical FOV. The follower now checks Outcast's target origin, head and legs against horizontal and vertical limits at the decision tick. The same angular test serves infantry surrender. With Jan's test field set to 24 degrees vertically, Kejim --escort-fov raised the opponent from floor level to Z 55.2. Jan withheld fire for one decision before acquiring the raised target and firing twice. Returning the opponent to Z -63.6 put it outside for two decisions before she fired three times. The surrender and four-weapon follower fixtures also passed.
 
-JKX-05 animated NPC sight. Refreshed the Kejim and Pit eye bindings from the retail meshes. Jan's raised/lowered target test passed with the measured eye pose. Surrender and follower cover and weapon checks passed separately. See the default NPC behavior evidence in jkx-sp-parity.md.
+JKX-05 animated NPC sight. Refreshed the Kejim and Pit eye bindings from the retail meshes. Jan's raised/lowered target test passed with the measured eye pose. Surrender and follower cover and weapon checks passed separately. See the default NPC behavior evidence in jkx-sp-sourcemap.md.
 
 JKX-05 scripted facing. The Kejim NPC fixture now checks Jan's pitch in both directions after the opening skip, explicit pitch orders and the shuttle guard's narrower downward limit. The changed guard declaration was regenerated in isolation and compared before staging. Its only added field was the 30-degree retail downward range.
 
@@ -3851,30 +3851,30 @@ JKX-05 follower combat timing. OpenJK2 Jan fires four alternate E-11 bolts over 
 
 JKX-05 scripted movement regression on 926222734. In the staged exterior-to-generator fixture Jan followed Kyle, reached the lift landing and shut off the alarm. All six generator actors appeared on crossing; four received combat orders and two fired. Jan had no assigned combat point in 61 route samples. This route positions the player between encounters and leaves Jan under the mission scripts. The cinematic facing and Pit follower ledge checks passed on the same build.
 
-JKX-05 default NPC port. All twelve Outcast default dispatch states have staged gameplay checks, listed under Default NPC behavior dispatch in jkx-sp-parity.md. The final follower decision check on 6e0bdda8d verified Jan withholding fire behind Kyle and reacquiring a clear lane, including while moving. The Pit follower ledge passed. See the evidence for the scope of the scripted generator route and the outstanding weapon and pose comparisons.
+JKX-05 default NPC port. All twelve Outcast default dispatch states have staged gameplay checks, listed under Default NPC behavior dispatch in jkx-sp-sourcemap.md. The final follower decision check on 6e0bdda8d verified Jan withholding fire behind Kyle and reacquiring a clear lane, including while moving. The Pit follower ledge passed. See the evidence for the scope of the scripted generator route and the outstanding weapon and pose comparisons.
 
-JKX-05 ground droids. Gonk uses the shared ground-droid dispatch and authored patrol on Kejim Post. The staged fixture covers a three-stop loop, save restoration, both movement requests, charging, destruction, Force and projectile responses, saber contact, and remote driving through save/load. See the Gonk section of jkx-sp-parity.md. The Kejim Post mouse now uses the same ground-droid base. The generator fixture qualifies both goals, damage, save restoration, and remote driving. See the mouse evidence in jkx-sp-parity.md. Astromechs remain separate porting work.
+JKX-05 ground droids. Gonk uses the shared ground-droid dispatch and authored patrol on Kejim Post. The staged fixture covers a three-stop loop, save restoration, both movement requests, charging, destruction, Force and projectile responses, saber contact, and remote driving through save/load. See the Gonk section of jkx-sp-sourcemap.md. The Kejim Post mouse now uses the same ground-droid base. The generator fixture qualifies both goals, damage, save restoration, and remote driving. See the mouse evidence in jkx-sp-sourcemap.md. Astromechs remain separate porting work.
 
-JKX-05 mouse follow-up. The staged Kejim Post fixture covers stepped-on pain selection, a silent baton response, impact steering, DEMP2 and both scripted goals. The Kejim Base fixture drives the mission mouse and its replacement through the terminal at the script's 180/300 speed settings. See the Kejim Post mouse droid qualification in jkx-sp-parity.md.
+JKX-05 mouse follow-up. The staged Kejim Post fixture covers stepped-on pain selection, a silent baton response, impact steering, DEMP2 and both scripted goals. The Kejim Base fixture drives the mission mouse and its replacement through the terminal at the script's 180/300 speed settings. See the Kejim Post mouse droid qualification in jkx-sp-sourcemap.md.
 
-JKX-05 Imperial probe. The staged Kejim Post radar encounter, lift, two-marker patrol, Bryar attacks at all three skills and DEMP2 impact after save/load passed. The native fixture covers flight and combat decision boundaries. The dedicated Outcast explosion, silent sight acquisition and commanded flight speeds passed the follow-up Kejim Post fixture. See the Imperial probe flight evidence in jkx-sp-parity.md.
+JKX-05 Imperial probe. The staged Kejim Post radar encounter, lift, two-marker patrol, Bryar attacks at all three skills and DEMP2 impact after save/load passed. The native fixture covers flight and combat decision boundaries. The dedicated Outcast explosion, silent sight acquisition and commanded flight speeds passed the follow-up Kejim Post fixture. See the Imperial probe flight evidence in jkx-sp-sourcemap.md.
 
-JKX-05 ceiling turrets. All six authored Kejim Post guns fired in the staged medium encounter. The easy roster, barrel-directed shots, use toggles, electrical stun, mid-stun reload, death, splash range, named receivers and a controlled inverted mount passed. See the ceiling gun evidence in `jkx-sp-parity.md`. The JKX save layout is 0x4a4b5811.
+JKX-05 ceiling turrets. All six authored Kejim Post guns fired in the staged medium encounter. The easy roster, barrel-directed shots, use toggles, electrical stun, mid-stun reload, death, splash range, named receivers and a controlled inverted mount passed. See the ceiling gun evidence in `jkx-sp-sourcemap.md`. The JKX save layout is 0x4a4b5811.
 
 JKX-05 converted-map navigation. Full AAS builds recognize the converter’s worldspawn `q3_source_model` marker and include collision patches for every registered hull. Reachability and tactical refreshes preserve the geometry setting from the file they load. Standalone runAAS with no patch option rebuilt all staged Kejim Post, Kejim Base and Pit hulls, including the probe and dummy files. Kejim Post’s humanoid area count increased from 8085 to 9392, and Kejim Base’s from 4397 to 5165. Pit’s humanoid count stayed at 447. The `--doorframe` runtime fixture exercises the Kejim Post jamb with native steering.
 
-JKX-05 humanoid presentation. Native walk IK now fits gameplay boots to uneven floors. The Kejim Post stair fixture compares the posed boot skin with collision on both treads and repeats with the stance reversed. See the grounded humanoid foot placement measurements in `jkx-sp-parity.md`.
+JKX-05 humanoid presentation. Native walk IK now fits gameplay boots to uneven floors. The Kejim Post stair fixture compares the posed boot skin with collision on both treads and repeats with the stance reversed. See the grounded humanoid foot placement measurements in `jkx-sp-sourcemap.md`.
 
-JKX-05 E-11. The Kejim weapon fixture measures shot times, reserve consumption, head and torso damage, empty alternate fire and NPC launch settings. See the E-11 measurements in `jkx-sp-parity.md`.
+JKX-05 E-11. The Kejim weapon fixture measures shot times, reserve consumption, head and torso damage, empty alternate fire and NPC launch settings. See the E-11 measurements in `jkx-sp-sourcemap.md`.
 
-JKX-05 Bryar pistol. The Kejim Post weapon fixture covers both firing modes, reserves, posed hit locations, the officer's projectile and moving charge presentation. See the Bryar section in jkx-sp-parity.md.
+JKX-05 Bryar pistol. The Kejim Post weapon fixture covers both firing modes, reserves, posed hit locations, the officer's projectile and moving charge presentation. See the Bryar section in jkx-sp-sourcemap.md.
 
-JKX-05 stun baton. Kejim Post now qualifies primary, alternate and held attacks, timed actor shock, glass and grate collision release, NPC pickup and the shared baton/saber key. The staged Kejim Base map lacks retail breakable 252. See the stun baton section in jkx-sp-parity.md.
+JKX-05 stun baton. Kejim Post now qualifies primary, alternate and held attacks, timed actor shock, glass and grate collision release, NPC pickup and the shared baton/saber key. The staged Kejim Base map lacks retail breakable 252. See the stun baton section in jkx-sp-sourcemap.md.
 
-JKX-05 player saber. Pit qualification covers fast blade sweeps, the Outcast damage windows, saber-armed damage limits, organic hit effects, liquid contact and the three throw ranks. Keep the open combat and save/load cases in the [single-player parity evidence](jkx-sp-parity.md#player-saber-contact-in-pit).
+JKX-05 player saber. Pit qualification covers fast blade sweeps, the Outcast damage windows, saber-armed damage limits, organic hit effects, liquid contact and the three throw ranks. Keep the open combat and save/load cases in the [single-player sourcemap evidence](jkx-sp-sourcemap.md#player-saber-contact-in-pit).
 
-JKX-05 Pit now qualifies held attack on saber catch and reproduces the next damaging blade contact after a mid-swing reload. See [catch and contact measurements](jkx-sp-parity.md#catch-recovery-and-mid-contact-steering).
+JKX-05 Pit now qualifies held attack on saber catch and reproduces the next damaging blade contact after a mid-swing reload. See [catch and contact measurements](jkx-sp-sourcemap.md#catch-recovery-and-mid-contact-steering).
 
-JKX-05 saber aerial movement. Fresh Pit runs at Outcast's default gravity of 800. The strong leap reached Z 12.27 and landed at Z -31.75 using native movement. Converted repeater, flechette and trip-mine gravity scales were updated with the world default. See [Outcast map gravity and the strong leap](jkx-sp-parity.md#outcast-map-gravity-and-the-strong-leap).
+JKX-05 saber aerial movement. Fresh Pit runs at Outcast's default gravity of 800. The strong leap reached Z 12.27 and landed at Z -31.75 using native movement. Converted repeater, flechette and trip-mine gravity scales were updated with the world default. See [Outcast map gravity and the strong leap](jkx-sp-sourcemap.md#outcast-map-gravity-and-the-strong-leap).
 
-JKX-05 player Force jump. Pit now has a repeatable player-input check for held and grounded flips, wall contact and dismounts, and animation recovery on elevated walkable support. See [player Force jump evidence](jkx-sp-parity.md#player-force-jump-and-elevated-landing).
+JKX-05 player Force jump. Pit now has a repeatable player-input check for held and grounded flips, wall contact and dismounts, and animation recovery on elevated walkable support. See [player Force jump evidence](jkx-sp-sourcemap.md#player-force-jump-and-elevated-landing).

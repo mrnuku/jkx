@@ -112,7 +112,7 @@ The actor’s [`Save`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::Save") and [`Res
 
 The same combat loop can choose different actions for different actors. The [`rear attack check`](../../src/game/jkx/ai/Jedi.cpp) passes distinct Tavion and Desann flags alongside rank and style. The [`pain defense check`](../../src/game/jkx/ai/Jedi.cpp) passes a Desann override. Shadowtrooper cloaking has its own eligibility check (M083). A Pit fight between Luke and Tavion does not exercise all those branches.
 
-The [active source audit](jkx-sp-parity.md#active-ai_jedi-source-inventory) accounts for retail entries including timer initialization. The [Jedi qualification record](jkx-sp-parity.md#active-jedi-decision-port-qualification-on-41352d598) describes the encounters that actually ran. The later [decision-order audit](jkx-sp-parity.md#jedi-combat-decision-order-2026-12-07) and [navigation corrections](jkx-sp-parity.md#jedi-combat-navigation-corrections-2026-12-07) qualify specific branches. This crosswalk adds source evidence only.
+The [active source audit](jkx-sp-sourcemap.md#active-ai_jedi-source-inventory) accounts for retail entries including timer initialization. The [Jedi qualification record](jkx-sp-sourcemap.md#active-jedi-decision-port-qualification-on-41352d598) describes the encounters that actually ran. The later [decision-order audit](jkx-sp-sourcemap.md#jedi-combat-decision-order-2026-12-07) and [navigation corrections](jkx-sp-sourcemap.md#jedi-combat-navigation-corrections-2026-12-07) qualify specific branches. This crosswalk adds source evidence only.
 
 ## Definition index
 
@@ -445,7 +445,7 @@ Outcast [`Jedi_Combat`](../../references/OpenJK/codeJK2/game/AI_Jedi.cpp#L4299) 
 
 ## Four-way source candidates
 
-Generate the [local source and ownership tables](jkx-parity.md#reproduction) for this subsystem. Name matches require semantic review.
+Generate the [local source and ownership tables](jkx-sourcemap.md#reproduction) for this subsystem. Name matches require semantic review.
 
 ### Academy SP autonomous powers
 

@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 BASE = ".tmp/references/Jedi-Outcast/CODE-mp/"
 INDEX = ROOT / ".tmp/gameplay-inventory.json"
-REPORT = INDEX.parent / "parity/jkx-jk2mp-crosswalk.md"
+REPORT = INDEX.parent / "sourcemap/jkx-jk2mp-crosswalk.md"
 RULES = Path(__file__).with_suffix(".txt")
 STATES = dict(D="Decision", P="Partial", N="Native", M="Missing", U="Open", X="Inactive")
 OWNERS = {
@@ -146,16 +146,16 @@ def render(groups, counts, rows, skipped):
         "Team powers, Seeing, Rage, Protect, Absorb and Drain leave missing attacks and counters even when individual actions work.",
         "- Review neutral quadrant selection, bottom starts, strong chain limits and broken parries at MP callers. "
         "Helper differences alone cannot establish that a live duel diverges.",
-        "- The [MP test record](jkx-mp-parity.md) documents prior runtime results. "
+        "- The [MP test record](jkx-mp-sourcemap.md) documents prior runtime results. "
         "The [loopback harness](../../tools/tests/jkx_mp_prediction.py) covers rear and aerial attacks, "
         "locks, guards, charges and power use under impairment. A successful shot leaves hit balance open. "
         "Bryar observer playback and speculative recoil timing remain separate evidence gaps.",
         "", "## What prior live checks establish", "",
         "| Action | Evidence from earlier sessions | Remaining boundary |", "|---|---|---|",
-        "| Movement | [Ranked jumps](jkx-mp-parity.md#ranked-saber-flight-and-held-jump) and [flip impact](jkx-mp-parity.md#wall-flip-impact-qualification) | Separate charge and release callers |",
-        "| Saber | [Rear selection](jkx-mp-parity.md#rear-attack-selection), [aerial attacks](jkx-mp-parity.md#jk2mp-aerial-attacks) and [replayed recoil](jkx-mp-parity.md#released-cut-eligibility-during-replay) | Strong chain decisions and speculative timing |",
-        "| Force | [Heal and Speed](jkx-mp-parity.md#ranked-heal-and-speed-recovery), [Grip escape](jkx-mp-parity.md#grip-and-push-escape), [Lightning fan-out](jkx-mp-parity.md#rank-three-lightning-against-two-live-targets) | Team targets and defensive powers |",
-        "| Weapons | [Charged releases](jkx-mp-parity.md#two-client-charged-releases) and [deployment](jkx-mp-parity.md#deployment-reconciliation) | Compare Bowcaster damage per bolt and baton contacts at the edge of reach |",
+        "| Movement | [Ranked jumps](jkx-mp-sourcemap.md#ranked-saber-flight-and-held-jump) and [flip impact](jkx-mp-sourcemap.md#wall-flip-impact-qualification) | Separate charge and release callers |",
+        "| Saber | [Rear selection](jkx-mp-sourcemap.md#rear-attack-selection), [aerial attacks](jkx-mp-sourcemap.md#jk2mp-aerial-attacks) and [replayed recoil](jkx-mp-sourcemap.md#released-cut-eligibility-during-replay) | Strong chain decisions and speculative timing |",
+        "| Force | [Heal and Speed](jkx-mp-sourcemap.md#ranked-heal-and-speed-recovery), [Grip escape](jkx-mp-sourcemap.md#grip-and-push-escape), [Lightning fan-out](jkx-mp-sourcemap.md#rank-three-lightning-against-two-live-targets) | Team targets and defensive powers |",
+        "| Weapons | [Charged releases](jkx-mp-sourcemap.md#two-client-charged-releases) and [deployment](jkx-mp-sourcemap.md#deployment-reconciliation) | Compare Bowcaster damage per bolt and baton contacts at the edge of reach |",
         "", "## Focus by source", "", *header])
     for file in groups:
         lines.append(table(f"[`{file}`](#{Path(file).stem})", counts[file]))
@@ -176,7 +176,7 @@ def render(groups, counts, rows, skipped):
                   "then run `python tools/jkx/jk2mp_crosswalk.py --write`. Run without the flag to validate the rules. "
                   "Both modes export `.tmp/jk2mp-crosswalk.csv`. Recheck decisions when bodies or callers change. "
                   "The generator validates coverage and links only.", ""])
-    return "\n".join(lines).replace("](jkx-mp-parity.md", "](../../docs/dev/jkx-mp-parity.md")
+    return "\n".join(lines).replace("](jkx-mp-sourcemap.md", "](../../docs/dev/jkx-mp-sourcemap.md")
 
 
 def main():

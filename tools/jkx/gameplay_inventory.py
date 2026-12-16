@@ -1,7 +1,7 @@
 """Index gameplay source and validate reviewed definition links.
 
 Run from repository root with tree-sitter 0.27 and tree-sitter-cpp 0.23, tree-sitter-c 0.24.
-Use --write for local reports under .tmp/parity/. The detailed JSON is a local audit artifact.
+Use --write for local reports under .tmp/sourcemap/. The detailed JSON is a local audit artifact.
 """
 
 import argparse
@@ -398,7 +398,7 @@ def main():
     parser.add_argument("--write", action="store_true")
     parser.add_argument("--output", type=Path, default=Path(".tmp/gameplay-inventory.json"))
     args = parser.parse_args()
-    register = json.loads(Path(__file__).with_name("parity.json").read_text(encoding="utf8"))
+    register = json.loads(Path(__file__).with_name("sourcemap.json").read_text(encoding="utf8"))
     decisions = list(ownership.inventory(register))
     files = dict(paths())
     for name in REPORTS:
@@ -411,7 +411,7 @@ def main():
     candidates, comparisons = compare_variants(files, data, args.output.with_suffix(".variants.json"))
     summaries(candidates)
     failures = 0
-    reports = args.output.parent / "parity"
+    reports = args.output.parent / "sourcemap"
     if args.write:
         reports.mkdir(parents=True, exist_ok=True)
     citations = defaultdict(set)
@@ -436,7 +436,7 @@ def main():
                  "Exact leaf names from citations, entry points and four-way matches. Body compares retail tokens across populated columns only. "
                  "The JKX column includes resident SDK definitions. A dash means no same-name hit. "
                  "Read the ownership findings above for split functions. All candidates remain unresolved "
-                 "unless reviewed explicitly. See [mode findings](../../docs/dev/jkx-mp-parity.md).", "",
+                 "unless reviewed explicitly. See [mode findings](../../docs/dev/jkx-mp-sourcemap.md).", "",
                  "| Function | JK2SP | JK2MP | JK3SP | JK3MP | JKX / SDK | Body |", "|---|---|---|---|---|---|---|"]
         for fn in sorted(names):
             candidates_for_name = candidates.get(fn, {})
@@ -458,10 +458,10 @@ def main():
             "SDK delta rows include inherited methods in changed files. Inspect the diff against "
             "9453fe45b before attributing a method to JKX.", "",
             " · ".join(f"[{r.title()}](jkx-{r}-source-inventory.md)" for r in REPORTS), "",
-            "The [parity dashboard](jkx-parity.md) separates source review, implementation and gameplay evidence.", "",
+            "The [sourcemap dashboard](jkx-sourcemap.md) separates source review, implementation and gameplay evidence.", "",
             *ownership.summary(decisions), "", "## Source files", "",
             "The companion `.tmp/gameplay-inventory.ownership.json` links decisions to source anchors and forecasts.", "",
-            "[Yavin dependency inventory](../../docs/dev/jkx-sp-parity.md#academy-mission-dependencies) covers both Academy scenes and ICARUS programs.", "",
+            "[Yavin dependency inventory](../../docs/dev/jkx-sp-sourcemap.md#academy-mission-dependencies) covers both Academy scenes and ICARUS programs.", "",
             "Run `python tools/jkx/gameplay_inventory.py --write` from the repository root. "
             "The local JSON records start line, kind, name and end line for definitions, fields, prototypes, variables, "
             "parameters, enums, constants and calls. The C++ syntax parser sees inactive branches and macros. "

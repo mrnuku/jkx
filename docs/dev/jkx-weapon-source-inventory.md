@@ -2,7 +2,7 @@
 
 ## Classic Outcast multiplayer HUD
 
-December 13 qualification. Two-client Pit MP FFA and impaired Duel rendered Classic and Stock, two scoreboard rows and scaled dials. The SP gauge fixture produced eight fresh Pit and Yavin1b captures. See [loopback evidence and open cases](jkx-mp-parity.md#loopback-evidence-december-13-2026).
+December 13 qualification. Two-client Pit MP FFA and impaired Duel rendered Classic and Stock, two scoreboard rows and scaled dials. The SP gauge fixture produced eight fresh Pit and Yavin1b captures. See [loopback evidence and open cases](jkx-mp-sourcemap.md#loopback-evidence-december-13-2026).
 
 The Classic scoreboard reads the native ranked and unranked lists, local highlight, ping and minutes. Team grouping uses session teams and carrier labels use native flag state. The tournament bracket and retail awards remain unqualified.
 
@@ -146,7 +146,7 @@ Disruptor ammunition tiers use elapsed time in 150 ms units. The player’s beam
 
 ## Evidence and naming decisions
 
-DEMP2 tiers now set missile power to 1, 3 or 7. The retail alt impact bypasses ordinary direct damage. Its expanding shell applies base alternate damage once as each stationary target enters the shell. Existing Pit and Kejim evidence covers the [E-11](jkx-sp-parity.md#e-11-rifle), [Bryar](jkx-sp-parity.md#bryar-pistol), [stun baton](jkx-sp-parity.md#stun-baton) and [Disruptor](jkx-sp-parity.md#low-airborne-scoped-and-pass-through-disruptor-checks).
+DEMP2 tiers now set missile power to 1, 3 or 7. The retail alt impact bypasses ordinary direct damage. Its expanding shell applies base alternate damage once as each stationary target enters the shell. Existing Pit and Kejim evidence covers the [E-11](jkx-sp-sourcemap.md#e-11-rifle), [Bryar](jkx-sp-sourcemap.md#bryar-pistol), [stun baton](jkx-sp-sourcemap.md#stun-baton) and [Disruptor](jkx-sp-sourcemap.md#low-airborne-scoped-and-pass-through-disruptor-checks).
 
 For a later naming pass, retain native state callbacks such as State_Idle, OnLaunchProjectile, Think and Collide. Use FireProfile for the parameter lookup and FireShot for the action that consumes ammo. Keep charge start time, elapsed hold, charge tier and visual intensity distinct. In retail the local name count can mean damage tiers, bolts per volley or live traps; JKX already has a separate owner and unit for each.
 
@@ -243,7 +243,7 @@ ClientSpawn, BG_CanItemBeGrabbed and Pickup_Weapon map to the multiplayer player
 
 ## Four-way source candidates
 
-Generate the [local source and ownership tables](jkx-parity.md#reproduction) for this subsystem. Name matches require semantic review.
+Generate the [local source and ownership tables](jkx-sourcemap.md#reproduction) for this subsystem. Name matches require semantic review.
 
 ### Academy character bindings
 
@@ -480,7 +480,7 @@ Outcast MP selection passes through the weapon profile, [multiplayer overrides](
 | WP_DisruptorAltFire and WP_DEMP2_AltFire | Scoped release enters native hitscan. DEMP2 translates elapsed time into charge and power before dispatching its expanding shell. Penetration and radius coverage remain partial. |
 | WP_FireStunBaton | The MP reference sweeps eight units with six-unit half-extents. The shared strike sweeps 25 with five-unit half-extents. Hits near the boundary can differ. |
 | WP_PlaceLaserTrap | Active same-owner mines are retired in spawn order above ten. The earlier mounting test did not exercise this limit. |
-| SeekerDroneUpdate | The [personal seeker](../../src/game/jkx/jk2mp/SeekerDrone.cpp "jkxSeekerDrone::Think") follows the owner for a 30-second lifetime and stops firing in the last five seconds. The [historical record](jkx-mp-parity.md#ffa-seeker-deployment) supersedes the missing classification. |
+| SeekerDroneUpdate | The [personal seeker](../../src/game/jkx/jk2mp/SeekerDrone.cpp "jkxSeekerDrone::Think") follows the owner for a 30-second lifetime and stops firing in the last five seconds. The [historical record](jkx-mp-sourcemap.md#ffa-seeker-deployment) supersedes the missing classification. |
 
 [GetAttackMuzzle](../../src/game/Weapon.cpp "rvWeapon::GetAttackMuzzle") resolves the launch point. The supported bolt branch corrects obstruction before native launch. Engine collision resolves travel impacts independently of campaign and multiplayer overrides. The [shared presenter](jkx-presentation-source-inventory.md#academy-multiplayer-bolt-layers) serves both MP titles. Outcast observer charge levels still require a dedicated check.
 

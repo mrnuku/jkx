@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "jkx"))
-import source_map as sm
+import sourcemap_browser as sm
 
 
 def definitions(source, path="game/example.cpp"):
@@ -16,22 +16,22 @@ class SourceMapTest(unittest.TestCase):
     def test_scoped_blocks(self):
         lines = ["void a() {", "  if (ok)", "    apply();", "}", "}"]
         span = {"first": "if (ok)", "last": "apply();"}
-        self.assertEqual(sm.parity.block_range(lines, span), (1, 3))
-        self.assertEqual(sm.parity.block_range(["// moved", *lines], span), (2, 4))
-        self.assertEqual(sm.parity.block_range(lines, {}), (0, 5))
+        self.assertEqual(sm.sourcemap.block_range(lines, span), (1, 3))
+        self.assertEqual(sm.sourcemap.block_range(["// moved", *lines], span), (2, 4))
+        self.assertEqual(sm.sourcemap.block_range(lines, {}), (0, 5))
         for bad in [{"first": "if (ok)"}, dict(span, first="missing"),
                     dict(span, last="}"), dict(span, last="void a() {")]:
             with self.assertRaises(ValueError):
-                sm.parity.block_range(lines, bad)
+                sm.sourcemap.block_range(lines, bad)
 
     def test_explicit_renamed_pair_and_split_target(self):
-        index = sm.parity.DefinitionIndex()
+        index = sm.sourcemap.DefinitionIndex()
         item = {"id": "test.step", "variants": {}, "functionMap": []}
         link = {"mode": "sp", "label": "Step", "relationship": "common", "jkx": []}
         rows = []
         for title, name in (("jk2", "walk"), ("jk3", "move"), ("jkx", "check"), ("jkx", "apply")):
             target = title == "jkx"
-            prefix = "" if target else sm.parity.ROOTS[title + "sp"]
+            prefix = "" if target else sm.sourcemap.ROOTS[title + "sp"]
             path = ("src/" if target else "game/") + name + ".cpp"
             symbol = path + ":" + name
             key = (prefix + path, 1, name)
@@ -44,21 +44,21 @@ class SourceMapTest(unittest.TestCase):
                 item["variants"][title + "sp"] = {"source": [symbol]}
                 rows.append({"sides": [{"working": prefix + path + "#L1", "ids": ["test.step"]}]})
         item["functionMap"].append(link)
-        with patch.object(sm.parity, "source_lines", return_value=["walk move check apply", "body", "}"]):
-            sm.parity.function_links(item, index)
+        with patch.object(sm.sourcemap, "source_lines", return_value=["walk move check apply", "body", "}"]):
+            sm.sourcemap.function_links(item, index)
             sm.implementation_maps([item], index, rows, {})
             self.assertEqual(rows[0]["maps"], rows[1]["maps"])
             self.assertEqual(len(rows[0]["maps"][0]["jkx"]), 2)
             del link["jk3"]
             with self.assertRaisesRegex(ValueError, "counterpart"):
-                sm.parity.function_links(item, index)
+                sm.sourcemap.function_links(item, index)
 
     def test_owner_candidates_keep_separate_titles(self):
-        index = sm.parity.DefinitionIndex()
+        index = sm.sourcemap.DefinitionIndex()
         item = {"id": "test.step", "variants": {}}
         row = {"sides": []}
         for variant in ("jk2mp", "jk3mp"):
-            path = sm.parity.ROOTS[variant] + "game/move.c"
+            path = sm.sourcemap.ROOTS[variant] + "game/move.c"
             source = "game/move.c:step"
             target = "src/" + variant
             for file in (path, target):
@@ -68,7 +68,7 @@ class SourceMapTest(unittest.TestCase):
             item["variants"][variant] = {"owner": target + ":step", "reconciliation": {"structure": "pending"}}
             row["sides"].append({"working": path + "#L1", "variant": variant,
                                  "ids": [item["id"]], "sourceSymbols": {item["id"]: source}})
-        with patch.object(sm.parity, "source_lines", return_value=["void step() {}"]):
+        with patch.object(sm.sourcemap, "source_lines", return_value=["void step() {}"]):
             sm.implementation_maps([item], index, [row], {})
         entry, = row["maps"]
         self.assertEqual(entry["relationship"], "candidate")

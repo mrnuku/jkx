@@ -54,19 +54,19 @@ A direct held interception or paired lock entry publishes the confirmed world po
 
 ## Recovery ownership
 
-ReadHeldMove uses the predicted source strike to distinguish a corrected bounce quadrant from a stale unrelated attack. The mutual guard fixture also checks that no expired speculative return survives a correction. See [measurements](jkx-mp-parity.md#clash-return-ownership).
+ReadHeldMove uses the predicted source strike to distinguish a corrected bounce quadrant from a stale unrelated attack. The mutual guard fixture also checks that no expired speculative return survives a correction. See [measurements](jkx-mp-sourcemap.md#clash-return-ownership).
 
 ## Owner correction during return
 
-The network owner can receive the authoritative start of a matching recovery after predicting a later start. Retiming the current pose preserves the blend. The simultaneous medium case converged at 50 ms. See [the unqualified expired case](jkx-mp-parity.md#recoil-reconciliation).
+The network owner can receive the authoritative start of a matching recovery after predicting a later start. Retiming the current pose preserves the blend. The simultaneous medium case converged at 50 ms. See [the unqualified expired case](jkx-mp-sourcemap.md#recoil-reconciliation).
 
 ## JK2MP strikes against a busy blade
 
-Raven w_saber.c CheckSaberDamage sets BLOCKED_ATK_BOUNCE on the attacking blade below strong style even when WP_SaberCanBlock does not start a parry. After the lock attempt, damage above five against defense at or below attack style also gives the other wielder a 300 ms attack wound. ResolveContacts now collects both strike reactions after PrepareSaberDamage, then binds each striking owner once. Ordinary body parries retain their own recoil rule. Ready and transition poses do not gain a fabricated strike. The client predicts its own interception. The server owns opposing wounds and paired locks. See [multiplayer evidence](jkx-mp-parity.md#simultaneous-medium-cuts).
+Raven w_saber.c CheckSaberDamage sets BLOCKED_ATK_BOUNCE on the attacking blade below strong style even when WP_SaberCanBlock does not start a parry. After the lock attempt, damage above five against defense at or below attack style also gives the other wielder a 300 ms attack wound. ResolveContacts now collects both strike reactions after PrepareSaberDamage, then binds each striking owner once. Ordinary body parries retain their own recoil rule. Ready and transition poses do not gain a fabricated strike. The client predicts its own interception. The server owns opposing wounds and paired locks. See [multiplayer evidence](jkx-mp-sourcemap.md#simultaneous-medium-cuts).
 
 ## JK2MP aerial selection
 
-PM_CheckJump in bg_pmove.c allows an active basic strike under 500 ms to become a medium flip or a forward strong leap. PM_SaberAttackForMovement in bg_saber.c also permits a rising forward medium flip. JKX uses the native player jump and hull query, selecting the flip variant deterministically from the command. The staged aerial probes exercised both flip clips, strong leap and ordinary overhead fallback. See [measurements](jkx-mp-parity.md#jk2mp-aerial-attacks).
+PM_CheckJump in bg_pmove.c allows an active basic strike under 500 ms to become a medium flip or a forward strong leap. PM_SaberAttackForMovement in bg_saber.c also permits a rising forward medium flip. JKX uses the native player jump and hull query, selecting the flip variant deterministically from the command. The staged aerial probes exercised both flip clips, strong leap and ordinary overhead fallback. See [measurements](jkx-mp-sourcemap.md#jk2mp-aerial-attacks).
 
 ## JK2MP special movement
 
@@ -130,11 +130,11 @@ Raven CODE-mp/game/w_saber.c WP_SabersCheckLock requires a tournament or recipro
 
 ## JK2MP flight and thrown defense
 
-Raven PM_WeaponLightsaber, saberFirstThrown and saberBackToOwner map to [saberThrow_t](../../src/game/jkx/jk2mp/SaberThrow.h) and [RunSaberThrow](../../src/game/jkx/mp/Player.cpp). The launch costs 20 Force. The hilt uses the animated hand, command aim and native world traces. The server owns player contact, a 500 ms wound deadline and the 30-point damage request. BlockThrownSaber maps the thrown branch of WP_SaberCanBlock and WP_SaberBlockNonRandom to the held controller. MP parries use the 150 ms SABER_BLOCK_DUR. [Loopback evidence and open cases](jkx-mp-parity.md) cover authoritative guard choice and the matching defender torso clip. QueueNetworkGuard and PresentNetworkGuard handle an expired pose without replaying the server contact. Academy requires separate saber configuration and per-blade activation rules.
+Raven PM_WeaponLightsaber, saberFirstThrown and saberBackToOwner map to [saberThrow_t](../../src/game/jkx/jk2mp/SaberThrow.h) and [RunSaberThrow](../../src/game/jkx/mp/Player.cpp). The launch costs 20 Force. The hilt uses the animated hand, command aim and native world traces. The server owns player contact, a 500 ms wound deadline and the 30-point damage request. BlockThrownSaber maps the thrown branch of WP_SaberCanBlock and WP_SaberBlockNonRandom to the held controller. MP parries use the 150 ms SABER_BLOCK_DUR. [Loopback evidence and open cases](jkx-mp-sourcemap.md) cover authoritative guard choice and the matching defender torso clip. QueueNetworkGuard and PresentNetworkGuard handle an expired pose without replaying the server contact. Academy requires separate saber configuration and per-blade activation rules.
 
 ## JK2MP style cycling
 
-Cmd_SaberAttackCycle_f and WP_SaberPositionUpdate map to saberStyle_t and PredictImpulse. A second request advances the queue. The draw level changes immediately and execution waits for recovery. The --styles two-client run observed BOTH_A2__R__L, BOTH_A3__R__L and BOTH_A1__R__L in order at all endpoints. The follow-up [MP trace](jkx-mp-parity.md) verifies one primary strike and windup per style after separating reliable toggle acknowledgment from attack time. ReadHeldMove checks recovery against local presentation time for the owner and server time for observers. The fixture uses _impulse59 and leaves SP saberStyle and interactive bindings unchanged.
+Cmd_SaberAttackCycle_f and WP_SaberPositionUpdate map to saberStyle_t and PredictImpulse. A second request advances the queue. The draw level changes immediately and execution waits for recovery. The --styles two-client run observed BOTH_A2__R__L, BOTH_A3__R__L and BOTH_A1__R__L in order at all endpoints. The follow-up [MP trace](jkx-mp-sourcemap.md) verifies one primary strike and windup per style after separating reliable toggle acknowledgment from attack time. ReadHeldMove checks recovery against local presentation time for the owner and server time for observers. The fixture uses _impulse59 and leaves SP saberStyle and interactive bindings unchanged.
 
 ## JK2MP held moves and contact
 
@@ -175,15 +175,15 @@ For Force spending, casting, targeting and Jedi power selection, see the [Force 
 - **Data equivalence.** The move IDs in [wp_saber.h](../../references/OpenJK/codeJK2/game/wp_saber.h#L128) and [SaberMoveData.h](../../src/game/jkx/weapon/SaberMoveData.h) index the same move rows. Compare Outcast’s [move data](../../references/OpenJK/codeJK2/game/bg_panimate.cpp#L81) and [quadrant transitions](../../references/OpenJK/codeJK2/game/bg_panimate.cpp#L236) with the JKX [move data](../../src/game/jkx/weapon/SaberMoveData.cpp) and [transitions](../../src/game/jkx/weapon/SaberMoveData.cpp). The local [table check](../../tools/tests/saber_move_data.py) passed for all 118 move IDs and rows, all 64 transition cells, seven lock entries, 50 spin clips, 24 special-jump clips, 11 special-attack clips and 33 flip/roll poses. All 420 distinct move clips resolved for each of ten staged player/NPC declarations.
 - **Functional correspondence.** A row identifies the owners of the same responsibility. Some retail routines split across player input, Jedi decisions, and the shared controller. A grouped row covers the combined responsibility. It does not imply identical branches, random draws, timing or physical results. In particular, JKX collects multiple wielder submissions and resolves contact after actor updates. Its posed triangles, Q4 physics and renderer are different implementations.
 - **NPC scope.** All 55 Outcast AI_Jedi behavior definitions have a row. The additional local `DuelTraceEnabled` is instrumentation. Dispatch, pain from other actors, scripted changes, missile reflection, boss shields and NPC creation live outside AI_Jedi.cpp. Those files appear in the indexes too.
-- **Presentation and adjacent behavior.** JKX’s blade halo and horizontal streak have no literal retail effect counterpart. Retail style cycling also crosses a configuration boundary in JKX: [the L binding](../../content/jkx/controls.cfg) changes `saberStyle`, while the weapon persists it. The shadowtrooper precache row is partial: the prior audit records the separate Force-crystal drop dependency. See the [Jedi evidence](jkx-sp-parity.md#active-ai_jedi-source-inventory) and [held/thrown audit](jkx-sp-parity.md#held-and-thrown-saber-gameplay-audit-2026-11-29) for tested behaviors and limits.
+- **Presentation and adjacent behavior.** JKX’s blade halo and horizontal streak have no literal retail effect counterpart. Retail style cycling also crosses a configuration boundary in JKX: [the L binding](../../content/jkx/controls.cfg) changes `saberStyle`, while the weapon persists it. The shadowtrooper precache row is partial: the prior audit records the separate Force-crystal drop dependency. See the [Jedi evidence](jkx-sp-sourcemap.md#active-ai_jedi-source-inventory) and [held/thrown audit](jkx-sp-sourcemap.md#held-and-thrown-saber-gameplay-audit-2026-11-29) for tested behaviors and limits.
 
-Held recoil is selected during contact resolution. The player weapon and Jedi consume the resulting move. The [walkway evidence](jkx-sp-parity.md#contact-driven-recoil-2026-12-07) distinguishes the impact from the attack cooldown.
+Held recoil is selected during contact resolution. The player weapon and Jedi consume the resulting move. The [walkway evidence](jkx-sp-sourcemap.md#contact-driven-recoil-2026-12-07) distinguishes the impact from the attack cooldown.
 
-Combat now permits Hunt while falling, refreshes the native enemy position after CombatDistance and expires blocked timed strafes in ApplyStrafe. The [navigation checks](jkx-sp-parity.md#jedi-combat-navigation-corrections-2026-12-07) separate observed decisions from the enemy-memory condition covered in the policy fixture.
+Combat now permits Hunt while falling, refreshes the native enemy position after CombatDistance and expires blocked timed strafes in ApplyStrafe. The [navigation checks](jkx-sp-sourcemap.md#jedi-combat-navigation-corrections-2026-12-07) separate observed decisions from the enemy-memory condition covered in the policy fixture.
 
-The held contact resolver emits feedback for each intercepted pair independently of the selected defender pose. See the [contact fixture and Pit findings](jkx-sp-parity.md#clash-feedback-and-paired-lock-evidence-2026-12-07).
+The held contact resolver emits feedback for each intercepted pair independently of the selected defender pose. See the [contact fixture and Pit findings](jkx-sp-sourcemap.md#clash-feedback-and-paired-lock-evidence-2026-12-07).
 
-The [held, lock and flight qualification](jkx-sp-parity.md#held-saber-lock-and-flight-qualification-2026-12-07) identifies the measured lock plane, returning hilt impact and Galak shield cases, including the two antenna fixture gates.
+The [held, lock and flight qualification](jkx-sp-sourcemap.md#held-saber-lock-and-flight-qualification-2026-12-07) identifies the measured lock plane, returning hilt impact and Galak shield cases, including the two antenna fixture gates.
 
 ## Functional crosswalk
 
@@ -1208,7 +1208,7 @@ The December 8 [Jedi audit](jkx-jedi-source-inventory.md) subsequently renamed t
 | Presentation, geometry, physics, or asset conversion | The name identifies the specific animation, native trace, physics query, or offline asset operation. |
 | Explicit target or multiple effects | `FaceDuelOpponent` takes an explicit target alongside the existing no-argument `FaceEnemy` call. `PlayThrowResistance` handles pose, movement penalties and sound together. |
 
-Field and local names follow their stored values. `saberAttackChainCount` counts successive attacks; `saberLockTime` is an absolute deadline. `dirInc` is the swing sampling increment and `tipDmgMod` scales a tip sample. JKX keeps separate fields for Q4 animation timestamps and per-pass collision fractions. See the [parity audit](jkx-sp-parity.md#held-and-thrown-saber-gameplay-audit-2026-11-29) for the earlier spelling of renamed symbols.
+Field and local names follow their stored values. `saberAttackChainCount` counts successive attacks; `saberLockTime` is an absolute deadline. `dirInc` is the swing sampling increment and `tipDmgMod` scales a tip sample. JKX keeps separate fields for Q4 animation timestamps and per-pass collision fractions. See the [sourcemap audit](jkx-sp-sourcemap.md#held-and-thrown-saber-gameplay-audit-2026-11-29) for the earlier spelling of renamed symbols.
 
 ## JKX definition index
 
@@ -2491,7 +2491,7 @@ Outcast [`PM_WeaponLightsaber`](../../references/OpenJK/codeJK2/game/bg_pmove.cp
 
 ### Forward leap selection across titles
 
-M008 covers the Outcast SP launch. The Academy SP equivalent is `PM_SaberJumpForwardAttackMove` in `code/game/bg_panimate.cpp`. The table generated from matching names misses this pairing. See the [four source definitions and JKX owners](jkx-parity.md#saberstrong-leap).
+M008 covers the Outcast SP launch. The Academy SP equivalent is `PM_SaberJumpForwardAttackMove` in `code/game/bg_panimate.cpp`. The table generated from matching names misses this pairing. See the [four source definitions and JKX owners](jkx-sourcemap.md#saberstrong-leap).
 
 Both campaigns give the ordinary forward leap 200 units per second along view yaw and 180 upward. Both multiplayer selectors use 300 forward and 280 upward. JKX uses `StrongJumpAttack` in SP and the JK2MP branch of `SelectSpecial` for the networked attack. The impaired Outcast MP fixture covers launch and movement. Academy equivalence here is limited to the SP launch values.
 
@@ -2503,7 +2503,7 @@ With Academy saber support, restore the Moves tab for Acrobatics, Fast, Medium, 
 
 ## Four-way source candidates
 
-Generate the [local source and ownership tables](jkx-parity.md#reproduction) for this subsystem. Name matches require semantic review.
+Generate the [local source and ownership tables](jkx-sourcemap.md#reproduction) for this subsystem. Name matches require semantic review.
 
 ### Academy lateral attack and Speed leap
 

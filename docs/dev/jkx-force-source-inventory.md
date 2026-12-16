@@ -2,7 +2,7 @@
 
 ## Classic Outcast multiplayer HUD
 
-December 13 qualification. Two-client Pit MP FFA and impaired Duel rendered Classic and Stock, two scoreboard rows and scaled dials. The SP gauge fixture produced eight fresh Pit and Yavin1b captures. See [loopback evidence and open cases](jkx-mp-parity.md#loopback-evidence-december-13-2026).
+December 13 qualification. Two-client Pit MP FFA and impaired Duel rendered Classic and Stock, two scoreboard rows and scaled dials. The SP gauge fixture produced eight fresh Pit and Yavin1b captures. See [loopback evidence and open cases](jkx-mp-sourcemap.md#loopback-evidence-december-13-2026).
 
 The Classic scoreboard reads the native ranked and unranked lists, local highlight, ping and minutes. Team grouping uses session teams and carrier labels use native flag state. The tournament bracket and retail awards remain unqualified.
 
@@ -184,7 +184,7 @@ Instant-shot evasion is owned by [jkxJedi::DodgeEvasion](jkx-jedi-source-invento
 - **Rank-four control.** The retail cheat `setForceMindTrick 4` enables a 30-second camera and input transfer to an eligible enemy, including Jedi. Player movement and attack commands drive the possessed actor through its native collision and weapon. The player body remains vulnerable. The existing camera save record preserves the target and angles. The camera's saved entity dictionary holds its deadline. In the Pit fixture the stormtrooper moved and fired its E-11 while Kyle stayed in place. Reload restored both positions and the shot count. Jump, recast, victim death and timeout released control. Tavion ignited her saber and chained attacks on player input, then resumed her own AI and holstered the blade when released.
 - **Deferred to campaign conversion.** The retail callbacks are `bespin_undercity/ugnaught_open_combustion_door`, `cairn_assembly/trickme`, and `doom_detention/officer_mindtricked`. Qualify each through its authored mission when that map is ported.
 - **Lightning lifetime.** Previously reproduced in Pit2. A saber hit replaced Tavion’s cast with pain and left the audio loop alive. Commit `4b56f3502` cleans up the channel even after the pose changes. The copied quicksave and a fresh cast were checked before that commit. [`EndForceChannel`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::EndForceChannel"), [`UpdateForcePower`](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::UpdateForcePower")
-- Existing subsystem evidence covers [Grip lift and release](jkx-sp-parity.md#grip-lift-carry-and-release), [rank-three Lightning](jkx-sp-parity.md#rank-three-force-lightning-cone-and-damage), [Speed during saber combat](jkx-sp-parity.md#force-speed-during-saber-combat-on-pit) and [player jump and elevated landing](jkx-sp-parity.md#player-force-jump-and-elevated-landing). The [saber crosswalk](jkx-saber-source-inventory.md) indexes the three saber powers in greater detail. The [weapon crosswalk](jkx-weapon-source-inventory.md#shared-firing-path) identifies the shooter, muzzle and projectile owners on the other side of a missile interception.
+- Existing subsystem evidence covers [Grip lift and release](jkx-sp-sourcemap.md#grip-lift-carry-and-release), [rank-three Lightning](jkx-sp-sourcemap.md#rank-three-force-lightning-cone-and-damage), [Speed during saber combat](jkx-sp-sourcemap.md#force-speed-during-saber-combat-on-pit) and [player jump and elevated landing](jkx-sp-sourcemap.md#player-force-jump-and-elevated-landing). The [saber crosswalk](jkx-saber-source-inventory.md) indexes the three saber powers in greater detail. The [weapon crosswalk](jkx-weapon-source-inventory.md#shared-firing-path) identifies the shooter, muzzle and projectile owners on the other side of a missile interception.
 
 ## Definition indexes
 
@@ -215,13 +215,13 @@ The two builds of [q_shared.h](../../references/OpenJK/code/qcommon/q_shared.h) 
 
 ## Four-way source candidates
 
-Generate the [local source and ownership tables](jkx-parity.md#reproduction) for this subsystem. Name matches require semantic review.
+Generate the [local source and ownership tables](jkx-sourcemap.md#reproduction) for this subsystem. Name matches require semantic review.
 
 The shared campaign jump path now lives under sp. Both original SP implementations select the directional flip at normal height. The MP command replay owner is unchanged.
 
 Academy SP PM_CheckJump allows a straight forward rank-three jump within 250 game milliseconds of Speed activation. It stops Speed and spends 20 points once. Shared held ascent retains the original height and strength arrays.
 
-The Academy player Speed activation records force_speed_started in game milliseconds. CanLongLeapJK3 checks the 250 ms window, levitation rank and remaining energy. Successful launch consumes 20 and ends Speed. The [runtime probe](jkx-sp-parity.md#academy-movement-qualification) separates that expenditure from the initial Speed cost. MP prediction retains its existing state.
+The Academy player Speed activation records force_speed_started in game milliseconds. CanLongLeapJK3 checks the 250 ms window, levitation rank and remaining energy. Successful launch consumes 20 and ends Speed. The [runtime probe](jkx-sp-sourcemap.md#academy-movement-qualification) separates that expenditure from the initial Speed cost. MP prediction retains its existing state.
 
 ### Academy SP Force ownership baseline
 

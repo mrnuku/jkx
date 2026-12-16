@@ -21,4 +21,4 @@ def expand_symbols(text, data):
 
 def local_links(text):
     """The local reports live two levels below the root, alongside expanded crosswalks."""
-    return re.sub(r"\]\(((?:jkx-(?:sp|mp)-parity\.md|roadmap/|roadmap\.md))", r"](../../docs/dev/\1", text)
+    return re.sub(r"\]\(((?:jkx-(?:sp|mp)-sourcemap\.md|roadmap/|roadmap\.md))", r"](../../docs/dev/\1", text)
