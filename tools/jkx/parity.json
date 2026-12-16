@@ -16050,10 +16050,14 @@
         },
         "jk3mp": {
           "source": ["game/ai_main.c:ScanForEnemies", "game/ai_main.c:BotMindTricked"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-bots-source-inventory.md"
+          "classification": "specialized",
+          "notes": "Academy Team FFA rejects allies before attachment checks and retention. Shared vision and hearing remain partial, including the danger-time exception.",
+          "status": {"rule": "partial"},
+          "reference": "jkx-bots-source-inventory.md#academy-team-targets",
+          "reviewed": ["game/ai_main.c:ScanForEnemies"],
+          "owner": "src/game/jkx/jk2mp/ai/BotCombat.cpp:jkxBotCombat::ScanForEnemies",
+          "decisionOwner": "JKX",
+          "fixture": "tools/tests/jkx_mp_bots.py"
         }
       }
     },
