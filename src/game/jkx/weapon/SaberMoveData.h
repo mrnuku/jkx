@@ -291,28 +291,31 @@ inline bool WeakGuardBreak( float dot, int power, int defense, int offense, bool
 	return true;
 }
 
-inline bool SaberInTransitionAny( saberMoveName_t cut ) {
+inline bool SaberInTransitionAny( saberMoveName_t cut, bool academy = false ) {
 	// PM_SaberInTransitionAny includes only LS_R_TL2BR from the return family in Outcast SP.
-	return ( cut >= LS_S_TL2BR && cut <= LS_S_T2B ) || cut == LS_R_TL2BR ||
+	return ( cut >= LS_S_TL2BR && cut <= LS_S_T2B ) ||
+		   ( cut >= LS_R_TL2BR && cut <= ( academy ? LS_R_T2B : LS_R_TL2BR ) ) ||
 		   ( cut >= LS_T1_BR__R && cut <= LS_T1_BL__L );
 }
 
 // PM_CheckJump accepts ordinary cuts and PM_SaberInTransitionAny in their first 500 ms.
-inline bool CanStartJumpAttack( saberMoveName_t move, int elapsed ) {
+inline bool CanStartJumpAttack( saberMoveName_t move, int elapsed, bool academy = false ) {
 	return elapsed >= 0 && elapsed < 500 &&
-		   ( ( move >= LS_A_TL2BR && move <= LS_A_T2B ) || SaberInTransitionAny( move ) );
+		   ( ( move >= LS_A_TL2BR && move <= LS_A_T2B ) || SaberInTransitionAny( move, academy ) );
 }
 
-inline bool AttackingAtClash( saberMoveName_t cut, int power, bool special ) {
-	return ( cut >= LS_A_TL2BR && cut <= LS_A_FLIP_SLASH ) || special || ( SaberInTransitionAny( cut ) && power > 2 );
+inline bool AttackingAtClash( saberMoveName_t cut, int power, bool special, bool academy = false ) {
+	return ( cut >= LS_A_TL2BR && cut <= LS_A_FLIP_SLASH ) || special ||
+		   ( SaberInTransitionAny( cut, academy ) && power > 2 );
 }
 
 inline bool DefendingAtClash( saberMoveName_t move ) {
 	return move == LS_READY || ( move >= LS_PARRY_UP && move <= LS_PARRY_LL );
 }
 
-inline bool AttackAgainstGuard( saberMoveName_t cut, int power, bool special, saberMoveName_t guard ) {
-	return DefendingAtClash( guard ) && AttackingAtClash( cut, power, special );
+inline bool AttackAgainstGuard( saberMoveName_t cut, int power, bool special, saberMoveName_t guard,
+								bool academy = false ) {
+	return DefendingAtClash( guard ) && AttackingAtClash( cut, power, special, academy );
 }
 
 // WP_SaberDamageTrace resolves knockaway and deflection for the same attack against a defending blade.
@@ -350,8 +353,8 @@ inline bool CanDisarmOnParry( bool npcAttack, bool realisticCombat, int defense 
 
 template<class Draw>
 inline bool BrokenGuardDisarm( saberMoveName_t cut, int power, bool special, saberMoveName_t guard, bool npcAttack,
-							   bool realisticCombat, int defense, Draw draw ) {
-	return AttackAgainstGuard( cut, power, special, guard ) &&
+							   bool realisticCombat, int defense, Draw draw, bool academy = false ) {
+	return AttackAgainstGuard( cut, power, special, guard, academy ) &&
 		   CanDisarmOnParry( npcAttack, realisticCombat, defense ) && draw( 3 ) == 0;
 }
 

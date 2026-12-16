@@ -97,8 +97,8 @@ inline bool InSpecialJump( const char *torso ) {
 	return false;
 }
 
-inline bool SaberSweepUsesArc( saberMoveName_t move, const char *torso, bool slowed ) {
-	if ( ( move >= LS_A_TL2BR && move <= LS_A_FLIP_SLASH ) || ( slowed && SaberInTransitionAny( move ) ) ||
+inline bool SaberSweepUsesArc( saberMoveName_t move, const char *torso, bool slowed, bool academy = false ) {
+	if ( ( move >= LS_A_TL2BR && move <= LS_A_FLIP_SLASH ) || ( slowed && SaberInTransitionAny( move, academy ) ) ||
 		 SaberInSpecialAttack( torso ) || SpinningSaberAnim( torso ) ) {
 		return true;
 	}
