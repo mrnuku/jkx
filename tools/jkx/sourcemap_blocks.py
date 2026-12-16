@@ -231,3 +231,49 @@ def require_bindings(register):
             mapped = {s["symbol"] for link in links for s in link[variant[:3]]}
             if not set(row["source"]) <= mapped:
                 raise ValueError(f"Positive review lacks source blocks for {parent['id']}/{variant}")
+
+
+def prepare(sm, register, index):
+    from sourcemap_candidates import generate
+    require_bindings(register)
+    report = check(register, index)
+    current = effective(register, report)
+    current["_candidates"] = generate(sm, current, index)
+    return current
+
+
+def summary(register):
+    if "_candidates" not in register:
+        return []
+    from collections import Counter
+    report, candidates = register["_blocks"], register["_candidates"]
+    endpoints = [entry for group in report["results"].values() for entry in group]
+    counts = Counter(entry["status"] for entry in endpoints)
+    controls = Counter()
+    for _, link in mappings(register):
+        controls["whole function" if all(not e["descriptor"]["context"] for e in link["jkx"])
+                 else "partial function"] += 1
+        controls[link["relationship"]] += 1
+    locations = candidates["locations"]
+    axes = {(i["variant"], i["id"], a) for i in report["affected"] for a in i["axes"]}
+    lines = ["## Semantic blocks", "",
+             f'{len(report["results"])} explicit mappings · {controls["whole function"]} whole function · '
+             f'{controls["partial function"]} partial function · {controls["common"]} common · '
+             f'{controls["specialized"]} specialized.', "",
+             f'{len(locations):,} indexed symbols · {sum(len(x["blocks"]) for x in locations.values()):,} '
+             'syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.',
+             "", " | ".join(f"{counts[s]} {s}" for s in ("unchanged", "relocated", "modified", "extracted",
+                                                          "ambiguous", "missing", "unavailable")),
+             "", f"{len(axes)} invalidated review axes across "
+             f'{len({key for _, key, _ in axes})} responsibilities. Prior evidence stays in the register.', "",
+             "| Variant | Explicit | Owner candidate | Ambiguous | Unmapped | Excluded |",
+             "|---|---:|---:|---:|---:|---:|"]
+    for variant, stats in sorted(candidates["summary"].items()):
+        lines.append("| " + variant + " | " + " | ".join(str(stats[k]) for k in
+                     ("explicit", "candidate", "ambiguous", "unmapped", "excluded")) + " |")
+    lines += ["", "Each row counts responsibilities once. An explicit range can cover only part of one decision. "
+              "Candidates include owner-only suggestions. No candidate changes implementation or review scores.", ""]
+    for item in report["affected"]:
+        lines.append(f'- {item["variant"]} {item["id"]} · pending {", ".join(item["axes"])} '
+                     f'via {" → ".join(item["chain"])} · runtime requalification required')
+    return lines + [""]

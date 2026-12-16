@@ -479,7 +479,7 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
             columns = ("implemented", "partial", "missing", "blocked", "open", "recorded", "passed")
             lines.append(f"| {area.title()} | " + " | ".join(str(counts[k]) for k in columns) + " |")
     lines.extend(["", *ownership.summary(list(ownership.inventory(register)))])
-    lines.extend(["", "## Source reconciliation", "",
+    lines.extend(["", *blocks.summary(register), "## Source reconciliation", "",
                   "Schema 3 tracks three independent reviews per variant. Counts below are pending records, "
                   "including exclusions. Existing implementation scores and historical gameplay observations "
                   "remain separate. A pending review neither grants nor removes credit.", "",
@@ -614,6 +614,8 @@ def main():
         if args.check_blocks and report["affected"]:
             raise ValueError("Reconciliation required. See .tmp/sourcemap/blocks.json")
         return
+    from sourcemap_candidates import generate
+    register["_candidates"] = generate(sys.modules[__name__], register, index)
     if args.audit:
         audit = {}
         evaluate({**register, "approvedScope": {}}, index, records, audit)

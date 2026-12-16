@@ -75,7 +75,8 @@ def generate(sm, register, index):
         for v, record in parent["variants"].items():
             sources = [sm.ROOTS[v] + name for name in record.get("source", [])]
             owner = record.get("owner")
-            explicit = [m["id"] for m in parent.get("blockMap", []) if v[:3] in m and v.endswith(m["mode"])]
+            explicit = [m["id"] for m in parent.get("blockMap", []) if v[:3] in m and v.endswith(m["mode"])
+                        and v in m.get("variants", [v])]
             for symbol in sources + ([owner] if owner else []):
                 path, line, _ = sm.resolve(index, symbol)
                 locations[symbol] = dict(file=path, line=line)

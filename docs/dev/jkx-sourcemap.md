@@ -156,6 +156,26 @@ One plan per applicable responsibility. Confirmed requires a matching observed p
 | JK3SP | 0 | 4 | 25 | 0 | 0 | 1 | 300 |
 | JK3MP | 0 | 0 | 0 | 0 | 1 | 2 | 358 |
 
+## Semantic blocks
+
+4 explicit mappings · 1 whole function · 3 partial function · 3 common · 1 specialized.
+
+2,499 indexed symbols · 49,553 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+
+4 unchanged | 0 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+
+0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
+
+| Variant | Explicit | Owner candidate | Ambiguous | Unmapped | Excluded |
+|---|---:|---:|---:|---:|---:|
+| jk2mp | 0 | 157 | 5 | 69 | 189 |
+| jk2sp | 2 | 266 | 5 | 11 | 136 |
+| jk3mp | 0 | 100 | 6 | 255 | 59 |
+| jk3sp | 3 | 212 | 5 | 110 | 90 |
+
+Each row counts responsibilities once. An explicit range can cover only part of one decision. Candidates include owner-only suggestions. No candidate changes implementation or review scores.
+
+
 ## Source reconciliation
 
 Schema 3 tracks three independent reviews per variant. Counts below are pending records, including exclusions. Existing implementation scores and historical gameplay observations remain separate. A pending review neither grants nor removes credit.
