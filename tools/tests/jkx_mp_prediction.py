@@ -234,7 +234,7 @@ def wait(proc, log, token, timeout=60, server=None):
                 raise RuntimeError(f"{log}: {error[0]}")
             if "extra commands were ignored" in data:
                 raise RuntimeError(f"Truncated command line in {log}")
-            if token in data:
+            if (token.search(data) if isinstance(token, re.Pattern) else token in data):
                 return
         if proc.poll() is not None or (server and server.poll() is not None):
             break
@@ -2423,6 +2423,10 @@ def run(args):
                                 ["+connect", "127.0.0.1:28990"])
             jobs.append(proc)
             wait(proc, path, "PREDICT_START", timeout=420 if args.hud else 60, server=server)
+            if args.bacta and i == 1:
+                # The spectator also has 100 HP. Require the pickup life to lose spawn overhealth.
+                wait(server, log, re.compile(
+                    r"JKX_MEDPAC_PICKUP slot=0 life=(\d+)\b[\s\S]*?JKX_MOVE client=0 life=\1 .*?hp=100\b"))
         if args.seeing:
             viewer = OUT / "client1/jkx"
             wait(jobs[1], viewer / "logs/prediction.log", "JKX_TRICK_VIEW slot=1 viewer=0 hidden=1", server=server)
