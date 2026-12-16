@@ -52,3 +52,11 @@ entityDef info_player_duel1 {
 entityDef info_player_duel2 {
 	"inherit" "info_player_deathmatch"
 }
+
+entityDef damage_arena_fall {
+	"damage" "9999"
+	"noArmor" "1"
+	"noGod" "1"
+	"knockback" "0"
+	"push" "0"
+}

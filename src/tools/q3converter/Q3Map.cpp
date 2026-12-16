@@ -422,6 +422,12 @@ static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t 
 	out.Text( "\"\n\"source_script_targetname\" \"" );
 	out.Text( trigger.scriptTargetName );
 	if ( trigger.triggerHurtDamage > 0 ) {
+		if ( settings.multiplayerArena && trigger.triggerFalling ) {
+			out.Text( "\"\n\"falling_to_death\" \"1\"\n\"on\" \"1\"\n\"delay\" \"0\"\n\"def_damage\" "
+					  "\"damage_arena_fall\"\n" );
+			return WriteCampaignBrushes( bsp, model, "textures/common/trigmulti", out, settings, report ) &&
+				   out.Text( "}\n" );
+		}
 		if ( settings.academyScene && trigger.inactive && trigger.triggerHurtDamage == 5000 ) {
 			out.Text( "\"\n\"on\" \"0\"\n\"delay\" \"0.1\"\n\"def_damage\" \"damage_crushing_tree\"\n" );
 			return WriteCampaignBrushes( bsp, model, "textures/common/trigmulti", out, settings, report ) &&
