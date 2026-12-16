@@ -42,14 +42,32 @@ def inventory():
     roles = set()
     meshes = set()
     clips = set()
+    other_rigs = {}
     for path in (game / "def").glob("jk3_*.def"):
         text = path.read_text()
         for role, mesh_path, body in re.findall(
                 r"^model (\w+)\n\{\nmesh (models/jk3/\S+\.md5mesh)\n(.*?)^\}", text, re.M | re.S):
             if role in {"cin_datapad_model", "cin_hilt_model", "cin_scepter_model", "academy_pistol_model"}:
                 continue
-            with (game / mesh_path).open() as source:
-                assert re.findall(r'^"(\w+)" (-?\d+) \(', source.read(12000), re.M) == joints, role
+            mesh_file = game / mesh_path
+            with mesh_file.open() as source:
+                rig = re.findall(r'^"(\w+)" (-?\d+) \(', source.read(12000), re.M)
+            assert rig, role
+            if role.endswith("_view_model"):
+                view_clips = re.findall(r'^anim \S+ "?([^"\s]+)', body, re.M)
+                assert view_clips, role
+                for clip in view_clips:
+                    assert other_rigs.setdefault(clip, rig) == rig, clip
+                continue
+            if rig != joints:
+                # Specialist rigs use their own GLA. Never accept one in a cinematic Jaden role.
+                assert not role.startswith(("cin_", "jedi_")) and role not in {"rosh_penin_model", "academy_reborn_model"}, role
+                library = mesh_file.with_suffix(".q3anims").read_text().strip().strip('"')
+                pairs = re.findall(r'^clip "([^"]+)" "([^"]+)"', (game / library).read_text(), re.M)
+                assert pairs, role
+                for _, clip in pairs:
+                    assert other_rigs.setdefault(clip, rig) == rig, clip
+                continue
             if role.startswith("cin_"):
                 assert "channel head ( *face )" in body and "anim FACE_TALK1 " in body, role
             if role in {"rosh_penin_model", "academy_reborn_model"}:
@@ -66,12 +84,14 @@ def inventory():
         assert {"BOTH_RUN1", "BOTH_WALK1", "FACE_TALK1"} <= {name for name, _ in pairs}, library
         print(len(pairs), "named clips", library)
         clips.update(clip for _, clip in pairs)
-    for clip in clips:
+    assert clips.isdisjoint(other_rigs), "A specialist or view clip also targets the Jaden rig"
+    for clip in clips | other_rigs.keys():
         with (game / clip).open() as source:
             hierarchy = source.read(8000).split("hierarchy {", 1)[1].split("}", 1)[0]
-            assert re.findall(r'^"(\w+)" (-?\d+) ', hierarchy, re.M) == joints, clip
+            assert re.findall(r'^"(\w+)" (-?\d+) ', hierarchy, re.M) == other_rigs.get(clip, joints), clip
     assert len(roles) >= 33 and len(meshes) >= 25 and clips
-    print(len(roles), "roles", len(meshes), "meshes", len(clips), "compatible animations")
+    print(len(roles), "roles", len(meshes), "meshes", len(clips), "compatible animations",
+          len(other_rigs), "specialist and view clips")
 
 
 def check_masks():
