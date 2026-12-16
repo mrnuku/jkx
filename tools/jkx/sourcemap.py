@@ -519,10 +519,32 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
                   "Add a `blockMap` array to a responsibility. Each entry has a unique `label` within its "
                   "`mode` (sp or mp), a `relationship`, stable `id` and arrays of `jk2` and/or `jk3` and `jkx` "
                   "endpoints. Use both titles for common logic. Each endpoint names a registered `symbol`. "
-                  "To select a block, add `first` and `last` as unique trimmed lines inside the function, inclusive. "
+                  "For reference spans use unique trimmed `first` and `last` lines inside the function, inclusive. "
                   "Omit both for the entire definition. Multiple entries may cover distinct decisions in one function. "
                   "See `saber.bounce`, `force.speed` and `mission.signal`. Mapping locations alone leaves the "
                   "three reconciliation reviews pending.", "",
+                  "### Block maintenance", "",
+                  "Start the named `jkx` service with LLVM 23.1.7 and the active compilation database. "
+                  "Use clangd-resolverator `1d0454d` or a compatible revision. Run from the workspace root.", "",
+                  "- Seed new JKX targets with `symbol` and optional first/last lines and clangd `kind` "
+                  "(default If, or Statements for a contiguous selection). Run `--migrate` once. "
+                  "This also upgrades schema 2. Existing descriptors stay pinned. Use `variants` to narrow "
+                  "affected reviews when a block shows both source contexts but only one variant executes it.",
+                  "- Run `--generate-candidates` to regenerate .tmp/sourcemap/candidates.json. "
+                  "The syntax cache keys include source bytes, indexed lines and parser code. "
+                  "Tree-sitter ranks matching syntax kinds by tokens, numeric shape and identifier overlap. "
+                  "The browser lists up to three suggestions. Working references may differ from the pinned "
+                  "releases. Check the original and OpenJK comparisons before accepting a correspondence.",
+                  "- Run `--check-blocks` before and after refactoring. Inspect `--affected` or "
+                  "`--affected --location src/game/jkx/sp/script/AffectEvents.inl:32` for reverse lookup. "
+                  "The local blocks.json contains direct callers, current ranges and causal paths. "
+                  "Only resolved USRs between registered targets propagate automatically. Inspect indirect calls, "
+                  "macro changes, unresolved locals and inactive branches separately.",
+                  "- Checks reject stale or unavailable targets. Generation displays affected axes as pending "
+                  "and preserves the prior evidence. After reviewing every listed impact and updating evidence, "
+                  "run `--reconcile BLOCK_ID --notes \"review findings\" --evidence report.md#heading`. "
+                  "This records the prior descriptor and impacts. It does not award review credit. "
+                  "Rebind deleted, ambiguous and extracted selections manually after checking callers.", "",
                   "The generator reads pinned Git objects from the grayj mirrors of the Raven releases "
                   "(Jedi-Outcast 85f5846 and Jedi-Academy d71d53e), independently of working edits. "
                   "These mirrors have no independent publisher checksum here. Compare the first OpenJK imports "
@@ -546,7 +568,7 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
                   "Edit the [register](../../tools/jkx/sourcemap.json). From the repository root with the local "
                   "reference trees and inventory parser dependencies installed, run", "",
                   "```text", "python tools/jkx/gameplay_inventory.py --write", "python tools/jkx/jk2mp_crosswalk.py --write",
-                  "python tools/jkx/sourcemap.py --write", "python tools/jkx/sourcemap.py --check", "```", "",
+                  "python tools/jkx/sourcemap.py --check-blocks", "python tools/jkx/sourcemap.py --write", "python tools/jkx/sourcemap.py --check", "```", "",
                   "For the optional source map, use full local Git histories. If the Academy mirror is absent, "
                   "run `git clone --bare https://github.com/grayj/Jedi-Academy.git .tmp/references/academy-archive.git` "
                   "once. Run `python tools/jkx/sourcemap_browser.py` from the repository root. The existing Outcast "
@@ -580,6 +602,7 @@ def main():
         mode.add_argument("--" + name, action="store_true")
     mode.add_argument("--affected", action="store_true")
     mode.add_argument("--reconcile", metavar="BLOCK_ID")
+    parser.add_argument("--location", help="Reverse lookup path:line with --affected")
     parser.add_argument("--notes")
     parser.add_argument("--evidence")
     args = parser.parse_args()
@@ -589,9 +612,7 @@ def main():
     if args.migrate:
         blocks.seed(sys.modules[__name__], register, index)
         evaluate(register, index, records)
-        if json.loads(text)["schema"] == 2:
-            REGISTER.write_bytes(blocks.migrate(text).encode())
-        blocks.save_links(REGISTER, register)
+        blocks.save_links(REGISTER, register, blocks.migrate(text))
         return
     if args.generate_candidates:
         from sourcemap_candidates import generate
@@ -607,6 +628,11 @@ def main():
         blocks.save_links(REGISTER, register)
         return
     register = blocks.effective(register, report)
+    if args.affected and args.location:
+        path, _, line = args.location.rpartition(":")
+        references = report["reverse"]["files"].get(Path(path).as_posix(), [])
+        print(json.dumps([key for start, end, key in references if start <= int(line) <= end]))
+        return
     if args.affected or args.check_blocks:
         for key, entries in report["results"].items():
             print(key, [r["status"] for r in entries])

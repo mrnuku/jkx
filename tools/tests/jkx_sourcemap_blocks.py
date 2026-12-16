@@ -1,6 +1,9 @@
 """Evidence and dependency safety tests independent of the live service."""
 from copy import deepcopy
 import json
+import os
+import tempfile
+from unittest.mock import patch
 from pathlib import Path
 import sys
 import unittest
@@ -20,6 +23,38 @@ class ReviewTests(unittest.TestCase):
         old = self.links[key]["jkx"][0]["descriptor"]
         self.results[key] = [dict(status="modified", changed=changes, current=dict(old, fingerprint="updated"))]
         return dict(results=self.results, affected=blocks.impacts(self.data, self.results))
+
+    def test_migration(self):
+        old = {"schema": 2, "responsibilities": [{"id": "force.speed", "functionMap": [
+            {"mode": "sp", "jk2": {"symbol": "a"}, "jk3": {"symbol": "b"}}]}]}
+        text = blocks.migrate(json.dumps(old))
+        self.assertEqual(blocks.migrate(text), text)
+        link = json.loads(text)["responsibilities"][0]["blockMap"][0]
+        self.assertEqual(link["variants"], ["jk3sp"])
+        self.assertEqual(link["jk2"], [{"symbol": "a"}])
+
+    @unittest.skipUnless(os.environ.get("JKX_LIVE_BLOCKS") == "1", "requires warm jkx service")
+    def test_live_stale_rejection(self):
+        import sourcemap as sm
+        with tempfile.TemporaryDirectory(dir=".tmp") as work:
+            target = self.links["mission.signal.sp.2"]["jkx"][0]["descriptor"]
+            target["fingerprint"] = "old"
+            path = Path(work) / "register.json"
+            path.write_text(json.dumps(self.data), encoding="utf8")
+            with patch.object(sm, "REGISTER", path), patch.object(blocks, "OUT", Path(work)):
+                with patch.object(sys, "argv", ["sourcemap.py", "--check-blocks"]):
+                    with self.assertRaisesRegex(ValueError, "Reconciliation required"):
+                        sm.main()
+                self.assertEqual(self.data, json.loads(path.read_text(encoding="utf8")))
+                report = json.loads((blocks.OUT / "blocks.json").read_text(encoding="utf8"))
+                self.assertEqual(len(report["affected"]), 2)
+                self.assertTrue(all(i["axes"] == ["behavior"] for i in report["affected"]))
+                with patch.object(sys, "argv", ["sourcemap.py", "--reconcile", "mission.signal.sp.2",
+                                              "--notes", "fixture", "--evidence",
+                                              "jkx-player-source-inventory.md#outcast-single-player-reconciliation"]):
+                    sm.main()
+                with patch.object(sys, "argv", ["sourcemap.py", "--check-blocks"]):
+                    sm.main()
 
     def test_sibling_and_evidence(self):
         row = self.rows["mission.signal"]["variants"]["jk2sp"]["reconciliation"]

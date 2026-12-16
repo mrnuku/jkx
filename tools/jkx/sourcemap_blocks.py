@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-import re
 
 PINS = {"jk2": "Jedi-Outcast@85f5846", "jk3": "Jedi-Academy@d71d53e",
         "openjk": "OpenJK@260c59c2", "q4": "openQ4@9453fe45b", "jkx": "jkx@HEAD"}
@@ -22,6 +21,9 @@ def migrate(text):
         links = row.pop("functionMap")
         for i, link in enumerate(links, 1):
             link["id"] = f'{row["id"]}.{link["mode"]}.{i}'
+            if link["id"] == "force.speed.sp.1":
+                # Only Academy cancellation is represented by this JKX range.
+                link["variants"] = ["jk3sp"]
             for title in ("jk2", "jk3"):
                 if title in link:
                     link[title] = [link[title]]
@@ -61,22 +63,24 @@ def seed(sm, register, index):
             key = sm.resolve(index, target["symbol"])
             path, start, _ = key
             offset, stop = sm.block_range(sm.source_lines(path)[start-1:index.ends[key]], target)
-            tasks.append(dict(operation="block-list", file=path, line=start + offset))
+            tasks.append(dict(operation="block-list", file=path, line=start + offset, endLine=start + stop - 1))
             endpoints.append((target, start + offset, start + stop - 1))
     for (spec, first, last), result in zip(endpoints, query(tasks), strict=True):
         if not isinstance(result, list):
             raise ValueError(result)
         hits = [b for b in result if b["line"] == first and b["endLine"] >= last
-                and (b["kind"] == "If" if "first" in spec else not b["context"])]
+                and (b["kind"] == spec.get("kind", "If") if "first" in spec else not b["context"])]
         if len(hits) != 1 or hits[0]["provisional"]:
             raise ValueError(f"Unresolved target {spec['symbol']}")
+        spec.pop("kind", None)
         spec.pop("first", None)
         spec.pop("last", None)
         spec["descriptor"] = hits[0]
 
 
-def save_links(path, register):
-    text = path.read_text(encoding="utf8")
+def save_links(path, register, text=None):
+    if text is None:
+        text = path.read_text(encoding="utf8")
     decoder = json.JSONDecoder()
     offset = 0
     for row in register["responsibilities"]:
@@ -88,7 +92,9 @@ def save_links(path, register):
             offset = start + len(value)
     if json.loads(text) != register:
         raise ValueError("Unexpected register mutation")
-    path.write_bytes(text.encode())
+    temp = path.with_suffix(".json.new")
+    temp.write_bytes(text.encode())
+    temp.replace(path)
 
 
 def inspect_targets(register, index):
@@ -102,11 +108,18 @@ def inspect_targets(register, index):
             file, line, _ = matches[0]
         else:
             file, line = old["file"], None
-        tasks[target["symbol"]] = dict(operation="block-list", file=file, line=line)
-    results = dict(zip(tasks, query(list(tasks.values())), strict=True))
+        key = (target["symbol"], old.get("width"))
+        tasks[key] = dict(operation="block-list", file=file, line=line, width=old.get("width"))
+    results = {}
+    keys = list(tasks)
+    for i in range(0, len(keys), 16):
+        group = keys[i:i+16]
+        results.update(zip(group, query([tasks[k] for k in group]), strict=True))
     report = {}
     for identity, target in endpoints:
-        choices = results[target["symbol"]]
+        choices = results[target["symbol"], target["descriptor"].get("width")]
+        if not isinstance(choices, list) and not Path(target["descriptor"]["file"]).is_file():
+            choices = []
         result = resolve(target["descriptor"], choices) if isinstance(choices, list) else choices
         report.setdefault(identity, []).append(result)
     return report
@@ -180,7 +193,8 @@ def check(register, index):
     except (ImportError, RuntimeError, OSError, ValueError, TimeoutError) as error:
         results = {link["id"]: [dict(status="unavailable", error=str(error)) for _ in link["jkx"]]
                    for _, link in mappings(register)}
-    report = dict(results=results, reverse=reverse(register), affected=impacts(register, results))
+    report = dict(results=results, affected=impacts(register, results))
+    report["reverse"] = reverse(effective(register, report))
     write_local("blocks.json", report)
     return report
 
@@ -257,10 +271,10 @@ def summary(register):
     locations = candidates["locations"]
     axes = {(i["variant"], i["id"], a) for i in report["affected"] for a in i["axes"]}
     lines = ["## Semantic blocks", "",
-             f'{len(report["results"])} explicit mappings · {controls["whole function"]} whole function · '
-             f'{controls["partial function"]} partial function · {controls["common"]} common · '
+             f'{len(report["results"])} explicit mappings Â· {controls["whole function"]} whole function Â· '
+             f'{controls["partial function"]} partial function Â· {controls["common"]} common Â· '
              f'{controls["specialized"]} specialized.', "",
-             f'{len(locations):,} indexed symbols · {sum(len(x["blocks"]) for x in locations.values()):,} '
+             f'{len(locations):,} indexed symbols Â· {sum(len(x["blocks"]) for x in locations.values()):,} '
              'syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.',
              "", " | ".join(f"{counts[s]} {s}" for s in ("unchanged", "relocated", "modified", "extracted",
                                                           "ambiguous", "missing", "unavailable")),
@@ -274,6 +288,6 @@ def summary(register):
     lines += ["", "Each row counts responsibilities once. An explicit range can cover only part of one decision. "
               "Candidates include owner-only suggestions. No candidate changes implementation or review scores.", ""]
     for item in report["affected"]:
-        lines.append(f'- {item["variant"]} {item["id"]} · pending {", ".join(item["axes"])} '
-                     f'via {" → ".join(item["chain"])} · runtime requalification required')
+        lines.append(f'- {item["variant"]} {item["id"]} Â· pending {", ".join(item["axes"])} '
+                     f'via {" â†’ ".join(item["chain"])} Â· runtime requalification required')
     return lines + [""]
