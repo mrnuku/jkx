@@ -4002,7 +4002,7 @@
           "notes": "The server schedules damage strictly after three seconds. Attribution, fall presentation and live timing are open.",
           "status": {"deadline": "partial"},
           "reference": "jkx-world-source-inventory.md#arena-fall-volumes",
-          "fixture": "tools/build/convert_jk3_arena.py"
+          "fixture": "tools/tests/jkx_mp_prediction.py"
         }
       }
     },
