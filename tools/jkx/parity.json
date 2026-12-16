@@ -10654,10 +10654,13 @@
         },
         "jk3mp": {
           "source": ["game/bg_saber.c:PM_SaberMoveQuadrantForMovement", "game/bg_saber.c:PM_SaberAttackForMovement", "game/bg_saber.c:PM_AttackMoveForQuad"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"direction": "open", "neutral": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "classification": "specialized",
+          "notes": "Academy opens overhead from neutral ready. Common directional quadrants feed the controller. Dual opponent substitutions and other special overrides still need separate checks.",
+          "status": {"direction": "partial", "neutral": "implemented"},
+          "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::AdvanceSaberAttack",
+          "decisionOwner": "JKX",
+          "fixture": "tools/tests/jkx_mp_prediction.py",
+          "reference": "jkx-saber-source-inventory.md#academy-multiplayer-idle-cut"
         }
       }
     },
