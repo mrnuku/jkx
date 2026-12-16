@@ -2423,6 +2423,14 @@
     },
     {
       "id": "force.speed",
+      "functionMap": [
+        {
+          "mode": "sp", "label": "Active Speed input and cancellation", "relationship": "specialized",
+          "jk2": {"symbol": "game/wp_saber.cpp:ForceSpeed", "first": "if ( !WP_ForcePowerUsable( self, FP_SPEED, 0 ) )", "last": "WP_ForcePowerStart( self, FP_SPEED, 0 );"},
+          "jk3": {"symbol": "game/wp_saber.cpp:ForceSpeed", "first": "if (self->client->ps.forceAllowDeactivateTime < level.time &&", "last": "WP_ForcePowerStart( self, FP_SPEED, 0 );"},
+          "jkx": [{"symbol": "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::ForceSpeed", "first": "if ( jkx::AcademyForce( *this ) && spawnArgs.GetInt( \"force_speed_until\" ) > gameLocal.time &&", "last": "spawnArgs.SetInt( \"force_speed_until\", 0 );"}]
+        }
+      ],
       "weight": 2,
       "area": "force",
       "outcomes": {
@@ -7245,6 +7253,20 @@
     },
     {
       "id": "mission.signal", "weight": 2, "area": "mission",
+      "functionMap": [
+        {
+          "mode": "sp", "label": "Publish a named signal", "relationship": "common",
+          "jk2": {"symbol": "icarus/TaskManager.cpp:CTaskManager::Signal", "first": "m_owner->GetOwner()->Signal( (const char *) sVal );", "last": "Completed( task->GetGUID() );"},
+          "jk3": {"symbol": "icarus/TaskManager.cpp:CTaskManager::Signal", "first": "icarus->Signal( (const char *) sVal );", "last": "Completed( task->GetGUID() );"},
+          "jkx": [{"symbol": "src/game/jkx/sp/script/AffectEvents.inl:idEntity::Event_ScriptSignal", "first": "if ( publish != 0.0f ) {", "last": "signals.SetBool( key, true );"}]
+        },
+        {
+          "mode": "sp", "label": "Consume a pending signal", "relationship": "common",
+          "jk2": {"symbol": "icarus/TaskManager.cpp:CTaskManager::WaitSignal", "first": "if ( (m_owner->GetOwner())->CheckSignal( sVal ) )", "last": "(m_owner->GetOwner())->ClearSignal( sVal );"},
+          "jk3": {"symbol": "icarus/TaskManager.cpp:CTaskManager::WaitSignal", "first": "if ( icarus->CheckSignal( sVal ) )", "last": "icarus->ClearSignal( sVal );"},
+          "jkx": [{"symbol": "src/game/jkx/sp/script/AffectEvents.inl:idEntity::Event_ScriptSignal", "first": "} else if ( signals.GetBool( key ) ) {", "last": "signals.Delete( key );"}]
+        }
+      ],
       "outcomes": {"consume": "Latch a case-sensitive signal until its first consumer", "persist": "Preserve an unconsumed signal across a save"},
       "variants": {
         "jk2sp": {
@@ -17702,6 +17724,14 @@
     },
     {
       "id": "saber.bounce", "weight": 1, "area": "saber",
+      "functionMap": [
+        {
+          "mode": "sp", "label": "Directional bounce from the starting quadrant", "relationship": "common",
+          "jk2": {"symbol": "game/bg_panimate.cpp:PM_SaberBounceForAttack"},
+          "jk3": {"symbol": "game/bg_panimate.cpp:PM_SaberBounceForAttack"},
+          "jkx": [{"symbol": "src/game/jkx/weapon/SaberMoveData.h:SaberBounceForAttack"}]
+        }
+      ],
       "outcomes": {"rule": "Choose directional recoil for the incoming cut"},
       "variants": {
         "jk2sp": {
