@@ -32,7 +32,7 @@ Each cell shows raw citations · reviewed / eligible definitions by primary sour
 | [Systems](jkx-systems-source-inventory.md) | 7 | 81 · 7/214 · 6.5/10 | 50 · 0/1060 · 0/5 | 117 · 2/762 · 3.5/10 | 62 · 0/1272 · 0/6 |
 | [Npc](jkx-npc-source-inventory.md) | 66 | 603 · 64/703 · 40.17/62 | 0 · N/A · 0/1 | 539 · 27/898 · 27.67/72 | 609 · 0/726 · 0/65 |
 | [Jedi](jkx-jedi-source-inventory.md) | 38 | 56 · 39/56 · 39/41 | 0 · N/A · 0/1 | 52 · 26/84 · 19/41 | 0 · N/A · 0/41 |
-| [Saber](jkx-saber-source-inventory.md) | 58 | 65 · 30/65 · 34.5/62 | 23 · 36/46 · 24.5/73 | 86 · 8/307 · 29.5/64 | 51 · 1/326 · 1/75 |
+| [Saber](jkx-saber-source-inventory.md) | 58 | 65 · 30/65 · 34.5/62 | 23 · 36/46 · 24.5/73 | 86 · 8/307 · 29.5/64 | 51 · 1/326 · 2/75 |
 | [Weapon](jkx-weapon-source-inventory.md) | 37 | 94 · 25/174 · 27/36 | 76 · 45/120 · 19/46 | 90 · 10/194 · 32/44 | 77 · 0/164 · 3/46 |
 | [Force](jkx-force-source-inventory.md) | 23 | 0 · N/A · 6.67/20 | 22 · 40/62 · 7/27 | 0 · N/A · 11.67/25 | 21 · 2/67 · 4.33/29 |
 | [Mission](jkx-mission-source-inventory.md) | 42 | 66 · 34/800 · 35.17/47 | 0 · N/A · 0/2 | 61 · 20/581 · 36.78/58 | 56 · 0/767 · 0/34 |
@@ -71,7 +71,7 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 | JK2SP | 367 | 244.83 | 32 | 0 | 1.5 | 88.67 | 55 | 0 | 0 | 0 |
 | JK2MP | 289 | 92.5 | 65.5 | 17 | 0 | 114 | 55.5 | 0 | 0 | 0 |
 | JK3SP | 423 | 215.74 | 66.42 | 2 | 1 | 137.83 | 42.93 | 0 | 0 | 0 |
-| JK3MP | 459 | 13.83 | 23.17 | 17 | 0 | 405 | 10.83 | 0 | 0 | 0 |
+| JK3MP | 459 | 14.83 | 24.17 | 17 | 0 | 403 | 10.83 | 0 | 0 | 0 |
 
 ## Academy SP outcome audit
 
@@ -106,7 +106,7 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 | Systems | 0 | 0 | 0 | 0 | 6 | 0 | 0 |
 | Npc | 0 | 0 | 0 | 0 | 68 | 0 | 0 |
 | Jedi | 0 | 0 | 0 | 0 | 41 | 0 | 0 |
-| Saber | 1 | 5 | 3 | 0 | 65 | 1 | 0 |
+| Saber | 2 | 6 | 3 | 0 | 63 | 1 | 0 |
 | Weapon | 3 | 3 | 0 | 0 | 40 | 2 | 0 |
 | Force | 5 | 4 | 0 | 0 | 23 | 4 | 0 |
 | Mission | 0 | 0 | 0 | 0 | 35 | 0 | 0 |
@@ -114,7 +114,7 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 | Modes | 2 | 8 | 0 | 0 | 10 | 2 | 0 |
 | Bots | 1 | 0 | 3 | 0 | 25 | 0 | 0 |
 | Vehicle | 0 | 0 | 4 | 0 | 0 | 0 | 0 |
-| Total | 15 | 23 | 12 | 0 | 412 | 12 | 0 |
+| Total | 16 | 24 | 12 | 0 | 410 | 12 | 0 |
 
 ## Decision ownership
 
@@ -125,7 +125,7 @@ Count each registered outcome once, including partial work. Q4 owns inherited de
 | JK2SP | 20 | 14 | 252 | 0 | 93 | 14 | 0 | 11.9% |
 | JK2MP | 25 | 6 | 130 | 16 | 115 | 3 | 3 | 19.3% |
 | JK3SP | 20 | 19 | 266 | 2 | 145 | 19 | 0 | 12.8% |
-| JK3MP | 1 | 6 | 31 | 12 | 412 | 6 | 0 | 18.4% |
+| JK3MP | 1 | 6 | 33 | 12 | 410 | 6 | 0 | 17.5% |
 
 Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+JKX / JKX counts. A dash means no attributed outcomes.
 
@@ -141,7 +141,7 @@ Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+
 | [Npc](jkx-npc-source-inventory.md) | 0 / 1 / 45 | — | 0 / 0 / 37 | — |
 | [Player](jkx-player-source-inventory.md) | 12 / 5 / 7 | 18 / 0 / 6 | 14 / 4 / 16 | — |
 | [Presentation](jkx-presentation-source-inventory.md) | 0 / 0 / 14 | 0 / 0 / 16 | 0 / 0 / 11 | 0 / 0 / 1 |
-| [Saber](jkx-saber-source-inventory.md) | 0 / 0 / 41 | 0 / 0 / 40 | 0 / 0 / 40 | 0 / 0 / 6 |
+| [Saber](jkx-saber-source-inventory.md) | 0 / 0 / 41 | 0 / 0 / 40 | 0 / 0 / 40 | 0 / 0 / 8 |
 | [Systems](jkx-systems-source-inventory.md) | 3 / 2 / 1 | — | 1 / 3 / 0 | — |
 | [Vehicle](jkx-vehicle-source-inventory.md) | 0 / 0 / 2 | — | 0 / 1 / 7 | — |
 | [Weapon](jkx-weapon-source-inventory.md) | 0 / 0 / 28 | 0 / 0 / 23 | 0 / 0 / 40 | 0 / 0 / 6 |

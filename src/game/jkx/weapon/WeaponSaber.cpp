@@ -162,9 +162,13 @@ static jkx::saberMoveName_t AimedPlayerCut( idPlayer &player, int style, bool ad
 		if ( advancing ) {
 			return jkx::LS_NONE;
 		}
-		idRandom random( player.usercmd.gameTime );
-		random.RandomInt( );
-		const jkx::saberMoveName_t move = jkx::NeutralSaberAttack( random.GetSeed( ) );
+		// Academy opens from LS_READY with an overhead. Only Outcast draws from command time.
+		jkx::saberMoveName_t move = jkx::LS_A_T2B;
+		if ( jkx::GameVariant( player.GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::gameVariant_t::JK3MP ) {
+			idRandom random( player.usercmd.gameTime );
+			random.RandomInt( );
+			move = jkx::NeutralSaberAttack( random.GetSeed( ) );
+		}
 		if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 			gameLocal.Printf( "JKX_NEUTRAL slot=%d time=%d command=%d move=%d\n", player.entityNumber, gameLocal.time,
 							  player.usercmd.gameTime, int( move ) );
