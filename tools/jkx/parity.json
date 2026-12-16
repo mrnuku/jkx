@@ -9375,11 +9375,23 @@
           "reviewed": ["cgame/cg_draw.cpp:CG_ScanForCrosshairEntity", "cgame/cg_draw.cpp:CG_DrawCrosshair"]
         },
         "jk2mp": {
-          "source": ["cgame/cg_draw.c:CG_ScanForCrosshairEntity", "cgame/cg_draw.c:CG_DrawCrosshair"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"project": "open", "color": "open"},
-          "reference": "jkx-presentation-source-inventory.md"
+          "source": [
+            "cgame/cg_draw.c:CG_ScanForCrosshairEntity",
+            "cgame/cg_draw.c:CG_DrawCrosshair"
+          ],
+          "classification": "common",
+          "notes": "Classic MP projects the trace endpoint and uses a separate team, spectator and concealment test for player tint. Full non-player categories remain unresolved.",
+          "status": {
+            "project": "implemented",
+            "color": "partial"
+          },
+          "reference": "jkx-presentation-source-inventory.md#outcast-multiplayer-reconciliation",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/gamesys/Crosshair.inl:idPlayer::DrawReticle",
+          "reviewed": [
+            "cgame/cg_draw.c:CG_ScanForCrosshairEntity",
+            "cgame/cg_draw.c:CG_DrawCrosshair"
+          ]
         },
         "jk3sp": {
           "source": [
@@ -11516,11 +11528,20 @@
           "reviewed": ["game/wp_saber.cpp:WP_SaberUpdateOldBladeData"]
         },
         "jk2mp": {
-          "source": ["game/w_saber.c:WP_SaberPositionUpdate"],
-          "classification": "unresolved",
-          "reference": "jkx-saber-source-inventory.md",
-          "status": {"history": "open"},
-          "notes": "Check pose discontinuities against the MP socket update."
+          "source": [
+            "game/w_saber.c:WP_SaberPositionUpdate"
+          ],
+          "classification": "common",
+          "reference": "jkx-saber-source-inventory.md#outcast-multiplayer-reconciliation",
+          "status": {
+            "history": "implemented"
+          },
+          "notes": "Previous endpoints are reused only on consecutive frames within the hilt step limit. Discontinuous poses restart the sample.",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::SubmitBlade",
+          "reviewed": [
+            "game/w_saber.c:WP_SaberPositionUpdate"
+          ]
         },
         "jk3sp": {
           "source": ["game/wp_saber.cpp:WP_SaberUpdateOldBladeData", "game/wp_saber.cpp:WP_SaberUpdate"],
@@ -11557,11 +11578,20 @@
           "reviewed": ["game/wp_saber.cpp:WP_SabersIntersect"]
         },
         "jk2mp": {
-          "source": ["game/w_saber.c:CheckSaberDamage"],
-          "classification": "unresolved",
-          "notes": "Check how the MP trace orders opposing blades and body hits during interpolation.",
-          "status": {"sweep": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "game/w_saber.c:CheckSaberDamage"
+          ],
+          "classification": "specialized",
+          "notes": "Opposing blades are resolved in a sorted contact pass before damage commitment. Body-first and lock exceptions are distinct from the MP trace order.",
+          "status": {
+            "sweep": "partial"
+          },
+          "reference": "jkx-saber-source-inventory.md#outcast-multiplayer-reconciliation",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::ResolveContacts",
+          "reviewed": [
+            "game/w_saber.c:CheckSaberDamage"
+          ]
         },
         "jk3sp": {
           "source": [
@@ -11728,11 +11758,20 @@
           "reviewed": ["game/wp_saber.cpp:WP_SaberParry"]
         },
         "jk2mp": {
-          "source": ["game/w_saber.c:CheckSaberDamage"],
-          "classification": "unresolved",
-          "reference": "jkx-saber-source-inventory.md",
-          "status": {"guard": "open"},
-          "notes": "Separate guard contact from a predicted defensive request."
+          "source": [
+            "game/w_saber.c:CheckSaberDamage"
+          ],
+          "classification": "specialized",
+          "reference": "jkx-saber-source-inventory.md#outcast-multiplayer-reconciliation",
+          "status": {
+            "guard": "implemented"
+          },
+          "notes": "The server selects a guard response from eligible blade and body interceptions. Local bounce prediction does not award damage.",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::ResolveContacts",
+          "reviewed": [
+            "game/w_saber.c:CheckSaberDamage"
+          ]
         },
         "jk3sp": {
           "source": [
@@ -12283,16 +12322,28 @@
         },
         "jk2mp": {
           "decisionOwner": "JKX",
-          "source": ["game/w_saber.c:saberCheckRadiusDamage", "game/w_saber.c:CheckThrownSaberDamaged", "game/w_saber.c:thrownSaberTouch"],
+          "source": [
+            "game/w_saber.c:saberCheckRadiusDamage",
+            "game/w_saber.c:CheckThrownSaberDamaged",
+            "game/w_saber.c:thrownSaberTouch"
+          ],
           "classification": "specialized",
-          "notes": "Both crossing runs delivered a single 30-point hit. Multi-target order is open.",
-          "status": {"hit": "implemented", "order": "open"},
+          "notes": "Recorded outbound and return hits dealt 30. JKX scans client slots until the first accepted contact. Retail scans entity slots and can consider non-player targets.",
+          "status": {
+            "hit": "implemented",
+            "order": "partial"
+          },
           "reference": "jkx-mp-parity.md#crossing-targets-in-pit-mp",
           "evidence": "jkx-mp-parity.md#crossing-targets-in-pit-mp",
           "revision": "2553c3136",
-          "gameplay": {"hit": "recorded"},
+          "gameplay": {
+            "hit": "recorded"
+          },
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::CheckThrownSaberDamage",
-          "reviewed": ["game/w_saber.c:saberCheckRadiusDamage", "game/w_saber.c:CheckThrownSaberDamaged"]
+          "reviewed": [
+            "game/w_saber.c:saberCheckRadiusDamage",
+            "game/w_saber.c:CheckThrownSaberDamaged"
+          ]
         },
         "jk3sp": {
           "excluded": "This responsibility concerns multiplayer match rules only.",
@@ -16002,11 +16053,20 @@
           "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::UpdateHandMount"
         },
         "jk2mp": {
-          "source": ["game/w_saber.c:WP_SaberPositionUpdate"],
-          "classification": "unresolved",
-          "notes": "Inspect the related MP path for this campaign decision. A direct counterpart is unresolved.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "game/w_saber.c:WP_SaberPositionUpdate"
+          ],
+          "classification": "common",
+          "notes": "The MP world hilt follows the hand while held. Network flight and local overlay have separate owners.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-saber-source-inventory.md#outcast-multiplayer-reconciliation",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::UpdateHandMount",
+          "reviewed": [
+            "game/w_saber.c:WP_SaberPositionUpdate"
+          ]
         },
         "jk3sp": {
           "source": [
@@ -16058,11 +16118,20 @@
           "fixture": "tools/tests/saber_contact_runtime.py"
         },
         "jk2mp": {
-          "source": ["game/w_saber.c:thrownSaberTouch"],
-          "classification": "unresolved",
-          "notes": "Inspect the related MP path for this campaign decision. A direct counterpart is unresolved.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "game/w_saber.c:thrownSaberTouch"
+          ],
+          "classification": "specialized",
+          "notes": "Outbound hull impact records the turn point and begins return. The return path skips world clipping.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-saber-source-inventory.md#outcast-multiplayer-reconciliation",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::RunSaberThrow",
+          "reviewed": [
+            "game/w_saber.c:thrownSaberTouch"
+          ]
         },
         "jk3sp": {
           "source": ["game/wp_saber.cpp:WP_SaberImpact"],
@@ -16223,11 +16292,20 @@
           "fixture": "tools/tests/saber_contact_runtime.py"
         },
         "jk2mp": {
-          "source": ["cgame/cg_players.c:CG_DoSaber"],
-          "classification": "unresolved",
-          "notes": "Inspect the related MP path for this campaign decision. A direct counterpart is unresolved.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "cgame/cg_players.c:CG_DoSaber"
+          ],
+          "classification": "common",
+          "notes": "The held loop requires a living owner and extended held blade. Network flight selects a separate positional loop.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-saber-source-inventory.md#outcast-multiplayer-reconciliation",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::Think",
+          "reviewed": [
+            "cgame/cg_players.c:CG_DoSaber"
+          ]
         },
         "jk3sp": {
           "source": ["cgame/cg_players.cpp:CG_StopWeaponSounds"],
@@ -16258,11 +16336,22 @@
           "owner": "src/game/jkx/weapon/SaberPresentation.cpp:jkxSaberPresentation::Present"
         },
         "jk2mp": {
-          "source": ["cgame/cg_players.c:CG_DoSaber", "cgame/cg_players.c:CG_AddSaberBlade"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "cgame/cg_players.c:CG_DoSaber",
+            "cgame/cg_players.c:CG_AddSaberBlade"
+          ],
+          "classification": "common",
+          "notes": "The held path resolves the animated socket and presents the extended blade. Thrown geometry is separate.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-saber-source-inventory.md#outcast-multiplayer-reconciliation",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::PresentBlade",
+          "reviewed": [
+            "cgame/cg_players.c:CG_DoSaber",
+            "cgame/cg_players.c:CG_AddSaberBlade"
+          ]
         },
         "jk3sp": {
           "source": [
@@ -16335,11 +16424,20 @@
           "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::PresentFirstPersonHilt"
         },
         "jk2mp": {
-          "source": ["cgame/cg_weapons.c:CG_AddViewWeapon"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "cgame/cg_weapons.c:CG_AddViewWeapon"
+          ],
+          "classification": "specialized",
+          "notes": "JKX offers a local hilt overlay in first person. Retail CG_DrawActiveFrame forces a living saber user into third person.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-saber-source-inventory.md#outcast-multiplayer-reconciliation",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::PresentFirstPersonHilt",
+          "reviewed": [
+            "cgame/cg_weapons.c:CG_AddViewWeapon"
+          ]
         },
         "jk3sp": {
           "source": ["cgame/cg_weapons.cpp:CG_AddViewWeapon"],
@@ -16876,11 +16974,26 @@
           "fixture": "tools/tests/saber_contact_runtime.py"
         },
         "jk2mp": {
-          "source": ["cgame/cg_ents.c:CG_General"],
-          "classification": "unresolved",
-          "notes": "Check the moving hilt sound owner and return-state selection in this variant.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "game/w_saber.c:WP_SaberPositionUpdate",
+            "game/w_saber.c:saberBackToOwner",
+            "cgame/cg_ents.c:CG_SetEntitySoundPosition",
+            "cgame/cg_ents.c:CG_EntityEffects"
+          ],
+          "classification": "specialized",
+          "notes": "Flight audio follows the hilt, but return hum starts at the turn rather than at owner distance 512.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-presentation-source-inventory.md#outcast-multiplayer-reconciliation",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::Think",
+          "reviewed": [
+            "game/w_saber.c:WP_SaberPositionUpdate",
+            "game/w_saber.c:saberBackToOwner",
+            "cgame/cg_ents.c:CG_SetEntitySoundPosition",
+            "cgame/cg_ents.c:CG_EntityEffects"
+          ]
         },
         "jk3sp": {
           "source": [
