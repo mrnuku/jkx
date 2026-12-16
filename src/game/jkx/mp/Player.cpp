@@ -79,8 +79,32 @@ static idCVar d_rejectFirstInput(
 static const char *const reserves[] = { "ammo_powercell", "ammo_metal_bolts", "ammo_thermal", "ammo_tripmine",
 										"ammo_detpack" };
 
+static const idEventDef EV_FallingToDeath( "<fallingToDeath>", NULL );
+
 CLASS_DECLARATION( idPlayer, jkxMultiplayerPlayer )
+EVENT( EV_FallingToDeath, jkxMultiplayerPlayer::Event_FallingToDeath )
 END_CLASS
+
+void jkxMultiplayerPlayer::StartFallingToDeath( ) {
+	if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP || !gameLocal.isServer || health <= 0 || spectating ||
+		 EventIsPosted( &EV_FallingToDeath ) ) {
+		return;
+	}
+	// ClientThink_real uses a strict comparison against FALL_FADE_TIME.
+	PostEventMS( &EV_FallingToDeath, 3001 );
+	if ( d_predictionLog.GetBool( ) ) {
+		gameLocal.Printf( "JKX_FALL slot=%d life=%d start=%d\n", entityNumber, predicted.life, gameLocal.time );
+	}
+}
+
+void jkxMultiplayerPlayer::Event_FallingToDeath( ) {
+	if ( gameLocal.isServer && health > 0 && !spectating ) {
+		if ( d_predictionLog.GetBool( ) ) {
+			gameLocal.Printf( "JKX_FALL slot=%d life=%d finish=%d\n", entityNumber, predicted.life, gameLocal.time );
+		}
+		Damage( this, this, vec3_origin, "damage_arena_fall", 1.0f, INVALID_JOINT );
+	}
+}
 
 void jkx::predictionState_t::Write( idBitMsgDelta &msg ) const {
 	msg.WriteLong( life );
@@ -327,6 +351,7 @@ void jkxMultiplayerPlayer::Spawn( ) {
 }
 
 void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &angles ) {
+	CancelEvents( &EV_FallingToDeath );
 	predictedBolts.Clear( );
 	teamPowerReady = 0;
 	if ( shockDeadline ) {

@@ -60,6 +60,10 @@ def validate_lifts(source, text):
     fields = {entity["id"]: dict(entity["pairs"]) for entity in source["entities"]}
     for index, row in fields.items():
         kind = row.get("classname")
+        if kind == "trigger_hurt" and row.get("dmg") == "-1":
+            marker = f'"name" "q3_trigger_{index}"'
+            if text.count(marker) != 1 or '"falling_to_death" "1"' not in text.split(marker)[1].split("\n{", 1)[0]:
+                raise ValueError(f"Missing fall hazard {index}")
         if kind not in ("func_door", "func_plat"):
             continue
         name = f"q3_{kind[5:]}_{index}"

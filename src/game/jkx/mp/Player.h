@@ -86,6 +86,8 @@ public:
 	void Present( ) override;
 	void SpawnToPoint( const idVec3 &origin, const idAngles &angles ) override;
 	void SaberClash( const idVec3 &point );
+	void StartFallingToDeath( );
+	void Event_FallingToDeath( );
 	void DuelTeamCommand( const idCmdArgs &args );
 	bool ServerReceiveEvent( int event, int time, const idBitMsg &msg ) override;
 	bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;

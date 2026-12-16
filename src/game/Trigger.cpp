@@ -6,6 +6,7 @@
 #include "ai/AI_Manager.h"
 #include "script/Script_Thread.h"
 #include "mp/match/MatchDeadline.h"
+#include "jkx/mp/Player.h"
 
 /*
 ===============================================================================
@@ -1542,6 +1543,11 @@ void idTrigger_Hurt::Event_Touch( idEntity *other, trace_t *trace ) {
 // RAVEN END
 
 	if ( on && other && gameLocal.time >= nextTime ) {
+		if ( spawnArgs.GetBool( "falling_to_death" ) && other->IsType( jkxMultiplayerPlayer::Type ) &&
+			 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+			static_cast<jkxMultiplayerPlayer *>( other )->StartFallingToDeath( );
+			return;
+		}
 		damage = spawnArgs.GetString( "def_damage", "damage_painTrigger" );
 		other->Damage( this, NULL, vec3_origin, damage, 1.0f, INVALID_JOINT );
 		if ( spawnArgs.GetBool( "falling_hurt" ) && other->health <= 0 && other->IsType( idPlayer::Type ) ) {
