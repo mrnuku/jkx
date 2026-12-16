@@ -1502,6 +1502,20 @@ def check_academy_attack_bindings():
     print("Academy attack bindings", len(models), "models")
 
 
+def check_ffa_starts(authority, clients):
+    text = (RUNTIME / "jkx/maps/jk3/ffa2.map").read_text()
+    starts = set(re.findall(r'"classname" "info_player_(?:deathmatch|start)"\n"name" "q3_start_(\d+)"', text))
+    picks = re.findall(r"JKX_ARENA_START slot=(\d+) source=(-?\d+) candidates=(\d+) index=(\d+)", authority)
+    if {int(slot) for slot, *_ in picks} != set(range(clients)):
+        raise RuntimeError(f"Missing FFA2 spawn decisions: {picks}")
+    for slot, source, count, index in picks:
+        if source not in starts or not 0 <= int(index) < max(1, int(count) // 2):
+            raise RuntimeError(f"Unexpected FFA2 furthest-half selection: {picks}")
+    if max(int(count) for _, _, count, _ in picks) != len(starts):
+        raise RuntimeError(f"First player never saw all {len(starts)} FFA2 starts: {picks}")
+    print("FFA2 spawn pool", len(starts), "selections", picks)
+
+
 def academy_spawn(args):
     """Check authoritative FFA loadouts and receipt of local player commands for every slot."""
     if args.academy_models:
@@ -1564,6 +1578,7 @@ def academy_spawn(args):
     try:
         server_commands = ["+spawnServer", arena_name]
         server_settings = settings.copy()
+        server_settings["com_showAsyncStats"] = 1
         if ctf:
             game = OUT / "server/jkx"
             game.mkdir(parents=True, exist_ok=True)
@@ -1680,6 +1695,8 @@ def academy_spawn(args):
             for job, path in zip(jobs[1:], clients, strict=True):
                 wait(job, path, "DUEL_ROTATED", timeout=110, server=server)
         authority = log.read_text(errors="replace")
+        if args.academy_spawn == "ffa2":
+            check_ffa_starts(authority, args.clients)
         if rotation:
             # Each client can omit players outside its PVS. Read its own competitive seat.
             for slot, path in enumerate(clients):
@@ -1836,7 +1853,10 @@ def academy_spawn(args):
                     raise RuntimeError(f"Missing forward input for slot {slot} in {path} or {log}")
                 airborne = re.findall(rf"JKX_MOVE client={slot} life=\d+ frame=(\d+) replay=0 .*?z=([-\d.]+) jump=1 ", data)
                 if not airborne:
-                    raise RuntimeError(f"No jump for slot {slot} in {path} or {log}")
+                    trace = log if data is authority else path
+                    pressed = re.findall(rf"JKX_MOVE client={slot} life=\d+ frame=(\d+) replay=0 up=[1-9]", local)
+                    late = re.findall(rf"client {slot}: frames (\d+)-(\d+) .*ran on a repeated command", authority)
+                    raise RuntimeError(f"No jump for slot {slot} in {trace}, local input {pressed}, recent repeated frames {late[-8:]}")
                 jumps.append((airborne[0][0], max(float(z) for _, z in airborne)))
                 samples = re.findall(rf"JKX_MOVE client={slot} life=\d+ frame=\d+ replay=0 .*? x=([-\d.]+) y=([-\d.]+)", data)
                 if len(set(samples)) < 2:
