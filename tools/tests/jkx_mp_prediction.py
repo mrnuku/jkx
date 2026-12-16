@@ -1172,8 +1172,11 @@ def academy_ctf_starts(jobs, clients, log, arena):
     if arena == "jk3/ctf1":
         step([f"teleport {defender} q3_trigger_110", "waitMsec 4500"], "CTF_LIFT_END")
         segment = log.read_text(errors="replace").split("CTF_RETURN_END")[-1]
-        heights = [float(z) for z in re.findall(rf"JKX_MOVE client={defender} .*? z=(-?[.\d]+)", segment)]
-        if not heights or min(heights) > 90 or max(heights) < 260:
+        # Door 205 spans z=-136..64. Its eight-unit lip leaves 192 units of travel.
+        samples = re.findall(rf"JKX_MOVE client={defender} .*? z=(-?[.\d]+) .*? x=(-?[.\d]+) y=(-?[.\d]+)", segment)
+        heights = [float(z) for z, x, y in samples if abs(float(x)) <= 60 and 420 <= float(y) <= 540]
+        bottom = next((i for i, z in enumerate(heights) if abs(z - 64) < 1), None)
+        if bottom is None or not any(abs(z - 256) < 1 for z in heights[bottom + 1:]):
             raise RuntimeError(f"CTF lift travel {min(heights, default=None)}..{max(heights, default=None)}")
         print("CTF lift travel", min(heights), max(heights))
         step([f"teleport {defender} q3_trigger_198", "waitMsec 3700", "openq4_reportMPState"],
