@@ -261,3 +261,11 @@ Both MP titles reach [MovePlayer](../../src/game/physics/Physics_Player.cpp "idP
 [BeginMove](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::BeginMove") feeds rank, height relative to takeoff, upward speed, held input and the drain deadline to ForceJumpVelocity. Both titles test either wall run with strictly more than 500 ms remaining. Academy PM_AdjustAngleForWallRun also requires a wall normal Z in [0, 0.4] and rejects a head-on obstruction. JKX turns on a side hit alone. This can retain wall travel into a corner. Speed scaling alone does not establish Siege class or roll modifiers.
 
 Source review only. The [command path](jkx-network-source-inventory.md#academy-command-lifetime) does not establish numerical agreement for each gait.
+
+## Outcast multiplayer reconciliation
+
+[EndMove](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::EndMove") clears the predicted maneuver, jumping and levitation on walkable support after the launch branch. JumpPose then releases its animation request. This is separate from campaign LandFromJump.
+
+Both [TryRoll call sites](../../src/game/Player.cpp "idPlayer::Move") require campaign movement. Outcast MP calls PM_TryRoll from PM_Footsteps and PM_CrashLand. It checks saber and power eligibility and traces a hull 64 units against CONTENTS_SOLID. The campaign live-enemy bypass and drop test cannot be carried into this comparison. The shared enemy outcome stays unresolved pending a scope decision.
+
+[BobCycle](../../src/game/Player.cpp "idPlayer::BobCycle") advances modulo 256 but resets on input release. The [leg decision](../../src/game/jkx/gamesys/PlayerAnimation.inl "PlayerGaitActive") separately keeps the MP gait while coasting at five units per second or more. The [FFA Raven observation](jkx-bots-source-inventory.md#bot-gait-and-stopping) supports full clip wrapping only. Positive loop suffixes and sound cadence still need checks.

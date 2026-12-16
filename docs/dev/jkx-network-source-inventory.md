@@ -233,3 +233,9 @@ Power Duel adds two role bits after the health cap so a queued player can query 
 The earlier Academy bootstrap limits describe the first loopback run. The active multiplayer subclass now calls native local prediction for both titles. [Move](../../src/game/Player.cpp "idPlayer::Move") runs BeginMove, native physics and EndMove in that order. JKX owns the command decisions and Q4 integrates the buffered movement. This split covers the on-foot role of codemp PmoveSingle independently of vehicle replay or speculative weapon effects.
 
 On re-entry through SpawnFromSpawnSpot, [SpawnToPoint](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::SpawnToPoint") clears grip and lightning, replaces prediction state and increments the player lifetime. A committed stance can survive. Pending inputs cannot use the old lifetime. Compare Academy SetTeam and ClientBegin for team re-entry. This is a source finding, with reconnect and impaired spectator transitions still requiring an Academy run.
+
+## Outcast multiplayer reconciliation
+
+Outcast CG_PredictPlayerState runs CG_TouchTriggerPrediction after movement. Item prediction can be disabled. Teleports and jump pads have separate tests. In [local prediction](../../src/game/Player.cpp "idPlayer::LocalClientPredictionThink") the active player touches items, whereas spectators touch multi-triggers. [Pickup](../../src/game/Item.cpp "idItem::Pickup") returns on a client before the ordinary grant. Touch detection therefore does not establish a predicted grant or jump pad response.
+
+Both multiplayer variants bracket native integration with BeginMove and EndMove. This narrow outcome is complete even though the full PmoveSingle event sequence remains partial in the function comparison.
