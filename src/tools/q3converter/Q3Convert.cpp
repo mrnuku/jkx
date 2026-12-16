@@ -11849,6 +11849,10 @@ static bool ExportArenaItems( const bspView_t &bsp, const char *base, idStr &out
 					return false;
 				}
 				if ( found ) {
+					// F_ANGLEHACK stores yaw. Q4 reserves -1 and -2 for vertical axes.
+					if ( !idStr::Cmp( key, "angle" ) && ( value == -1.0f || value == -2.0f ) ) {
+						value = idMath::AngleNormalize360( value );
+					}
 					output += va( "\"%s\" \"%g\"\n", key, value );
 				}
 			}
