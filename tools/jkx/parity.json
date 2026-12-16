@@ -6412,11 +6412,21 @@
           "reference": "jkx-bots-source-inventory.md"
         },
         "jk3mp": {
-          "source": ["game/ai_main.c:GetNearestVisibleWP"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"range": "open", "pvs": "open"},
-          "reference": "jkx-bots-source-inventory.md"
+          "source": [
+            "game/ai_main.c:GetNearestVisibleWP"
+          ],
+          "classification": "common",
+          "notes": "On authored trails the 800-unit search checks native PVS and a 15 by 15 by 1 half-extent hull before improving the distance.",
+          "status": {
+            "range": "implemented",
+            "pvs": "implemented"
+          },
+          "reference": "jkx-bots-source-inventory.md#academy-bot-decision-reconciliation",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/jk2mp/BotRoute.cpp:NearestVisible",
+          "reviewed": [
+            "game/ai_main.c:GetNearestVisibleWP"
+          ]
         }
       }
     },
@@ -6443,11 +6453,20 @@
           "reference": "jkx-bots-source-inventory.md"
         },
         "jk3mp": {
-          "source": ["game/ai_main.c:TotalTrailDistance"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"length": "open"},
-          "reference": "jkx-bots-source-inventory.md"
+          "source": [
+            "game/ai_main.c:TotalTrailDistance"
+          ],
+          "classification": "common",
+          "notes": "Sum distToNext along the half-open interval and reject the opposing direction flag. The retail jump check in TotalTrailDistance is compiled out.",
+          "status": {
+            "length": "implemented"
+          },
+          "reference": "jkx-bots-source-inventory.md#academy-bot-decision-reconciliation",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/jk2mp/BotRoute.cpp:TotalTrailDistance",
+          "reviewed": [
+            "game/ai_main.c:TotalTrailDistance"
+          ]
         }
       }
     },
@@ -12602,13 +12621,24 @@
           "reference": "jkx-saber-source-inventory.md#forward-leap-selection-across-titles"
         },
         "jk3mp": {
-          "ownershipPlan": {"owner": "JKX", "confidence": "Expected", "basis": "The MP selector requests the 300 forward and 280 vertical launch. Academy dispatch is absent."},
-          "source": ["game/bg_saber.c:PM_SaberJumpAttackMove"],
-          "reviewed": ["game/bg_saber.c:PM_SaberJumpAttackMove"],
+          "ownershipPlan": {
+            "owner": "JKX",
+            "confidence": "Expected",
+            "basis": "PM_SaberJumpAttackMove owns this Academy launch decision. General MP admission does not establish a matching move."
+          },
+          "source": [
+            "game/bg_saber.c:PM_SaberJumpAttackMove"
+          ],
+          "reviewed": [
+            "game/bg_saber.c:PM_SaberJumpAttackMove"
+          ],
           "classification": "specialized",
           "reference": "jkx-saber-source-inventory.md#forward-leap-selection-across-titles",
-          "status": {"leap": "missing", "moving": "open"},
-          "notes": "The 300 forward and 280 upward launch belongs to the MP selector. Academy MP dispatch remains disabled."
+          "status": {
+            "leap": "missing",
+            "moving": "open"
+          },
+          "notes": "Academy MP dispatch is active. The specific 300 forward and 280 upward jump-attack request remains unaccounted for in the shared MP selector."
         }
       }
     },
@@ -16811,11 +16841,20 @@
           "reference": "jkx-bots-source-inventory.md"
         },
         "jk3mp": {
-          "source": ["game/ai_main.c:CheckForShorterRoutes"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-bots-source-inventory.md"
+          "source": [
+            "game/ai_main.c:CheckForShorterRoutes"
+          ],
+          "classification": "specialized",
+          "notes": "Rank-gated neighbours compete on remaining trail length with a strict 64-unit margin. JKX skips invalid lengths and the temporary avoidance point.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-bots-source-inventory.md#academy-bot-decision-reconciliation",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/jk2mp/BotRoute.cpp:CheckForShorterRoutes",
+          "reviewed": [
+            "game/ai_main.c:CheckForShorterRoutes"
+          ]
         }
       }
     },
@@ -17547,7 +17586,9 @@
           "excluded": "Campaign actors do not occupy server bot slots."
         },
         "jk3mp": {
-          "gameplay": {"decision": "recorded"},
+          "gameplay": {
+            "decision": "recorded"
+          },
           "revision": "b0efcf9c9",
           "evidence": "jkx-bots-source-inventory.md#academy-ffa-command-qualification",
           "reference": "jkx-bots-source-inventory.md#academy-bot-roster",
@@ -17564,7 +17605,7 @@
           "status": {
             "decision": "partial"
           },
-          "notes": "The server filters converted names, binds the network player definition and submits both hilt and color pairs plus personality forceinfo to the existing legalizer. Six connected bot identities matched server and client. Skill scaling, other characters and team appearances remain unqualified."
+          "notes": "Converted profiles drive model, hilts and Force allocation. Six FFA identities matched. A later Team FFA run checked four red and blue bindings after team assignment. Full roster skill and appearance coverage remains open."
         }
       }
     },
@@ -17601,17 +17642,28 @@
           "excluded": "Campaign actors do not occupy server bot slots."
         },
         "jk3mp": {
-          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "reference": "jkx-bots-source-inventory.md#academy-bot-decision-reconciliation",
           "source": [
             "game/ai_main.c:BotReplyGreetings",
             "game/ai_util.c:BotDoChat",
             "game/ai_util.c:ReadChatGroups"
           ],
-          "classification": "unresolved",
+          "classification": "common",
           "status": {
-            "decision": "open"
+            "decision": "partial"
           },
-          "notes": "Academy dispatch remains disabled. Compare these candidates independently."
+          "notes": "Death and kill groups substitute subject and alternate names. No equivalent se_language gate in BotDoChat. Reply coverage remains unresolved.",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/jk2mp/ai/BotPersonality.cpp:jkxBotPersonality::BotDoChat",
+          "reviewed": [
+            "game/ai_util.c:BotDoChat"
+          ],
+          "gameplay": {
+            "decision": "recorded"
+          },
+          "revision": "cabe35382",
+          "evidence": "jkx-bots-source-inventory.md#academy-ffa-command-qualification",
+          "fixture": "tools/tests/jkx_mp_bots.py"
         }
       }
     },
@@ -17649,18 +17701,24 @@
           "excluded": "Campaign actors do not occupy server bot slots."
         },
         "jk3mp": {
-          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "reference": "jkx-bots-source-inventory.md#academy-bot-decision-reconciliation",
           "source": [
             "game/ai_main.c:PassLovedOneCheck",
             "game/ai_main.c:BotLovedOneDied",
             "game/ai_main.c:BotDeathNotify",
             "game/ai_util.c:ParseEmotionalAttachments"
           ],
-          "classification": "unresolved",
+          "classification": "specialized",
           "status": {
-            "decision": "open"
+            "decision": "partial"
           },
-          "notes": "Academy dispatch remains disabled. Compare these candidates independently."
+          "notes": "The scan checks loved opponents and the death callback tracks revenge. Academy Duel bypasses attachment exclusions. Multi-death sequences remain unqualified.",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/jk2mp/ai/BotPersonality.cpp:jkxBotPersonality::PassLovedOneCheck",
+          "reviewed": [
+            "game/ai_main.c:PassLovedOneCheck",
+            "game/ai_main.c:BotDeathNotify"
+          ]
         }
       }
     },
@@ -17697,17 +17755,23 @@
           "excluded": "Campaign actors do not occupy server bot slots."
         },
         "jk3mp": {
-          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "reference": "jkx-bots-source-inventory.md#academy-bot-decision-reconciliation",
           "source": [
             "game/ai_main.c:BotHasAssociated",
             "game/ai_wpnav.c:GetNearestVisibleWPToItem",
             "game/ai_wpnav.c:CalculateWeightGoals"
           ],
-          "classification": "unresolved",
+          "classification": "common",
           "status": {
-            "decision": "open"
+            "decision": "partial"
           },
-          "notes": "Academy dispatch remains disabled. Compare these candidates independently."
+          "notes": "Nearest visible association uses distance below 64 and absolute vertical separation below 15. The item admission list does not cover every Academy holdable.",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/jk2mp/BotRoute.cpp:BotHasAssociated",
+          "reviewed": [
+            "game/ai_main.c:BotHasAssociated",
+            "game/ai_wpnav.c:GetNearestVisibleWPToItem"
+          ]
         }
       }
     },
@@ -17807,17 +17871,22 @@
           "excluded": "Campaign actors do not occupy server bot slots."
         },
         "jk3mp": {
-          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "reference": "jkx-bots-source-inventory.md#academy-bot-decision-reconciliation",
           "source": [
             "game/ai_main.c:PassWayCheck",
             "game/ai_wpnav.c:CanForceJumpTo",
             "game/ai_wpnav.c:CalculateJumpRoutes"
           ],
-          "classification": "unresolved",
+          "classification": "common",
           "status": {
-            "decision": "open"
+            "decision": "partial"
           },
-          "notes": "Academy dispatch remains disabled. Compare these candidates independently."
+          "notes": "Direction and levitation gate traversal. Automatic jump-link classification across Academy routes remains unresolved.",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/jk2mp/BotRoute.cpp:CheckForShorterRoutes",
+          "reviewed": [
+            "game/ai_main.c:PassWayCheck"
+          ]
         }
       }
     },
@@ -17855,17 +17924,22 @@
           "excluded": "Campaign actors do not occupy server bot slots."
         },
         "jk3mp": {
-          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "reference": "jkx-bots-source-inventory.md#academy-bot-decision-reconciliation",
           "source": [
             "game/ai_main.c:BotDamageNotification",
             "game/ai_main.c:BotCanHear",
             "game/ai_main.c:UpdateEventTracker"
           ],
-          "classification": "unresolved",
+          "classification": "common",
           "status": {
-            "decision": "open"
+            "decision": "partial"
           },
-          "notes": "Academy dispatch remains disabled. Compare these candidates independently."
+          "notes": "Native noise and recent target state inform scans. The 500 ms noise window does not reproduce every Academy event deadline.",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/jk2mp/ai/BotCombat.cpp:jkxBotCombat::ScanForEnemies",
+          "reviewed": [
+            "game/ai_main.c:BotCanHear"
+          ]
         }
       }
     },
@@ -17902,17 +17976,22 @@
           "excluded": "Campaign actors do not occupy server bot slots."
         },
         "jk3mp": {
-          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "reference": "jkx-bots-source-inventory.md#academy-bot-decision-reconciliation",
           "source": [
             "game/ai_main.c:BotChangeViewAngles",
             "game/ai_main.c:BotAimLeading",
             "game/ai_main.c:BotAimOffsetGoalAngles"
           ],
-          "classification": "unresolved",
+          "classification": "common",
           "status": {
-            "decision": "open"
+            "decision": "partial"
           },
-          "notes": "Academy dispatch remains disabled. Compare these candidates independently."
+          "notes": "The command path leads eligible shots and applies skill and personality error. Exact turn progression and accuracy by weapon remain unresolved.",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/mp/ai/Bot.cpp:jkxBot::StandardBotAI",
+          "reviewed": [
+            "game/ai_main.c:BotAimLeading"
+          ]
         }
       }
     },
@@ -18006,15 +18085,20 @@
           "excluded": "Campaign actors do not occupy server bot slots."
         },
         "jk3mp": {
-          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "reference": "jkx-bots-source-inventory.md#academy-bot-decision-reconciliation",
           "source": [
             "game/ai_main.c:BotUseInventoryItem"
           ],
-          "classification": "unresolved",
+          "classification": "specialized",
           "status": {
-            "decision": "open"
+            "decision": "partial"
           },
-          "notes": "Academy dispatch remains disabled. Compare these candidates independently."
+          "notes": "Commands request a medpac, shield, seeker or sentry. The small medpac threshold is 50 instead of 75 and the large medpac has no independent request.",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/mp/ai/Bot.cpp:UseInventoryItem",
+          "reviewed": [
+            "game/ai_main.c:BotUseInventoryItem"
+          ]
         }
       }
     },
@@ -18050,16 +18134,27 @@
           "excluded": "Campaign actors do not occupy server bot slots."
         },
         "jk3mp": {
-          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "reference": "jkx-bots-source-inventory.md#academy-bot-decision-reconciliation",
           "source": [
             "game/ai_main.c:BotAIShutdownClient",
             "game/ai_main.c:BotResetState"
           ],
-          "classification": "unresolved",
+          "classification": "common",
           "status": {
-            "decision": "open"
+            "decision": "partial"
           },
-          "notes": "Academy dispatch remains disabled. Compare these candidates independently."
+          "notes": "OnSpawn resets command state and route. The observed respawn does not cover every disconnect and reused slot.",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/mp/ai/Bot.cpp:jkxBot::Reset",
+          "reviewed": [
+            "game/ai_main.c:BotResetState"
+          ],
+          "gameplay": {
+            "decision": "recorded"
+          },
+          "revision": "cabe35382",
+          "evidence": "jkx-bots-source-inventory.md#academy-ffa-command-qualification",
+          "fixture": "tools/tests/jkx_mp_bots.py"
         }
       }
     }
