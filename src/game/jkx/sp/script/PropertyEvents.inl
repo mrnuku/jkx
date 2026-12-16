@@ -27,6 +27,7 @@ void idEntity::Event_Objective( const char *id, int action ) {
 	idThread::ReturnInt( 0 );
 }
 
+#include "ActorPolicy.h"
 #include "FramePolicy.h"
 
 void idEntity::Event_SetScriptOrigin( const idVec3 &origin ) {
@@ -171,6 +172,12 @@ void idEntity::Event_MakeNonSolid( ) {
 	}
 	// Q3_SetSolid retains projectile contact on a visible non-blocking model.
 	GetPhysics( )->SetContents( IsHidden( ) ? 0 : CONTENTS_CORPSE );
+	const int mask = GetPhysics( )->GetClipMask( );
+	const int updated =
+		jkx::NonSolidClipMask( mask, CONTENTS_BODY, IsType( idAI::Type ), spawnArgs.GetInt( "spawnflags" ) );
+	if ( updated != mask ) {
+		GetPhysics( )->SetClipMask( updated );
+	}
 	idThread::ReturnInt( 1 );
 }
 
