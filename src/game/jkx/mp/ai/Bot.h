@@ -38,6 +38,11 @@ public:
 	bool seekCover					= false;
 	bool retreatToItem				= false;
 	int	 saberThrowTime				= 0;
+	int	 saberPowerTime				= 0;
+	bool saberPower					= false;
+	int	 saberDefendDecideTime		= 0;
+	bool saberDefending				= false;
+	bool meleeStrafeDir				= false;
 	int useTime		   = 0;
 
 	int altChargeTime = 0;

@@ -237,6 +237,22 @@ static_assert( jkx::BotWeaponCanLead( 3 ) == 0 );
 #include "src/game/jkx/jk3mp/PowerDuel.h"
 #include "src/game/jkx/jk3mp/Flag.h"
 #include "src/game/jkx/jk3mp/ai/BotPopulation.h"
+#include "src/game/jkx/jk3mp/ai/BotSaber.h"
+
+static_assert( jkx::BotCycleSaberJK3( 1, 3, 76, true ) );
+static_assert( !jkx::BotCycleSaberJK3( 1, 3, 76, false ) );
+static_assert( jkx::BotCycleSaberJK3( 1, 3, 75, false ) );
+static_assert( !jkx::BotCycleSaberJK3( 2, 2, 41, true ) );
+static_assert( jkx::BotCycleSaberJK3( 2, 2, 40, true ) );
+static_assert( !jkx::BotCycleSaberJK3( 6, 3, 100, true ) );
+static_assert( !jkx::BotCycleSaberJK3( 7, 3, 100, true ) );
+static_assert( !jkx::BotCanThrowJK3( 7, 400, false, 1, 0 ) );
+static_assert( !jkx::BotCanThrowJK3( 1, 400, false, 50, 50 ) );
+static_assert( jkx::BotCanThrowJK3( 6, 129, false, 51, 50 ) );
+static_assert( !jkx::BotCanThrowJK3( 1, 800, false, 51, 50 ) );
+static_assert( jkx::BotCanThrowJK3( 7, 301, true, 51, 100 ) );
+static_assert( !jkx::BotCanThrowJK3( 1, 300, true, 51, 100 ) );
+static_assert( jkx::BotWeaponBlockableJK3( 2 ) && !jkx::BotWeaponBlockableJK3( 12 ) );
 #include "src/game/jkx/mp/ai/BotFlag.h"
 
 static_assert( jkx::CommanderBotCTFAI( 0, false, false ) == jkx::ctfState_t::attacker );
