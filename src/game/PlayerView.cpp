@@ -122,6 +122,7 @@ idPlayerView::idPlayerView() {
 	liquidViewAmount = 0.0f;
 	liquidWashAmount = 0.0f;
 	liquidViewContents = 0;
+	liquidViewLastTime = -1;
 	vrComfort = 0.0f;
 	vrComfortYaw = 0.0f;
 	vrComfortTime = 0;
@@ -315,6 +316,7 @@ void idPlayerView::ClearEffects() {
 
 	fadeTime = 0;
 	bfgVision = false;
+	liquidViewLastTime = -1;
 }
 
 /*
@@ -1069,8 +1071,15 @@ games shade the view underwater. Drawn over the world but under the HUD.
 void idPlayerView::LiquidOverlay( int liquidContents, bool drawWash ) {
 	// Ease in and out rather than snapping. Breaking the surface is fast in life but a hard cut
 	// between two very different images reads as a glitch, so give it about a sixth of a second.
+	const int now = gameLocal.realClientTime;
+	int deltaMsec = gameLocal.msec;
+	if ( liquidViewLastTime >= 0 && now >= liquidViewLastTime ) {
+		deltaMsec = idMath::ClampInt( 0, 100, now - liquidViewLastTime );
+	}
+	liquidViewLastTime = now;
+
 	const float target = liquidContents ? 1.0f : 0.0f;
-	const float step = MS2SEC( gameLocal.msec ) * 6.0f;
+	const float step = MS2SEC( deltaMsec ) * 6.0f;
 	if ( liquidViewAmount < target ) {
 		liquidViewAmount = Min( target, liquidViewAmount + step );
 	} else if ( liquidViewAmount > target ) {
@@ -1560,8 +1569,10 @@ void idPlayerView::RenderPlayerView( idUserInterface *hud, bool menuPaused ) {
 	if ( !view ) {
 		return;
 	}
-	
-	if ( !gameLocal.isMultiplayer ) {
+
+	// a playing camera rig has already made the whole view, lens included
+	// (idCameraRig::Apply); neither a cinematic camera nor the player's fov replaces it
+	if ( !gameLocal.isMultiplayer && !( gameCameraRig.IsActive() && !gameCameraRig.ShowsPlayerView() ) ) {
 		renderView_t *mutableView = player->GetRenderView();
 		if ( mutableView ) {
 			idCamera *camera = player->GetPrivateCameraView();
@@ -1628,6 +1639,10 @@ void idPlayerView::RenderPlayerView( idUserInterface *hud, bool menuPaused ) {
 			SingleView( hud, view, RF_GUI_ONLY );
 		} else SingleView( hud, view );
 	} else {
+// openQ4 BEGIN
+		// the 3D pass latches the underwater state, so hand it over first
+		LiquidOverlay( eyeLiquidContents, false );
+// openQ4 END
 		if ( player->GetInfluenceMaterial() || player->GetInfluenceEntity() ) {
 			pauseSceneValid = false;
 			InfluenceVision( hud, view );
@@ -1641,7 +1656,8 @@ void idPlayerView::RenderPlayerView( idUserInterface *hud, bool menuPaused ) {
 		}
 
 // openQ4 BEGIN
-		LiquidOverlay( eyeLiquidContents );
+		// the flat wash that stands in for the underwater pass, over the world and under the HUD
+		LiquidWash();
 // openQ4 END
 
 		DrawRetainedViewEffects();

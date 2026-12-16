@@ -5414,3 +5414,120 @@ section 21's OpenGL DoF pass timer:
 | Vulkan Mode 1 (`r_vkRenderThread 1`) | 229.04 | 6.65 | 9.05 | PASS |
 | Vulkan Mode 2 (`r_vkRenderThread 2`) | 228.94 | 7.15 | 10.29 | MISS (+0.48 ms) |
 | OpenGL Quality | 190.68 | 9.30 | 13.55 | MISS (+2.63 ms) |
+
+## 43. Vulkan hierarchical state cache, persistent dirty-rect shadow compose & VK-06 closure (VK-06), 11 December 2026
+
+1. **Five-level hierarchical state/descriptor cache (`src/renderer/Vulkan/VulkanStateCache.h`, `r_vkStateCache`, default `1`).**
+   Extended bind deduplication across `view -> light -> space -> material -> stage` scopes covering graphics pipelines, compatible descriptor-set prefixes (`0..5`), per-material image-descriptor memoization (`VK_Exec_ImageDescriptorMemoized`), viewport/scissor/cull/winding/depth/depth-bias/depth-bounds state, and independent `FRONT`/`BACK` stencil state across both classic and shared-domain (`r_rendererShared* 1`) executors. Over 90-frame Quality `2560x1440` windows (`r_vkResourceProfile 1`), skips `71.8–85.1%` of pipeline binds, `80.1–93.0%` of dynamic state calls, `22.8–29.8%` of descriptor binds (`31,706–107,185` descriptor sets), and `35.8–39.8%` of image hash lookups (`43,549–122,090` memo hits), with **0 / 2,073,600 differing pixels** across `airdefense1`, `hub2`, and `convoy1` (classic and shared-domain).
+2. **Persistent dirty-rect composed projected shadow tiles (`src/renderer/Vulkan/vk_ShadowMap.cpp`, `r_vkShadowComposeDirtyRect`, default `1`).**
+   Replaced per-frame full-tile depth copies for cached projected passes with dynamic casters by a bounded 8-tile persistent pool (`VK_SHADOW_MAX_COMPOSE_TILES`) seeded once from the static projected cache and restored via batched `vkCmdCopyImage2` over only the padded (`±8 px`) dirty bounding rectangles modified by the previous frame's dynamic casters, with hardware `vkCmdSetScissor` clamped to the active dirty rect. At Quality `2048x2048` (`r_shadowMapProjectedCSM 0`), `game/hub2` restores `488–575K` of `4.19M` texels (**86.3–88.4% saved**; up to **94.3%**), dropping `shadowCache` GPU time **8.4x** (`135 -> 16 us`, total shadow GPU `0.27 -> 0.16 ms`) and full-frame GPU time by `-136 us` on `hub2` and `-122 us` on `convoy1` with zero dynamic shadow ghosts (`D32_SFLOAT` copy format was tested and rejected at `1.70 vs 1.59 ms`).
+3. **Static index & shadow-volume stream reconciliation (`r_vkStaticGeometry 1`):**
+   Re-verified `63.6%` (`3.38 MB/frame`) ring-traffic reduction on `airdefense1` (`indexBytes -76.3%`, `vertexStreamBytes -62.0%`, `56,445` verify hits with `0` mismatches) and `76.2%` static-geometry hit share on `convoy1` within a bounded `3.3–3.8 MiB` resident pool.
+4. **Paired visible-windowed `ABCD-DCBA` & live ABBA Quality `2560x1440` tails (RTX 4060 `591.74`, `0/0/0 -> 1/1/1`):**
+   - `game/airdefense1`: back-end submit `p50` `7,459 -> 5,628 us` (`-24.5%`), GPU `p50/p99` `3,722/3,903 -> 3,320/3,341 us` (`-10.8% / -14.4%`); live ABBA presented `p50/p99` `7.97/18.63 -> 7.07/17.36 ms` (`-11.3% / -6.8%`).
+   - `game/hub2`: back-end submit `p50` `3,037 -> 2,759 us` (`-9.2%`), GPU `p50/p99` `4,057/4,649 -> 3,922/4,506 us` (`-135 / -143 us`), presented `p95` `30.12 -> 21.87 ms` (`-27.4%`).
+   - `game/convoy1`: back-end submit `p50` `7,989 -> 5,718 us` (`-28.4%`), CPU `p50` `14,074 -> 11,688 us` (`-17.0%`), GPU `p50/p99` `4,753/4,785 -> 4,642/4,658 us` (`-111 / -127 us`), presented `p50/p95/p99` `15.85/29.52/41.30 -> 12.72/23.76/29.43 ms` (`-19.8% / -19.5% / -28.7%`).
+   - Verified `0` `r_vkValidation 1` errors/warnings on NVIDIA RTX 4060 (`591.74`) and Intel Iris Xe (`101.5590`) including `vid_restart` and shared-domain toggles, SP/MP HDR regression pass (`renderer_vulkan_hdr_gameplay.py`), and native unit tests (`renderer_vulkan_state_cache.py`); see [vulkan-resource-profiling.md](vulkan-resource-profiling.md#hierarchical-state-cache-dirty-rect-shadow-compose--vk-06-closure-11-december-2026).
+
+
+## 44. A week-long robustness, correctness and efficiency review, 12 December 2026
+
+Every commit from 5 to 12 December (`526ea6ab0..0416c1e5a`, 160 commits over 1,325 files) was reviewed for robustness, correctness and efficiency, and each finding was checked by a second, adversarial reviewer before anything was changed. Of 437 findings, 11 were refuted, 41 were left as deliberate or not worth changing, and 383 went to fixing. 355 are fixed, 16 partly, 1 was already fixed and 11 are deferred to owner decisions (see 44.6). A second pass applied changes one fix needed in another area's files, closed reviewer follow-ups and cleared GCC 13 warnings on lines new in the window.
+
+### 44.1 Files, saves and storage (Windows non-ASCII profiles)
+
+- Engine paths on Windows are ANSI code page text; several new boundaries treated them as UTF-8. Durable writes (settings, journal, checkpoints), save moves, the multi-view demo library, the video encoder, the level-load cache writer and the Game Options storage tools now decode the ANSI code page, use the narrow `std::filesystem::path` constructor and catch filesystem exceptions, so a profile such as `C:\Users\José` no longer makes Clear Cache, saves or settings writes fail or terminate the game. Folder-picker results are converted back to the code page and refused when they cannot be represented. DBCS trail bytes (cp932/936/949/950) are no longer rewritten as separators.
+- Game Options no longer walks the whole cache on every refresh: the measured size is cached and re-measured when the page opens and after Clear Cache, which now also covers the `generated/` tree 0.15.0 left under the save folder.
+- Recommendation for the owner: a UTF-8 `activeCodePage` application manifest would remove this class of problem, but changes every narrow path API at once.
+
+### 44.2 Input, console and multiplayer
+
+- Default binds work again on non-Latin and German layouts: physical keys whose layout keycode has no ASCII meaning map by scancode to the US key (as in 0.15.0); text input is unchanged.
+- Remote-admin Apply no longer joins its settings with `;` into one rcon line (the server ran it as a single command, so the first setting swallowed the rest). The client sends one validated `serverAdminApply` request, offered only when the server advertises `si_uiTargetProtocol` 4 or later; an older 0.16 development server gets a localized "Server update required." and nothing is sent. The server also orders rcon redirect output and command execution correctly.
+- One-time config migrations bring 0.15.0 values forward: `g_simpleItems` absorbs `g_mpFlatOpponentWeapons` (`g_simpleItemsStylesMigrated`), and the retuned volumetric defaults and `com_levelLoadPreloadMaxEntries` move only when a config still holds the exact 0.15.0 values (`com_releaseDefaultsMigrated`).
+
+### 44.3 Renderer (OpenGL, Vulkan, ray tracing)
+
+- The three items left open by the 7 December review are fixed: light-grid images load under `r_vkRenderThread 1`, borrowed tri-surface index and silhouette blocks are never freed by the borrower (native ownership test added), and raw GL framebuffer binds keep the state cache in step.
+- Deformed surfaces now carry real bounds, so cascade rejection no longer culls them wrongly; freed lights forget their adaptive shadow tier before the handle is reused.
+- Vulkan: the RT cinematic pre-pass shares the executor's residency record (no stale or duplicate uploads), optional light-grid and irradiance-cache pipelines are checked by every consumer, shadow-ray self-exclusion matches the G-buffer for `noSelfShadow` entities and the view weapon, the blue-noise table is generated once per module (about 85 ms saved per RT init), depth images request `TRANSFER_SRC` only where the device supports it, and async pipeline warm-up is cancelled before the join at shutdown.
+- `RunParallelFor` raises a worker failure once every worker has stopped and keeps the loading screen alive while it drains; its callers release batch handles and purge half-finished models on that error.
+
+### 44.4 Game, camera rigs and AI
+
+- Camera rigs present as a sampled alternate view, so rig playback above the tic rate no longer judders, and authored cuts reset temporal history.
+- Monsters no longer chase a multiplayer player's stale spawn-time AAS location; AI, bot, Horde and physics fixes keep retail behaviour where a change was accidental.
+
+### 44.5 Apple mobile, build and CI
+
+- The iOS/visionOS build compiles and links (Meson Objective-C++ arguments, C++ standard, C linkage); render resolution is written as a percent; the engine thread holds the POSIX main-thread identity while SDL pumping, windows and the clipboard stay on the UIKit thread; `openq4://continue` loads the newest save through a registered `loadNewestGame` command.
+- CI self-tests for the Apple bundle and IPA tools run in Commit Validation and Push Verification.
+
+### 44.6 Verification and left for later
+
+- Verification: MSVC debug build of every target, Linux GCC 13 build, native Meson tests, the Python contract sweep and regenerated SPIR-V headers (`vk_shader_header_pin.py`). Apple sources were reviewed but not compiled; a hosted `macos-15` run of `apple-mobile-build.yml` is still needed.
+- Left for later (owner decisions): `r_screenshotFormat` 0.15.0 configs keep TGA; render-thread sampler-state writes in the opt-in `r_vkRenderThread` modes (serialise them or split lookup identity from live sampler state); the VR profile hold time and desktop baseline after an in-VR engine reload; the Apple workflow push trigger; full-restart window preservation on iOS; a UTF-8 code page manifest on Windows. Runtime checks that need hardware (non-Latin keyboards, VR headsets, iOS devices, HDR displays) remain open.
+
+## 45. Weapon scope cold/warm optimization & cross-engine efficiency round, 15 December 2026
+
+An optimization, bug-fix, and refinement round focused on eliminating cold-start and steady-state framerate drops when opening retained weapon scopes (Machinegun, Railgun, Nailgun, and vehicle scopes) alongside targeted renderer, game/BSE, collision, audio, and framework optimizations (zero SP savegame or MP wire/demo format changes).
+
+### 45.1 Weapon scope & retained UI pipeline optimizations
+
+1. **Analytical vector tessellation & gradient fast paths (`src/ui/retained/Vector.cpp`, `src/ui/retained/Document.{h,cpp}`, `tools/ui/build_retained_scopes.py`, `content/baseoq4/pak0/guis/weapons/nailgun_scope.rui`):**
+   - Added exact piecewise-linear `PaintType::Diamond` evaluation (quadrant/stop early-outs, zero `hypot`), precomputed radial/linear gradient stop tables with `lowConstStop`/`highConstStop` constant-color early-outs, direct `PaintType::Solid` rectangle emit, convex 3/4-vertex `libtess2` bypass in `Fill()`, and O(N) `Coverage::Emit`.
+   - Added analytical concentric polar ring tessellation (`EmitRadialRect`) with angular sector culling (`[sectorStart, sectorCount]`) and min-step-8 power-of-2 dyadic interior tiling (< `0.5/255` error), cutting `focus-feather` geometry from **39,818 → 2,888** vertices on Machinegun and **40,777 → 2,536** vertices on Nailgun in under `1.05 ms` and isolating static Nailgun haze into `outer-haze-still`.
+2. **Compact 16-byte vertex cache & async background scope warming (`src/ui/retained/VectorCompile.h`, `src/ui/retained/VectorElement.{h,cpp}`, `src/ui/UserInterfaceRetained.{h,cpp}`, `src/game/gamesys/RetainedScope.h`, `src/game/Game_local.cpp`, `src/game/Weapon.{h,cpp}`, `src/framework/Session.cpp`):**
+   - Replaced 48-byte `VectorVertex` storage with 16-byte `PackedVectorVertex` (`float x, y; uint16_t r, g, b, a`) inside a process-wide thread-safe 64 MiB LRU `SharedMeshCache` (purged on `ui_antialias` change), shrinking all three scopes combined from **41.8 MiB → 15.5 MiB** and eliminating per-view recompilation.
+   - Prefetched gameplay scope documents into `parsedDocumentCache` in both SP and MP and launched asynchronous background warming (`UI_RetainedWarmGameplayScopes`) on worker threads via transient warm views (destroyed on completion) so cold first-zoom hits the warm mesh cache.
+   - Standalone unwarmed CPU benchmark (`openq4-retained-ui-benchmark --scope ... 30 2560 1440`): Machinegun `cold_vector_compile_ms` `40.2 → 33.1 ms` (`held_kb` `35.0 → 26.1 MB`, `-25.5%`), Railgun `50.3 → 30.6 ms` (`-39.2%`, `51.0 → 38.1 MB`, `-25.3%`), Nailgun `73.6 → 41.6 ms` (`-43.5%`, `64.5 → 52.9 MB`, `-18.0%`).
+3. **Direct quarter/half-resolution masked backdrop blur & single-pass shader precache (`content/baseoq4/pak0/glprogs/glsl/retained_blur.glslfp`, `src/renderer/BuiltinModelPreviewShader.h`, `src/renderer/MaterialProgramSource.cpp`, `src/renderer/Material.cpp`, `src/renderer/draw_arb2.cpp`, `src/ui/retained/Runtime.{h,cpp}`, `src/ui/RetainedUI.cpp`):**
+   - Added a built-in `_retained/blurMaskedResolve` shader (aperture `discard` for `alpha < 1/510`) and `_retainedBlur/quarter{Down,H,V}` + `_retainedBlurMasked{Q,H}/<slot>` materials with a 4×4 box prefilter in `retained_blur.glslfp`.
+   - Enabled `SoftenBackdropMaskedDirect` at quarter resolution (`Max(1, (W+2)/4)` × `Max(1, (H+2)/4)`, `sigma >= 10`, any viewport `>= 16×16` including non-multiple-of-4 windowed viewports such as `2538×1312`) and half resolution (`6 <= sigma < 10`) with deferred masked backdrop forwarding (`L2 → L1` before `InvalidateFrame()`), immediate first-frame layer caching on non-warming views (`AllowImmediateLayerCache() = !warming` eliminating the Frame 2 re-draw spike), and stale-slot reclamation.
+   - Replaced transient GLSL precache stages in `draw_arb2.cpp` with persistent shareable `precachedRetainedStages[2]` (`glslProgramShareable = true`) and wired Vulkan async pipeline warm-up (`VK_GuiExecutor_StartAsyncPipelineWarmup`) for `glsl/retained_blur.glsl` and `_retained/blurMaskedResolve`, eliminating cold first-zoom shader compilation on both APIs.
+
+### 45.2 Quiet-machine 2560×1440 (`2538×1312` client) weapon scope benchmarks
+
+Measured on `game/airdefense1` (NVIDIA RTX 4060 Laptop `591.74`, quiet host, `r_multiSamples 0`, `ui_retained 1`, frozen world with live per-frame yaw/lock reticle updates) against baseline `f51206fba`:
+
+| OpenGL `2560x1440` (`2538x1312` client) | Baseline (`f51206fba`) | Candidate | Delta |
+| --- | ---: | ---: | ---: |
+| Unzoomed `drawMs` mean / p99 | 5.587 / 10.301 ms | 6.083 / 8.449 ms | +0.496 / -1.852 ms |
+| **Machinegun** cold peak `drawMs` (`totalMs`) | 60.98 (75.53) ms | **26.24** (40.53) ms | **-57.0%** (-46.3%) |
+| Machinegun Frame 2 `drawMs` | 16.50 ms | **6.22 ms** | **-62.3%** |
+| Machinegun warm `drawMs` mean / p99 | 7.150 / 15.264 ms | **5.736 / 7.864 ms** | **-19.8% / -48.5%** |
+| Machinegun scope UI CPU / verts | 1.086 ms / 39,818 | **0.212 ms / 96** | **-80.5% / -99.8%** |
+| **Railgun** cold peak `drawMs` (`totalMs`) | 93.89 (107.13) ms | **50.20** (63.24) ms | **-46.5%** (-41.0%) |
+| Railgun Frame 2 `drawMs` | 19.39 ms | **6.14 ms** | **-68.3%** |
+| Railgun warm `drawMs` mean / p99 | 8.605 / 16.924 ms | **5.639 / 7.829 ms** | **-34.5% / -53.7%** |
+| Railgun scope UI CPU / verts | 1.611 ms / 54,753 | **0.255 ms / 4,928** | **-84.2% / -91.0%** |
+| **Nailgun** cold peak `drawMs` (`totalMs`) | 86.87 (99.24) ms | **42.85** (55.58) ms | **-50.7%** (-44.0%) |
+| Nailgun Frame 2 `drawMs` | 24.44 ms | **4.86 ms** | **-80.1%** |
+| Nailgun warm `drawMs` mean / p99 | 7.973 / 15.619 ms | **5.308 / 7.104 ms** | **-33.4% / -54.5%** |
+| Nailgun scope UI CPU / verts | 1.347 ms / 64,545 | **0.317 ms / 1,590** | **-76.5% / -97.5%** |
+| Live weapon switch + zoom peak `drawMs` (`totalMs`) | 34.36 (45.41) ms | **17.27** (26.54) ms | **-49.7%** (-41.6%) |
+
+| Vulkan `2560x1440` (`2538x1312` client) | Baseline (`f51206fba`) | Candidate | Delta |
+| --- | ---: | ---: | ---: |
+| Unzoomed `drawMs` mean / p99 | 3.333 / 6.949 ms | **2.792 / 4.236 ms** | **-16.2% / -39.0%** |
+| **Machinegun** cold peak `drawMs` (`totalMs`) | 173.28 (189.52) ms | **15.18** (30.09) ms | **-91.2%** (-84.1%) |
+| Machinegun Frame 2 `drawMs` | 13.13 ms | **2.17 ms** | **-83.5%** |
+| Machinegun warm `drawMs` mean / p99 | 6.039 / 23.248 ms | **2.737 / 4.263 ms** | **-54.7% / -81.7%** |
+| Machinegun scope UI CPU / verts | 1.721 ms / 39,818 | **0.194 ms / 96** | **-88.7% / -99.8%** |
+| **Railgun** cold peak `drawMs` (`totalMs`) | 104.50 (120.44) ms | **45.26** (57.92) ms | **-56.7%** (-51.9%) |
+| Railgun Frame 2 `drawMs` | 22.51 ms | **3.42 ms** | **-84.8%** |
+| Railgun warm `drawMs` mean / p99 | 8.475 / 19.459 ms | **3.160 / 4.919 ms** | **-62.7% / -74.7%** |
+| Railgun scope UI CPU / verts | 2.601 ms / 54,753 | **0.271 ms / 4,928** | **-89.6% / -91.0%** |
+| **Nailgun** cold peak `drawMs` (`totalMs`) | 107.26 (123.50) ms | **38.24** (52.23) ms | **-64.3%** (-57.7%) |
+| Nailgun Frame 2 `drawMs` | 29.31 ms | **2.86 ms** | **-90.2%** |
+| Nailgun warm `drawMs` mean / p99 | 8.410 / 22.880 ms | **2.798 / 4.155 ms** | **-66.7% / -81.8%** |
+| Nailgun scope UI CPU / verts | 2.574 ms / 64,545 | **0.288 ms / 1,590** | **-88.8% / -97.5%** |
+
+All three scopes verified `direct_masks_mean: 1.0`, `backdrop_fallbacks: 0`, and visual split-frame parity on both OpenGL and Vulkan (razor-sharp central aperture, smooth concentric peripheral blur, zero banding or seam artifacts).
+
+### 45.3 Cross-engine renderer, game, collision, sound & framework optimizations
+
+- **Vulkan & OpenGL renderers (`vk_Backend.cpp`, `vk_GuiExecutor.cpp`, `vk_Image.cpp`, `vk_ShadowMap.cpp`, `vk_RenderThread.cpp`, `gl_RenderTexture.cpp`, `ModernGLExecutor.cpp`, `RenderWorld.cpp`, `ImageManager.cpp`, `Material.cpp`):** fused `RC_SET_RENDERTEXTURE` + `RC_CLEAR_RENDERTARGET`/`RC_COPY_RENDER` into single dynamic-rendering `LOAD_OP_CLEAR` transitions; routed `idImage::SubImageUpload` through the persistent staging ring instead of per-upload transient VMA buffers; fast-pathed `VK_Exec_UploadTriGeometry`; throttled `VK_ShadowMap_PublishLiveVramSample` to every 30 frames; made `R_RenderThread_OnRenderThread` lock-free; cached `configuredDrawBuffers` in `idRenderTexture::MakeCurrent`; skipped `UpdateForcedAmbientLight` work when `r_forceAmbient <= 0`; added hash lookup to `idImageManager::ScratchImage`; added constant-op folding and evaluation fast paths in `idMaterial`.
+- **Game, BSE, physics, HUD & bots (`BSE*.cpp`, `Player.cpp`, `PlayerView.cpp`, `Subtitles.inl`, `Weapon{Railgun,Nailgun}.cpp`, `VehicleParts.cpp`, `Clip.cpp`, `Entity.cpp`, `Bot*.cpp`, `AAS_tactical.cpp`):** added dirty-state gating across player HUD, input overlay, zoom GUI, railgun/nailgun scopes, vehicle cursor GUIs, and subtitle layout (`SubtitleState.h`/`Subtitles.inl`); cached liquid-overlay materials and bot control-zone triggers; optimized BSE emitter/owner updates and `rvElectricityParticle`; streamlined `idClip::Contents` and `idEntity::TouchTriggers`.
+- **Framework, collision, sound, allocator & UI state (`CollisionModel_*.cpp`, `snd_emitter.cpp`, `Heap.cpp`, `Dict.cpp`, `Parser.cpp`, `PrivateCommand.h`, `CVarSystem.cpp`, `DeclManager.cpp`, `ParallelJobSystem.cpp`, `UserInterface.cpp`, `retained/State.cpp`):** switched CM `checkcount` to `uint32_t` with wraparound reset (`AdvanceCheckCount`), deferred `CM_ResolveMaterialType` to the winning hit polygon, and split `ContentsTrmVolume` out of line from point-contents checks; cached per-emitter liquid-submersion queries in `idSoundEmitterLocal::Update`; added unchanged-value fast path in `idDict::Set` and incremental state diffing in `retained/State.cpp`; guarded `idParser::ReadDefineParms` against recursive macro blowups (`TOKEN_FL_RECURSIVE_DEFINE` + `MAX_MACRO_EXPANSIONS`); reduced private-CVar scan passes; hashed `FindLoadedDeclFile`; reduced job-system wakeups to match promoted work; and aligned per-module memory-stat counters.
+- **Verification:** all 15 targeted Meson suites (`openq4-ui-scope-paint-{machinegun,railgun,nailgun}`, `openq4-ui-retained-screens-{optics,loading-hud,menus}`, `openq4-retained-ui`, `openq4-ui-state`, `openq4-material-compiler`, `openq4-vulkan-material-{sources,cache}`, `openq4-dict-identity`, `openq4-job-system`, `openq4-aas-tactical-game`, `openq4-ui-presentation`), 13 Python contract suites (`ui_retained_{gate,scopes,layer_pool}.py`, `renderer_{hardening,render_thread,vulkan_material_resources,vulkan_shadow_compatibility}.py`, `material_constant_registers_contract.py`, `performance_cvar_defaults.py`, `parallel_job_system.py`, `crosshair_cvar_refresh_contract.py`, `roadmap_index_contract.py`, `repository_path_portability.py`), `source_charset_integrity.py`, `build_retained_scopes.py --check`, and live staged `game/airdefense1` validation probes under `r_ignoreGLErrors 0` and `r_vkValidation 1` passed with `0` errors.

@@ -2,6 +2,7 @@
 #pragma hdrstop
 
 #include "Game_local.h"
+#include "gamesys/RetainedScope.h"
 #include "physics/PhysicsTelemetry.h"
 
 #include "../idlib/NumericString.h"
@@ -2368,7 +2369,18 @@ void idGameLocal::LoadMap( const char *mapName, int randseed ) {
 		} else {
 			mapFilePath.SetFileExtension( "map" );
 		}
-		if ( !mapFile->Parse( mapFilePath ) ) {
+		bool useEntityOnlyParse = false;
+		if ( cvarSystem->GetCVarBool( "com_fastMapParse" ) ) {
+			idStr cmPath = mapFilePath;
+			cmPath.SetFileExtension( "cm" );
+			idStr cmcPath = cmPath;
+			cmcPath += "c";
+			if ( fileSystem->ReadFile( cmPath.c_str(), NULL ) >= 0 ||
+				 ( cvarSystem->GetCVarBool( "com_binaryRead" ) && fileSystem->ReadFile( cmcPath.c_str(), NULL ) >= 0 ) ) {
+				useEntityOnlyParse = true;
+			}
+		}
+		if ( !mapFile->Parse( mapFilePath, false, false, true, useEntityOnlyParse ) ) {
 			delete mapFile;
 			mapFile = NULL;
 			Error( "Couldn't load %s", mapName );
@@ -2580,9 +2592,38 @@ void idGameLocal::LoadMap( const char *mapName, int randseed ) {
 	playerPVS.i = -1;
 	playerConnectedAreas.i = -1;
 
-	// load navigation system for all the different monster sizes
-	for( i = 0; i < aasNames.Num(); i++ ) {
-		aasList[ i ]->Init( idStr( mapFileName ).SetFileExtension( aasNames[ i ] ).c_str(), mapFile->GetGeometryCRC() );
+	// load navigation system for all the different monster sizes (parsed in parallel when jobs are enabled)
+	if ( aasNames.Num() > 1 && common->GetParallelWorkerCount() > 0 ) {
+		const unsigned int geomCRC = mapFile->GetGeometryCRC();
+		idList<idStr> aasFileNames;
+		idList<const char *> batchNames;
+		idList<int> batchSlots;
+		aasFileNames.SetNum( aasNames.Num() );
+		for ( i = 0; i < aasNames.Num(); i++ ) {
+			aasFileNames[ i ] = idStr( mapFileName ).SetFileExtension( aasNames[ i ] );
+			if ( !aasList[ i ]->MatchesLoadedFile( aasFileNames[ i ], geomCRC ) ) {
+				batchNames.Append( aasFileNames[ i ].c_str() );
+				batchSlots.Append( i );
+			}
+		}
+		idList<idAASFile *> batchFiles;
+		batchFiles.SetNum( batchNames.Num() );
+		if ( batchNames.Num() > 0 ) {
+			AASFileManager->LoadAASBatch( batchNames.Ptr(), batchNames.Num(), geomCRC, batchFiles.Ptr() );
+		}
+		int batchCursor = 0;
+		for ( i = 0; i < aasNames.Num(); i++ ) {
+			if ( batchCursor < batchSlots.Num() && batchSlots[ batchCursor ] == i ) {
+				aasList[ i ]->InitWithLoadedFile( aasFileNames[ i ], geomCRC, batchFiles[ batchCursor ] );
+				batchCursor++;
+			} else {
+				aasList[ i ]->Init( aasFileNames[ i ], geomCRC );
+			}
+		}
+	} else {
+		for( i = 0; i < aasNames.Num(); i++ ) {
+			aasList[ i ]->Init( idStr( mapFileName ).SetFileExtension( aasNames[ i ] ).c_str(), mapFile->GetGeometryCRC() );
+		}
 	}
 
 // RAVEN BEGIN
@@ -3062,6 +3103,121 @@ void idGameLocal::MapPopulate( int instance ) {
 	}
 }
 
+extern void G_PrefetchModelDefAnimsRecursive( const idList<idStr> &modelDefNames );
+
+static void G_PrefetchMapAnimsFromMapFile( const idMapFile *mapFile, bool isMultiplayerMode ) {
+	if ( mapFile == NULL || common->GetParallelWorkerCount() <= 0 ) {
+		return;
+	}
+
+	idList<idStr> entityDefQueue;
+	idHashIndex entityDefVisited;
+	idList<idStr> modelDefNames;
+	idHashIndex modelDefVisited;
+	entityDefQueue.SetGranularity( 128 );
+	modelDefNames.SetGranularity( 128 );
+
+	auto addEntityDef = [&]( const char *name ) {
+		if ( name == NULL || !name[ 0 ] ) {
+			return;
+		}
+		const int key = entityDefVisited.GenerateKey( name, false );
+		for ( int i = entityDefVisited.First( key ); i != -1; i = entityDefVisited.Next( i ) ) {
+			if ( entityDefQueue[ i ].Icmp( name ) == 0 ) {
+				return;
+			}
+		}
+		const int idx = entityDefQueue.Append( name );
+		entityDefVisited.Add( key, idx );
+	};
+
+	auto addModelDef = [&]( const char *name ) {
+		if ( name == NULL || !name[ 0 ] ) {
+			return;
+		}
+		// Skip static model file paths (.lwo/.ase/.ma/.md5mesh/.md5r) — only modelDef decls hold anims.
+		if ( idStr::FindChar( name, '.' ) >= 0 ) {
+			return;
+		}
+		const int key = modelDefVisited.GenerateKey( name, false );
+		for ( int i = modelDefVisited.First( key ); i != -1; i = modelDefVisited.Next( i ) ) {
+			if ( modelDefNames[ i ].Icmp( name ) == 0 ) {
+				return;
+			}
+		}
+		const int idx = modelDefNames.Append( name );
+		modelDefVisited.Add( key, idx );
+	};
+
+	addEntityDef( isMultiplayerMode ? "player_marine_mp" : "player_marine" );
+
+	const int numEntities = mapFile->GetNumEntities();
+	for ( int i = 0; i < numEntities; i++ ) {
+		const idMapEntity *ent = mapFile->GetEntity( i );
+		if ( ent == NULL ) {
+			continue;
+		}
+		const idDict &epairs = ent->epairs;
+		addEntityDef( epairs.GetString( "classname" ) );
+		addModelDef( epairs.GetString( "model" ) );
+		const idKeyValue *kv = epairs.MatchPrefix( "def_" );
+		while ( kv != NULL ) {
+			addEntityDef( kv->GetValue().c_str() );
+			kv = epairs.MatchPrefix( "def_", kv );
+		}
+		kv = epairs.MatchPrefix( "model_" );
+		while ( kv != NULL ) {
+			addModelDef( kv->GetValue().c_str() );
+			kv = epairs.MatchPrefix( "model_", kv );
+		}
+	}
+
+	// Walk entityDef raw decl texts without triggering decl parses to discover
+	// inherited entityDefs, nested def_* spawns (weapons/heads/projectiles),
+	// and referenced modelDefs across the entire map.
+	idList<char> textBuf;
+	for ( int q = 0; q < entityDefQueue.Num(); q++ ) {
+		const char *declFile = NULL;
+		int declLine = 0;
+		const int len = declManager->GetDeclSourceText( DECL_ENTITYDEF, entityDefQueue[ q ].c_str(), NULL, 0, &declFile, &declLine );
+		if ( len <= 0 ) {
+			continue;
+		}
+		textBuf.SetNum( len + 1, false );
+		if ( declManager->GetDeclSourceText( DECL_ENTITYDEF, entityDefQueue[ q ].c_str(), textBuf.Ptr(), textBuf.Num() ) != len ) {
+			continue;
+		}
+
+		idLexer scan;
+		scan.LoadMemory( textBuf.Ptr(), len, declFile ? declFile : "<entityDef>", declLine );
+		scan.SetFlags( DECL_LEXER_FLAGS );
+		if ( !scan.SkipUntilString( "{" ) ) {
+			continue;
+		}
+		idToken keyTok;
+		idToken valTok;
+		while ( scan.ReadToken( &keyTok ) ) {
+			if ( keyTok == "}" ) {
+				break;
+			}
+			if ( keyTok == "{" ) {
+				scan.SkipBracedSection( false );
+				continue;
+			}
+			if ( !scan.ReadToken( &valTok ) ) {
+				break;
+			}
+			if ( keyTok.Icmp( "inherit" ) == 0 || keyTok.Icmpn( "def_", 4 ) == 0 ) {
+				addEntityDef( valTok.c_str() );
+			} else if ( keyTok.Icmp( "model" ) == 0 || keyTok.Icmpn( "model_", 6 ) == 0 ) {
+				addModelDef( valTok.c_str() );
+			}
+		}
+	}
+
+	G_PrefetchModelDefAnimsRecursive( modelDefNames );
+}
+
 /*
 ===================
 idGameLocal::InitFromNewMap
@@ -3177,6 +3333,7 @@ void idGameLocal::InitFromNewMap( const char *mapName, idRenderWorld *renderWorl
 	scriptMsec = Sys_Milliseconds() - phaseStartMsec;
 	phaseStartMsec = Sys_Milliseconds();
 
+	G_PrefetchMapAnimsFromMapFile( mapFile, IsMultiplayerMode() );
 	MapPopulate();
 	populateMsec = Sys_Milliseconds() - phaseStartMsec;
 	phaseStartMsec = Sys_Milliseconds();
@@ -3197,6 +3354,9 @@ void idGameLocal::InitFromNewMap( const char *mapName, idRenderWorld *renderWorl
 	// snapshot on clients; load their media with the map instead
 	if ( isMultiplayer && MPGameTypeHasAny( gameType, GTF_HORDE ) ) {
 		rvHordeGameState::PrecacheRoster();
+		if ( isServer ) {
+			mpGame.HordeOnMapLoad();
+		}
 	}
 	EndMapMediaPrecache();
 	mpPrecacheMsec = Sys_Milliseconds() - phaseStartMsec;
@@ -4447,13 +4607,16 @@ void idGameLocal::CacheDictionaryMedia( const idDict *dict ) {
 				|| !idStr::Icmp( kv->GetKey(), "gui_inventory" ) ) {
 				// unfortunate flag names, they aren't actually a gui
 			} else {
-				if ( RememberMapMediaPrecache( "gui", kv->GetValue() ) ) {
+				const char *guiPath = !idStr::Icmp( kv->GetKey(), "gui_zoom" )
+					? OpenQ4_ResolveScopePrecachePath( kv->GetValue().c_str() )
+					: kv->GetValue().c_str();
+				if ( RememberMapMediaPrecache( "gui", guiPath ) ) {
 					continue;
 				}
 				const double mediaProfileStart = OpenQ4_BeginMapMediaPrecacheCall();
-				declManager->MediaPrint( "Precaching gui %s\n", kv->GetValue().c_str() );
+				declManager->MediaPrint( "Precaching gui %s\n", guiPath );
 				// Media discovery must not orphan interactive/menu GUI instances.
-				uiManager->FindGui( kv->GetValue().c_str(), true, false, true );
+				uiManager->FindGui( guiPath, true, false, true );
 				OpenQ4_EndMapMediaPrecacheCall( MAP_MEDIA_GUI, mediaProfileStart );
 			}
 		} else if ( MATCH( "texture" ) ) {
@@ -4886,6 +5049,12 @@ for client spectating others, get the pvs of spectated
 ================
 */
 pvsHandle_t idGameLocal::GetClientPVS( idPlayer *player, pvsType_t type ) {
+	// Retail answers every request with the normal PVS, so playerConnectedAreas has always
+	// been the PVS cut to the portal-connected areas. Monster dormancy (DoDormantTests) and
+	// BSE inConnectedArea are tuned to that set, not to every portal-connected area.
+	if ( type == PVS_CONNECTED_AREAS ) {
+		type = PVS_NORMAL;
+	}
 	if ( player->GetPrivateCameraView() ) {
 		return pvs.SetupCurrentPVS( player->GetPrivateCameraView()->GetPVSAreas(), player->GetPrivateCameraView()->GetNumPVSAreas(), type );
 	} else if ( camera ) {
@@ -11332,7 +11501,7 @@ idGameLocal::GetEffect
 Get the handle of the effect with the given name
 ================
 */
-const idDecl *idGameLocal::GetEffect ( const idDict& args, const char* effectName, const rvDeclMatType* materialType ) {
+const idDecl *idGameLocal::GetEffect ( const idDict& args, const char* effectName, const rvDeclMatType* materialType, const idMaterial* material ) {
 	const char *effectFile = NULL;
 	const idDecl* effectDecl = NULL;
 
@@ -11372,7 +11541,12 @@ const idDecl *idGameLocal::GetEffect ( const idDict& args, const char* effectNam
 			// implicit decls; in multiplayer one cannot go on the wire, so fall
 			// back to the plain impact as the material had no effect of its own.
 			if ( effectDecl && !( isMultiplayer && effectDecl->IsImplicit() ) ) {
-				return effectDecl;
+				// openQ4: preserve explicit sand/dirt/gravel keys authored on the entity def itself;
+				// map rock/concrete fallbacks on sand/terrain surfaces through terrain_effects_openq4.
+				if ( G_IsExplicitLooseTerrainTypeName( materialType->GetName() ) ) {
+					return effectDecl;
+				}
+				return G_ResolveTerrainEffectVariant( args, effectName, effectDecl, materialType, material );
 			}
 		}
 	}
@@ -11408,7 +11582,7 @@ const idDecl *idGameLocal::GetEffect ( const idDict& args, const char* effectNam
 		if ( effectFile && *effectFile ) {
 			effectDecl = ( const idDecl * )declManager->FindEffect( effectFile, false );
 			if ( effectDecl ) {
-				return effectDecl;
+				return G_ResolveTerrainEffectVariant( args, effectName, effectDecl, materialType, material );
 			}
 		}
 	}
@@ -11418,7 +11592,7 @@ const idDecl *idGameLocal::GetEffect ( const idDict& args, const char* effectNam
 		if ( effectFile && *effectFile ) {
 			effectDecl = ( const idDecl * )declManager->FindEffect( effectFile, false );
 			if ( effectDecl ) {
-				return effectDecl;
+				return G_ResolveTerrainEffectVariant( args, effectName, effectDecl, materialType, material );
 			}
 		}
 
@@ -11441,7 +11615,8 @@ const idDecl *idGameLocal::GetEffect ( const idDict& args, const char* effectNam
 	}
 
 	// game_mp lets the decl manager default a missing effect; game_sp does not
-	return ( const idDecl * )declManager->FindEffect( effectFile, isMultiplayer );
+	effectDecl = ( const idDecl * )declManager->FindEffect( effectFile, isMultiplayer );
+	return G_ResolveTerrainEffectVariant( args, effectName, effectDecl, materialType, material );
 }
 
 // openQ4 BEGIN
@@ -13067,7 +13242,12 @@ idEntity* idGameLocal::HitScan(
 				penetrations++;
 				start = isMultiplayer ? traceCollisionPoint + dir * 0.5f
 									  : ( penetrateDamageable ? collisionPoint + dir * 4.0f : collisionPoint );
-				additionalIgnore = actualHitEnt ? actualHitEnt : ent;
+				// An attachment's combat model is owned by its body, so ignoring the body skips
+				// both and the actor takes one hit, as in the SDK. Any other part bound to the
+				// actor is ignored itself, so the next trace cannot stop on it again.
+				const bool actorOwnsPart = actualHitEnt != NULL && actualHitEnt->IsType( idAFAttachment::GetClassType() ) &&
+					static_cast<idAFAttachment *>( actualHitEnt )->GetBody() == ent;
+				additionalIgnore = ( actualHitEnt && !actorOwnsPart ) ? actualHitEnt : ent;
 				damageScale *= penetrate;
 				continue;
 			}

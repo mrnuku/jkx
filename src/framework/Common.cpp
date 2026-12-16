@@ -37,6 +37,9 @@ If you have questions concerning this license or the applicable additional terms
 #if defined( __APPLE__ )
 #include <TargetConditionals.h>
 #endif
+#if defined( __APPLE__ ) && TARGET_OS_IPHONE
+#include "../sys/posix/posix_public.h"	// Posix_AdoptMainThread
+#endif
 //#include "../renderer/Image.h"
 #include "../bse/BSE_API.h"
 #include "../imagetools/ImageTools.h"
@@ -53,6 +56,8 @@ If you have questions concerning this license or the applicable additional terms
 #include "ParallelJobSystem.h"
 #include "LevelEditor.h"
 #include "Updater.h"
+#include "VRConfigProfile.h"
+#include "VRSystemLocal.h"
 #include "openq4_build_id_generated.h"
 #include "DurableFile.h"
 #include "SettingsPersistence.h"
@@ -95,6 +100,7 @@ void Sys_SDL_KeepWindowResponsive( void );
 void openQ4_PrintFramePacingSnapshot( const char *reason );
 void openQ4_RecordMultiplayerFramePacing( void );
 void Session_FinishPendingSave();
+bool Common_HasStartupVariable( const char *match );
 #ifndef ID_DEDICATED
 void Session_DeclareMultiplayerMenuGameCVars( void );
 #endif
@@ -147,6 +153,7 @@ static const char *com_performancePresetValueStrings[] = { "balanced", "minimum"
 idCVar com_performancePreset( "com_performancePreset", "balanced", CVAR_ARCHIVE | CVAR_SYSTEM, "coherent system performance preset: minimum, lowpower (both without shadows), low, performance, balanced, enhanced, quality, ultra, maximum (everything on, no frame-rate target)", com_performancePresetValueStrings, idCmdSystem::ArgCompletion_String<com_performancePresetArgs> );
 idCVar com_performancePresetCheck( "com_performancePresetCheck", "", CVAR_ARCHIVE | CVAR_SYSTEM | CVAR_NOCHEAT, "the performance preset system version this configuration last checked; a different version shows the system check before the main menu (see performancePresetCheck)" );
 idCVar com_purgeAll( "com_purgeAll", "0", CVAR_BOOL | CVAR_ARCHIVE | CVAR_SYSTEM, "purge everything between level loads" );
+idCVar com_fastMapParse( "com_fastMapParse", "1", CVAR_BOOL | CVAR_SYSTEM, "use zero-primitive-allocation entity-only .map parsing when precompiled collision data exists" );
 idCVar com_WriteSingleDeclFile( "com_WriteSingleDeclFile", "0", CVAR_SYSTEM | CVAR_BOOL, "write a packed decl file after startup or map loads; use com_singleDeclFileWriteMode for openQ4 or exact-retail game-type coverage" );
 idCVar com_memoryMarker( "com_memoryMarker", "-1", CVAR_INTEGER | CVAR_SYSTEM | CVAR_INIT, "used as a marker for memory stats" );
 idCVar com_preciseTic( "com_preciseTic", "1", CVAR_BOOL|CVAR_SYSTEM, "run one game tick every async thread update" );
@@ -197,6 +204,7 @@ idCVar com_updateLoadSize( "com_updateLoadSize", "0", CVAR_BOOL | CVAR_SYSTEM | 
 idCVar com_videoRam( "com_videoRam", "64", CVAR_INTEGER | CVAR_SYSTEM | CVAR_NOCHEAT | CVAR_ARCHIVE, "holds the last amount of detected video ram" );
 idCVar com_activeGameModule( "com_activeGameModule", "", CVAR_SYSTEM | CVAR_NOCHEAT, "active game module (game_sp/game_mp)" );
 idCVar com_nextGameModule( "com_nextGameModule", "", CVAR_SYSTEM | CVAR_NOCHEAT, "internal one-shot game module override for reloadEngine" );
+idCVar com_residentGameModeSwitch( "com_residentGameModeSwitch", "1", CVAR_SYSTEM | CVAR_BOOL, "keep game_<arch> resident and switch SP/MP mode in place when the filesystem layout is unchanged" );
 idCVar com_platformProfile( "com_platformProfile", "default", CVAR_SYSTEM | CVAR_INIT, "startup platform profile (default, steamdeck, couch or ios)" );
 
 static bool openQ4_IsValidGameModuleName( const char *moduleName );
@@ -212,6 +220,8 @@ static idCVar vr_weaponOffsetDefaultMigrated( "vr_weaponOffsetDefaultMigrated", 
 static idCVar vr_hudHeightDefaultMigrated( "vr_hudHeightDefaultMigrated", "0", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_BOOL, "one-time migration flag for the VR HUD height that moved below the line of sight" );
 static idCVar vr_hudWidthDefaultMigrated( "vr_hudWidthDefaultMigrated", "0", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_BOOL, "one-time migration flag for enlarging the VR floating HUD width" );
 static idCVar s_audioDefaultsMigrated( "s_audioDefaultsMigrated", "0", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_INTEGER, "number of one-time audio default migrations already applied" );
+static idCVar g_simpleItemsStylesMigrated( "g_simpleItemsStylesMigrated", "0", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_BOOL, "one-time migration flag for g_simpleItems taking over g_mpFlatOpponentWeapons" );
+static idCVar com_releaseDefaultsMigrated( "com_releaseDefaultsMigrated", "0", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_INTEGER, "number of one-time migrations of defaults retuned after 0.15.0 already applied" );
 
 static void Common_MigrateLegacyConsoleAllowCVar( void ) {
 	idCVar *legacyAllowConsole = cvarSystem->Find( "com_allowConsole" );
@@ -458,6 +468,44 @@ static void Common_MigrateLegacyAutoSwitchDefault( void ) {
 
 /*
 ==================
+Common_MigrateLegacySimpleItems
+
+0.15.0's g_simpleItems ran from 0 to 3, 3 being the colored pickups with the
+upward sweep, and a separate g_mpFlatOpponentWeapons colored the weapons
+opponents hold. g_simpleItems now holds both: 3 is the colored pickups with
+the held weapons, 4 the swept pickups and 5 the swept pickups with the held
+weapons. No code declares g_mpFlatOpponentWeapons any more, so a config that
+still carries it predates the change: its pair moves to the matching style,
+once. 0 and 1 have no held-weapon variant and stay. A style given on the
+command line is already in the new numbering.
+==================
+*/
+static void Common_MigrateLegacySimpleItems( void ) {
+	if ( g_simpleItemsStylesMigrated.GetBool() ) {
+		return;
+	}
+	const idCVar *legacyHeldWeapons = cvarSystem->Find( "g_mpFlatOpponentWeapons" );
+	if ( legacyHeldWeapons != NULL && ( legacyHeldWeapons->GetFlags() & CVAR_STATIC ) == 0 &&
+		!Common_HasStartupVariable( "g_simpleItems" ) ) {
+		const int style = cvarSystem->GetCVarInteger( "g_simpleItems" );
+		const bool heldWeapons = legacyHeldWeapons->GetBool();
+		int migrated = style;
+		if ( style == 3 ) {
+			migrated = heldWeapons ? 5 : 4;
+		} else if ( style == 2 && heldWeapons ) {
+			migrated = 3;
+		}
+		if ( migrated != style ) {
+			common->Printf( "Migrating legacy multiplayer item config: g_simpleItems %d with g_mpFlatOpponentWeapons %d -> g_simpleItems %d\n",
+				style, heldWeapons ? 1 : 0, migrated );
+			cvarSystem->SetCVarInteger( "g_simpleItems", migrated, CVAR_ARCHIVE );
+		}
+	}
+	g_simpleItemsStylesMigrated.SetBool( true );
+}
+
+/*
+==================
 Common_MigrateLegacyAudioDefaults
 
 Archived audio defaults that turned out wrong; changing a default reaches new
@@ -523,6 +571,49 @@ static void Common_MigrateLegacyAudioDefaults( void ) {
 		cvarSystem->SetCVarInteger( "s_openALHRTF", 1, CVAR_ARCHIVE );
 	}
 	s_audioDefaultsMigrated.SetInteger( OPENQ4_AUDIO_DEFAULTS_MIGRATION_STEPS );
+}
+
+/*
+==================
+Common_MigrateLegacyReleaseDefaults
+
+Archived defaults retuned after 0.15.0; a changed default reaches new installs
+only. com_releaseDefaultsMigrated counts the steps already applied, and each
+step rewrites only the exact 0.15.0 value, once.
+
+Step 1:
+- Volumetric lighting was retuned as a set (r_volumetricIntensity 12 -> 24,
+  r_volumetricAnisotropy 0.35 -> 0.52, r_volumetricSunIntensity 0.08 -> 0.24,
+  r_froxelVolumetricDensity 0.00012 -> 0.00006). The four move together and
+  only while all four hold the 0.15.0 values: one changed value means the set
+  was tuned by hand.
+- com_levelLoadPreloadMaxEntries 64, 0.15.0's default and maximum, -> 512.
+==================
+*/
+static const int OPENQ4_RELEASE_DEFAULTS_MIGRATION_STEPS = 1;
+
+static void Common_MigrateLegacyReleaseDefaults( void ) {
+	const int applied = com_releaseDefaultsMigrated.GetInteger();
+	if ( applied >= OPENQ4_RELEASE_DEFAULTS_MIGRATION_STEPS ) {
+		return;
+	}
+	if ( applied < 1 ) {
+		if ( cvarSystem->GetCVarFloat( "r_volumetricIntensity" ) == 12.0f
+				&& cvarSystem->GetCVarFloat( "r_volumetricAnisotropy" ) == 0.35f
+				&& cvarSystem->GetCVarFloat( "r_volumetricSunIntensity" ) == 0.08f
+				&& cvarSystem->GetCVarFloat( "r_froxelVolumetricDensity" ) == 0.00012f ) {
+			common->Printf( "Migrating legacy volumetric lighting config to the retuned set: r_volumetricIntensity 24, r_volumetricAnisotropy 0.52, r_volumetricSunIntensity 0.24, r_froxelVolumetricDensity 0.00006\n" );
+			cvarSystem->SetCVarString( "r_volumetricIntensity", "24.0", CVAR_ARCHIVE );
+			cvarSystem->SetCVarString( "r_volumetricAnisotropy", "0.52", CVAR_ARCHIVE );
+			cvarSystem->SetCVarString( "r_volumetricSunIntensity", "0.24", CVAR_ARCHIVE );
+			cvarSystem->SetCVarString( "r_froxelVolumetricDensity", "0.00006", CVAR_ARCHIVE );
+		}
+		if ( cvarSystem->GetCVarInteger( "com_levelLoadPreloadMaxEntries" ) == 64 ) {
+			common->Printf( "Migrating legacy level-load config: com_levelLoadPreloadMaxEntries 64 -> 512\n" );
+			cvarSystem->SetCVarInteger( "com_levelLoadPreloadMaxEntries", 512, CVAR_ARCHIVE );
+		}
+	}
+	com_releaseDefaultsMigrated.SetInteger( OPENQ4_RELEASE_DEFAULTS_MIGRATION_STEPS );
 }
 
 static int commonLastPresentationCap = -1;
@@ -1303,6 +1394,8 @@ public:
 	virtual void				PrintFramePacingSnapshot( const char *reason );
 	virtual void				LoadingCheckpoint( void );
 	virtual void				StartupCheckpoint( void );
+	virtual int					GetParallelWorkerCount( void ) const;
+	virtual void				RunParallelFor( int count, void ( *func )( int index, void *userData ), void *userData, int minGrain = 1, bool pumpLoading = false );
 	virtual void				DPrintf( const char *fmt, ... ) id_attribute((format(printf,2,3)));
 	virtual void				Warning( const char *fmt, ... ) id_attribute((format(printf,2,3)));
 	virtual void				DWarning( const char *fmt, ...) id_attribute((format(printf,2,3)));
@@ -1378,6 +1471,8 @@ static idStr Common_BuildPlatformProfileConfigName( const char *profileName ) {
 public:
 	void						WriteConfiguration( void );
 	bool						RemountCampaign( const char *gameDir, const char *gameBase );
+	bool						CanSwitchGameModeInPlace( const char *requestedModule ) const;
+	void						SwitchGameModeInPlace( const char *requestedModule, bool &oldShutdownComplete, bool &newInitStarted );
 private:
 	void						FilterLangList( idStrList* list, idStr lang );
 
@@ -1400,6 +1495,7 @@ private:
 	idStrList					errorList;
 
 	intptr_t					gameDLL;
+	idStr						loadedGameDLLPath;
 	idCVarCompletionSnapshot	gameModuleCompletions;	// captured when gameDLL loaded
 	bool						gameShutdownCalled;
 	bool						gameShutdownAfterDeclsCalled;
@@ -1870,6 +1966,212 @@ void idCommonLocal::StartupCheckpoint( void ) {
 
 /*
 ==================
+idCommonLocal::GetParallelWorkerCount
+==================
+*/
+int idCommonLocal::GetParallelWorkerCount( void ) const {
+	if ( !jobSystem.IsInitialized() || jobSystem.IsSynchronous() ) {
+		return 0;
+	}
+	return static_cast<int>( jobSystem.GetWorkerThreadCount() );
+}
+
+// Main thread only: set while it runs RunParallelFor items, or updates the
+// loading screen, beside the workers. An Error() there unwinds only, as it
+// does on a worker, so the session is not stopped under running workers;
+// RunParallelFor raises it.
+static int com_parallelForItemDepth = 0;
+
+/*
+==================
+idCommonLocal::RunParallelFor
+
+An item that throws, or calls Error() on any thread, stops the claiming of
+further items, as does a loading screen update that fails between chunks.
+Once every worker has stopped, the first such error is raised on the main
+thread with Error(), as the serial loop would have raised it.
+==================
+*/
+void idCommonLocal::RunParallelFor( int count, void ( *func )( int index, void *userData ), void *userData, int minGrain, bool pumpLoading ) {
+	if ( count <= 0 || func == NULL ) {
+		return;
+	}
+
+	const int grain = ( minGrain > 1 ) ? minGrain : 1;
+	const int workerCount = GetParallelWorkerCount();
+	if ( count <= grain || workerCount <= 0 || !Common_OnMainThread() ) {
+		for ( int i = 0; i < count; ++i ) {
+			func( i, userData );
+			if ( pumpLoading && ( ( i + 1 ) % grain ) == 0 ) {
+				LoadingCheckpoint();
+			}
+		}
+		return;
+	}
+
+	const int totalChunks = ( count + grain - 1 ) / grain;
+	const int dispatchWorkers = Min( workerCount, totalChunks - 1 );
+	if ( dispatchWorkers <= 0 ) {
+		for ( int i = 0; i < count; ++i ) {
+			func( i, userData );
+			if ( pumpLoading && ( ( i + 1 ) % grain ) == 0 ) {
+				LoadingCheckpoint();
+			}
+		}
+		return;
+	}
+
+	struct parallelForState_t {
+		int						count;
+		int						grain;
+		void					( *func )( int index, void *userData );
+		void *					userData;
+		std::atomic<int>		nextIndex;
+		std::atomic<bool>		failed;
+		bool					checkpointFailed;	// main thread only
+		char					error[MAX_PRINT_MSG_SIZE];	// written once, by the first failure
+
+		// first item of the next chunk, or -1 once the items are gone or one failed
+		int Claim( void ) {
+			if ( failed.load( std::memory_order_relaxed ) ) {
+				return -1;
+			}
+			const int start = nextIndex.fetch_add( grain, std::memory_order_relaxed );
+			return ( start < count ) ? start : -1;
+		}
+		void Fail( const char *message ) {
+			if ( !failed.exchange( true, std::memory_order_acq_rel ) ) {
+				idStr::Copynz( error, message, sizeof( error ) );
+			}
+		}
+		void RunChunk( int start, bool mainThread ) {
+			const int end = Min( start + grain, count );
+			if ( mainThread ) {
+				com_parallelForItemDepth++;
+			}
+			try {
+				for ( int i = start; i < end; ++i ) {
+					func( i, userData );
+				}
+			} catch ( const idException &e ) {
+				Fail( e.error );
+			} catch ( const std::exception &e ) {
+				Fail( e.what() );
+			} catch ( ... ) {
+				Fail( "RunParallelFor: an item threw an unknown exception" );
+			}
+			if ( mainThread ) {
+				com_parallelForItemDepth--;
+			}
+		}
+		// The loading screen between chunks, on the main thread. An Error()
+		// there is held like an item's, so the session is not stopped under
+		// running workers; once it has failed it is not updated again.
+		void Checkpoint( idCommonLocal *owner ) {
+			if ( checkpointFailed ) {
+				return;
+			}
+			com_parallelForItemDepth++;
+			try {
+				owner->LoadingCheckpoint();
+			} catch ( const idException &e ) {
+				checkpointFailed = true;
+				Fail( e.error );
+			} catch ( const std::exception &e ) {
+				checkpointFailed = true;
+				Fail( e.what() );
+			} catch ( ... ) {
+				checkpointFailed = true;
+				Fail( "RunParallelFor: the loading screen threw an unknown exception" );
+			}
+			com_parallelForItemDepth--;
+		}
+	};
+
+	parallelForState_t state;
+	state.count = count;
+	state.grain = grain;
+	state.func = func;
+	state.userData = userData;
+	state.nextIndex.store( 0, std::memory_order_relaxed );
+	state.failed.store( false, std::memory_order_relaxed );
+	state.checkpointFailed = false;
+	state.error[0] = '\0';
+
+	auto workerEntry = []( const idJobContext &context ) {
+		parallelForState_t *s = static_cast<parallelForState_t *>( context.data );
+		for ( int start = s->Claim(); start >= 0; start = s->Claim() ) {
+			s->RunChunk( start, false );
+		}
+	};
+
+	std::unique_ptr<idJobList> list = jobSystem.CreateJobList(
+		"RunParallelFor",
+		static_cast<std::size_t>( dispatchWorkers ),
+		0,
+		idJobPriority::HIGH );
+	if ( list == NULL ) {
+		for ( int i = 0; i < count; ++i ) {
+			func( i, userData );
+			if ( pumpLoading && ( ( i + 1 ) % grain ) == 0 ) {
+				LoadingCheckpoint();
+			}
+		}
+		return;
+	}
+
+	bool addedAll = true;
+	for ( int w = 0; w < dispatchWorkers; ++w ) {
+		if ( !list->AddJob( workerEntry, &state ) ) {
+			addedAll = false;
+			break;
+		}
+	}
+
+	if ( !addedAll || list->Submit() != idJobSubmitResult::ACCEPTED ) {
+		for ( ;; ) {
+			const int start = state.nextIndex.fetch_add( grain, std::memory_order_relaxed );
+			if ( start >= count ) {
+				break;
+			}
+			const int end = Min( start + grain, count );
+			for ( int i = start; i < end; ++i ) {
+				func( i, userData );
+			}
+			if ( pumpLoading ) {
+				LoadingCheckpoint();
+			}
+		}
+		return;
+	}
+
+	// Main thread participates in work-stealing and keeps loading presentation
+	// responsive between slices and while draining the last workers.
+	for ( int start = state.Claim(); start >= 0; start = state.Claim() ) {
+		state.RunChunk( start, true );
+		if ( pumpLoading ) {
+			state.Checkpoint( this );
+		}
+	}
+
+	if ( pumpLoading ) {
+		while ( !list->TryWait() ) {
+			state.Checkpoint( this );
+			std::this_thread::sleep_for( std::chrono::milliseconds( 1 ) );
+		}
+	}
+	// a worker entry the job system cancelled had claimed nothing, so only a
+	// recorded failure leaves items undone
+	list->Wait();
+	if ( state.failed.load( std::memory_order_acquire ) ) {
+		// what the workers queued first: their warnings, or a fatal error
+		Common_FlushOffMainThreadPrints();
+		Error( "%s", state.error );
+	}
+}
+
+/*
+==================
 idCommonLocal::DPrintf
 
 prints message that only shows up if the "developer" cvar is set
@@ -2070,17 +2372,21 @@ void idCommonLocal::Error( const char *fmt, ... ) {
 
 	int code = ERP_DROP;
 
-	if ( !Common_OnMainThread() ) {
-		// The error unwind belongs to the main thread. Record the message and
-		// unwind this thread only; its owner re-raises it on the main thread.
+	const bool onMainThread = Common_OnMainThread();
+	if ( !onMainThread || com_parallelForItemDepth > 0 ) {
+		// The error unwind belongs to the main thread, outside parallel items.
+		// Record the message and unwind this thread only; its owner re-raises
+		// it on the main thread (RunParallelFor once its workers have stopped).
 		char msg[MAX_PRINT_MSG_SIZE];
 		va_start( argptr, fmt );
 		idStr::vsnPrintf( msg, sizeof( msg ), fmt, argptr );
 		va_end( argptr );
 		msg[sizeof( msg ) - 1] = '\0';
-		char warning[MAX_PRINT_MSG_SIZE];
-		idStr::snPrintf( warning, sizeof( warning ), "error off the main thread: %s", msg );
-		Common_QueueOffMainThread( true, warning );
+		if ( !onMainThread ) {
+			char warning[MAX_PRINT_MSG_SIZE];
+			idStr::snPrintf( warning, sizeof( warning ), "error off the main thread: %s", msg );
+			Common_QueueOffMainThread( true, warning );
+		}
 		throw idException( msg );
 	}
 
@@ -2386,7 +2692,19 @@ void idCommonLocal::ParseCommandLine( int argc, const char **argv ) {
 	droppingCurrentCommand = false;
 	// API says no program path
 	for ( i = 0; i < argc; i++ ) {
-		if ( argv[ i ][ 0 ] == '+' ) {
+		if ( idStr::Icmp( argv[ i ], "--portable" ) == 0 ) {
+			droppingCurrentCommand = false;
+			if ( com_numConsoleLines >= MAX_CONSOLE_LINES ) {
+				droppedCommands = true;
+				droppingCurrentCommand = true;
+				continue;
+			}
+			com_consoleLines[ com_numConsoleLines ].Clear();
+			com_consoleLines[ com_numConsoleLines ].AppendArg( "set" );
+			com_consoleLines[ com_numConsoleLines ].AppendArg( "fs_portable" );
+			com_consoleLines[ com_numConsoleLines ].AppendArg( "1" );
+			com_numConsoleLines++;
+		} else if ( argv[ i ][ 0 ] == '+' ) {
 			droppingCurrentCommand = false;
 			if ( com_numConsoleLines >= MAX_CONSOLE_LINES ) {
 				droppedCommands = true;
@@ -2504,7 +2822,7 @@ before the filesystem is started, but all other sets should
 be after execing the config and default.
 ==================
 */
-static bool Common_HasStartupVariable( const char *match ) {
+bool Common_HasStartupVariable( const char *match ) {
 	if ( match == NULL || match[ 0 ] == '\0' ) {
 		return false;
 	}
@@ -2935,8 +3253,20 @@ static bool Common_SettingsSaveDirectory( std::string& directory, std::string& e
 		return false;
 	}
 	size_t prefix = 0;
+	// What the qpath rules below check. fs_savepath is ANSI code page text on
+	// Windows, where the second byte of a DBCS character can be 0x5C ('\\') or
+	// 0x7C ('|'): a byte inside such a character is no separator, and the rules
+	// see the character as a plain one.
+	std::string checkedRoot = root;
 #ifdef _WIN32
-	for ( char& c : root ) if ( c == '\\' ) c = '/';
+	for ( size_t i = 0; i < root.size(); ++i ) {
+		if ( IsDBCSLeadByte( static_cast<BYTE>( root[i] ) ) && i + 1 < root.size() ) {
+			checkedRoot[i] = checkedRoot[i + 1] = '_';
+			++i;
+		} else if ( root[i] == '\\' ) {
+			root[i] = checkedRoot[i] = '/';
+		}
+	}
 	if ( root.size() >= 3 && ( ( root[0] >= 'A' && root[0] <= 'Z' ) || ( root[0] >= 'a' && root[0] <= 'z' ) ) &&
 		root[1] == ':' && root[2] == '/' ) {
 		prefix = 3;
@@ -2952,9 +3282,12 @@ static bool Common_SettingsSaveDirectory( std::string& directory, std::string& e
 		error = "configuration save root must be an absolute native path";
 		return false;
 	}
-	if ( root.size() > prefix && root.back() == '/' ) root.pop_back();
+	if ( root.size() > prefix && root.back() == '/' ) {
+		root.pop_back();
+		checkedRoot.pop_back();
+	}
 	const char *reason = NULL;
-	if ( root.size() > prefix && !FS_ValidateRelativeWritePath( root.c_str() + prefix, &reason ) ) {
+	if ( root.size() > prefix && !FS_ValidateRelativeWritePath( checkedRoot.c_str() + prefix, &reason ) ) {
 		error = std::string( "invalid configuration save root: " ) + reason;
 		return false;
 	}
@@ -2984,6 +3317,111 @@ bool Common_SettingsPersistencePaths( std::string& journal, std::string& lock, s
 	lock = resolvedLock;
 	error.clear();
 	return true;
+}
+
+typedef bool ( *cvarWriteOverrideFn_t )( const char *name, const char *liveValue, idStr &outValue, void *userData );
+extern void CVar_WriteFlaggedVariablesFiltered( int flags, const char *setCmd, idFile *f, cvarWriteOverrideFn_t overrideFn, void *userData );
+
+static bool Common_VRBaseConfigCVarOverride( const char *name, const char *liveValue, idStr &outValue, void *userData ) {
+	(void)userData;
+	return VRConfigProfile_ResolveBaseConfigCVar( name, liveValue, outValue );
+}
+
+static const char *Common_VRBaseConfigKeyOverride( int keyNum, const char *liveBinding, void *userData ) {
+	(void)userData;
+	return VRConfigProfile_ResolveBaseConfigKey( keyNum, liveBinding );
+}
+
+bool Common_ReadSettingsFile( const char *filename, std::string &outBytes ) {
+	outBytes.clear();
+	if ( filename == NULL || filename[0] == '\0' ) {
+		return false;
+	}
+	std::string directory, error;
+	if ( Common_SettingsSaveDirectory( directory, error ) ) {
+		const std::string path = directory + filename;
+		const openq4::DurableReadResult status = openq4::DurableReadExact( path, openq4::DurableFileMaxBytes, outBytes, error );
+		if ( status == openq4::DurableReadResult::Present ) {
+			return true;
+		}
+		if ( status == openq4::DurableReadResult::Missing ) {
+			return false;
+		}
+	}
+	if ( fileSystem != NULL && fileSystem->IsInitialized() ) {
+		char *buf = NULL;
+		const int len = fileSystem->ReadFile( filename, reinterpret_cast<void **>( &buf ), NULL );
+		if ( len >= 0 && buf != NULL ) {
+			outBytes.assign( buf, static_cast<size_t>( len ) );
+			fileSystem->FreeFile( buf );
+			return true;
+		}
+	}
+	return false;
+}
+
+bool Common_WriteVRConfigOverlayOnly( std::string &error ) {
+	if ( UI_SettingsBlocksConfigWrite() ) {
+		error = "settings recovery blocks configuration writes";
+		return false;
+	}
+	std::string journal, lock;
+	if ( !Common_SettingsPersistencePaths( journal, lock, error ) ) {
+		return false;
+	}
+	openq4::DurableFileLease lease;
+	if ( !lease.TryAcquire( lock, error ) ) {
+		return false;
+	}
+	std::string pending;
+	const openq4::DurableReadResult status = openq4::DurableReadExact( journal, openq4::DurableFileMaxBytes, pending, error );
+	if ( status == openq4::DurableReadResult::Failed ) return false;
+	if ( status == openq4::DurableReadResult::Present ) {
+		error = "settings recovery journal blocks configuration writes";
+		return false;
+	}
+	const std::string vrDestination = journal.substr( 0, journal.find_last_of( '/' ) + 1 ) + VR_CONFIG_FILE;
+	idCheckedConfigMemory vrMemory( "vr-configuration" );
+	VRConfigProfile_WriteOverlay( &vrMemory );
+	if ( vrMemory.Failed() ) {
+		error = "VR configuration serialization failed or exceeded its size limit";
+		return false;
+	}
+	const std::string vrBytes( vrMemory.GetDataPtr(), vrMemory.Length() );
+	Common_CreateSettingsParent( vrDestination );
+	const bool committed = openq4::DurableReplaceExact( vrDestination, vrBytes, error );
+	if ( fileSystem != NULL ) {
+		fileSystem->ClearDirCache();
+	}
+	return committed;
+}
+
+bool Common_RemoveVRConfigOverlayFile( std::string &error ) {
+	if ( UI_SettingsBlocksConfigWrite() ) {
+		error = "settings recovery blocks configuration writes";
+		return false;
+	}
+	std::string journal, lock;
+	if ( !Common_SettingsPersistencePaths( journal, lock, error ) ) {
+		return false;
+	}
+	openq4::DurableFileLease lease;
+	if ( !lease.TryAcquire( lock, error ) ) {
+		return false;
+	}
+	std::string pending;
+	const openq4::DurableReadResult status = openq4::DurableReadExact( journal, openq4::DurableFileMaxBytes, pending, error );
+	if ( status == openq4::DurableReadResult::Failed ) return false;
+	if ( status == openq4::DurableReadResult::Present ) {
+		error = "settings recovery journal blocks configuration writes";
+		return false;
+	}
+	const std::string vrDestination = journal.substr( 0, journal.find_last_of( '/' ) + 1 ) + VR_CONFIG_FILE;
+	const bool removed = openq4::DurableRemoveExact( vrDestination, error );
+	if ( fileSystem != NULL ) {
+		fileSystem->ClearDirCache();
+	}
+	return removed;
 }
 
 bool idCommonLocal::WriteConfigToFileChecked( const char *filename, bool coordinatorOwnsLock, std::string& error ) {
@@ -3049,8 +3487,24 @@ bool idCommonLocal::WriteConfigToFileChecked( const char *filename, bool coordin
 	out.Encode( (const byte *)compressed.GetDataPtr(), compressed.Length() );
 	memory.Printf( "// %s\n", out.c_str() );
 #endif
-	idKeyInput::WriteBindings( &memory );
-	cvarSystem->WriteFlaggedVariables( CVAR_ARCHIVE, "seta", &memory );
+	const bool splitVRProfile = ( idStr::Icmp( filename, CONFIG_FILE ) == 0 && VRConfigProfile_IsActive() );
+	if ( splitVRProfile ) {
+		const std::string vrDestination = journal.substr( 0, journal.find_last_of( '/' ) + 1 ) + VR_CONFIG_FILE;
+		idCheckedConfigMemory vrMemory( "vr-configuration" );
+		VRConfigProfile_WriteOverlay( &vrMemory );
+		if ( vrMemory.Failed() ) { error = "VR configuration serialization failed or exceeded its size limit"; return false; }
+		const std::string vrBytes( vrMemory.GetDataPtr(), vrMemory.Length() );
+		Common_CreateSettingsParent( vrDestination );
+		if ( !openq4::DurableReplaceExact( vrDestination, vrBytes, error ) ) {
+			fileSystem->ClearDirCache();
+			return false;
+		}
+		idKeyInput::WriteBindingsFiltered( &memory, Common_VRBaseConfigKeyOverride, NULL );
+		CVar_WriteFlaggedVariablesFiltered( CVAR_ARCHIVE, "seta", &memory, Common_VRBaseConfigCVarOverride, NULL );
+	} else {
+		idKeyInput::WriteBindings( &memory );
+		cvarSystem->WriteFlaggedVariables( CVAR_ARCHIVE, "seta", &memory );
+	}
 	if ( memory.Failed() ) { error = "configuration serialization failed or exceeded its size limit"; return false; }
 	const std::string bytes( memory.GetDataPtr(), memory.Length() );
 	Common_CreateSettingsParent( destination );
@@ -4974,6 +5428,95 @@ static void Com_JobsStats_f( const idCmdArgs &args ) {
 		static_cast<unsigned long long>( metrics.totalWaitMicroseconds ) );
 }
 
+static void Com_VerifyFastMapParse_f( const idCmdArgs &args ) {
+	idFileList *mapFiles = fileSystem->ListFilesTree( "maps", ".map", true );
+	if ( mapFiles == NULL ) {
+		common->Warning( "verifyFastMapParse FAILED: could not enumerate maps" );
+		return;
+	}
+	const char *filter = ( args.Argc() > 1 ) ? args.Argv( 1 ) : NULL;
+	int checked = 0;
+	int failed = 0;
+	int totalFullMs = 0;
+	int totalFastMs = 0;
+
+	for ( int i = 0; i < mapFiles->GetNumFiles(); i++ ) {
+		const char *path = mapFiles->GetFile( i );
+		if ( filter != NULL && filter[0] != '\0' && idStr::FindText( path, filter, false ) < 0 ) {
+			continue;
+		}
+		idMapFile fullMap;
+		idMapFile fastMap;
+
+		const int t0 = Sys_Milliseconds();
+		const bool fullOk = fullMap.Parse( path );
+		const int t1 = Sys_Milliseconds();
+		const bool fastOk = fastMap.Parse( path, false, false, true, true );
+		const int t2 = Sys_Milliseconds();
+
+		totalFullMs += ( t1 - t0 );
+		totalFastMs += ( t2 - t1 );
+		checked++;
+
+		if ( !fullOk || !fastOk ) {
+			common->Warning( "verifyFastMapParse MISMATCH %s: parse ok full=%d fast=%d", path, fullOk ? 1 : 0, fastOk ? 1 : 0 );
+			failed++;
+			continue;
+		}
+		if ( fullMap.GetGeometryCRC() != fastMap.GetGeometryCRC() ) {
+			common->Warning( "verifyFastMapParse MISMATCH %s: crc full=0x%08x fast=0x%08x",
+				path, fullMap.GetGeometryCRC(), fastMap.GetGeometryCRC() );
+			failed++;
+			continue;
+		}
+		if ( fullMap.GetNumEntities() != fastMap.GetNumEntities() ) {
+			common->Warning( "verifyFastMapParse MISMATCH %s: pre-resolve entities full=%d fast=%d",
+				path, fullMap.GetNumEntities(), fastMap.GetNumEntities() );
+			failed++;
+			continue;
+		}
+		fullMap.Resolve();
+		fastMap.Resolve();
+		if ( fullMap.GetNumEntities() != fastMap.GetNumEntities() ) {
+			common->Warning( "verifyFastMapParse MISMATCH %s: post-resolve entities full=%d fast=%d",
+				path, fullMap.GetNumEntities(), fastMap.GetNumEntities() );
+			failed++;
+			continue;
+		}
+		bool entityDiff = false;
+		for ( int e = 0; e < fullMap.GetNumEntities() && !entityDiff; e++ ) {
+			const idDict &a = fullMap.GetEntity( e )->epairs;
+			const idDict &b = fastMap.GetEntity( e )->epairs;
+			if ( a.GetNumKeyVals() != b.GetNumKeyVals() ) {
+				common->Warning( "verifyFastMapParse MISMATCH %s: ent %d key count full=%d fast=%d",
+					path, e, a.GetNumKeyVals(), b.GetNumKeyVals() );
+				entityDiff = true;
+				break;
+			}
+			for ( int k = 0; k < a.GetNumKeyVals(); k++ ) {
+				const idKeyValue *ka = a.GetKeyVal( k );
+				const idKeyValue *kb = b.GetKeyVal( k );
+				if ( ka->GetKey().Cmp( kb->GetKey() ) != 0 || ka->GetValue().Cmp( kb->GetValue() ) != 0 ) {
+					common->Warning( "verifyFastMapParse MISMATCH %s: ent %d kv %d ('%s'='%s' vs '%s'='%s')",
+						path, e, k, ka->GetKey().c_str(), ka->GetValue().c_str(), kb->GetKey().c_str(), kb->GetValue().c_str() );
+					entityDiff = true;
+					break;
+				}
+			}
+		}
+		if ( entityDiff ) {
+			failed++;
+		}
+	}
+	fileSystem->FreeFileList( mapFiles );
+
+	if ( failed == 0 && checked > 0 ) {
+		common->Printf( "verifyFastMapParse PASS maps=%d fullMs=%d fastMs=%d\n", checked, totalFullMs, totalFastMs );
+	} else {
+		common->Warning( "verifyFastMapParse FAILED maps=%d failed=%d fullMs=%d fastMs=%d", checked, failed, totalFullMs, totalFastMs );
+	}
+}
+
 static void Com_JobsSelfTest_f( const idCmdArgs &args ) {
 	( void )args;
 	bool passed = jobSystem.IsInitialized();
@@ -5684,15 +6227,20 @@ void Com_ReloadGameModule_f( const idCmdArgs &args ) {
 	bool swapFailed = false;
 	bool oldShutdownComplete = false;
 	bool newInitStarted = false;
+	const bool tryInPlace = commonLocal.CanSwitchGameModeInPlace( requestedModule.c_str() );
 	try {
-		// Flush pending archived edits (e.g. Create Server settings) before ShutdownGame/InitGame replays openQ4Config.cfg.
-		commonLocal.WriteConfiguration();
-		GLimp_PreserveWindowOnShutdown( true );
-		commonLocal.ShutdownGame( true );
-		oldShutdownComplete = true;
-		GLimp_PreserveWindowOnShutdown( false );
-		newInitStarted = true;
-		commonLocal.InitGame();
+		if ( tryInPlace ) {
+			commonLocal.SwitchGameModeInPlace( requestedModule.c_str(), oldShutdownComplete, newInitStarted );
+		} else {
+			// Flush pending archived edits (e.g. Create Server settings) before ShutdownGame/InitGame replays openQ4Config.cfg.
+			commonLocal.WriteConfiguration();
+			GLimp_PreserveWindowOnShutdown( true );
+			commonLocal.ShutdownGame( true );
+			oldShutdownComplete = true;
+			GLimp_PreserveWindowOnShutdown( false );
+			newInitStarted = true;
+			commonLocal.InitGame();
+		}
 	}
 	catch( idException &ex ) {
 		GLimp_PreserveWindowOnShutdown( false );
@@ -5700,12 +6248,13 @@ void Com_ReloadGameModule_f( const idCmdArgs &args ) {
 		swapError = ex.error;
 		failedPhase = Com_GetGameModuleLoadPhase();
 
-		// If the replacement InitGame started, its decls, renderer, UI or game
-		// object may be only partly initialized. Tear that attempt back down
-		// before trying to restore the previously active module.
-		if ( newInitStarted ) {
+		// If the replacement InitGame (or an in-place resident switch) started,
+		// its decls, renderer, UI or game object may be only partly initialized.
+		// Tear that attempt back down before trying to restore the previous module.
+		if ( newInitStarted || tryInPlace ) {
 			try {
 				commonLocal.ShutdownGame( true );
+				oldShutdownComplete = true;
 			}
 			catch( idException &cleanupException ) {
 				cleanupError = cleanupException.error;
@@ -6999,6 +7548,7 @@ void idCommonLocal::InitCommands( void ) {
 	cmdSystem->AddCommand( "performancePresetSelfTest", Com_PerformancePresetSelfTest_f, CMD_FL_SYSTEM, "validates openQ4 performance preset commands and cvar mappings" );
 	cmdSystem->AddCommand( "jobsStats", Com_JobsStats_f, CMD_FL_SYSTEM, "prints bounded job-service scheduling and timing counters" );
 	cmdSystem->AddCommand( "jobsSelfTest", Com_JobsSelfTest_f, CMD_FL_SYSTEM, "validates job execution, dependencies, deterministic fallback, and metrics" );
+	cmdSystem->AddCommand( "verifyFastMapParse", Com_VerifyFastMapParse_f, CMD_FL_SYSTEM, "verifies entity-only streaming-CRC .map parsing against full parsing across maps" );
 	cmdSystem->AddCommand( "netIPv4SelfTest", Com_NetIPv4SelfTest_f, CMD_FL_SYSTEM, "validates IPv4 parsing and UDP loopback transport" );
 	cmdSystem->AddCommand( "netIPv6SelfTest", Com_NetIPv6SelfTest_f, CMD_FL_SYSTEM, "validates IPv6 parsing and UDP loopback transport" );
 
@@ -7227,6 +7777,7 @@ static void Common_DrawScaledSmallString( float x, float y, float charWidth, flo
 
 namespace {
 thread_local bool initializationActive = false;
+std::atomic<bool> initializationScreenActive{ false };
 bool initializationDrawing = false;
 idStr initializationMessage;
 openq4::LoadingFramePacer initializationPacing;
@@ -7248,11 +7799,14 @@ struct InitializationScope {
 		initializationStart = initializationLastHook = InitializationMilliseconds();
 		initializationMaxHookGap = initializationSubmit = 0;
 		initializationActive = true;
+		initializationScreenActive.store( true, std::memory_order_release );
+		Sys_GrabMouseCursor( false );
 		LoadingPresentation_Begin( "init" );
 	}
 	void Finish() {
 		if ( !initializationActive ) return;
 		initializationActive = false;
+		initializationScreenActive.store( false, std::memory_order_release );
 		LoadingPresentation_End();
 		initializationMessage.Clear();
 		// The view stays: until the session presents a menu or a level, its
@@ -7267,6 +7821,10 @@ struct InitializationScope {
 	}
 	~InitializationScope() { Finish(); }
 };
+}
+
+bool openQ4_IsInitializationActive( void ) {
+	return initializationScreenActive.load( std::memory_order_acquire );
 }
 
 bool openQ4_UpdateInitialization( void ) {
@@ -8163,26 +8721,33 @@ void idCommonLocal::LoadGameDLL( void ) {
 		gameModuleBaseName,
 		selectedModuleBinary,
 		dllPath );
-	common->DPrintf( "Loading game DLL: '%s'\n", dllPath );
-	Com_SetGameModuleLoadPhase( GAME_MODULE_PHASE_BINARY_LOAD );
-	gameDLL = sys->DLL_Load( dllPath );
-	if ( !gameDLL ) {
-		common->Printf(
-			"Game module load failed: logical='%s' binary='%s' path='%s'; inspect the preceding platform loader error.\n",
-			gameModuleBaseName,
-			selectedModuleBinary,
-			dllPath );
-		common->FatalError( "couldn't load game dynamic library '%s'", selectedModuleBinary );
-		return;
+	const bool reusingResidentGameDLL = ( gameDLL != 0 );
+	if ( !reusingResidentGameDLL ) {
+		common->DPrintf( "Loading game DLL: '%s'\n", dllPath );
+		Com_SetGameModuleLoadPhase( GAME_MODULE_PHASE_BINARY_LOAD );
+		gameDLL = sys->DLL_Load( dllPath );
+		if ( !gameDLL ) {
+			common->Printf(
+				"Game module load failed: logical='%s' binary='%s' path='%s'; inspect the preceding platform loader error.\n",
+				gameModuleBaseName,
+				selectedModuleBinary,
+				dllPath );
+			common->FatalError( "couldn't load game dynamic library '%s'", selectedModuleBinary );
+			return;
+		}
+		loadedGameDLLPath = dllPath;
+		// before GetGameAPI registers the module's cvars; spent by the unload
+		gameModuleCompletions.Capture();
+	} else {
+		common->DPrintf( "Reusing resident game DLL: '%s'\n", dllPath );
 	}
-	// before GetGameAPI registers the module's cvars; spent by the unload
-	gameModuleCompletions.Capture();
 
 	Com_SetGameModuleLoadPhase( GAME_MODULE_PHASE_RESOLVE_ENTRY_POINT );
 	GetGameAPI = (GetGameAPI_t) Sys_DLL_GetProcAddress( gameDLL, "GetGameAPI" );
 	if ( !GetGameAPI ) {
 		Com_UnloadGameModuleBinary( gameDLL, gameModuleCompletions );
 		gameDLL = NULL;
+		loadedGameDLLPath.Clear();
 		common->FatalError( "couldn't find game DLL API" );
 		return;
 	}
@@ -8211,6 +8776,7 @@ void idCommonLocal::LoadGameDLL( void ) {
 	if ( gameExportPtr == NULL ) {
 		Com_UnloadGameModuleBinary( gameDLL, gameModuleCompletions );
 		gameDLL = NULL;
+		loadedGameDLLPath.Clear();
 		common->FatalError(
 			"game module '%s' returned no export table from GetGameAPI",
 			selectedModuleBinary );
@@ -8222,6 +8788,7 @@ void idCommonLocal::LoadGameDLL( void ) {
 	if ( gameExport.version != GAME_API_VERSION ) {
 		Com_UnloadGameModuleBinary( gameDLL, gameModuleCompletions );
 		gameDLL = NULL;
+		loadedGameDLLPath.Clear();
 		common->FatalError( "wrong game DLL API version (expected %d, got %d)", GAME_API_VERSION, gameExport.version );
 		return;
 	}
@@ -8263,12 +8830,150 @@ void idCommonLocal::UnloadGameDLL( void ) {
 		Com_UnloadGameModuleBinary( gameDLL, gameModuleCompletions );
 		gameDLL = NULL;
 	}
+	loadedGameDLLPath.Clear();
 	game = NULL;
 	gameEdit = NULL;
 	com_activeGameModule.SetString( "" );
 
 #endif
 	Com_SetGameModuleLoadPhase( GAME_MODULE_PHASE_IDLE );
+}
+
+/*
+=================
+idCommonLocal::CanSwitchGameModeInPlace
+
+When switching between single-player (game_sp) and multiplayer (game_mp) under
+the unified game_<arch> module and an unchanged filesystem search path, keep
+the renderer, sound system, retained menus, engine declarations and the loaded
+game_<arch> binary resident instead of tearing down and reloading the engine.
+=================
+*/
+bool idCommonLocal::CanSwitchGameModeInPlace( const char *requestedModule ) const {
+	if ( !com_residentGameModeSwitch.GetBool() ) {
+		return false;
+	}
+	if ( !com_fullyInitialized || fileSystem == NULL || !fileSystem->IsInitialized() || game == NULL ) {
+		return false;
+	}
+#ifdef ID_DEDICATED
+	return false;
+#else
+	if ( idAsyncNetwork::serverDedicated.GetInteger() == 1 ) {
+		return false;
+	}
+#endif
+	if ( fileSystem->GetOSMask() != -1 || cvarSystem->GetCVarBool( "fs_restrict" ) ) {
+		return false;
+	}
+	if ( R_RendererModule_SelectionReloadPending() ) {
+		return false;
+	}
+
+	const char *cfgGame = cvarSystem->GetCVarString( "fs_game" );
+	const char *cfgGameBase = cvarSystem->GetCVarString( "fs_game_base" );
+	if ( idStr::Icmp( requestedModule, "game_mp" ) == 0 && !FS_MultiplayerAwakeningAllowed() ) {
+		if ( FS_AwakeningActive() ||
+			idStr::Icmp( cfgGame, "q4xbase" ) == 0 ||
+			idStr::Icmp( cfgGameBase, "q4xbase" ) == 0 ) {
+			return false;
+		}
+	}
+
+	const char *effectiveCfgGame = ( cfgGame != NULL && cfgGame[ 0 ] != '\0' ) ? cfgGame : OPENQ4_GAMEDIR;
+	const char *activeGameDir = fileSystem->GetActiveGameDir();
+	if ( activeGameDir == NULL || idStr::Icmp( effectiveCfgGame, activeGameDir ) != 0 ) {
+		return false;
+	}
+
+#ifdef __DOOM_DLL__
+	if ( !gameDLL || loadedGameDLLPath.IsEmpty() ) {
+		return false;
+	}
+
+	char dllPath[ MAX_OSPATH ];
+	char preferredGameModuleBinary[ MAX_OSPATH ];
+	openQ4_BuildGameModuleBinaryName( preferredGameModuleBinary );
+	fileSystem->FindDLL( preferredGameModuleBinary, dllPath, true );
+#if defined( MACOS_X ) || defined( __APPLE__ )
+	if ( !dllPath[ 0 ] ) {
+		char universalGameModuleBinary[ MAX_OSPATH ];
+		openQ4_BuildGameModuleBinaryNameForArch( "universal2", universalGameModuleBinary );
+		fileSystem->FindDLL( universalGameModuleBinary, dllPath, true );
+	}
+#endif
+	if ( !dllPath[ 0 ] || idStr::Icmp( dllPath, loadedGameDLLPath.c_str() ) != 0 ) {
+		return false;
+	}
+#endif
+
+	return true;
+}
+
+/*
+=================
+idCommonLocal::SwitchGameModeInPlace
+=================
+*/
+void idCommonLocal::SwitchGameModeInPlace( const char *requestedModule, bool &oldShutdownComplete, bool &newInitStarted ) {
+	const int startMsec = Sys_Milliseconds();
+	const idStr previousModule = com_activeGameModule.GetString();
+
+	WriteConfiguration();
+
+	int phaseMsec = Sys_Milliseconds();
+	idAsyncNetwork::client.Shutdown();
+	session->Stop();
+	RetainedUI_ClearModelWorlds();
+	if ( soundSystem != NULL ) {
+		soundSystem->StopAllSounds();
+	}
+	const int stopMsec = Sys_Milliseconds() - phaseMsec;
+
+	phaseMsec = Sys_Milliseconds();
+	openQ4_singleplayerGameModuleReady.store( false, std::memory_order_release );
+	SetGameTimeScale( 1.0f );
+
+	Com_SetGameModuleLoadPhase( GAME_MODULE_PHASE_GAME_SHUTDOWN );
+	if ( game != NULL && !gameShutdownCalled ) { gameShutdownCalled = true; game->Shutdown(); }
+
+	collisionModelManager->Shutdown();
+	DeclManager_ReleaseModuleDecls();
+
+	Com_SetGameModuleLoadPhase( GAME_MODULE_PHASE_GAME_FINALIZE );
+	if ( game != NULL && !gameShutdownAfterDeclsCalled ) { gameShutdownAfterDeclsCalled = true; game->ShutdownAfterDecls(); }
+
+	game = NULL;
+	gameEdit = NULL;
+	com_activeGameModule.SetString( "" );
+	const int teardownMsec = Sys_Milliseconds() - phaseMsec;
+
+	// Reopen the log file so logFileName changes between modes take effect
+	// at the same boundary as ShutdownGame(true) + InitGame().
+	const int savedLogFile = com_logFile.GetInteger();
+	CloseLogFile();
+	com_logFile.SetInteger( savedLogFile );
+
+	oldShutdownComplete = true;
+	newInitStarted = true;
+
+	phaseMsec = Sys_Milliseconds();
+	com_nextGameModule.SetString( requestedModule );
+	openQ4_NormalizeGameTypeForModule( requestedModule );
+
+	struct ModeSwitchDeclScope {
+		ModeSwitchDeclScope() { DeclManager_SetModeSwitchReuse( true ); }
+		~ModeSwitchDeclScope() { DeclManager_SetModeSwitchReuse( false ); }
+	};
+	{
+		ModeSwitchDeclScope declReuseScope;
+		LoadGameDLL();
+	}
+	const int initMsec = Sys_Milliseconds() - phaseMsec;
+
+	Printf( "Resident game mode switch: %s -> %s in %d msec (stop %d, teardown %d, init %d)\n",
+		previousModule.c_str(), requestedModule, Sys_Milliseconds() - startMsec,
+		stopMsec, teardownMsec, initMsec );
 }
 
 /*
@@ -8533,6 +9238,9 @@ void idCommonLocal::Shutdown( void ) {
 	idAsyncNetwork::server.Kill();
 	idAsyncNetwork::client.Shutdown();
 
+	// Flush pending VR overlay edits before closing the OpenXR session.
+	VRConfigProfile_FlushBeforeShutdown();
+
 	// the OpenXR session shares the renderer's context: close it while that lives
 	vrSystem->Shutdown();
 
@@ -8607,6 +9315,7 @@ void idCommonLocal::InitGame( void ) {
     }
 	// initialize the file system
 	fileSystem->Init();
+	StartupCheckpoint();
 
 	// attach the integrated BSE manager before decl initialization so DECL_EFFECT
 	// allocation is available when effect declarations are parsed.
@@ -8617,9 +9326,11 @@ void idCommonLocal::InitGame( void ) {
 	// AllocMaterialDecl carries the vtable of the renderer instance that
 	// will actually draw it (Phase B8 module seam)
 	R_RendererModule_BootEarly();
+	StartupCheckpoint();
 
 	// initialize the declaration manager
 	declManager->Init();
+	StartupCheckpoint();
 
 	// force r_fullscreen 0 if running a tool
 	CheckToolMode();
@@ -8644,9 +9355,11 @@ void idCommonLocal::InitGame( void ) {
 
 	// initialize the renderSystem data structures, but don't start OpenGL yet
 	renderSystem->Init();
+	StartupCheckpoint();
 
 	// VR commands; its session opens once the renderer has a device
 	vrSystem->Init();
+	VRConfigProfile_InitCommands();
 
 	// The render-geometry library is linked independently into module-only
 	// renderers and the engine. Initialize the engine copy for dmap and the
@@ -8827,7 +9540,9 @@ void idCommonLocal::InitGame( void ) {
 	Common_MigrateLegacyVRHudHeight();
 	Common_MigrateLegacyVRHudWidth();
 	Common_MigrateLegacyAutoSwitchDefault();
+	Common_MigrateLegacySimpleItems();
 	Common_MigrateLegacyAudioDefaults();
+	Common_MigrateLegacyReleaseDefaults();
 
 	// cvars are initialized, but not the rendering system. Allow preference startup dialog
 	Sys_DoPreferences();
@@ -8844,12 +9559,14 @@ void idCommonLocal::InitGame( void ) {
 
 	// start the sound system, but don't do any hardware operations yet
 	soundSystem->Init();
+	StartupCheckpoint();
 
 	PrintLoadingMessage( common->GetLanguageDict()->GetString( "#str_104347" ) );
 
 	// init async network
 	idAsyncNetwork::Init();
 	Updater_Init();
+	StartupCheckpoint();
 
 	// A first launch's detected preset, applied once the device exists.
 	bool startupPresetApplied = false;
@@ -8880,6 +9597,7 @@ void idCommonLocal::InitGame( void ) {
 			return;
 		}
 		InitRenderSystem();
+		StartupCheckpoint();
 		// Detect as soon as the device can be observed, before the interface,
 		// the game and the menu precache load anything: they then load once,
 		// under the detected settings, and the running device takes the preset
@@ -8888,6 +9606,9 @@ void idCommonLocal::InitGame( void ) {
 		if ( detectStartupPreset && !UI_SettingsStartupActive() && !UI_SettingsRecoveryPending() ) {
 			startupPresetApplied = Common_ApplyStartupPerformancePreset( startupPresetBootstrap, startupPresetAssigned, startupPresetRestart );
 		}
+		// VR at boot is the renderer boot's decision (VR_BootDecide): no headset
+		// session has started yet, so vrSystem->IsActive() is false here
+		VRConfigProfile_InitFromStartup( !SafeMode() && VR_WantsRenderer() );
 	}
 #endif
 
@@ -9069,6 +9790,11 @@ bool Sys_AdoptEngineThread( engineThreadAdoptionReport_t *outReport ) {
 	report.rendererAdopted = R_ImagePolicyAdoptRendererThread();
 #else
 	report.rendererAdopted = true;
+#endif
+#if defined( __APPLE__ ) && TARGET_OS_IPHONE
+	// iOS and visionOS: the POSIX main-thread paths (the SDL event drain, the
+	// clipboard, the shutdown teardown) follow the frame loop to this thread
+	Posix_AdoptMainThread();
 #endif
 	if ( outReport != nullptr ) {
 		*outReport = report;

@@ -402,6 +402,8 @@ typedef struct {
 	bool				glslProgramLoaded;
 	bool				glslProgramValid;
 	int					glslProgramGeneration;
+	int					glslNativeFamily;
+	int					glslSourceGeneration;
 	// A material's stage shares one linked program with every other material
 	// stage that names the same sources (draw_common.cpp, R_ValidateGLSLProgram);
 	// the stages the back end builds for itself keep their own.
@@ -863,7 +865,7 @@ public:
 	const idDecl* GetDeformDecl(void) const { return deformDecl; }
 
 	// currently a surface can only have one unique texgen for all the stages
-	texgen_t			Texgen() const;
+	texgen_t			Texgen() const { return cachedTexgen; }
 
 	// wobble sky parms
 	const int* GetTexGenRegisters(void) const { return texGenRegisters; }
@@ -1052,6 +1054,7 @@ private:
 
 	int					numOps;
 	expOp_t* ops;				// evaluate to make expressionRegisters
+	const idDeclTable**	opTables;			// parse-time resolved tables for OP_TYPE_TABLE (NULL if none)
 
 	int					numRegisters;																			//
 	float* expressionRegisters;
@@ -1060,6 +1063,8 @@ private:
 
 	int					numStages;
 	int					numAmbientStages;
+	texgen_t			cachedTexgen;		// first non-explicit stage texgen, cached at parse time
+	uint64_t			dynamicRegisterMask[2];	// bitset of op destination registers [0..127]
 
 	shaderStage_t* stages;
 

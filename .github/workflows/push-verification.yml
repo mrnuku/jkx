@@ -218,6 +218,7 @@ jobs:
             tools/tests/match_control_ui_contract.py \
             tools/tests/campaign_demo_contract.py \
             tools/tests/video_capture_contract.py \
+            tools/tests/camera_rig_contract.py \
             tools/tests/demo_playback.py \
             tools/tests/retail_render_demo.py \
             tools/tests/retail_render_demo_contract.py \
@@ -311,6 +312,7 @@ jobs:
             tools/tests/gamelibs_layer_staging.py \
             tools/tests/awakening_ci_contract.py \
             tools/tests/awakening_speeder_physics_contract.py \
+            tools/tests/game_retail_parity_contract.py \
             tools/tests/awakening_gameplay_contract.py \
             tools/tests/awakening_content_repairs.py \
             tools/tests/voice_generation_lines.py \
@@ -365,6 +367,7 @@ jobs:
             tools/tests/renderer_special_effect_snapshot.py \
             tools/tests/renderer_frame_identity.py \
             tools/tests/renderer_frame_ownership.py \
+            tools/tests/renderer_trisurf_ownership.py \
             tools/tests/renderer_snapshot_copy.py \
             tools/tests/renderer_overlap_benchmark_test.py \
             tools/tests/presentation_reference_suite_test.py \
@@ -571,6 +574,7 @@ jobs:
             tools/tests/ai_medic_approach_watchdog.py \
             tools/tests/ai_medic_combat_stance_restore.py \
             tools/tests/ai_cover_move_watchdog.py \
+            tools/tests/ai_combat_parity_contract.py \
             tools/tests/savegame_corruption_contract.py \
             tools/tests/savegame_gui_layout_contract.py \
             tools/tests/weapon_gui_event_queue_contract.py \
@@ -592,6 +596,7 @@ jobs:
             tools/tests/native_input_driver.py \
             tools/tests/native_event_retirement.py \
             tools/tests/sdl3_clipboard_status.py \
+            tools/tests/sdl3_wgl_context_diagnostics.py \
             tools/tests/sdl3_wayland_mode_contract.py \
             tools/tests/sdl3_text_provenance.py \
             tools/tests/sdl3_native_fence.py \
@@ -824,7 +829,25 @@ jobs:
             tools/tests/turbo_lift_runtime.py \
             tools/tests/awakening_vehicle_runtime.py \
             tools/tests/vk_temporal_resolve_shader_pin.py \
-            tools/tests/vscode_fast_build.py
+            tools/tests/vscode_fast_build.py \
+            tools/tests/apple_localization_contract.py \
+            tools/tests/apple_mobile_build_contract.py \
+            tools/tests/apple_visionos_contract.py \
+            tools/tests/core09_fast_map_contract.py \
+            tools/tests/keyboard_international_contract.py \
+            tools/tests/renderer_cinematic_dof.py \
+            tools/tests/renderer_shadow_adaptive_tiers.py \
+            tools/tests/renderer_shadow_vogel_pcf.py \
+            tools/tests/renderer_vk07_diagnostics_capture.py \
+            tools/tests/renderer_vulkan_hdr_combinations.py \
+            tools/tests/renderer_vulkan_material_parity.py \
+            tools/tests/renderer_vulkan_state_cache.py \
+            tools/tests/renderer_vulkan_vk07_contract.py \
+            tools/tests/renderer_vulkan_vk08_contract.py \
+            tools/tests/user_storage_phase1.py \
+            tools/tests/user_storage_phase2.py \
+            tools/tests/vr_config_profile.py \
+            tools/tests/zip64_container_contract.py
           bash -n tools/build/meson_setup.sh
           bash -n tools/macos/collect_macos_support_info.sh
           bash -n tools/validation/validate_macos_static.sh
@@ -890,6 +913,7 @@ jobs:
           python tools/tests/match_control_ui_contract.py
           python tools/tests/campaign_demo_contract.py
           python tools/tests/video_capture_contract.py
+          python tools/tests/camera_rig_contract.py
           python tools/tests/demo_playback.py
           python tools/tests/retail_render_demo_contract.py
           python tools/tests/docs_link_integrity.py
@@ -965,6 +989,7 @@ jobs:
           python tools/tests/gamelibs_layer_staging.py
           python tools/tests/awakening_ci_contract.py
           python tools/tests/awakening_speeder_physics_contract.py
+          python tools/tests/game_retail_parity_contract.py
           python tools/tests/awakening_gameplay_contract.py
           python tools/tests/awakening_content_repairs.py
           python tools/tests/voice_generation_lines.py
@@ -1008,6 +1033,7 @@ jobs:
           python tools/tests/renderer_special_effect_snapshot.py
           python tools/tests/renderer_frame_identity.py
           python tools/tests/renderer_frame_ownership.py
+          python tools/tests/renderer_trisurf_ownership.py
           python tools/tests/renderer_snapshot_copy.py
           python tools/tests/renderer_overlap_benchmark_test.py
           python tools/tests/presentation_reference_suite_test.py
@@ -1195,6 +1221,7 @@ jobs:
           python tools/tests/ai_medic_approach_watchdog.py
           python tools/tests/ai_medic_combat_stance_restore.py
           python tools/tests/ai_cover_move_watchdog.py
+          python tools/tests/ai_combat_parity_contract.py
           python tools/tests/savegame_corruption_contract.py
           python tools/tests/savegame_gui_layout_contract.py
           python tools/tests/weapon_gui_event_queue_contract.py
@@ -1216,6 +1243,7 @@ jobs:
           python tools/tests/native_input_terminal.py
           python tools/tests/native_event_retirement.py
           python tools/tests/sdl3_clipboard_status.py
+          python tools/tests/sdl3_wgl_context_diagnostics.py
           python tools/tests/sdl3_wayland_mode_contract.py
           python tools/tests/sdl3_text_provenance.py
           python tools/tests/sdl3_native_fence.py
@@ -1384,6 +1412,21 @@ jobs:
           python tools/tests/awakening_vehicle_runtime.py --self-test
           python tools/tests/vk_temporal_resolve_shader_pin.py
           python tools/tests/vscode_fast_build.py
+          python tools/tests/apple_localization_contract.py
+          python tools/tests/apple_mobile_build_contract.py
+          python tools/tests/apple_visionos_contract.py
+          python tools/build/verify_apple_bundle.py --self-test
+          python tools/build/package_apple_ipa.py --self-test
+          python tools/apple/validate_ios_qualification_report.py --self-test
+          python tools/tests/core09_fast_map_contract.py
+          python tools/tests/keyboard_international_contract.py
+          python tools/tests/renderer_vulkan_state_cache.py
+          python tools/tests/renderer_vulkan_vk07_contract.py
+          python tools/tests/renderer_vulkan_vk08_contract.py
+          python tools/tests/user_storage_phase1.py
+          python tools/tests/user_storage_phase2.py
+          python tools/tests/vr_config_profile.py
+          python tools/tests/zip64_container_contract.py
           OPENQ4_CHECKS
 
       - name: Dry-run push profile

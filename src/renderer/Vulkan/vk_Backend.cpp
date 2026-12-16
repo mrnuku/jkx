@@ -51,6 +51,7 @@
 #include "vk_MaterialPrograms.h"
 #include "vk_RayTracing.h"
 #include "VulkanWindowReconcile.h"
+#include <atomic>
 #include <chrono>
 #include <thread>
 
@@ -614,15 +615,21 @@ static bool VK_Backend_PollWindowState( renderModuleWindowInfo_t &info ) {
 	return true;
 }
 
+static void VK_ResolveMaterialProgramFamilies( void );
+
 void VK_Backend_PrepareThreadedFrame( void ) {
 	VK_Device_ServicePresentationRecovery();
+	VK_RayTracing_PublishAvailabilityCVars();
+	VK_RayTracing_SnapshotFrameState();
 	vkThreadedWindowInfoValid = VK_Backend_PollWindowState( vkThreadedWindowInfo );
+	VK_ResolveMaterialProgramFamilies();
 }
 
 void VK_Backend_CompleteThreadedFrame( void ) {
 	VK_Device_CompleteThreadedRecovery();
 	// a device the render thread latched queues its recovery restart here
 	VK_Device_ServicePresentationRecovery();
+	VK_RayTracing_PublishAvailabilityCVars();
 }
 
 /*
@@ -922,14 +929,40 @@ void RB_ExecuteBackEndCommands( const emptyCommand_t *cmds ) {
 			case RC_SET_RENDERTEXTURE: {
 				const setRenderTargetCommand_t *cmd = (const setRenderTargetCommand_t *)cmds;
 				c_renderTargetOps++;
+				const emptyCommand_t *nextCmd = (const emptyCommand_t *)cmds->next;
+				const bool nextIsCopy = nextCmd != NULL && nextCmd->commandId == RC_COPY_RENDER;
+				const renderClearBufferCommand_t *nextClear = ( nextCmd != NULL && nextCmd->commandId == RC_CLEAR_RENDERTARGET )
+					? (const renderClearBufferCommand_t *)nextCmd : NULL;
+				bool consumedClear = false;
+				bool bound = false;
 				if ( cmd->renderTexture != NULL ) {
-					if ( cmd->renderTexture->MakeCurrent() ) {
+					if ( cmd->renderTexture->EnsureDeviceHandle() ) {
+						bound = VK_Exec_SetRenderTarget( cmd->renderTexture, 0, true, nextIsCopy,
+							nextClear != NULL && nextClear->clearColor,
+							nextClear != NULL && nextClear->clearDepth,
+							nextClear != NULL ? nextClear->clearDepthValue : 1.0f,
+							nextClear != NULL ? nextClear->clearColorValue.ToFloatPtr() : NULL,
+							&consumedClear );
+					}
+					if ( bound ) {
 						backEnd.renderTexture = cmd->renderTexture;
 						backEnd.feedbackRenderTexture = cmd->feedbackRenderTexture;
 					}
-				} else if ( VK_Exec_SetRenderTarget( NULL ) ) {
-					backEnd.renderTexture = NULL;
-					backEnd.feedbackRenderTexture = NULL;
+				} else {
+					bound = VK_Exec_SetRenderTarget( NULL, 0, true, nextIsCopy,
+						nextClear != NULL && nextClear->clearColor,
+						nextClear != NULL && nextClear->clearDepth,
+						nextClear != NULL ? nextClear->clearDepthValue : 1.0f,
+						nextClear != NULL ? nextClear->clearColorValue.ToFloatPtr() : NULL,
+						&consumedClear );
+					if ( bound ) {
+						backEnd.renderTexture = NULL;
+						backEnd.feedbackRenderTexture = NULL;
+					}
+				}
+				if ( bound && consumedClear ) {
+					cmds = (const emptyCommand_t *)cmds->next;
+					c_renderTargetOps++;
 				}
 				break;
 			}
@@ -1009,6 +1042,10 @@ void RB_ExecuteBackEndCommands( const emptyCommand_t *cmds ) {
 						cmd->image, cmd->x, cmd->y, cmd->imageWidth,
 						cmd->imageHeight, cmd->cubeFace, cmd->copyDepth );
 				bool copied = false;
+				const emptyCommand_t *nextAfterCopy = (const emptyCommand_t *)cmds->next;
+				const bool resumeAfterCopy = nextAfterCopy == NULL
+					|| ( nextAfterCopy->commandId != RC_SET_RENDERTEXTURE
+						&& nextAfterCopy->commandId != RC_COPY_RENDER );
 				if ( !r_skipCopyTexture.GetBool() ) {
 					if ( sharedCaptureMatches ) {
 						copied = VK_Exec_CopyRender(
@@ -1018,10 +1055,12 @@ void RB_ExecuteBackEndCommands( const emptyCommand_t *cmds ) {
 							pendingSharedSubview->captureWidth,
 							pendingSharedSubview->captureHeight,
 							pendingSharedSubview->captureCubeFace,
-							pendingSharedSubview->captureCopyDepth );
+							pendingSharedSubview->captureCopyDepth,
+							resumeAfterCopy );
 					} else {
 						copied = VK_Exec_CopyRender( cmd->image, cmd->x, cmd->y,
-							cmd->imageWidth, cmd->imageHeight, cmd->cubeFace, cmd->copyDepth );
+							cmd->imageWidth, cmd->imageHeight, cmd->cubeFace, cmd->copyDepth,
+							resumeAfterCopy );
 					}
 				}
 				if ( pendingSharedSubview != NULL
@@ -1385,73 +1424,85 @@ typedef struct vkMaterialProgramRecord_s {
 	unsigned int	target;
 	char			name[ MAX_OSPATH ];		// extension stripped, for matching
 	char			fileName[ MAX_OSPATH ];	// as declared, for loading
-	vkMaterialProgramFamily_t family;
-	bool			supported;
 } vkMaterialProgramRecord_t;
 static vkMaterialProgramRecord_t vkMaterialPrograms[ VK_MAX_MATERIAL_PROGRAMS ];
 static int vkNumMaterialPrograms = 0;
 
-static const char *VK_MaterialProgramBaseName( const char *name ) {
-	if ( name == NULL ) {
-		return "";
+// Each record's resolved verdict: the VK_ARB_VERDICT_* bits and family in the
+// low word, the source-selection generation they were resolved under
+// (VK_MaterialPrograms_SourceGeneration) in the high word. Lookups read it
+// instead of normalizing the name and searching the locked name caches on
+// every draw; a reload or shutdown moves the generation, so a stale verdict
+// is resolved again.
+static const uint32_t VK_ARB_VERDICT_FAMILY_MASK = 0xffu;
+static const uint32_t VK_ARB_VERDICT_FAMILY_KNOWN = 1u << 8;
+static const uint32_t VK_ARB_VERDICT_VALIDITY_KNOWN = 1u << 9;
+static const uint32_t VK_ARB_VERDICT_VALID = 1u << 10;
+static std::atomic<uint64_t> vkMaterialProgramVerdicts[ VK_MAX_MATERIAL_PROGRAMS ];
+
+static vkMaterialProgramFamily_t VK_ARBVerdictFamily( uint32_t verdict ) {
+	return static_cast<vkMaterialProgramFamily_t>( verdict & VK_ARB_VERDICT_FAMILY_MASK );
+}
+
+// The verdict of record index with at least the wanted parts resolved.
+static uint32_t VK_MaterialProgramVerdict( int index, uint32_t wanted ) {
+	std::atomic<uint64_t> &slot = vkMaterialProgramVerdicts[ index ];
+	const uint32_t generation = static_cast<uint32_t>( VK_MaterialPrograms_SourceGeneration() );
+	const uint64_t cached = slot.load( std::memory_order_acquire );
+	uint32_t verdict = static_cast<uint32_t>( cached >> 32 ) == generation ? static_cast<uint32_t>( cached ) : 0u;
+	if ( ( verdict & wanted ) == wanted ) {
+		return verdict;
 	}
-	const char *base = name;
-	for ( const char *cursor = name; *cursor != '\0'; cursor++ ) {
-		if ( *cursor == '/' || *cursor == '\\' ) {
-			base = cursor + 1;
+	const vkMaterialProgramRecord_t &record = vkMaterialPrograms[ index ];
+	if ( ( verdict & VK_ARB_VERDICT_FAMILY_KNOWN ) == 0 ) {
+		const vkMaterialProgramFamily_t family = VK_MaterialPrograms_NativeARBFamily( record.fileName );
+		verdict |= VK_ARB_VERDICT_FAMILY_KNOWN | ( static_cast<uint32_t>( family ) & VK_ARB_VERDICT_FAMILY_MASK );
+	}
+	if ( ( wanted & VK_ARB_VERDICT_VALIDITY_KNOWN ) != 0 && ( verdict & VK_ARB_VERDICT_VALIDITY_KNOWN ) == 0 ) {
+		const bool valid = VK_ARBVerdictFamily( verdict ) != VK_MATERIAL_PROGRAM_FAMILY_UNKNOWN
+			|| VK_MaterialPrograms_ARBTranslatable( record.target, record.fileName );
+		verdict |= VK_ARB_VERDICT_VALIDITY_KNOWN | ( valid ? VK_ARB_VERDICT_VALID : 0u );
+	}
+	slot.store( ( static_cast<uint64_t>( generation ) << 32 ) | verdict, std::memory_order_release );
+	return verdict;
+}
+
+// Main thread, at each threaded frame's hand-off: resolve the family of every
+// program registered, reloaded or restarted since the last pass, so the render
+// thread draws from cached verdicts and never reads or hashes glprogs sources.
+static void VK_ResolveMaterialProgramFamilies( void ) {
+	static int resolvedGeneration = -1;
+	static int resolvedPrograms = 0;
+	const int generation = VK_MaterialPrograms_SourceGeneration();
+	const int count = vkNumMaterialPrograms;
+	for ( int i = generation == resolvedGeneration ? resolvedPrograms : 0; i < count; i++ ) {
+		(void)VK_MaterialProgramVerdict( i, VK_ARB_VERDICT_FAMILY_KNOWN );
+	}
+	if ( generation != resolvedGeneration ) {
+		// A reload or restart clears the GLSL family cache too; a miss there
+		// reads and hashes the program's sources. Settle every parsed
+		// material's GLSL stages here so the render thread hits the cache.
+		const int numMaterials = declManager->GetNumDecls( DECL_MATERIAL );
+		for ( int i = 0; i < numMaterials; i++ ) {
+			const idDecl *decl = declManager->DeclByIndex( DECL_MATERIAL, i, false );
+			if ( decl == NULL || decl->GetState() != DS_PARSED ) {
+				continue;
+			}
+			const idMaterial *material = static_cast<const idMaterial *>( decl );
+			for ( int s = 0; s < material->GetNumStages(); s++ ) {
+				const newShaderStage_t *newStage = material->GetStage( s )->newStage;
+				if ( newStage != NULL && newStage->glslProgram ) {
+					(void)R_GetGLSLProgramFamily( newStage->glslProgramName );
+				}
+			}
 		}
 	}
-	return base;
+	resolvedGeneration = generation;
+	resolvedPrograms = count;
 }
 
 vkGLSLProgramFamily_t R_GetGLSLProgramFamily( const char *program ) {
     return VK_MaterialPrograms_NativeFamily( program );
-}
-
-static vkMaterialProgramFamily_t VK_MaterialProgramCanonicalFamily( const char *name ) {
-	const char *base = VK_MaterialProgramBaseName( name );
-	if ( idStr::Icmp( base, "bumpyEnvironment" ) == 0 ) {
-		return VK_MATERIAL_PROGRAM_FAMILY_BUMPY_ENVIRONMENT;
-	}
-	if ( idStr::Icmp( base, "heatHaze" ) == 0 ) {
-		return VK_MATERIAL_PROGRAM_FAMILY_HEAT_HAZE;
-	}
-	if ( idStr::Icmp( base, "heatHazeWithMask" ) == 0 ) {
-		return VK_MATERIAL_PROGRAM_FAMILY_HEAT_HAZE_WITH_MASK;
-	}
-	if ( idStr::Icmp( base, "heatHazeGrayWithMask" ) == 0 ) {
-		return VK_MATERIAL_PROGRAM_FAMILY_HEAT_HAZE_GRAY_WITH_MASK;
-	}
-	if ( idStr::Icmp( base, "heatHazeWithMaskAndVertex" ) == 0 ) {
-		return VK_MATERIAL_PROGRAM_FAMILY_HEAT_HAZE_WITH_MASK_AND_VERTEX;
-	}
-	if ( idStr::Icmp( base, "monochrome" ) == 0 ) {
-		return VK_MATERIAL_PROGRAM_FAMILY_MONOCHROME;
-	}
-	if ( idStr::Icmp( base, "arbFP1_Glass" ) == 0
-			|| idStr::Icmp( base, "nvFP20_Glass" ) == 0 ) {
-		return VK_MATERIAL_PROGRAM_FAMILY_REFRACTIVE_GLASS;
-	}
-	return VK_MATERIAL_PROGRAM_FAMILY_UNKNOWN;
-}
-
-static bool VK_MaterialProgramHasNativeImplementation( unsigned int target, const char *name ) {
-	if ( target != GL_VERTEX_PROGRAM_ARB
-			&& target != GL_FRAGMENT_PROGRAM_ARB ) {
-		return false;
-	}
-	switch ( VK_MaterialProgramCanonicalFamily( name ) ) {
-		case VK_MATERIAL_PROGRAM_FAMILY_BUMPY_ENVIRONMENT:
-		case VK_MATERIAL_PROGRAM_FAMILY_HEAT_HAZE:
-		case VK_MATERIAL_PROGRAM_FAMILY_HEAT_HAZE_WITH_MASK:
-		case VK_MATERIAL_PROGRAM_FAMILY_HEAT_HAZE_GRAY_WITH_MASK:
-		case VK_MATERIAL_PROGRAM_FAMILY_HEAT_HAZE_WITH_MASK_AND_VERTEX:
-		case VK_MATERIAL_PROGRAM_FAMILY_MONOCHROME:
-		case VK_MATERIAL_PROGRAM_FAMILY_REFRACTIVE_GLASS:
-			return true;
-		default:
-			return false;
-	}
 }
 
 int R_FindARBProgram( unsigned int target, const char *program ) {
@@ -1459,6 +1510,7 @@ int R_FindARBProgram( unsigned int target, const char *program ) {
 		return 0;
 	}
 	idStr normalized = program;
+	normalized.BackSlashesToSlashes();
 	normalized.StripFileExtension();
 	for ( int i = 0; i < vkNumMaterialPrograms; i++ ) {
 		if ( vkMaterialPrograms[ i ].target == target
@@ -1482,11 +1534,10 @@ int R_FindARBProgram( unsigned int target, const char *program ) {
 	idStr fileName = program;
 	fileName.BackSlashesToSlashes();
 	idStr::Copynz( record.fileName, fileName.c_str(), sizeof( record.fileName ) );
-	record.family = VK_MaterialProgramCanonicalFamily( record.name );
-	record.supported = VK_MaterialProgramHasNativeImplementation( target, record.name );
 	vkNumMaterialPrograms++;
 	// A stable nonzero identity preserves newShaderStage_t in the material
-	// parser; programs without a native implementation are translated.
+	// parser; native source verification and ARB translation resolve by source
+	// signature in vk_MaterialPrograms.cpp so VFS overrides take effect.
 	return vkNumMaterialPrograms;
 }
 
@@ -1623,6 +1674,8 @@ void RB_ShadowMapPointCubeMarkUsed( int lightDefIndex ) {
 }
 
 bool RB_ModernShadowMapsBegin( const viewDef_t *, int, int, int, int ) { return false; }
+void RB_ModernShadowMapBatchBegin( const viewDef_t * ) {}
+void RB_ModernShadowMapBatchEnd() {}
 bool RB_ModernShadowMapRender( const viewDef_t *, struct modernShadowLightDescriptor_s & ) { return false; }
 bool RB_ModernShadowMapBindings( rendererShadowTextureBindings_t & ) { return false; }
 void RB_ModernShadowMapsShutdown() {}
@@ -1766,6 +1819,8 @@ void R_ReloadGLSLPrograms_f( const idCmdArgs &args ) {
 // process setup plus the pair's compile cost hundreds of milliseconds there.
 void R_PrecacheLevelMaterialPrograms( void ) {
 	R_RenderThread_Sync( "material program precache" );
+	extern void VK_GuiExecutor_PollAsyncPipelineWarmup( void );
+	VK_GuiExecutor_PollAsyncPipelineWarmup();
 	const int start = Sys_Milliseconds();
 	int materials = 0, programs = 0;
 	const int numMaterials = declManager->GetNumDecls( DECL_MATERIAL );
@@ -1780,8 +1835,36 @@ void R_PrecacheLevelMaterialPrograms( void ) {
 			programs += ready;
 		}
 	}
+	// Precompile retained-UI scope blur and masked-resolve GLSL programs behind
+	// the loading screen using transient stage descriptors (so synthetic
+	// materials are not created before their render-target images exist).
+	{
+		auto precacheRetainedGLSL = [&]( const char *progName, const char *parmName, const char *tex0, const char *tex1 ) {
+			newShaderStage_t tmp = {};
+			tmp.glslProgram = true;
+			idStr::Copynz( tmp.glslProgramName, progName, sizeof( tmp.glslProgramName ) );
+			tmp.numShaderParms = 1;
+			idStr::Copynz( tmp.shaderParmNames[0], parmName, sizeof( tmp.shaderParmNames[0] ) );
+			tmp.shaderParmNumRegisters[0] = 4;
+			tmp.numShaderTextures = tex1 != NULL ? 2 : 1;
+			idStr::Copynz( tmp.shaderTextureNames[0], tex0, sizeof( tmp.shaderTextureNames[0] ) );
+			if ( tex1 != NULL ) {
+				idStr::Copynz( tmp.shaderTextureNames[1], tex1, sizeof( tmp.shaderTextureNames[1] ) );
+			}
+			if ( VK_MaterialPrograms_Validate( &tmp ) ) {
+				materials++;
+				programs++;
+			}
+		};
+		precacheRetainedGLSL( "glsl/retained_blur.glsl", "blur", "Source", NULL );
+		precacheRetainedGLSL( "_retained/blurMaskedResolve", "resolveParams", "Source", "Mask" );
+	}
 	common->Printf( "Vulkan: %d authored program stages of %d materials ready in %d msec\n",
 			programs, materials, Sys_Milliseconds() - start );
+
+	for ( int w = 0; w < tr.worlds.Num(); w++ ) {
+		VK_RayTracing_PrebuildWorldBLAS( tr.worlds[ w ] );
+	}
 }
 
 // Vulkan keeps a stage's pipelines in its native caches, already shared by
@@ -1797,6 +1880,8 @@ void R_FreeGLSLProgram( newShaderStage_t *stage ) {
 	stage->glslProgramLoaded = false;
 	stage->glslProgramValid = false;
 	stage->glslProgramGeneration = 0;
+	stage->glslNativeFamily = 0;
+	stage->glslSourceGeneration = 0;
 }
 
 void R_ListGLSLPrograms_f( const idCmdArgs &args ) {
@@ -1815,9 +1900,10 @@ void R_ReportShaderPrograms_f( const idCmdArgs &args ) {
 	// pair compiles and draws is in the version list above.
 	for ( int i = 0; i < vkNumMaterialPrograms; i++ ) {
 		const vkMaterialProgramRecord_t &record = vkMaterialPrograms[ i ];
+		const bool native = VK_MaterialPrograms_NativeARBFamily( record.fileName ) != VK_MATERIAL_PROGRAM_FAMILY_UNKNOWN;
 		common->Printf( "  %3d  %s  %s  %s\n", i + 1,
 				record.target == GL_VERTEX_PROGRAM_ARB ? "vertex  " : "fragment",
-				record.supported ? "native      "
+				native ? "native      "
 					: VK_MaterialPrograms_ARBTranslatable( record.target, record.fileName ) ? "translatable"
 					: "unsupported ",
 				record.name );
@@ -1825,17 +1911,17 @@ void R_ReportShaderPrograms_f( const idCmdArgs &args ) {
 }
 
 bool R_ValidateGLSLProgram( newShaderStage_t *stage ) {
-	// The preceding handoff validated this immutable material. During full
-	// overlap the worker never rewrites these fields, so a producer lookup can
-	// use the result without joining. New/reloaded programs still join first.
-	if ( !R_RenderThread_OnRenderThread() && R_RenderThread_FrontEndMayOverlap()
-		&& stage != NULL && stage->glslProgramLoaded && stage->glslProgramGeneration == tr.glContextGeneration ) {
-		return stage->glslProgramValid;
-	}
-	R_RenderThread_Sync( "material program validation" );
 	if ( stage == NULL || !stage->glslProgram ) {
 		return false;
 	}
+	const int sourceGeneration = VK_MaterialPrograms_SourceGeneration();
+	// Already validated for the current context and source generation: avoid
+	// taking nativeFamilyMutex and hashing the program key on every draw.
+	if ( stage->glslProgramLoaded && stage->glslProgramGeneration == tr.glContextGeneration
+			&& stage->glslSourceGeneration == sourceGeneration ) {
+		return stage->glslProgramValid;
+	}
+	R_RenderThread_Sync( "material program validation" );
 
 	const vkGLSLProgramFamily_t family =
 			R_GetGLSLProgramFamily( stage->glslProgramName );
@@ -1846,6 +1932,8 @@ bool R_ValidateGLSLProgram( newShaderStage_t *stage ) {
 	stage->glslProgramLoaded = true;
 	stage->glslProgramValid = supported;
 	stage->glslProgramGeneration = tr.glContextGeneration;
+	stage->glslNativeFamily = static_cast<int>( family );
+	stage->glslSourceGeneration = sourceGeneration;
 	// Vulkan pipelines belong to the native caches. Keep all GL
 	// object handles zero so material teardown cannot mistake native Vulkan
 	// identities for live OpenGL resources.
@@ -1895,7 +1983,10 @@ bool R_IsARBProgramValid( unsigned int target, unsigned int handle ) {
 	if ( record.target != target ) {
 		return false;
 	}
-	return record.supported || VK_MaterialPrograms_ARBTranslatable( target, record.fileName );
+	// A native family, or a program that translates on its own.
+	const uint32_t verdict = VK_MaterialProgramVerdict( static_cast<int>( handle - 1 ),
+			VK_ARB_VERDICT_FAMILY_KNOWN | VK_ARB_VERDICT_VALIDITY_KNOWN );
+	return ( verdict & VK_ARB_VERDICT_VALID ) != 0;
 }
 
 vkMaterialProgramFamily_t R_GetARBProgramFamily( unsigned int target, unsigned int handle ) {
@@ -1906,7 +1997,7 @@ vkMaterialProgramFamily_t R_GetARBProgramFamily( unsigned int target, unsigned i
 	if ( record.target != target ) {
 		return VK_MATERIAL_PROGRAM_FAMILY_UNKNOWN;
 	}
-	return record.family;
+	return VK_ARBVerdictFamily( VK_MaterialProgramVerdict( static_cast<int>( handle - 1 ), VK_ARB_VERDICT_FAMILY_KNOWN ) );
 }
 
 // GL state wrappers: cold, except that the debug tools' emulation

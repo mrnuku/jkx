@@ -645,7 +645,7 @@ const idDecl *idGameLocal::WeaponImpactEffect( const idDict &attack, const trace
 	particleAttenuation = 1.0f;
 	if ( world == NULL || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || trace.c.material == NULL ||
 		 ( trace.c.material->GetSurfaceFlags( ) & SURF_NOIMPACT ) != 0 ) {
-		return GetEffect( attack, "fx_impact", trace.c.materialType );
+		return GetEffect( attack, "fx_impact", trace.c.materialType, trace.c.material );
 	}
 
 	idEntity  *hit = GetTraceEntity( trace );
@@ -655,7 +655,7 @@ const idDecl *idGameLocal::WeaponImpactEffect( const idDict &attack, const trace
 		 ( hit == NULL ||
 		   !( hit->IsType( idStaticEntity::GetClassType( ) ) || hit->IsType( idMover::GetClassType( ) ) ||
 			  hit->IsType( idMover_Binary::GetClassType( ) ) || hit->IsType( idDamagable::GetClassType( ) ) ) ) ) {
-		return GetEffect( attack, "fx_impact", trace.c.materialType );
+		return GetEffect( attack, "fx_impact", trace.c.materialType, trace.c.material );
 	}
 
 	struct impact_t {
@@ -706,7 +706,7 @@ const idDecl *idGameLocal::WeaponImpactEffect( const idDict &attack, const trace
 		}
 		break;
 	}
-	return GetEffect( attack, "fx_impact", trace.c.materialType );
+	return GetEffect( attack, "fx_impact", trace.c.materialType, trace.c.material );
 }
 
 static bool UsesJediReserves( ) {

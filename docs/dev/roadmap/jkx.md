@@ -2,6 +2,12 @@
 
 This is the acceptance detail for [JKX-R05](../roadmap.md#jkx-rebuild-from-the-upstream-baseline). The 60% milestone is a decision point for the remaining port. It makes no release or campaign completion claim.
 
+## Upstream integration — 2026-12-16
+
+Advanced `upstream/openq4` from `9453fe45b` to `846507f84` and merged into JKX from `0fc0987e4`. The combined renderer API is 43 and game API is 69. Keep the staged modules together. The Windows clang-cl Release build, BSP and archive material fixtures, desktop and Android console input fixtures and module contract checks passed. The staged client, dedicated server, OpenGL renderer, JKX game DLL and package matched the build by SHA-256.
+
+The isolated Kejim Post smoke reached gameplay at (1692, -1692, -3.8) with 49 view lights and shut down cleanly. The optional `jkxStatus` command was unavailable. Shadow mapping remained off, so this run leaves the Yavin shadow crash unqualified.
+
 ## Phase 1 — Establish coverage
 
 Begin with JK2MP bots on FFA Raven. Trace spawn, waypoint selection, navigation, pickups, opponent selection, combat and respawn through a live match. Record which decisions come from bot AI and which run through the same command path as human players. Continue with match rules, team objectives and multiplayer loadouts. Carry gaps into the inventory even when they require Academy content to exercise.
