@@ -21,6 +21,7 @@ jkxMultiplayerPlayer *jkxBotCombat::ScanForEnemies( jkxMultiplayerPlayer &self, 
 		idPlayer *other = gameLocal.GetClientByNum( i );
 		if ( !other || other == &self || other->health <= 0 || other->spectating || other->fl.notarget ||
 			 other->GetInstance( ) != self.GetInstance( ) || !other->IsType( jkxMultiplayerPlayer::Type ) ||
+			 jkxMultiplayerPlayer::OnSameTeam( self, *other ) ||
 			 !jkxBotPersonality::PassLovedOneCheck( self.entityNumber, i ) || !gameLocal.mpGame.CanPlay( other ) ) {
 			continue;
 		}

@@ -339,6 +339,23 @@ def check_route_fixture(text, mode):
     print("Camps", camps[:6])
 
 
+def check_team_targets(text, bots):
+    """Use the team at acquisition, including changes across native match restarts."""
+    teams = {}
+    enemies = 0
+    for line in text.splitlines():
+        if spawn := re.match(r"JKX_LOADOUT slot=(\d+) .* team=([01])", line):
+            teams[int(spawn[1])] = int(spawn[2])
+        elif target := re.match(r"JKX_BOT_TARGET slot=(\d+) target=(\d+) ", line):
+            actor, other = map(int, target.groups())
+            if actor not in teams or other not in teams or teams[actor] == teams[other]:
+                raise RuntimeError(f"Bad team selection {line} with {teams}")
+            enemies += 1
+    if not enemies or sorted(teams.get(slot, -1) for slot in range(bots)) != [0, 0, 1, 1]:
+        raise RuntimeError(f"Incomplete Team FFA evidence: {teams}, {enemies} acquisitions")
+    return enemies
+
+
 def check_academy_profiles(names, expected, authority, peer):
     """Match network definitions with the selected roster, even for shared meshes."""
     if len(names) != expected or len(set(names)) != expected:
@@ -371,6 +388,7 @@ def main():
     parser.add_argument("--bots", type=int, choices=(2, 4), default=2)
     parser.add_argument("--seconds", type=int, default=25)
     parser.add_argument("--academy", action="store_true", help="Check Academy bot profiles on FFA2")
+    parser.add_argument("--team", action="store_true", help="Check Team FFA target selection on Academy FFA2")
     parser.add_argument("--observe", action="store_true")
     parser.add_argument("--gait", action="store_true", help="Release bot input twice to check gait recovery")
     parser.add_argument("--route-fixture", choices=("stand", "crouch", "blocked", "jump", "hazard", "shield"))
@@ -391,6 +409,10 @@ def main():
     args.lock = args.deploy = args.packs = args.empty = args.charge_guard = args.kick = False
     options = dict(net_port=28990, net_serverDedicated=1, si_pure=0, si_maxPlayers=args.bots + 2, si_timeLimit=0, si_fragLimit=999, si_warmup=0,
                    bot_enable=1, bot_minPlayers=0 if args.names else args.bots, bot_chat=1, bot_debug=1, g_mapRotation=0, g_mapQueue=0, g_mapPick=0)
+    if args.team:
+        if not args.academy or args.bots != 4:
+            parser.error("--team requires --academy --bots 4")
+        options.update(si_gameType="Team DM", si_teamDamage=0, g_forceBasedTeams=1)
     commands = ["+spawnServer", arena]
     if args.gait:
         if args.names or args.route_fixture or args.seconds < 16:
@@ -473,6 +495,8 @@ def main():
             commands = re.findall(r"JKX_BOT_COMMAND slot=(\d+) frame=(\d+)", text)
             assert len(set(commands)) == len(commands)
             assert {int(slot) for slot, frame in commands} == set(range(args.bots))
+            if args.team:
+                counts["enemy_selections"] = check_team_targets(text, args.bots)
             counts["command_samples"] = len(commands)
             counts["destinations"] = len(re.findall(r"JK3MP bot \d+ trail ", text))
             print(json.dumps(counts))
