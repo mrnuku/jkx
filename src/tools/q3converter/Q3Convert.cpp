@@ -15165,12 +15165,16 @@ static bool ExportLimbMeshes( assetSet_t &assets, const glmView_t &mesh, const g
 			glmSurface_t cap = surfaces[ caps[ side ] ];
 			// A separation makes the hidden cap visible. Academy binds its material through the skin.
 			cap.flags &= ~2u; // G2SURFACEFLAG_OFF
-			const char *capShader = outputNamespace.academy ? RavenSurfaceShader( cap, skin ) : cap.shader;
-			if ( !capShader ) {
+			bool		hidden	  = false;
+			const char *capShader = outputNamespace.academy ? RavenSurfaceShader( cap, skin, &hidden ) : cap.shader;
+			if ( !capShader && !hidden ) {
 				common->Warning( "jkxQ3Convert: missing cap shader for %s on %s", cap.name, stem );
 				return false;
 			}
-			if ( exportedCaps.FindKey( capShader ) ) {
+			if ( hidden ) {
+				// A double-off cap has no skin binding. Keep the rest of the limb.
+				common->Printf( "jkxQ3Convert: %s suppresses %s through its skin\n", stem, cap.name );
+			} else if ( exportedCaps.FindKey( capShader ) ) {
 				capMaterials[ side ] = exportedCaps.GetString( capShader );
 			} else {
 				char normalized[ 512 ];
@@ -15212,7 +15216,7 @@ static bool ExportLimbMeshes( assetSet_t &assets, const glmView_t &mesh, const g
 					nestedStumps.Append( i );
 				}
 			}
-			selected[ caps[ side ] ] = capMaterials[ side ].c_str( );
+			selected[ caps[ side ] ] = hidden ? NULL : capMaterials[ side ].c_str( );
 			if ( side == 1 ) {
 				stumpMaterials[ caps[ side ] ] = capMaterials[ side ];
 			}

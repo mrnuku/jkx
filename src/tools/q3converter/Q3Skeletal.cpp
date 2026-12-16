@@ -1007,7 +1007,10 @@ bool ReadRavenRigidTag( const glmView_t &mesh, const glaView_t &skeleton, int su
 	return true;
 }
 
-const char *RavenSurfaceShader( const glmSurface_t &surface, const idList<ravenSkinEntry_t> &skin ) {
+const char *RavenSurfaceShader( const glmSurface_t &surface, const idList<ravenSkinEntry_t> &skin, bool *hidden ) {
+	if ( hidden ) {
+		*hidden = false;
+	}
 	if ( !HasGLMGeometry( surface ) ) {
 		return NULL;
 	}
@@ -1019,6 +1022,9 @@ const char *RavenSurfaceShader( const glmSurface_t &surface, const idList<ravenS
 		if ( shader == surface.shader || SameBoneName( skin[ i ].shader, "*off" ) ||
 			 SameBoneName( skin[ i ].shader, "nodraw" ) ) {
 			shader = skin[ i ].shader;
+			if ( hidden ) {
+				*hidden = SameBoneName( shader, "*off" ) || SameBoneName( shader, "nodraw" );
+			}
 		}
 	}
 	return shader[ 0 ] != '\0' && !SameBoneName( shader, "*off" ) && !SameBoneName( shader, "nodraw" ) &&
