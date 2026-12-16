@@ -2875,7 +2875,8 @@ stateResult_t jkxWeaponSaber::AdvanceSaberAttack( ) {
 			return SRESULT_DONE;
 		}
 		if ( saberMoves.Committed( ) ) {
-			if ( jkx::CanStartJumpAttack( saberMoves.Current( ), gameLocal.time - pose->GetStartTime( ) ) &&
+			if ( jkx::CanStartJumpAttack( saberMoves.Current( ), gameLocal.time - pose->GetStartTime( ),
+										  jkxSaberMoveController::UsesAcademyReturns( *owner ) ) &&
 				 moveStyle >= 2 && owner->usercmd.upmove > 0 &&
 				 ( owner->IsType( jkxMultiplayerPlayer::Type ) || owner->usercmd.forwardmove >= 0 ) &&
 				 !jkx::SpinningSaberAnim( animator->CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) ) ) {

@@ -388,6 +388,16 @@ int main( ) {
 		 jkx::SweepTrianglesMeet( swing, above ) || jkx::SweepTrianglesMeet( swing, coplanarMiss ) ) {
 		return 1;
 	}
+	for ( int move = jkx::LS_R_TL2BR; move <= jkx::LS_R_T2B; ++move ) {
+		const jkx::saberMoveName_t cut = static_cast<jkx::saberMoveName_t>( move );
+		if ( !jkx::SaberInTransitionAny( cut, true ) || !jkx::CanStartJumpAttack( cut, 499, true ) ||
+			 jkx::CanStartJumpAttack( cut, 500, true ) || !jkx::AttackingAtClash( cut, 3, false, true ) ||
+			 jkx::AttackingAtClash( cut, 2, false, true ) ||
+			 jkx::AttackAgainstGuard( cut, 3, false, jkx::LS_READY, false ) != ( move == jkx::LS_R_TL2BR ) ||
+			 !jkx::AttackAgainstGuard( cut, 3, false, jkx::LS_READY, true ) ) {
+			return 1;
+		}
+	}
 	for ( int move = jkx::LS_S_TL2BR; move <= jkx::LS_R_T2B; ++move ) {
 		if ( jkx::SaberInTransitionAny( static_cast<jkx::saberMoveName_t>( move ) ) != ( move <= jkx::LS_R_TL2BR ) ) {
 			return 1;

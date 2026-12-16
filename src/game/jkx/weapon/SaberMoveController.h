@@ -3,6 +3,7 @@
 
 class jkxSaberMoveController {
 public:
+	static bool UsesAcademyReturns( const idActor &actor );
 	enum phase_t {
 		PHASE_NONE,
 		PHASE_START,
@@ -120,7 +121,7 @@ public:
 	template<class Binding>
 	bool Play( idActor &actor, jkx::saberMoveName_t move, int style, bool stationary, bool civilian, event_t event,
 			   float length, const Binding &bind ) {
-		if ( !MayStart( move, event ) ) {
+		if ( !MayStart( actor, move, event ) ) {
 			return false;
 		}
 		const idStr clip = Clip( move, style );
@@ -197,6 +198,6 @@ private:
 	int					 saberAttackChainCount = 0;
 	int					 startTime	= 0;
 	int					 endTime	= 0;
-	bool MayStart( jkx::saberMoveName_t move, event_t event ) const;
+	bool MayStart( const idActor &actor, jkx::saberMoveName_t move, event_t event ) const;
 	void BindPose( idActor &actor, jkx::saberMoveName_t move, int style, bool civilian, bool both, event_t event );
 };
