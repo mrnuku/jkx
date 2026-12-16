@@ -11679,7 +11679,9 @@ static bool ReadMultiplayerArena( assetSet_t &assets, const bspView_t &bsp, cons
 	bool deathmatch = false;
 	for ( int i = 1; i < entities.Count( ); i++ ) {
 		const entityString_t *classname = entities.Find( i, "classname" );
-		if ( classname && entities.Equal( *classname, "info_player_deathmatch" ) ) {
+		if ( classname && ( entities.Equal( *classname, "info_player_deathmatch" ) ||
+							( outputNamespace.academy && ( entities.Equal( *classname, "team_CTF_redplayer" ) ||
+														   entities.Equal( *classname, "team_CTF_blueplayer" ) ) ) ) ) {
 			deathmatch = true;
 			break;
 		}
@@ -11711,7 +11713,8 @@ static bool ReadMultiplayerArena( assetSet_t &assets, const bspView_t &bsp, cons
 			return false;
 		}
 	}
-	if ( arena.longName.IsEmpty( ) || !( arena.deathmatch || arena.duel || arena.team ) ) {
+	if ( arena.longName.IsEmpty( ) ||
+		 !( arena.deathmatch || arena.duel || arena.team || ( outputNamespace.academy && arena.ctf ) ) ) {
 		return true;
 	}
 	// Only bind retail trails to the exact source scene they describe.
@@ -11760,6 +11763,7 @@ static bool ExportArenaItems( const bspView_t &bsp, const char *base, idStr &out
 		const char *name;
 		const char *model;
 		int			respawn;
+		const char *flag = NULL;
 	};
 
 	static const pickup_t pickups[] = { { "item_medpak_instant", "models/map_objects/mp/medpac.md3", 30 },
@@ -11783,7 +11787,9 @@ static bool ExportArenaItems( const bspView_t &bsp, const char *base, idStr &out
 										{ "weapon_flechette", "models/jk2/flechette_world.md5mesh", 5 },
 										{ "ammo_blaster", "models/items/energy_cell.md3", 40 },
 										{ "ammo_powercell", "models/items/power_cell.md3", 40 },
-										{ "ammo_metallic_bolts", "models/items/metallic_bolts.md3", 40 } };
+										{ "ammo_metallic_bolts", "models/items/metallic_bolts.md3", 40 },
+										{ "team_CTF_redflag", "models/flags/r_flag.md3", 0, "mp_ctf_marine_flag" },
+										{ "team_CTF_blueflag", "models/flags/b_flag.md3", 0, "mp_ctf_strogg_flag" } };
 	entityView_t		  entities;
 	if ( !entities.Open( bsp ) ) {
 		return false;
@@ -11795,7 +11801,7 @@ static bool ExportArenaItems( const bspView_t &bsp, const char *base, idStr &out
 			continue;
 		}
 		for ( const pickup_t &item : pickups ) {
-			if ( !entities.Equal( *type, item.name ) ) {
+			if ( ( item.flag && !outputNamespace.academy ) || !entities.Equal( *type, item.name ) ) {
 				continue;
 			}
 			float origin[ 3 ];
@@ -11812,6 +11818,13 @@ static bool ExportArenaItems( const bspView_t &bsp, const char *base, idStr &out
 					}
 					converted.Append( model );
 				}
+			}
+			if ( item.flag ) {
+				output += va( "{\n\"classname\" \"%s\"\n\"name\" \"q3_flag_%d\"\n"
+							  "\"q3_source_entity\" \"%d\"\n\"arena_item\" \"%s\"\n\"model\" \"%s\"\n"
+							  "\"skin\" \"\"\n\"origin\" \"%.9g %.9g %.9g\"\n}\n",
+							  item.flag, i, i, item.name, model.c_str( ), origin[ 0 ], origin[ 1 ], origin[ 2 ] );
+				break;
 			}
 			float wait = 0;
 			if ( !entities.Scalar( i, "wait", wait, found ) ) {
@@ -11847,6 +11860,9 @@ static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idS
 	}
 	if ( arena.duel ) {
 		decl += "\"Duel\" \"1\"\n";
+	}
+	if ( outputNamespace.academy && arena.ctf ) {
+		decl += "\"CTF\" \"1\"\n";
 	}
 	if ( arena.team ) {
 		decl += "\"Team DM\" \"1\"\n";
@@ -12991,7 +13007,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			exportedUsables.Append( usableModel );
 		}
 	}
-	const bool isArena = arena.deathmatch || arena.duel || arena.team;
+	const bool isArena = arena.deathmatch || arena.duel || arena.team || ( outputNamespace.academy && arena.ctf );
 	if ( success && isArena ) {
 		success =
 			PublishMultiplayerArena( arena, stem, owned ) && ExportArenaItems( bsp, retailBase, bakedEntities, owned );

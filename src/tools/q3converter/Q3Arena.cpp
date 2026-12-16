@@ -73,6 +73,7 @@ bool ReadArena( const char *text, int length, const char *stem, arena_t &arena )
 			arena.deathmatch |= !mode.Icmp( "ffa" );
 			arena.duel |= !mode.Icmp( "duel" );
 			arena.team |= !mode.Icmp( "team" );
+			arena.ctf |= !mode.Icmp( "ctf" );
 		}
 		if ( modes.HadError( ) ) {
 			return false;

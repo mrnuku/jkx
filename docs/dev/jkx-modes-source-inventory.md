@@ -122,3 +122,9 @@ The three MD3 pickup reflections reference cubeMap stems without extensions. Are
 Academy ClientSpawn gives non-Siege Team FFA players the same ordinary equipment as free-for-all. [SpawnToPoint](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::SpawnToPoint") extends the inventory reset to GAME_TDM only for Academy. Both SP loadouts, Outcast MP and the prediction arsenal keep their earlier behavior. Q4 owns the native Team DM session and player slots. JKX owns the starting inventory and Force restrictions.
 
 FFA2 with two clients at latency 100 produced mask 5 and 100 ammo for both players in lives 2 and 4 across the match start. Server and client agreed on jump frames 1005 and 2192. This does not qualify scoring, death or match completion.
+
+## Capture the Flag arenas
+
+Both MP g_team.c implementations select red or blue player starts for TEAM_BEGIN and spawn positions thereafter. ClientSpawn sets TEAM_ACTIVE. The two campaign variants have no competitive CTF. The Academy arena importer accepts maps without a deathmatch start, preserves all four source roles in arena_start on native info_player_team entities and binds red to Marine and blue to Strogg. Flag entities use native rvItemCTFFlag with Academy base models from bg_misc.c. Q4 handles pickup and return in Item.cpp. Runtime role selection, dropped and carried visuals, timings, assists and score policy still require review. No CTF match credit from conversion.
+
+Native RBSP and Raven text fixtures check mode parsing, team mappings, source roles and campaign isolation. The first conversion sweep stopped before dmap in all five cases. CTF1 failed trimming textures/mp/s_redstrip. CTF2, CTF3, CTF4 and CTF5 rejected turret_top, t_rockwall1_clip (q3map_forcemeta), env_glass and env_siding respectively. A persisted MP bake setting obscured the first four errors. Conversion and dmap now explicitly request SP, and the arena grid still requests MP.

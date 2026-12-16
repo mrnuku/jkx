@@ -468,7 +468,10 @@ def native_run(client: Path, runtime: Path, q4: Path, profile: Path, cache: Path
         "s_musicVolume": "0", "ui_autoJoin": "0", "logFile": "2",
         "logFileName": f"logs/{engine_log.name}",
     }
-    if arena_mode:
+    # A previous arena grid bake persists MP in the shared conversion profile.
+    if not arena_mode:
+        variables.update(com_gameMode="SP", si_gameType="singleplayer")
+    else:
         variables.update(com_gameMode="MP", si_gameType=arena_mode, ui_autoJoin="1", net_serverDedicated="0",
                          net_ip="127.0.0.1", net_LANServer="1", net_allowCheats="1", net_enableIPv6="0",
                          si_pure="0", bot_minPlayers="0", g_mapRotation="0", si_warmup="1")

@@ -6,6 +6,7 @@ struct arena_t {
 	idStr longName;
 	bool  deathmatch = false;
 	bool  duel		 = false;
+	bool  ctf		 = false;
 	bool  team		 = false;
 	int	  levelFlags = -1;
 	int	  pointCount = 0;

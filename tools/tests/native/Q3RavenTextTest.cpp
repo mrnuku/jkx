@@ -27,6 +27,11 @@ void TestArena( ) {
 			   arena.duel && arena.team,
 		   "arena metadata" );
 	Check( !ReadArena( info, sizeof( info ) - 1, "ffa_test", arena ), "duplicate arena accepted" );
+	const char ctf[] = "{ map \"mp/ctf1\" longname \"Drop Zone\" type \"ctf cty\" }";
+	arena_t	   flags;
+	Check( ReadArena( ctf, sizeof( ctf ) - 1, "mp/ctf1", flags ) && flags.ctf && !flags.team && !flags.deathmatch &&
+			   !arena.ctf,
+		   "CTF mode registration" );
 	const char route[] = "levelflags 3\r\n0 0 0.000000 (10 -12 24.125) { 2-1 } 50.000000\r\n"
 						 "1 16384 0 (60 -12 24.125) { } 10\r\n2 65536 8 (70 -12 24.125) { 0 } 0\r\n";
 	Check( ReadBotRoute( route, sizeof( route ) - 1, arena ) && arena.levelFlags == 3 && arena.pointCount == 3 &&

@@ -56,14 +56,31 @@ def model_cubes(game, installed, keys):
 def validate_starts(maps, stem):
     source = json.loads((maps / f"{stem}.entities.json").read_text(encoding="utf-8"))
     roles = {"info_player_deathmatch", "info_player_duel", "info_player_duel1", "info_player_duel2"}
+    teams = {f"team_CTF_{side}{kind}": team for side, team in (("red", "marine"), ("blue", "strogg"))
+             for kind in ("player", "spawn")}
+    roles.update(teams)
     expected = []
     for entity in source["entities"]:
         fields = dict(entity["pairs"])
         if fields.get("classname") in roles:
             expected.append((fields["classname"], entity["id"], tuple(map(float, fields["origin"].split()))))
     text = (maps / f"{stem}.map").read_text()
+    for team, role in re.findall(r'"classname" "info_player_team"\n"team" "(\w+)"\n"arena_start" "(\w+)"', text):
+        if teams.get(role) != team:
+            raise ValueError(f"{stem}: {role} assigned to {team}")
+    if stem.startswith("ctf"):
+        for side, kind in (("red", "marine"), ("blue", "strogg")):
+            key = f"team_CTF_{side}flag"
+            flags = [e for e in source["entities"] if dict(e["pairs"]).get("classname") == key]
+            if len(flags) != 1:
+                raise ValueError(f"{stem}: expected a single {key}")
+            index = flags[0]["id"]
+            marker = (f'"classname" "mp_ctf_{kind}_flag"\n"name" "q3_flag_{index}"\n'
+                      f'"q3_source_entity" "{index}"\n"arena_item" "{key}"')
+            if text.count(marker) != 1:
+                raise ValueError(f"{stem}: missing or duplicate {key}")
     actual = [(role, int(index), tuple(map(float, xyz.split()))) for role, index, xyz in re.findall(
-        r'"classname" "(info_player_(?:deathmatch|duel[12]?))"\n"name" "q3_start_([0-9]+)"\n'
+        r'(?:"classname"|"arena_start") "(info_player_(?:deathmatch|duel[12]?)|team_CTF_\w+)"\n"name" "q3_start_([0-9]+)"\n'
         r'"q3_source_entity" "\2"\n"origin" "([^"]+)"', text)]
     if not expected or len(actual) != len(expected):
         raise ValueError(f"{stem}: {len(actual)} arena starts for {len(expected)} source starts")
@@ -86,7 +103,8 @@ def publish(stem):
     if (game / (prefix + ".lin")).exists():
         raise ValueError(f"Unresolved leak in {stem}")
     text = (game / (prefix + ".map")).read_text()
-    if '"title" "jk3"' not in text or '"classname" "info_player_deathmatch"' not in text:
+    start = "info_player_team" if stem.startswith("ctf") else "info_player_deathmatch"
+    if '"title" "jk3"' not in text or f'"classname" "{start}"' not in text:
         raise ValueError("Expected Academy arena identity and starts")
     keys.update(lighting_files(game, stem))
     materials = game / "materials/jk3"
@@ -187,6 +205,7 @@ def main():
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", type=Path, required=True)
     arenas = ["ffa3", "ffa1", "ffa2", "ffa4", "ffa5"] + [f"duel{i}" for i in range(1, 11)]
+    arenas += [f"ctf{i}" for i in range(1, 6)]
     parser.add_argument("--map", choices=arenas, default="ffa3")
     parser.add_argument("step", choices=["scene", "compile", "grid", "publish", "refresh"])
     args = parser.parse_args()
@@ -197,7 +216,7 @@ def main():
     mode = None
     if args.step == "grid":
         declaration = (PROFILE / f"jkx/def/jk3_{stem}.def").read_text()
-        mode = next((name for name in ("DM", "Duel", "Team DM") if f'"{name}" "1"' in declaration), None)
+        mode = next((name for name in ("CTF", "DM", "Duel", "Team DM") if f'"{name}" "1"' in declaration), None)
         if not mode:
             raise ValueError(f"No supported multiplayer mode declared for {stem}")
 
