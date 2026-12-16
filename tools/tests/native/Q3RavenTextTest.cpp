@@ -32,6 +32,20 @@ void TestArena( ) {
 	Check( ReadArena( siege, sizeof( siege ) - 1, "mp/test", scenario ) && scenario.siege && !scenario.ctf &&
 			   !scenario.team && !scenario.deathmatch && !scenario.duel,
 		   "Siege mode registration" );
+	const char mission[] =
+		"@Attack { UseTeam \"A\" Timed 1800 RequiredObjectives 6 Objective1 { final -1 target \"start\" } "
+		"Objective6 { final 1 } roundover_target end }\n"
+		"Teams { team1 @Attack team2 @Defense }\n@Defense { UseTeam B Objective1 { final 0 } }";
+	Check( ReadSiege( mission, sizeof( mission ) - 1, scenario ) && scenario.sides[ 0 ].theme == "A" &&
+			   scenario.sides[ 0 ].timed == 1800 && scenario.sides[ 0 ].required == 6 &&
+			   scenario.sides[ 0 ].objectives[ 0 ].final == -1 &&
+			   scenario.sides[ 0 ].objectives[ 0 ].target == "start" &&
+			   scenario.sides[ 0 ].objectives[ 5 ].final == 1 && scenario.sides[ 0 ].roundTarget == "end" &&
+			   scenario.sides[ 1 ].theme == "B" && scenario.sides[ 1 ].objectives[ 0 ].final == 0,
+		   "Siege objective groups" );
+	Check( !ReadSiege( mission, sizeof( mission ) - 2, scenario ) &&
+			   !ReadSiege( mission, sizeof( mission ) - 1, arena ),
+		   "truncated or non-Siege definition" );
 	const char ctf[] = "{ map \"mp/ctf1\" longname \"Drop Zone\" type \"ctf cty\" }";
 	arena_t	   flags;
 	Check( ReadArena( ctf, sizeof( ctf ) - 1, "mp/ctf1", flags ) && flags.ctf && !flags.team && !flags.deathmatch &&

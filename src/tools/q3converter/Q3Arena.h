@@ -2,7 +2,24 @@
 #include "../../idlib/Str.h"
 
 namespace q3converter {
+struct siegeObjective_t {
+	int	  final = 0;
+	idStr target;
+	bool  present = false;
+};
+
+struct siegeSide_t {
+	idStr			 name;
+	idStr			 theme;
+	idStr			 roundTarget;
+	int				 timed	  = 0;
+	int				 required = 0;
+	bool			 present  = false;
+	siegeObjective_t objectives[ 16 ];
+};
+
 struct arena_t {
+	siegeSide_t sides[ 2 ];
 	idStr longName;
 	bool  deathmatch = false;
 	bool  duel		 = false;
@@ -15,6 +32,7 @@ struct arena_t {
 };
 
 // Raven g_bot.c arena blocks and ai_wpnav.c LoadPathData, independent of the runtime bot manager.
+bool ReadSiege( const char *text, int length, arena_t &arena );
 bool ReadArena( const char *text, int length, const char *stem, arena_t &arena );
 bool ReadBotRoute( const char *text, int length, arena_t &arena );
 } // namespace q3converter

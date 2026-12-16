@@ -83,6 +83,136 @@ bool ReadArena( const char *text, int length, const char *stem, arena_t &arena )
 	return !lexer.HadError( );
 }
 
+static bool SiegeName( const idStr &name ) {
+	return name.Length( ) > 0 && name.Length( ) < 128 &&
+		   strspn( name.c_str( ), "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_@.-" ) ==
+			   size_t( name.Length( ) );
+}
+
+static bool SiegeNumber( const idStr &value, int &number ) {
+	if ( value.IsEmpty( ) || value.Length( ) > 6 ||
+		 strspn( value.c_str( ), "0123456789" ) != size_t( value.Length( ) ) ) {
+		return false;
+	}
+	number = atoi( value.c_str( ) );
+	return true;
+}
+
+// The Teams block names both localized side groups. Resolve it before interpreting either group.
+bool ReadSiege( const char *text, int length, arena_t &arena ) {
+	if ( !arena.siege || !text || length <= 0 || length > 65536 || memchr( text, 0, length ) ) {
+		return false;
+	}
+	// idLexer reads up to a terminating NUL, even for a shorter input span.
+	idList<char> input;
+	input.SetNum( length + 1 );
+	memcpy( input.Ptr( ), text, length );
+	input[ length ] = 0;
+	siegeSide_t sides[ 2 ];
+	for ( int pass = 0; pass < 2; ++pass ) {
+		idLexer lexer( arenaLexerFlags | LEXFL_ONLYSTRINGS | LEXFL_ALLOWPATHNAMES );
+		if ( !lexer.LoadMemory( input.Ptr( ), length, "siege" ) ) {
+			return false;
+		}
+		idToken			  key;
+		idToken			  value;
+		idStr			  group;
+		int				  depth		= 0;
+		siegeSide_t		 *side		= NULL;
+		siegeObjective_t *objective = NULL;
+		while ( lexer.ReadToken( &key ) ) {
+			if ( key == "}" ) {
+				if ( depth == 0 ) {
+					return false;
+				}
+				--depth;
+				objective = NULL;
+				if ( !depth ) {
+					side = NULL;
+					group.Clear( );
+				}
+				continue;
+			}
+			if ( key == "{" || !lexer.ReadToken( &value ) || value == "}" ) {
+				return false;
+			}
+			if ( value == "{" ) {
+				if ( ++depth > 2 ) {
+					return false;
+				}
+				if ( depth == 1 ) {
+					group = key;
+					if ( pass ) {
+						for ( siegeSide_t &candidate : sides ) {
+							if ( !candidate.name.Icmp( group ) ) {
+								if ( candidate.present ) {
+									return false;
+								}
+								side		  = &candidate;
+								side->present = true;
+							}
+						}
+					}
+				} else if ( side ) {
+					int index;
+					if ( key.Icmpn( "Objective", 9 ) || !SiegeNumber( key.c_str( ) + 9, index ) || index < 1 ||
+						 index > 16 || side->objectives[ index - 1 ].present ) {
+						return false;
+					}
+					objective		   = &side->objectives[ index - 1 ];
+					objective->present = true;
+				}
+				continue;
+			}
+			if ( !pass && depth == 1 && !group.Icmp( "Teams" ) && ( !key.Icmp( "team1" ) || !key.Icmp( "team2" ) ) ) {
+				idStr &name = sides[ key[ 4 ] - '1' ].name;
+				if ( !name.IsEmpty( ) || !SiegeName( value ) ) {
+					return false;
+				}
+				name = value;
+			} else if ( objective ) {
+				if ( !key.Icmp( "target" ) ) {
+					if ( !SiegeName( value ) ) {
+						return false;
+					}
+					objective->target = value;
+				} else if ( !key.Icmp( "final" ) ) {
+					if ( value != "-1" && value != "0" && value != "1" ) {
+						return false;
+					}
+					objective->final = atoi( value );
+				}
+			} else if ( side ) {
+				if ( !key.Icmp( "UseTeam" ) || !key.Icmp( "roundover_target" ) ) {
+					if ( !SiegeName( value ) ) {
+						return false;
+					}
+					if ( !key.Icmp( "UseTeam" ) ) {
+						side->theme = value;
+					} else {
+						side->roundTarget = value;
+					}
+				} else if ( ( !key.Icmp( "Timed" ) && !SiegeNumber( value, side->timed ) ) ||
+							( !key.Icmp( "RequiredObjectives" ) && !SiegeNumber( value, side->required ) ) ) {
+					return false;
+				}
+			}
+		}
+		if ( depth || lexer.HadError( ) || sides[ 0 ].name.IsEmpty( ) || sides[ 1 ].name.IsEmpty( ) ||
+			 !sides[ 0 ].name.Icmp( sides[ 1 ].name ) ) {
+			return false;
+		}
+	}
+	for ( int i = 0; i < 2; ++i ) {
+		if ( !sides[ i ].present || sides[ i ].theme.IsEmpty( ) ) {
+			return false;
+		}
+	}
+	arena.sides[ 0 ] = sides[ 0 ];
+	arena.sides[ 1 ] = sides[ 1 ];
+	return true;
+}
+
 bool ReadBotRoute( const char *text, int length, arena_t &arena ) {
 	idLexer lexer( arenaLexerFlags );
 	if ( length <= 0 || length >= 524288 || memchr( text, 0, length ) ||
