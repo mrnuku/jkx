@@ -8,6 +8,7 @@ class jkxBot {
 public:
 	static bool StandardBotAI( jkxMultiplayerPlayer &self, const idDict &profile, float skill, idAngles &angles,
 							   usercmd_t &cmd );
+	void CheckForFriendInLOF( jkxMultiplayerPlayer &self, usercmd_t &cmd );
 	static bool UsesRoster( );
 	static bool UsesArenaCommands( );
 	static bool UsesRoutes( );

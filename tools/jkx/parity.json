@@ -17263,17 +17263,21 @@
             "game/ai_main.c:ShouldSecondaryFire",
             "game/ai_main.c:CombatBotAI",
             "game/ai_main.c:PrimFiring",
-            "game/ai_main.c:AltFiring"
+            "game/ai_main.c:AltFiring",
+            "game/ai_main.c:CheckForFriendInLOF"
           ],
           "classification": "parameterized",
           "status": {
             "decision": "partial"
           },
-          "notes": "Shared range checks consume the selected title's alternate cost. Lock retention and held input need independent qualification.",
+          "notes": "Shared range checks consume the selected title's alternate cost. A friendly trace now blocks new shots, holds existing charges and can request team aid. Live obstruction and release timing remain open.",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/mp/ai/Bot.cpp:CombatBotAI",
           "reviewed": [
-            "game/ai_main.c:ShouldSecondaryFire"
+            "game/ai_main.c:ShouldSecondaryFire",
+            "game/ai_main.c:PrimFiring",
+            "game/ai_main.c:AltFiring",
+            "game/ai_main.c:CheckForFriendInLOF"
           ],
           "fixture": "tools/tests/native/JK2CombatPolicyTest.cpp"
         }

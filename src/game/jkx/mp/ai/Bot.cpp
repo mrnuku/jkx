@@ -8,6 +8,8 @@
 #include "../../weapon/WeaponRocket.h"
 #include "../../jk2mp/ai/BotPersonality.h"
 #include "../../jk3mp/ai/BotSaber.h"
+#include "../../jk3mp/ai/BotTeam.h"
+#include "../../weapon/WeaponThermal.h"
 #include "Bot.h"
 
 bool jkxBot::UsesRoster( ) {
@@ -396,4 +398,61 @@ bool jkxBot::StandardBotAI( jkxMultiplayerPlayer &self, const idDict &profile, f
 		}
 	}
 	return true;
+}
+
+void jkxBot::CheckForFriendInLOF( jkxMultiplayerPlayer &self, usercmd_t &cmd ) {
+	if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP ) {
+		return;
+	}
+	const int  slot		 = self.GetCurrentWeapon( );
+	const bool charging	 = self.weapon && self.weapon->IsType( jkxWeapon::Type ) &&
+						   static_cast<const jkxWeapon *>( self.weapon )->NetworkChargeStart( ) >= 0;
+	const bool alternate = charging && ( self.weapon->IsType( jkxWeaponThermal::Type )
+											 ? static_cast<const jkxWeaponThermal *>( self.weapon )->ChargeAlternate( )
+											 : slot != 3 && slot != 4 );
+	const bool primary	 = charging && !alternate;
+	const bool firing	 = jkx::BotFiringJK3( ( cmd.buttons & BUTTON_ATTACK ) != 0, primary ) ||
+						   jkx::BotFiringJK3( ( cmd.buttons & BUTTON_ZOOM ) != 0, alternate );
+	if ( !firing && !gameLocal.IsTeamGame( ) ) {
+		return;
+	}
+	const idVec3   eye = self.GetEyePosition( );
+	const idBounds bounds( idVec3( -3, -3, -3 ), idVec3( 3, 3, 3 ) );
+	trace_t		   trace;
+	gameLocal.TraceBounds( &self, trace, eye, eye + self.viewAngles.ToForward( ) * 2048, bounds, MASK_PLAYERSOLID,
+						   &self );
+	if ( trace.fraction >= 1 || trace.c.entityNum < 0 || trace.c.entityNum >= gameLocal.numClients ) {
+		return;
+	}
+	idPlayer *other = gameLocal.GetClientByNum( trace.c.entityNum );
+	if ( !other || !other->IsType( jkxMultiplayerPlayer::Type ) || other->health <= 0 || other->spectating ) {
+		return;
+	}
+	const bool ally = jkxMultiplayerPlayer::OnSameTeam( self, *other );
+	if ( !ally && jkxBotPersonality::PassLovedOneCheck( self.entityNumber, other->entityNumber ) ) {
+		return;
+	}
+	if ( firing ) {
+		cmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM | BUTTON_FORCE_GRIP | BUTTON_FORCE_LIGHTNING );
+		if ( primary ) {
+			cmd.buttons |= BUTTON_ATTACK;
+		} else if ( alternate ) {
+			cmd.buttons |= BUTTON_ZOOM;
+		}
+		if ( bot_debug.GetInteger( ) ) {
+			gameLocal.Printf( "JKX_BOT_HOLD slot=%d friend=%d frame=%d charging=%d\n", self.entityNumber,
+							  other->entityNumber, gameLocal.framenum, charging );
+		}
+	}
+	if ( !ally || !gameLocal.IsTeamGame( ) || gameLocal.time < nextForceTime ||
+		 ( cmd.buttons & ( BUTTON_FORCE_GRIP | BUTTON_FORCE_LIGHTNING ) ) ) {
+		return;
+	}
+	const int power =
+		jkx::BotTeamPowerJK3( other->health, static_cast<jkxMultiplayerPlayer *>( other )->BotState( ).forcePower,
+							  self.BotState( ).forcePower, self.spawnArgs.GetInt( "force_team_heal_level" ),
+							  self.spawnArgs.GetInt( "force_team_force_level" ) );
+	if ( power && RequestImpulse( cmd, power ) ) {
+		nextForceTime = gameLocal.time + 1000;
+	}
 }

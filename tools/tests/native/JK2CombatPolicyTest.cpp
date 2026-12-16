@@ -238,6 +238,14 @@ static_assert( jkx::BotWeaponCanLead( 3 ) == 0 );
 #include "src/game/jkx/jk3mp/Flag.h"
 #include "src/game/jkx/jk3mp/ai/BotPopulation.h"
 #include "src/game/jkx/jk3mp/ai/BotSaber.h"
+#include "src/game/jkx/jk3mp/ai/BotTeam.h"
+
+static_assert( jkx::BotFiringJK3( true, false ) && jkx::BotFiringJK3( false, true ) );
+static_assert( !jkx::BotFiringJK3( true, true ) && !jkx::BotFiringJK3( false, false ) );
+static_assert( jkx::BotTeamPowerJK3( 50, 50, 51, 1, 1 ) == jkx::teamHealImpulse );
+static_assert( jkx::BotTeamPowerJK3( 50, 50, 50, 1, 2 ) == jkx::teamForceImpulse );
+static_assert( jkx::BotTeamPowerJK3( 51, 50, 25, 1, 3 ) == 0 );
+static_assert( jkx::BotTeamPowerJK3( 1, 1, 100, 0, 0 ) == 0 );
 
 static_assert( jkx::BotCycleSaberJK3( 1, 3, 76, true ) );
 static_assert( !jkx::BotCycleSaberJK3( 1, 3, 76, false ) );
