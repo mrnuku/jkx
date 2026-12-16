@@ -10,6 +10,7 @@ import re
 
 import jk2mp_crosswalk as mp
 import ownership
+import sourcemap_blocks as blocks
 from report_links import expand_symbols, local_links
 
 ROOT = mp.ROOT
@@ -196,17 +197,20 @@ def block_range(lines, endpoint):
 
 def function_links(parent, index):
     seen = set()
-    for link in parent.get("functionMap", []):
+    for link in parent.get("blockMap", []):
         mode, label = link.get("mode"), link.get("label")
         require(mode in ("sp", "mp") and label and (mode, label) not in seen, parent["id"])
+        require(link["id"].startswith(parent["id"] + ".") and link["id"] not in seen, "Invalid block ID")
+        seen.add(link["id"])
         seen.add((mode, label))
         titles = set(link) & {"jk2", "jk3"}
-        require(titles and set(link) == titles | {"mode", "label", "relationship", "jkx"}
+        require(titles and set(link) == titles | {"id", "mode", "label", "relationship", "jkx"}
                 and link["relationship"] in CLASSES and isinstance(link["jkx"], list) and link["jkx"],
                 f"Invalid function map {label}")
         require(link["relationship"] != "common" or len(titles) == 2, f"Missing common counterpart {label}")
         for side in sorted(titles) + ["jkx"]:
-            for endpoint in link[side] if side == "jkx" else [link[side]]:
+            require(isinstance(link[side], list) and link[side], f"Missing ranges {label}")
+            for endpoint in link[side]:
                 require(isinstance(endpoint, dict) and "symbol" in endpoint
                         and set(endpoint) <= {"symbol", "first", "last"}, f"Invalid endpoint {label}")
                 name = endpoint["symbol"]
@@ -259,7 +263,7 @@ def reconciliation(row, index, label):
 
 def evaluate(register, index, records, audit=None):
     decisions = list(ownership.inventory(register))
-    require(register["schema"] == 2 and set(register["retail"]) == set(ROOTS), "Invalid baseline")
+    require(register["schema"] == 3 and register["repositories"] == blocks.PINS and set(register["retail"]) == set(ROOTS), "Invalid baseline")
     require(re.fullmatch("[a-f0-9]{7,40}", register["baseline"]), "Invalid revision")
     require(set(register["approvedScope"]) <= ROOTS.keys() and set(register["previous"]) <= ROOTS.keys(),
             "Invalid variant")
@@ -506,8 +510,8 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
                   "An owner candidate is a starting point for review. Equal tokens or a shared owner never collapse "
                   "a pair automatically. The source panes use clean OpenJK or Raven JK2MP where available, "
                   "and label unmatched local definitions as working references.", "",
-                  "Add a `functionMap` array to a responsibility. Each entry has a unique `label` within its "
-                  "`mode` (sp or mp), a `relationship`, a `jk2` and/or `jk3` endpoint, and an array of `jkx` "
+                  "Add a `blockMap` array to a responsibility. Each entry has a unique `label` within its "
+                  "`mode` (sp or mp), a `relationship`, stable `id` and arrays of `jk2` and/or `jk3` and `jkx` "
                   "endpoints. Use both titles for common logic. Each endpoint names a registered `symbol`. "
                   "To select a block, add `first` and `last` as unique trimmed lines inside the function, inclusive. "
                   "Omit both for the entire definition. Multiple entries may cover distinct decisions in one function. "
@@ -566,9 +570,12 @@ def publish(path, text, write):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
-    for name in ("write", "check", "audit"):
+    for name in ("write", "check", "audit", "migrate"):
         mode.add_argument("--" + name, action="store_true")
     args = parser.parse_args()
+    if args.migrate:
+        REGISTER.write_bytes(blocks.migrate(REGISTER.read_text(encoding="utf8")).encode())
+        return
     register = json.loads(REGISTER.read_text(encoding="utf8"), object_pairs_hook=unique)
     index, records, artifacts, cited, pairs = source_index(json.loads(mp.INDEX.read_text(encoding="utf8")))
     if args.audit:

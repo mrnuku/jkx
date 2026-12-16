@@ -26,8 +26,8 @@ class SourceMapTest(unittest.TestCase):
 
     def test_explicit_renamed_pair_and_split_target(self):
         index = sm.sourcemap.DefinitionIndex()
-        item = {"id": "test.step", "variants": {}, "functionMap": []}
-        link = {"mode": "sp", "label": "Step", "relationship": "common", "jkx": []}
+        item = {"id": "test.step", "variants": {}, "blockMap": []}
+        link = {"id": "test.step.1", "mode": "sp", "label": "Step", "relationship": "common", "jkx": []}
         rows = []
         for title, name in (("jk2", "walk"), ("jk3", "move"), ("jkx", "check"), ("jkx", "apply")):
             target = title == "jkx"
@@ -40,10 +40,10 @@ class SourceMapTest(unittest.TestCase):
             if target:
                 link["jkx"].append({"symbol": symbol})
             else:
-                link[title] = {"symbol": symbol}
+                link[title] = [{"symbol": symbol}]
                 item["variants"][title + "sp"] = {"source": [symbol]}
                 rows.append({"sides": [{"working": prefix + path + "#L1", "ids": ["test.step"]}]})
-        item["functionMap"].append(link)
+        item["blockMap"].append(link)
         with patch.object(sm.sourcemap, "source_lines", return_value=["walk move check apply", "body", "}"]):
             sm.sourcemap.function_links(item, index)
             sm.implementation_maps([item], index, rows, {})

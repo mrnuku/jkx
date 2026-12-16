@@ -168,13 +168,14 @@ def implementation_maps(register, index, rows, code):
         return dict(symbol=symbol, location=location, first=first, end=end)
 
     for item in register:
-        for link in item.get("functionMap", []):
-            sides = {title: endpoint(link[title], title + link["mode"])
+        for link in item.get("blockMap", []):
+            sides = {title: [endpoint(spec, title + link["mode"]) for spec in link[title]]
                      for title in ("jk2", "jk3") if title in link}
             mapped = dict(id=item["id"], label=link["label"], relationship=link["relationship"],
-                          block=any("first" in spec for spec in [*(link[t] for t in sides), *link["jkx"]]),
-                          **sides, jkx=[endpoint(spec) for spec in link["jkx"]])
-            for side in sides.values():
+                          blockId=link["id"], ranges=sides,
+                          block=any("first" in spec for t in [*sides, "jkx"] for spec in link[t]),
+                          **{t: spans[0] for t, spans in sides.items()}, jkx=[endpoint(spec) for spec in link["jkx"]])
+            for side in (s for spans in sides.values() for s in spans):
                 explicit[item["id"], side["location"]].append(mapped)
 
     for row in rows:
