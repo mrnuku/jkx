@@ -235,3 +235,11 @@ Comparison with openQ4 `9453fe45b` places command scaling, physics timers, frict
 ### Academy runtime ownership
 
 Rank-dependent held ascent and stance recovery have separate evidence above. [CrashLand](../../src/game/Player.cpp "idPlayer::CrashLand") applies jump rank and landing roll severity. Animation recovery also depends on walkable support. The five observed whole-clip loops leave positive suffixes and full footstep cadence unqualified.
+
+### Network character selection
+
+Both campaigns initialize their authored or modular actors independently of network userinfo. Outcast MP ClientUserinfoChanged selects model or team_model. In Academy MP it reads model, clamps three char_color channels and rejects excessively dark colors under g_charRestrictRGB. SetupGameGhoul2Model resolves the body with Kyle as DEFAULT_MODEL. The current JKX human spawn used the same Jaden body on every Academy client. Bot models already came from their individual entity definitions.
+
+[UpdateModelSetup](../../src/game/Player.cpp "idPlayer::UpdateModelSetup") receives initialization and userinfo updates. [SetupGameModelJK3MP](../../src/game/jkx/jk3mp/Character.inl "jkxMultiplayerPlayer::SetupGameModelJK3MP") restricts requests to the converted Academy roster, accepts a bare name or /default and resolves the matching voice cues. No client string supplies a declaration path. Missing selections resolve to Kyle. The rig must match the current joint count, names and parents before switching. Equipment and personality stay with the original player. The native userinfo channel carries the choice without a snapshot change. Additional skins, RGB enforcement, custom combinations and non-roster models remain open.
+
+FFA2 at 100 ms with --academy-models and four clients checked all four final body and death-cue bindings on the server and each peer. Alora/default, uppercase TAVION_NEW, an unknown model and Luke resolved to Alora, Tavion, Kyle and Luke respectively. Each model reported 54 joints. All four players matched authoritative jump frames and apex heights, displayed 16 pickup types and stayed below 4,096 baseline bits. These traces check voice binding, not audio playback. Other roster identities and live appearance changes remain unverified.

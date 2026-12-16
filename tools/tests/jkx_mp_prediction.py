@@ -1542,6 +1542,8 @@ def academy_spawn(args):
         if duel:
             for name in ("si_powerDuel", "g_gameReviewPause", "g_duelWeaponDisable", "si_timeLimit", "si_fragLimit", "duel_fraglimit"):
                 del settings[name]
+        models = (("alora/default", "alora", "Alora"), ("TAVION_NEW", "tavion_new", "Tavion"),
+                  ("unknown_model", "kyle", "Kyle_Katarn"), ("luke", "luke", "Luke_Skywalker"))
         for i in range(1, args.clients + 1):
             role = f"client{i}"
             game = OUT / role / "jkx"
@@ -1571,6 +1573,7 @@ def academy_spawn(args):
             first, second, color, other = equipment[i-1] if args.academy_hilts else ("Kyle", "none", 4, 4)
             client, path = launch(args, role, dict(settings, net_port=28990+i, saber1=first, saber2=second,
                                   color1=color, color2=other, ui_name=role, ui_spectate="Play",
+                                  model=models[i - 1][0] if args.academy_models else "kyle",
                                   forcepowers=allocations[i - 1][0], ui_team="Marine" if i % 2 else "Strogg",
                                   net_forceLatency=args.latency, net_forceJitter=args.jitter,
                                   net_forceDrop=args.drop, net_forceSeed=40708,
@@ -1580,6 +1583,15 @@ def academy_spawn(args):
             clients.append(path)
             token = "JKX_MOVE client=0" if args.team_power and i == 1 else "ACADEMY_SPAWN_END"
             wait(client, path, token, timeout=420, server=server)
+        if args.academy_models:
+            for peer in (log, *clients):
+                data = peer.read_text(errors="replace")
+                for slot, (_, model, voice) in enumerate(models[:args.clients]):
+                    choices = re.findall(rf"JKX_PLAYER_BODY slot={slot} model=(\S+) voice=(\S+) joints=(\d+)", data)
+                    expected = (f"mp3bot_{model}_default_model", f"jk3mp/voice/{voice}/death", "54")
+                    if not choices or choices[-1] != expected:
+                        raise RuntimeError(f"Academy body on {peer} slot {slot}: {choices}, wanted {expected}")
+                print("Academy bodies and voices", peer, args.clients)
         # Dedicated servers have no views. A remote arena builds one lookup per map,
         # even if it is still waiting for the first replicated lights.
         if "idRenderWorld::GenerateAllInteractions," in log.read_text(errors="replace"):
@@ -3616,6 +3628,7 @@ if __name__ == "__main__":
     scenario.add_argument("--reconnect", action="store_true")
     parser.add_argument("--last-alt", action="store_true", help="Request guided fire with one remaining rocket")
     parser.add_argument("--academy-restrictions", choices=("selective", "saber"))
+    parser.add_argument("--academy-models", action="store_true")
     parser.add_argument("--academy-hilts", action="store_true")
     scenario.add_argument("--academy-stores", action="store_true")
     scenario.add_argument("--academy-pickup", action="store_true")
@@ -3645,6 +3658,8 @@ if __name__ == "__main__":
             parser.error("Power Duel round rotation needs four clients")
     if args.power_duel and (args.academy_spawn != "duel8" or args.clients not in (3, 4)):
         parser.error("Power Duel requires three or four clients on duel8")
+    if args.academy_models and args.academy_spawn != "ffa2":
+        parser.error("--academy-models requires --academy-spawn ffa2")
     if args.academy_spawn == "ctf1" and (args.clients not in (2, 4) or args.academy_combat or args.academy_hilts or args.academy_teams):
         parser.error("CTF spawn checks require two or four clients without FFA options")
     if args.academy_spawn == "duel8" and ((not args.power_duel and args.clients not in (2, 3)) or args.academy_teams or args.academy_combat):
