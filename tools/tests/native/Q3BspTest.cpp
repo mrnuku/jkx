@@ -3800,6 +3800,15 @@ static void TestWorldTriangleOcclusion( ) {
 	Check( TrimProjectorDepth( bsp, world, rays, settings.limits, work, panel, trim, &trace, -1, 8 ) && trim.trimmed &&
 			   panel.end[ 2 ] == 29,
 		   "surface projector did not trim valid near-plane samples" );
+	lightProjector_t strip = SpotlightProjector( light );
+	for ( int axis = 0; axis < 3; ++axis ) {
+		strip.right[ axis ] *= 100;
+	}
+	uint64_t shortBudget = 32;
+	Check( !TrimProjectorDepth( bsp, world, rays, settings.limits, shortBudget, strip, trim, &trace, -1, 8 ),
+		   "large surface grid ignored the trace work budget" );
+	Check( TrimProjectorDepth( bsp, world, rays, settings.limits, work, strip, trim, &trace, -1, 8 ) && trim.rays > 0,
+		   "wide emitter rejected despite fitting the sampling budget" );
 	PutInt( fixture.lumps[ LUMP_LEAVES ].Ptr( ), -1 );
 	const idList<unsigned char> exteriorBytes = fixture.Build( );
 	bspView_t					exterior;

@@ -251,7 +251,7 @@ static void TestCompositeShaderExclusions( ) {
 						  "models/map_objects/kejim/dish { q3map_nolightmap\n q3map_onlyvertexlighting\n"
 						  "{ map models/map_objects/imp_mine/psgunlight } "
 						  "{ map models/map_objects/kejim/dish\n alphaFunc GE128\n rgbGen lightingDiffuse } }\n"
-						  "textures/test/plain { { map textures/test/plain } }\n";
+						  "textures/test/plain { q3map_forceMeta\n q3map_clipModel\n { map textures/test/plain } }\n";
 	shaderView_t source;
 	Check( source.Open( reinterpret_cast<const unsigned char *>( text ), sizeof( text ) - 1 ),
 		   "native body exclusion fixture did not parse" );
