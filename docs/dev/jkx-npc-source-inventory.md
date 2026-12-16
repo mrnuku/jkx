@@ -354,6 +354,8 @@ Run `tools/tests/jkx_yavin_companion.py --howlers --q4 <directory>` to exercise 
 
 The 2026-12-16 Yavin1b run started actor 194 at the first puzzle. With the player stationary it attacked at 120.7 units, closed to 37.8 and used the tongue. Player health went from 100 to 83 to 60. The tree and two controlled deaths reduced relay 38 from 3 to 0 and released trigger 43. A separate run selected the howl. These runs establish engagement and gate continuity, leaving individual damage attribution, jump recovery, retreat and sonic stun unqualified.
 
+The final Vulkan rerun on the rebaked map passed the same gate sequence. Actor 194 selected howl, lunge and tongue, closing from 120 to 68.9 units. Player health stayed at 100 in this exchange. The fixture checks movement, attack selection and progression independently of hit confirmation. The preceding OpenGL run encountered an access violation in igxe2hpgicd64.dll before the encounter. Only the Howler fixture selects Vulkan explicitly.
+
 ### Academy specialist rig dependencies
 
 Read-only inspection of installed Academy .npc entries, GLM header animation paths and archive members. Availability here is independent of conversion and behavioral coverage.
