@@ -128,6 +128,7 @@ def compare(a, b):
 def dashboard():
     register = json.loads(sourcemap.REGISTER.read_text(encoding="utf8"), object_pairs_hook=sourcemap.unique)
     index, records, _, _, pairs = sourcemap.source_index(json.loads(sourcemap.mp.INDEX.read_text(encoding="utf8")))
+    register = sourcemap.blocks.prepare(sourcemap, register, index)
     mapped, reviewed, *_ = sourcemap.evaluate(register, index, records)
     for item in register["responsibilities"]:
         for variant, row in item["variants"].items():
@@ -147,7 +148,7 @@ def dashboard():
             local.append(dict(f, area=area, reviewed=key in reviewed[variant],
                               ids=mapped[variant].get(key, []), pairs=sorted(pairs.get((filename, line), []))))
         result[variant] = local
-    return register["responsibilities"], result, index
+    return register["responsibilities"], result, index, register["_blocks"], register["_candidates"]
 
 
 def implementation_maps(register, index, rows, code):
@@ -327,13 +328,43 @@ def compare_mode(left, right):
     return rows
 
 
+def annotate(rows, report, candidates):
+    states = {(c["id"], c["variant"]): c for c in candidates["rows"]}
+    for row in rows:
+        for link in row.get("maps", []):
+            key = link.get("blockId")
+            if key:
+                entries = report["results"][key]
+                link["resolution"] = [e["status"] for e in entries]
+                link["refs"] = sorted({d["name"] for e in entries
+                                       for d in e.get("current", {}).get("dependencies", []) if d["name"]})
+                link["callers"] = report["reverse"]["callers"].get(key, [])
+                link["stale"] = [a for a in report["affected"] if key == a["chain"][-1]]
+                continue
+            link["alternatives"] = []
+            for side in row["sides"]:
+                variant = side.get("variant")
+                state = states.get((link["id"], variant))
+                if not state or not state["owner"] or link["id"] not in side.get("ids", []):
+                    continue
+                owner = candidates["locations"][state["owner"]]
+                for match in state["matches"]:
+                    if match["symbol"] != sourcemap.ROOTS[variant] + side["sourceSymbols"][link["id"]]:
+                        continue
+                    src = candidates["locations"][match["symbol"]]["blocks"][match["block"]]
+                    for score, idx in match["targets"]:
+                        dst = owner["blocks"][idx]
+                        link["alternatives"].append([variant[:3], src["line"], src["end"], state["owner"],
+                                                     dst["line"], dst["end"], score, src["kind"]])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--outcast", type=Path, default=Path(".tmp/references/Jedi-Outcast"))
     parser.add_argument("--academy", type=Path, default=Path(".tmp/references/academy-archive.git"))
     parser.add_argument("--mvsdk", type=Path, help="Local mvdevs/mvsdk Git repository for JK2MP comparison")
     args = parser.parse_args()
-    register, local, index = dashboard()
+    register, local, index, report, candidates = dashboard()
     code = {}
     source_symbols = {}
     for item in register:
@@ -374,6 +405,7 @@ def main():
             if f.get("ids"):
                 f["sourceSymbols"] = {key: source_symbols[key, f["working"]] for key in f["ids"]}
     implementation_maps(register, index, rows, code)
+    annotate(rows, report, candidates)
     data = dict(pins=TREES, openjk=OPENJK, register=register, rows=rows, excluded=excluded, code=code)
     if args.mvsdk:
         data.update(jk2mv=JK2MV, mvsdk=MVSDK)
