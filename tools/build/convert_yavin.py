@@ -435,6 +435,58 @@ def refresh_script(stem, members, base, run):
         pending.unlink(missing_ok=True)
 
 
+def refresh_model_bindings(stem, game, installed, pending, command):
+    """Regenerate shared model declarations with the native scene, retaining first-map ownership."""
+    first = json.loads(PUBLICATION.read_text(encoding="utf-8"))
+    scene = (pending / f"maps/jk3/{stem}.map").read_text(encoding="utf-8")
+    models = set(re.findall(r'^"model" "(models/jk3/[\w./-]+\.(?:lwo|md3))"', scene, re.M))
+    meshes = []
+    for key in models.intersection(first):
+        mesh = installed / key
+        if ".." in Path(key).parts or mesh.resolve() != mesh or sha256(mesh.read_bytes()).hexdigest() != first[key]:
+            raise FileExistsError(mesh)
+        meshes.append(mesh)
+    keys = sorted(model_dependencies(game, meshes, installed))
+    for key in keys:
+        asset = installed / key
+        if asset.resolve() != asset or (game / key).exists() or sha256(asset.read_bytes()).hexdigest() != first.get(key):
+            raise FileExistsError(asset)
+    parked = []
+    promoted = set()
+    try:
+        for key in keys:
+            saved = pending / key
+            saved.parent.mkdir(parents=True, exist_ok=True)
+            (installed / key).replace(saved)
+            parked.append(key)
+        subprocess.run(command, check=True)
+        changed = []
+        for key in keys:
+            asset = game / key
+            if asset.resolve() != asset or (installed / key).exists():
+                raise FileExistsError(asset)
+            if asset.is_file() and sha256(asset.read_bytes()).hexdigest() != first[key]:
+                if not key.endswith(".mtr"):
+                    raise ValueError(f"Unexpected shared image change {key}")
+                changed.append(key)
+        if changed:
+            promote_scene(game, installed, changed, first)
+            promoted.update(changed)
+        print("Updated shared material declarations", len(changed))
+    finally:
+        for key in parked:
+            saved = pending / key
+            if key in promoted:
+                saved.unlink()
+            elif not (installed / key).exists():
+                saved.replace(installed / key)
+            else:
+                raise FileExistsError(f"Concurrent publication, prior copy preserved at {saved}")
+            asset = game / key
+            if asset.is_file() and sha256(asset.read_bytes()).hexdigest() == first[key]:
+                asset.unlink()
+
+
 def refresh_scene(args):
     """The converter refuses existing VFS outputs. Park verified scene files until publication succeeds."""
     followup = args.map == "yavin1b"
@@ -469,7 +521,10 @@ def refresh_scene(args):
             command = [sys.executable, __file__, "--q4", str(args.q4), "--academy", str(args.academy), "--map", args.map, step]
             if step == "grid":
                 command.extend(["--bounces", str(args.bounces)])
-            subprocess.run(command, check=True)
+            if followup and step == "scene":
+                refresh_model_bindings(args.map, game, installed, pending, command)
+            else:
+                subprocess.run(command, check=True)
         if followup:
             publish_followup(game, refreshing=True)
         else:

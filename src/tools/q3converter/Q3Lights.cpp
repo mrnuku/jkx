@@ -1,4 +1,5 @@
 #include "Q3Lights.h"
+#include "Q3SourceGrid.h"
 #include "Q3TriangleTrace.h"
 #include "Q3Geometry.h"
 #include "Q3Proc.h"
@@ -58,6 +59,67 @@ static bool WorldLightBounds( const bspModel_t &world, float origin[ 3 ], float 
 		origin[ axis ] = float( ( lo + hi ) * 0.5 );
 		radius[ axis ] = float( extent );
 	}
+	return true;
+}
+
+// Count spatial samples, not unique palette entries. A repeated direction AND color
+// can recover a baked sun even when its shader directive was stripped.
+bool RecoverGridSun( const sourceGridView_t &grid, const bspModel_t &world, const float anchor[ 3 ], uint64_t &work,
+					 sunLight_t &out ) {
+	const sourceGridLayout_t &layout = grid.Layout( );
+	sunLight_t				  light;
+	if ( layout.cellCount < 64 || uint64_t( layout.cellCount ) * 2 > work ||
+		 !WorldLightBounds( world, light.origin, light.radius ) ) {
+		return false;
+	}
+	work -= uint64_t( layout.cellCount ) * 2;
+	sourceGridCell_t candidate = { };
+	int				 balance   = 0;
+	int				 lit	   = 0;
+	int				 matches   = 0;
+	// Majority vote in constant space, then verify consensus.
+	for ( int pass = 0; pass < 2; ++pass ) {
+		for ( int i = 0; i < layout.cellCount; ++i ) {
+			sourceGridCell_t cell;
+			if ( !grid.ReadCell( i, cell ) ) {
+				return false;
+			}
+			if ( cell.styles[ 0 ] != 0 ||
+				 !( cell.direct[ 0 ][ 0 ] || cell.direct[ 0 ][ 1 ] || cell.direct[ 0 ][ 2 ] ) ) {
+				continue;
+			}
+			const bool same = memcmp( candidate.latLong, cell.latLong, 2 ) == 0 &&
+							  memcmp( candidate.direct[ 0 ], cell.direct[ 0 ], 3 ) == 0;
+			if ( pass == 0 ) {
+				++lit;
+				if ( balance == 0 ) {
+					candidate = cell;
+					balance	  = 1;
+				} else {
+					balance += same ? 1 : -1;
+				}
+				continue;
+			}
+			if ( same ) {
+				++matches;
+			}
+		}
+	}
+	double direction[ 3 ];
+	candidate.Direction( direction );
+	if ( matches < 64 || matches * 5LL < lit * 4LL || matches * 10LL < layout.cellCount || direction[ 2 ] <= 0 ) {
+		return false;
+	}
+	// A parallel light's extent is independent of its direction. Anchor it at an
+	// existing spawn so dmap never floods an otherwise empty sky compartment.
+	for ( int axis = 0; axis < 3; ++axis ) {
+		light.radius[ axis ] += fabsf( anchor[ axis ] - light.origin[ axis ] );
+		light.origin[ axis ]	= anchor[ axis ];
+		light.direction[ axis ] = float( direction[ axis ] );
+		// Same gain as sky fills. Ambient remains a separate light.
+		light.color[ axis ] = candidate.direct[ 0 ][ axis ] / 510.0f;
+	}
+	out = light;
 	return true;
 }
 

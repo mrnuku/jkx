@@ -1916,7 +1916,9 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 	if ( plan.twoSided ) {
 		out.Text( "twoSided\n" );
 		// Native twoSided implies no shadows. Keep the thin cards from shadowing themselves.
-		if ( plan.actorCutout && !plan.noShadows ) {
+		const bool cutout = !plan.translucent && plan.stages.Num( ) > 0 && plan.stages[ 0 ].diffuse &&
+							plan.stages[ 0 ].alphaTest != MATERIAL_ALPHA_NONE;
+		if ( ( plan.actorCutout || cutout ) && !plan.noShadows ) {
 			out.Text( "forceShadows\n" );
 			if ( !settings.noSelfShadow ) {
 				out.Text( "noSelfShadow\n" );

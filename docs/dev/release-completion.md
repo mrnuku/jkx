@@ -1,5 +1,7 @@
 # openQ4 release completion and evidence record
 
+JKX candidate. Reconvert Yavin1b to restore sunlight inferred from the original light grid. With shadow mapping enabled, foliage casts shadows that follow the cutouts in the leaves.
+
 JKX candidate. Disarmed NPCs in both campaigns follow the route toward dropped weapons while turning. Academy NPCs check for danger when fleeing and respect character-specific surrender rules.
 
 JKX candidate. Rosh now backs away when crowded and uses Academy follow distances. Allies in both campaigns hold fire when a target surrenders or is under forced march.
