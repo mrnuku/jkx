@@ -71,7 +71,7 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 | JK2SP | 367 | 244.83 | 32 | 0 | 1.5 | 88.67 | 55 | 0 | 0 | 0 |
 | JK2MP | 294 | 92.5 | 65.5 | 18 | 0 | 118 | 55.5 | 0 | 0 | 0 |
 | JK3SP | 423 | 215.74 | 66.42 | 2 | 1 | 137.83 | 42.93 | 0 | 0 | 0 |
-| JK3MP | 466 | 17.83 | 55.67 | 14.5 | 0 | 378 | 23.83 | 0 | 0 | 0 |
+| JK3MP | 466 | 17.83 | 55.67 | 14.5 | 0 | 378 | 25.83 | 0 | 0 | 0 |
 
 ## Academy SP outcome audit
 

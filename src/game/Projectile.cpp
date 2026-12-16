@@ -2104,6 +2104,11 @@ void idProjectile::RedirectSaberBolt( idActor &wielder, const idVec3 &origin, co
 	}
 }
 
+static bool AcademyBoltSnapshot( const idProjectile &projectile ) {
+	return gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && projectile.IsType( jkxBoltProjectile::Type ) &&
+		   projectile.spawnArgs.GetString( "def_bolt" )[ 0 ] && !projectile.spawnArgs.GetString( "model" )[ 0 ];
+}
+
 /*
 ================
 idProjectile::Explode
@@ -2204,13 +2209,13 @@ void idProjectile::Explode( const trace_t *collision, const bool showExplodeFX, 
 		Bind( gameLocal.entities[collision->c.entityNum], true );
 	}
 
-	if ( ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ||
-		   gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) &&
-		 syncPhysics ) {
-		// Synchronized projectiles leave impacts to the server. Keep their
-		// terminal state across two snapshot opportunities even when local
-		// projectile prediction is disabled.
-		const int interval = Max( gameLocal.GetMSec( ), cvarSystem->GetCVarInteger( "net_serverSnapshotDelay" ) );
+	// A model-less bolt can hit before the first snapshot. Keep the
+	// terminal state long enough to retire the owner's local preview.
+	const int  interval = Max( gameLocal.GetMSec( ), cvarSystem->GetCVarInteger( "net_serverSnapshotDelay" ) );
+	const bool earlyBolt =
+		!predictedProjectiles && gameLocal.time - launchTime <= interval && AcademyBoltSnapshot( *this );
+	if ( earlyBolt || ( syncPhysics && ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ||
+										 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) ) ) {
 		removeTime = Max( spawnArgs.GetInt( "detonate_remove_time", "0" ), 2 * interval + gameLocal.GetMSec( ) );
 	} else if ( predictedProjectiles ) {
 		removeTime = spawnArgs.GetInt( "detonate_remove_time", "0" );
@@ -2578,7 +2583,16 @@ void idProjectile::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	// state on a client can be SPAWNED, LAUNCHED, EXPLODED
 	// expect never to get a CREATED projectile, they should launch right away
 	const bool firstLaunch = state < LAUNCHED && newState >= LAUNCHED;
-	if ( predictedProjectiles ) {
+	if ( firstLaunch && newState == EXPLODED && !syncPhysics && !predictedProjectiles &&
+		 AcademyBoltSnapshot( *this ) ) {
+		// Collide already sent the impact. This snapshot contains the start
+		// of the flight, not an impact point to extrapolate or play again.
+		state = EXPLODED;
+		Hide( );
+		if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+			gameLocal.Printf( "JKX_BOLT_TERMINAL spawn=%d owner=%d\n", gameLocal.GetSpawnId( this ), ownerNum );
+		}
+	} else if ( predictedProjectiles ) {
 		if ( msg.HasChanged() ) {
 			if ( !syncPhysics && state == LAUNCHED && newState == LAUNCHED ) {
 				physicsObj.SetAxis( launchDir.ToMat3() );
