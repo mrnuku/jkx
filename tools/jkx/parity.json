@@ -74,13 +74,17 @@
             "game/g_main.c:RemovePowerDuelLosers"
           ],
           "classification": "exclusive",
-          "notes": "Abandoned City loaded in native Duel for baking. The info_player_duel1 and info_player_duel2 markers retain lone and paired locations. Native fixtures cover role balance, admission and health decisions. Live assignment, spawning and rotation remain open.",
+          "decisionOwner": "Q4+JKX",
+          "owner": "src/game/mp/Duel.cpp:rvDuelGameState::AddPowerDuelPlayers",
+          "boundary": {"intent": "intentional", "reason": "Q4 owns spectator eligibility and arrival order. JKX assigns roles, gates all three seats and sets role-specific spawn health."},
+          "notes": "Four duel8 clients agreed on the three seats, health and queued observer. Explicit role changes and round turnover remain open.",
           "status": {
-            "roles": "open",
+            "roles": "partial",
             "rotation": "open",
-            "health": "open"
+            "health": "implemented"
           },
-          "reference": "jkx-modes-source-inventory.md#academy-multiplayer-specialization"
+          "fixture": "tools/tests/jkx_mp_prediction.py",
+          "reference": "jkx-modes-source-inventory.md#power-duel-admission-and-health"
         }
       }
     },

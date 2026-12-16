@@ -31,6 +31,7 @@ STUBS = r'''
 #include "idlib/containers/Pair.h"
 #include "game/mp/MatchPhase.h"
 #include "game/jkx/GameVariant.h"
+#include "game/jkx/jk3mp/PowerDuel.h"
 #include "game/mp/GameTypeIds.h"
 static unsigned arrayAllocations = 0;
 void *operator new[](std::size_t size) {
@@ -146,6 +147,7 @@ struct idMultiplayerGame {
     }
 };
 struct GameLocal {
+    struct { bool power = false; bool GetBool(const char *) const { return power; } } serverInfo;
     jkx::gameVariant_t variant = jkx::gameVariant_t::NONE;
     jkx::gameVariant_t GameVariant() const { return variant; }
     idMultiplayerGame mpGame;
@@ -415,7 +417,44 @@ static void LiveDuelVacancy() {
     }
     gameLocal.variant = jkx::gameVariant_t::NONE;
 }
+static void PowerDuelAdmission() {
+    Reset(4);
+    gameLocal.gameType = GAME_DUEL;
+    gameLocal.serverInfo.power = true;
+    gameLocal.variant = jkx::gameVariant_t::JK2MP;
+    CHECK(rvDuelGameState::SeatCount() == 2);
+    gameLocal.variant = jkx::gameVariant_t::JK3MP;
+    gameLocal.mpGame.managed = true;
+    CHECK(rvDuelGameState::SeatCount() == 2);
+    gameLocal.mpGame.managed = false;
+    rvDuelGameState state, client;
+    gameLocal.mpGame.gameState = &state;
+    players[2].wantSpectate = players[3].wantSpectate = true;
+    state.Run();
+    CHECK(state.GetQueueLength() == 2 && !state.AllowRespawn(&players[0]));
+    players[2].wantSpectate = players[3].wantSpectate = false;
+    state.Run();
+    CHECK(state.GetContender(0) == 1 && state.GetContender(1) == 0 && state.GetContender(2) == 2);
+    CHECK(state.GetQueueFront() == 3 && !state.AllowRespawn(&players[3]));
+    idBitMsg valid; state.PackState(valid); CHECK(valid.bytes.size() == 19);
+    for (int bad : {0, 1, MAX_CLIENTS}) {
+        idBitMsg malformed = valid;
+        malformed.bytes[18] = byte(bad);
+        client.ReceiveState(malformed);
+        CHECK(client.GetContender(0) == -1 && client.GetContender(2) == -1);
+    }
+    idBitMsg shortPacket = valid; shortPacket.bytes.resize(18);
+    client.ReceiveState(shortPacket); CHECK(client.GetContender(0) == -1);
+    client.ReceiveState(valid); CHECK(client.GetContender(2) == 2);
+    state.ClientDisconnect(&players[1]); gameLocal.entities[1] = nullptr;
+    state.Run();
+    CHECK(state.GetContender(0) == 3 && state.GetQueueLength() == 0);
+    gameLocal.mpGame.gameState = nullptr;
+    gameLocal.serverInfo.power = false;
+    gameLocal.variant = jkx::gameVariant_t::NONE;
+}
 int main() {
+    PowerDuelAdmission();
     LiveDuelVacancy();
     Ranking(); ModesAndWinners(); Duel(); ManagedDuelDispatch(); ManagedDuelAbort();
     std::puts("production ranks, storage reuse, eligibility, winners and Duel review/replication: PASS");
@@ -452,6 +491,7 @@ def main() -> None:
         "bool rvGameState::operator==(", "rvGameState& rvGameState::operator=(",
         "void rvGameState::SendInitialState(",
     )]
+    duel_header = duel_header.replace('#include "../jkx/jk3mp/PowerDuel.h"', '')
     duel_header = duel_header.replace('#include "GameState.h"', '').replace('\nprivate:', '\npublic:')
     duel = '\n'.join(line for line in duel.splitlines() if not line.startswith(('#include', '#pragma')))
     compiler = os.environ.get("CXX") or shutil.which("clang++") or shutil.which("g++")
