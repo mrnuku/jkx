@@ -124,9 +124,20 @@ Academy ClientSpawn gives non-Siege Team FFA players the same ordinary equipment
 FFA2 with two clients at latency 100 produced mask 5 and 100 ammo for both players in lives 2 and 4 across the match start. Server and client agreed on jump frames 1005 and 2192. This does not qualify scoring, death or match completion.
 
 ## Capture the Flag arenas
+
+### Academy arena lighting
+
+The SP first-frame hook does not run in MP. On Imperial Drop Zone, 134 of 154 sampled render-thread stacks during the unindexed bake were in the same interaction-list search. [Draw](../../src/game/Game_local.cpp "idGameLocal::Draw") now initializes Q4's existing interaction table once on Academy MP views. Remote clients can initialize before replicated lights arrive and grow the table through native light insertion. The dedicated server has no view. This is native execution with a JKX lifecycle decision, outside retail scoring credit.
+
+A staged listen server built 131,095 interactions in 744 ms with a 1,890,360-byte table. Startup through probe 225 took roughly 84 seconds instead of 400 with unchanged settings 0x2c9562f1. The arena helper accepts --timeout for long phases and rejects nonpositive budgets. Both FFA2 clients at 100 ms allocated one table, and the dedicated server allocated none. Jump, saber, pistol and 16 pickup type checks passed. The native deferred-light interaction table fixture passed.
+
+### Flag scoring
+
 Both MP versions award 10 for stealing or returning a flag, 100 for capturing, 25 for teammates, and two independent 10-point assists within 10 seconds. [AwardCapture](../../src/game/mp/ClassicRules.cpp "rvClassicRules::AwardCapture") routes Academy through CaptureBonusJK3MP, excluding the scorer from assists. Both g_items.c implementations schedule Team_DroppedFlagThink after 30 seconds despite the unused 40-second header constant. Keep the native 30-second reset.
 
 [Frag bonuses](../../src/game/mp/ClassicRules.cpp "rvClassicRules::AwardFragBonuses") retain server event ordering and use Academy values of 20 for a carrier, 5 for recent danger, 10 for base defense and 2 for protecting the carrier. Academy uses native PVS with the retail strict 1,000-unit radius and the two distinct distance inputs left by g_team.c. Server timestamps clear on team switch, disconnect and score reset. Outcast dispatch stays unchanged. Native policy checks cover capture, stacked assists and the strict deadline. Q4 still owns flag state, replication, individual score caps and team totals. No live claims for carrier deaths, assist delivery or flag visuals.
+
+### Team positions
 
 Both MP versions enter ClientBegin with TEAM_BEGIN and switch to TEAM_ACTIVE during ClientSpawn. Neither SP campaign uses these pools. Academy [SelectSpawnPoint](../../src/game/Game_local.cpp "idGameLocal::SelectSpawnPoint") now takes the first 32 free positions in the corresponding team_CTF_*player or *spawn pool and prefers the first matching position if all are occupied. Joining a team or spectating resets the role. The server consumes it on actual spawn, with the Academy arena inventory. If a role is absent, Q4 still supplies the fallback instead of retail deathmatch selection.
 

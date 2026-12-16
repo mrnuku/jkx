@@ -3437,7 +3437,7 @@
           "classification": "common",
           "decisionOwner": "JKX",
           "owner": "src/game/Game_local.cpp:idGameLocal::SelectSpawnPoint",
-          "notes": "JKX selects the initial or repeat role, filters occupied native hulls and samples the team pool. Q4 handles missing pools. Academy capture, defense and assist bonuses use Q4 team points and existing flag events. Live qualification pending.",
+          "notes": "JKX selects the initial or repeat role, filters occupied native hulls and samples the team pool. Q4 handles missing pools. Academy capture, defense and assist bonuses use Q4 team points and existing flag events. Arena lighting qualified separately on FFA2. Live CTF qualification pending.",
           "status": {
             "spawns": "partial",
             "flags": "open",

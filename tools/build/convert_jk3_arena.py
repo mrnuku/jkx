@@ -211,9 +211,12 @@ def main():
     parser.add_argument("--academy", type=Path, required=True)
     arenas = ["ffa3", "ffa1", "ffa2", "ffa4", "ffa5"] + [f"duel{i}" for i in range(1, 11)]
     arenas += [f"ctf{i}" for i in range(1, 6)]
+    parser.add_argument("--timeout", type=int, default=1800, help="Seconds per native phase, including dense arena grid bakes")
     parser.add_argument("--map", choices=arenas, default="ffa3")
     parser.add_argument("step", choices=["scene", "compile", "grid", "publish", "refresh"])
     args = parser.parse_args()
+    if args.timeout < 1:
+        parser.error("--timeout must be positive")
     base = args.academy.resolve(strict=True)
     stem = args.map
     maps = PROFILE / "jkx/maps/jk3"
@@ -232,7 +235,7 @@ def main():
         print(label, flush=True)
         return native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, args.q4.resolve(strict=True),
                           PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, ["+set", "s_noSound", "1", "+set", "com_showFPS", "1",
-                                        "+set", "com_showLightCount", "1", *command], 1800,
+                                        "+set", "com_showLightCount", "1", *command], args.timeout,
                           visible=True, arena_mode=mode)
 
     if args.step == "refresh":
