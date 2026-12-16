@@ -29090,6 +29090,12 @@ void idMultiplayerGame::SwitchToTeam( int clientNum, int oldteam, int newteam ) 
 	assert( gameLocal.IsTeamGame() );
 
 	assert( oldteam != newteam );
+	if ( gameLocal.gameType == GAME_CTF && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+		idPlayer *joining = gameLocal.GetClientByNum( clientNum );
+		if ( joining ) {
+			joining->useInitialSpawns = true;
+		}
+	}
 	assert( !gameLocal.isClient );
 
 	// openQ4: in a mode where every kill moves the victim onto the killer's

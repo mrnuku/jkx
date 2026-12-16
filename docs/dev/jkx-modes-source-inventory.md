@@ -124,6 +124,10 @@ Academy ClientSpawn gives non-Siege Team FFA players the same ordinary equipment
 FFA2 with two clients at latency 100 produced mask 5 and 100 ammo for both players in lives 2 and 4 across the match start. Server and client agreed on jump frames 1005 and 2192. This does not qualify scoring, death or match completion.
 
 ## Capture the Flag arenas
+Both MP versions enter ClientBegin with TEAM_BEGIN and switch to TEAM_ACTIVE during ClientSpawn. Neither SP campaign uses these pools. Academy [SelectSpawnPoint](../../src/game/Game_local.cpp "idGameLocal::SelectSpawnPoint") now takes the first 32 free positions in the corresponding team_CTF_*player or *spawn pool and prefers the first matching position if all are occupied. Joining a team or spectating resets the role. The server consumes it on actual spawn, with the Academy arena inventory. If a role is absent, Q4 still supplies the fallback instead of retail deathmatch selection.
+
+Imperial Drop Zone passed dmap with 9,734 reachable AAS areas and 45 unbounded brush warnings. The two- and four-client checks in jkx_mp_prediction.py use --academy-spawn ctf1 to compare the server's team, pool, life and equipment across a death. Live results pending.
+
 
 Both MP g_team.c implementations select red or blue player starts for TEAM_BEGIN and spawn positions thereafter. ClientSpawn sets TEAM_ACTIVE. The two campaign variants have no competitive CTF. The Academy arena importer accepts maps without a deathmatch start, preserves all four source roles in arena_start on native info_player_team entities and binds red to Marine and blue to Strogg. Flag entities use native rvItemCTFFlag with Academy base models from bg_misc.c. Q4 handles pickup and return in Item.cpp. Runtime role selection, dropped and carried visuals, timings, assists and score policy still require review. No CTF match credit from conversion.
 

@@ -11795,6 +11795,9 @@ void idPlayer::Spectate( bool spectate, bool force ) {
 	bool inOtherInstance = gameLocal.isClient && gameLocal.GetLocalPlayer() && gameLocal.GetLocalPlayer()->GetInstance() != instance;
 
 	spectating = spectate;
+	if ( spectate && gameLocal.gameType == GAME_CTF && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+		useInitialSpawns = true;
+	}
 
 	// don't do any smoothing with this snapshot
 	predictedFrame = gameLocal.framenum;

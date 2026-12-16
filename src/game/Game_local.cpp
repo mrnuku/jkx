@@ -10,6 +10,7 @@
 
 #include "jkx/ai/AlertEvents.h"
 #include "jkx/mp/Pickup.h"
+#include "jkx/jk3mp/CTF.inl"
 #include "jkx/jk3mp/Duel.inl"
 #include "jkx/jk3sp/script/Campaign.h"
 #include "jkx/ai/Squad.h"
@@ -10601,6 +10602,13 @@ idEntity* idGameLocal::SelectSpawnPoint( idPlayer* player ) {
 	if ( player->team < 0 || player->team >= TEAM_MAX || player->spectating ) {
 		common->DPrintf("Returning a random spot\n");
 		return spawnSpots[ random.RandomInt( spawnSpots.Num() ) ];
+	}
+
+	if ( gameType == GAME_CTF && GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+		idPlayerStart *spot = jkx::SelectCTFSpawnPoint( player, teamSpawnSpots[ player->team ] );
+		if ( spot ) {
+			return spot;
+		}
 	}
 
 	idList<spawnSpot_t> weightedSpawns;
