@@ -220,6 +220,19 @@ FFA2 five-minute run on cabe35382 with a connected, stationary player, no impair
 
 The 95-second Team FFA run on 93b1bb775 split Alora and Tavion against Boba Fett and Stormtrooper. All four positive target transitions crossed team boundaries. Tavion killed Boba Fett at 28480 ms and they reacquired at 97024 and 98400 ms. The observer saw all four profiles and pickup poses. Gameplay assertions passed but client teardown exceeded ten seconds and skipped server shutdown. The harness now signals both processes before waiting. A second five-minute FFA run (Stormtrooper and Jan Ors, 100 ms latency, 15 ms jitter, 2% loss) yielded 669 waypoint steps and six pickups without any acquisition. Their minimum separation after startup was 474.6 units, including 464.5 vertically. The longest stop was Jan's 9.6 seconds before waypoint 783 timed out.
 
+Six staged FFA2 trials completed 300 seconds of server ticks each before the Duel bot changes. Each used named skill-three bots, a stationary connected player and the matching staged module. Network impairment applies to the human client, not the server's bot input. The impaired runs included 15 ms jitter and 2% loss. These counts include startup through shutdown, which can add events after the harness prints its summary.
+
+| Bots | Latency ms | Pickups | Shot events | Distinct saber starts | Death notices | Chat |
+|---|---:|---:|---:|---:|---:|---:|
+| Alora, Boba Fett | 0 | 10 | 25 | 14 | 1 | 1 |
+| Stormtrooper, Jan Ors | 100 | 6 | 0 | 0 | 0 | 0 |
+| Tavion, Luke Skywalker | 150 | 7 | 0 | 9 | 1 | 0 |
+| Alora, Boba Fett, Tavion, Stormtrooper | 0 | 18 | 339 | 36 | 7 | 4 |
+| Swamptrooper, Lannik Racto, Chewbacca, Jan Ors | 100 | 8 | 147 | 42 | 3 | 0 |
+| Chiss, Reborn Twin, Jedi, Noghri | 150 | 23 | 10 | 207 | 9 | 5 |
+
+All six clients resolved the requested profiles and sampled the 16 pickup types without missing joint buffers. There were 5,500 command samples. These are periodic samples, not a count of simulated frames. Death notifications include the observing player, whom Luke killed at 239824 ms. Four-bot runs at 0 and 150 ms had no intervals over seven seconds inside 72 units. At 100 ms Lannik spent eleven seconds without a target near (-4401, 1452, -576). Chewbacca stalled for 27.5 seconds on top of the player. Frame 18000 places their feet 74.25 units apart vertically with overlapping horizontal bounds. Saber animations continued without resolving the overlap. Both movement failures remain open. No result here qualifies the later defense or friendly obstruction changes.
+
 ### Academy population decisions
 
 Academy's active G_CheckMinimumPlayers in g_bot.c:607–649 precedes a commented team-specific implementation. It counts all connected clients, takes at most one action every ten seconds outside intermission, and searches spectator slots first. G_RemoveRandomBot walks in ascending order and skips followers. Outcast uses its own mode branches, and neither campaign supplies client slots. [CheckMinPlayers](../../src/game/bots/Bot.cpp "rvBotManager::CheckMinPlayers") keeps Outcast on its existing SDK schedule and applies the Academy policy through [BotPopulation.h](../../src/game/jkx/jk3mp/ai/BotPopulation.h). Native managed-match admission and private slot reservations remain. Q4 creates the bot immediately, without a separate pending spawn queue. The native combat policy fixture checks initial and recurring deadlines, intermission, first eligible slot and spectator exclusions. Siege suppression still depends on a ruleset selector.
