@@ -16,6 +16,7 @@ public:
 	static bool UpdateDestination( idPlayer *self, bool pursuingEnemy );
 	static void LoadPathData( const idMapFile &map );
 	static bool RetreatGoal( idPlayer *self, const idVec3 &enemy, idVec3 &goal );
+	static bool IsRouteLift( const idEntity &mover );
 	static bool PickRoamGoal( idPlayer *self, const rvNavMesh &mesh, float maxImpactDelta, idVec3 &goal,
 							  rvNavPath &path );
 };
