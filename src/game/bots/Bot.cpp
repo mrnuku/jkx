@@ -27,7 +27,6 @@
 #include "../jkx/jk2mp/ai/BotPersonality.h"
 #include "../jkx/mp/ai/Bot.h"
 #include "../jkx/mp/Player.h"
-#include "../jkx/jk2mp/ai/Bot.h"
 
 rvBotManager				botManager;
 
@@ -10319,8 +10318,8 @@ void rvBot::Think( usercmd_t &cmd ) {
 		}
 		AdoptPadLaunch( self );
 		jkxBot		&state	  = jkxBot::ForClient( clientNum );
-		const bool	 tracking = jkxOutcastBot::StandardBotAI( *static_cast<jkxMultiplayerPlayer *>( self ), *profile,
-															  effectiveSkill, aimAngles, cmd );
+		const bool	 tracking = jkxBot::StandardBotAI( *static_cast<jkxMultiplayerPlayer *>( self ), *profile,
+													   effectiveSkill, aimAngles, cmd );
 		const bool	 escaping = jkxBotRoute::EscapeHazard( self );
 		if ( !escaping && jkxBotRoute::UpdateCamp( self, *profile, tracking, effectiveSkill, aimAngles, cmd ) ) {
 			return;

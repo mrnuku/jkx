@@ -16040,7 +16040,7 @@
           "status": {"rule": "partial"},
           "reference": "jkx-bots-source-inventory.md",
           "reviewed": ["game/ai_main.c:SaberCombatHandling"],
-          "owner": "src/game/jkx/jk2mp/ai/Bot.cpp:jkxOutcastBot::StandardBotAI"
+          "owner": "src/game/jkx/mp/ai/Bot.cpp:jkxBot::StandardBotAI"
         },
         "jk3sp": {
           "excluded": "This outcome belongs to multiplayer sessions.",
@@ -16673,7 +16673,7 @@
           ],
           "reviewed": ["game/ai_main.c:BotInputToUserCommand", "game/ai_main.c:BotUpdateInput", "game/ai_main.c:BotAI", "game/ai_main.c:StandardBotAI"],
           "classification": "specialized",
-          "owner": "src/game/jkx/jk2mp/ai/Bot.cpp:jkxOutcastBot::StandardBotAI",
+          "owner": "src/game/jkx/mp/ai/Bot.cpp:jkxBot::StandardBotAI",
           "status": {
             "decision": "partial"
           },
@@ -17067,7 +17067,7 @@
           ],
           "reviewed": ["game/ai_main.c:BotChangeViewAngles", "game/ai_main.c:BotAimLeading", "game/ai_main.c:BotAimOffsetGoalAngles"],
           "classification": "specialized",
-          "owner": "src/game/jkx/jk2mp/ai/Bot.cpp:jkxOutcastBot::StandardBotAI",
+          "owner": "src/game/jkx/mp/ai/Bot.cpp:jkxBot::StandardBotAI",
           "status": {
             "decision": "partial"
           },
@@ -17115,7 +17115,7 @@
           ],
           "reviewed": ["game/ai_main.c:ShouldSecondaryFire", "game/ai_main.c:CombatBotAI"],
           "classification": "specialized",
-          "owner": "src/game/jkx/jk2mp/ai/Bot.cpp:jkxOutcastBot::StandardBotAI",
+          "owner": "src/game/jkx/mp/ai/Bot.cpp:jkxBot::StandardBotAI",
           "status": {
             "decision": "partial"
           },
@@ -17161,7 +17161,7 @@
           ],
           "reviewed": ["game/ai_main.c:BotUseInventoryItem"],
           "classification": "specialized",
-          "owner": "src/game/jkx/jk2mp/ai/Bot.cpp:UseInventoryItem",
+          "owner": "src/game/jkx/mp/ai/Bot.cpp:UseInventoryItem",
           "status": {
             "decision": "partial"
           },
