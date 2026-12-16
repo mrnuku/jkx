@@ -1,5 +1,11 @@
 # Outcast and JKX player movement and pose
 
+## Shared SP acceleration and motion
+
+P02 covers ordinary on-foot command integration. Both releases and the pinned OpenJK paths scale the normalized ground wish vector, then select air acceleration on slick ground or during knockback. The retail low-control test also includes timed no-friction. The SDK test has no such third input. Academy vehicle and wind paths are outside this comparison.
+
+Air movement normalizes horizontal input without applying the computed command scale. [AirWishSpeed](../../src/game/jkx/sp/MovementSpeed.h "AirWishSpeed") translates the run button to Raven command magnitudes and increases reverse input by 1.35. Both retail trees conditionally check jumping in air. The SDK delegates jump control elsewhere. Its ground-plane clip lacks the retail ground-slide predicate. These are source boundaries, with no new trajectory or wall-contact verification.
+
 ## Classic Outcast multiplayer HUD
 
 December 13 qualification. Two-client Pit MP FFA and impaired Duel rendered Classic and Stock, two scoreboard rows and scaled dials. The SP gauge fixture produced eight fresh Pit and Yavin1b captures. See [loopback evidence and open cases](jkx-mp-sourcemap.md#loopback-evidence-december-13-2026).

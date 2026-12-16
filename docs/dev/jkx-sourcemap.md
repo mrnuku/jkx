@@ -158,20 +158,20 @@ One plan per applicable responsibility. Confirmed requires a matching observed p
 
 ## Semantic blocks
 
-20 explicit mappings Â· 10 whole function Â· 10 partial function Â· 19 common Â· 1 specialized.
+22 explicit mappings Â· 12 whole function Â· 10 partial function Â· 21 common Â· 1 specialized.
 
 2,499 indexed symbols Â· 49,553 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-31 unchanged | 0 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+34 unchanged | 0 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 
 | Variant | Explicit | Owner candidate | Ambiguous | Unmapped | Excluded |
 |---|---:|---:|---:|---:|---:|
 | jk2mp | 0 | 157 | 5 | 69 | 189 |
-| jk2sp | 13 | 255 | 5 | 11 | 136 |
+| jk2sp | 15 | 253 | 5 | 11 | 136 |
 | jk3mp | 0 | 100 | 6 | 255 | 59 |
-| jk3sp | 14 | 201 | 5 | 110 | 90 |
+| jk3sp | 16 | 199 | 5 | 110 | 90 |
 
 Each row counts responsibilities once. An explicit range can cover only part of one decision. Candidates include owner-only suggestions. No candidate changes implementation or review scores.
 
@@ -182,9 +182,9 @@ Schema 3 tracks three independent reviews per variant. Counts below are pending 
 
 | Variant | Structure | Call tree | Behavior | Any pending | Of which excluded |
 |---|---:|---:|---:|---:|---:|
-| JK2SP | 407 | 407 | 407 | 407 | 136 |
+| JK2SP | 405 | 405 | 405 | 405 | 136 |
 | JK2MP | 420 | 420 | 420 | 420 | 189 |
-| JK3SP | 407 | 407 | 407 | 407 | 90 |
+| JK3SP | 405 | 405 | 405 | 405 | 90 |
 | JK3MP | 420 | 420 | 420 | 420 | 59 |
 
 Use `python tools/jkx/sourcemap.py --audit` for the queue keyed by variant and responsibility. Each axis starts as `pending`. Replace only reviewed axes with an object containing `result`, `notes` and an `evidence` report heading (file.md#anchor). For excluded rows confirm the exclusion with result `excluded`. Reopen a review by resetting that axis to `pending`.
