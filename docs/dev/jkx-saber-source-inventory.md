@@ -2670,3 +2670,11 @@ The [forward leap](#forward-leap-selection-across-titles) gap concerns the movem
 [RunSaberThrow](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::RunSaberThrow") turns at the outgoing hull contact as thrownSaberTouch does. Raven scans MAX_GENTITIES in saberCheckRadiusDamage. [CheckThrownSaberDamage](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::CheckThrownSaberDamage") scans clients only. The first accepted player starts the wound deadline. A non-player object cannot participate in this scan.
 
 [Think](../../src/game/jkx/weapon/WeaponSaber.cpp "jkxWeaponSaber::Think") applies network flight before choosing the held presentation. The held model follows the hand and the blade follows the animated socket. MP retains a broken guard's hilt. SP disarm and dropped-hilt recall cannot be inferred from this path. See [presentation differences](jkx-presentation-source-inventory.md#outcast-multiplayer-reconciliation).
+
+## Outcast single-player reconciliation
+
+Source review of JK2SP only. In the held path, fresh neutral input resolves to right while continuation can carry the last end quadrant. The controller reads the transition table before the next cut. Its phase and clip predicates separate recoil, special poses and offensive power. Directional bounce uses the incoming start quadrant. Full chain exceptions, blocked disarm impulses and moving-target strike windows remain open for comparison.
+
+The guard collision owner is [UpdateGuardClip](../../src/game/jkx/weapon/SaberMoveController.cpp "jkxSaberMoveController::UpdateGuardClip"). A disabled guard unlinks, a wide ready guard covers the defender, and the narrow case follows blade bounds. Flight checks missiles separately. Entity hits reach [PlaySaberEntitySparks](../../src/game/jkx/weapon/SaberOffense.h "PlaySaberEntitySparks"). Hand mounting, blade extension, scorch projection and local first-person visibility have separate presentation decisions.
+
+Two differences remain measurable. Outcast CG_SaberClashFlare accepts ages 1–149 ms. [DrawBladeClash](../../src/game/jkx/weapon/SaberPresentation.cpp "DrawBladeClash") checks the same forward depth and solid occlusion but accepts 0–99 ms. Svcmd_SaberAttackCycle_f checks the equipped saber and pending style. The JK2SP console branch cycles three values directly. Neither discrepancy changes historical playback evidence.
