@@ -13,7 +13,7 @@ Pending means the responsibility register is incomplete. Only reviewed scope unl
 | JK2SP | 1,607 | 496 | 265 / 3,487 | 542 | 2,945 | Pending | Pending | Pending | — | Pending |
 | JK2MP | 838 | 255 | 278 / 3,382 | 351 | 3,031 | Pending | Pending | Pending | — | Pending |
 | JK3SP | 1,598 | — | 129 / 4,649 | 574 | 4,075 | Pending | Pending | Pending | — | Pending |
-| JK3MP | 1,558 | — | 7 / 6,006 | 582 | 5,424 | Pending | Pending | Pending | — | Pending |
+| JK3MP | 1,558 | — | 7 / 6,006 | 583 | 5,423 | Pending | Pending | Pending | — | Pending |
 
 ¹ Cross-linked counts distinct Outcast definitions listed with JKX functions in numbered SP rows or MP decision, partial and native mappings. This includes adjacent responsibilities and partial ports. Each definition counts once even when several reports cite it. Academy lacks this structured pairing import. Cited includes name candidates. Assigned counts distinct source definitions attached to registered responsibilities, including unresolved candidates. Reviewed counts semantic dispositions imported from the JK2MP crosswalk plus explicit definition reviews, counted once. Other prose findings await indexing. An unassigned definition may already have working code.
 
@@ -71,7 +71,7 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 | JK2SP | 367 | 244.83 | 32 | 0 | 1.5 | 88.67 | 55 | 0 | 0 | 0 |
 | JK2MP | 289 | 92.5 | 65.5 | 17 | 0 | 114 | 55.5 | 0 | 0 | 0 |
 | JK3SP | 423 | 215.74 | 66.42 | 2 | 1 | 137.83 | 42.93 | 0 | 0 | 0 |
-| JK3MP | 459 | 13.83 | 22.17 | 17 | 0 | 406 | 10.33 | 0 | 0 | 0 |
+| JK3MP | 459 | 13.83 | 22.17 | 17 | 0 | 406 | 10.83 | 0 | 0 | 0 |
 
 ## Academy SP outcome audit
 
@@ -111,10 +111,10 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 | Force | 5 | 3 | 0 | 0 | 24 | 4 | 0 |
 | Mission | 0 | 0 | 0 | 0 | 35 | 0 | 0 |
 | Network | 1 | 3 | 2 | 0 | 9 | 1 | 0 |
-| Modes | 2 | 8 | 0 | 0 | 10 | 1 | 0 |
+| Modes | 2 | 8 | 0 | 0 | 10 | 2 | 0 |
 | Bots | 1 | 0 | 3 | 0 | 25 | 0 | 0 |
 | Vehicle | 0 | 0 | 4 | 0 | 0 | 0 | 0 |
-| Total | 15 | 22 | 12 | 0 | 413 | 11 | 0 |
+| Total | 15 | 22 | 12 | 0 | 413 | 12 | 0 |
 
 ## Decision ownership
 

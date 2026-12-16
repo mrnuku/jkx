@@ -463,6 +463,13 @@ static void PowerDuelAdmission() {
     CHECK(!state.PowerDuelOver() && state.IsContender(3) && !state.IsContender(2));
     state.Run();
     state.NewState(GAMEON);
+    state.NewState(GAMEREVIEW);
+    state.roundLoser = state.GetContender(0);
+    state.NewState(NEXTGAME);
+    CHECK(!state.IsContender(3) && state.IsContender(0) && state.IsContender(2));
+    state.NewState(WARMUP);
+    state.Run();
+    state.NewState(GAMEON);
     state.PlayerDeath(&players[3], &players[0]);
     CHECK(state.PowerDuelOver());
     gameLocal.mpGame.gameState = nullptr;

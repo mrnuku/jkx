@@ -95,6 +95,11 @@ void rvDuelGameState::AdjustTournamentScoresJK3( ) {
 	// A live disconnect can already have awarded the deciding win.
 	if ( PowerDuel( ) ) {
 		if ( !PowerDuelOver( ) ) {
+			// RemovePowerDuelLosers falls back to sortedClients[0] only when
+			// nobody died. SortRanks puts the active lone player first.
+			if ( !eliminated[ 1 ] && !eliminated[ 2 ] && gameLocal.mpGame.TimeLimitHit( ) ) {
+				roundLoser = contenders[ 0 ];
+			}
 			return;
 		}
 		const bool loneWon = !eliminated[ 0 ];
