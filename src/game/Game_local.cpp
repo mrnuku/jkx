@@ -6319,6 +6319,13 @@ bool idGameLocal::Draw( int clientNum, bool menuPaused ) {
 
 	if ( isMultiplayer ) {
 		G_UpdateClassicLights();
+		// A remote client never runs the SP first-frame hook. Build the native
+		// interaction table once the arena lights exist, before drawing any views.
+		if ( !mpInteractionsGenerated && gameRenderWorld && gamestate == GAMESTATE_ACTIVE &&
+			 GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+			gameRenderWorld->GenerateAllInteractions( );
+			mpInteractionsGenerated = true;
+		}
 		const bool drawn = mpGame.Draw( clientNum );
 		if ( drawn ) {
 			CheckAutoExecAfterMapLoad();
