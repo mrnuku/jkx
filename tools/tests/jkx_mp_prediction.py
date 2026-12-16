@@ -1158,13 +1158,31 @@ def academy_ctf_starts(jobs, clients, log, arena):
     dropped = state[-1][1]
     if not re.fullmatch(r"\w+", dropped) or dropped == flags[1]:
         raise RuntimeError(f"Missing dropped flag: {dropped}")
-    step([f"teleport {defender} {dropped}", "waitMsec 1200", "openq4_reportMPState"], "CTF_RETURN_END", last=True)
+    step([f"teleport {defender} {dropped}", "waitMsec 1200", "openq4_reportMPState"], "CTF_RETURN_END", last=arena != "jk3/ctf1")
     authority = log.read_text(errors="replace")
     states = re.findall(r"MP_FLAG team=1 state=(\d+) entity=(\S+)", authority)
     returned = re.findall(rf"MP_PLAYER slot={defender} .*?teamScore=(-?\d+)", authority)
     if states[-1] != ("0", flags[1]) or int(returned[-1]) - int(returned[-2]) != 10:
         raise RuntimeError(f"Flag recovery failed: {states}, {returned}")
     print("CTF drop and recovery", dropped, states[-1], returned[-2:])
+    if arena == "jk3/ctf1":
+        step([f"teleport {defender} q3_trigger_110", "waitMsec 4500"], "CTF_LIFT_END")
+        segment = log.read_text(errors="replace").split("CTF_RETURN_END")[-1]
+        heights = [float(z) for z in re.findall(rf"JKX_MOVE client={defender} .*? z=(-?[.\d]+)", segment)]
+        if not heights or min(heights) > 90 or max(heights) < 260:
+            raise RuntimeError(f"CTF lift travel {min(heights, default=None)}..{max(heights, default=None)}")
+        print("CTF lift travel", min(heights), max(heights))
+        step([f"teleport {defender} q3_trigger_198", "waitMsec 3700", "openq4_reportMPState"],
+             "CTF_FALL_END", last=True)
+        segment = log.read_text(errors="replace").split("CTF_LIFT_END")[-1]
+        events = re.findall(rf"JKX_FALL slot={defender} life=(\d+) (start|finish)=(\d+)", segment)
+        if (len(events) != 2 or events[0][0] != events[1][0] or [e[1] for e in events] != ["start", "finish"]
+                or not 3000 < int(events[1][2]) - int(events[0][2]) <= 3016
+                or not re.search(rf"JKX_MOVE client={defender} life={events[0][0]} .*? hp=(?:0|-[1-9]\d*)\b",
+                                 segment.split("finish=")[-1])):
+            raise RuntimeError(f"Incorrect fall events {events}")
+        print("CTF fall deadline", events)
+
 
 
 def academy_power_targets(jobs, clients, log):
