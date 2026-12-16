@@ -5,7 +5,7 @@
 #include "../Game_local.h"
 #include "../jkx/jk3sp/Character.h"
 #include "../jkx/hud/ClassicHud.h"
-#include "../jkx/jk2mp/Holdable.h"
+#include "../jkx/mp/Holdable.h"
 #include "../jkx/mp/Player.h"
 #include "../jkx/mp/Seeing.h"
 #include "../jkx/mp/TeamForce.h"

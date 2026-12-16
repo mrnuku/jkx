@@ -5726,7 +5726,7 @@
       "variants": {
         "jk2sp": {
           "excluded": "This check covers MP holdable requests and reconciliation. Campaign inventory uses separate rules.",
-          "reference": "jkx-weapon-source-inventory.md"
+          "reference": "jkx-weapon-source-inventory.md#multiplayer-holdable-execution"
         },
         "jk2mp": {
           "decisionOwner": "JKX",
@@ -5738,19 +5738,19 @@
           "revision": "2553c3136",
           "gameplay": {"injured": "recorded", "reject": "recorded"},
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::UseMedPack",
-          "reference": "jkx-weapon-source-inventory.md",
+          "reference": "jkx-weapon-source-inventory.md#multiplayer-holdable-execution",
           "reviewed": ["game/g_items.c:ItemUse_MedPack"]
         },
         "jk3sp": {
           "excluded": "This check covers MP holdable requests and reconciliation. Campaign inventory uses separate rules.",
-          "reference": "jkx-weapon-source-inventory.md"
+          "reference": "jkx-weapon-source-inventory.md#multiplayer-holdable-execution"
         },
         "jk3mp": {
           "source": ["game/g_items.c:ItemUse_MedPack"],
           "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "notes": "Common holdable command path still uses the Outcast ceiling. Normal and large Academy amounts differ.",
           "status": {"injured": "open", "reject": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "reference": "jkx-weapon-source-inventory.md#multiplayer-holdable-execution"
         }
       }
     },
