@@ -1119,12 +1119,15 @@ def academy_power_drop(jobs, clients, log, departing):
     print("Power Duel departure", departing, "respawns", starts, "no review or record change")
 
 
-def academy_power_timeout(jobs, clients, log):
+def academy_power_timeout(jobs, clients, log, partial):
     """Wait for an unscored time limit and verify the lone seat changes on restart."""
-    for path in clients:
+    for slot, path in enumerate(clients):
+        setup = "duelteam double\n" if partial and slot == 3 else ""
+        death = "kill\n" if partial and slot == 0 else ""
         (path.parent.parent / "duel_action.cfg").write_text(
-            'set duelPump ""\nopenq4_reportMPState\n' +
-            'waitMsec 2000\nopenq4_reportMPState\n' * 40 + 'echo POWER_TIME_END\n')
+            'set duelPump ""\n' + setup + 'openq4_reportMPState\n' +
+            'waitMsec 2000\nopenq4_reportMPState\n' * 3 + death +
+            'waitMsec 2000\nopenq4_reportMPState\n' * 37 + 'echo POWER_TIME_END\n')
     for slot, (job, path) in enumerate(zip(jobs[1:], clients, strict=True)):
         wait(job, path, "POWER_TIME_END", timeout=175, server=jobs[0])
         reports = path.read_text(errors="replace").split("MP_STATE time=")[-41:]
@@ -1135,13 +1138,16 @@ def academy_power_timeout(jobs, clients, log):
                 continue
             if not phases or phases[-1] != phase:
                 phases.append(phase)
-            lone = 1 if len(phases) < 3 else 3
+            lone = 1 if partial or len(phases) < 3 else 3
+            pair = "3,2" if partial and len(phases) == 3 else "0,2"
             if (f"JKX_DUEL_RECORD slot={slot} wins=0 losses=0" not in report or
-                    f"JKX_POWER_DUEL slot={slot} lone={lone} pair=0,2" not in report):
+                    f"JKX_POWER_DUEL slot={slot} lone={lone} pair={pair}" not in report):
                 raise RuntimeError(f"Bad timed seats or result {report[:550]}")
         if phases != [3, 5, 3]:
             raise RuntimeError(f"Incomplete time limit rotation {slot} {phases}")
         print("Power Duel time limit", slot, phases)
+    if partial and "client1 was killed by client1" not in clients[2].read_text(errors="replace"):
+        raise RuntimeError("Missing partner elimination")
     if "JKX_POWER_RESULT" in log.read_text(errors="replace"):
         raise RuntimeError("Unscored time limit awarded elimination points")
 
@@ -1303,7 +1309,7 @@ def academy_spawn(args):
     if duel:
         settings.update(si_gameType="Duel", si_powerDuel=int(args.power_duel), g_duelWeaponDisable=1 << 4, g_gameReviewPause=5,
                         duel_fraglimit=2 if args.duel_series else 10,
-                        si_timeLimit=1 if args.duel_draw or args.power_timeout else 0, si_fragLimit=10)
+                        si_timeLimit=1 if args.duel_draw or args.power_timeout or args.power_partial else 0, si_fragLimit=10)
     if args.academy_hilts:
         settings["developer"] = 1
     if args.academy_teams:
@@ -1363,8 +1369,8 @@ def academy_spawn(args):
             wait(client, path, token, timeout=420, server=server)
         if args.power_drop is not None:
             return academy_power_drop(jobs, clients, log, args.power_drop)
-        if args.power_timeout:
-            return academy_power_timeout(jobs, clients, log)
+        if args.power_timeout or args.power_partial:
+            return academy_power_timeout(jobs, clients, log, args.power_partial)
         if args.power_roles:
             return academy_power_roles(jobs, clients, log)
         if args.power_rounds:
@@ -3366,6 +3372,7 @@ if __name__ == "__main__":
     scenario.add_argument("--team-power", choices=("energy", "heal"))
     duel_test = parser.add_mutually_exclusive_group()
     duel_test.add_argument("--power-drop", type=int, choices=range(4))
+    duel_test.add_argument("--power-partial", action="store_true")
     duel_test.add_argument("--power-timeout", action="store_true")
     duel_test.add_argument("--power-roles", action="store_true")
     duel_test.add_argument("--power-rounds", action="store_true")
@@ -3376,7 +3383,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if (args.duel_series or args.duel_draw or args.duel_drop is not None) and (args.academy_spawn != "duel8" or args.clients != 3):
         parser.error("Duel rotation requires --academy-spawn duel8 --clients 3")
-    if args.power_rounds or args.power_roles or args.power_timeout or args.power_drop is not None:
+    if args.power_rounds or args.power_roles or args.power_timeout or args.power_partial or args.power_drop is not None:
         args.power_duel = True
         if args.clients != 4:
             parser.error("Power Duel round rotation needs four clients")
