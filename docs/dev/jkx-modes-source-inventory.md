@@ -187,3 +187,5 @@ The converter recognizes Siege independently of FFA, CTF and team deathmatch. It
 Korriban Valley starts with spawnset1 enabled (15 red and 16 blue). Spawnset2 has the same counts, spawnset3 has 16 per side. The first objective targets spawnrelay1, which toggles groups one and two. Spawnrelay2 links groups two and three. No retail bot route is required.
 
 First staged Korriban scene export stopped at shader 44, textures/korriban/chain, due to unsupported deformVertexes autoSprite2. No map was emitted. This run establishes neither a leak nor successful compilation.
+
+Korriban shader 44 now passes native material parsing. All 43 source chain faces are independent four-vertex, six-index quads. Academy Autosprite2Deform and Q4 R_TubeDeform pivot the quad around its long axis. Native export selects discrete deform tube, retaining the GE128 depth mask and diffuse receiver. Material fixtures distinguish ordinary sprites and axial cutouts. The following failure was shader 57, textures/crystallava/terrain_0, at the compiler directive q3map_tcGen. In-game deformation still requires a compiled map.

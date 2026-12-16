@@ -756,6 +756,7 @@ void materialPlan_t::Clear( ) {
 	sourceSeeThroughSort  = false;
 	sourcePolygonOffset	  = false;
 	sourceSprite		  = false;
+	sourceTube				  = false;
 	sourceWaveDeform	  = false;
 	sourceCrystalReflectionUv = false;
 	mountedGlowImage[ 0 ]	  = '\0';
@@ -944,11 +945,12 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			}
 			plan.approximations += plan.sourceSeeThroughSort ? 1 : 0;
 		} else if ( source.Equal( key, "deformvertexes" ) && directive->tokenCount == 2 &&
-					source.Equal( key + 1, "autosprite" ) ) {
+					( source.Equal( key + 1, "autosprite" ) || source.Equal( key + 1, "autosprite2" ) ) ) {
 			if ( plan.sourceSprite || plan.sourceWaveDeform ) {
 				return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, key );
 			}
 			plan.sourceSprite = true;
+			plan.sourceTube	  = source.Equal( key + 1, "autosprite2" );
 		} else if ( source.Equal( key, "deformvertexes" ) && directive->tokenCount == 8 &&
 					source.Equal( key + 1, "wave" ) && source.Equal( key + 3, "sin" ) ) {
 			if ( plan.sourceSprite || plan.sourceWaveDeform || !source.Number( key + 2, plan.sourceWaveSpread ) ||
@@ -1343,7 +1345,9 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			// GL_ONE, GL_ZERO replaces the preceding additive color at every covered fragment.
 			kept = 0;
 		}
-		if ( kept == 0 && plan.sourceSprite ) {
+		// Axial sprites can have a depth-writing cutout lit by a second lightmap pass.
+		// Keep the diffuse mask for Q4 interactions on those surfaces.
+		if ( kept == 0 && plan.sourceSprite && !( plan.sourceTube && stage.blend == MATERIAL_OPAQUE ) ) {
 			// The retail mine lamp uses a JPEG with implicit opaque alpha. Its Raven GE128
 			// test is a no-op, but native alpha testing makes the sprite a depth-writing quad.
 			if ( stage.alphaTest == MATERIAL_ALPHA_GE128 && stage.sourceFactor == FACTOR_ONE &&
@@ -1827,7 +1831,7 @@ bool WriteMaterial( const shaderView_t &source, const materialPlan_t &plan, cons
 		out.Text( "polygonOffset 1\n" );
 	}
 	if ( plan.sourceSprite ) {
-		out.Text( "discrete\ndeform sprite\n" );
+		out.Text( plan.sourceTube ? "discrete\ndeform tube\n" : "discrete\ndeform sprite\n" );
 	}
 	if ( plan.sourceWaveDeform ) {
 		// Native normal expansion retains the temporal wave. The source's

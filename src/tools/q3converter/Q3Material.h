@@ -146,6 +146,7 @@ struct materialPlan_t {
 	bool					sourcePolygonOffset		  = false;
 	char					mountedGlowImage[ 512 ]	  = { 0 };
 	bool					sourceSprite			  = false;
+	bool					sourceTube					   = false;
 	bool					sourceWaveDeform		  = false;
 	float					sourceWaveSpread		  = 0;
 	float					sourceWave[ 4 ]			  = { 0, 0, 0, 0 };

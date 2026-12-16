@@ -1084,6 +1084,19 @@ int MaterialFixtures( ) {
 	spriteOutput.bytes.Append( 0 );
 	Check( strstr( reinterpret_cast<const char *>( spriteOutput.bytes.Ptr( ) ), "discrete\ndeform sprite" ) != NULL,
 		   "native discrete sprite deformation missing" );
+	const unsigned char chainShader[] = "textures/chain {\ncull twosided\ndeformVertexes autoSprite2\n"
+										"{\nmap a.tga\nalphaFunc GE128\ndepthWrite\n}\n"
+										"{\nmap $lightmap\nblendFunc GL_DST_COLOR GL_ZERO\ndepthFunc equal\n}\n}\n";
+	Check( source.Open( chainShader, sizeof( chainShader ) ) && PlanMaterial( source, 0, settings, plan, diagnostic ) &&
+			   plan.sourceTube && plan.twoSided && plan.stages.Num( ) == 1 && plan.stages[ 0 ].diffuse &&
+			   plan.stages[ 0 ].alphaTest == MATERIAL_ALPHA_GE128,
+		   "axial sprite cutout lost" );
+	materialFile_t chainOutput;
+	Check( WriteMaterial( source, plan, "textures/test/chain", images, 2, chainOutput, settings, diagnostic ),
+		   "axial sprite native material write failed" );
+	chainOutput.bytes.Append( 0 );
+	Check( strstr( reinterpret_cast<const char *>( chainOutput.bytes.Ptr( ) ), "discrete\ndeform tube" ) != NULL,
+		   "axial sprite must pivot on its long axis" );
 	const unsigned char lampShader[] =
 		"textures/imp_mine/light {\ndeformVertexes autoSprite\n"
 		"{\nmap textures/imp_mine/light\nalphaFunc GE128\nblendFunc GL_ONE GL_ONE_MINUS_SRC_COLOR\n}\n}\n";
