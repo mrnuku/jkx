@@ -71,6 +71,8 @@ Two staged Duel clients at 100 ms selected distinct source starts 5 and 6 from t
 
 ### Academy Duel queue
 
+Both multiplayer AddTournamentPlayer implementations stop at two occupied seats. Outcast uses spectatorTime and Academy uses spectatorNum. Neither gives a new person priority over an active bot. Neither campaign has a queue. On 223fe50fb the automated Duel8 observer entered active play during warmup and displaced Tavion. Q4 accepts initial auto-join even with an explicit spectator preference. The observer now opts out of auto-join, and the bot fixture allows bot-only matches. [Run](../../src/game/mp/Duel.cpp "rvDuelGameState::Run") respects occupied Academy seats at setup when casual server policy permits bot-only play. Servers requiring a human still need Q4 promotion to avoid permanent warmup. Managed matches and other variants retain their own policy.
+
 Both MP versions of CheckTournament call AddTournamentPlayer when fewer than two contestants are playing. Academy excludes pending and active intermissions. Neither campaign has tournament seating. The upstream casual Duel queue fills seats only during setup. In a no-warmup match the first arrival could reach live play alone. The three-client control on Abandoned City recorded slot 0 playing with slots 1 and 2 spectating at 30368 ms.
 
 [Run](../../src/game/mp/Duel.cpp "rvDuelGameState::Run") now lets Academy fill empty seats from Q4’s waiting list during casual live play. It leaves occupied seats alone. Managed competitions retain native authority. Outcast activation remains separate. Q4 still owns the queue, forfeit handling and round restart. Later findings cover Academy session results, tied-score rotation and initial Power Duel admission separately.

@@ -3593,13 +3593,13 @@
         },
         "jk3mp": {
           "source": [
-            "game/g_main.c:CheckTournament"
+            "game/g_main.c:AddTournamentPlayer", "game/g_main.c:CheckTournament"
           ],
           "classification": "common",
           "decisionOwner": "Q4+JKX",
           "owner": "src/game/mp/Duel.cpp:rvDuelGameState::Run",
           "boundary": {"intent": "intentional", "reason": "JKX keeps live Academy Duel running for the remaining human and requests a spawn for the replacement. Q4 owns waiting order, spectator enforcement and next-game promotion."},
-          "notes": "Both tournaments fill a vacant seat outside intermission. Only Academy opts into live vacancy checks here. The review result now drives turnover. The rotation fixture checks the melee-only challenger's live loadout after promotion. Queue history and Power Duel still need independent checks.",
+          "notes": "Both tournaments fill a vacant seat outside intermission. Only Academy opts into live vacancy checks here. Casual bot-enabled Academy Duel preserves occupied seats during warmup when si_allowNoHumans permits starting without a person. The review result now drives turnover. The rotation fixture checks the melee-only challenger's live loadout after promotion. Queue history and Power Duel still need independent checks.",
           "status": {"rotation": "partial"},
           "reference": "jkx-modes-source-inventory.md#academy-duel-queue",
           "fixture": "tools/tests/jkx_mp_prediction.py"
