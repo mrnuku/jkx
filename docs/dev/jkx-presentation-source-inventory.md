@@ -265,3 +265,13 @@ The FFA Raven observer fixture also passed with ten stationary item types, five 
 ## Shared Classic match drawing
 
 [DrawMatch](../../src/game/jkx/mp/hud/ClassicHud.cpp "jkxClassicMatchHud::DrawMatch"), [DrawScoreboard](../../src/game/jkx/mp/hud/ClassicHud.cpp "jkxClassicMatchHud::DrawScoreboard") and text rendering now live under mp/hud. Outcast inventory and player indicators remain in jk2mp/hud. The extraction kept the function bodies identical. FFA Raven at 100 ms matched 23 health and Force samples both before and after the move, including a held scoreboard, scale change, Stock switch and Classic restoration. Academy dispatch was still disabled during that comparison.
+
+## Academy multiplayer Classic
+
+Academy MP CG_DrawStats calls CG_DrawHUD. [DrawHUDJK3](../../src/game/jkx/hud/ClassicHudJK3.cpp "jkxClassicHud::DrawHUDJK3") shares the signed ui/hud.menu frame, meter and digit geometry with Academy SP. The viewed multiplayer snapshot supplies predicted Force and saber draw level. Replicated Force ranks determine visibility. CG_DrawSaberStyle groups 1 and 5, 2 and 6 and 7, 3 and 4. SP retains its own cvar and campaign resource reads. Neither Outcast HUD uses this layout.
+
+The first two-client FFA2 pass at 100 ms matched 39 and 21 samples, but both normal and 1.25 scale showed the Outcast tie text over the right meter. Retail disables score bias, uses score_line at relative (-150, 92), appends the frag limit in Duel and suppresses this line for Power Duel. The revised path anchors the localized line to that frame. CG_DrawMiniScoreboard skips FFA. The leader or Duel opponent instead comes from native ranked slots. The Academy red team is slot zero in both match and scoreboard colors.
+
+CG_DrawScoreboard delegates to CG_DrawOldScoreboard during held display and intermission. Shared Classic draws the sorted Q4 rows. Local highlight, spectator grouping, warmup, following, votes, team flags and network feedback have shared paths. These remain partial. Native ping/loss and lag flags differ from the rolling samples and oldest-command check. Team votes, relative flag art, portraits, full weapon and power selectors, tournament awards, and Siege and role panels still require work. A HUD sample alone does not qualify those paths.
+
+FFA2 with two clients at 100 ms matched 45 and 23 health and energy samples after the correction. Both showed the two-player board, changed scale to 1.25, switched to Stock and resumed Classic. The scaled capture showed the score clear of the Force dial. Server and client snapshots were unchanged. The observer tests for roles, timed awards and team indicators are separate.

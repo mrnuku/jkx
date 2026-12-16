@@ -52,6 +52,15 @@ static void InitForcePowersJK3( jkxMultiplayerPlayer &player ) {
 	}
 }
 
+bool jkxMultiplayerPlayer::HasForcePowersJK3MP( ) const {
+	for ( const char *key : forceKeysJK3 ) {
+		if ( spawnArgs.GetInt( key ) > 0 ) {
+			return true;
+		}
+	}
+	return false;
+}
+
 static void WriteForceLoadoutJK3( const idDict &args, idBitMsgDelta &msg ) {
 	msg.WriteBits( args.GetInt( "force_side" ) == 2, 1 );
 	for ( const char *key : forceKeysJK3 ) {

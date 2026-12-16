@@ -3,7 +3,8 @@
 #include "HudState.h"
 #include "../Player.h"
 
-void jkxClassicMatchHud::Text( const char *text, float x, float y, float width, const idVec4 &color, float size ) {
+void jkxClassicMatchHud::Text( const char *text, float x, float y, float width, const idVec4 &color, float size,
+							   bool alignRight ) {
 	if ( !text || !*text ) {
 		return;
 	}
@@ -20,7 +21,7 @@ void jkxClassicMatchHud::Text( const char *text, float x, float y, float width, 
 			right = Max( right, glyphs[ i ].points[ n ].x );
 		}
 	}
-	const float center = ( left + right ) * .5f;
+	const float anchor = alignRight ? right : ( left + right ) * .5f;
 	const float aspect = float( SCREEN_WIDTH ) * Max( 1, renderSystem->GetScreenHeight( ) ) /
 						 ( float( SCREEN_HEIGHT ) * Max( 1, renderSystem->GetScreenWidth( ) ) );
 	const float scale  = Min( size * idMath::ClampFloat( .5f, 2.f, cvarSystem->GetCVarFloat( "ui_hudScale" ) ),
@@ -31,7 +32,7 @@ void jkxClassicMatchHud::Text( const char *text, float x, float y, float width, 
 			const uiHudPrimitive_t &item = glyphs[ i ];
 			idVec2					quad[ 4 ];
 			for ( int n = 0; n < 4; n++ ) {
-				quad[ n ].Set( x + ( item.points[ n ].x - center + shadow ) * scale * aspect,
+				quad[ n ].Set( x + ( item.points[ n ].x - anchor + shadow ) * scale * aspect,
 							   y + ( item.points[ n ].y - 7.5f + shadow ) * scale );
 			}
 			const idVec2 uv[ 4 ] = { idVec2( item.uv.x, item.uv.y ), idVec2( item.uv.z, item.uv.y ),
@@ -45,6 +46,10 @@ void jkxClassicMatchHud::Text( const char *text, float x, float y, float width, 
 
 static idCVar cg_lagometer( "cg_lagometer", "0", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
 							"Show network latency and packet loss" );
+
+static bool RedTeam( int team ) {
+	return team == ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ? 0 : 1 );
+}
 
 void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 	idPlayer *local = gameLocal.GetLocalPlayer( );
@@ -77,7 +82,7 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 			}
 		}
 		for ( int i = 0; i < 2; i++ ) {
-			const idVec4 teamColor = i ? idVec4( 1, .36f, .25f, 1 ) : cyan;
+			const idVec4 teamColor = RedTeam( i ) ? idVec4( 1, .36f, .25f, 1 ) : cyan;
 			Text( va( "%d", gameLocal.mpGame.GetScoreForTeam( i ) ), 605, 36 + 17 * i, 56, teamColor );
 			if ( gameLocal.IsFlagGameType( ) ) {
 				const int status = hud.GetStateInt( va( "oq4_flag%d_state", i ) );
@@ -88,6 +93,19 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 												  : status == 2 ? "#str_981202"
 																: "#str_981200" ),
 					  525, 36 + 17 * i, 90, teamColor );
+			}
+		}
+	} else if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+		// Academy's mini-scoreboard has no two-place FFA list.
+		if ( !local->spectating && view.health > 0 && !rvDuelGameState::PowerDuel( ) ) {
+			const bool	duel = gameLocal.gameType == GAME_DUEL;
+			const int	row	 = duel && gameLocal.mpGame.GetRankedPlayer( 0 ) == &view ? 2 : 1;
+			const idStr name = hud.GetStateString( va( "player%d_name", row ) );
+			if ( !name.IsEmpty( ) ) {
+				Text( name, 630, 82, 155, colorWhite, 1.f, true );
+				if ( !duel ) {
+					Text( hud.GetStateString( "player1_score" ), 630, 97, 60, colorWhite, 1.f, true );
+				}
 			}
 		}
 	} else {
@@ -182,7 +200,7 @@ void jkxClassicMatchHud::DrawScoreboard( const jkxScoreRow *rows, int count, int
 		const jkxScoreRow &row	= rows[ i ];
 		const int		   y	= 119 + ( i - scroll ) * 20;
 		const bool		   mine = row.client == local;
-		const idVec4	   tint = row.team == 0 ? blue : row.team == 1 ? idVec4( 1, .35f, .25f, 1 ) : colorWhite;
+		const idVec4	   tint = row.team < 0 ? colorWhite : RedTeam( row.team ) ? idVec4( 1, .35f, .25f, 1 ) : blue;
 		renderSystem->SetColor( mine ? idVec4( .96f, .68f, .18f, .31f )
 									 : idVec4( tint.x, tint.y, tint.z, i % 2 ? .13f : .06f ) );
 		renderSystem->DrawStretchPic( 76, y - 9, 488, 18, 0, 0, 1, 1, white );
