@@ -8386,6 +8386,11 @@ static void TestGlmView( const glaView_t &skeleton, const glaView_t &rotatedSkel
 	cap.shader[ 0 ]	 = 0;
 	skin.Clear( );
 	Check( RavenSurfaceShader( cap, skin, &hidden ) == NULL && !hidden, "Missing cap shader treated as explicit *off" );
+	skin.Append( { "other", "models/other.tga" } );
+	const char *unlisted = RavenSurfaceShader( cap, skin, &hidden, "_default" );
+	Check( unlisted && !strcmp( unlisted, "_default" ) && !hidden, "Unlisted Academy surface lost default shader" );
+	skin.Append( { "body", "*off" } );
+	Check( !RavenSurfaceShader( cap, skin, &hidden, "_default" ) && hidden, "Disabled cap became visible" );
 	testFile_t anim;
 	Check( WriteMd5Anim( anim, view, skeleton, 0, 1, 20 ), "valid GLA frame failed MD5 animation export" );
 	anim.bytes.Append( 0 );

@@ -1806,7 +1806,7 @@
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/jk3mp/Character.inl:jkxMultiplayerPlayer::SetupGameModelJK3MP",
           "fixture": "tools/tests/jkx_mp_prediction.py",
-          "notes": "Resolve default skins from converted profiles and check joint compatibility on each peer. All 41 roster rigs inherit the six player attack bindings. Team colors and modular choices remain open."
+          "notes": "Resolve default skins from converted profiles and check joint compatibility on each peer. All 41 roster rigs inherit the six player attack bindings. Native conversion now imports red and blue models separately from profiles. Runtime selection and modular choices remain open."
         }
       }
     },

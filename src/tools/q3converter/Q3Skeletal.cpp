@@ -1007,7 +1007,8 @@ bool ReadRavenRigidTag( const glmView_t &mesh, const glaView_t &skeleton, int su
 	return true;
 }
 
-const char *RavenSurfaceShader( const glmSurface_t &surface, const idList<ravenSkinEntry_t> &skin, bool *hidden ) {
+const char *RavenSurfaceShader( const glmSurface_t &surface, const idList<ravenSkinEntry_t> &skin, bool *hidden,
+								const char *unlisted ) {
 	if ( hidden ) {
 		*hidden = false;
 	}
@@ -1026,6 +1027,10 @@ const char *RavenSurfaceShader( const glmSurface_t &surface, const idList<ravenS
 				*hidden = SameBoneName( shader, "*off" ) || SameBoneName( shader, "nodraw" );
 			}
 		}
+	}
+	// A bound Ghoul2 skin starts at tr.defaultShader for unmatched surfaces.
+	if ( unlisted && skin.Num( ) && shader == surface.shader ) {
+		return unlisted;
 	}
 	return shader[ 0 ] != '\0' && !SameBoneName( shader, "*off" ) && !SameBoneName( shader, "nodraw" ) &&
 				   !SameBoneName( shader, "[nomaterial]" )

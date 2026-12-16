@@ -111,8 +111,8 @@ struct ravenSkinEntry_t {
 };
 
 bool ReadRavenSkin( const unsigned char *data, int length, idList<ravenSkinEntry_t> &out );
-const char *RavenSurfaceShader( const glmSurface_t &surface, const idList<ravenSkinEntry_t> &skin,
-								bool *hidden = NULL );
+const char *RavenSurfaceShader( const glmSurface_t &surface, const idList<ravenSkinEntry_t> &skin, bool *hidden = NULL,
+								const char *unlisted = NULL );
 
 // Writes an unbound experimental AF for the retail JK2 humanoid.
 bool WriteRavenHumanoidAF( idFile &file, const glaView_t &skeleton, const char *name );
