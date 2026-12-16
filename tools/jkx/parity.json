@@ -5965,7 +5965,7 @@
             "game/g_bot.c:G_CheckMinimumPlayers"
           ],
           "classification": "specialized",
-          "notes": "Native population and slot limits use the Academy roster. Polling, spectator accounting, and full server behavior still differ.",
+          "notes": "Academy polls all connected players every ten seconds and favors idle spectators for removal. Native private slot reservations and managed-match admission still apply. Siege gating awaits ruleset selection.",
           "status": {
             "fill": "partial",
             "roster": "partial"
@@ -5979,7 +5979,7 @@
           "fixture": "tools/tests/jkx_mp_bots.py",
           "boundary": {
             "intent": "intentional",
-            "reason": "Retain Q4 slot accounting and player admission. JKX chooses available retail profiles."
+            "reason": "Retain Q4 private slots and managed-match admission. JKX chooses profiles, polling deadlines, eligible removals and spectator accounting."
           }
         }
       }

@@ -236,6 +236,16 @@ static_assert( jkx::BotWeaponCanLead( 3 ) == 0 );
 #include "src/game/jkx/jk3mp/DuelResult.h"
 #include "src/game/jkx/jk3mp/PowerDuel.h"
 #include "src/game/jkx/jk3mp/Flag.h"
+#include "src/game/jkx/jk3mp/ai/BotPopulation.h"
+
+static_assert( !jkx::CheckMinimumPlayersJK3( 9999, 0, false ) );
+static_assert( jkx::CheckMinimumPlayersJK3( 10000, 0, false ) );
+static_assert( !jkx::CheckMinimumPlayersJK3( 19999, 20000, false ) );
+static_assert( !jkx::CheckMinimumPlayersJK3( 20000, 20000, true ) );
+static_assert( jkx::RemovalCandidateJK3( -1, 0, false, false ) == 0 );
+static_assert( jkx::RemovalCandidateJK3( 0, 1, false, false ) == 0 );
+static_assert( jkx::RemovalCandidateJK3( 0, 2, true, true ) == 0 );
+static_assert( jkx::RemovalCandidateJK3( 0, 3, true, false ) == 3 );
 #include "src/game/jkx/jk3mp/ForceRegen.h"
 #include "src/game/jkx/vehicle/Boarding.h"
 #include "src/game/jkx/sp/script/ActorPolicy.h"
