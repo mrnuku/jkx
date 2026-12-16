@@ -6053,7 +6053,7 @@
             "game/ai_main.c:BotAIStartFrame"
           ],
           "classification": "native",
-          "notes": "Native server usercmd slots are filled every active frame. Manager pause and navigation prerequisites still govern submission.",
+          "notes": "Six 300-second FFA2 runs recorded 5,500 periodic command samples with two or four bots. Manager pause and navigation prerequisites still govern submission.",
           "status": {
             "command": "implemented",
             "cadence": "partial"
