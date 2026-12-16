@@ -77,6 +77,7 @@ struct predictionState_t {
 
 class jkxMultiplayerPlayer : public idPlayer {
 public:
+	static bool OnSameTeam( const idPlayer &actor, const idPlayer &target );
 	CLASS_PROTOTYPE( jkxMultiplayerPlayer );
 	~jkxMultiplayerPlayer( ) override;
 	void Spawn( );
