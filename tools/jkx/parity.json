@@ -17154,7 +17154,7 @@
         "jk2mp": {
           "decisionOwner": "Q4+JKX",
           "boundary": {"intent": "extract", "reason": "JKX retains the final item, governs arrival and selects retreat points. SDK progress and give-up rules govern path replacement."},
-          "reference": "jkx-bots-source-inventory.md#multiplayer-mover-traversal",
+          "reference": "jkx-bots-source-inventory.md#arena-route-progress",
           "source": [
             "game/ai_main.c:WaitingForNow",
             "game/ai_main.c:WPConstantRoutine",
@@ -17174,14 +17174,14 @@
           "status": {
             "decision": "partial"
           },
-          "notes": "Touch advances the ordered trail. Reacquire on sight or travel expiry, trace past owned fields, reverse at a hostile shield and honor mover waits. Q4 path rejection uses the inaccessible trail cooldown. Visible splash threats and hostile sentries interrupt camping and suspend item goals."
+          "notes": "Touch advances the ordered trail and resets native stall tracking on a changed goal. Reacquire on sight or travel expiry, trace past owned fields, reverse at a hostile shield and honor mover waits. Q4 path rejection uses the inaccessible trail cooldown. Visible splash threats and hostile sentries interrupt camping and suspend item goals."
         },
         "jk3sp": {
           "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
           "excluded": "Campaign actors do not occupy server bot slots."
         },
         "jk3mp": {
-          "reference": "jkx-bots-source-inventory.md#multiplayer-mover-traversal",
+          "reference": "jkx-bots-source-inventory.md#arena-route-progress",
           "source": [
             "game/ai_main.c:WaitingForNow",
             "game/ai_main.c:WPConstantRoutine",
@@ -17198,7 +17198,7 @@
           "status": {
             "decision": "partial"
           },
-          "notes": "Both MP titles retain the waypoint on an aligned mover. Boarding and direct dismounts require a native walkable leg. New waypoints check mover availability before routing. Paired stops identify authored rides without hiding crushers or lethal volumes. Full fallback navigation and the use cooldown remain open."
+          "notes": "Both MP titles retain the waypoint on an aligned mover and keep stall history only on retries of the same leg. Boarding and direct dismounts require a native walkable leg. New waypoints check mover availability before routing. Paired stops identify authored rides without hiding crushers or lethal volumes. Full fallback navigation and the use cooldown remain open."
         }
       }
     },
