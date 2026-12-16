@@ -10583,6 +10583,14 @@ bool idGameLocal::SpotWouldTelefrag( idPlayer* player, idPlayerStart* spawn ) {
 	bound.TranslateSelf( spawn->GetPhysics()->GetOrigin() );
 	int numEntities = PlayersTouchingBounds( player, bound, CONTENTS_BODY, playerList, MAX_CLIENTS );
 
+	// Academy ClientBegin unlinks the joining player before selecting a start.
+	// Q4 restores the play hull at the spectator origin before asking here.
+	if ( GameVariant( ) == jkx::gameVariant_t::JK3MP && numEntities == 1 && playerList[ 0 ] == player ) {
+		if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+			Printf( "JKX_SPAWN_SELF slot=%d start=%s\n", player->entityNumber, spawn->GetName( ) );
+		}
+		return false;
+	}
 	return !( numEntities == 0 );
 }
 

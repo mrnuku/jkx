@@ -3544,6 +3544,8 @@ def run(args):
             health = [int(x) for x in re.findall(r"JKX_MOVE client=0 .*?hp=(-?\d+)", data)]
             remote = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
             observed = [int(x) for x in re.findall(r"JKX_MOVE client=0 .*?hp=(-?\d+)", remote)]
+            if args.academy_contact and "def:damage_telefrag" in data:
+                raise RuntimeError("Two combatants overlapped at spawn with an available second start")
             if args.punch_contact:
                 owner_log = (OUT / "client2/jkx/logs/prediction.log").read_text(errors="replace")
                 pattern = r"JKX_PUNCH slot=1 frame=(\d+) punch=(\d) alt=0"
