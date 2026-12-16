@@ -1609,6 +1609,20 @@ idVec3 jkxMultiplayerPlayer::CommandEyePosition( ) const {
 	return GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetGravityNormal( ) * EyeHeight( );
 }
 
+// Power Duel has partners even though Q4 runs it as a non-team tournament.
+static bool OnSameTeam( const idPlayer &actor, const idPlayer &target ) {
+	if ( rvDuelGameState::PowerDuel( ) && gameLocal.mpGame.GetGameState( ) ) {
+		const rvDuelGameState *duel = static_cast<const rvDuelGameState *>( gameLocal.mpGame.GetGameState( ) );
+		return duel->PairedDuelists( actor.entityNumber, target.entityNumber );
+	}
+	return gameLocal.IsTeamGame( ) && actor.team == target.team;
+}
+
+static bool GripTeammateBlocked( const idPlayer &actor, const idPlayer &target ) {
+	return OnSameTeam( actor, target ) && ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK3MP ||
+											!gameLocal.serverInfo.GetBool( "si_teamDamage" ) );
+}
+
 idPlayer *jkxMultiplayerPlayer::AimedPlayer( float range ) {
 	trace_t		 trace;
 	const idVec3 eye = CommandEyePosition( );
@@ -1622,7 +1636,7 @@ idPlayer *jkxMultiplayerPlayer::AimedPlayer( float range ) {
 	}
 	idPlayer *target = gameLocal.GetClientByNum( trace.c.entityNum );
 	if ( !target || target == this || target->health <= 0 || target->spectating ||
-		 target->GetInstance( ) != GetInstance( ) || ( gameLocal.IsTeamGame( ) && target->team == team ) ) {
+		 target->GetInstance( ) != GetInstance( ) ) {
 		return NULL;
 	}
 	return target;
@@ -2109,8 +2123,8 @@ void jkxMultiplayerPlayer::ForceThrow( int rank, bool pull ) {
 	for ( int i = 0; i < gameLocal.numClients; ++i ) {
 		idPlayer *other = gameLocal.GetClientByNum( i );
 		if ( !other || other == this || !other->IsType( jkxMultiplayerPlayer::Type ) || other->spectating ||
-			 other->health <= 0 || other->GetInstance( ) != GetInstance( ) ||
-			 ( gameLocal.IsTeamGame( ) && other->team == team ) || ( rank == 1 && other != aimed ) ) {
+			 other->health <= 0 || other->GetInstance( ) != GetInstance( ) || OnSameTeam( *this, *other ) ||
+			 ( rank == 1 && other != aimed ) ) {
 			continue;
 		}
 		const idBounds &bounds = other->GetPhysics( )->GetAbsBounds( );
@@ -2398,7 +2412,7 @@ void jkxMultiplayerPlayer::ForceTelepathy( int rank ) {
 	for ( int i = 0; i < gameLocal.numClients; ++i ) {
 		idPlayer *viewer = gameLocal.GetClientByNum( i );
 		if ( !viewer || viewer == this || viewer->spectating || viewer->health <= 0 ||
-			 viewer->GetInstance( ) != GetInstance( ) || ( gameLocal.IsTeamGame( ) && viewer->team == team ) ) {
+			 viewer->GetInstance( ) != GetInstance( ) || OnSameTeam( *this, *viewer ) ) {
 			continue;
 		}
 		const bool inBox = box.IntersectsBounds( viewer->GetPhysics( )->GetAbsBounds( ) );
@@ -2520,7 +2534,7 @@ void jkxMultiplayerPlayer::ForceGrip( bool held, int rank ) {
 			return;
 		}
 		idPlayer *aimed = AimedPlayer( 256 );
-		if ( !aimed || !aimed->IsType( jkxMultiplayerPlayer::Type ) ) {
+		if ( !aimed || !aimed->IsType( jkxMultiplayerPlayer::Type ) || GripTeammateBlocked( *this, *aimed ) ) {
 			return;
 		}
 		jkxMultiplayerPlayer *victim = static_cast<jkxMultiplayerPlayer *>( aimed );
@@ -2552,7 +2566,7 @@ void jkxMultiplayerPlayer::ForceGrip( bool held, int rank ) {
 	target.SetSpawnId( predicted.gripTarget );
 	jkxMultiplayerPlayer *victim = target.GetEntity( );
 	if ( !victim || victim->health <= 0 || victim->spectating || victim->GetInstance( ) != GetInstance( ) ||
-		 victim->gripOwner.GetEntity( ) != this || ( gameLocal.IsTeamGame( ) && victim->team == team ) ) {
+		 victim->gripOwner.GetEntity( ) != this || GripTeammateBlocked( *this, *victim ) ) {
 		StopGrip( 3000 );
 		return;
 	}
@@ -2678,8 +2692,7 @@ void jkxMultiplayerPlayer::ForceLightningDamage( idEntity &victim, const idVec3 
 	}
 	if ( victim.IsType( idPlayer::Type ) ) {
 		const idPlayer &other = static_cast<idPlayer &>( victim );
-		if ( other.spectating ||
-			 ( gameLocal.IsTeamGame( ) && other.team == team && !gameLocal.serverInfo.GetBool( "si_teamDamage" ) ) ) {
+		if ( other.spectating || ( OnSameTeam( *this, other ) && !gameLocal.serverInfo.GetBool( "si_teamDamage" ) ) ) {
 			return;
 		}
 	}

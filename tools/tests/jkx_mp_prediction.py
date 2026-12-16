@@ -1086,6 +1086,23 @@ def academy_duel_drop(jobs, clients, log, departing):
     print("Duel disconnect", departing, "winner", opponent if opponent >= 0 else "none")
 
 
+def academy_power_targets(jobs, clients, log):
+    """Move the lone duelist into range of both partners, then cast from a double."""
+    for slot, path in enumerate(clients):
+        action = ('set in_movementProbe _forward\nwaitMsec 1100\nset in_movementProbe ""\n' if slot == 1
+                  else 'waitMsec 3000\n_impulse58\n' if slot == 0 else '')
+        (path.parent.parent / "duel_action.cfg").write_text(
+            'set duelPump ""\nwaitMsec 4500\n' + action + 'waitMsec 4200\necho POWER_TARGET_END\n')
+    for job, path in zip(jobs[1:], clients, strict=True):
+        wait(job, path, "POWER_TARGET_END", timeout=60, server=jobs[0])
+    for path in (log, clients[0]):
+        casts = re.findall(r"JKX_TRICK slot=0 rank=3 time=\d+ until=\d+ mask=(\d+) energy=(\d+)",
+                           path.read_text(errors="replace"))
+        if casts != [("2", "80")]:
+            raise RuntimeError(f"Expected lone target only on {path}, got {casts}")
+    print("Power Duel Mind Trick accepted only slot 1 on server and caster")
+
+
 def academy_power_regen(jobs, clients, log):
     """Stop Speed on each player, then compare the authoritative and predicted recharge clocks."""
     for path in clients:
@@ -1303,6 +1320,8 @@ def academy_spawn(args):
         ("7-1-010000000000000033", "1", "010000000000000000", 4097),
         ("7-1-111111111111111111", "1", "111111000110001111", 5),
     )
+    if args.power_targets:
+        allocations = (("7-1-030003000000000333", "1", "030003000000000333", 5),) * 3
     if args.power_regen:
         allocations = (allocations[0],) * 3
     if args.academy_teams:
@@ -1395,6 +1414,8 @@ def academy_spawn(args):
             clients.append(path)
             token = "JKX_MOVE client=0" if args.team_power and i == 1 else "ACADEMY_SPAWN_END"
             wait(client, path, token, timeout=420, server=server)
+        if args.power_targets:
+            return academy_power_targets(jobs, clients, log)
         if args.power_regen:
             return academy_power_regen(jobs, clients, log)
         if args.power_drop is not None:
@@ -3401,6 +3422,7 @@ if __name__ == "__main__":
     scenario.add_argument("--academy-pickup", action="store_true")
     scenario.add_argument("--team-power", choices=("energy", "heal"))
     duel_test = parser.add_mutually_exclusive_group()
+    duel_test.add_argument("--power-targets", action="store_true")
     duel_test.add_argument("--power-regen", action="store_true")
     duel_test.add_argument("--power-drop", type=int, choices=range(4))
     duel_test.add_argument("--power-partial", action="store_true")
@@ -3414,10 +3436,10 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if (args.duel_series or args.duel_draw or args.duel_drop is not None) and (args.academy_spawn != "duel8" or args.clients != 3):
         parser.error("Duel rotation requires --academy-spawn duel8 --clients 3")
-    if args.power_regen:
+    if args.power_regen or args.power_targets:
         args.power_duel = True
         if args.clients != 3:
-            parser.error("Power Duel regeneration needs three clients")
+            parser.error("Power Duel regeneration and targeting need three clients")
     if args.power_rounds or args.power_roles or args.power_timeout or args.power_partial or args.power_drop is not None:
         args.power_duel = True
         if args.clients != 4:
