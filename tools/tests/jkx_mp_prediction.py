@@ -1531,6 +1531,7 @@ def academy_spawn(args):
             server_commands += ["+exec", "ctf_start.cfg"]
             server_settings.update(developer=1, si_timeLimit=0, si_autoBalance=0)
         server, log = launch(args, "server", dict(server_settings, net_port=28990, net_serverDedicated=1,
+                             g_maxForceRank=0 if args.academy_rank_reset else 7,
                              g_forceBasedTeams=int(args.academy_teams and not args.team_power),
                              g_weaponDisable=restrictions.get(args.academy_restrictions, 0),
                              si_pure=0, si_maxPlayers=4, si_countDown=4, si_mapCycle=arena_name,
@@ -3628,6 +3629,7 @@ if __name__ == "__main__":
     scenario.add_argument("--reconnect", action="store_true")
     parser.add_argument("--last-alt", action="store_true", help="Request guided fire with one remaining rocket")
     parser.add_argument("--academy-restrictions", choices=("selective", "saber"))
+    parser.add_argument("--academy-rank-reset", action="store_true")
     parser.add_argument("--academy-models", action="store_true")
     parser.add_argument("--academy-hilts", action="store_true")
     scenario.add_argument("--academy-stores", action="store_true")
@@ -3658,6 +3660,8 @@ if __name__ == "__main__":
             parser.error("Power Duel round rotation needs four clients")
     if args.power_duel and (args.academy_spawn != "duel8" or args.clients not in (3, 4)):
         parser.error("Power Duel requires three or four clients on duel8")
+    if args.academy_rank_reset and args.academy_spawn != "ffa2":
+        parser.error("--academy-rank-reset requires --academy-spawn ffa2")
     if args.academy_models and args.academy_spawn != "ffa2":
         parser.error("--academy-models requires --academy-spawn ffa2")
     if args.academy_spawn == "ctf1" and (args.clients not in (2, 4) or args.academy_combat or args.academy_hilts or args.academy_teams):
