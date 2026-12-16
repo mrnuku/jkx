@@ -71,7 +71,7 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 | JK2SP | 367 | 244.83 | 32 | 0 | 1.5 | 88.67 | 55 | 0 | 0 | 0 |
 | JK2MP | 292 | 92.5 | 65.5 | 17 | 0 | 117 | 55.5 | 0 | 0 | 0 |
 | JK3SP | 423 | 215.74 | 66.42 | 2 | 1 | 137.83 | 42.93 | 0 | 0 | 0 |
-| JK3MP | 462 | 16.83 | 36.17 | 14 | 0 | 395 | 10.83 | 0 | 0 | 0 |
+| JK3MP | 462 | 16.83 | 36.17 | 14 | 0 | 395 | 21.83 | 0 | 0 | 0 |
 
 ## Academy SP outcome audit
 
@@ -112,9 +112,9 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 | Mission | 0 | 0 | 0 | 0 | 35 | 0 | 0 |
 | Network | 1 | 3 | 2 | 0 | 9 | 1 | 0 |
 | Modes | 2 | 11 | 0 | 0 | 10 | 2 | 0 |
-| Bots | 3 | 9 | 0 | 0 | 17 | 0 | 0 |
+| Bots | 3 | 9 | 0 | 0 | 17 | 3 | 0 |
 | Vehicle | 0 | 0 | 4 | 0 | 0 | 0 | 0 |
-| Total | 18 | 36 | 9 | 0 | 402 | 12 | 0 |
+| Total | 18 | 36 | 9 | 0 | 402 | 15 | 0 |
 
 ## Decision ownership
 
