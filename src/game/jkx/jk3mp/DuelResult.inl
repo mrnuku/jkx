@@ -7,6 +7,23 @@ static idCVar duel_fraglimit( "duel_fraglimit", "10", CVAR_GAME | CVAR_INTEGER |
 							  "Academy Duel wins before changing maps (zero disables the limit)", 0,
 							  MP_PLAYER_MAXWINS );
 
+static idCVar si_powerDuel( "si_powerDuel", "0", CVAR_GAME | CVAR_BOOL | CVAR_SERVERINFO,
+							"Academy casual Duel with one player against two" );
+static idCVar g_powerDuelStartHealth( "g_powerDuelStartHealth", "150", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
+									  "Lone duelist initial health", 1, 999 );
+static idCVar g_powerDuelEndHealth( "g_powerDuelEndHealth", "90", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE,
+									"Lone duelist final health", 1, 999 );
+
+int DuelSpawnHealth( int slot ) {
+	if ( !rvDuelGameState::PowerDuel( ) ) {
+		return 100;
+	}
+	const rvDuelGameState *duel = static_cast<const rvDuelGameState *>( gameLocal.mpGame.GetGameState( ) );
+	return PowerDuelHealth( duel && duel->GetContender( 0 ) == slot ? duelTeam_t::LONE : duelTeam_t::DOUBLE,
+							gameLocal.mpGame.GetWins( slot ), duel_fraglimit.GetInteger( ),
+							g_powerDuelStartHealth.GetInteger( ), g_powerDuelEndHealth.GetInteger( ) );
+}
+
 static bool CasualDuelJK3MP( ) {
 	return gameLocal.gameType == GAME_DUEL && gameLocal.GameVariant( ) == gameVariant_t::JK3MP &&
 		   !gameLocal.mpGame.IsManagedMatch( );
@@ -38,7 +55,7 @@ static void DuelResetWinsLosses( ) {
 
 void rvDuelGameState::AdjustTournamentScoresJK3( ) {
 	// A live disconnect can already have awarded the deciding win.
-	if ( jkx::DuelLimitHit( ) ) {
+	if ( PowerDuel( ) || jkx::DuelLimitHit( ) ) {
 		return;
 	}
 	const mpMatchTransitionReason_t reason = gameLocal.mpGame.GetMatchSession( ).GetLastTransition( ).reason;

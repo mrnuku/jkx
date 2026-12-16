@@ -1,6 +1,8 @@
 #pragma once
 
 namespace jkx {
+int DuelSpawnHealth( int slot );
+
 enum class duelTeam_t {
 	FREE,
 	LONE,

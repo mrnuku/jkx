@@ -14,6 +14,7 @@
 #define __DUEL_H__
 
 #include "GameState.h"
+#include "../jkx/jk3mp/PowerDuel.h"
 
 class rvDuelGameState : public rvDMGameState {
 public:
@@ -42,17 +43,22 @@ public:
 	int				GetQueueLength( void ) const { return queue.Num(); }
 	int				GetQueueFront( void ) const { return queue.Num() > 0 ? queue[ 0 ] : -1; }
 	int				GetContender( int seat ) const {
-						return ( seat >= 0 && seat < 2 ) ? contenders[ seat ] : -1;
+		return ( seat >= 0 && seat < 3 ) ? contenders[ seat ] : -1;
 	}
 
+	static bool PowerDuel( );
+
+	static int SeatCount( ) {
+		return PowerDuel( ) ? 3 : 2;
+	}
 	void AdjustTournamentScoresJK3( );
 	void			SetForfeitingContender( int clientNum ) {
 						forfeitingContender = IsContender( clientNum ) ? clientNum : -2;
 					}
 	void			CancelTurnover( void ) { turnoverCancelled = true; }
 	bool			IsContender( int clientNum ) const {
-						return ( clientNum >= 0 &&
-							( clientNum == contenders[ 0 ] || clientNum == contenders[ 1 ] ) );
+		return ( clientNum >= 0 &&
+				 ( clientNum == contenders[ 0 ] || clientNum == contenders[ 1 ] || clientNum == contenders[ 2 ] ) );
 					}
 
 private:
@@ -62,9 +68,11 @@ private:
 	void			PreferHumanContenders( void );
 	void			RotateLoser( void );
 
-	// the two players currently holding the arena
-	int				contenders[ 2 ];
-	int				previousContenders[ 2 ];
+	// Academy Power Duel reserves seat zero for the lone duelist.
+	void AddPowerDuelPlayers( );
+	jkx::duelTeam_t duelTeam[ MAX_CLIENTS ];
+	int				contenders[ 3 ];
+	int				previousContenders[ 3 ];
 	int				roundLoser;
 	int				forfeitingContender;
 	bool			turnoverCancelled;

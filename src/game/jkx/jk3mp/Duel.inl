@@ -1,7 +1,12 @@
 // Included by Game_local.cpp. Keep the SDK instance, hull test and distance sort.
 namespace jkx {
 static void DuelStarts( idPlayer *player, idList<idPlayerStart *> &starts ) {
-	static const char *const classes[] = { "info_player_duel", "info_player_deathmatch" };
+	const char *start = "info_player_duel";
+	if ( rvDuelGameState::PowerDuel( ) ) {
+		const rvDuelGameState *duel = static_cast<const rvDuelGameState *>( gameLocal.mpGame.GetGameState( ) );
+		start = duel && duel->GetContender( 0 ) == player->entityNumber ? "info_player_duel1" : "info_player_duel2";
+	}
+	const char *const classes[] = { start, "info_player_deathmatch" };
 	for ( const char *name : classes ) {
 		idEntity *first = NULL;
 		for ( idEntity *entity = gameLocal.FindEntityUsingDef( NULL, name ); entity;

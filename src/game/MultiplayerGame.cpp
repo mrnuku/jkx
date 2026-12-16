@@ -10536,9 +10536,10 @@ void idMultiplayerGame::UpdateMatchCountdownQualification( void ) {
 		return;
 	}
 
-	const int minClients = gameLocal.gameType == GAME_DUEL ? 2 :
-		Max( MPGameTypeHasAny( gameLocal.gameType, GTF_HORDE ) ? 1 : 2,
-			gameLocal.serverInfo.GetInt( "si_minPlayers" ) );
+	const int minClients  = gameLocal.gameType == GAME_DUEL
+								? rvDuelGameState::SeatCount( )
+								: Max( MPGameTypeHasAny( gameLocal.gameType, GTF_HORDE ) ? 1 : 2,
+									   gameLocal.serverInfo.GetInt( "si_minPlayers" ) );
 	bool rosterShort = ( numClients < minClients );
 	if ( !rosterShort && gameLocal.IsTeamGame() && !MPGameTypeHasAny( gameLocal.gameType, GTF_TEAMSWAP ) ) {
 		const int teamSizeMin = Max( 1, gameLocal.serverInfo.GetInt( "si_teamSizeMin" ) );
@@ -13062,11 +13063,12 @@ bool idMultiplayerGame::EnoughClientsToPlay() {
 
 		// Academy CheckTournament fills live vacancies. Preserve the remaining
 		// player's health and match clock while the next challenger takes a seat.
-		if ( contenders == 1 && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
-			 gameState->GetMPGameState( ) == GAMEON && !IsManagedMatch( ) ) {
+		if ( !rvDuelGameState::PowerDuel( ) && contenders == 1 &&
+			 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && gameState->GetMPGameState( ) == GAMEON &&
+			 !IsManagedMatch( ) ) {
 			return true;
 		}
-		return contenders >= 2;
+		return contenders >= rvDuelGameState::SeatCount( );
 	}
 
 	return clients >= 2;
@@ -13187,9 +13189,10 @@ bool idMultiplayerGame::AllPlayersReady( idStr* reason ) {
 	}
 
 	notReady = false;
-	
-	minClients = gameLocal.gameType == GAME_DUEL ? 2 :
-		Max( MPGameTypeHasAny( gameLocal.gameType, GTF_HORDE ) ? 1 : 2, gameLocal.serverInfo.GetInt( "si_minPlayers" ) );
+
+	minClients = gameLocal.gameType == GAME_DUEL ? rvDuelGameState::SeatCount( )
+												 : Max( MPGameTypeHasAny( gameLocal.gameType, GTF_HORDE ) ? 1 : 2,
+														gameLocal.serverInfo.GetInt( "si_minPlayers" ) );
 	numClients = NumActualClients( false, &team[ 0 ] );
 	if ( gameLocal.gameType == GAME_DUEL ) {
 		numClients = 0;
@@ -28777,7 +28780,8 @@ void idMultiplayerGame::DisconnectClient( int clientNum ) {
 			static_cast<idPlayer *>( gameLocal.entities[ clientNum ] )->Kill( true, true );
 		}
 		if ( gameLocal.isServer && gameLocal.gameType == GAME_DUEL &&
-			 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && gameState && !IsManagedMatch( ) ) {
+			 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && gameState && !IsManagedMatch( ) &&
+			 !rvDuelGameState::PowerDuel( ) ) {
 			jkx::DuelDisconnectJK3MP( *static_cast<rvDuelGameState *>( gameState ), clientNum );
 		}
 		statManager->ClientDisconnect( clientNum );

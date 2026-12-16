@@ -10,6 +10,11 @@
 #include "../Game_local.h"
 #include "Duel.h"
 
+bool rvDuelGameState::PowerDuel( ) {
+	return gameLocal.gameType == GAME_DUEL && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
+		   gameLocal.serverInfo.GetBool( "si_powerDuel" ) && !gameLocal.mpGame.IsManagedMatch( );
+}
+
 gameStateType_t rvDuelGameState::type = GS_DUEL;
 
 /*
@@ -35,6 +40,11 @@ void rvDuelGameState::Clear( void ) {
 	contenders[ 1 ] = -1;
 	previousContenders[ 0 ] = -1;
 	previousContenders[ 1 ] = -1;
+	contenders[ 2 ]			= -1;
+	previousContenders[ 2 ] = -1;
+	for ( jkx::duelTeam_t &role : duelTeam ) {
+		role = jkx::duelTeam_t::FREE;
+	}
 	forfeitingContender = -1;
 	turnoverCancelled = false;
 	roundLoser				= -1;
@@ -45,13 +55,15 @@ void rvDuelGameState::PackState( idBitMsg &msg ) {
 	rvGameState::PackState( msg );
 	msg.WriteByte( contenders[ 0 ] < 0 ? 255 : contenders[ 0 ] );
 	msg.WriteByte( contenders[ 1 ] < 0 ? 255 : contenders[ 1 ] );
+	if ( PowerDuel( ) ) {
+		msg.WriteByte( contenders[ 2 ] < 0 ? 255 : contenders[ 2 ] );
+	}
 }
 
 void rvDuelGameState::SendState( const idMessageSender &sender, int clientNum ) {
 	assert( ( gameLocal.isServer || gameLocal.isRepeater ) && trackPrevious );
-	if ( clientNum == -1 && *this == *previousGameState &&
-		contenders[ 0 ] == previousContenders[ 0 ] &&
-		contenders[ 1 ] == previousContenders[ 1 ] ) {
+	if ( clientNum == -1 && *this == *previousGameState && contenders[ 0 ] == previousContenders[ 0 ] &&
+		 contenders[ 1 ] == previousContenders[ 1 ] && contenders[ 2 ] == previousContenders[ 2 ] ) {
 		return;
 	}
 	idBitMsg msg;
@@ -67,9 +79,9 @@ void rvDuelGameState::SendState( const idMessageSender &sender, int clientNum ) 
 }
 
 void rvDuelGameState::ReceiveState( const idBitMsg &msg ) {
-	// The base header is 16 bytes, followed by two contender slots. Decode
+	// The base header is 16 bytes, followed by the active format's slots. Decode
 	// into a temporary base state so malformed seats cannot partly change phase.
-	if ( msg.GetRemainingReadBits() != 18 * 8 ) {
+	if ( msg.GetRemainingReadBits( ) != ( 16 + SeatCount( ) ) * 8 ) {
 		gameLocal.Warning( "Ignoring malformed Duel state length" );
 		return;
 	}
@@ -79,25 +91,27 @@ void rvDuelGameState::ReceiveState( const idBitMsg &msg ) {
 	}
 	const int first = msg.ReadByte();
 	const int second = msg.ReadByte();
-	if ( ( first >= MAX_CLIENTS && first != 255 ) ||
-		( second >= MAX_CLIENTS && second != 255 ) ||
-		( first == second && first != 255 ) ||
-		decoded.GetMPGameState() < INACTIVE || decoded.GetMPGameState() > NEXTGAME ||
-		decoded.GetNextMPGameState() < INACTIVE || decoded.GetNextMPGameState() > NEXTGAME ||
-		decoded.GetNextMPGameStateTime() < 0 || decoded.GetOvertimeMsec() < 0 ||
-		decoded.GetOvertimeStartTime() < 0 ) {
+	const int third	 = PowerDuel( ) ? msg.ReadByte( ) : 255;
+	if ( ( third != 255 && ( third >= MAX_CLIENTS || third == first || third == second ) ) ||
+		 ( first >= MAX_CLIENTS && first != 255 ) || ( second >= MAX_CLIENTS && second != 255 ) ||
+		 ( first == second && first != 255 ) || decoded.GetMPGameState( ) < INACTIVE ||
+		 decoded.GetMPGameState( ) > NEXTGAME || decoded.GetNextMPGameState( ) < INACTIVE ||
+		 decoded.GetNextMPGameState( ) > NEXTGAME || decoded.GetNextMPGameStateTime( ) < 0 ||
+		 decoded.GetOvertimeMsec( ) < 0 || decoded.GetOvertimeStartTime( ) < 0 ) {
 		gameLocal.Warning( "Ignoring invalid Duel state" );
 		return;
 	}
 	rvGameState::operator=( decoded );
 	contenders[ 0 ] = first == 255 ? -1 : first;
 	contenders[ 1 ] = second == 255 ? -1 : second;
+	contenders[ 2 ] = third == 255 ? -1 : third;
 	if ( gameLocal.localClientNum >= 0 ) {
 		GameStateChanged();
 	}
 	*previousGameState = *this;
 	previousContenders[ 0 ] = contenders[ 0 ];
 	previousContenders[ 1 ] = contenders[ 1 ];
+	previousContenders[ 2 ] = contenders[ 2 ];
 }
 
 /*
@@ -141,7 +155,7 @@ void rvDuelGameState::UpdateQueue( void ) {
 		}
 	}
 
-	for ( i = 0; i < 2; i++ ) {
+	for ( i = 0; i < SeatCount( ); i++ ) {
 		if ( contenders[ i ] < 0 ) {
 			continue;
 		}
@@ -166,13 +180,50 @@ void rvDuelGameState::UpdateQueue( void ) {
 			continue;
 		}
 
-		if ( i == contenders[ 0 ] || i == contenders[ 1 ] ) {
+		if ( IsContender( i ) ) {
 			continue;
 		}
 
 		if ( GetQueuePosition( i ) == 0 ) {
 			queue.Append( i );
 		}
+	}
+}
+
+void rvDuelGameState::AddPowerDuelPlayers( ) {
+	jkx::powerDuelCount_t total;
+	jkx::powerDuelCount_t active;
+	for ( jkx::duelTeam_t role : duelTeam ) {
+		total.Add( role );
+	}
+	for ( int slot : contenders ) {
+		if ( slot >= 0 ) {
+			active.Add( duelTeam[ slot ] );
+		}
+	}
+	for ( int i = 0; i < queue.Num( ); i++ ) {
+		jkx::duelTeam_t &role = duelTeam[ queue[ i ] ];
+		if ( role == jkx::duelTeam_t::FREE ) {
+			role = total.InitialTeam( );
+			total.Add( role );
+		}
+	}
+	while ( !active.Complete( ) ) {
+		jkx::duelTeam_t waiting[ MAX_CLIENTS ];
+		for ( int i = 0; i < queue.Num( ); i++ ) {
+			waiting[ i ] = duelTeam[ queue[ i ] ];
+		}
+		const int next = jkx::NextPowerDuelPlayer( active, waiting, queue.Num( ) );
+		if ( next < 0 ) {
+			return;
+		}
+		const int			  slot = queue[ next ];
+		const jkx::duelTeam_t role = duelTeam[ slot ];
+		const int			  seat = role == jkx::duelTeam_t::LONE ? 0 : ( contenders[ 1 ] < 0 ? 1 : 2 );
+		contenders[ seat ]		   = slot;
+		queue.RemoveIndex( next );
+		active.Add( role );
+		static_cast<idPlayer *>( gameLocal.entities[ slot ] )->forceRespawn = true;
 	}
 }
 
@@ -344,7 +395,7 @@ bool rvDuelGameState::NewState( mpGameState_t newState ) {
 
 	// Keep both finalists seated throughout review, including on remote HUDs.
 	// NEXTGAME still sees the final scores before warmup resets them.
-	if ( newState == NEXTGAME ) {
+	if ( newState == NEXTGAME && !PowerDuel( ) ) {
 		RotateLoser();
 	} else if ( newState == WARMUP ) {
 		roundLoser			= -1;
@@ -368,12 +419,13 @@ void rvDuelGameState::ClientDisconnect( idPlayer* player ) {
 		return;
 	}
 
-	for ( i = 0; i < 2; i++ ) {
+	for ( i = 0; i < SeatCount( ); i++ ) {
 		if ( contenders[ i ] == player->entityNumber ) {
 			contenders[ i ] = -1;
 		}
 	}
 
+	duelTeam[ player->entityNumber ] = jkx::duelTeam_t::FREE;
 	i = GetQueuePosition( player->entityNumber );
 	if ( i > 0 ) {
 		queue.RemoveIndex( i - 1 );
@@ -396,7 +448,7 @@ bool rvDuelGameState::AllowRespawn( idPlayer* player ) {
 	}
 
 	// before the seats are filled there is nothing to keep anyone out of
-	if ( contenders[ 0 ] < 0 && contenders[ 1 ] < 0 ) {
+	if ( !PowerDuel( ) && contenders[ 0 ] < 0 && contenders[ 1 ] < 0 ) {
 		return rvDMGameState::AllowRespawn( player );
 	}
 
@@ -425,7 +477,11 @@ void rvDuelGameState::Run( void ) {
 	if ( !gameLocal.isClient ) {
 		UpdateQueue();
 
-		if ( currentState == WARMUP || currentState == INACTIVE || currentState == NEXTGAME ) {
+		if ( PowerDuel( ) ) {
+			if ( currentState != GAMEREVIEW ) {
+				AddPowerDuelPlayers( );
+			}
+		} else if ( currentState == WARMUP || currentState == INACTIVE || currentState == NEXTGAME ) {
 			PromoteFromQueue();
 			PreferHumanContenders();
 		} else if ( currentState == GAMEON && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
@@ -455,7 +511,7 @@ void rvDuelGameState::Run( void ) {
 			continue;
 		}
 
-		bool isContender = ( i == contenders[ 0 ] || i == contenders[ 1 ] );
+		bool isContender = IsContender( i );
 
 		if ( !isContender && !p->spectating ) {
 			p->ServerSpectate( true );
