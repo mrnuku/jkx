@@ -8370,7 +8370,12 @@ static void TestGlmView( const glaView_t &skeleton, const glaView_t &rotatedSkel
 				   "name \"body\"\nshader \"textures/jk2/body_red/material\"" ) != NULL,
 		   "MD5 lost the original hit surface name or its independently bound skin" );
 	skin.Append( { "body", "*off" } );
-	Check( RavenSurfaceShader( mesh, skin ) == NULL, "Raven skin *off did not hide the surface" );
+	bool hidden = false;
+	Check( RavenSurfaceShader( mesh, skin, &hidden ) == NULL && hidden, "Raven skin *off did not hide the surface" );
+	glmSurface_t cap = mesh;
+	cap.shader[ 0 ]	 = 0;
+	skin.Clear( );
+	Check( RavenSurfaceShader( cap, skin, &hidden ) == NULL && !hidden, "Missing cap shader treated as explicit *off" );
 	testFile_t anim;
 	Check( WriteMd5Anim( anim, view, skeleton, 0, 1, 20 ), "valid GLA frame failed MD5 animation export" );
 	anim.bytes.Append( 0 );
