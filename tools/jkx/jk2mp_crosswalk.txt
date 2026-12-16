@@ -332,7 +332,7 @@ CG_Obituary U - Check event delivery separately from local presentation.
 CG_ToggleBinoculars U - Check event delivery separately from local presentation.
 CG_UseItem U - Check event delivery separately from local presentation.
 CG_ItemPickup U - Check event delivery separately from local presentation.
-CG_PainEvent U - Check event delivery separately from local presentation.
+CG_PainEvent P q.Damage Nonlethal health loss calls native Pain. Voice tiers and the 500 ms gate differ from the SDK policy.
 CG_ReattachLimb U - Check event delivery separately from local presentation.
 CG_BodyQueueCopy U - Check event delivery separately from local presentation.
 CG_TeamName U - Check event delivery separately from local presentation.

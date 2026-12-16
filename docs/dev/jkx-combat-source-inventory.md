@@ -61,3 +61,9 @@ The sustained idle test at latency 100 observed eight consecutive server contact
 ### Academy Power Duel partners
 
 Academy's OnSameTeam compares duel roles before ordinary team rules. The two seated partners share the [Q4 team-damage gate](../../src/game/Player.cpp "idPlayer::CalcDamagePoints") including armor protection when friendly fire is off. Neither the lone duelist nor queued observers join that pair. Native tests check both partner orders and reject the opponent. Direct partner damage and other consumers such as Force targeting remain unqualified.
+
+## Outcast multiplayer reconciliation
+
+Both MP CheckArmor implementations can spend one shield point for a one-point ordinary hit and leave health untouched. [CalcDamagePoints](../../src/game/Player.cpp "idPlayer::CalcDamagePoints") selects CheckArmorMP for JK3MP alone. Campaign SplitShieldDamage is also excluded in MP. In standard JK2MP the SDK clamps protection to damage minus one, so even a fully shielded player can lose health. This is a source comparison of the ordinary branch, excluding invulnerability and alternate rulesets.
+
+[Damage](../../src/game/Player.cpp "idPlayer::Damage") calls Pain on surviving health loss and [Killed](../../src/game/Player.cpp "idPlayer::Killed") on death. Snapshot health loss can invoke Pain remotely. Raven CG_PainEvent selects four health bands and suppresses repeat voice within 500 ms. Q4 uses its own pain policy. Native death handles weapon drops, score notification and respawn delay. The full player_die cleanup and hit region paths remain unqualified.
