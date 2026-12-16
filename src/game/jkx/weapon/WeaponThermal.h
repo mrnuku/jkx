@@ -9,6 +9,10 @@ public:
 	void Save( idSaveGame *savefile ) const;
 	void Restore( idRestoreGame *savefile );
 
+	bool ChargeAlternate( ) const {
+		return chargeAlternate;
+	}
+
 protected:
 	fireProfile_t FireProfile( bool altFire ) const override;
 	void ProcessTrigger( bool altFire ) override;

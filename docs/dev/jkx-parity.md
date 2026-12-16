@@ -13,7 +13,7 @@ Pending means the responsibility register is incomplete. Only reviewed scope unl
 | JK2SP | 1,607 | 496 | 265 / 3,487 | 542 | 2,945 | Pending | Pending | Pending | — | Pending |
 | JK2MP | 838 | 255 | 278 / 3,382 | 358 | 3,024 | Pending | Pending | Pending | — | Pending |
 | JK3SP | 1,598 | — | 129 / 4,649 | 574 | 4,075 | Pending | Pending | Pending | — | Pending |
-| JK3MP | 1,558 | — | 23 / 6,006 | 593 | 5,413 | Pending | Pending | Pending | — | Pending |
+| JK3MP | 1,558 | — | 26 / 6,006 | 594 | 5,412 | Pending | Pending | Pending | — | Pending |
 
 ¹ Cross-linked counts distinct Outcast definitions listed with JKX functions in numbered SP rows or MP decision, partial and native mappings. This includes adjacent responsibilities and partial ports. Each definition counts once even when several reports cite it. Academy lacks this structured pairing import. Cited includes name candidates. Assigned counts distinct source definitions attached to registered responsibilities, including unresolved candidates. Reviewed counts semantic dispositions imported from the JK2MP crosswalk plus explicit definition reviews, counted once. Other prose findings await indexing. An unassigned definition may already have working code.
 
@@ -38,7 +38,7 @@ Each cell shows raw citations · reviewed / eligible definitions by primary sour
 | [Mission](jkx-mission-source-inventory.md) | 42 | 66 · 34/800 · 35.17/47 | 0 · N/A · 0/2 | 61 · 20/581 · 36.78/58 | 56 · 0/767 · 0/34 |
 | [Network](jkx-network-source-inventory.md) | 11 | 34 · 1/67 · — | 28 · 8/71 · 7/11 | 35 · 1/80 · — | 28 · 2/112 · 1/16 |
 | [Modes](jkx-modes-source-inventory.md) | 15 | 5 · 1/5 · — | 6 · 0/41 · 1/13 | 5 · 0/5 · — | 6 · 0/40 · 1.5/23 |
-| [Bots](jkx-bots-source-inventory.md) | 23 | 0 · N/A · — | 181 · 71/904 · 9/27 | 0 · N/A · — | 175 · 15/915 · 3/29 |
+| [Bots](jkx-bots-source-inventory.md) | 23 | 0 · N/A · — | 181 · 71/904 · 9/27 | 0 · N/A · — | 175 · 18/915 · 3/29 |
 | [Vehicle](jkx-vehicle-source-inventory.md) | 8 | 10 · 0/10 · 2/4 | 0 · N/A · — | 21 · 0/95 · 12/16 | 3 · 0/78 · 0/8 |
 
 Vehicles, customization and loadouts require explicit scope review before approval.

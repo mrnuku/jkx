@@ -10321,6 +10321,7 @@ void rvBot::Think( usercmd_t &cmd ) {
 		jkxBot		&state	  = jkxBot::ForClient( clientNum );
 		const bool	 tracking = jkxBot::StandardBotAI( *static_cast<jkxMultiplayerPlayer *>( self ), *profile,
 													   effectiveSkill, aimAngles, cmd );
+		state.CheckForFriendInLOF( *static_cast<jkxMultiplayerPlayer *>( self ), cmd );
 		const bool	 escaping = jkxBotRoute::EscapeHazard( self );
 		if ( !escaping && jkxBotRoute::UpdateCamp( self, *profile, tracking, effectiveSkill, aimAngles, cmd ) ) {
 			return;
