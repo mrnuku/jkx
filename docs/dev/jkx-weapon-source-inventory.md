@@ -460,3 +460,9 @@ Academy MP removes Outcast's saber exclusion in both ItemUse_Binoculars and PM_W
 At 100 ms the Academy server and owner accepted the saber toggle, cleared it on the pistol switch and accepted both pistol toggles. Two zoom intervals settled at 40 degrees and all three acknowledgements matched. Outcast's old optics map lacked predictionArsenal. After recompilation the owner predicted a Disruptor lock absent from the server log and the last request succeeded unexpectedly. An unchanged repeat matched all five decisions, including both rejections, and both zoom intervals. The intermittent scope divergence remains open. Largest player baselines were 3,171 and 3,084 of 4,096 bits respectively.
 
 The Pit harness now correlates local scope inputs with CountLateUsercmds before evaluating the original optics assertions. Of three Outcast repeats at 100 ms, one failed with two predicted scope starts. Its first local input at frame 1151 fell inside the server's 1143–1192 repeated-command interval. First authoritative input was 1194. The other two passed with coincident first inputs at 1167 and 1127 and no overlap. This isolates an input delivery divergence. The cause of the stall remains unresolved.
+
+### Academy arena outcome reconciliation
+
+[Launch](../../src/game/jkx/weapon/DeployedCharge.cpp "jkxDeployedCharge::Launch") retires the oldest matching deployment when ten earlier mines exist, matching WP_PlaceLaserTrap for ordinary placement. This does not qualify every mounting surface. In [Explode](../../src/game/jkx/weapon/ThermalProjectile.cpp "jkxThermalProjectile::Explode") only a fuse without a collision starts the warning. Receiving a terminal snapshot bypasses that warning. These are source findings.
+
+The [punch fixture](#academy-multiplayer-punches) covers torso alternation and cadence. Ordinary contact and armor bypass were observed, with class exceptions still open.
