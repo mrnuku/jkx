@@ -48,7 +48,10 @@ void rvDuelGameState::Clear( void ) {
 	forfeitingContender = -1;
 	turnoverCancelled = false;
 	roundLoser				= -1;
-	queue.Clear();
+	for ( bool &lost : eliminated ) {
+		lost = false;
+	}
+	queue.Clear( );
 }
 
 void rvDuelGameState::PackState( idBitMsg &msg ) {
@@ -164,6 +167,7 @@ void rvDuelGameState::UpdateQueue( void ) {
 		if ( !ent || !ent->IsType( idPlayer::GetClassType() ) ||
 			 static_cast< idPlayer * >( ent )->wantSpectate ) {
 			contenders[ i ] = -1;
+			eliminated[ i ] = false;
 		}
 	}
 
@@ -395,7 +399,15 @@ bool rvDuelGameState::NewState( mpGameState_t newState ) {
 
 	// Keep both finalists seated throughout review, including on remote HUDs.
 	// NEXTGAME still sees the final scores before warmup resets them.
-	if ( newState == NEXTGAME && !PowerDuel( ) ) {
+	if ( newState == NEXTGAME && PowerDuel( ) ) {
+		for ( int i = 0; i < 3; i++ ) {
+			if ( eliminated[ i ] ) {
+				// UpdateQueue appends defeated players behind waiting challengers.
+				contenders[ i ] = -1;
+				eliminated[ i ] = false;
+			}
+		}
+	} else if ( newState == NEXTGAME ) {
 		RotateLoser();
 	} else if ( newState == WARMUP ) {
 		roundLoser			= -1;
@@ -422,6 +434,7 @@ void rvDuelGameState::ClientDisconnect( idPlayer* player ) {
 	for ( i = 0; i < SeatCount( ); i++ ) {
 		if ( contenders[ i ] == player->entityNumber ) {
 			contenders[ i ] = -1;
+			eliminated[ i ] = false;
 		}
 	}
 
@@ -456,7 +469,28 @@ bool rvDuelGameState::AllowRespawn( idPlayer* player ) {
 		return false;
 	}
 
+	if ( PowerDuel( ) && currentState == GAMEON ) {
+		for ( int i = 0; i < 3; i++ ) {
+			if ( contenders[ i ] == player->entityNumber && eliminated[ i ] ) {
+				return false;
+			}
+		}
+	}
 	return rvDMGameState::AllowRespawn( player );
+}
+
+void rvDuelGameState::PlayerDeath( idPlayer *dead, idPlayer *killer ) {
+	rvDMGameState::PlayerDeath( dead, killer );
+	if ( !PowerDuel( ) || !dead || currentState != GAMEON || PowerDuelOver( ) || contenders[ 0 ] < 0 ||
+		 contenders[ 1 ] < 0 || contenders[ 2 ] < 0 ) {
+		return;
+	}
+	for ( int i = 0; i < 3; i++ ) {
+		if ( contenders[ i ] == dead->entityNumber ) {
+			eliminated[ i ] = true;
+			return;
+		}
+	}
 }
 
 /*

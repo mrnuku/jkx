@@ -1086,6 +1086,34 @@ def academy_duel_drop(jobs, clients, log, departing):
     print("Duel disconnect", departing, "winner", opponent if opponent >= 0 else "none")
 
 
+def academy_power_rounds(jobs, clients, log):
+    """Eliminate the lone player, then eliminate both partners in the next round."""
+    for slot, path in enumerate(clients):
+        actions = ['set duelPump ""', 'waitMsec 5500', 'openq4_reportMPState']
+        for target, delay in ((1, 1500), (0, 15500), (2, 6500)):
+            actions.append(f"waitMsec {delay}")
+            if slot == target:
+                actions.append("kill")
+            actions += ["waitMsec 1800", "openq4_reportMPState"]
+        actions += ["waitMsec 15000", "openq4_reportMPState", "echo POWER_ROUNDS_END"]
+        (path.parent.parent / "duel_action.cfg").write_text("\n".join(actions) + "\n")
+    for job, path in zip(jobs[1:], clients, strict=True):
+        wait(job, path, "POWER_ROUNDS_END", timeout=140, server=jobs[0])
+    authority = log.read_text(errors="replace")
+    results = re.findall(r"JKX_POWER_RESULT slot=(\d+) loneWon=(\d) eliminated=(\d) wins=(\d+) losses=(\d+)", authority)
+    expected = ["1 0 1 0 1", "0 0 0 1 0", "2 0 0 1 0", "3 1 0 1 0", "0 1 1 1 1", "2 1 1 1 1"]
+    if [" ".join(row) for row in results] != expected:
+        raise RuntimeError(f"Incorrect Power Duel results {results}")
+    for slot, path in enumerate(clients):
+        reports = path.read_text(errors="replace").split("MP_STATE time=")[-5:]
+        for report, (phase, lone) in zip(reports, ((3, 1), (5, 1), (3, 3), (5, 3), (3, 3)), strict=True):
+            if f" phase={phase} " not in report.splitlines()[0] or f"JKX_POWER_DUEL slot={slot} lone={lone} pair=0,2" not in report:
+                raise RuntimeError(f"Unexpected Power Duel phase or seats {report[:600]}")
+        if slot == 3 and "spectator=0 health=144 max=144" not in reports[-1]:
+            raise RuntimeError(f"Missing winner health reduction {reports[-1][:600]}")
+    print("Power Duel rounds", results, "lone winner retained with 144 health")
+
+
 def academy_power_duel(jobs, clients, log, arena_name):
     """Check all three remote seats, role spawns, health and a waiting challenger."""
     for path in clients:
@@ -1241,6 +1269,8 @@ def academy_spawn(args):
             clients.append(path)
             token = "JKX_MOVE client=0" if args.team_power and i == 1 else "ACADEMY_SPAWN_END"
             wait(client, path, token, timeout=420, server=server)
+        if args.power_rounds:
+            return academy_power_rounds(jobs, clients, log)
         if args.power_duel:
             return academy_power_duel(jobs, clients, log, arena_name)
         if args.duel_series:
@@ -3237,6 +3267,7 @@ if __name__ == "__main__":
     scenario.add_argument("--academy-pickup", action="store_true")
     scenario.add_argument("--team-power", choices=("energy", "heal"))
     duel_test = parser.add_mutually_exclusive_group()
+    duel_test.add_argument("--power-rounds", action="store_true")
     duel_test.add_argument("--power-duel", action="store_true")
     duel_test.add_argument("--duel-series", action="store_true")
     duel_test.add_argument("--duel-drop", type=int, choices=(0, 1, 2))
@@ -3244,6 +3275,10 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if (args.duel_series or args.duel_draw or args.duel_drop is not None) and (args.academy_spawn != "duel8" or args.clients != 3):
         parser.error("Duel rotation requires --academy-spawn duel8 --clients 3")
+    if args.power_rounds:
+        args.power_duel = True
+        if args.clients != 4:
+            parser.error("Power Duel round rotation needs four clients")
     if args.power_duel and (args.academy_spawn != "duel8" or args.clients not in (3, 4)):
         parser.error("Power Duel requires three or four clients on duel8")
     if args.academy_spawn == "duel8" and ((not args.power_duel and args.clients not in (2, 3)) or args.academy_teams or args.academy_combat):
