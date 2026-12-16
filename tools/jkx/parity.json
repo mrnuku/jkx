@@ -3259,6 +3259,38 @@
       }
     },
     {
+      "id": "presentation.mp-holdables", "weight": 1, "area": "presentation",
+      "outcomes": {"media": "Resolve MP holdable selector icons", "cycle": "Select carried MP holdables in both directions", "use": "Route selected item use to its multiplayer command"},
+      "variants": {
+        "jk2sp": {
+          "excluded": "CG_DrawInventorySelect reads campaign inventory, outside the multiplayer bitset.",
+          "reference": "jkx-presentation-source-inventory.md#multiplayer-holdable-selection"
+        },
+        "jk2mp": {
+          "source": ["game/bg_misc.c:BG_CycleInven", "cgame/cg_draw.c:CG_DrawInvenSelect"],
+          "classification": "specialized",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::InventoryCommand",
+          "reference": "jkx-presentation-source-inventory.md#multiplayer-holdable-selection",
+          "notes": "The Classic selector handles three of the available items.",
+          "status": {"media": "partial", "cycle": "partial", "use": "partial"}
+        },
+        "jk3sp": {
+          "excluded": "CG_DrawInventorySelect uses campaign item counts and the datapad.",
+          "reference": "jkx-presentation-source-inventory.md#multiplayer-holdable-selection"
+        },
+        "jk3mp": {
+          "source": ["game/bg_misc.c:BG_CycleInven", "cgame/cg_draw.c:CG_DrawInvenSelect"],
+          "classification": "specialized",
+          "decisionOwner": "JKX",
+          "owner": "src/tools/q3converter/Q3Convert.cpp:ExportAcademyHud",
+          "reference": "jkx-presentation-source-inventory.md#multiplayer-holdable-selection",
+          "notes": "MP item art is imported independently of equipment support. The selector still mixes campaign and Outcast indexes.",
+          "status": {"media": "partial", "cycle": "open", "use": "open"}
+        }
+      }
+    },
+    {
       "id": "presentation.dials",
       "weight": 2,
       "area": "presentation",
