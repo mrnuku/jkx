@@ -1840,10 +1840,24 @@
           "notes":"Possession checks and the camper type 2 exception to random navigation are active. UpdateCamp handles standing and crouched holds on tagged points."
         },
         "jk3mp": {
-          "source":["game/ai_main.c:GetBestIdleGoal"], "classification":"unresolved",
-          "reference":"jkx-bots-source-inventory.md#four-way-source-candidates",
-          "status":{"goal":"missing","items":"missing"},
-          "notes":"The Outcast route policy is disabled for Academy. Compare callers before sharing it."
+          "source": [
+            "game/ai_main.c:GetBestIdleGoal",
+            "game/ai_main.c:BotHasAssociated"
+          ],
+          "classification": "common",
+          "reference": "jkx-bots-source-inventory.md#academy-ffa-command-qualification",
+          "status": {
+            "goal": "partial",
+            "items": "partial"
+          },
+          "notes": "FFA2 selected DEMP2 and repeater goals. Weighted scoring and camper exceptions run, but native route eligibility and unavailable-item filtering differ.",
+          "reviewed": [
+            "game/ai_main.c:GetBestIdleGoal",
+            "game/ai_main.c:BotHasAssociated"
+          ],
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/jk2mp/BotRoute.cpp:GetBestIdleGoal",
+          "fixture": "tools/tests/jkx_mp_bots.py"
         }
       }
     },
@@ -5938,11 +5952,26 @@
           "reference": "jkx-bots-source-inventory.md"
         },
         "jk3mp": {
-          "source": ["game/g_bot.c:G_CheckMinimumPlayers"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"fill": "open", "roster": "open"},
-          "reference": "jkx-bots-source-inventory.md"
+          "source": [
+            "game/g_bot.c:G_CheckMinimumPlayers"
+          ],
+          "classification": "specialized",
+          "notes": "Native population and slot limits use the Academy roster. Polling, spectator accounting, and full server behavior still differ.",
+          "status": {
+            "fill": "partial",
+            "roster": "partial"
+          },
+          "reference": "jkx-bots-source-inventory.md#academy-ffa-command-qualification",
+          "reviewed": [
+            "game/g_bot.c:G_CheckMinimumPlayers"
+          ],
+          "decisionOwner": "Q4+JKX",
+          "owner": "src/game/bots/Bot.cpp:rvBotManager::CheckMinPlayers",
+          "fixture": "tools/tests/jkx_mp_bots.py",
+          "boundary": {
+            "intent": "intentional",
+            "reason": "Retain Q4 slot accounting and player admission. JKX chooses available retail profiles."
+          }
         }
       }
     },
@@ -5969,11 +5998,22 @@
           "reference": "jkx-bots-source-inventory.md"
         },
         "jk3mp": {
-          "source": ["game/ai_main.c:BotAIStartFrame"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"command": "open", "cadence": "open"},
-          "reference": "jkx-bots-source-inventory.md"
+          "source": [
+            "game/ai_main.c:BotAIStartFrame"
+          ],
+          "classification": "native",
+          "notes": "Native server usercmd slots are filled every active frame. Manager pause and navigation prerequisites still govern submission.",
+          "status": {
+            "command": "implemented",
+            "cadence": "partial"
+          },
+          "reference": "jkx-bots-source-inventory.md#academy-ffa-command-qualification",
+          "reviewed": [
+            "game/ai_main.c:BotAIStartFrame"
+          ],
+          "decisionOwner": "Q4",
+          "owner": "src/game/bots/Bot.cpp:rvBotManager::Think",
+          "fixture": "tools/tests/jkx_mp_bots.py"
         }
       }
     },
@@ -6671,14 +6711,22 @@
           "reference": "jkx-bots-source-inventory.md"
         },
         "jk3mp": {
-          "source": ["game/ai_wpnav.c:LoadPathData"],
+          "source": [
+            "game/ai_wpnav.c:LoadPathData"
+          ],
           "classification": "specialized",
           "decisionOwner": "JKX",
-          "owner": "src/tools/q3converter/Q3Arena.cpp:ReadBotRoute",
-          "notes": "Native import verified all FFA3 successive and shortcut destinations. The server trail consumer is still gated to Outcast MP.",
-          "status": {"trail": "missing", "links": "implemented"},
-          "reference": "jkx-bots-source-inventory.md#academy-arena-import",
-          "reviewed": ["game/ai_wpnav.c:LoadPathData"]
+          "owner": "src/game/jkx/jk2mp/BotRoute.cpp:jkxBotRoute::LoadPathData",
+          "notes": "FFA2 loaded 1,707 ordered points and 8,236 directed shortcuts. Traversal has separate decisions.",
+          "status": {
+            "trail": "implemented",
+            "links": "implemented"
+          },
+          "reference": "jkx-bots-source-inventory.md#academy-ffa-command-qualification",
+          "reviewed": [
+            "game/ai_wpnav.c:LoadPathData"
+          ],
+          "fixture": "tools/tests/jkx_mp_bots.py"
         }
       }
     },
@@ -16017,11 +16065,21 @@
           "reference": "jkx-bots-source-inventory.md"
         },
         "jk3mp": {
-          "source": ["game/ai_main.c:BotSelectIdealWeapon"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-bots-source-inventory.md"
+          "source": [
+            "game/ai_main.c:BotSelectIdealWeapon"
+          ],
+          "classification": "parameterized",
+          "notes": "Owned inventory, energy, preference and distance thresholds drive weapon choice. Virtual selection and retries still differ.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-bots-source-inventory.md#academy-ffa-command-qualification",
+          "reviewed": [
+            "game/ai_main.c:BotSelectIdealWeapon"
+          ],
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/jk2mp/ai/BotCombat.cpp:jkxBotCombat::BotSelectIdealWeapon",
+          "fixture": "tools/tests/jkx_mp_bots.py"
         }
       }
     },
@@ -17130,18 +17188,24 @@
           "excluded": "Campaign actors do not occupy server bot slots."
         },
         "jk3mp": {
-          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "reference": "jkx-bots-source-inventory.md#academy-ffa-command-qualification",
           "source": [
             "game/ai_main.c:ShouldSecondaryFire",
             "game/ai_main.c:CombatBotAI",
             "game/ai_main.c:PrimFiring",
             "game/ai_main.c:AltFiring"
           ],
-          "classification": "unresolved",
+          "classification": "parameterized",
           "status": {
-            "decision": "open"
+            "decision": "partial"
           },
-          "notes": "Academy dispatch remains disabled. Compare these candidates independently."
+          "notes": "Shared range checks consume the selected title's alternate cost. Lock retention and held input need independent qualification.",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/mp/ai/Bot.cpp:CombatBotAI",
+          "reviewed": [
+            "game/ai_main.c:ShouldSecondaryFire"
+          ],
+          "fixture": "tools/tests/native/JK2CombatPolicyTest.cpp"
         }
       }
     },
