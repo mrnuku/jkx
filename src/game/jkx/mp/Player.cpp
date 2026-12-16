@@ -376,8 +376,9 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 		InitForcePowersJK3( *this );
 		predicted.style.saberAnimLevel = jkx::SpawnSabersJK3MP( *this, saberLevel );
 	}
-	const bool academyMatch = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
-							  ( gameLocal.gameType == GAME_TDM || gameLocal.gameType == GAME_DUEL );
+	const bool academyMatch =
+		gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
+		( gameLocal.gameType == GAME_TDM || gameLocal.gameType == GAME_DUEL || gameLocal.gameType == GAME_CTF );
 	const bool arenaLoadout = ( gameLocal.gameType == GAME_DM || academyMatch ) && gameLocal.world &&
 							  !gameLocal.world->spawnArgs.GetBool( "predictionArsenal" );
 	if ( arenaLoadout ) {
@@ -400,6 +401,9 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	}
 	idPlayer::SpawnToPoint( origin, angles );
 	if ( arenaLoadout && gameLocal.isServer && !spectating ) {
+		if ( gameLocal.gameType == GAME_CTF ) {
+			useInitialSpawns = false;
+		}
 		if ( academyMatch && gameLocal.gameType == GAME_DUEL ) {
 			inventory.maxHealth = jkx::DuelSpawnHealth( entityNumber );
 			// UserInfoChanged reads this cap again during play, including on ready changes.
