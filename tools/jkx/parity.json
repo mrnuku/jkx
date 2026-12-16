@@ -171,9 +171,9 @@
           "classification": "exclusive",
           "decisionOwner": "JKX",
           "owner": "src/tools/q3converter/Q3Map.cpp:WriteCollisionMap",
-          "reviewed": ["game/g_client.c:SP_info_player_siegeteam1", "game/g_client.c:SP_info_player_siegeteam2", "game/g_client.c:SiegePointUse", "game/g_team.c:SelectRandomTeamSpawnPoint"],
+          "reviewed": ["game/g_saga.c:InitSiegeMode", "game/g_client.c:SP_info_player_siegeteam1", "game/g_client.c:SP_info_player_siegeteam2", "game/g_client.c:SiegePointUse", "game/g_team.c:SelectRandomTeamSpawnPoint"],
           "fixture": "tools/tests/native/Q3BspTest.cpp",
-          "notes": "Native conversion retains Siege spawn roles, initial activation and target groups. Korriban compiled with all 95 starts and 22,596 reachable areas. Team starts now filter inactive points and accept activation toggles. Reinforcements, class priority and authored objective dispatch remain open.",
+          "notes": "Native conversion retains Siege spawn roles, initial activation and target groups. Korriban compiled with all 95 starts and 22,596 reachable areas. Team starts now filter inactive points and accept activation toggles. Both team themes, timers, objective finals and targets now import from .siege. Reinforcements, class priority and runtime objective dispatch remain open.",
           "status": {
             "objectives": "open",
             "round": "open",
