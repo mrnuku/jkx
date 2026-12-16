@@ -1,5 +1,7 @@
 # openQ4 release completion and evidence record
 
+JKX candidate. The Windows development launchers now offer 4K borderless Vulkan shortcuts for the menu, Yavin1 and Yavin1b with cascaded shadows. They require the Vulkan renderer module. Existing OpenGL shortcuts remain available.
+
 JKX candidate. Reconvert Yavin1b to restore sunlight inferred from the original light grid. With shadow mapping enabled, foliage casts shadows that follow the cutouts in the leaves.
 
 JKX candidate. Disarmed NPCs in both campaigns follow the route toward dropped weapons while turning. Academy NPCs check for danger when fleeing and respect character-specific surrender rules.

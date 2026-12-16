@@ -26,13 +26,17 @@ CAMPAIGN_MAPS = {
 }
 CAMPAIGN_GRID_SUFFIXES = ("lightgrid", "lightgridpack")
 LEGACY_MAPS = {"bespin": "jkx/jk2/ffa_bespin", "lighting-lab": "jkx/labs/imperial_prefab_lab"}
-STANDALONE_JKX_MAPS = {"pit": "jk2/pit", "pit2": "jk2/pit2", "yavin1": "jk3/yavin1"}
+STANDALONE_JKX_MAPS = {
+    "pit": "jk2/pit", "pit2": "jk2/pit2", "yavin1": "jk3/yavin1", "yavin1b": "jk3/yavin1b",
+}
 WRAPPERS = {
     "Start_Editor.cmd": "editor --windowed --skip-roqs",
     "Bake-Pit2.cmd": "--bake-pit2",
     "Start-Pit.cmd": "pit",
     "Start-Yavin1.cmd": "yavin1",
     "Start-Yavin1-4K.cmd": "yavin1 --4k --borderless",
+    "Start-Yavin1-4K-Vulkan.cmd": "yavin1 --4k --borderless --vulkan-shadows",
+    "Start-Yavin1b-4K-Vulkan.cmd": "yavin1b --4k --borderless --vulkan-shadows",
     "Start-Pit2.cmd": "pit2",
     "Start-Pit-4K.cmd": "pit --4k --borderless",
     "Start-Kejim.cmd": "kejim",
@@ -42,6 +46,7 @@ WRAPPERS = {
     "Start-Menu.cmd": "menu",
     "Join-Multi.cmd": "join-ffa --4k --borderless --skip-roqs",
     "Start-Menu-4K.cmd": "menu --4k --borderless",
+    "Start-Menu-4K-Vulkan.cmd": "menu --4k --borderless --vulkan-shadows",
     "Start-Menu-Windowed.cmd": "menu --windowed",
     "Start-Kejim-Windowed.cmd": "kejim --windowed",
     "Start-Kejim-Demo-720p60.cmd": "kejim --record-720p60",
@@ -244,6 +249,8 @@ def launch_plan(args: argparse.Namespace) -> dict:
     runtime = require_directory(args.runtime or ROOT / ".install")
     client_name, module_name = platform_filenames()
     client = require_file(runtime / client_name, runtime)
+    if args.vulkan_shadows and os.name == "nt":
+        require_file(runtime / "renderer-vk_x64.dll", runtime)
     module = require_file(runtime / game / module_name, runtime)
     if os.name != "nt" and not os.access(client, os.X_OK):
         raise ValueError(f"Client is not executable: {client}")
@@ -252,7 +259,7 @@ def launch_plan(args: argparse.Namespace) -> dict:
     q4 = require_directory(args.q4)
     require_file(q4 / "q4base/pak001.pk4", q4)
     profile_name = "kejim" if campaign_map or args.mode == "menu" else args.mode
-    if args.mode in ("yavin1", "pit2"):
+    if args.mode in ("yavin1", "yavin1b", "pit2"):
         profile_name = "pit"
     if args.record_720p60:
         if args.mode != "kejim" or args.quicksave or args.profile or args.borderless:
@@ -338,6 +345,8 @@ def launch_plan(args: argparse.Namespace) -> dict:
     if args.uhd:
         settings.update(r_customWidth=3840, r_customHeight=2160, r_windowWidth=3840,
                         r_windowHeight=2160, r_screenFraction=100)
+    if args.vulkan_shadows:
+        settings.update(r_renderApi="vulkan", r_useShadowMap=1, r_shadowMapCSM=1)
     if args.skip_roqs:
         settings["com_skipLogoVideos"] = 1
         settings["com_skipModVideos"] = 1
@@ -501,6 +510,7 @@ def main() -> None:
     display = parser.add_mutually_exclusive_group()
     display.add_argument("--windowed", action="store_true", help="use a bordered window (1080p by default)")
     display.add_argument("--borderless", action="store_true", help="use a borderless desktop-sized window (default)")
+    parser.add_argument("--vulkan-shadows", action="store_true", help="use Vulkan with cascaded shadow maps")
     parser.add_argument("--skip-roqs", action="store_true", help="skip video clips and keep in-engine cinematics")
     resolution = parser.add_mutually_exclusive_group()
     resolution.add_argument("--4k", dest="uhd", action="store_true", help="request 3840x2160 at 100 percent render scale")

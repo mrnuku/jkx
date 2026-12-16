@@ -168,6 +168,38 @@ class LauncherTest(unittest.TestCase):
                 self.assertNotEqual(stale.returncode, 0)
                 self.assertIn("no longer matches its manifest", stale.stderr)
 
+    def test_vulkan_shortcuts(self):
+        scratch = ROOT / ".tmp/jkx"
+        scratch.mkdir(parents=True, exist_ok=True)
+        with TemporaryDirectory(dir=scratch) as directory:
+            root = Path(directory)
+            runtime = root / "runtime"
+            client, module = LAUNCH["platform_filenames"]()
+            for path in (runtime / client, runtime / "jkx" / module, runtime / "jkx/mod.json",
+                         runtime / "renderer-vk_x64.dll", root / "q4base/pak001.pk4"):
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"fixture")
+            (runtime / client).chmod(0o700)
+            for name, target in (("Menu", None), ("Yavin1", "jk3/yavin1"), ("Yavin1b", "jk3/yavin1b")):
+                if target:
+                    for suffix in ("map", "proc", "cm", "aas32"):
+                        path = runtime / "jkx/maps" / f"{target}.{suffix}"
+                        path.parent.mkdir(parents=True, exist_ok=True)
+                        path.write_bytes(b"fixture")
+                args = LAUNCH["WRAPPERS"][f"Start-{name}-4K-Vulkan.cmd"].split()
+                plan = json.loads(subprocess.check_output([
+                    sys.executable, str(LAUNCHER), *args, "--runtime", str(runtime),
+                    "--q4", str(root), "--validate-only"], text=True))
+                self.assertEqual(plan["map"], target)
+                argv = plan["command"]
+                settings = {argv[i + 1]: argv[i + 2] for i, arg in enumerate(argv) if arg == "+set"}
+                for key, value in dict(r_renderApi="vulkan", r_useShadowMap="1", r_shadowMapCSM="1",
+                                       r_shadows="1", r_borderless="1", r_fullscreen="0", r_screen="0",
+                                       r_windowWidth="3840", r_windowHeight="2160").items():
+                    self.assertEqual(settings[key], value, key)
+                self.assertNotIn("com_maxfps", settings)
+                self.assertNotIn("r_swapInterval", settings)
+
     def test_wrapper_generation_refuses_existing_files(self):
         scratch = ROOT / ".tmp/jkx"
         scratch.mkdir(parents=True, exist_ok=True)
