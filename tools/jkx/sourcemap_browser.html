@@ -124,7 +124,7 @@ function implementation(root,map,open){
       const active=partial&&i>=side.first&&i<side.end;
       tag(pre,'span',String(body.start+i).padStart(5)+'  '+lines[i],active?'focus':'')
      }
-     if(full&&partial)pre.scrollTop=pre.querySelector('.focus').offsetTop-pre.firstChild.offsetTop;
+     if(full&&partial&&pre.querySelector(".focus"))pre.scrollTop=pre.querySelector('.focus').offsetTop-pre.firstChild.offsetTop;
      else pre.scrollTop=0;
      if(toggle){toggle.textContent=full?'Show block':'Show full function';toggle.onclick=()=>source(!full)}
     }
