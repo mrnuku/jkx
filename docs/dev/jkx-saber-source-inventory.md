@@ -2658,3 +2658,7 @@ Staged FFA2 with one local client and with two at 100 ms passed the stricter ove
 ### Academy held contact scope
 
 [Hand binding](../../src/game/jkx/weapon/WeaponSaber.cpp "jkxWeaponSaber::UpdateHandMount") is distinct from hilt legality and return. The shared [contact pass](../../src/game/jkx/weapon/SaberMoveController.cpp "jkxSaberMoveController::ResolveContacts") applies server damage. [ReplaySaberWounds](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::ReplaySaberWounds") reconstructs wound deadlines. The [paired contact runs](#academy-multiplayer-paired-contact) measured health changes without identifying the blade. Timing credit remains partial.
+
+### Academy MP leap ownership clarification
+
+The [forward leap](#forward-leap-selection-across-titles) gap concerns the movement request from PM_SaberJumpAttackMove. Academy MP player dispatch and ordinary held contact are active. Neither establishes the forward and vertical launch pair.
