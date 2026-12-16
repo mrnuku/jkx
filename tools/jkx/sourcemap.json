@@ -12992,12 +12992,230 @@
     {
       "id": "saber.broken-response", "weight": 1, "area": "saber",
       "outcomes": {"reaction": "Map the defending quadrant to its broken response"},
+      "blockMap": [
+        {
+          "id": "saber.broken-response.sp.1",
+          "mode": "sp",
+          "label": "Defender response from the held guard",
+          "relationship": "common",
+          "jk2": [
+            {
+              "symbol": "game/bg_panimate.cpp:PM_BrokenParryForParry"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/bg_panimate.cpp:PM_BrokenParryForParry"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/weapon/SaberMoveData.h:BrokenParryForParry",
+              "descriptor": {
+                "file": "src/game/jkx/weapon/SaberMoveData.h",
+                "function": "jkx::BrokenParryForParry",
+                "usr": "c:@N@jkx@FT@>1#TBrokenParryForParry#$@N@jkx@E@saberMoveName_t#t0.0#S0_#",
+                "kind": "Function",
+                "context": [],
+                "line": 327,
+                "column": 22,
+                "endLine": 344,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "26762224c5231a919cd04e4c81903f8d2e6477ef6c0af04aad2d230c335c3055",
+                "structure": "0cbb85e3de01c68626d75d6643e312e33a9f075e3967ff65bc056787368e3a50",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_PARRY_UP",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_PARRY_UP"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "draw",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_H1_B_",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_H1_B_"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_H1_T_",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_H1_T_"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_PARRY_UR",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_PARRY_UR"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_H1_TR",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_H1_TR"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_PARRY_UL",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_PARRY_UL"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_H1_TL",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_H1_TL"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_PARRY_LR",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_PARRY_LR"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_H1_BR",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_H1_BR"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_PARRY_LL",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_PARRY_LL"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_H1_BL",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_H1_BL"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_READY",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_READY"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_H1_B_",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_H1_B_"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_NONE",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_NONE"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "saber.broken-response.sp.2",
+          "mode": "sp",
+          "label": "Attacker recoil after a knockaway",
+          "relationship": "common",
+          "jk2": [
+            {
+              "symbol": "game/bg_panimate.cpp:PM_BrokenParryForAttack"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/bg_panimate.cpp:PM_BrokenParryForAttack"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::ResolveContacts",
+              "descriptor": {
+                "file": "src/game/jkx/weapon/SaberMoveController.cpp",
+                "function": "jkxSaberMoveController::ResolveContacts",
+                "usr": "c:@S@jkxSaberMoveController@F@ResolveContacts#S",
+                "kind": "Statements",
+                "context": [
+                  "CXXMethod",
+                  "Compound",
+                  "For"
+                ],
+                "line": 3812,
+                "column": 3,
+                "endLine": 3812,
+                "endColumn": 115,
+                "provisional": false,
+                "width": 1,
+                "fingerprint": "fcc4b0133e961b3cc1270adfd60394c6d4ba3366ef111cb1316615afeaffd3eb",
+                "structure": "9b9b07920547cf098bb8145342ac5d1d5a20a2f2fb5c2d1e214e0620cc6d49b9",
+                "before": "b236ca4424995ca0b2a9f67a41af72d29d3aff2419196f603e7bf6eb30a2a523",
+                "after": "4d7acc1da94a79197c6b448169e335a7fa99e797644766bc847de74cca506487",
+                "guards": [
+                  "7b8fb08e48ef08ce58dab14bf1d498b87f2f61555e6360a0b464a775eefb211b"
+                ],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_V1_BR",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_V1_BR"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "startQuad",
+                    "usr": "c:@N@jkx@S@saberMoveData_t@FI@startQuad"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "saberMoveData",
+                    "usr": "c:@N@jkx@saberMoveData"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "move",
+                    "usr": "c:SaberMoveController.cpp@aN@S@heldBlade_t@FI@move"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "swing",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "The defending pose maps to a helper and the attacking quadrant maps to an inline decision in ResolveContacts.",
+              "evidence": "jkx-saber-source-inventory.md#shared-sp-broken-response-audit",
+              "bindings": {
+                "game/bg_panimate.cpp:PM_BrokenParryForParry": [
+                  "src/game/jkx/weapon/SaberMoveData.h:BrokenParryForParry"
+                ],
+                "game/bg_panimate.cpp:PM_BrokenParryForAttack": [
+                  "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::ResolveContacts"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Contact resolution supplies the existing guard, one conditional random draw and the captured swing quadrant.",
+              "evidence": "jkx-saber-source-inventory.md#shared-sp-broken-response-audit"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "Defender responses agree. Attacker Q_T selects V top in JKX instead of V bottom in both releases.",
+              "evidence": "jkx-saber-source-inventory.md#shared-sp-broken-response-audit"
+            }
+          },
           "decisionOwner": "JKX",
           "source": ["game/bg_panimate.cpp:PM_BrokenParryForParry", "game/bg_panimate.cpp:PM_BrokenParryForAttack"],
-          "classification": "specialized",
+          "classification": "common",
           "notes": "M021 The parry mapping is distinct from an attacking bounce.",
           "status": {"reaction": "implemented"},
           "owner": "src/game/jkx/weapon/SaberMoveData.h:BrokenParryForParry",
@@ -13016,7 +13234,31 @@
           "reviewed": ["game/bg_saber.c:PM_BrokenParryForParry"]
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "The defending pose maps to a helper and the attacking quadrant maps to an inline decision in ResolveContacts.",
+              "evidence": "jkx-saber-source-inventory.md#shared-sp-broken-response-audit",
+              "bindings": {
+                "game/bg_panimate.cpp:PM_BrokenParryForParry": [
+                  "src/game/jkx/weapon/SaberMoveData.h:BrokenParryForParry"
+                ],
+                "game/bg_panimate.cpp:PM_BrokenParryForAttack": [
+                  "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::ResolveContacts"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Contact resolution supplies the existing guard, one conditional random draw and the captured swing quadrant.",
+              "evidence": "jkx-saber-source-inventory.md#shared-sp-broken-response-audit"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "Defender responses agree. Attacker Q_T selects V top in JKX instead of V bottom in both releases.",
+              "evidence": "jkx-saber-source-inventory.md#shared-sp-broken-response-audit"
+            }
+          },
           "source": [
             "game/bg_panimate.cpp:PM_BrokenParryForParry",
             "game/bg_panimate.cpp:PM_BrokenParryForAttack"
