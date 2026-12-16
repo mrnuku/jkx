@@ -37,7 +37,7 @@ article:has(.mapping){padding:18px 2%}
 <select id="origin" aria-label="First import"><option value="">All import histories</option><option>Both match first imports</option><option>Pre-existing difference</option></select>
 <select id="pending" aria-label="Reconciliation"><option value="">All reviews</option><option value="any">Needs reconciliation</option><option value="structure">Structure pending</option><option value="callTree">Call tree pending</option><option value="behavior">Behavior pending</option></select>
 <select id="mv" aria-label="JK2MV comparison" hidden><option value="">All references</option><option value="all">MVSDK definitions</option><option value="version">MVSDK version markers</option><option value="diff">MVSDK body differences</option></select>
-<select id="mapping" aria-label="Implementation mapping"><option value="">All mappings</option><option value="explicit">Explicit mappings</option><option value="common">Shared logic</option><option value="three">Three-way</option><option value="blocks">Mapped blocks</option><option value="candidate">Candidate owners</option><option value="missing">No JKX target</option></select>
+<select id="mapping" aria-label="Implementation mapping"><option value="">All mappings</option><option value="explicit">Explicit mappings</option><option value="common">Shared logic</option><option value="three">Three-way</option><option value="blocks">Mapped blocks</option><option value="candidate">Candidate owners</option><option value="stale">Needs reconciliation</option><option value="alternatives">Block candidates</option><option value="missing">No JKX target</option></select>
 <button id="reset">Reset</button></nav>
 <div id="count"></div><details><summary>Scope and exclusions</summary>
 <p>SP history compares the Raven releases with clean OpenJK. MP has no OpenJK Outcast tree. Pairs use qualified names in the same file or unique names in one source component. Unpaired does not establish exclusivity. Conditional or uncertain parses require review. Local differences include unmatched definitions.</p>
@@ -91,7 +91,7 @@ function implementation(root,map,open){
  const shared=map.relationship==='common';
  const title=map.block?'Block':'Function';
  tag(box,'summary',[map.id,title,map.label,map.relationship].join(' · '));
- let both=!shared;
+ let both=!shared,selection=null;
  function renderMap(){
   const grid=tag(box,'div',null,'columns');
   for(const key of ['jk2','jk3','jkx']){
@@ -102,7 +102,12 @@ function implementation(root,map,open){
      if(!source.symbols.length)tag(col,'small',title.toUpperCase()+' · No target recorded','warn')
     }
    }
-   for(const side of key==='jkx'?map.jkx:[map[key]]){
+   for(const original of key==='jkx'?map.jkx:(map.ranges?.[key]||[map[key]])){
+    const side={...original};
+    if(selection&&(selection[0]===key||(key==='jkx'&&side.symbol===selection[3]))){
+     const n=key==='jkx'?4:1,base=data.code[side.location].start;
+     side.first=selection[n]-base;side.end=selection[n+1]-base+1;
+    }
     const body=data.code[side.location],lines=body.text.split('\n'),start=body.start+side.first,end=body.start+side.end-1;
     const url=body.url.split('#')[0]+'#L'+start+(end===start?'':'-L'+end);
     if(key==='jkx'&&map.targetSources){
@@ -130,6 +135,22 @@ function implementation(root,map,open){
  box.ontoggle=()=>{
   if(!box.open||box.childElementCount>1)return;
   if(map.relationship==='candidate')tag(box,'small','Owner candidates for this responsibility. Function correspondence is pending.');
+  if(map.blockId){
+   tag(box,'small',[map.blockId,...map.resolution].join(' · '));
+   if(map.refs.length)tag(box,'small','References · '+map.refs.join(', '));
+   for(const id of map.callers){
+    const btn=tag(box,'button','Caller · '+id);
+    btn.onclick=()=>{$('reset').click();$('query').value=id;refresh()}
+   }
+   for(const item of map.stale)tag(box,'small',item.variant+' · pending '+item.axes.join(', ')+' via '+item.chain.join(' → '),'warn');
+  }
+  if(map.alternatives?.length){
+   const menu=tag(box,'select');menu.setAttribute('aria-label','Unreviewed block candidates');
+   tag(menu,'option','Entire owner function');
+   for(const [t,a,b,s,c,d,score,kind] of map.alternatives)
+    tag(menu,'option',t.toUpperCase()+' '+kind+' '+a+'–'+b+' → JKX '+c+'–'+d+' · '+(score===3?'same tokens':score===2?'numeric variation':'identifier overlap'));
+   menu.onchange=()=>{selection=map.alternatives[menu.selectedIndex-1];box.querySelector('.columns').remove();renderMap()}
+  }
   if(shared){
    const toggle=tag(box,'button','Show JK3 counterpart');
    toggle.onclick=()=>{both=!both;toggle.textContent=both?'Use JK2 as shared reference':'Show JK3 counterpart';box.querySelector('.columns').remove();renderMap()}
@@ -139,6 +160,8 @@ function implementation(root,map,open){
  box.open=open
 }
 function accepts(map,filter){
+ if(filter==='stale')return map.stale?.length;
+ if(filter==='alternatives')return map.alternatives?.length;
  if(filter==='missing')return !map.jkx.length;
  if(filter==='candidate')return map.relationship==='candidate'&&map.jkx.length;
  if(filter==='explicit')return map.relationship!=='candidate';
@@ -152,7 +175,7 @@ const rows=data.rows.map((r,i)=>{
  const areas=[...new Set([...items.map(x=>x.area),...r.sides.map(f=>f.area||'unclassified')])];
  const maps=r.maps||[];
  const search=[...r.sides.flatMap(f=>[f.name,f.path,f.working,...(f.pairs||[]),...(f.ids||[]).flatMap(id=>[id,reg.get(id).variants[f.variant].owner])]),
-  ...maps.flatMap(m=>[m.label,m.jk2?.symbol,m.jk3?.symbol,...m.jkx.map(t=>t.symbol)])].join(' ').toLowerCase();
+  ...maps.flatMap(m=>[m.label,m.blockId,...(m.refs||[]),...m.jkx.map(t=>t.location),m.jk2?.symbol,m.jk3?.symbol,...m.jkx.map(t=>t.symbol)])].join(' ').toLowerCase();
  const pending=new Set(r.sides.flatMap(f=>(f.ids||[]).flatMap(id=>Object.entries(reg.get(id).variants[f.variant].reconciliation)
   .filter(([,state])=>state==='pending').map(([key])=>key))));
  return {...r,i,search,areas,states,pending,mode:r.sides[0].variant.slice(-2).toUpperCase()}
