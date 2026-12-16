@@ -873,6 +873,17 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 		out += "}\n";
 		return true;
 	}
+	// The multiplayer body declarations inherit the player's library. Bind
+	// the named torso clips used by PlayerAnimation for both player rigs.
+	if ( role == "jaden" || family ) {
+		const char *const attacks[] = { "BOTH_MELEE1",	"BOTH_MELEE2",	"BOTH_ATTACK2",
+										"BOTH_ATTACK3", "BOTH_ATTACK4", "BOTH_THERMAL_THROW" };
+		for ( const char *name : attacks ) {
+			if ( !BindClip( out, name, library.GetString( name ) ) ) {
+				return false;
+			}
+		}
+	}
 	if ( family || role == "jaden" || infantry ) {
 		for ( int i = 0; i < library.GetNumKeyVals( ); ++i ) {
 			const idKeyValue *entry = library.GetKeyVal( i );
