@@ -5731,7 +5731,7 @@
         "jk2mp": {
           "decisionOwner": "JKX",
           "source": ["game/g_items.c:ItemUse_MedPack"],
-          "classification": "specialized",
+          "classification": "parameterized",
           "notes": "Two clients restored 19 or 20 HP. Full and empty requests had no effect.",
           "status": {"injured": "implemented", "reject": "implemented"},
           "evidence": "jkx-mp-parity.md#medpac-possession-and-consumption",
@@ -5746,10 +5746,14 @@
           "reference": "jkx-weapon-source-inventory.md#multiplayer-holdable-execution"
         },
         "jk3mp": {
-          "source": ["game/g_items.c:ItemUse_MedPack"],
-          "classification": "unresolved",
-          "notes": "Common holdable command path still uses the Outcast ceiling. Normal and large Academy amounts differ.",
-          "status": {"injured": "open", "reject": "open"},
+          "source": ["game/g_items.c:ItemUse_MedPack", "game/g_items.c:MedPackGive", "game/g_cmds.c:G_ItemUsable"],
+          "reviewed": ["game/g_items.c:ItemUse_MedPack", "game/g_items.c:MedPackGive", "game/g_cmds.c:G_ItemUsable"],
+          "classification": "parameterized",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::UseMedPack",
+          "fixture": "tools/tests/jkx_mp_prediction.py",
+          "notes": "Normal medpac use predicts consumption and the server applies at most 25 health. The large medpac is separate and remains absent.",
+          "status": {"injured": "implemented", "reject": "implemented"},
           "reference": "jkx-weapon-source-inventory.md#multiplayer-holdable-execution"
         }
       }

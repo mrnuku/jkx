@@ -1907,8 +1907,10 @@ bool jkxMultiplayerPlayer::PickupMedPack( ) {
 }
 
 void jkxMultiplayerPlayer::UseMedPack( ) {
-	const int amount =
-		spectating || IsInVehicle( ) ? 0 : jkx::MedPackHeal( predicted.medpac, health, inventory.maxHealth );
+	const int amount = spectating || IsInVehicle( )
+						   ? 0
+						   : jkx::MedPackHeal( predicted.medpac, health, inventory.maxHealth,
+											   gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP );
 	if ( amount ) {
 		predicted.medpac = false;
 		if ( !gameLocal.isClient ) {

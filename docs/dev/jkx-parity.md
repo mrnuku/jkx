@@ -13,7 +13,7 @@ Pending means the responsibility register is incomplete. Only reviewed scope unl
 | JK2SP | 1,607 | 496 | 265 / 3,487 | 542 | 2,945 | Pending | Pending | Pending | — | Pending |
 | JK2MP | 838 | 255 | 281 / 3,382 | 361 | 3,021 | Pending | Pending | Pending | — | Pending |
 | JK3SP | 1,598 | — | 129 / 4,649 | 574 | 4,075 | Pending | Pending | Pending | — | Pending |
-| JK3MP | 1,558 | — | 55 / 6,006 | 603 | 5,403 | Pending | Pending | Pending | — | Pending |
+| JK3MP | 1,558 | — | 58 / 6,006 | 605 | 5,401 | Pending | Pending | Pending | — | Pending |
 
 ¹ Cross-linked counts distinct Outcast definitions listed with JKX functions in numbered SP rows or MP decision, partial and native mappings. This includes adjacent responsibilities and partial ports. Each definition counts once even when several reports cite it. Academy lacks this structured pairing import. Cited includes name candidates. Assigned counts distinct source definitions attached to registered responsibilities, including unresolved candidates. Reviewed counts semantic dispositions imported from the JK2MP crosswalk plus explicit definition reviews, counted once. Other prose findings await indexing. An unassigned definition may already have working code.
 
@@ -33,10 +33,10 @@ Each cell shows raw citations · reviewed / eligible definitions by primary sour
 | [Npc](jkx-npc-source-inventory.md) | 66 | 603 · 64/703 · 40.17/62 | 0 · N/A · 0/1 | 539 · 27/898 · 27.67/72 | 609 · 0/726 · 0/65 |
 | [Jedi](jkx-jedi-source-inventory.md) | 38 | 56 · 39/56 · 39/41 | 0 · N/A · 0/1 | 52 · 26/84 · 19/41 | 0 · N/A · 0/41 |
 | [Saber](jkx-saber-source-inventory.md) | 58 | 65 · 30/65 · 34.5/62 | 23 · 36/46 · 24.5/73 | 86 · 8/307 · 29.5/64 | 51 · 1/326 · 2/75 |
-| [Weapon](jkx-weapon-source-inventory.md) | 38 | 94 · 25/174 · 27/36 | 76 · 45/120 · 19/46 | 90 · 10/194 · 32/44 | 77 · 8/164 · 3/48 |
+| [Weapon](jkx-weapon-source-inventory.md) | 38 | 94 · 25/174 · 27/36 | 76 · 45/120 · 19/46 | 90 · 10/194 · 32/44 | 77 · 10/164 · 5/48 |
 | [Force](jkx-force-source-inventory.md) | 23 | 0 · N/A · 6.67/20 | 22 · 40/62 · 7/27 | 0 · N/A · 11.67/25 | 21 · 2/67 · 4.33/29 |
 | [Mission](jkx-mission-source-inventory.md) | 42 | 66 · 34/800 · 35.17/47 | 0 · N/A · 0/2 | 61 · 20/581 · 36.78/58 | 56 · 0/767 · 0/34 |
-| [Network](jkx-network-source-inventory.md) | 11 | 34 · 1/67 · — | 28 · 8/71 · 7/11 | 35 · 1/80 · — | 28 · 2/112 · 1/16 |
+| [Network](jkx-network-source-inventory.md) | 11 | 34 · 1/67 · — | 28 · 8/71 · 7/11 | 35 · 1/80 · — | 28 · 3/112 · 1/16 |
 | [Modes](jkx-modes-source-inventory.md) | 17 | 5 · 1/5 · — | 6 · 0/41 · 1/14 | 5 · 0/5 · — | 6 · 0/40 · 1.5/25 |
 | [Bots](jkx-bots-source-inventory.md) | 23 | 0 · N/A · — | 181 · 72/904 · 9/27 | 0 · N/A · — | 175 · 19/915 · 3/29 |
 | [Vehicle](jkx-vehicle-source-inventory.md) | 8 | 10 · 0/10 · 2/4 | 0 · N/A · — | 21 · 0/95 · 12/16 | 3 · 0/78 · 0/8 |
@@ -71,7 +71,7 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 | JK2SP | 367 | 244.83 | 32 | 0 | 1.5 | 88.67 | 55 | 0 | 0 | 0 |
 | JK2MP | 295 | 92.5 | 66.5 | 18 | 0 | 118 | 55.5 | 0 | 0 | 0 |
 | JK3SP | 423 | 215.74 | 66.42 | 2 | 1 | 137.83 | 42.93 | 0 | 0 | 0 |
-| JK3MP | 468 | 17.83 | 67.17 | 14 | 0 | 369 | 25.83 | 0 | 0 | 0 |
+| JK3MP | 468 | 19.83 | 67.17 | 14 | 0 | 367 | 25.83 | 0 | 0 | 0 |
 
 ## Academy SP outcome audit
 
@@ -107,14 +107,14 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 | Npc | 0 | 0 | 0 | 0 | 68 | 0 | 0 |
 | Jedi | 0 | 0 | 0 | 0 | 41 | 0 | 0 |
 | Saber | 2 | 6 | 3 | 0 | 63 | 1 | 0 |
-| Weapon | 3 | 15 | 0 | 0 | 30 | 2 | 0 |
+| Weapon | 5 | 15 | 0 | 0 | 28 | 2 | 0 |
 | Force | 5 | 4 | 0 | 0 | 23 | 4 | 0 |
 | Mission | 0 | 0 | 0 | 0 | 35 | 0 | 0 |
 | Network | 1 | 3 | 2 | 0 | 9 | 1 | 0 |
 | Modes | 2 | 14 | 0 | 0 | 10 | 2 | 0 |
 | Bots | 3 | 14 | 0 | 0 | 12 | 3 | 0 |
 | Vehicle | 0 | 0 | 4 | 0 | 0 | 0 | 0 |
-| Total | 19 | 69 | 9 | 0 | 376 | 16 | 0 |
+| Total | 21 | 69 | 9 | 0 | 374 | 16 | 0 |
 
 ## Decision ownership
 
@@ -125,7 +125,7 @@ Count each registered outcome once, including partial work. Q4 owns inherited de
 | JK2SP | 20 | 14 | 252 | 0 | 93 | 14 | 0 | 11.9% |
 | JK2MP | 25 | 7 | 130 | 18 | 119 | 4 | 3 | 19.8% |
 | JK3SP | 20 | 19 | 266 | 2 | 145 | 19 | 0 | 12.8% |
-| JK3MP | 5 | 15 | 68 | 9 | 376 | 15 | 0 | 22.7% |
+| JK3MP | 5 | 15 | 70 | 9 | 374 | 15 | 0 | 22.2% |
 
 Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+JKX / JKX counts. A dash means no attributed outcomes.
 
@@ -144,7 +144,7 @@ Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+
 | [Saber](jkx-saber-source-inventory.md) | 0 / 0 / 41 | 0 / 0 / 40 | 0 / 0 / 40 | 0 / 0 / 8 |
 | [Systems](jkx-systems-source-inventory.md) | 3 / 2 / 1 | — | 1 / 3 / 0 | — |
 | [Vehicle](jkx-vehicle-source-inventory.md) | 0 / 0 / 2 | — | 0 / 1 / 7 | — |
-| [Weapon](jkx-weapon-source-inventory.md) | 0 / 0 / 28 | 0 / 0 / 23 | 0 / 0 / 40 | 0 / 0 / 18 |
+| [Weapon](jkx-weapon-source-inventory.md) | 0 / 0 / 28 | 0 / 0 / 23 | 0 / 0 / 40 | 0 / 0 / 20 |
 | [World](jkx-world-source-inventory.md) | 3 / 0 / 16 | — | 3 / 4 / 3 | 2 / 0 / 1 |
 
 ### Academy ownership planning
