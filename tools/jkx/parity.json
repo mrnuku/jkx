@@ -5784,11 +5784,15 @@
           "reference": "jkx-weapon-source-inventory.md"
         },
         "jk3mp": {
-          "source": ["game/g_items.c:ItemUse_Binoculars"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"zoom": "open", "switch": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "source": ["game/g_items.c:ItemUse_Binoculars", "game/bg_pmove.c:PM_BeginWeaponChange", "game/bg_pmove.c:PM_Weapon"],
+          "classification": "specialized",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::UseBinoculars",
+          "reviewed": ["game/g_items.c:ItemUse_Binoculars", "game/bg_pmove.c:PM_BeginWeaponChange", "game/bg_pmove.c:PM_Weapon"],
+          "notes": "Academy allows a ready saber. Changing weapons still cancels the view. Art and sound are separate.",
+          "status": {"zoom": "implemented", "switch": "implemented"},
+          "reference": "jkx-weapon-source-inventory.md#multiplayer-holdable-execution",
+          "fixture": "tools/tests/jkx_mp_prediction.py"
         }
       }
     },

@@ -484,11 +484,16 @@ static_assert( !jkx::CanUseSentry( false, false, true, false ) );
 static_assert( !jkx::CanUseSentry( true, false, false, false ) );
 static_assert( !jkx::CanUseSentry( true, false, true, true ) );
 
-static_assert( jkx::CanUseBinoculars( true, true, false, false ) );
-static_assert( !jkx::CanUseBinoculars( false, true, false, false ) );
-static_assert( !jkx::CanUseBinoculars( true, false, false, false ) );
-static_assert( !jkx::CanUseBinoculars( true, true, true, false ) );
-static_assert( !jkx::CanUseBinoculars( true, true, false, true ) );
+static_assert( jkx::CanUseBinoculars( true, true, false, false, false ) );
+static_assert( !jkx::CanUseBinoculars( false, true, false, false, false ) );
+static_assert( !jkx::CanUseBinoculars( true, false, false, false, false ) );
+static_assert( !jkx::CanUseBinoculars( true, true, true, false, false ) );
+static_assert( !jkx::CanUseBinoculars( true, true, false, true, false ) );
+static_assert( jkx::CanUseBinoculars( true, true, false, false, true ) );
+static_assert( !jkx::CanUseBinoculars( false, true, false, false, true ) );
+static_assert( !jkx::CanUseBinoculars( true, false, false, false, true ) );
+static_assert( jkx::CanUseBinoculars( true, true, true, false, true ) );
+static_assert( !jkx::CanUseBinoculars( true, true, false, true, true ) );
 
 static_assert( jkx::MedPackHeal( false, 50, 100, false ) == 0 );
 static_assert( jkx::MedPackHeal( true, 0, 100, false ) == 0 );
