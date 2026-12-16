@@ -124,7 +124,7 @@ struct range_t {
 
 bool Particle( idLexer &lex, const char *name, int index, idStr &output, int interval = 0, bool tail = false,
 			   const image_t *media = images, int mediaCount = sizeof( images ) / sizeof( images[ 0 ] ),
-			   bool burst = false ) {
+			   bool burst = false, idStr *tables = NULL ) {
 	idToken		token;
 	idDict		fields;
 	idList<int> shaders;
@@ -166,7 +166,9 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 		}
 	}
 	range_t delay;
-	if ( burst && !delay.Read( fields, "delay" ) ) {
+	// Each fx_runner pulse specifies a particle count, not a rate per second.
+	const bool pulse = burst || tables != NULL;
+	if ( pulse && !delay.Read( fields, "delay" ) ) {
 		return false;
 	}
 	range_t life;
@@ -206,6 +208,20 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 	if ( !fields.FindKey( "length.end" ) ) {
 		finalLength = length;
 	}
+	idStr fadeEnvelope = "linear";
+	if ( tables && !idStr::Icmp( fields.GetString( "alpha.flags" ), "wave" ) ) {
+		const float cycles = fields.GetFloat( "alpha.parm" ) * life.v[ 0 ] * 0.001f;
+		if ( life.v[ 0 ] != life.v[ 1 ] || cycles <= 0 ) {
+			return false;
+		}
+		// Academy weights the starting alpha by cosine. BSE tables weight the end value.
+		fadeEnvelope = va( "jk3_env_%s_%d_alpha", name, index );
+		*tables += "table " + fadeEnvelope + " { clamp { ";
+		for ( int sample = 0; sample <= 128; ++sample ) {
+			*tables += va( "%s%.7g", sample ? ", " : "", 1.0f - idMath::Cos( cycles * idMath::PI * sample / 128 ) );
+		}
+		*tables += " } }\n";
+	}
 	const bool tintChange = ( interval || burst ) && fields.FindKey( "rgb.end" );
 	acceleration.v[ 2 ] += gravity.v[ 0 ];
 	acceleration.v[ 5 ] += gravity.v[ 1 ];
@@ -214,7 +230,7 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 		idStr		   material = image.shader;
 		material.StripPath( );
 		const double duration = interval ? interval * 0.001 : 0.2;
-		if ( burst ) {
+		if ( pulse ) {
 			output += va( "spawner \"%s_%d_%d\" { start ", name, index, i ) + delay.Format( 1000 ) + " count ";
 		} else {
 			output += va( "emitter \"%s_%d_%d\" { duration %g,%g count ", name, index, i, duration, duration );
@@ -236,7 +252,7 @@ bool Particle( idLexer &lex, const char *name, int index, idStr &output, int int
 		if ( tail ) {
 			output += va( " length { box %g,0,0,%g,0,0 }", length.v[ 0 ], length.v[ 1 ] );
 		}
-		output += " }\nmotion { size { envelope linear } fade { envelope linear }";
+		output += " }\nmotion { size { envelope linear } fade { envelope " + fadeEnvelope + " }";
 		if ( tail ) {
 			output += " length { envelope linear }";
 		}
@@ -296,7 +312,8 @@ bool Environment( assetSet_t &assets ) {
 			}
 			const bool tail = attached && !token.Icmp( "Tail" );
 			if ( ( !tail && token.Icmp( "Particle" ) && token.Icmp( "OrientedParticle" ) ) ||
-				 !Particle( lex, leaf, index, output, interval, tail ) ) {
+				 !Particle( lex, leaf, index, output, interval, tail, images, sizeof( images ) / sizeof( images[ 0 ] ),
+							false, attached ? NULL : &materials ) ) {
 				common->Warning( "jkxQ3Convert: bad particle %s line %d", name, lex.GetLineNum( ) );
 				return false;
 			}

@@ -116,3 +116,11 @@ The Academy scenery import and StartFallingToDeath guard are title specific. The
 For supported Outcast brush imports Q3Map emits the breakable class, health and brush collision. [BecomeBroken](../../src/game/Misc.cpp "idDamagable::BecomeBroken") latches destruction, disables clipping and then fires targets. The usable brush show path does not establish the spawnflag 16 occupied-volume retry from func_wait_return_solid. That outcome stays open.
 
 Post fuel runners reach rvEffect::Spawn and the pulse event. Orientation and sound across the full fx_runner family remain partial. Ceiling turret Think exits before tracking or firing after death. E04 charges once even when blaster, power cells and bolts all receive ammunition. Post officers drop post_goodie_key into native inventory for the supply door. INV_GoodieKeyGive increments a count, so multiple-key behavior remains partial. These are source findings without a fresh map run.
+
+### Academy scenery ownership · 2026-12-16
+
+The [Academy importer](../../src/tools/q3converter/Q3Convert.cpp) retains unflagged, healthless, untargeted MD3 placements from `misc_model_breakable` when their keys describe only a static pose. See [misc_model_breakable_init](../../references/OpenJK/code/game/g_breakable.cpp#L747). On Yavin1b this restores 22 grass and two fern placements. Shader-generated surface sprites remain separate.
+
+For Academy world triangle soups, a complete model fit owns the visible triangles. [Brush export](../../src/tools/q3converter/Q3Map.cpp) keeps the associated hulls as collision. Yavin1b's seven desert rock surfaces previously also textured 596 brush sides. The rebuilt map has zero such sides and retains 11,672 source brush records. Fully unmatched `models/` draws are exported from their actual BSP vertices with per-surface diagnostics. The 31 Yavin1b recoveries include surface 41, the river trunk. A partially covered draw is reported and never overlaid with another complete mesh.
+
+The native environment importer emits authored particle counts per runner pulse and translates fixed-lifetime wave alpha to a Q4 table. Check the installed geometry and mist curve with `python tools/tests/jkx_yavin_scenery.py --followup`. The table check does not measure rendered opacity or establish timing parity for all EFX flags.
