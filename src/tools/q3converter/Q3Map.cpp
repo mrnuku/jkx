@@ -1509,9 +1509,10 @@ const char *PlayerStartClass( const entityView_t &entities, int index, bool acad
 	if ( !classname ) {
 		return NULL;
 	}
-	static const char *const classes[] = { "info_player_start",	  "info_player_deathmatch", "info_player_duel",
-										   "info_player_duel1",	  "info_player_duel2",		"team_CTF_redplayer",
-										   "team_CTF_blueplayer", "team_CTF_redspawn",		"team_CTF_bluespawn" };
+	static const char *const classes[] = { "info_player_start",		"info_player_deathmatch", "info_player_duel",
+										   "info_player_duel1",		"info_player_duel2",	  "team_CTF_redplayer",
+										   "team_CTF_blueplayer",	"team_CTF_redspawn",	  "team_CTF_bluespawn",
+										   "info_player_start_red", "info_player_start_blue" };
 	const int				 count	   = academyArena ? int( sizeof( classes ) / sizeof( classes[ 0 ] ) ) : 2;
 	for ( int i = 0; i < count; ++i ) {
 		if ( entities.Equal( *classname, classes[ i ] ) ) {
@@ -3870,6 +3871,22 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		out.Integer( start.sourceEntity );
 		out.Text( "\"\n\"q3_source_entity\" \"" );
 		out.Integer( start.sourceEntity );
+		if ( settings.academyScene && settings.multiplayerArena && !teamStart ) {
+			const char *const restrictions[] = { "nobots", "nohumans" };
+			for ( const char *key : restrictions ) {
+				float value = 0.0f;
+				bool  found;
+				if ( !settings.entities->Scalar( start.sourceEntity, key, value, found ) ) {
+					report.error = MAP_BAD_INPUT;
+					return false;
+				}
+				if ( found && ( value >= 1.0f || value <= -1.0f ) ) {
+					out.Text( "\"\n\"" );
+					out.Text( key );
+					out.Text( "\" \"1" );
+				}
+			}
+		}
 		out.Text( "\"\n\"origin\" \"" );
 		for ( int axis = 0; axis < 3; ++axis ) {
 			if ( axis != 0 ) {

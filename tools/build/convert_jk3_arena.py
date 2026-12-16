@@ -93,13 +93,17 @@ def validate_lifts(source, text):
 def validate_starts(maps, stem):
     source = json.loads((maps / f"{stem}.entities.json").read_text(encoding="utf-8"))
     roles = {"info_player_deathmatch", "info_player_duel", "info_player_duel1", "info_player_duel2"}
+    roles.update(("info_player_start", "info_player_start_red", "info_player_start_blue"))
     teams = {f"team_CTF_{side}{kind}": team for side, team in (("red", "marine"), ("blue", "strogg"))
              for kind in ("player", "spawn")}
     roles.update(teams)
     expected = []
+    exclusions = {}
     for entity in source["entities"]:
         fields = dict(entity["pairs"])
         if fields.get("classname") in roles:
+            exclusions[entity["id"]] = {key for key in ("nobots", "nohumans")
+                                        if fields["classname"] not in teams and int(fields.get(key, 0))}
             expected.append((fields["classname"], entity["id"], tuple(map(float, fields["origin"].split()))))
     text = (maps / f"{stem}.map").read_text()
     for team, role in re.findall(r'"classname" "info_player_team"\n"team" "(\w+)"\n"arena_start" "(\w+)"', text):
@@ -123,12 +127,15 @@ def validate_starts(maps, stem):
             point = tuple(map(float, text.split(marker)[1].split('"', 1)[0].split()))
             if len(point) != 3 or any(abs(a - b) > 0.001 for a, b in zip(point, expected_point, strict=True)):
                 raise ValueError(f"{stem}: {key} moved from {expected_point} to {point}")
-    actual = [(role, int(index), tuple(map(float, xyz.split()))) for role, index, xyz in re.findall(
-        r'(?:"classname"|"arena_start") "(info_player_(?:deathmatch|duel[12]?)|team_CTF_\w+)"\n"name" "q3_start_([0-9]+)"\n'
-        r'"q3_source_entity" "\2"\n"origin" "([^"]+)"', text)]
+    actual = [(role, int(index), tuple(map(float, xyz.split())), flags)
+              for role, index, flags, xyz in re.findall(
+        r'(?:"classname"|"arena_start") "(info_player_(?:deathmatch|duel[12]?|start(?:_red|_blue)?)|team_CTF_\w+)"\n"name" "q3_start_([0-9]+)"\n'
+        r'"q3_source_entity" "\2"\n((?:"(?:nobots|nohumans)" "1"\n)*)"origin" "([^"]+)"', text)]
     if not expected or len(actual) != len(expected):
         raise ValueError(f"{stem}: {len(actual)} arena starts for {len(expected)} source starts")
-    for (role, index, xyz), (kind, number, point) in zip(expected, actual):
+    for (role, index, xyz), (kind, number, point, flags) in zip(expected, actual):
+        if set(re.findall(r'"(nobots|nohumans)"', flags)) != exclusions[index]:
+            raise ValueError(f"{stem}: start {index} lost its participant restrictions")
         if (role, index) != (kind, number) or len(point) != 3 or len(xyz) != 3 or any(
                 abs(a - b) > 0.001 for a, b in zip(xyz, point)):
             raise ValueError(f"{stem}: start {index} {role} at {xyz} became {number} {kind} at {point}")
