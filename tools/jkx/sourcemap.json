@@ -1983,7 +1983,7 @@
             "cartwheel": "recorded"
           },
           "revision": "ab494778b",
-          "evidence": "jkx-sp-parity.md#academy-movement-qualification"
+          "evidence": "jkx-sp-sourcemap.md#academy-movement-qualification"
         }
       }
     },
@@ -2067,7 +2067,7 @@
           "fixture": "tools/tests/jkx_characters.py",
           "gameplay": {"parts": "recorded", "voice": "recorded", "restore": "recorded"},
           "revision": "60fb3034d",
-          "evidence": "jkx-sp-parity.md#academy-character-qualification",
+          "evidence": "jkx-sp-sourcemap.md#academy-character-qualification",
           "notes": "Six families, two derived voices, save restore and authored transition checked. The console selection scope excludes menus, MP customization and equipment rules.",
           "reviewed": [
             "game/g_client.cpp:G_InitPlayerFromCvars",
@@ -2107,7 +2107,7 @@
           "reference":"jkx-bots-source-inventory.md#first-jk2mp-idle-destination-implementation",
           "status":{"goal":"implemented","items":"partial"},
           "gameplay":{"goal":"recorded"}, "revision":"2553c3136",
-          "evidence":"jkx-mp-parity.md#imperial-labs-bot-qualification-2026-12-13",
+          "evidence":"jkx-mp-sourcemap.md#imperial-labs-bot-qualification-2026-12-13",
           "notes":"Possession checks and the camper type 2 exception to random navigation are active. UpdateCamp handles standing and crouched holds on tagged points."
         },
         "jk3mp": {
@@ -2146,10 +2146,10 @@
           "source":["game/bg_pmove.cpp:PM_CheckJump", "game/bg_pmove.cpp:PM_ForceJumpAnimForJumpAnim", "game/bg_pmove.cpp:PM_JumpForDir", "game/bg_pmove.cpp:PM_ForceJumpingUp", "game/bg_pmove.cpp:PM_CrashLand"], "classification":"specialized",
           "reviewed":["game/bg_pmove.cpp:PM_CheckJump"],
           "owner":"src/game/jkx/sp/ForceJump.inl:ExtendForceJump",
-          "reference":"jkx-sp-parity.md#player-force-jump-and-elevated-landing",
+          "reference":"jkx-sp-sourcemap.md#player-force-jump-and-elevated-landing",
           "status":{"ascent":"implemented","restrictions":"partial"},
           "gameplay":{"ascent":"recorded"}, "revision":"20583a745",
-          "evidence":"jkx-sp-parity.md#player-force-jump-and-elevated-landing",
+          "evidence":"jkx-sp-sourcemap.md#player-force-jump-and-elevated-landing",
           "fixture":"tools/tests/force_jump_runtime.py",
           "notes":"Pit measured four rank heights. Audit the remaining interruption cases separately."
         },
@@ -2159,10 +2159,10 @@
           "source":["game/bg_pmove.c:PM_CheckJump", "game/bg_pmove.c:PM_JumpForDir", "game/bg_pmove.c:PM_ForceJumpingUp", "game/bg_pmove.c:PM_CrashLand"], "classification":"specialized",
           "reviewed":["game/bg_pmove.c:PM_CheckJump"],
           "owner":"src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::CheckGroundJump",
-          "reference":"jkx-mp-parity.md#gameplay-implications",
+          "reference":"jkx-mp-sourcemap.md#gameplay-implications",
           "status":{"ascent":"implemented","restrictions":"partial"},
           "gameplay":{"ascent":"recorded"}, "revision":"2553c3136",
-          "evidence":"jkx-mp-parity.md#ranked-saber-flight-and-held-jump",
+          "evidence":"jkx-mp-sourcemap.md#ranked-saber-flight-and-held-jump",
           "fixture":"tools/tests/jkx_mp_prediction.py",
           "notes":"Server and owner exercised ranks 1Ã¢â‚¬â€œ3. Mode restrictions remain open."
         },
@@ -2196,7 +2196,7 @@
             "ascent": "recorded"
           },
           "revision": "ab494778b",
-          "evidence": "jkx-sp-parity.md#academy-movement-qualification"
+          "evidence": "jkx-sp-sourcemap.md#academy-movement-qualification"
         },
         "jk3mp":{
           "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
@@ -2231,9 +2231,9 @@
           "source":["game/wp_saber.cpp:WP_SaberDamageTrace","game/wp_saber.cpp:WP_SaberApplyDamage"],"classification":"common",
           "reviewed":["game/wp_saber.cpp:WP_SaberDamageTrace","game/wp_saber.cpp:WP_SaberApplyDamage"],
           "owner":"src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::ResolveContacts",
-          "reference":"jkx-sp-parity.md#player-saber-contact-in-pit",
+          "reference":"jkx-sp-sourcemap.md#player-saber-contact-in-pit",
           "status":{"damage":"implemented","timing":"partial"},
-          "gameplay":{"damage":"recorded"},"revision":"20583a745","evidence":"jkx-sp-parity.md#player-saber-contact-in-pit",
+          "gameplay":{"damage":"recorded"},"revision":"20583a745","evidence":"jkx-sp-sourcemap.md#player-saber-contact-in-pit",
           "notes":"Pit recorded player health losses. Shared damage delivery leaves window parity separate."
         },
         "jk2mp":{
@@ -2242,9 +2242,9 @@
           "source":["game/w_saber.c:CheckSaberDamage"],"classification":"common",
           "reviewed":["game/w_saber.c:CheckSaberDamage"],
           "owner":"src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::ResolveContacts",
-          "reference":"jkx-mp-parity.md#gameplay-implications",
+          "reference":"jkx-mp-sourcemap.md#gameplay-implications",
           "status":{"damage":"implemented","timing":"partial"},
-          "gameplay":{"damage":"recorded"},"revision":"2553c3136","evidence":"jkx-mp-parity.md#free-for-all-saber-contact",
+          "gameplay":{"damage":"recorded"},"revision":"2553c3136","evidence":"jkx-mp-sourcemap.md#free-for-all-saber-contact",
           "notes":"Server and victim both reached 74 HP. Speculative reactions can precede correction."
         },
         "jk3sp":{
@@ -2371,7 +2371,7 @@
           },
           "owner": "src/game/jkx/jk2mp/ForcePowers.h:ForceHeal",
           "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
-          "evidence": "jkx-mp-parity.md#ranked-heal-and-speed-recovery",
+          "evidence": "jkx-mp-sourcemap.md#ranked-heal-and-speed-recovery",
           "revision": "2553c3136",
           "gameplay": {
             "restore": "recorded"
@@ -2472,8 +2472,8 @@
             "expiry": "implemented"
           },
           "owner": "src/game/jkx/jk2mp/ForcePowers.h:ForceSpeed",
-          "reference": "jkx-mp-parity.md#ranked-heal-and-speed-recovery",
-          "evidence": "jkx-mp-parity.md#ranked-heal-and-speed-recovery",
+          "reference": "jkx-mp-sourcemap.md#ranked-heal-and-speed-recovery",
+          "evidence": "jkx-mp-sourcemap.md#ranked-heal-and-speed-recovery",
           "revision": "2553c3136",
           "gameplay": {
             "duration": "recorded",
@@ -2484,7 +2484,7 @@
             "game/w_force.c:ForceSpeed"
           ],
           "outcomeEvidence": {
-            "expiry": "jkx-mp-parity.md#natural-speed-expiry-and-flight-regeneration"
+            "expiry": "jkx-mp-sourcemap.md#natural-speed-expiry-and-flight-regeneration"
           }
         },
         "jk3sp": {
@@ -2753,7 +2753,7 @@
             "timing": "implemented"
           },
           "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::SetCloaked",
-          "reference": "jkx-sp-parity.md#shadowtrooper-cloak-decisions-and-item-channel-audio",
+          "reference": "jkx-sp-sourcemap.md#shadowtrooper-cloak-decisions-and-item-channel-audio",
           "reviewed": [
             "game/AI_Jedi.cpp:Jedi_Cloak",
             "game/AI_Jedi.cpp:Jedi_Decloak"
@@ -3689,7 +3689,7 @@
           },
           "owner": "src/game/jkx/sp/script/Objectives.inl:idPlayer::SetObjective",
           "reference": "jkx-mission-source-inventory.md#academy-objective-tables",
-          "evidence": "jkx-sp-parity.md#mission-owned-yavin-objectives",
+          "evidence": "jkx-sp-sourcemap.md#mission-owned-yavin-objectives",
           "revision": "20583a745",
           "gameplay": {
             "show": "recorded",
@@ -3765,7 +3765,7 @@
             "timing": "open"
           },
           "owner": "src/game/jkx/hud/ClassicHudJK2.cpp:jkxClassicHud::DrawHUDJK2",
-          "evidence": "jkx-sp-parity.md#classic-hud-qualification-on-12-december-2026",
+          "evidence": "jkx-sp-sourcemap.md#classic-hud-qualification-on-12-december-2026",
           "revision": "20583a745",
           "gameplay": {
             "gauges": "recorded"
@@ -3787,7 +3787,7 @@
           },
           "owner": "src/game/jkx/hud/ClassicHudJK2.cpp:jkxClassicHud::DrawHUDJK2",
           "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
-          "evidence": "jkx-mp-parity.md#loopback-evidence-december-13-2026",
+          "evidence": "jkx-mp-sourcemap.md#loopback-evidence-december-13-2026",
           "revision": "2553c3136",
           "gameplay": {
             "gauges": "recorded"
@@ -3808,8 +3808,8 @@
             "timing": "open"
           },
           "owner": "src/game/jkx/hud/ClassicHudJK3.cpp:jkxClassicHud::DrawHUDJK3",
-          "reference": "jkx-sp-parity.md#academy-graphical-hud",
-          "evidence": "jkx-sp-parity.md#academy-graphical-hud",
+          "reference": "jkx-sp-sourcemap.md#academy-graphical-hud",
+          "evidence": "jkx-sp-sourcemap.md#academy-graphical-hud",
           "revision": "20583a745",
           "gameplay": {
             "gauges": "recorded"
@@ -3874,8 +3874,8 @@
             "fourth": "blocked"
           },
           "owner": "src/game/jkx/sp/hud/Datapad.cpp:jkxDatapad::HandleDatapadInput",
-          "reference": "jkx-sp-parity.md#academy-classic-datapad",
-          "evidence": "jkx-sp-parity.md#academy-classic-datapad",
+          "reference": "jkx-sp-sourcemap.md#academy-classic-datapad",
+          "evidence": "jkx-sp-sourcemap.md#academy-classic-datapad",
           "revision": "20583a745",
           "gameplay": {
             "pages": "recorded"
@@ -4350,13 +4350,13 @@
           "classification": "specialized",
           "notes": "P04 uses selected living enemies, glass and unlocked doors. Only a successful landing roll halves impact severity.",
           "status": {"admit": "implemented", "clear": "implemented", "enemy": "implemented"},
-          "reference": "jkx-sp-parity.md#roll-admission-p04",
+          "reference": "jkx-sp-sourcemap.md#roll-admission-p04",
           "owner": "src/game/jkx/sp/Roll.inl:TryRoll",
           "reviewed": ["game/bg_pmove.cpp:PM_TryRoll"],
           "fixture": "tools/tests/jkx_campaign_roll.py",
           "gameplay": {"admit": "recorded", "clear": "recorded", "enemy": "recorded"},
           "revision": "d0ff3fe93",
-          "evidence": "jkx-sp-parity.md#shared-campaign-roll-verification"
+          "evidence": "jkx-sp-sourcemap.md#shared-campaign-roll-verification"
         },
         "jk2mp": {
           "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
@@ -4400,7 +4400,7 @@
             "enemy": "recorded"
           },
           "revision": "d0ff3fe93",
-          "evidence": "jkx-sp-parity.md#shared-campaign-roll-verification"
+          "evidence": "jkx-sp-sourcemap.md#shared-campaign-roll-verification"
         },
         "jk3mp": {
           "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
@@ -4423,7 +4423,7 @@
           "classification": "native",
           "notes": "P05 splits fall damage and LandFromJump. Pit returned to a ground gait on all five shelves.",
           "status": {"impact": "implemented", "pose": "implemented"},
-          "evidence": "jkx-sp-parity.md#player-force-jump-and-elevated-landing",
+          "evidence": "jkx-sp-sourcemap.md#player-force-jump-and-elevated-landing",
           "revision": "20583a745",
           "gameplay": {"pose": "recorded"},
           "owner": "src/game/Player.cpp:idPlayer::CrashLand",
@@ -4871,7 +4871,7 @@
           "classification": "native",
           "notes": "The staged Yavin1b run restored Jaden. Active script task restoration remains open.",
           "status": {"restore": "implemented", "tasks": "open"},
-          "evidence": "jkx-sp-parity.md#academy-camera-and-mixed-actor-qualification",
+          "evidence": "jkx-sp-sourcemap.md#academy-camera-and-mixed-actor-qualification",
           "revision": "20583a745",
           "gameplay": {"restore": "recorded"},
           "owner": "src/game/Game_local.cpp:idGameLocal::SaveGame",
@@ -5478,7 +5478,7 @@
           "classification": "specialized",
           "notes": "An impaired two-client Pull disarmed the E-11 carrier. The server granted the pickup. Other world objects and counters remain partial.",
           "status": {"impulse": "implemented", "loose": "partial", "counters": "partial"},
-          "evidence": "jkx-mp-parity.md#force-pull-and-server-owned-pickups",
+          "evidence": "jkx-mp-sourcemap.md#force-pull-and-server-owned-pickups",
           "revision": "2553c3136",
           "gameplay": {"impulse": "recorded"},
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ForceThrow",
@@ -5534,7 +5534,7 @@
           "classification": "specialized",
           "notes": "The three ranks used 20 Force with 20, 25 and 30 second deadlines. Victim visibility restored once. Seeing and team cases remain open.",
           "status": {"rank": "implemented", "cancel": "implemented", "counters": "partial"},
-          "evidence": "jkx-mp-parity.md#mind-trick-ranks",
+          "evidence": "jkx-mp-sourcemap.md#mind-trick-ranks",
           "revision": "2553c3136",
           "gameplay": {"rank": "recorded", "cancel": "recorded"},
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ForceTelepathy",
@@ -5597,7 +5597,7 @@
           "classification": "specialized",
           "notes": "Three impaired runs exercised rank-dependent lift, squeeze and release. Absorb and team interactions remain missing.",
           "status": {"hold": "implemented", "resist": "partial"},
-          "evidence": "jkx-mp-parity.md#grip-and-push-escape",
+          "evidence": "jkx-mp-sourcemap.md#grip-and-push-escape",
           "revision": "2553c3136",
           "gameplay": {"hold": "recorded"},
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ForceGrip",
@@ -5642,7 +5642,7 @@
           "classification": "specialized",
           "notes": "Two receivers took four damage per sampled tick. F12 shares the wide query between player and Jedi.",
           "status": {"fan": "implemented", "defense": "partial"},
-          "evidence": "jkx-sp-parity.md#rank-three-force-lightning-cone-and-damage",
+          "evidence": "jkx-sp-sourcemap.md#rank-three-force-lightning-cone-and-damage",
           "revision": "20583a745",
           "gameplay": {"fan": "recorded"},
           "owner": "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::UpdateJK2ForceLightning",
@@ -5656,7 +5656,7 @@
           "classification": "specialized",
           "notes": "Three clients observed one cast against two recipients. Absorb remains missing.",
           "status": {"fan": "implemented", "defense": "partial"},
-          "evidence": "jkx-mp-parity.md#rank-three-lightning-against-two-live-targets",
+          "evidence": "jkx-mp-sourcemap.md#rank-three-lightning-against-two-live-targets",
           "revision": "2553c3136",
           "gameplay": {"fan": "recorded"},
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ForceShootLightning",
@@ -6139,7 +6139,7 @@
             "release": "implemented",
             "remote": "partial"
           },
-          "evidence": "jkx-mp-parity.md#two-client-charged-releases",
+          "evidence": "jkx-mp-sourcemap.md#two-client-charged-releases",
           "revision": "2553c3136",
           "gameplay": {
             "release": "recorded"
@@ -6313,7 +6313,7 @@
           "classification": "specialized",
           "notes": "Five Pit single shots preserved yaw. Three- and five-bolt fans retained their spacing.",
           "status": {"center": "implemented", "fan": "implemented"},
-          "evidence": "jkx-sp-parity.md#bowcaster-single-shot-and-volley-spread",
+          "evidence": "jkx-sp-sourcemap.md#bowcaster-single-shot-and-volley-spread",
           "revision": "20583a745",
           "gameplay": {"center": "recorded", "fan": "recorded"},
           "owner": "src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::BowcasterDirection",
@@ -6383,7 +6383,7 @@
           "classification": "specialized",
           "notes": "W19 routes NPC and player strikes to one trace. The Kejim Post fixture measured a 1,500 ms shock.",
           "status": {"hit": "implemented"},
-          "evidence": "jkx-sp-parity.md#stun-baton",
+          "evidence": "jkx-sp-sourcemap.md#stun-baton",
           "revision": "20583a745",
           "gameplay": {"hit": "recorded"},
           "owner": "src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::FireStunBaton",
@@ -6436,7 +6436,7 @@
           "classification": "specialized",
           "notes": "Pit timed throws warned after 4,320 ms. Alternate throws detonated on impact.",
           "status": {"warning": "implemented", "impact": "implemented"},
-          "evidence": "jkx-sp-parity.md#thermal-detonator-projectile",
+          "evidence": "jkx-sp-sourcemap.md#thermal-detonator-projectile",
           "revision": "20583a745",
           "gameplay": {"warning": "recorded", "impact": "recorded"},
           "owner": "src/game/jkx/weapon/ThermalProjectile.cpp:jkxThermalProjectile::ThermalThink",
@@ -6450,7 +6450,7 @@
           "classification": "specialized",
           "notes": "The timed throw warned at 3,008 ms and exploded at 3,520 ms. The impact throw ended after 544 ms.",
           "status": {"warning": "implemented", "impact": "implemented"},
-          "evidence": "jkx-mp-parity.md#jk2mp-thermal-timing-and-terminal-snapshots",
+          "evidence": "jkx-mp-sourcemap.md#jk2mp-thermal-timing-and-terminal-snapshots",
           "revision": "2553c3136",
           "gameplay": {"warning": "recorded", "impact": "recorded"},
           "owner": "src/game/jkx/weapon/ThermalProjectile.cpp:jkxThermalProjectile::Explode",
@@ -6533,7 +6533,7 @@
             "arm": "implemented",
             "limit": "implemented"
           },
-          "evidence": "jkx-mp-parity.md#deployment-reconciliation",
+          "evidence": "jkx-mp-sourcemap.md#deployment-reconciliation",
           "revision": "2553c3136",
           "gameplay": {
             "arm": "recorded"
@@ -6613,13 +6613,13 @@
           "classification": "specialized",
           "notes": "The later fixture closed the arming delay. The five-pack run confirmed one server detonation and one observer cue at zero reserve.",
           "status": {"mount": "implemented", "remote": "implemented"},
-          "evidence": "jkx-mp-parity.md#deployment-reconciliation",
+          "evidence": "jkx-mp-sourcemap.md#deployment-reconciliation",
           "revision": "2553c3136",
           "gameplay": {"mount": "recorded", "remote": "recorded"},
           "owner": "src/game/jkx/weapon/DeployedCharge.cpp:jkxDeployedCharge::Launch",
           "reference": "jkx-weapon-source-inventory.md",
           "reviewed": ["game/g_weapon.c:WP_DropDetPack"],
-          "outcomeEvidence": {"remote": "jkx-mp-parity.md#empty-detpack-selection-and-player-contact"}
+          "outcomeEvidence": {"remote": "jkx-mp-sourcemap.md#empty-detpack-selection-and-player-contact"}
         },
         "jk3sp": {
           "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
@@ -6668,7 +6668,7 @@
           "classification": "parameterized",
           "notes": "Two clients restored 19 or 20 HP. Full and empty requests had no effect.",
           "status": {"injured": "implemented", "reject": "implemented"},
-          "evidence": "jkx-mp-parity.md#medpac-possession-and-consumption",
+          "evidence": "jkx-mp-sourcemap.md#medpac-possession-and-consumption",
           "revision": "2553c3136",
           "gameplay": {"injured": "recorded", "reject": "recorded"},
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::UseMedPack",
@@ -6710,7 +6710,7 @@
           "classification": "specialized",
           "notes": "Both peers reached 40 degrees. Stale E-11 snapshots no longer reopened the Disruptor view.",
           "status": {"zoom": "implemented", "switch": "implemented"},
-          "evidence": "jkx-mp-parity.md#electrobinoculars-and-weapon-changes",
+          "evidence": "jkx-mp-sourcemap.md#electrobinoculars-and-weapon-changes",
           "revision": "2553c3136",
           "gameplay": {"zoom": "recorded", "switch": "recorded"},
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::UseBinoculars",
@@ -6752,7 +6752,7 @@
           "classification": "specialized",
           "notes": "All peers saw entity 46. Only the server fired.",
           "status": {"spawn": "implemented", "repeat": "implemented"},
-          "evidence": "jkx-mp-parity.md#personal-sentry-deployment-and-reconciliation",
+          "evidence": "jkx-mp-sourcemap.md#personal-sentry-deployment-and-reconciliation",
           "revision": "2553c3136",
           "gameplay": {"spawn": "recorded", "repeat": "recorded"},
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::UseSentry",
@@ -6796,7 +6796,7 @@
           "classification": "specialized",
           "notes": "Server and owner selected BOTH_LUNGE2_B__T_ under impairment.",
           "status": {"lunge": "implemented"},
-          "evidence": "jkx-mp-parity.md#grounded-saber-special-movement",
+          "evidence": "jkx-mp-sourcemap.md#grounded-saber-special-movement",
           "revision": "2553c3136",
           "gameplay": {"lunge": "recorded"},
           "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::SelectSpecial",
@@ -6849,7 +6849,7 @@
           "classification": "specialized",
           "notes": "The slash and stab reached Z 293.14 after 496 ms. Moving-target damage remains open.",
           "status": {"choose": "implemented", "damage": "open"},
-          "evidence": "jkx-mp-parity.md#jk2mp-aerial-attacks",
+          "evidence": "jkx-mp-sourcemap.md#jk2mp-aerial-attacks",
           "revision": "2553c3136",
           "gameplay": {"choose": "recorded"},
           "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::SelectSpecial",
@@ -6936,7 +6936,7 @@
           "classification": "specialized",
           "notes": "Pit established paired lock entry and restored contest frames.",
           "status": {"admit": "implemented", "align": "partial"},
-          "evidence": "jkx-sp-parity.md#player-saber-contact-in-pit",
+          "evidence": "jkx-sp-sourcemap.md#player-saber-contact-in-pit",
           "revision": "20583a745",
           "gameplay": {"admit": "recorded"},
           "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::BeginSaberLock",
@@ -6950,7 +6950,7 @@
           "classification": "specialized",
           "notes": "The server admitted a top lock at 23,808 ms. Both clients followed BF2/BF1.",
           "status": {"admit": "implemented", "align": "partial"},
-          "evidence": "jkx-mp-parity.md#jk2mp-paired-duel-contest",
+          "evidence": "jkx-mp-sourcemap.md#jk2mp-paired-duel-contest",
           "revision": "2553c3136",
           "gameplay": {"admit": "recorded"},
           "owner": "src/game/jkx/jk2mp/SaberContact.h:SaberLockMode",
@@ -7034,7 +7034,7 @@
           "classification": "native",
           "notes": "FFA showed tied standings and local highlighting. Late Duel join produced a spectator row.",
           "status": {"rows": "implemented", "awards": "missing"},
-          "evidence": "jkx-mp-parity.md#loopback-evidence-december-13-2026",
+          "evidence": "jkx-mp-sourcemap.md#loopback-evidence-december-13-2026",
           "revision": "2553c3136",
           "gameplay": {"rows": "recorded"},
           "owner": "src/game/jkx/mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawScoreboard",
@@ -7344,7 +7344,7 @@
           "classification": "common",
           "notes": "Each of three authored skip routes reached Yavin1b with Rosh at 100 health.",
           "status": {"callback": "implemented", "exit": "implemented"},
-          "evidence": "jkx-sp-parity.md#2026-12-12-yavin-cinematic-qualification",
+          "evidence": "jkx-sp-sourcemap.md#2026-12-12-yavin-cinematic-qualification",
           "revision": "20583a745",
           "gameplay": {"callback": "recorded", "exit": "recorded"},
           "owner": "src/game/Game_local.cpp:idGameLocal::SetCinematicSkipScript",
@@ -7374,7 +7374,7 @@
           "classification": "common",
           "notes": "Kejim emitted nine cues and showed Jan and Kyle facial motion. Audio was muted.",
           "status": {"dispatch": "implemented", "audio": "open"},
-          "evidence": "jkx-sp-parity.md#2026-12-12-yavin-cinematic-qualification",
+          "evidence": "jkx-sp-sourcemap.md#2026-12-12-yavin-cinematic-qualification",
           "revision": "20583a745",
           "gameplay": {"dispatch": "recorded"},
           "owner": "src/game/Entity.cpp:idEntity::Event_StartSoundShader",
@@ -7396,7 +7396,7 @@
           "classification": "common",
           "notes": "Both language runs resolved the 19 opening lines. The former 51-second animation delay was absent.",
           "status": {"dispatch": "implemented", "audio": "open"},
-          "evidence": "jkx-sp-parity.md#2026-12-12-yavin-cinematic-qualification",
+          "evidence": "jkx-sp-sourcemap.md#2026-12-12-yavin-cinematic-qualification",
           "revision": "20583a745",
           "gameplay": {"dispatch": "recorded"},
           "owner": "src/game/Entity.cpp:idEntity::Event_StartSoundShader",
@@ -7443,7 +7443,7 @@
           "notes": "The mixed-title run exercised camera requests. Exact interpolation remains separate.",
           "status": {"move": "implemented", "pan": "partial"},
           "reference": "jkx-mission-source-inventory.md#academy-camera-and-visibility-adapters",
-          "evidence": "jkx-sp-parity.md#academy-camera-and-mixed-actor-qualification",
+          "evidence": "jkx-sp-sourcemap.md#academy-camera-and-mixed-actor-qualification",
           "revision": "20583a745",
           "gameplay": {"move": "recorded"},
           "owner": "src/game/script/Script_Thread.cpp:idThread::Event_CameraVector"
@@ -7494,7 +7494,7 @@
           "notes": "Yavin1b brushes 329 and 326 fell below zero health and became hidden with zero contents. The fixture positioned the player for both strikes.",
           "status": {"spawn": "implemented", "destroy": "implemented"},
           "reference": "jkx-world-source-inventory.md#academy-interactive-trees-and-effects",
-          "evidence": "jkx-sp-parity.md#2026-12-12--yavin1b-saber-input",
+          "evidence": "jkx-sp-sourcemap.md#2026-12-12--yavin1b-saber-input",
           "revision": "20583a745",
           "gameplay": {"spawn": "recorded", "destroy": "recorded"},
           "owner": "src/tools/q3converter/Q3Convert.cpp:ReadAcademyScenery",
@@ -7568,7 +7568,7 @@
           "notes": "Yavin1b had runners 570, 618, 10 and 591. Orientation and interpolation are approximations. Sound was unqualified.",
           "status": {"emit": "implemented", "presentation": "partial"},
           "reference": "jkx-world-source-inventory.md#academy-interactive-trees-and-effects",
-          "evidence": "jkx-sp-parity.md#2026-12-12--yavin1b-saber-input",
+          "evidence": "jkx-sp-sourcemap.md#2026-12-12--yavin1b-saber-input",
           "revision": "20583a745",
           "gameplay": {"emit": "recorded"},
           "owner": "src/game/Effect.cpp:rvEffect::Spawn",
@@ -7608,7 +7608,7 @@
           "notes": "The first route opened and Rosh advanced after the player moved clear. The separate second crossing fixture exercised the jump, wait, saber cut, signal, three subsequent goals and both collision barriers.",
           "status": {"passage": "implemented", "second": "implemented"},
           "reference": "jkx-mission-source-inventory.md#dynamic-callback-linkage-and-tree-solidity",
-          "evidence": "jkx-sp-parity.md#2026-12-12--yavin1b-saber-input",
+          "evidence": "jkx-sp-sourcemap.md#2026-12-12--yavin1b-saber-input",
           "revision": "20583a745",
           "gameplay": {"passage": "recorded"},
           "owner": "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_MakeNonSolid",
@@ -7637,7 +7637,7 @@
           "classification": "specialized",
           "notes": "No multiplayer team healing action.",
           "status": {"activate": "missing"},
-          "reference": "jkx-mp-parity.md#gameplay-implications",
+          "reference": "jkx-mp-sourcemap.md#gameplay-implications",
           "reviewed": ["game/w_force.c:ForceTeamHeal"]
         },
         "jk3sp": {
@@ -7682,7 +7682,7 @@
           "classification": "specialized",
           "notes": "No multiplayer team energy transfer.",
           "status": {"activate": "missing"},
-          "reference": "jkx-mp-parity.md#gameplay-implications",
+          "reference": "jkx-mp-sourcemap.md#gameplay-implications",
           "reviewed": ["game/w_force.c:ForceTeamForceReplenish"]
         },
         "jk3sp": {
@@ -7727,7 +7727,7 @@
           "classification": "specialized",
           "notes": "Trick concealment lacks the Seeing counter.",
           "status": {"activate": "missing"},
-          "reference": "jkx-mp-parity.md#gameplay-implications",
+          "reference": "jkx-mp-sourcemap.md#gameplay-implications",
           "reviewed": ["game/w_force.c:ForceSeeing"]
         },
         "jk3sp": {
@@ -7774,7 +7774,7 @@
           "classification": "specialized",
           "notes": "No Protect activation or incoming damage reduction.",
           "status": {"activate": "missing"},
-          "reference": "jkx-mp-parity.md#gameplay-implications",
+          "reference": "jkx-mp-sourcemap.md#gameplay-implications",
           "reviewed": ["game/w_force.c:ForceProtect"]
         },
         "jk3sp": {
@@ -7825,7 +7825,7 @@
           "classification": "specialized",
           "notes": "Absorb cannot counter Grip or Lightning.",
           "status": {"activate": "missing"},
-          "reference": "jkx-mp-parity.md#gameplay-implications",
+          "reference": "jkx-mp-sourcemap.md#gameplay-implications",
           "reviewed": ["game/w_force.c:ForceAbsorb"]
         },
         "jk3sp": {
@@ -7876,7 +7876,7 @@
           "classification": "specialized",
           "notes": "Boost and recovery remain missing.",
           "status": {"activate": "missing"},
-          "reference": "jkx-mp-parity.md#gameplay-implications",
+          "reference": "jkx-mp-sourcemap.md#gameplay-implications",
           "reviewed": ["game/w_force.c:ForceRage"]
         },
         "jk3sp": {
@@ -7927,7 +7927,7 @@
           "classification": "specialized",
           "notes": "Activation and the victim transfer path remain missing.",
           "status": {"activate": "missing"},
-          "reference": "jkx-mp-parity.md#gameplay-implications",
+          "reference": "jkx-mp-sourcemap.md#gameplay-implications",
           "reviewed": ["game/w_force.c:ForceDrain"]
         },
         "jk3sp": {
@@ -8011,7 +8011,7 @@
           "notes": "Native conversion retained 282 shortcut links. The server read 214 editable points. No shortcut selection credit.",
           "status": {"trail": "implemented", "links": "implemented"},
           "reference": "jkx-bots-source-inventory.md#editable-bot-trail",
-          "evidence": "jkx-mp-parity.md#imperial-labs-bot-qualification-2026-12-13",
+          "evidence": "jkx-mp-sourcemap.md#imperial-labs-bot-qualification-2026-12-13",
           "revision": "2553c3136",
           "gameplay": {"trail": "recorded"},
           "owner": "src/game/jkx/jk2mp/BotRoute.cpp:jkxBotRoute::LoadPathData",
@@ -8058,7 +8058,7 @@
           "classification": "specialized",
           "notes": "N05 Kejim checks cover raised goals and midair restoration.",
           "status": {"launch": "implemented"},
-          "evidence": "jkx-sp-parity.md#default-npc-behavior-dispatch",
+          "evidence": "jkx-sp-sourcemap.md#default-npc-behavior-dispatch",
           "revision": "20583a745",
           "gameplay": {"launch": "recorded"},
           "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::UpdateJumpOrder",
@@ -8105,7 +8105,7 @@
           "classification": "specialized",
           "notes": "N05 The script fixture crosses a floor and returns to ordinary movement.",
           "status": {"travel": "implemented"},
-          "evidence": "jkx-sp-parity.md#default-npc-behavior-dispatch",
+          "evidence": "jkx-sp-sourcemap.md#default-npc-behavior-dispatch",
           "revision": "20583a745",
           "gameplay": {"travel": "recorded"},
           "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::CustomMove",
@@ -8152,7 +8152,7 @@
           "classification": "specialized",
           "notes": "N05 The actor remains visible until leaving the visibility set.",
           "status": {"wait": "implemented"},
-          "evidence": "jkx-sp-parity.md#default-npc-behavior-dispatch",
+          "evidence": "jkx-sp-sourcemap.md#default-npc-behavior-dispatch",
           "revision": "20583a745",
           "gameplay": {"wait": "recorded"},
           "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::Event_CheckRemoval",
@@ -8193,7 +8193,7 @@
           "classification": "specialized",
           "notes": "N06 Native routes execute the selected search goal.",
           "status": {"travel": "implemented", "resume": "implemented"},
-          "evidence": "jkx-sp-parity.md#default-npc-behavior-dispatch",
+          "evidence": "jkx-sp-sourcemap.md#default-npc-behavior-dispatch",
           "revision": "20583a745",
           "gameplay": {"travel": "recorded", "resume": "recorded"},
           "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::UpdateWaypointOrder",
@@ -8838,7 +8838,7 @@
           "classification": "specialized",
           "notes": "N17 The authored Gonk patrol establishes the supported branch only.",
           "status": {"patrol": "implemented", "others": "partial"},
-          "evidence": "jkx-sp-parity.md#kejim-post-gonk-and-shared-ground-droid-behavior",
+          "evidence": "jkx-sp-sourcemap.md#kejim-post-gonk-and-shared-ground-droid-behavior",
           "revision": "20583a745",
           "gameplay": {"patrol": "recorded"},
           "owner": "src/game/jkx/ai/GroundDroid.cpp:jkxGroundDroid::UsesDroidBehavior",
@@ -8880,7 +8880,7 @@
           "classification": "specialized",
           "notes": "N18 Kejim exercised the interaction separately from Gonk patrol.",
           "status": {"transfer": "implemented"},
-          "evidence": "jkx-sp-parity.md#kejim-post-gonk-and-shared-ground-droid-behavior",
+          "evidence": "jkx-sp-sourcemap.md#kejim-post-gonk-and-shared-ground-droid-behavior",
           "revision": "20583a745",
           "gameplay": {"transfer": "recorded"},
           "owner": "src/game/jkx/ai/Gonk.cpp:jkxGonk::TransferCharge",
@@ -8922,7 +8922,7 @@
           "classification": "specialized",
           "notes": "N19 The generator trigger spawned one mouse. The fixture also checked touch and reload.",
           "status": {"spawn": "implemented", "touch": "implemented"},
-          "evidence": "jkx-sp-parity.md#kejim-post-mouse-droid-qualification",
+          "evidence": "jkx-sp-sourcemap.md#kejim-post-mouse-droid-qualification",
           "revision": "20583a745",
           "gameplay": {"spawn": "recorded", "touch": "recorded"},
           "owner": "src/game/jkx/ai/MouseSpawner.cpp:jkxMouseSpawner::Event_Activate",
@@ -9002,7 +9002,7 @@
           "classification": "specialized",
           "notes": "N20 Radar probes recorded rejected hull sweeps.",
           "status": {"clear": "implemented"},
-          "evidence": "jkx-sp-parity.md#imperial-probe-flight-on-kejim-post",
+          "evidence": "jkx-sp-sourcemap.md#imperial-probe-flight-on-kejim-post",
           "revision": "20583a745",
           "gameplay": {"clear": "recorded"},
           "owner": "src/game/jkx/ai/ProbeFlight.h:ProbeCanStrafe",
@@ -9081,7 +9081,7 @@
           "classification": "specialized",
           "notes": "N21 The Kejim probe fixture exercised alternate DEMP2 near the ground.",
           "status": {"drop": "implemented"},
-          "evidence": "jkx-sp-parity.md#imperial-probe-flight-on-kejim-post",
+          "evidence": "jkx-sp-sourcemap.md#imperial-probe-flight-on-kejim-post",
           "revision": "20583a745",
           "gameplay": {"drop": "recorded"},
           "owner": "src/game/jkx/ai/ProbeFlight.h:ProbeDrops",
@@ -9198,7 +9198,7 @@
           "classification": "specialized",
           "notes": "N24 The staged Pit mech resisted a throw while shielded and took reduced damage after depletion. Full doom_shields behavior remains deferred.",
           "status": {"shield": "implemented", "campaign": "blocked"},
-          "evidence": "jkx-sp-parity.md#galak-mech-shield-and-saber-contact",
+          "evidence": "jkx-sp-sourcemap.md#galak-mech-shield-and-saber-contact",
           "revision": "20583a745",
           "gameplay": {"shield": "recorded"},
           "owner": "src/game/jkx/ai/GalakMech.cpp:jkxGalakMech::Damage",
@@ -9236,7 +9236,7 @@
           "classification": "specialized",
           "notes": "N25 The Kejim fixture covers misc_turret, separately from mounted guns.",
           "status": {"track": "implemented", "fire": "implemented"},
-          "evidence": "jkx-sp-parity.md#kejim-post-ceiling-guns",
+          "evidence": "jkx-sp-sourcemap.md#kejim-post-ceiling-guns",
           "revision": "20583a745",
           "gameplay": {"track": "recorded", "fire": "recorded"},
           "owner": "src/game/jkx/ai/CeilingTurret.cpp:jkxCeilingTurret::FindEnemies",
@@ -9977,7 +9977,7 @@
           "classification": "native",
           "notes": "Normal completion and three authored skips reached Yavin1b. See Authored Academy exit qualification. The isolated outro skip reached end_level. The 2026-12-15 audit resolved the five absent bindings. The staged Academy welcome ceremony now follows the Yavin1b exit. See Academy welcome ceremony.",
           "status": {"queue": "implemented"},
-          "evidence": "jkx-sp-parity.md#2026-12-12-yavin-cinematic-qualification",
+          "evidence": "jkx-sp-sourcemap.md#2026-12-12-yavin-cinematic-qualification",
           "revision": "20583a745",
           "gameplay": {"queue": "recorded"},
           "owner": "src/game/Target.cpp:idTarget_SessionCommand::Event_Activate",
@@ -10024,7 +10024,7 @@
           "classification": "common",
           "notes": "Both language runs resolved the 19 opening lines. Complete font coverage remains open.",
           "status": {"display": "implemented", "cancel": "open"},
-          "evidence": "jkx-sp-parity.md#2026-12-12-yavin-cinematic-qualification",
+          "evidence": "jkx-sp-sourcemap.md#2026-12-12-yavin-cinematic-qualification",
           "revision": "20583a745",
           "gameplay": {"display": "recorded"},
           "owner": "src/game/PlayerView.cpp:idPlayerView::SingleView",
@@ -11085,8 +11085,8 @@
           "classification": "specialized",
           "notes": "At 320, 672 and 1648 ms the fixture distinguished no feedback, feedback alone and guidance. Each release launched once.",
           "status": {"lock": "implemented", "release": "implemented"},
-          "reference": "jkx-mp-parity.md#rocket-prediction-and-the-model-offset",
-          "evidence": "jkx-mp-parity.md#rocket-prediction-and-the-model-offset",
+          "reference": "jkx-mp-sourcemap.md#rocket-prediction-and-the-model-offset",
+          "evidence": "jkx-mp-sourcemap.md#rocket-prediction-and-the-model-offset",
           "revision": "2553c3136",
           "gameplay": {"lock": "recorded", "release": "recorded"},
           "owner": "src/game/jkx/weapon/WeaponRocket.cpp:jkxWeaponRocket::UpdateLock",
@@ -11234,13 +11234,13 @@
           "classification": "specialized",
           "notes": "The empty explosive checks selected flechette. The pack run also switched back with no ammo.",
           "status": {"replace": "implemented", "remote": "implemented"},
-          "reference": "jkx-mp-parity.md#empty-weapon-reconciliation",
-          "evidence": "jkx-mp-parity.md#empty-weapon-reconciliation",
+          "reference": "jkx-mp-sourcemap.md#empty-weapon-reconciliation",
+          "evidence": "jkx-mp-sourcemap.md#empty-weapon-reconciliation",
           "revision": "2553c3136",
           "gameplay": {"replace": "recorded", "remote": "recorded"},
           "owner": "src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::OutOfAmmoChange",
           "reviewed": ["cgame/cg_weapons.c:CG_OutOfAmmoChange"],
-          "outcomeEvidence": {"remote": "jkx-mp-parity.md#empty-detpack-selection-and-player-contact"}
+          "outcomeEvidence": {"remote": "jkx-mp-sourcemap.md#empty-detpack-selection-and-player-contact"}
         },
         "jk3sp": {
           "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
@@ -12185,7 +12185,7 @@
           "classification": "specialized",
           "notes": "M099 Two posed thoracic shots elicited a grounded Reborn dodge.",
           "status": {"react": "implemented"},
-          "evidence": "jkx-sp-parity.md#jedi-disruptor-torso-dodge",
+          "evidence": "jkx-sp-sourcemap.md#jedi-disruptor-torso-dodge",
           "revision": "20583a745",
           "gameplay": {"react": "recorded"},
           "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::DodgeEvasion",
@@ -12235,7 +12235,7 @@
           "classification": "specialized",
           "notes": "M115 The assigned Luke target triggered the Reborn drop without the acquisition delay.",
           "status": {"drop": "implemented"},
-          "evidence": "jkx-sp-parity.md#ceiling-ambush-with-an-externally-assigned-enemy",
+          "evidence": "jkx-sp-sourcemap.md#ceiling-ambush-with-an-externally-assigned-enemy",
           "revision": "20583a745",
           "gameplay": {"drop": "recorded"},
           "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ReleaseCeilingHold",
@@ -12276,7 +12276,7 @@
           "classification": "specialized",
           "notes": "M116 The Reborn selected the settled hilt twice before pain replaced recoil.",
           "status": {"seek": "implemented"},
-          "evidence": "jkx-sp-parity.md#reborn-selects-a-settled-hilt-while-still-recoiling",
+          "evidence": "jkx-sp-sourcemap.md#reborn-selects-a-settled-hilt-while-still-recoiling",
           "revision": "20583a745",
           "gameplay": {"seek": "recorded"},
           "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::RequestsHiltPickup",
@@ -12355,7 +12355,7 @@
           "classification": "specialized",
           "notes": "M113 The Reborn fixture exercised the persistent gaze target.",
           "status": {"watch": "implemented"},
-          "evidence": "jkx-sp-parity.md#jedi-patrol-gaze-and-acquisition-order",
+          "evidence": "jkx-sp-sourcemap.md#jedi-patrol-gaze-and-acquisition-order",
           "revision": "20583a745",
           "gameplay": {"watch": "recorded"},
           "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::CheckForEnemy",
@@ -12396,7 +12396,7 @@
           "classification": "specialized",
           "notes": "M111 The bridge test queried navigation while falling and did not relaunch Luke.",
           "status": {"pursuit": "implemented", "flight": "implemented"},
-          "evidence": "jkx-sp-parity.md#held-saber-lock-and-flight-qualification-2026-12-07",
+          "evidence": "jkx-sp-sourcemap.md#held-saber-lock-and-flight-qualification-2026-12-07",
           "revision": "20583a745",
           "gameplay": {"pursuit": "recorded", "flight": "recorded"},
           "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::Combat",
@@ -12571,7 +12571,7 @@
             "direction": "implemented",
             "neutral": "implemented"
           },
-          "evidence": "jkx-sp-parity.md#held-saber-lock-and-flight-qualification-2026-12-07",
+          "evidence": "jkx-sp-sourcemap.md#held-saber-lock-and-flight-qualification-2026-12-07",
           "revision": "20583a745",
           "gameplay": {
             "direction": "recorded"
@@ -12900,7 +12900,7 @@
           "classification": "specialized",
           "notes": "M028 Keep the first valid hit location distinct from the critical location.",
           "status": {"victim": "implemented"},
-          "evidence": "jkx-sp-parity.md#galak-mech-shield-and-saber-contact",
+          "evidence": "jkx-sp-sourcemap.md#galak-mech-shield-and-saber-contact",
           "revision": "20583a745",
           "gameplay": {"victim": "recorded"},
           "owner": "src/game/jkx/weapon/SaberMoveController.cpp:AddSaberDamage",
@@ -13099,8 +13099,8 @@
           "classification": "native",
           "notes": "Both peers followed BF2 and BF1 from frame 22 to 2.",
           "status": {"pose": "implemented"},
-          "reference": "jkx-mp-parity.md#jk2mp-paired-duel-contest",
-          "evidence": "jkx-mp-parity.md#jk2mp-paired-duel-contest",
+          "reference": "jkx-mp-sourcemap.md#jk2mp-paired-duel-contest",
+          "evidence": "jkx-mp-sourcemap.md#jk2mp-paired-duel-contest",
           "revision": "2553c3136",
           "gameplay": {"pose": "recorded"},
           "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::ShowFrame",
@@ -13151,7 +13151,7 @@
           "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::UpdateSaberLock",
           "reference": "jkx-saber-source-inventory.md",
           "reviewed": ["game/bg_pmove.cpp:PM_SaberLocked"],
-          "evidence": "jkx-sp-parity.md#player-saber-contact-in-pit",
+          "evidence": "jkx-sp-sourcemap.md#player-saber-contact-in-pit",
           "revision": "20583a745",
           "gameplay": {"tap": "recorded"}
         },
@@ -13162,8 +13162,8 @@
           "classification": "specialized",
           "notes": "Contest input affects both participants. Exact progression remains partial.",
           "status": {"tap": "implemented", "sequence": "partial"},
-          "reference": "jkx-mp-parity.md#jk2mp-paired-duel-contest",
-          "evidence": "jkx-mp-parity.md#jk2mp-paired-duel-contest",
+          "reference": "jkx-mp-sourcemap.md#jk2mp-paired-duel-contest",
+          "evidence": "jkx-mp-sourcemap.md#jk2mp-paired-duel-contest",
           "revision": "2553c3136",
           "gameplay": {"tap": "recorded"},
           "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::UpdateSaberLock",
@@ -13217,8 +13217,8 @@
           "classification": "specialized",
           "notes": "A delayed circular break played once per fighter. Other losses remain open.",
           "status": {"release": "implemented", "interrupt": "partial"},
-          "reference": "jkx-mp-parity.md#tap-driven-lock-release-under-delay",
-          "evidence": "jkx-mp-parity.md#tap-driven-lock-release-under-delay",
+          "reference": "jkx-mp-sourcemap.md#tap-driven-lock-release-under-delay",
+          "evidence": "jkx-mp-sourcemap.md#tap-driven-lock-release-under-delay",
           "revision": "2553c3136",
           "gameplay": {"release": "recorded"},
           "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::BreakSaberLock",
@@ -13267,7 +13267,7 @@
           "classification": "specialized",
           "notes": "M047 Clear vision allowed launch. Goggles retained the blade and 100 Force.",
           "status": {"launch": "implemented", "optics": "implemented"},
-          "evidence": "jkx-sp-parity.md#player-saber-launch-and-optics",
+          "evidence": "jkx-sp-sourcemap.md#player-saber-launch-and-optics",
           "revision": "20583a745",
           "gameplay": {"launch": "recorded", "optics": "recorded"},
           "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::LaunchSaber",
@@ -13284,7 +13284,7 @@
           "status": {"launch": "implemented", "optics": "open"},
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::RunSaberThrow",
           "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
-          "evidence": "jkx-mp-parity.md#jk2mp-thrown-saber-qualification",
+          "evidence": "jkx-mp-sourcemap.md#jk2mp-thrown-saber-qualification",
           "revision": "2553c3136",
           "gameplay": {"launch": "recorded"}
         },
@@ -13326,7 +13326,7 @@
           "classification": "specialized",
           "notes": "M048 SP preserves the weapon timer. A 4832 ms catch allowed the next start at 4848 ms.",
           "status": {"catch": "implemented"},
-          "evidence": "jkx-sp-parity.md#catch-recovery-and-mid-contact-steering",
+          "evidence": "jkx-sp-sourcemap.md#catch-recovery-and-mid-contact-steering",
           "revision": "20583a745",
           "gameplay": {"catch": "recorded"},
           "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::ClearThrow",
@@ -13343,7 +13343,7 @@
           "status": {"catch": "implemented"},
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::RunSaberThrow",
           "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
-          "evidence": "jkx-mp-parity.md#jk2mp-thrown-saber-qualification",
+          "evidence": "jkx-mp-sourcemap.md#jk2mp-thrown-saber-qualification",
           "revision": "2553c3136",
           "gameplay": {"catch": "recorded"}
         },
@@ -13376,7 +13376,7 @@
           "classification": "specialized",
           "notes": "M049 The wall fixture exhausted DesannÃ¢â‚¬â„¢s return on contact 300.",
           "status": {"exhaust": "implemented"},
-          "evidence": "jkx-sp-parity.md#returning-saber-against-a-solid-wall",
+          "evidence": "jkx-sp-sourcemap.md#returning-saber-against-a-solid-wall",
           "revision": "20583a745",
           "gameplay": {"exhaust": "recorded"},
           "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::UpdateThrownSaber",
@@ -13511,7 +13511,7 @@
           "classification": "specialized",
           "notes": "M058 The Pit fixture extinguished the held blade in lava and restored it after draining.",
           "status": {"suppress": "implemented"},
-          "evidence": "jkx-sp-parity.md#jedi-saber-immersion-in-pit",
+          "evidence": "jkx-sp-sourcemap.md#jedi-saber-immersion-in-pit",
           "revision": "20583a745",
           "gameplay": {"suppress": "recorded"},
           "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ThinkNPC",
@@ -13574,8 +13574,8 @@
           "notes": "Mutual cuts produced matching event identities and positions. The flare visibility comparison is still open.",
           "status": {"feedback": "implemented", "visibility": "open"},
           "owner": "src/game/jkx/weapon/SaberPresentation.cpp:BladeClashEffect",
-          "reference": "jkx-mp-parity.md#clash-effect-qualification",
-          "evidence": "jkx-mp-parity.md#clash-effect-qualification",
+          "reference": "jkx-mp-sourcemap.md#clash-effect-qualification",
+          "evidence": "jkx-mp-sourcemap.md#clash-effect-qualification",
           "revision": "2553c3136",
           "gameplay": {"feedback": "recorded"}
         },
@@ -13627,8 +13627,8 @@
             "hit": "implemented",
             "order": "partial"
           },
-          "reference": "jkx-mp-parity.md#crossing-targets-in-pit-mp",
-          "evidence": "jkx-mp-parity.md#crossing-targets-in-pit-mp",
+          "reference": "jkx-mp-sourcemap.md#crossing-targets-in-pit-mp",
+          "evidence": "jkx-mp-sourcemap.md#crossing-targets-in-pit-mp",
           "revision": "2553c3136",
           "gameplay": {
             "hit": "recorded"
@@ -13705,8 +13705,8 @@
           "classification": "specialized",
           "notes": "The server and owner agreed on all four outbound steering ticks and the return deadline.",
           "status": {"steer": "implemented", "release": "implemented"},
-          "reference": "jkx-mp-parity.md#jk2mp-thrown-saber-qualification",
-          "evidence": "jkx-mp-parity.md#jk2mp-thrown-saber-qualification",
+          "reference": "jkx-mp-sourcemap.md#jk2mp-thrown-saber-qualification",
+          "evidence": "jkx-mp-sourcemap.md#jk2mp-thrown-saber-qualification",
           "revision": "2553c3136",
           "gameplay": {"steer": "recorded", "release": "recorded"},
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::RunSaberThrow",
@@ -13777,7 +13777,7 @@
             "game/bg_pmove.cpp:PM_CheckDuck"
           ],
           "revision": "ab494778b",
-          "evidence": "jkx-sp-parity.md#academy-movement-qualification",
+          "evidence": "jkx-sp-sourcemap.md#academy-movement-qualification",
           "gameplay": {
             "native": "recorded"
           }
@@ -14064,8 +14064,8 @@
           "classification": "native",
           "notes": "The server and client matched reserves across seven weapons. The SDK owns lowering and raising.",
           "status": {"select": "implemented", "windows": "open"},
-          "reference": "jkx-mp-parity.md#ranged-switches-and-projectile-authority",
-          "evidence": "jkx-mp-parity.md#ranged-switches-and-projectile-authority",
+          "reference": "jkx-mp-sourcemap.md#ranged-switches-and-projectile-authority",
+          "evidence": "jkx-mp-sourcemap.md#ranged-switches-and-projectile-authority",
           "revision": "2553c3136",
           "gameplay": {"select": "recorded"},
           "owner": "src/game/Player.cpp:idPlayer::ScheduleWeaponSwitch",
@@ -14206,7 +14206,7 @@
           "notes": "The client saw the strong leap reach Z 244.75. Launch sets forward 300 and vertical 280.",
           "status": {"leap": "implemented", "moving": "open"},
           "reference": "jkx-saber-source-inventory.md#forward-leap-selection-across-titles",
-          "evidence": "jkx-mp-parity.md#jk2mp-aerial-attacks",
+          "evidence": "jkx-mp-sourcemap.md#jk2mp-aerial-attacks",
           "revision": "2553c3136",
           "gameplay": {"leap": "recorded"},
           "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::SelectSpecial",
@@ -15277,7 +15277,7 @@
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::BeginMove",
           "gameplay": {"rule": "recorded"},
           "revision": "2553c3136",
-          "evidence": "jkx-mp-parity.md#natural-speed-expiry-and-flight-regeneration",
+          "evidence": "jkx-mp-sourcemap.md#natural-speed-expiry-and-flight-regeneration",
           "fixture": "tools/tests/jkx_mp_prediction.py"
         },
         "jk3sp": {
@@ -15335,7 +15335,7 @@
           "owner": "src/game/jkx/jk2mp/ForcePowers.h:ThrowDefense",
           "gameplay": {"rule": "recorded"},
           "revision": "2553c3136",
-          "evidence": "jkx-mp-parity.md#resisted-force-throws",
+          "evidence": "jkx-mp-sourcemap.md#resisted-force-throws",
           "fixture": "tools/tests/jkx_mp_prediction.py"
         },
         "jk3sp": {
@@ -15593,7 +15593,7 @@
           "owner": "src/game/jkx/mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch",
           "gameplay": {"rule": "recorded"},
           "revision": "2553c3136",
-          "evidence": "jkx-mp-parity.md#loopback-evidence-december-13-2026",
+          "evidence": "jkx-mp-sourcemap.md#loopback-evidence-december-13-2026",
           "fixture": "tools/tests/jkx_mp_prediction.py"
         },
         "jk3sp": {
@@ -16082,7 +16082,7 @@
           "owner": "src/game/jkx/jk2mp/SaberAttack.h:SaberCommandIndex",
           "gameplay": {"rule": "recorded"},
           "revision": "2553c3136",
-          "evidence": "jkx-mp-parity.md#synchronized-neutral-styles",
+          "evidence": "jkx-mp-sourcemap.md#synchronized-neutral-styles",
           "fixture": "tools/tests/jkx_mp_prediction.py"
         },
         "jk3sp": {
@@ -16156,7 +16156,7 @@
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::HoldCharge",
           "gameplay": {"rule": "recorded"},
           "revision": "2553c3136",
-          "evidence": "jkx-mp-parity.md#two-client-charged-releases",
+          "evidence": "jkx-mp-sourcemap.md#two-client-charged-releases",
           "fixture": "tools/tests/jkx_mp_prediction.py"
         },
         "jk3sp": {
@@ -16232,7 +16232,7 @@
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ForceSpeedScale",
           "gameplay": {"rule": "recorded"},
           "revision": "2553c3136",
-          "evidence": "jkx-mp-parity.md#natural-speed-expiry-and-flight-regeneration",
+          "evidence": "jkx-mp-sourcemap.md#natural-speed-expiry-and-flight-regeneration",
           "fixture": "tools/tests/jkx_mp_prediction.py"
         },
         "jk3sp": {
@@ -16516,7 +16516,7 @@
           "owner": "src/game/jkx/jk2mp/SaberContact.h:SaberTraceDamage",
           "gameplay": {"rule": "recorded"},
           "revision": "2553c3136",
-          "evidence": "jkx-mp-parity.md#frame-by-frame-held-contact",
+          "evidence": "jkx-mp-sourcemap.md#frame-by-frame-held-contact",
           "fixture": "tools/tests/jkx_mp_prediction.py"
         },
         "jk3sp": {
@@ -17274,7 +17274,7 @@
             "rule": "recorded"
           },
           "revision": "ab494778b",
-          "evidence": "jkx-sp-parity.md#academy-movement-qualification"
+          "evidence": "jkx-sp-sourcemap.md#academy-movement-qualification"
         },
         "jk3mp": {
           "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
@@ -17495,7 +17495,7 @@
           "owner": "src/game/jkx/weapon/WeaponSaber.cpp:PlayerRearAttack",
           "gameplay": {"rule": "recorded"},
           "revision": "20583a745",
-          "evidence": "jkx-sp-parity.md#secondary-rear-opponent-decision-and-playback"
+          "evidence": "jkx-sp-sourcemap.md#secondary-rear-opponent-decision-and-playback"
         },
         "jk2mp": {
           "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
@@ -17509,7 +17509,7 @@
           "reviewed": ["game/bg_saber.c:PM_SaberAttackForMovement"],
           "gameplay": {"rule": "recorded"},
           "revision": "2553c3136",
-          "evidence": "jkx-mp-parity.md#rear-attack-selection",
+          "evidence": "jkx-mp-sourcemap.md#rear-attack-selection",
           "fixture": "tools/tests/jkx_mp_prediction.py"
         },
         "jk3sp": {
@@ -17693,7 +17693,7 @@
           "owner": "src/game/jkx/weapon/SaberMoveData.h:KnockAwayParry",
           "gameplay": {"rule": "recorded"},
           "revision": "20583a745",
-          "evidence": "jkx-sp-parity.md#special-knockaway-and-player-takeoff-sound",
+          "evidence": "jkx-sp-sourcemap.md#special-knockaway-and-player-takeoff-sound",
           "reviewed": ["game/bg_panimate.cpp:PM_KnockawayForParry", "game/wp_saber.cpp:WP_SaberKnockaway"]
         },
         "jk2mp": {
@@ -17918,7 +17918,7 @@
           "reviewed": ["game/wp_saber.cpp:WP_SaberImpact"],
           "gameplay": {"rule": "recorded"},
           "revision": "20583a745",
-          "evidence": "jkx-sp-parity.md#held-saber-hum",
+          "evidence": "jkx-sp-sourcemap.md#held-saber-hum",
           "fixture": "tools/tests/saber_contact_runtime.py"
         },
         "jk2mp": {
@@ -18016,7 +18016,7 @@
           "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::LoseHeldSaber",
           "gameplay": {"rule": "recorded"},
           "revision": "20583a745",
-          "evidence": "jkx-sp-parity.md#disarm-during-a-normal-pit-duel",
+          "evidence": "jkx-sp-sourcemap.md#disarm-during-a-normal-pit-duel",
           "fixture": "tools/tests/duelist_spawn_runtime.py"
         },
         "jk2mp": {
@@ -18068,7 +18068,7 @@
           "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::UpdateDroppedHilt",
           "gameplay": {"rule": "recorded"},
           "revision": "20583a745",
-          "evidence": "jkx-sp-parity.md#disarmed-player-recalling-an-airborne-hilt",
+          "evidence": "jkx-sp-sourcemap.md#disarmed-player-recalling-an-airborne-hilt",
           "fixture": "tools/tests/duelist_spawn_runtime.py"
         },
         "jk2mp": {
@@ -18113,7 +18113,7 @@
           "owner": "src/game/jkx/weapon/SaberBlade.h:UpdateHeldSaberHum",
           "gameplay": {"rule": "recorded"},
           "revision": "20583a745",
-          "evidence": "jkx-sp-parity.md#held-saber-hum",
+          "evidence": "jkx-sp-sourcemap.md#held-saber-hum",
           "fixture": "tools/tests/saber_contact_runtime.py"
         },
         "jk2mp": {
@@ -18671,7 +18671,7 @@
           "owner": "src/tools/q3converter/Q3Convert.cpp:ExportJK2Duelist",
           "gameplay": {"rule": "recorded"},
           "revision": "20583a745",
-          "evidence": "jkx-sp-parity.md#shadowtrooper-actor-prerequisites",
+          "evidence": "jkx-sp-sourcemap.md#shadowtrooper-actor-prerequisites",
           "reviewed": ["game/AI_Jedi.cpp:NPC_ShadowTrooper_Precache"]
         },
         "jk2mp": {
@@ -18712,7 +18712,7 @@
           "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::PlayThrowResistance",
           "gameplay": {"rule": "recorded"},
           "revision": "20583a745",
-          "evidence": "jkx-sp-parity.md#jedi-resistance-to-another-jedis-push-or-pull",
+          "evidence": "jkx-sp-sourcemap.md#jedi-resistance-to-another-jedis-push-or-pull",
           "reviewed": ["game/AI_Jedi.cpp:Jedi_PlayBlockedPushSound"]
         },
         "jk2mp": {
@@ -18756,7 +18756,7 @@
           "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::PlayDeflectSound",
           "gameplay": {"rule": "recorded"},
           "revision": "20583a745",
-          "evidence": "jkx-sp-parity.md#jedi-deflection-speech",
+          "evidence": "jkx-sp-sourcemap.md#jedi-deflection-speech",
           "reviewed": ["game/AI_Jedi.cpp:Jedi_PlayDeflectSound"]
         },
         "jk2mp": {
@@ -18800,7 +18800,7 @@
           "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ResistMindTrick",
           "gameplay": {"rule": "recorded"},
           "revision": "20583a745",
-          "evidence": "jkx-sp-parity.md#jedi-resistance-to-mind-trick",
+          "evidence": "jkx-sp-sourcemap.md#jedi-resistance-to-mind-trick",
           "reviewed": ["game/AI_Jedi.cpp:NPC_Jedi_PlayConfusionSound"]
         },
         "jk2mp": {
@@ -18858,7 +18858,7 @@
           "owner": "src/game/jkx/jk2mp/ForcePowers.h:UpdateKnockdown",
           "gameplay": {"rule": "recorded"},
           "revision": "2553c3136",
-          "evidence": "jkx-mp-parity.md#force-assisted-and-quick-recovery",
+          "evidence": "jkx-mp-sourcemap.md#force-assisted-and-quick-recovery",
           "fixture": "tools/tests/jkx_mp_prediction.py"
         },
         "jk3sp": {
@@ -18941,7 +18941,7 @@
           "owner": "src/game/jkx/weapon/SaberBlade.h:UpdateFlightSound",
           "gameplay": {"rule": "recorded"},
           "revision": "20583a745",
-          "evidence": "jkx-sp-parity.md#held-saber-hum",
+          "evidence": "jkx-sp-sourcemap.md#held-saber-hum",
           "fixture": "tools/tests/saber_contact_runtime.py"
         },
         "jk2mp": {
@@ -19398,7 +19398,7 @@
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::SpawnToPoint",
           "gameplay": {"rule": "recorded"},
           "revision": "2553c3136",
-          "evidence": "jkx-mp-parity.md#lightning-death-and-fresh-life",
+          "evidence": "jkx-mp-sourcemap.md#lightning-death-and-fresh-life",
           "fixture": "tools/tests/jkx_mp_prediction.py"
         },
         "jk3sp": {
@@ -19439,7 +19439,7 @@
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::SpawnToPoint",
           "gameplay": {"rule": "recorded"},
           "revision": "2553c3136",
-          "evidence": "jkx-mp-parity.md#spectate-and-rejoin-during-gameplay",
+          "evidence": "jkx-mp-sourcemap.md#spectate-and-rejoin-during-gameplay",
           "fixture": "tools/tests/jkx_mp_prediction.py"
         },
         "jk3sp": {
@@ -20367,7 +20367,7 @@
           "fixture": "tools/tests/jkx_mp_bots.py",
           "gameplay": {"decision": "recorded"},
           "revision": "e63e3248a",
-          "evidence": "jkx-mp-parity.md#imperial-labs-destination-lifetime",
+          "evidence": "jkx-mp-sourcemap.md#imperial-labs-destination-lifetime",
           "status": {
             "decision": "partial"
           },

@@ -127,11 +127,11 @@ def matrix(items, area):
         if (plan := item["forecast"]) and plan["owner"]:
             plans.append(f"{prefix} · {plan['confidence']} {plan['owner']} — {plan['basis']}")
     lines = ["## Decision ownership", "",
-             "See [ownership rules and totals](jkx-parity.md#decision-ownership). "
+             "See [ownership rules and totals](jkx-sourcemap.md#decision-ownership). "
              "Follow each responsibility to its source and evidence. A dash indicates exclusion.", "",
              "| Responsibility | JK2SP | JK2MP | JK3SP | JK3MP |", "|---|---|---|---|---|"]
     for key, row in sorted(rows.items()):
-        cells = [f"[{key}](jkx-parity.md#{key.replace('.', '')})"] + [row.get(v, "—") for v in VARIANTS]
+        cells = [f"[{key}](jkx-sourcemap.md#{key.replace('.', '')})"] + [row.get(v, "—") for v in VARIANTS]
         lines.append("| " + " | ".join(cells) + " |")
     if boundaries:
         lines.extend(["", "### Mixed decisions", "", *boundaries])

@@ -1,6 +1,6 @@
-# Multiplayer parity
+# Multiplayer sourcemap
 
-> Archived evidence through 2026-12-13. Source locations reflect the recorded revisions. For current results see the [dashboard](jkx-parity.md) and its subsystem links.
+> Archived evidence through 2026-12-13. Source locations reflect the recorded revisions. For current results see the [dashboard](jkx-sourcemap.md) and its subsystem links.
 
 ## Bot clients
 
@@ -394,7 +394,7 @@ OpenJK 260c59c2 supplies JK2SP, JK3SP and JK3MP. The Raven mirror at 85f5846 sup
 | Networking | [Prediction](jkx-network-source-inventory.md) and snapshots | Native Q4 transport with a JK2MP-specific entity payload. Both endpoints require the same JKX module. |
 | Game modes | [Match rules](jkx-modes-source-inventory.md) and [bots](jkx-bots-source-inventory.md) | MP-exclusive decisions still open. |
 
-The [inventory](jkx-parity.md#subsystems) generates a local gameplay-inventory.variants.json beside the symbol index. It records source spans, text digests, ordered calls and locals, and candidate callers by spelling. Macros, duplicate static names and conditional builds require human review. Classify decisions as common, parameterized, specialized, exclusive, native or unresolved. Source similarity alone establishes no MP gameplay parity.
+The [inventory](jkx-sourcemap.md#subsystems) generates a local gameplay-inventory.variants.json beside the symbol index. It records source spans, text digests, ordered calls and locals, and candidate callers by spelling. Macros, duplicate static names and conditional builds require human review. Classify decisions as common, parameterized, specialized, exclusive, native or unresolved. Source similarity alone establishes no MP gameplay parity.
 
 ## Runtime boundary
 
@@ -416,7 +416,7 @@ Across the four retail roots the parser found 635 shared leaf names. Of these, 3
 
 ## Qualification boundary, 2026-12-12
 
-Five Release JKX native tests passed including the variant assertions. The [staged transition and mixed-actor checks](jkx-sp-parity.md#unified-module-qualification-2026-12-12) exercise the SP side. No network session was run. Campaign suppression in MP has source and dispatch coverage only. Snapshot replication of title overrides, authoritative combat, prediction, mode rules, respawn and bot navigation still need multiplayer implementation or qualification.
+Five Release JKX native tests passed including the variant assertions. The [staged transition and mixed-actor checks](jkx-sp-sourcemap.md#unified-module-qualification-2026-12-12) exercise the SP side. No network session was run. Campaign suppression in MP has source and dispatch coverage only. Snapshot replication of title overrides, authoritative combat, prediction, mode rules, respawn and bot navigation still need multiplayer implementation or qualification.
 
 ## Imperial Labs FFA inventory
 
@@ -554,4 +554,4 @@ A staged client on Imperial Labs connected to a local server with cheats disable
 
 - Local command replay, held and thrown blades, Force actions and ranged fire have working paths. Team powers, Seeing, Rage, Protect, Absorb and Drain leave missing attacks and counters even when individual actions work.
 - Review neutral quadrant selection, bottom starts, strong chain limits and broken parries at MP callers. Helper differences alone cannot establish that a live duel diverges.
-- The [MP test record](jkx-mp-parity.md) documents prior runtime results. The [loopback harness](../../tools/tests/jkx_mp_prediction.py) covers rear and aerial attacks, locks, guards, charges and power use under impairment. A successful shot leaves hit balance open. Bryar observer playback and speculative recoil timing remain separate evidence gaps.
+- The [MP test record](jkx-mp-sourcemap.md) documents prior runtime results. The [loopback harness](../../tools/tests/jkx_mp_prediction.py) covers rear and aerial attacks, locks, guards, charges and power use under impairment. A successful shot leaves hit balance open. Bryar observer playback and speculative recoil timing remain separate evidence gaps.

@@ -84,7 +84,7 @@ Each row pairs the owner of a retail decision with its nearest JKX implementatio
 
 ## Coverage by retail behavior family
 
-The roster audit counted 78 named definitions across 42 class values, including cinematic and test definitions. The current native bindings below supersede the earlier snapshot of infantry running on plain idAI. [Retail roster and dispatch evidence](jkx-sp-parity.md#outcast-npc-roster-and-ranged-imperial-behavior-ownership)
+The roster audit counted 78 named definitions across 42 class values, including cinematic and test definitions. The current native bindings below supersede the earlier snapshot of infantry running on plain idAI. [Retail roster and dispatch evidence](jkx-sp-sourcemap.md#outcast-npc-roster-and-ranged-imperial-behavior-ownership)
 
 - Jan uses [`jkxNPC`](../../content/jkx/def/jan.def#L28).
 - Stormtrooper uses [`jkxStormtrooper`](../../src/tools/q3converter/Q3Convert.cpp).
@@ -108,19 +108,19 @@ The roster audit counted 78 named definitions across 42 class values, including 
 - [`NPC_BSMineMonster_Default`](../../references/OpenJK/codeJK2/game/AI_MineMonster.cpp#L281) — monster patrol, close attack and contact damage.
 - [`NPC_BSHowler_Default`](../../references/OpenJK/codeJK2/game/AI_Howler.cpp#L222) — creature combat and attack damage.
 
-R2-D2 and R5-D2 have retail parts and turning logic in AI_Droid. Gonk and mouse sharing jkxGroundDroid does not qualify those astromech operations. Neutral protocol droids and Ugnaughts take the retail default branch. The Galak Mech shield implementation postdates the original roster survey. [Dispatch](../../references/OpenJK/codeJK2/game/NPC.cpp#L1622) · [Mech shield evidence](jkx-sp-parity.md#galak-mech-shield-and-saber-contact)
+R2-D2 and R5-D2 have retail parts and turning logic in AI_Droid. Gonk and mouse sharing jkxGroundDroid does not qualify those astromech operations. Neutral protocol droids and Ugnaughts take the retail default branch. The Galak Mech shield implementation postdates the original roster survey. [Dispatch](../../references/OpenJK/codeJK2/game/NPC.cpp#L1622) · [Mech shield evidence](jkx-sp-sourcemap.md#galak-mech-shield-and-saber-contact)
 
 ## Existing gameplay evidence
 
 | Subject | What the existing run establishes |
 |---|---|
-| [Default orders](jkx-sp-parity.md#default-npc-behavior-dispatch) | Kejim Post check matrix for follow, search, flee, jump, scripted holds and other default orders. |
-| [Rifle scout](jkx-sp-parity.md#rifle-scout-reacquisition-on-kejim-post) | Infantry losing and reacquiring an enemy. |
-| [Gonk](jkx-sp-parity.md#kejim-post-gonk-and-shared-ground-droid-behavior) | Authored patrol legs, callback delivery, reload and separate battery transfers. |
-| [Mouse](jkx-sp-parity.md#kejim-post-mouse-droid-qualification) | Movement, touch and actor-specific checks on Kejim Post. |
-| [Probe](jkx-sp-parity.md#imperial-probe-flight-on-kejim-post) | Radar encounter, flight clearance, DEMP response and patrol. |
-| [Ceiling guns](jkx-sp-parity.md#kejim-post-ceiling-guns) | Map turret qualification, separate from the infantry weapon checks. |
-| [Galak Mech](jkx-sp-parity.md#galak-mech-shield-and-saber-contact) | Controlled Pit shield interaction. Full campaign boss AI remains a separate question. |
+| [Default orders](jkx-sp-sourcemap.md#default-npc-behavior-dispatch) | Kejim Post check matrix for follow, search, flee, jump, scripted holds and other default orders. |
+| [Rifle scout](jkx-sp-sourcemap.md#rifle-scout-reacquisition-on-kejim-post) | Infantry losing and reacquiring an enemy. |
+| [Gonk](jkx-sp-sourcemap.md#kejim-post-gonk-and-shared-ground-droid-behavior) | Authored patrol legs, callback delivery, reload and separate battery transfers. |
+| [Mouse](jkx-sp-sourcemap.md#kejim-post-mouse-droid-qualification) | Movement, touch and actor-specific checks on Kejim Post. |
+| [Probe](jkx-sp-sourcemap.md#imperial-probe-flight-on-kejim-post) | Radar encounter, flight clearance, DEMP response and patrol. |
+| [Ceiling guns](jkx-sp-sourcemap.md#kejim-post-ceiling-guns) | Map turret qualification, separate from the infantry weapon checks. |
+| [Galak Mech](jkx-sp-sourcemap.md#galak-mech-shield-and-saber-contact) | Controlled Pit shield interaction. Full campaign boss AI remains a separate question. |
 
 The initial inventory was a source review. The naming pass below adds focused gameplay checks. The [weapon crosswalk](jkx-weapon-source-inventory.md) follows a shot beyond the NPC request. The [Force](jkx-force-source-inventory.md) and [saber](jkx-saber-source-inventory.md) reports cover the Jedi-specific decisions omitted here.
 
@@ -233,7 +233,7 @@ The compiled Yavin1 AAS32 graph contains 16,519 reachable areas and 151,429 link
 
 ### Yavin dependency audit · 2026-12-12
 
-Rosh has two cinematic instances in yavin1, distinct from yavin1b source 616 with roshSpawn and rosh_died. Never identify the follower by model alone. Two Howler spawners reference a script absent from the archives. [Source evidence](jkx-sp-parity.md#academy-mission-dependencies). Runtime pending.
+Rosh has two cinematic instances in yavin1, distinct from yavin1b source 616 with roshSpawn and rosh_died. Never identify the follower by model alone. Two Howler spawners reference a script absent from the archives. [Source evidence](jkx-sp-sourcemap.md#academy-mission-dependencies). Runtime pending.
 
 ### Academy player alias
 
@@ -259,7 +259,7 @@ G_TouchTriggersLerped runs even with stationary Academy actors. Passive cinemati
 
 ## Four-way source candidates
 
-Generate the [local source and ownership tables](jkx-parity.md#reproduction) for this subsystem. Name matches require semantic review.
+Generate the [local source and ownership tables](jkx-sourcemap.md#reproduction) for this subsystem. Name matches require semantic review.
 
 Academy humanoids terminate at ltalus and rtalus. The native walk solver samples those joints on rigs without toe joints after validating hip, knee and ankle ancestry. Cinematic roles keep authored leg motion.
 

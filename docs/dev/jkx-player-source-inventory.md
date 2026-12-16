@@ -2,7 +2,7 @@
 
 ## Classic Outcast multiplayer HUD
 
-December 13 qualification. Two-client Pit MP FFA and impaired Duel rendered Classic and Stock, two scoreboard rows and scaled dials. The SP gauge fixture produced eight fresh Pit and Yavin1b captures. See [loopback evidence and open cases](jkx-mp-parity.md#loopback-evidence-december-13-2026).
+December 13 qualification. Two-client Pit MP FFA and impaired Duel rendered Classic and Stock, two scoreboard rows and scaled dials. The SP gauge fixture produced eight fresh Pit and Yavin1b captures. See [loopback evidence and open cases](jkx-mp-sourcemap.md#loopback-evidence-december-13-2026).
 
 The Classic scoreboard reads the native ranked and unranked lists, local highlight, ping and minutes. Team grouping uses session teams and carrier labels use native flag state. The tournament bracket and retail awards remain unqualified.
 
@@ -66,7 +66,7 @@ PM_CheckJump selects a flip once at normal-height crossing. BeginMove records th
 
 [`ForceJumpVelocity`](../../src/game/jkx/jk2mp/Movement.h "ForceJumpVelocity") selects launch and drain from the current height above takeoff, command time in milliseconds and Force rank. Q4 integrates the resulting vertical speed.
 
-[JK2MP ascent](../../src/game/jkx/jk2mp/Movement.h) is integrated through the network player. See [runtime checks](jkx-mp-parity.md).
+[JK2MP ascent](../../src/game/jkx/jk2mp/Movement.h) is integrated through the network player. See [runtime checks](jkx-mp-sourcemap.md).
 
 ## JK2MP ascent replay
 
@@ -76,7 +76,7 @@ One local client and the dedicated server activated levitation on frame 517, rea
 
 JK2MP PM_CheckJump uses takeoff height, command time and held input. The height limits are 32/96/192/384 units. Q4 supplies ground contacts and integration. Academy PM_CheckJump has additional wall and vehicle restrictions. Verify them before sharing acrobatic decisions.
 
-[Gameplay inventory](jkx-parity.md#subsystems) · [SP evidence](jkx-sp-parity.md)
+[Gameplay inventory](jkx-sourcemap.md#subsystems) · [SP evidence](jkx-sp-sourcemap.md)
 
 Source comparison against OpenJK 260c59c2. Read each row from the retail decision to the JKX owner. Runtime status is recorded separately.
 
@@ -125,7 +125,7 @@ Both SP versions of `PM_JumpForDir` test forward, back, right and left in that o
 
 ### Yavin dependency audit · 2026-12-12
 
-Academy [startgame](../../references/OpenJK/code/ui/ui_main.cpp#L1066) loads yavin1. Both maps have the same player start, with separate setup runners. A spawn test alone cannot establish campaign progression. [Source evidence](jkx-sp-parity.md#academy-mission-dependencies). Runtime pending.
+Academy [startgame](../../references/OpenJK/code/ui/ui_main.cpp#L1066) loads yavin1. Both maps have the same player start, with separate setup runners. A spawn test alone cannot establish campaign progression. [Source evidence](jkx-sp-sourcemap.md#academy-mission-dependencies). Runtime pending.
 
 ### Classic presentation ownership
 
@@ -141,7 +141,7 @@ Academy SP uses the map title to select Mission, Weapons and Force. Tab opens an
 
 ## Four-way source candidates
 
-Generate the [local source and ownership tables](jkx-parity.md#reproduction) for this subsystem. Name matches require semantic review.
+Generate the [local source and ownership tables](jkx-sourcemap.md#reproduction) for this subsystem. Name matches require semantic review.
 
 ## Academy character selection
 
@@ -162,7 +162,7 @@ Native character conversion produces separate gameplay and cinematic model decla
 
 JK3SP opted-in characters resolve g_char_* before render-entity creation. The player retains the native powerup skin path. playerModel validates matching joint names and parents before replacing a live family. playerTint changes byte channels. Neither command grants equipment.
 
-See [Academy character qualification](jkx-sp-parity.md#academy-character-qualification) for the selection, tint and persistence fixtures. The existing saberStyle default of 2 agrees with the Academy medium fallback when no style is known. Authored style grants and full new-game equipment rules remain outside that observation.
+See [Academy character qualification](jkx-sp-sourcemap.md#academy-character-qualification) for the selection, tint and persistence fixtures. The existing saberStyle default of 2 agrees with the Academy medium fallback when no style is known. Authored style grants and full new-game equipment rules remain outside that observation.
 
 ## Campaign movement speed
 
@@ -198,7 +198,7 @@ P04 door detail. G_EntIsUnlockedDoor follows the master leaf and accepts an auto
 
 P04 native trace mapping. TraceRollPath tests the nearest solid or player clip and includes bounds-only doors and breakable glass in CONTENTS_BODY through native model sweeps. Other bodies cannot mask architecture. The campaign roll fixture exercises both clip representations.
 
-P04 runtime evidence. [Pit and Yavin1b](jkx-sp-parity.md#shared-campaign-roll-verification) passed all 18 admission and recovery scenarios. The live combat exception applies only to path preflight. The normal physics hull still owns traversal.
+P04 runtime evidence. [Pit and Yavin1b](jkx-sp-sourcemap.md#shared-campaign-roll-verification) passed all 18 admission and recovery scenarios. The live combat exception applies only to path preflight. The normal physics hull still owns traversal.
 
 [Academy arsenal baseline](jkx-weapon-source-inventory.md#academy-arsenal-baseline). Native inventory slot, selected weapon and retail command number have distinct meanings. Check acquisition and restoration separately.
 

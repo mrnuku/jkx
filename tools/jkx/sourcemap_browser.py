@@ -8,9 +8,9 @@ import re
 import subprocess
 
 import gameplay_inventory as inv
-import parity
+import sourcemap
 
-OUT = Path(".tmp/parity")
+OUT = Path(".tmp/sourcemap")
 OPENJK = "260c59c2907187af555a676fe0cc798893bf7757"
 IMPORT = {"jk2sp": "a09d4827fb0de284b33f1406d351ca9fd6a485e4",
           "jk3sp": "14cea1563762076974bee277afadbd5bf234c494",
@@ -126,13 +126,13 @@ def compare(a, b):
 
 
 def dashboard():
-    register = json.loads(parity.REGISTER.read_text(encoding="utf8"), object_pairs_hook=parity.unique)
-    index, records, _, _, pairs = parity.source_index(json.loads(parity.mp.INDEX.read_text(encoding="utf8")))
-    mapped, reviewed, *_ = parity.evaluate(register, index, records)
+    register = json.loads(sourcemap.REGISTER.read_text(encoding="utf8"), object_pairs_hook=sourcemap.unique)
+    index, records, _, _, pairs = sourcemap.source_index(json.loads(sourcemap.mp.INDEX.read_text(encoding="utf8")))
+    mapped, reviewed, *_ = sourcemap.evaluate(register, index, records)
     for item in register["responsibilities"]:
         for variant, row in item["variants"].items():
             if row.get("owner"):
-                path, line, _ = parity.resolve(index, row["owner"])
+                path, line, _ = sourcemap.resolve(index, row["owner"])
                 row["location"] = f"{path}#L{line}"
     result = {}
     for variant, definitions in records.items():
@@ -140,7 +140,7 @@ def dashboard():
         cache = {}
         for key, (area, _) in definitions.items():
             filename, line, name = key
-            path = filename.removeprefix(parity.ROOTS[variant])
+            path = filename.removeprefix(sourcemap.ROOTS[variant])
             if filename not in cache:
                 cache[filename] = {(f["line"], f["name"]): f for f in parse(path, Path(filename).read_bytes())}
             f = cache[filename].get((line, name), dict(path=path, name=name, line=line, fp=None))
@@ -157,14 +157,14 @@ def implementation_maps(register, index, rows, code):
 
     def endpoint(spec, variant=None):
         symbol = spec["symbol"]
-        path, start, name = key = parity.resolve(index, (parity.ROOTS[variant] if variant else "") + symbol)
+        path, start, name = key = sourcemap.resolve(index, (sourcemap.ROOTS[variant] if variant else "") + symbol)
         location = f"{path}#L{start}"
         if location not in code:
-            lines = parity.source_lines(path)[start - 1:index.ends[key]]
+            lines = sourcemap.source_lines(path)[start - 1:index.ends[key]]
             code[location] = dict(start=start, text="\n".join(lines), url="../../" + location,
                                   origin="Working reference" if variant else "JKX")
         body = code[location]
-        first, end = parity.block_range(body["text"].splitlines(), spec)
+        first, end = sourcemap.block_range(body["text"].splitlines(), spec)
         return dict(symbol=symbol, location=location, first=first, end=end)
 
     for item in register:
@@ -238,7 +238,7 @@ def catalog(variant, repo, local, code):
         f["variant"] = variant
         f["url"] = f"https://github.com/grayj/{project}/blob/{revision}/{root}/{f['path']}#L{f['line']}"
     # JK2MP has no OpenJK tree. Use the same frozen archive for its working comparison.
-    base_dir = Path(parity.ROOTS[variant])
+    base_dir = Path(sourcemap.ROOTS[variant])
     blobs = dict(archive(repo, revision, root) if variant == "jk2mp" else
                  archive("references/OpenJK", OPENJK, base_dir.name))
     identical = {path for path, blob in blobs.items() if (base_dir / path).is_file()
@@ -250,7 +250,7 @@ def catalog(variant, repo, local, code):
         if not current:
             base["local"] = "unmatched"
             continue
-        link = dict(working=parity.ROOTS[variant] + current["path"] + "#L" + str(current["line"]),
+        link = dict(working=sourcemap.ROOTS[variant] + current["path"] + "#L" + str(current["line"]),
                     **{k: current[k] for k in ("area", "ids", "reviewed", "pairs")})
         if base:
             base.update(link)
@@ -275,7 +275,7 @@ def catalog(variant, repo, local, code):
             if not base:
                 raw["drift"] = match
                 continue
-            url = f"https://github.com/JACoders/OpenJK/blob/{OPENJK}/{Path(parity.ROOTS[variant]).name}/{base['path']}#L{base['line']}"
+            url = f"https://github.com/JACoders/OpenJK/blob/{OPENJK}/{Path(sourcemap.ROOTS[variant]).name}/{base['path']}#L{base['line']}"
             if not raw:
                 extras.append(dict(variant=variant, clean=url, drift=match,
                                    **{k: v for k, v in base.items() if k not in ("fp", "text")}))
@@ -338,7 +338,7 @@ def main():
     for item in register:
         for variant, record in item["variants"].items():
             for symbol in record.get("source", []):
-                path, start, _ = parity.resolve(index, parity.ROOTS[variant] + symbol)
+                path, start, _ = sourcemap.resolve(index, sourcemap.ROOTS[variant] + symbol)
                 source_symbols[item["id"], f"{path}#L{start}"] = symbol
     sources, rows = {}, []
     for variant in TREES:
@@ -378,9 +378,9 @@ def main():
         data.update(jk2mv=JK2MV, mvsdk=MVSDK)
     OUT.mkdir(exist_ok=True, parents=True)
     payload = json.dumps(data, ensure_ascii=True, separators=(",", ":"))
-    (OUT / "source-map.json").write_text(payload, encoding="utf8")
+    (OUT / "sourcemap.json").write_text(payload, encoding="utf8")
     page = Path(__file__).with_suffix(".html").read_text(encoding="utf8")
-    (OUT / "source-map.html").write_text(page.replace("/*DATA*/", payload.replace("<", "\\u003c")), encoding="utf8")
+    (OUT / "sourcemap.html").write_text(page.replace("/*DATA*/", payload.replace("<", "\\u003c")), encoding="utf8")
 
 
 if __name__ == "__main__":

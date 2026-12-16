@@ -4,7 +4,7 @@ Source baseline is JKX `c85e45553` and Outcast single-player OpenJK `260c59c2`. 
 
 ## Function crosswalk
 
-Each row follows one responsibility from the retail owner through the corresponding JKX entry and its consumers. The relationships below describe source behavior. The [single-player evidence](jkx-sp-parity.md) records gameplay observations separately.
+Each row follows one responsibility from the retail owner through the corresponding JKX entry and its consumers. The relationships below describe source behavior. The [single-player evidence](jkx-sp-sourcemap.md) records gameplay observations separately.
 
 | ID | Responsibility | Outcast SP | JKX converter and runtime | Relationship |
 |---|---|---|---|---|
@@ -76,10 +76,10 @@ This index includes lifecycle and serialization functions, including those witho
 
 ## Boundaries and verification
 
-- **Partial translation.** [`WriteIcarusScriptWithRuns`](../../src/tools/q3converter/Q3Icarus.cpp "WriteIcarusScriptWithRuns"), [`IsInsertedDoorContinuation`](../../src/tools/q3converter/Q3Icarus.cpp "IsInsertedDoorContinuation"), [`FormatCondition`](../../src/tools/q3converter/Q3Icarus.cpp "FormatCondition"). Literal dependency closure and recognized block shapes provide support for particular scripts. Dynamic dispatch and the semantics of unconverted scripts remain open in the [campaign evidence](jkx-sp-parity.md#campaign-coverage).
+- **Partial translation.** [`WriteIcarusScriptWithRuns`](../../src/tools/q3converter/Q3Icarus.cpp "WriteIcarusScriptWithRuns"), [`IsInsertedDoorContinuation`](../../src/tools/q3converter/Q3Icarus.cpp "IsInsertedDoorContinuation"), [`FormatCondition`](../../src/tools/q3converter/Q3Icarus.cpp "FormatCondition"). Literal dependency closure and recognized block shapes provide support for particular scripts. Dynamic dispatch and the semantics of unconverted scripts remain open in the [campaign evidence](jkx-sp-sourcemap.md#campaign-coverage).
 - **Camera operation gaps.** [`CGCam_Roll`](../../references/OpenJK/codeJK2/cgame/cg_camera.cpp#L325), [`CGCam_Distance`](../../references/OpenJK/codeJK2/cgame/cg_camera.cpp#L640), [`CGCam_Smooth`](../../references/OpenJK/codeJK2/cgame/cg_camera.cpp#L1284) exist in retail. The reviewed [`FormatCamera`](../../src/tools/q3converter/Q3Icarus.cpp "FormatCamera") has no corresponding general command cases. A Q4 camera capable of reaching the same final transform does not establish support for those scripted operations.
 - **ROFF scope.** [`idMover::Event_StartRoff`](../../src/game/Mover.cpp "idMover::Event_StartRoff") validates specific frame counts, clip IDs and a 50 ms interval. This is a bounded mover implementation. Retail camera ROFF uses [`CGCam_StartRoff`](../../references/OpenJK/codeJK2/cgame/cg_camera.cpp#L1334), a separate owner.
-- **Existing evidence.** See the [Kejim objectives](jkx-sp-parity.md#kejim-mission-objectives), [dialogue captions](jkx-sp-parity.md#kejim-in-game-dialogue-captions), [radar dish and radio](jkx-sp-parity.md#kejim-radar-dish-and-radio), and [translated-script fixture](../../tools/tests/icarus_use.py). This audit checked source ownership and links. It adds no new runtime qualification.
+- **Existing evidence.** See the [Kejim objectives](jkx-sp-sourcemap.md#kejim-mission-objectives), [dialogue captions](jkx-sp-sourcemap.md#kejim-in-game-dialogue-captions), [radar dish and radio](jkx-sp-sourcemap.md#kejim-radar-dish-and-radio), and [translated-script fixture](../../tools/tests/icarus_use.py). This audit checked source ownership and links. It adds no new runtime qualification.
 
 ## Naming decisions
 
@@ -136,7 +136,7 @@ Both 1.57 command tables assign 46 and 47 to SIGNAL and WAITSIGNAL. [Academy sig
 
 ### Yavin dependency audit · 2026-12-12
 
-Shared ICARUS opcodes have title-specific operands. Follow opening → intro → intro2 and all three skip callbacks. A nested translation failure leaves the outer runner unavailable. See Academy [Set](../../references/OpenJK/code/game/Q3_Interface.cpp#L8227). [Source evidence](jkx-sp-parity.md#academy-mission-dependencies). Runtime pending.
+Shared ICARUS opcodes have title-specific operands. Follow opening → intro → intro2 and all three skip callbacks. A nested translation failure leaves the outer runner unavailable. See Academy [Set](../../references/OpenJK/code/game/Q3_Interface.cpp#L8227). [Source evidence](jkx-sp-sourcemap.md#academy-mission-dependencies). Runtime pending.
 
 ### Academy camera and visibility adapters
 
@@ -214,7 +214,7 @@ The JKX package supplies language-specific lowpixel faces for Chinese, Japanese 
 
 ## Four-way source candidates
 
-Generate the [local source and ownership tables](jkx-parity.md#reproduction) for this subsystem. Name matches require semantic review.
+Generate the [local source and ownership tables](jkx-sourcemap.md#reproduction) for this subsystem. Name matches require semantic review.
 
 Yavin Jaden lines use the active selection and retain their script owner, attenuation and caption key. Native conversion reads the ICARUS sample references for the two staged maps. The original Jaden audio remains the male variant. Other speakers have no remap.
 

@@ -24,7 +24,7 @@ The first stop is **Jedi Outcast single-player**. Follow Jan into the Imperial o
 | **Pit** · `pit` | Playable · duel Tavion in the original arena | Included |
 | **[Pit 2][pit2]** · `pit2` | Playable · JKX arena variant with revised lighting and a boss meter | Included with editable map |
 
-The transition between the Kejim missions still needs a full playthrough on a fresh build. The remaining Outcast missions, starting with Artus Mine, and the Jedi Academy campaign are not yet playable. See [campaign coverage](../docs/dev/jkx-sp-parity.md#campaign-coverage) for the full mission list.
+The transition between the Kejim missions still needs a full playthrough on a fresh build. The remaining Outcast missions, starting with Artus Mine, and the Jedi Academy campaign are not yet playable. See [campaign coverage](../docs/dev/jkx-sp-sourcemap.md#campaign-coverage) for the full mission list.
 
 ## Playing on Windows
 

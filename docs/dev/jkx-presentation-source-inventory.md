@@ -21,7 +21,7 @@ JKX uses [the existing SP bolt presentation](../../src/game/jkx/weapon/BoltProje
 
 ## Classic Outcast multiplayer HUD
 
-December 13 qualification. Two-client Pit MP FFA and impaired Duel rendered Classic and Stock, two scoreboard rows and scaled dials. The SP gauge fixture produced eight fresh Pit and Yavin1b captures. See [loopback evidence and open cases](jkx-mp-parity.md#loopback-evidence-december-13-2026).
+December 13 qualification. Two-client Pit MP FFA and impaired Duel rendered Classic and Stock, two scoreboard rows and scaled dials. The SP gauge fixture produced eight fresh Pit and Yavin1b captures. See [loopback evidence and open cases](jkx-mp-sourcemap.md#loopback-evidence-december-13-2026).
 
 The Classic scoreboard reads the native ranked and unranked lists, local highlight, ping and minutes. Team grouping uses session teams and carrier labels use native flag state. The tournament bracket and retail awards remain unqualified.
 
@@ -47,7 +47,7 @@ Academy-independent JK2MP presentation follows EFFECT_EXPLOSION_PAS in cg_event.
 
 The local MP player drives the existing JK2 mask and the retail interface zoomstart and zoomend samples from changes in displayed state. Replay does not advance presentation. CG_CalcFov sets the 0.075 degree per millisecond approach and 100 ms release. The 150 ms pickup fixture observed each entry and exit once after stale-slot rejection. It does not measure the rendered field of view or audible sound.
 
-[Gameplay inventory](jkx-parity.md#subsystems) · [SP evidence](jkx-sp-parity.md)
+[Gameplay inventory](jkx-sourcemap.md#subsystems) · [SP evidence](jkx-sp-sourcemap.md)
 
 Source comparison against OpenJK 260c59c2. Read each row from the retail decision to the JKX owner. Runtime status is recorded separately.
 
@@ -86,7 +86,7 @@ Outcast [`CG_DrawCrosshair`](../../references/OpenJK/codeJK2/cgame/cg_draw.cpp#L
 
 ### Yavin dependency audit · 2026-12-12
 
-Academy [loading](../../references/OpenJK/code/cgame/cg_info.cpp#L823) uses a first-map title card except on full save restore. Scripted movies jk0101_sw, ja01 and ja02 need Academy media resolution. [Source evidence](jkx-sp-parity.md#academy-mission-dependencies). Runtime pending.
+Academy [loading](../../references/OpenJK/code/cgame/cg_info.cpp#L823) uses a first-map title card except on full save restore. Scripted movies jk0101_sw, ja01 and ja02 need Academy media resolution. [Source evidence](jkx-sp-sourcemap.md#academy-mission-dependencies). Runtime pending.
 
 ### Academy movie transport
 
@@ -152,7 +152,7 @@ The JKX package supplies language-specific lowpixel faces for Chinese, Japanese 
 
 ## Four-way source candidates
 
-Generate the [local source and ownership tables](jkx-parity.md#reproduction) for this subsystem. Name matches require semantic review.
+Generate the [local source and ownership tables](jkx-sourcemap.md#reproduction) for this subsystem. Name matches require semantic review.
 
 Academy modular skin conversion uses one MD5 mesh per family with per-surface slots. Native skin declarations enumerate head, torso and leg combinations. The final wildcard hides every unused slot. Detached body meshes and low-LOD traces need their own surface visibility review.
 
@@ -162,7 +162,7 @@ Live Yavin1b accepted six non-default combinations and rejected an invalid head.
 
 Q3 material planning identifies a lightingDiffuseEntity base with a same-image lightingDiffuse alpha overlay. For modular character materials the native converter separates fixed and tintable RGB contributions. The original image remains available for actor fill. The staged --pixels fixture verified the complete alpha-weighted split of all 95 pairs and exact reconstruction at white in texture space. This does not measure renderer output after compression or lighting.
 
-[Academy movement](jkx-sp-parity.md#academy-movement-qualification) uses the equipped model’s clip names. BodyLegClip requests air and landing clips. The saber controller owns the lateral attack and Speed leap strike. idActor::UpdateAnimationControllers already clears IK outside grounded gait. Mid-roll headroom remains a physics query.
+[Academy movement](jkx-sp-sourcemap.md#academy-movement-qualification) uses the equipped model’s clip names. BodyLegClip requests air and landing clips. The saber controller owns the lateral attack and Speed leap strike. idActor::UpdateAnimationControllers already clears IK outside grounded gait. Mid-roll headroom remains a physics query.
 
 [Academy arsenal baseline](jkx-weapon-source-inventory.md#academy-arsenal-baseline). Academy standard and legacy pistols retain separate projectile and selector identities despite common firing code.
 

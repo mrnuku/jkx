@@ -8,7 +8,7 @@ The first native Pit MP connection reached LoadAnimationLibrary with a null mesh
 
 MP state belongs to the network player lifetime. Reset at spawn and discard stale presentation on disconnect. Keep SP save layout independent. Academy mount state and extra saber slots need explicit snapshot coverage before sharing the JK2MP payload.
 
-[Gameplay inventory](jkx-parity.md#subsystems) · [SP evidence](jkx-sp-parity.md)
+[Gameplay inventory](jkx-sourcemap.md#subsystems) · [SP evidence](jkx-sp-sourcemap.md)
 
 Source comparison against OpenJK 260c59c2. Read each row from the retail decision to the JKX owner. Runtime status is recorded separately.
 
@@ -46,9 +46,9 @@ Mission identity is read before script initialization. Actor spawn arguments ove
 
 ### Yavin dependency audit · 2026-12-12
 
-The native map transition must resolve end_level to jk3/yavin1b and preserve Academy progression. The next retail exit points to academy1. Check mission-local signals and script globals at both fresh load and restore. [Source evidence](jkx-sp-parity.md#academy-mission-dependencies). Runtime pending.
+The native map transition must resolve end_level to jk3/yavin1b and preserve Academy progression. The next retail exit points to academy1. Check mission-local signals and script globals at both fresh load and restore. [Source evidence](jkx-sp-sourcemap.md#academy-mission-dependencies). Runtime pending.
 
-Academy navigation uses the [native AAS capacity correction](jkx-sp-parity.md#academy-navigation--2026-12-12). The serialized text syntax is unchanged. Wider in-memory records require matching game and engine binaries.
+Academy navigation uses the [native AAS capacity correction](jkx-sp-sourcemap.md#academy-navigation--2026-12-12). The serialized text syntax is unchanged. Wider in-memory records require matching game and engine binaries.
 
 **2026-12-12 · Startup campaign requests.** `idSessionLocal::ExecuteMapChange` now stops settling at a pending JKX movie command and dispatches it after map and sound initialization. A live `jk3/yavin1` run requested `jk3_jk0101_sw` at game time 16 ms. The grid publisher rejects sessions which leave the requested scene.
 
@@ -56,7 +56,7 @@ Academy navigation uses the [native AAS capacity correction](jkx-sp-parity.md#ac
 
 ## Four-way source candidates
 
-Generate the [local source and ownership tables](jkx-parity.md#reproduction) for this subsystem. Name matches require semantic review.
+Generate the [local source and ownership tables](jkx-sourcemap.md#reproduction) for this subsystem. Name matches require semantic review.
 
 Academy SP character configuration is a validated selection of model, three parts, byte tint, voice and sex. UsesAcademyCharacter requires an opted-in JK3SP actor. Neither MP snapshot layout nor the actor title derives from the model. Selection is staged before the spawn hook is enabled.
 
