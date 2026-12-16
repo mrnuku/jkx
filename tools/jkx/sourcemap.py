@@ -208,9 +208,11 @@ def function_links(parent, index):
         seen.add(link["id"])
         seen.add((mode, label))
         titles = set(link) & {"jk2", "jk3"}
-        require(titles and set(link) == titles | {"id", "mode", "label", "relationship", "jkx"}
+        require(titles and set(link) - {"history", "variants"} == titles | {"id", "mode", "label", "relationship", "jkx"}
                 and link["relationship"] in CLASSES and isinstance(link["jkx"], list) and link["jkx"],
                 f"Invalid function map {label}")
+        require(set(link.get("variants", [t + mode for t in titles])) <= {t + mode for t in titles}
+                and link.get("variants", True), f"Invalid variants {label}")
         require(link["relationship"] != "common" or len(titles) == 2, f"Missing common counterpart {label}")
         for side in sorted(titles) + ["jkx"]:
             require(isinstance(link[side], list) and link[side], f"Missing ranges {label}")
@@ -576,6 +578,10 @@ def main():
     mode = parser.add_mutually_exclusive_group(required=True)
     for name in ("write", "check", "audit", "migrate", "check-blocks", "generate-candidates"):
         mode.add_argument("--" + name, action="store_true")
+    mode.add_argument("--affected", action="store_true")
+    mode.add_argument("--reconcile", metavar="BLOCK_ID")
+    parser.add_argument("--notes")
+    parser.add_argument("--evidence")
     args = parser.parse_args()
     text = REGISTER.read_text(encoding="utf8")
     register = json.loads(blocks.migrate(text) if args.migrate else text, object_pairs_hook=unique)
@@ -592,11 +598,21 @@ def main():
         candidates = generate(sys.modules[__name__], register, index)
         print(candidates["summary"], candidates["pairs"])
         return
-    if args.check_blocks:
-        result = blocks.inspect_targets(register, index)
-        blocks.write_local("blocks.json", dict(results=result, reverse=blocks.reverse(register)))
-        for key, entries in result.items():
+    blocks.require_bindings(register)
+    report = blocks.check(register, index)
+    if args.reconcile:
+        blocks.accept(register, report, args.reconcile, args.notes, args.evidence)
+        reference(args.evidence)
+        evaluate(register, index, records)
+        blocks.save_links(REGISTER, register)
+        return
+    register = blocks.effective(register, report)
+    if args.affected or args.check_blocks:
+        for key, entries in report["results"].items():
             print(key, [r["status"] for r in entries])
+        print(json.dumps(report["affected"], indent=2))
+        if args.check_blocks and report["affected"]:
+            raise ValueError("Reconciliation required. See .tmp/sourcemap/blocks.json")
         return
     if args.audit:
         audit = {}
@@ -615,6 +631,8 @@ def main():
             folder.mkdir(parents=True, exist_ok=True)
             publish(folder / REPORT.name, local_links(full), True)
         publish(output, render(*inputs), args.write)
+    if report["affected"] and args.check:
+        raise ValueError("Reconciliation required. See .tmp/sourcemap/blocks.json")
     print(output.name, sum(map(len, records.values())), "definitions,", len(register["responsibilities"]), "responsibilities")
 
 

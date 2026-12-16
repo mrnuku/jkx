@@ -1,0 +1,62 @@
+"""Evidence and dependency safety tests independent of the live service."""
+from copy import deepcopy
+import json
+from pathlib import Path
+import sys
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "jkx"))
+import sourcemap_blocks as blocks
+
+
+class ReviewTests(unittest.TestCase):
+    def setUp(self):
+        self.data = json.loads(Path(blocks.__file__).with_name("sourcemap.json").read_text(encoding="utf8"))
+        self.links = {l["id"]: l for _, l in blocks.mappings(self.data)}
+        self.rows = {r["id"]: r for r in self.data["responsibilities"]}
+        self.results = {k: [dict(status="unchanged") for t in l["jkx"]] for k, l in self.links.items()}
+
+    def change(self, key, *changes):
+        old = self.links[key]["jkx"][0]["descriptor"]
+        self.results[key] = [dict(status="modified", changed=changes, current=dict(old, fingerprint="updated"))]
+        return dict(results=self.results, affected=blocks.impacts(self.data, self.results))
+
+    def test_sibling_and_evidence(self):
+        row = self.rows["mission.signal"]["variants"]["jk2sp"]["reconciliation"]
+        row["behavior"] = {"result": "matched", "evidence": "kept"}
+        report = self.change("mission.signal.sp.2", "fingerprint")
+        self.assertEqual(len(report["affected"]), 2)
+        for item in report["affected"]:
+            self.assertEqual(item["chain"], ["mission.signal.sp.2"])
+            self.assertEqual(item["axes"], ["behavior"])
+        current = blocks.effective(self.data, report)
+        record = next(p for p in current["responsibilities"] if p["id"] == "mission.signal")
+        self.assertEqual(record["variants"]["jk2sp"]["reconciliation"]["behavior"], "pending")
+        self.assertEqual(row["behavior"]["evidence"], "kept")
+
+    def test_variant_and_cycle(self):
+        a, b = "force.speed.sp.1", "saber.bounce.sp.1"
+        for x, y in ((a, b), (b, a)):
+            target = self.links[x]["jkx"][0]["descriptor"]
+            target["dependencies"].append({"usr": self.links[y]["jkx"][0]["descriptor"]["usr"]})
+        report = self.change(a, "dependencies")
+        self.assertEqual([x["chain"] for x in report["affected"]], [[a], [a, b]])
+        self.assertTrue(all(x["variant"] == "jk3sp" for x in report["affected"]))
+
+    def test_acceptance(self):
+        key = "mission.signal.sp.1"
+        report = self.change(key, "structure")
+        previous = deepcopy(self.links[key]["jkx"][0]["descriptor"])
+        blocks.accept(self.data, report, key, "Verified", "doc#review")
+        self.assertEqual(self.links[key]["history"][-1]["previous"][0], previous)
+        self.assertEqual(self.links[key]["jkx"][0]["descriptor"]["fingerprint"], "updated")
+        for status in ("extracted", "missing", "ambiguous", "unavailable"):
+            self.results[key] = [dict(status=status)]
+            with self.assertRaises(ValueError):
+                blocks.accept(self.data, report, key, "Verified", "doc#review")
+            self.assertEqual(blocks.invalidated(dict(status=status)), set(blocks.AXES))
+        self.assertFalse(blocks.invalidated(dict(status="relocated")))
+
+
+if __name__ == "__main__":
+    unittest.main()

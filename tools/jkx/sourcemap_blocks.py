@@ -131,3 +131,103 @@ def reverse(register):
 def write_local(name, data):
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / name).write_text(json.dumps(data, sort_keys=True, ensure_ascii=True), encoding="utf8")
+
+
+AXES = ("structure", "callTree", "behavior")
+OK = {"unchanged", "relocated"}
+
+
+def invalidated(result):
+    if result["status"] in OK:
+        return set()
+    changed = set(result.get("changed", ()))
+    if result["status"] != "modified" or changed - {"dependencies", "fingerprint", "guards"}:
+        return set(AXES)
+    return {"callTree", "behavior"} if "dependencies" in changed else {"behavior"}
+
+
+def impacts(register, results):
+    """Propagate within each variant. Keep one shortest causal path per root."""
+    lookup = {link["id"]: (p, link) for p, link in mappings(register)}
+    graph = reverse(register)["callers"]
+    changes = []
+    for identity, entries in results.items():
+        axes = set().union(*(invalidated(entry) for entry in entries))
+        if not axes:
+            continue
+        _, root = lookup[identity]
+        for title in ("jk2", "jk3"):
+            variant = title + root["mode"]
+            queue = [[identity]]
+            seen = set()
+            for chain in queue:
+                current = chain[-1]
+                parent, link = lookup[current]
+                if (current in seen or title not in link or link["mode"] != root["mode"]
+                        or variant not in link.get("variants", [variant])):
+                    continue
+                seen.add(current)
+                active = axes if len(chain) == 1 else axes - {"structure"}
+                changes.append(dict(id=parent["id"], variant=variant, chain=chain,
+                                    axes=sorted(active), runtime="behavior" in active))
+                queue.extend(chain + [child] for child in graph.get(current, []))
+    return changes
+
+
+def check(register, index):
+    try:
+        results = inspect_targets(register, index)
+    except (ImportError, RuntimeError, OSError, ValueError, TimeoutError) as error:
+        results = {link["id"]: [dict(status="unavailable", error=str(error)) for _ in link["jkx"]]
+                   for _, link in mappings(register)}
+    report = dict(results=results, reverse=reverse(register), affected=impacts(register, results))
+    write_local("blocks.json", report)
+    return report
+
+
+def effective(register, report):
+    from copy import deepcopy
+    copy = deepcopy(register)
+    rows = {r["id"]: r for r in copy["responsibilities"]}
+    for impact in report["affected"]:
+        row = rows[impact["id"]]["variants"][impact["variant"]]
+        for axis in impact["axes"]:
+            row["reconciliation"][axis] = "pending"
+    for _, link in mappings(copy):
+        for target, result in zip(link["jkx"], report["results"][link["id"]], strict=True):
+            if "current" in result:
+                target["descriptor"] = result["current"]
+    copy["_blocks"] = report
+    return copy
+
+
+def accept(register, report, identity, notes, evidence):
+    if not notes or not notes.strip() or not evidence or "#" not in evidence:
+        raise ValueError("Reconciliation requires --notes and --evidence with a heading")
+    links = {link["id"]: link for _, link in mappings(register)}
+    if identity not in links:
+        raise ValueError(f"Unknown mapping {identity}")
+    link = links[identity]
+    entries = report["results"][identity]
+    if any(e["status"] not in OK | {"modified"} for e in entries):
+        raise ValueError("Rebind missing, ambiguous or extracted targets before review")
+    changed = [i for i in report["affected"] if i["chain"][0] == identity]
+    link.setdefault("history", []).append(dict(notes=notes, evidence=evidence, impacts=changed,
+                                               previous=[t["descriptor"] for t in link["jkx"]]))
+    for target, entry in zip(link["jkx"], entries, strict=True):
+        target["descriptor"] = entry["current"]
+
+
+def require_bindings(register):
+    for parent in register["responsibilities"]:
+        for variant, row in parent["variants"].items():
+            positive = [axis for axis, value in row["reconciliation"].items()
+                        if isinstance(value, dict) and value["result"] not in {"excluded", "missing"}]
+            if not positive:
+                continue
+            links = [link for link in parent.get("blockMap", [])
+                     if variant[:3] in link and link["mode"] == variant[3:]
+                     and variant in link.get("variants", [variant])]
+            mapped = {s["symbol"] for link in links for s in link[variant[:3]]}
+            if not set(row["source"]) <= mapped:
+                raise ValueError(f"Positive review lacks source blocks for {parent['id']}/{variant}")
