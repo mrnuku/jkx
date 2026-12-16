@@ -22433,6 +22433,14 @@ static void ExportAcademyHud( const char *base ) {
 		"gfx/menus/scanlines.tga",
 		"gfx/menus/menu_buttonback.jpg",
 		"gfx/2d/battery.tga",
+		// Academy multiplayer holdables from bg_itemlist, appended to preserve media indices.
+		"gfx/hud/i_icon_shieldwall.tga",
+		"gfx/hud/i_icon_big_bacta.tga",
+		"gfx/hud/i_icon_jetpack.tga",
+		"gfx/hud/i_icon_healthdisp.jpg",
+		"gfx/hud/i_icon_ammodisp.jpg",
+		"gfx/hud/i_icon_eweb.tga",
+		"gfx/hud/i_icon_cloak.tga",
 	};
 	idStr materials;
 	for ( const char *source : sources ) {
