@@ -82,6 +82,10 @@ constexpr int WaypointSeenTime( int now, int previous, int flags, bool visible )
 	return visible || ( flags & WPFLAG_NOVIS ) ? now + 1500 : previous;
 }
 
+constexpr bool WaitingForNow( float horizontal, float distance, bool riding ) {
+	return horizontal < 16.0f && distance > 100.0f && riding;
+}
+
 constexpr bool WaitForFunc( int flags, bool present ) {
 	return ( !present && ( flags & WPFLAG_WAITFORFUNC ) ) || ( present && ( flags & WPFLAG_NOMOVEFUNC ) );
 }
