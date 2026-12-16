@@ -261,3 +261,7 @@ The shared native ExportArenaItems table now includes the disruptor, DEMP2, rock
 Use tools/build/convert_jk3_arena.py refresh with the original --q4, --academy and --map arguments for a published arena. It requires a matching publication receipt, checks for edits before moving any files, then runs native scene conversion, dmap, AAS and a one-bounce bake. Failed conversion due to existing material metadata restored the previous map. Refresh now parks the corresponding shader, image and sky metadata too.
 
 The FFA Raven observer fixture also passed with ten stationary item types, five rotating types and zero missing-joint warnings.
+
+## Shared Classic match drawing
+
+[DrawMatch](../../src/game/jkx/mp/hud/ClassicHud.cpp "jkxClassicMatchHud::DrawMatch"), [DrawScoreboard](../../src/game/jkx/mp/hud/ClassicHud.cpp "jkxClassicMatchHud::DrawScoreboard") and text rendering now live under mp/hud. Outcast inventory and player indicators remain in jk2mp/hud. The extraction kept the function bodies identical. FFA Raven at 100 ms matched 23 health and Force samples both before and after the move, including a held scoreboard, scale change, Stock switch and Classic restoration. Academy dispatch was still disabled during that comparison.

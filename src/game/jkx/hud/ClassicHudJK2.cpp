@@ -1,7 +1,7 @@
 #include "../../Game_local.h"
 #include "../../Weapon.h"
 #include "ClassicHud.h"
-#include "../jk2mp/hud/ClassicHud.h"
+#include "../mp/hud/ClassicHud.h"
 #include "../mp/Player.h"
 #include "../mp/hud/HudState.h"
 #include "../../vehicle/Vehicle.h"
