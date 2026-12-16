@@ -14,6 +14,35 @@ static const idDict *MissionPresentation( ) {
 	}
 }
 
+void idPlayer::SetPendingObjectives( ) {
+	if ( !spawnArgs.GetBool( "obj_initialized" ) ) {
+		return;
+	}
+	const idDict *presentation = MissionPresentation( );
+	if ( !presentation ) {
+		return;
+	}
+	// Only declared objectives are slots. The obj_ prefix also contains campaign metadata.
+	bool changed = false;
+	for ( const idKeyValue *entry = presentation->MatchPrefix( "objective_" ); entry;
+		  entry					  = presentation->MatchPrefix( "objective_", entry ) ) {
+		const char *id	  = entry->GetKey( ).c_str( ) + sizeof( "objective_" ) - 1;
+		const idStr key	  = va( "obj_%s", id );
+		const int	state = spawnArgs.GetInt( key );
+		if ( !jkx::PendingObjective( state ) ) {
+			continue;
+		}
+		spawnArgs.SetInt( key, jkx::ObjectiveState( state, jkx::OBJECTIVE_FAIL ) );
+		if ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 && !idStr::Icmp( id, "LIGHTSIDE_OBJ" ) ) {
+			spawnArgs.SetInt( "obj_alignment", 2 );
+		}
+		changed = true;
+	}
+	if ( changed ) {
+		RefreshObjectives( );
+	}
+}
+
 void idPlayer::RefreshObjectives( ) {
 	if ( !spawnArgs.GetBool( "obj_initialized" ) ) {
 		return;

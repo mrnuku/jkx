@@ -936,6 +936,7 @@ public:
 	void					GiveObjective				( const char *title, const char *text, const char *screenshot );
 	bool SetObjective( const char *id, int action );
 	void RefreshObjectives( );
+	void SetPendingObjectives( );
 	void					CompleteObjective			( const char *title );
 	void StartGuiltDeathTimer( );
 	bool CanChangeCampaignMap( ) const;

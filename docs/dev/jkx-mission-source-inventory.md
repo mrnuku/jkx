@@ -2,6 +2,16 @@
 
 Source baseline is JKX `c85e45553` and Outcast single-player OpenJK `260c59c2`. Retail runs IBI instructions through a sequencer and task manager. JKX translates supported instructions to native Q4 script at conversion time. At runtime a runner calls the generated function, an SDK thread owns its execution, and entities perform the requested operations. A matching event name alone does not establish equivalent behavior.
 
+## Shared SP objective state and death
+
+The JK2 and JK3 SP releases both issue SHOW followed by PENDING. [SetObjective](../../src/game/jkx/sp/script/Objectives.inl "idPlayer::SetObjective") combines them, so showing a completed objective makes it pending again. Hide only clears visibility. OpenJK retains the pending-on-death loop in both titles. Its save APIs differ from the original OBJT chunk operations. JKX stores the flags in the entity dictionary and rebuilds the visible lists on restore.
+
+Both player death paths call OBJ_SetPendingObjectives. The JKX death path had no corresponding update. [SetPendingObjectives](../../src/game/jkx/sp/script/Objectives.inl "idPlayer::SetPendingObjectives") now visits declared mission slots after the duplicate-death guard. Only visible pending slots become failed. This bypasses script notifications and preserves hidden or completed slots. Campaign metadata shares the obj_ prefix and must not be interpreted as a slot.
+
+Academy’s explicit LIGHTSIDE_OBJ failure also calls G_CheckPlayerDarkSide in retail. Recording obj_alignment alone does not establish team or optional saber color changes. These side effects remain open. No new save round trip is claimed.
+
+The staged Yavin1b regression on 2026-12-16 reached TITLE_PLAYER_DEAD before the fix and failed its objective assertion. With the Release module (SHA-256 prefix f34dba01e), the same commands reached TITLE_DEATH_OBJECTIVES_OK. The visible pending slot failed, the completed and hidden slots retained their values, and initialization and alignment metadata survived. The native combat policy fixture checks all six visibility/status combinations. Outcast uses the same handler but was not separately killed in this test.
+
 ## Shared SP brush and frame decisions
 
 Source review on 2026-12-16 traces both SP releases through [FormatBrushSet](../../src/tools/q3converter/Q3Icarus.cpp "FormatBrushSet") and the registered entity events. The five retail setter bodies are unchanged from the individual Raven releases through their OpenJK imports to `260c59c2`. Cross-title differences in diagnostic calls do not change these decisions.

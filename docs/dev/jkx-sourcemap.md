@@ -158,20 +158,20 @@ One plan per applicable responsibility. Confirmed requires a matching observed p
 
 ## Semantic blocks
 
-24 explicit mappings Â· 14 whole function Â· 10 partial function Â· 22 common Â· 2 specialized.
+28 explicit mappings Â· 15 whole function Â· 13 partial function Â· 26 common Â· 2 specialized.
 
-2,503 indexed symbols Â· 49,571 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+2,503 indexed symbols Â· 49,572 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-35 unchanged | 10 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+44 unchanged | 10 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 
 | Variant | Explicit | Owner candidate | Ambiguous | Unmapped | Excluded |
 |---|---:|---:|---:|---:|---:|
 | jk2mp | 0 | 157 | 5 | 69 | 189 |
-| jk2sp | 15 | 253 | 5 | 11 | 136 |
+| jk2sp | 16 | 252 | 5 | 11 | 136 |
 | jk3mp | 0 | 100 | 6 | 255 | 59 |
-| jk3sp | 16 | 199 | 5 | 110 | 90 |
+| jk3sp | 17 | 198 | 5 | 110 | 90 |
 
 Each row counts responsibilities once. An explicit range can cover only part of one decision. Candidates include owner-only suggestions. No candidate changes implementation or review scores.
 
@@ -182,9 +182,9 @@ Schema 3 tracks three independent reviews per variant. Counts below are pending 
 
 | Variant | Structure | Call tree | Behavior | Any pending | Of which excluded |
 |---|---:|---:|---:|---:|---:|
-| JK2SP | 405 | 405 | 405 | 405 | 136 |
+| JK2SP | 404 | 404 | 404 | 404 | 136 |
 | JK2MP | 420 | 420 | 420 | 420 | 189 |
-| JK3SP | 405 | 405 | 405 | 405 | 90 |
+| JK3SP | 404 | 404 | 404 | 404 | 90 |
 | JK3MP | 420 | 420 | 420 | 420 | 59 |
 
 Use `python tools/jkx/sourcemap.py --audit` for the queue keyed by variant and responsibility. Each axis starts as `pending`. Replace only reviewed axes with an object containing `result`, `notes` and an `evidence` report heading (file.md#anchor). For excluded rows confirm the exclusion with result `excluded`. Reopen a review by resetting that axis to `pending`.
