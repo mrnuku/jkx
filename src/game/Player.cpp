@@ -4469,8 +4469,9 @@ composite model.
 ==============
 */
 void idPlayer::UpdateModelSetup( bool forceReload ) {
-	// The multiplayer body and its joint bindings come from the network entity definition.
+	// JKX resolves appearance separately from Q4 marine classes.
 	if ( IsType( jkxMultiplayerPlayer::Type ) ) {
+		static_cast<jkxMultiplayerPlayer *>( this )->SetupGameModelJK3MP( );
 		return;
 	}
 	const idDict* dict;
