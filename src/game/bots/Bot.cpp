@@ -26,6 +26,7 @@
 #include "../jkx/jk2mp/BotRoute.h"
 #include "../jkx/jk2mp/ai/BotPersonality.h"
 #include "../jkx/mp/ai/Bot.h"
+#include "../jkx/jk3mp/ai/BotPopulation.h"
 #include "../jkx/mp/Player.h"
 
 rvBotManager				botManager;
@@ -12475,7 +12476,16 @@ void rvBotManager::CheckMinPlayers( void ) {
 	if ( gameLocal.time < nextMinPlayerCheck ) {
 		return;
 	}
-	nextMinPlayerCheck = gameLocal.time + 2000;
+	const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	if ( academy ) {
+		rvGameState		   *state = gameLocal.mpGame.GetGameState( );
+		const mpGameState_t phase = state ? state->GetMPGameState( ) : INACTIVE;
+		if ( !jkx::CheckMinimumPlayersJK3( gameLocal.time, nextMinPlayerCheck,
+										   phase == GAMEREVIEW || phase == NEXTGAME ) ) {
+			return;
+		}
+	}
+	nextMinPlayerCheck = gameLocal.time + ( academy ? jkx::BOT_POPULATION_INTERVAL_JK3 : 2000 );
 
 	const int wanted = bot_minPlayers.GetInteger();
 	if ( wanted <= 0 || !bot_enable.GetBool() ) {
@@ -12504,6 +12514,10 @@ void rvBotManager::CheckMinPlayers( void ) {
 		}
 	}
 
+	if ( academy ) {
+		players = connected;
+	}
+
 	// Never fill the last public slot on multi-player servers so newcomers do
 	// not hit "server full"; the one exception is a 2-slot server (1v1 Duel)
 	// with bot_minPlayers >= 2, which must allow the second slot to be filled.
@@ -12512,7 +12526,7 @@ void rvBotManager::CheckMinPlayers( void ) {
 		maxPlayers = MAX_CLIENTS;
 	}
 	const int publicSlots = Max( 1, maxPlayers - Max( 0, gameLocal.serverInfo.GetInt( "si_privatePlayers" ) ) );
-	const int maxAutoFill = ( publicSlots == 2 && wanted >= 2 ) ? publicSlots : ( publicSlots - 1 );
+	const int maxAutoFill = ( academy || ( publicSlots == 2 && wanted >= 2 ) ) ? publicSlots : ( publicSlots - 1 );
 
 	if ( players < wanted && connected < maxAutoFill ) {
 		// A refusal here is normally permanent for this map - no navigation
@@ -12520,11 +12534,28 @@ void rvBotManager::CheckMinPlayers( void ) {
 		// AddBot prints the reason itself.  Retrying on the ordinary two second
 		// tick would repeat that line for the rest of the match, so an autofill
 		// that is being refused backs off instead.
-		if ( !AddBot( NULL ) ) {
+		if ( !AddBot( NULL ) && !academy ) {
 			nextMinPlayerCheck = gameLocal.time + BOT_MINPLAYERS_BACKOFF_MSEC;
 		}
 	} else if ( numBots > 0 && ( players > wanted || connected > maxAutoFill ) ) {
-		RemoveBotAt( PickBotToRemove() );
+		if ( !academy ) {
+			RemoveBotAt( PickBotToRemove( ) );
+			return;
+		}
+		int candidate = -1;
+		for ( int i = 0; i < gameLocal.numClients; i++ ) {
+			idPlayer *player = bots[ i ].GetPlayer( );
+			if ( !bots[ i ].IsActive( ) || !player ) {
+				continue;
+			}
+			candidate = jkx::RemovalCandidateJK3( candidate, i, player->spectating, player->spectator != i );
+			if ( candidate == i && player->spectating ) {
+				break;
+			}
+		}
+		if ( candidate >= 0 ) {
+			RemoveBotAt( candidate );
+		}
 	}
 }
 
