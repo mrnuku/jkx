@@ -21,6 +21,11 @@ ROOTS = {"jk2sp": "references/OpenJK/codeJK2/", "jk2mp": mp.BASE,
 AREAS = "player combat world presentation systems npc jedi saber weapon force mission network modes bots vehicle".split()
 CLASSES = {"common", "parameterized", "specialized", "exclusive", "native", "unresolved"}
 STATES = {"implemented", "partial", "missing", "blocked", "open"}
+AXES = {
+    "structure": {"direct", "split", "merged", "mixed", "native", "missing"},
+    "callTree": {"matched", "adapted", "different", "missing"},
+    "behavior": {"matched", "partial", "different", "missing"},
+}
 
 
 def require(condition, message):
@@ -168,9 +173,45 @@ def link(key):
     return f"[`{name}`](../../{path}#L{line})"
 
 
+def reconciliation(row, index, label):
+    """Review independently from legacy implementation, ownership and playback evidence."""
+    review = row.get("reconciliation")
+    require(isinstance(review, dict) and review.keys() == AXES.keys(), f"Invalid reconciliation {label}")
+    results = {}
+    for axis, entry in review.items():
+        if entry == "pending":
+            results[axis] = entry
+            continue
+        allowed = {"excluded"} if "excluded" in row else AXES[axis]
+        require(isinstance(entry, dict) and entry.get("result") in allowed, f"Invalid {axis} result {label}")
+        fields = {"result", "notes", "evidence"}
+        if axis == "structure" and "excluded" not in row:
+            fields.add("bindings")
+            bindings = entry.get("bindings")
+            require(isinstance(bindings, dict) and bindings.keys() == set(row["source"]),
+                    f"Incomplete source bindings {label}")
+            for targets in bindings.values():
+                require(isinstance(targets, list) and all(isinstance(t, str) and t.startswith("src/") for t in targets)
+                        and len(set(targets)) == len(targets), f"Invalid targets {label}")
+                for target in targets:
+                    resolve(index, target)
+            targets = [target for group in bindings.values() for target in group]
+            split = any(len(group) > 1 for group in bindings.values())
+            merged = len(targets) > len(set(targets))
+            shape = ("missing" if not targets else "mixed" if (split and merged) or not all(bindings.values())
+                     else "split" if split else "merged" if merged else "direct")
+            require(entry["result"] == shape or (entry["result"] == "native" and all(bindings.values())),
+                    f"Binding shape mismatch {label}")
+        require(entry.keys() == fields and isinstance(entry["notes"], str) and entry["notes"].strip()
+                and isinstance(entry["evidence"], str) and "#" in entry["evidence"], f"Missing {axis} evidence {label}")
+        reference(entry["evidence"])
+        results[axis] = entry["result"]
+    return results
+
+
 def evaluate(register, index, records, audit=None):
     decisions = list(ownership.inventory(register))
-    require(register["schema"] == 1 and set(register["retail"]) == set(ROOTS), "Invalid baseline")
+    require(register["schema"] == 2 and set(register["retail"]) == set(ROOTS), "Invalid baseline")
     require(re.fullmatch("[a-f0-9]{7,40}", register["baseline"]), "Invalid revision")
     require(set(register["approvedScope"]) <= ROOTS.keys() and set(register["previous"]) <= ROOTS.keys(),
             "Invalid variant")
@@ -178,6 +219,7 @@ def evaluate(register, index, records, audit=None):
     reviewed = {v: {k for k, (_, state) in records[v].items() if state != "U"} for v in ROOTS}
     scores = {v: defaultdict(Counter) for v in ROOTS}
     scope = defaultdict(list)
+    reviews = defaultdict(dict)
     ids = set()
     details = []
     parents = register["responsibilities"]
@@ -196,11 +238,15 @@ def evaluate(register, index, records, audit=None):
         details.extend([f"#### {key}", "", " · ".join(f"{k} — {v}" for k, v in parent["outcomes"].items()), ""])
         for v in ROOTS:
             row = parent["variants"][v]
+            results = reconciliation(row, index, f"{key}/{v}")
+            reviews[v][key] = results
             reference(row["reference"])
-            prefix = f"- [{v.upper()}]({row['reference']})"
+            prefix = f"- [{v.upper()}]({row['reference']}) · " + ", ".join(
+                f"{axis} {results[axis]}" for axis in AXES)
             scope[v].append([key, parent["weight"], parent["outcomes"], row.get("excluded"), row.get("source")])
             if "excluded" in row:
-                require(row["excluded"].strip() and set(row) == {"excluded", "reference"}, "Invalid exclusion")
+                require(row["excluded"].strip() and set(row) == {"excluded", "reference", "reconciliation"},
+                        "Invalid exclusion")
                 details.append(f"{prefix} · N/A. {row['excluded']}")
                 continue
             require(row["source"] and len(set(row["source"])) == len(row["source"]), "Duplicate or absent source")
@@ -240,6 +286,7 @@ def evaluate(register, index, records, audit=None):
         if audit is not None:
             total = sum(scores[v].values(), Counter())
             audit[v] = {"scope": digest, "implemented": str(total["implemented"]),
+                        "reconciliation": reviews[v],
                         "ownership": [item for item in decisions if item["variant"] == v],
                         "budget": str(total["total"]), "definitions": [
                 {"file": path, "line": line, "name": name, "area": area, "reviewed": k in reviewed[v],
@@ -373,7 +420,30 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
             columns = ("implemented", "partial", "missing", "blocked", "open", "recorded", "passed")
             lines.append(f"| {area.title()} | " + " | ".join(str(counts[k]) for k in columns) + " |")
     lines.extend(["", *ownership.summary(list(ownership.inventory(register)))])
-    lines.extend(["", "## Responsibility evidence", "",
+    lines.extend(["", "## Source reconciliation", "",
+                  "Schema 2 tracks three independent reviews per variant. Counts below are pending records, "
+                  "including exclusions. Existing implementation scores and historical gameplay observations "
+                  "remain separate. A pending review neither grants nor removes credit.", "",
+                  "| Variant | Structure | Call tree | Behavior | Any pending | Of which excluded |",
+                  "|---|---:|---:|---:|---:|---:|"])
+    for v in ROOTS:
+        rows = [p["variants"][v] for p in register["responsibilities"]]
+        pending = [row for row in rows if "pending" in row["reconciliation"].values()]
+        counts = [sum(row["reconciliation"][axis] == "pending" for row in rows) for axis in AXES]
+        counts.extend([len(pending), sum("excluded" in row for row in pending)])
+        lines.append(f"| {v.upper()} | " + " | ".join(map(str, counts)) + " |")
+    lines.extend(["", "Use `python tools/jkx/parity.py --audit` for the queue keyed by variant and responsibility. "
+                  "Each axis starts as `pending`. Replace only reviewed axes with an object containing "
+                  "`result`, `notes` and an `evidence` report heading (file.md#anchor). "
+                  "For excluded rows confirm the exclusion with result `excluded`. Reopen a review by resetting "
+                  "that axis to `pending`.", "",
+                  "- **Structure** adds `bindings` mapping every source symbol to an array of resolved JKX or SDK "
+                  "symbols. Use direct, split, merged, mixed, native or missing. An empty array records a missing path.",
+                  "- **Call tree** records matched, adapted, different or missing. Compare ordered calls, title dispatch, "
+                  "early returns and state changes against the release and clean OpenJK.",
+                  "- **Behavior** records matched, partial, different or missing. Account for each outcome and distinguish "
+                  "source conclusions from live evidence. Update the existing outcome fields separately.", "",
+                  "## Responsibility evidence", "",
                   f"{sum(areas.values())} responsibilities across {len(areas)} subsystems. "
                   "Recorded revisions identify the report containing the observation. "
                   "Open entries require comparison even if the variants share a function name.", "",

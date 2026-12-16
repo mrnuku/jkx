@@ -27,6 +27,7 @@ summary{cursor:pointer;padding:7px 0}pre{background:#0b1018;font:13px/1.55 Conso
 <select id="trend" aria-label="OpenJK history"><option value="">All OpenJK histories</option></select>
 <select id="scope" aria-label="Evidence"><option value="">All evidence</option><option>Registered</option><option>Unassigned</option><option>Changed callee</option><option>Local edit</option><option>Open outcome</option><option>Partial outcome</option></select>
 <select id="origin" aria-label="First import"><option value="">All import histories</option><option>Both match first imports</option><option>Pre-existing difference</option></select>
+<select id="pending" aria-label="Reconciliation"><option value="">All reviews</option><option value="any">Needs reconciliation</option><option value="structure">Structure pending</option><option value="callTree">Call tree pending</option><option value="behavior">Behavior pending</option></select>
 <button id="reset">Reset</button></nav>
 <div id="count"></div><details><summary>Scope and exclusions</summary>
 <p>SP history compares the Raven releases with clean OpenJK. MP has no OpenJK Outcast tree. Pairs use qualified names in the same file or unique names in one source component. Unpaired does not establish exclusivity. Conditional or uncertain parses require review. Local differences include unmatched definitions.</p>
@@ -35,7 +36,7 @@ summary{cursor:pointer;padding:7px 0}pre{background:#0b1018;font:13px/1.55 Conso
 <script>
 const data=/*DATA*/;
 const $=id=>document.getElementById(id), reg=new Map(data.register.map(x=>[x.id,x]));
-const filters=['mode','area','kind','trend','scope','origin'].map($);
+const filters=['mode','area','kind','trend','scope','origin','pending'].map($);
 function tag(root,type,text,cls){
  const el=document.createElement(type);if(text!=null)el.textContent=text;
  if(cls)el.className=cls;root.append(el);return el
@@ -43,9 +44,23 @@ function tag(root,type,text,cls){
 function link(root,text,url){
  const a=tag(root,'a',text);a.href=url;a.target='_blank';a.rel='noopener';root.append('  ')
 }
-for(const item of data.excluded){
- tag($('excluded'),'b',item.id);
- for(const [key,v] of Object.entries(item.variants))tag($('excluded'),'small',key+' · '+v.excluded)
+function review(root,v){
+ for(const [axis,value] of Object.entries(v.reconciliation)){
+  if(value==='pending'){tag(root,'small',axis+' · pending','warn');continue}
+  const d=tag(root,'details');tag(d,'summary',axis+' · '+value.result);
+  tag(d,'p',value.notes);link(d,'Review evidence','../../docs/dev/'+value.evidence);
+  for(const [source,targets] of Object.entries(value.bindings||{}))tag(d,'small',source+' → '+(targets.join(', ')||'missing'))
+ }
+}
+for(const key of Object.keys(data.pins)){
+ const excluded=data.register.filter(item=>item.variants[key].excluded);
+ const group=tag($('excluded'),'details');
+ tag(group,'summary',key.toUpperCase()+' · '+excluded.length+' exclusions');
+ const entries=tag(group,'div');entries.style.maxHeight='22vh';entries.style.overflow='auto';
+ for(const item of excluded){
+  const v=item.variants[key];
+  tag(entries,'b',item.id);tag(entries,'small',v.excluded);review(entries,v)
+ }
 }
 function fold(root,title,value,diff=false){
  if(!value)return;
@@ -62,7 +77,9 @@ const rows=data.rows.map((r,i)=>{
  const states= r.sides.flatMap(f=>(f.ids||[]).flatMap(id=>Object.values(reg.get(id).variants[f.variant].status)));
  const areas=[...new Set([...items.map(x=>x.area),...r.sides.map(f=>f.area||'unclassified')])];
  const search=r.sides.flatMap(f=>[f.name,f.path,f.working,...(f.pairs||[]),...(f.ids||[]).flatMap(id=>[id,reg.get(id).variants[f.variant].owner])]).join(' ').toLowerCase();
- return {...r,i,search,areas,states,mode:r.sides[0].variant.slice(-2).toUpperCase()}
+ const pending=new Set(r.sides.flatMap(f=>(f.ids||[]).flatMap(id=>Object.entries(reg.get(id).variants[f.variant].reconciliation)
+  .filter(([,state])=>state==='pending').map(([key])=>key))));
+ return {...r,i,search,areas,states,pending,mode:r.sides[0].variant.slice(-2).toUpperCase()}
 }).sort((a,b)=>a.sides[0].name.localeCompare(b.sides[0].name));
 for(const [id,values] of [['area',rows.flatMap(r=>r.areas)],['kind',rows.map(r=>r.kind)],['trend',rows.map(r=>r.trend).filter(Boolean)]]){
  for(const value of [...new Set(values)].sort())tag($(id),'option',value)
@@ -90,6 +107,7 @@ function show(r){
   for(const id of f.ids||[]){
    const item=reg.get(id),v=item.variants[f.variant];
    tag(sec,'b',id+' · '+v.classification+' · '+(v.decisionOwner||'unassigned'));
+   review(sec,v);
    tag(sec,'p',v.notes);
    if(v.location)link(sec,v.owner,'../../'+v.location);
    for(const [k,state] of Object.entries(v.status))tag(sec,'div',state+' · '+item.outcomes[k]+(v.gameplay?.[k]?' · '+v.gameplay[k]:''));
@@ -111,8 +129,9 @@ function render(){
  if(results.length>limit)tag(list,'button','Show more').onclick=()=>{limit+=100;render()}
 }
 function refresh(){
- const [m,a,k,t,s,o]=filters.map(el=>el.value),q=$('query').value.trim().toLowerCase();
+ const [m,a,k,t,s,o,p]=filters.map(el=>el.value),q=$('query').value.trim().toLowerCase();
  results=rows.filter(r=>(!m||m===r.mode)&&(!a||r.areas.includes(a))&&(!k||k===r.kind)&&(!t||t===r.trend)&&r.search.includes(q)&&
+ (!p||(p==='any'?r.pending.size:r.pending.has(p)))&&
  (!o||(o.startsWith('Both')?r.sides.length===2&&r.sides.every(f=>f.imported==='same body'):r.sides.some(f=>['different body','numbers only'].includes(f.imported))))&&
  (!s||(s==='Registered'?r.states.length:s==='Unassigned'?!r.states.length:s==='Changed callee'?r.inspect.length:s==='Local edit'?r.sides.some(f=>f.local):r.states.includes(s.split(' ')[0].toLowerCase()))));
  $('count').textContent=results.length.toLocaleString()+' comparisons and unmatched entries · '+new Set(results.flatMap(r=>r.sides.flatMap(f=>f.ids||[]))).size+' linked responsibilities';
