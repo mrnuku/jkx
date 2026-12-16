@@ -405,7 +405,7 @@ bool rvDuelGameState::NewState( mpGameState_t newState ) {
 	// NEXTGAME still sees the final scores before warmup resets them.
 	if ( newState == NEXTGAME && PowerDuel( ) ) {
 		for ( int i = 0; i < 3; i++ ) {
-			if ( eliminated[ i ] ) {
+			if ( eliminated[ i ] || ( roundLoser >= 0 && contenders[ i ] == roundLoser ) ) {
 				// UpdateQueue appends defeated players behind waiting challengers.
 				contenders[ i ] = -1;
 				eliminated[ i ] = false;
