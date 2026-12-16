@@ -2098,7 +2098,19 @@
         "jk2mp":{
           "decisionOwner": "JKX",
           "source":["game/w_saber.c:WP_SaberInitBladeData"],"classification":"native","owner":"src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::UpdateGuardClip","reference":"../../tools/jkx/jk2mp_crosswalk.txt","status":{"clip":"implemented"},"notes":"Q4 guard clip replaces the hidden server entity. No credit for parry decisions."},
-        "jk2sp":{"source":["game/wp_saber.cpp:WP_SaberInitBladeData"],"classification":"unresolved","reference":"jkx-saber-source-inventory.md","status":{"clip":"open"},"notes":"Verify guard lifetime independently of MP."},
+        "jk2sp":{
+          "source": [
+            "game/wp_saber.cpp:WP_SaberInitBladeData"
+          ],
+          "classification": "common",
+          "reference": "jkx-saber-source-inventory.md#outcast-single-player-reconciliation",
+          "status": {
+            "clip": "implemented"
+          },
+          "notes": "UpdateGuardClip unlinks disabled guards and selects a wide ready hull or blade bounds.",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::UpdateGuardClip"
+        },
         "jk3sp":{"source":["game/wp_saber.cpp:WP_SaberInitBladeData"],"classification":"unresolved","reference":"jkx-saber-source-inventory.md","status":{"clip":"open"},"notes":"Review per-blade guard lifetime."},
         "jk3mp":{"source":["game/w_saber.c:WP_SaberInitBladeData"],"classification":"unresolved","reference":"jkx-saber-source-inventory.md","status":{"clip":"open"},"notes":"Review replicated guard ownership."}
       }
@@ -2206,14 +2218,14 @@
             "game/wp_saber.cpp:ForceSpeed"
           ],
           "classification": "specialized",
-          "notes": "F06 separates the deadline from movement rate and time scaling.",
+          "notes": "F06 separates the deadline from movement rate and time scaling. Active Outcast speed cannot be toggled off early. Both rate consumers fall back on deadline expiry.",
           "status": {
             "duration": "implemented",
-            "cancel": "open",
-            "expiry": "open"
+            "cancel": "implemented",
+            "expiry": "implemented"
           },
           "owner": "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::ForceSpeed",
-          "reference": "jkx-force-source-inventory.md",
+          "reference": "jkx-force-source-inventory.md#outcast-single-player-reconciliation",
           "reviewed": [
             "game/wp_saber.cpp:ForceSpeed"
           ]
@@ -11399,16 +11411,30 @@
       "variants": {
         "jk2sp": {
           "decisionOwner": "JKX",
-          "source": ["game/bg_pmove.cpp:PM_SaberMoveQuadrantForMovement", "game/bg_panimate.cpp:PM_SaberAttackForMovement", "game/bg_pmove.cpp:PM_NPCSaberAttackFromQuad", "game/bg_panimate.cpp:PM_AttackForEnemyPos", "game/bg_panimate.cpp:PM_AttackMoveForQuad"],
+          "source": [
+            "game/bg_pmove.cpp:PM_SaberMoveQuadrantForMovement",
+            "game/bg_panimate.cpp:PM_SaberAttackForMovement",
+            "game/bg_pmove.cpp:PM_NPCSaberAttackFromQuad",
+            "game/bg_panimate.cpp:PM_AttackForEnemyPos",
+            "game/bg_panimate.cpp:PM_AttackMoveForQuad"
+          ],
           "classification": "specialized",
-          "notes": "M004 The SP replay advanced all seven directions.",
-          "status": {"direction": "implemented", "neutral": "open"},
+          "notes": "M004 The SP replay advanced all seven directions. Neutral fresh input uses SABER_R. Continuation passes the previous end quadrant.",
+          "status": {
+            "direction": "implemented",
+            "neutral": "implemented"
+          },
           "evidence": "jkx-sp-parity.md#held-saber-lock-and-flight-qualification-2026-12-07",
           "revision": "20583a745",
-          "gameplay": {"direction": "recorded"},
+          "gameplay": {
+            "direction": "recorded"
+          },
           "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::AdvanceSaberAttack",
-          "reference": "jkx-saber-source-inventory.md",
-          "reviewed": ["game/bg_pmove.cpp:PM_SaberMoveQuadrantForMovement", "game/bg_panimate.cpp:PM_SaberAttackForMovement"]
+          "reference": "jkx-saber-source-inventory.md#outcast-single-player-reconciliation",
+          "reviewed": [
+            "game/bg_pmove.cpp:PM_SaberMoveQuadrantForMovement",
+            "game/bg_panimate.cpp:PM_SaberAttackForMovement"
+          ]
         },
         "jk2mp": {
           "decisionOwner": "JKX",
@@ -12302,13 +12328,20 @@
       "variants": {
         "jk2sp": {
           "decisionOwner": "JKX",
-          "source": ["cgame/cg_view.cpp:CG_SaberClashFlare"],
+          "source": [
+            "cgame/cg_view.cpp:CG_SaberClashFlare"
+          ],
           "classification": "specialized",
-          "notes": "M059 Reciprocal sweeps of one pair share an effect.",
-          "status": {"feedback": "implemented", "visibility": "open"},
-          "owner": "src/game/jkx/weapon/SaberPresentation.cpp:BladeClashEffect",
-          "reference": "jkx-saber-source-inventory.md",
-          "reviewed": ["cgame/cg_view.cpp:CG_SaberClashFlare"]
+          "notes": "M059 Reciprocal sweeps of one pair share an effect. Depth and occlusion match. JKX shows ages 0–99 ms versus retail 1–149 ms.",
+          "status": {
+            "feedback": "implemented",
+            "visibility": "partial"
+          },
+          "owner": "src/game/jkx/weapon/SaberPresentation.cpp:DrawBladeClash",
+          "reference": "jkx-saber-source-inventory.md#outcast-single-player-reconciliation",
+          "reviewed": [
+            "cgame/cg_view.cpp:CG_SaberClashFlare"
+          ]
         },
         "jk2mp": {
           "decisionOwner": "JKX",
@@ -15673,12 +15706,22 @@
       "outcomes": {"rule": "Stop or continue a sequence from style and cut angle"},
       "variants": {
         "jk2sp": {
-          "source": ["game/bg_panimate.cpp:PM_SaberKataDone", "game/bg_panimate.cpp:PM_SaberAttackChainAngle"],
-          "classification": "unresolved",
-          "notes": "Compare style-dependent termination, chain count and angular limits in CanChain.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md",
-          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::CanChain"
+          "source": [
+            "game/bg_panimate.cpp:PM_SaberKataDone",
+            "game/bg_panimate.cpp:PM_SaberAttackChainAngle"
+          ],
+          "classification": "specialized",
+          "notes": "Medium and strong use count draws and strong also tests cut angle. Exceptional actor and no-pair paths remain unresolved.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-saber-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::CanChain",
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "game/bg_panimate.cpp:PM_SaberKataDone",
+            "game/bg_panimate.cpp:PM_SaberAttackChainAngle"
+          ]
         },
         "jk2mp": {
           "decisionOwner": "JKX",
@@ -15713,12 +15756,22 @@
       "outcomes": {"rule": "Select a transition before the next cut"},
       "variants": {
         "jk2sp": {
-          "source": ["game/bg_panimate.cpp:PM_SaberAnimTransitionAnim", "game/bg_panimate.cpp:PM_SaberStartTransAnim"],
-          "classification": "unresolved",
-          "notes": "Compare transition selection and the handling of an interrupted start.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md",
-          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Chain"
+          "source": [
+            "game/bg_panimate.cpp:PM_SaberAnimTransitionAnim",
+            "game/bg_panimate.cpp:PM_SaberStartTransAnim"
+          ],
+          "classification": "common",
+          "notes": "Chain resolves the previous end and requested start through the transition table before falling back to a direct attack.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-saber-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Chain",
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "game/bg_panimate.cpp:PM_SaberAnimTransitionAnim",
+            "game/bg_panimate.cpp:PM_SaberStartTransAnim"
+          ]
         },
         "jk2mp": {
           "decisionOwner": "JKX",
@@ -15757,12 +15810,27 @@
       "outcomes": {"rule": "Distinguish recoil from attack and recovery"},
       "variants": {
         "jk2sp": {
-          "source": ["game/bg_panimate.cpp:PM_SaberInIdle", "game/bg_panimate.cpp:PM_SaberInAttack", "game/bg_panimate.cpp:PM_SaberInTransition", "game/bg_panimate.cpp:PM_SaberInStart", "game/bg_panimate.cpp:PM_SaberInReturn", "game/bg_panimate.cpp:PM_SaberInBounce", "game/bg_panimate.cpp:PM_SaberInDeflect", "game/bg_panimate.cpp:PM_SaberInParry", "game/bg_panimate.cpp:PM_SaberInKnockaway", "game/bg_panimate.cpp:PM_SaberInReflect", "game/bg_panimate.cpp:PM_SaberInSpecial"],
-          "classification": "unresolved",
-          "notes": "Check each phase predicate separately. Recognizing recoil alone leaves parry and reflect classification open.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md",
-          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1"
+          "source": [
+            "game/bg_panimate.cpp:PM_SaberInIdle",
+            "game/bg_panimate.cpp:PM_SaberInAttack",
+            "game/bg_panimate.cpp:PM_SaberInTransition",
+            "game/bg_panimate.cpp:PM_SaberInStart",
+            "game/bg_panimate.cpp:PM_SaberInReturn",
+            "game/bg_panimate.cpp:PM_SaberInBounce",
+            "game/bg_panimate.cpp:PM_SaberInDeflect",
+            "game/bg_panimate.cpp:PM_SaberInParry",
+            "game/bg_panimate.cpp:PM_SaberInKnockaway",
+            "game/bg_panimate.cpp:PM_SaberInReflect",
+            "game/bg_panimate.cpp:PM_SaberInSpecial"
+          ],
+          "classification": "common",
+          "notes": "The controller distinguishes start, attack, transition, return and defensive reactions. Full retail predicate overlap remains unverified.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-saber-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1",
+          "decisionOwner": "JKX"
         },
         "jk2mp": {
           "decisionOwner": "JKX",
@@ -15857,12 +15925,18 @@
       "outcomes": {"rule": "Derive offensive power from the attacking animation"},
       "variants": {
         "jk2sp": {
-          "source": ["game/bg_panimate.cpp:PM_PowerLevelForSaberAnim", "game/bg_panimate.cpp:PM_AnimLevelForSaberAnim"],
-          "classification": "unresolved",
-          "notes": "Compare power and style lookups independently for ordinary and special animations.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md",
-          "owner": "src/game/jkx/weapon/SaberOffense.h:PowerLevelForSaberAnim"
+          "source": [
+            "game/bg_panimate.cpp:PM_PowerLevelForSaberAnim",
+            "game/bg_panimate.cpp:PM_AnimLevelForSaberAnim"
+          ],
+          "classification": "specialized",
+          "notes": "Power follows the playing animation and its time window rather than just the requested style.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-saber-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/game/jkx/weapon/SaberOffense.h:PowerLevelForSaberAnim",
+          "decisionOwner": "JKX"
         },
         "jk2mp": {
           "source": ["game/w_saber.c:CheckSaberDamage"],
@@ -15904,12 +15978,18 @@
       "outcomes": {"rule": "Choose the release impulse from swing and block direction"},
       "variants": {
         "jk2sp": {
-          "source": ["game/bg_panimate.cpp:PM_VelocityForSaberMove", "game/bg_panimate.cpp:PM_VelocityForBlockedMove"],
-          "classification": "unresolved",
-          "notes": "Compare disarm direction after a successful hit and after a blocked cut.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md",
-          "owner": "src/game/jkx/weapon/SaberMoveData.h:CutDisarmVelocity"
+          "source": [
+            "game/bg_panimate.cpp:PM_VelocityForSaberMove",
+            "game/bg_panimate.cpp:PM_VelocityForBlockedMove"
+          ],
+          "classification": "common",
+          "notes": "CutDisarmVelocity maps the swing through the view basis. A separate blocked release mapping remains unresolved.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-saber-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/game/jkx/weapon/SaberMoveData.h:CutDisarmVelocity",
+          "decisionOwner": "JKX"
         },
         "jk2mp": {
           "source": ["game/w_saber.c:CheckSaberDamage"],
@@ -15939,12 +16019,19 @@
       "outcomes": {"rule": "Classify a special torso pose independently of the current move"},
       "variants": {
         "jk2sp": {
-          "source": ["game/bg_pmove.cpp:PM_InSpecialJump", "game/bg_pmove.cpp:PM_SpinningSaberAnim", "game/bg_panimate.cpp:PM_SaberInSpecialAttack"],
-          "classification": "unresolved",
-          "notes": "Separate spinning and airborne animation tests from move classification.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md",
-          "owner": "src/game/jkx/weapon/SaberOffense.h:InSpecialJump"
+          "source": [
+            "game/bg_pmove.cpp:PM_InSpecialJump",
+            "game/bg_pmove.cpp:PM_SpinningSaberAnim",
+            "game/bg_panimate.cpp:PM_SaberInSpecialAttack"
+          ],
+          "classification": "common",
+          "notes": "Jump, spin and special predicates inspect the playing clip independently of the queued move.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-saber-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/game/jkx/weapon/SaberOffense.h:InSpecialJump",
+          "decisionOwner": "JKX"
         },
         "jk2mp": {
           "source": ["game/bg_saber.c:PM_WeaponLightsaber"],
@@ -16014,12 +16101,20 @@
       "outcomes": {"rule": "Choose directional recoil for the incoming cut"},
       "variants": {
         "jk2sp": {
-          "source": ["game/bg_panimate.cpp:PM_SaberBounceForAttack"],
-          "classification": "unresolved",
-          "notes": "Compare the bounce quadrant with the incoming attack before the controller accepts recoil.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md",
-          "owner": "src/game/jkx/weapon/SaberMoveData.h:SaberBounceForAttack"
+          "source": [
+            "game/bg_panimate.cpp:PM_SaberBounceForAttack"
+          ],
+          "classification": "common",
+          "notes": "Attack start selects directional recoil, with bottom redirected to bottom-right.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-saber-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/game/jkx/weapon/SaberMoveData.h:SaberBounceForAttack",
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "game/bg_panimate.cpp:PM_SaberBounceForAttack"
+          ]
         },
         "jk2mp": {
           "source": ["game/bg_saber.c:PM_SaberInBounce"],
@@ -16055,12 +16150,17 @@
       "outcomes": {"rule": "Present damage at an accepted contact"},
       "variants": {
         "jk2sp": {
-          "source": ["game/wp_saber.cpp:WP_SaberDamageEffects"],
-          "classification": "unresolved",
-          "notes": "Separate body-hit presentation from the clash flare and from the damage amount.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md",
-          "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::PresentContact"
+          "source": [
+            "game/wp_saber.cpp:WP_SaberDamageEffects"
+          ],
+          "classification": "common",
+          "notes": "The controller submits entity sparks at accepted hits, subject to surface and direction checks.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-saber-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/game/jkx/weapon/SaberOffense.h:PlaySaberEntitySparks",
+          "decisionOwner": "JKX"
         },
         "jk2mp": {
           "source": ["game/w_saber.c:CheckSaberDamage"],
@@ -16096,12 +16196,18 @@
       "outcomes": {"rule": "Attach the equipped hilt to the hand"},
       "variants": {
         "jk2sp": {
-          "source": ["game/wp_saber.cpp:WP_SetSaberModel", "game/wp_saber.cpp:G_CreateG2AttachedWeaponModel"],
-          "classification": "unresolved",
-          "notes": "Compare equipment binding, detach and reattachment after a catch.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md",
-          "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::UpdateHandMount"
+          "source": [
+            "game/wp_saber.cpp:WP_SetSaberModel",
+            "game/wp_saber.cpp:G_CreateG2AttachedWeaponModel"
+          ],
+          "classification": "common",
+          "notes": "UpdateHandMount resolves the equipped hilt against the animated hand.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-saber-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::UpdateHandMount",
+          "decisionOwner": "JKX"
         },
         "jk2mp": {
           "source": [
@@ -16205,12 +16311,17 @@
       "outcomes": {"rule": "Check missile reflection by a flying blade"},
       "variants": {
         "jk2sp": {
-          "source": ["game/wp_saber.cpp:WP_SaberInFlightReflectCheck"],
-          "classification": "unresolved",
-          "notes": "Verify missile eligibility while the blade is away from its owner.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md",
-          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:ResolveFlightMissiles"
+          "source": [
+            "game/wp_saber.cpp:WP_SaberInFlightReflectCheck"
+          ],
+          "classification": "common",
+          "notes": "ResolveFlightMissiles checks projectiles against the airborne blade independently of hand guarding.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-saber-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:ResolveFlightMissiles",
+          "decisionOwner": "JKX"
         },
         "jk2mp": {
           "source": ["game/w_saber.c:WP_SaberPositionUpdate"],
@@ -16379,12 +16490,18 @@
       "outcomes": {"rule": "Construct the visible blade from the animated hilt"},
       "variants": {
         "jk2sp": {
-          "source": ["cgame/cg_players.cpp:CG_DoSaber", "cgame/cg_players.cpp:CG_AddSaberBlade"],
-          "classification": "unresolved",
-          "notes": "Compare extension, shortening and active blade visibility against the rendered pose.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md",
-          "owner": "src/game/jkx/weapon/SaberPresentation.cpp:jkxSaberPresentation::Present"
+          "source": [
+            "cgame/cg_players.cpp:CG_DoSaber",
+            "cgame/cg_players.cpp:CG_AddSaberBlade"
+          ],
+          "classification": "common",
+          "notes": "Present consumes the animated blade pose and exposed length for visible geometry.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-saber-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/game/jkx/weapon/SaberPresentation.cpp:jkxSaberPresentation::Present",
+          "decisionOwner": "JKX"
         },
         "jk2mp": {
           "source": [
@@ -16432,12 +16549,17 @@
       "outcomes": {"rule": "Project marks from eligible blade contacts"},
       "variants": {
         "jk2sp": {
-          "source": ["cgame/cg_players.cpp:CG_CreateSaberMarks"],
-          "classification": "unresolved",
-          "notes": "Compare mark eligibility, endpoints and expiry independently of a clash flash.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md",
-          "owner": "src/game/jkx/weapon/SaberPresentation.cpp:jkxSaberPresentation::PresentScorch"
+          "source": [
+            "cgame/cg_players.cpp:CG_CreateSaberMarks"
+          ],
+          "classification": "common",
+          "notes": "PresentScorch gates marks on exposed blade contact and projects them through the renderer.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-saber-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/game/jkx/weapon/SaberPresentation.cpp:jkxSaberPresentation::PresentScorch",
+          "decisionOwner": "JKX"
         },
         "jk2mp": {
           "source": ["cgame/cg_players.c:CG_CreateSaberMarks"],
@@ -16467,12 +16589,17 @@
       "outcomes": {"rule": "Choose first-person saber presentation"},
       "variants": {
         "jk2sp": {
-          "source": ["cgame/cg_weapons.cpp:CG_AddViewWeapon"],
-          "classification": "unresolved",
-          "notes": "Check hilt orientation relative to the camera and its visibility during a throw.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md",
-          "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::PresentFirstPersonHilt"
+          "source": [
+            "cgame/cg_weapons.cpp:CG_AddViewWeapon"
+          ],
+          "classification": "specialized",
+          "notes": "The local view selects a first-person hilt separately from the world mount and suppresses it in cinematics.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-saber-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::PresentFirstPersonHilt",
+          "decisionOwner": "JKX"
         },
         "jk2mp": {
           "source": [
@@ -16511,12 +16638,20 @@
       "outcomes": {"rule": "Test strong attack momentum on contact"},
       "variants": {
         "jk2sp": {
-          "source": ["game/g_combat.cpp:G_CheckForStrongAttackMomentum"],
-          "classification": "unresolved",
-          "notes": "Compare momentum eligibility for strong cuts independently of damage scaling and guard power.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md",
-          "owner": "src/game/jkx/ai/JediTactics.h:CheckForStrongAttackMomentum"
+          "source": [
+            "game/g_combat.cpp:G_CheckForStrongAttackMomentum"
+          ],
+          "classification": "common",
+          "notes": "The wound path checks strong attack phase and the 750 ms start and return limits.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-combat-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/game/jkx/ai/JediTactics.h:CheckForStrongAttackMomentum",
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "game/g_combat.cpp:G_CheckForStrongAttackMomentum"
+          ]
         },
         "jk2mp": {
           "source": ["game/w_saber.c:CheckSaberDamage"],
@@ -16546,12 +16681,17 @@
       "outcomes": {"rule": "Handle the player's reaction to a nonlethal wound"},
       "variants": {
         "jk2sp": {
-          "source": ["game/g_combat.cpp:PlayerPain"],
-          "classification": "unresolved",
-          "notes": "Trace a nonlethal wound through the player reaction. NPC pain fixtures exercise a different actor path.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md",
-          "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::ReactToSaberWound"
+          "source": [
+            "game/g_combat.cpp:PlayerPain"
+          ],
+          "classification": "specialized",
+          "notes": "ReactToSaberWound handles the saber slice of player pain after native damage. Other PlayerPain branches remain unresolved.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-combat-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::ReactToSaberWound",
+          "decisionOwner": "JKX"
         },
         "jk2mp": {
           "source": [
@@ -16711,12 +16851,20 @@
       "outcomes": {"rule": "Cycle through available saber styles"},
       "variants": {
         "jk2sp": {
-          "source": ["game/g_svcmds.cpp:Svcmd_SaberAttackCycle_f"],
-          "classification": "unresolved",
-          "notes": "Check learned styles and wraparound independently of stance playback.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md",
-          "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::StorePlayerStyle"
+          "source": [
+            "game/g_svcmds.cpp:Svcmd_SaberAttackCycle_f"
+          ],
+          "classification": "specialized",
+          "notes": "The command cycles 1 through 3 without the retail equipped-weapon and pending-style handling.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-saber-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/game/jkx/weapon/WeaponSaber.cpp:SaberCommand",
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "game/g_svcmds.cpp:Svcmd_SaberAttackCycle_f"
+          ]
         },
         "jk2mp": {
           "source": ["game/g_cmds.c:Cmd_SaberAttackCycle_f"],
@@ -17848,12 +17996,19 @@
       "outcomes": {"rule": "Translate stored jump charge into launch velocity"},
       "variants": {
         "jk2sp": {
-          "source": ["game/wp_saber.cpp:ForceJumpCharge", "game/wp_saber.cpp:WP_GetVelocityForForceJump", "game/wp_saber.cpp:ForceJump"],
-          "classification": "unresolved",
-          "notes": "M125. Compare the NPC launch with player held ascent separately.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md",
-          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::JumpWithClearance"
+          "source": [
+            "game/wp_saber.cpp:ForceJumpCharge",
+            "game/wp_saber.cpp:WP_GetVelocityForForceJump",
+            "game/wp_saber.cpp:ForceJump"
+          ],
+          "classification": "specialized",
+          "notes": "Jedi evasion uses charge for launch velocity. Continuous player charge storage and directional release remain unresolved.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-force-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::JumpWithClearance",
+          "decisionOwner": "JKX"
         },
         "jk2mp": {
           "source": ["game/w_force.c:ForceJumpCharge", "game/w_force.c:WP_GetVelocityForForceJump", "game/w_force.c:ForceJump"],
@@ -17891,12 +18046,20 @@
       "outcomes": {"rule": "Start or release a bound player power"},
       "variants": {
         "jk2sp": {
-          "source": ["game/bg_pmove.cpp:PM_CheckForceUseButton"],
-          "classification": "unresolved",
-          "notes": "M129. Trace the campaign button edge through the selected binding.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md",
-          "owner": "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::UseJK2ForceBinding"
+          "source": [
+            "game/bg_pmove.cpp:PM_CheckForceUseButton"
+          ],
+          "classification": "specialized",
+          "notes": "Press latches the selected binding, release clears it and direct channels take precedence. Retail re-reads selection while held.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-force-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::UpdateJK2ForceBinding",
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "game/bg_pmove.cpp:PM_CheckForceUseButton"
+          ]
         },
         "jk2mp": {
           "excluded": "This outcome concerns campaign actors or script state.",

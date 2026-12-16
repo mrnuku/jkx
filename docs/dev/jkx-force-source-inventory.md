@@ -364,3 +364,9 @@ WP_InitForcePowers and WP_SpawnInitForcePowers separate rank admission from tran
 ## Outcast multiplayer reconciliation
 
 [ForceHeal](../../src/game/jkx/jk2mp/ForcePowers.h "ForceHeal") rejects invalid ranks, dead or full-health players and energy below 25. Accepted requests deduct 25 and cap healing at the health deficit. The paired rank observations establish healing amounts. Raven additionally calls WP_ForcePowerUsable. Full global activation and interruption behavior remains partial.
+
+## Outcast single-player reconciliation
+
+Outcast ForceSpeed rejects another activation during the timed effect. [ForceSpeed](../../src/game/jkx/gamesys/PlayerForce.inl "idPlayer::ForceSpeed") reserves early cancellation for Academy. Movement and time scaling revert once the deadline expires. Exact equality at a simulation tick remains untested.
+
+PM_CheckForceUseButton reads the selection while held. JKX latches it on press and clears it on release, so a change during a hold can differ. Jedi jump clearance uses charged launch velocity but does not establish full player ForceJumpCharge equivalence. No new runtime observations.
