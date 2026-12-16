@@ -78,3 +78,9 @@ The [2026-12-15 checkpoint run](jkx-mission-source-inventory.md#yavin-checkpoint
 ### Academy campaign paths
 
 [Named activation](../../src/game/jkx/sp/script/AffectEvents.inl "idEntity::ActivateNamedTargets") keeps the activator in a generation-checked handle and resolves each receiver again after signaling. [Binary mover use](../../src/game/Mover.cpp "idMover_Binary::Use_BinaryMover") governs reversal and the wait at the upper stop. These are separate from conversion of authored door flags. The Yavin toggle door provides a concrete use case without qualifying every door configuration.
+
+### Academy multiplayer lifts
+
+Both SP g_mover.cpp and MP g_mover.c implement binary travel and reversal. The Academy MP Use_BinaryMover schedules Use_BinaryMover_Go, including the additional opening offset and target2 callbacks at the upper stop. [Use_BinaryMover](../../src/game/Mover.cpp "idMover_Binary::Use_BinaryMover") independently handles reversal and upper wait through Q4 movement states. Its openWait delays the initial trip. Repeated activations during a delay, the 50 ms movement offset and callback equivalence remain unresolved.
+
+CTF1 on 08601acf2 spawned four of eight doors, neither platform and 18 triggers that only retained campaign aliases. No enemy was acquired over 145 seconds. WPFLAG_WAITFORFUNC held all four bots at or near lifts. The Academy arena importer now binds trigger targets to actual mover names, resolves START_OPEN and CRUSHER and sends SP_func_plat height, linear travel, one-second wait and milliseconds of delay to native idPlat. Door delays use seconds. Converted doors use local bounds for retail travel, excluding collision padding. The arena validator compares the native entity inventory against the emitted mover flags and links. Live riding and timed delivery require separate checks.

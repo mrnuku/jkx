@@ -228,6 +228,8 @@ struct mapScriptRunner_t {
 	float				 staticFrameYaw;
 	bool  usableCallback;
 	bool  slidingDoor;
+	bool				  platform;
+	float				  platformHeight;
 	bool			   mouseSpawner;
 	int					 beamTrainCount;
 	bool				 beamTrainLoop;

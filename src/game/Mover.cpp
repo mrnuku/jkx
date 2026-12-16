@@ -4667,8 +4667,8 @@ void idDoor::Spawn( void ) {
 	abs_movedir[1] = idMath::Fabs( movedir[ 1 ] );
 	abs_movedir[2] = idMath::Fabs( movedir[ 2 ] );
 	size = GetPhysics()->GetAbsBounds()[1] - GetPhysics()->GetAbsBounds()[0];
-	if ( spawnArgs.GetBool( "unpadded_travel" ) && gameLocal.world != NULL && !gameLocal.isMultiplayer &&
-		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
+	if ( spawnArgs.GetBool( "unpadded_travel" ) && gameLocal.world != NULL &&
+		 ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET || gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) ) {
 		const idBounds &localBounds = GetPhysics( )->GetBounds( );
 		size						= localBounds[ 1 ] - localBounds[ 0 ];
 	}
