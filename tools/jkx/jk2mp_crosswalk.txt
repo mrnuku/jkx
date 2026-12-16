@@ -536,7 +536,7 @@ G_RefreshNextMap U - No verified FFA equivalent assigned.
 G_LoadArenas U - No verified FFA equivalent assigned.
 G_GetArenaInfoByMap U - No verified FFA equivalent assigned.
 PlayerIntroSound U - No verified FFA equivalent assigned.
-G_AddRandomBot P persona.Select Automatic population uses the converted roster.
+G_AddRandomBot P input.SelectProfile Automatic population uses the converted roster.
 G_RemoveRandomBot N mgr.PickBotToRemove Native population manager chooses removal.
 G_CountHumanPlayers U - No verified FFA equivalent assigned.
 G_CountBotPlayers N mgr.NumBots Native slot accounting.
@@ -552,7 +552,7 @@ G_SpawnBots U - No verified FFA equivalent assigned.
 G_LoadBotsFromFile P conv.ExportBotRoster Reads the retail list until the stop marker.
 G_LoadBots P conv.ExportBotRoster Generates 28 selectable identities from effective archives.
 G_GetBotInfoByNumber U - No verified FFA equivalent assigned.
-G_GetBotInfoByName P persona.Find Resolves converted profiles by name.
+G_GetBotInfoByName P input.FindProfile Resolves converted profiles by name.
 G_InitBots U - No verified FFA equivalent assigned.
 [cgame/cg_ents.c]
 CG_PositionEntityOnTag U - Outside the bolt flight comparison.

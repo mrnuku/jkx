@@ -1,5 +1,42 @@
 #include "../../../Game_local.h"
+#include "../../../bots/Bot.h"
 #include "Bot.h"
+
+const idDict *jkxBot::FindProfile( const char *name ) {
+	if ( !name || !name[ 0 ] ) {
+		return NULL;
+	}
+	return gameLocal.FindEntityDefDict( va( "jk2mp_bot_%s", name ), false );
+}
+
+const char *jkxBot::SelectProfile( const char *name, const rvBot *bots ) {
+	const idDict *roster = gameLocal.FindEntityDefDict( "jk2mp_roster", false );
+	if ( !roster ) {
+		return NULL;
+	}
+	const char *selected  = NULL;
+	int			available = 0;
+	for ( int i = 0; i < roster->GetInt( "count" ); i++ ) {
+		const char *candidate = roster->GetString( va( "bot%d", i ) );
+		if ( name && name[ 0 ] && idStr::Icmp( name, candidate ) ) {
+			continue;
+		}
+		bool taken = false;
+		for ( int slot = 0; slot < MAX_CLIENTS; slot++ ) {
+			if ( bots[ slot ].IsActive( ) && !idStr::Icmp( bots[ slot ].GetName( ), candidate ) ) {
+				taken = true;
+				break;
+			}
+		}
+		if ( !taken && FindProfile( candidate ) ) {
+			available++;
+			if ( gameLocal.random.RandomInt( available ) == 0 ) {
+				selected = candidate;
+			}
+		}
+	}
+	return selected;
+}
 
 jkxBot &jkxBot::ForClient( int slot ) {
 	static jkxBot clients[ MAX_CLIENTS ];

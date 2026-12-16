@@ -1,8 +1,12 @@
 #pragma once
 
+class rvBot;
+
 // Server input state. Player execution still owns all resource and damage decisions.
 class jkxBot {
 public:
+	static const idDict *FindProfile( const char *name );
+	static const char *SelectProfile( const char *name, const rvBot *bots );
 	static jkxBot &ForClient( int slot );
 	void Reset( );
 	void BeginFrame( usercmd_t &cmd );
