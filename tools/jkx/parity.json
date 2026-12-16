@@ -3390,6 +3390,62 @@
       }
     },
     {
+      "id": "modes.ctf",
+      "area": "modes",
+      "weight": 3,
+      "outcomes": {
+        "spawns": "Separate initial and repeat team positions and select an available spawn",
+        "flags": "Take, drop, return and capture flags",
+        "score": "Award captures, assists and defense bonuses"
+      },
+      "variants": {
+        "jk2sp": {
+          "excluded": "No competitive CTF in the campaign.",
+          "reference": "jkx-modes-source-inventory.md#capture-the-flag-arenas"
+        },
+        "jk2mp": {
+          "source": [
+            "game/g_team.c:SelectRandomTeamSpawnPoint",
+            "game/g_team.c:SelectCTFSpawnPoint",
+            "game/g_team.c:Team_TouchEnemyFlag",
+            "game/g_team.c:Team_TouchOurFlag",
+            "game/g_team.c:Team_ReturnFlag",
+            "game/g_team.c:Team_FragBonuses"
+          ],
+          "classification": "common",
+          "notes": "Review Outcast CTF separately. Team pools are shared in retail.",
+          "status": {
+            "spawns": "open",
+            "flags": "open",
+            "score": "open"
+          },
+          "reference": "jkx-modes-source-inventory.md#capture-the-flag-arenas"
+        },
+        "jk3sp": {
+          "excluded": "No competitive CTF in the campaign.",
+          "reference": "jkx-modes-source-inventory.md#capture-the-flag-arenas"
+        },
+        "jk3mp": {
+          "source": [
+            "game/g_team.c:SelectRandomTeamSpawnPoint",
+            "game/g_team.c:SelectCTFSpawnPoint",
+            "game/g_team.c:Team_TouchEnemyFlag",
+            "game/g_team.c:Team_TouchOurFlag",
+            "game/g_team.c:Team_ReturnFlag",
+            "game/g_team.c:Team_FragBonuses"
+          ],
+          "classification": "common",
+          "notes": "Academy conversion preserves both team roles and the two native flag entities. Runtime selection, flag handling and scoring still need qualification.",
+          "status": {
+            "spawns": "open",
+            "flags": "open",
+            "score": "open"
+          },
+          "reference": "jkx-modes-source-inventory.md#capture-the-flag-arenas"
+        }
+      }
+    },
+    {
       "id": "modes.duel-start", "weight": 1, "area": "modes",
       "outcomes": {"location": "Prefer authored Duel positions before falling back to deathmatch starts"},
       "variants": {
