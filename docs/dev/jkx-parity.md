@@ -27,7 +27,7 @@ Each cell shows raw citations · reviewed / eligible definitions by primary sour
 |---|---:|---:|---:|---:|---:|
 | [Player](jkx-player-source-inventory.md) | 32 | 161 · 24/243 · 22/32 | 82 · 41/203 · 21/33 | 154 · 23/361 · 23.13/37 | 89 · 0/341 · 0/33 |
 | [Combat](jkx-combat-source-inventory.md) | 6 | 25 · 4/42 · 4/7 | 14 · 1/28 · 0/7 | 25 · 1/46 · 2/7 | 17 · 0/43 · 1/7 |
-| [World](jkx-world-source-inventory.md) | 20 | 136 · 18/291 · 16.33/27 | 124 · 0/160 · 0/18 | 142 · 4/340 · 10/30 | 130 · 2/280 · 0/20 |
+| [World](jkx-world-source-inventory.md) | 20 | 136 · 18/291 · 16.33/27 | 124 · 0/160 · 0/18 | 142 · 4/340 · 10/30 | 130 · 2/280 · 1/20 |
 | [Presentation](jkx-presentation-source-inventory.md) | 29 | 271 · 18/817 · 11.5/19 | 232 · 36/687 · 4/29 | 271 · 7/896 · 8.5/19 | 234 · 2/875 · 1/31 |
 | [Systems](jkx-systems-source-inventory.md) | 7 | 81 · 7/214 · 6.5/10 | 50 · 0/1060 · 0/5 | 117 · 2/762 · 3.5/10 | 62 · 0/1272 · 0/6 |
 | [Npc](jkx-npc-source-inventory.md) | 66 | 603 · 64/703 · 40.17/62 | 0 · N/A · 0/1 | 539 · 27/898 · 27.67/72 | 609 · 0/726 · 0/65 |
@@ -71,7 +71,7 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 | JK2SP | 367 | 244.83 | 32 | 0 | 1.5 | 88.67 | 55 | 0 | 0 | 0 |
 | JK2MP | 293 | 92.5 | 65.5 | 17 | 0 | 118 | 55.5 | 0 | 0 | 0 |
 | JK3SP | 423 | 215.74 | 66.42 | 2 | 1 | 137.83 | 42.93 | 0 | 0 | 0 |
-| JK3MP | 463 | 16.83 | 53.17 | 14 | 0 | 379 | 22.83 | 0 | 0 | 0 |
+| JK3MP | 463 | 17.83 | 52.17 | 14 | 0 | 379 | 23.83 | 0 | 0 | 0 |
 
 ## Academy SP outcome audit
 
@@ -101,7 +101,7 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Player | 0 | 0 | 0 | 0 | 34 | 0 | 0 |
 | Combat | 1 | 0 | 0 | 0 | 6 | 1 | 0 |
-| World | 0 | 3 | 0 | 0 | 17 | 0 | 0 |
+| World | 1 | 2 | 0 | 0 | 17 | 1 | 0 |
 | Presentation | 1 | 0 | 0 | 0 | 31 | 1 | 0 |
 | Systems | 0 | 0 | 0 | 0 | 6 | 0 | 0 |
 | Npc | 0 | 0 | 0 | 0 | 68 | 0 | 0 |
@@ -114,7 +114,7 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 | Modes | 2 | 11 | 0 | 0 | 10 | 2 | 0 |
 | Bots | 3 | 13 | 0 | 0 | 13 | 3 | 0 |
 | Vehicle | 0 | 0 | 4 | 0 | 0 | 0 | 0 |
-| Total | 18 | 53 | 9 | 0 | 386 | 15 | 0 |
+| Total | 19 | 52 | 9 | 0 | 386 | 16 | 0 |
 
 ## Decision ownership
 
