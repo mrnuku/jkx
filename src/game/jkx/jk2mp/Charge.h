@@ -12,14 +12,4 @@ struct rocketLock_t {
 		return now - lastSeen <= 500;
 	}
 };
-
-// PM_Weapon and thermalDetonatorExplode (JK2MP).
-struct thermalRule_t {
-	static constexpr int fuse	 = 3000;
-	static constexpr int warning = 500;
-
-	static bool Release( int heldMsec ) {
-		return heldMsec > 5000;
-	}
-};
 }

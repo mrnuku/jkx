@@ -1,6 +1,6 @@
 #include "../../Game_local.h"
 #include "ThermalProjectile.h"
-#include "../jk2mp/Charge.h"
+#include "../mp/Charge.h"
 
 static const idEventDef EV_ThermalThink( "<thermalThink>" );
 

@@ -107,4 +107,14 @@ constexpr int MinimumAmmo( weapon_t weapon ) {
 constexpr bool WeaponSelectable( weapon_t weapon, int ammo, bool planted ) {
 	return ammo < 0 || ammo >= MinimumAmmo( weapon ) || ( weapon == weapon_t::WP_DET_PACK && planted );
 }
+
+// Both MP titles share the countdown. Only Outcast calls Release from the input path.
+struct thermalRule_t {
+	static constexpr int fuse	 = 3000;
+	static constexpr int warning = 500;
+
+	static bool Release( int heldMsec ) {
+		return heldMsec > 5000;
+	}
+};
 }
