@@ -9226,9 +9226,193 @@
     {
       "id": "saber.transition", "weight": 1, "area": "saber",
       "outcomes": {"range": "Recognize the inclusive transition move range"},
+      "blockMap": [
+        {
+          "id": "saber.transition.sp.1",
+          "mode": "sp",
+          "label": "Classify the transition interval",
+          "relationship": "common",
+          "jk2": [
+            {
+              "symbol": "game/bg_panimate.cpp:PM_SaberInTransition"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/bg_panimate.cpp:PM_SaberInTransition"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1",
+              "descriptor": {
+                "file": "src/game/jkx/weapon/SaberMoveController.cpp",
+                "function": "jkxSaberMoveController::Phase",
+                "usr": "c:@S@jkxSaberMoveController@F@Phase#$@N@jkx@E@saberMoveName_t#S",
+                "kind": "If",
+                "context": [
+                  "CXXMethod",
+                  "Compound"
+                ],
+                "line": 410,
+                "column": 2,
+                "endLine": 412,
+                "endColumn": 3,
+                "provisional": false,
+                "fingerprint": "5ccc8d9f0183577e3110f023a7da63db3df9027dbda973d3f0ea0807735dc8c5",
+                "structure": "37f562878c9a2d395d40bbf1feeb369ba2e921c54ce0194673bcf5983b938620",
+                "before": "25a618a98b1ac46cd5ddec772d4f1cd93c6783f93eb6e6da3ed59f1e9465e8b2",
+                "after": "6624a027f3bf478795b26736b7e736a0bac98e2f7ee79c86ed0c9989884a55a1",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_T1_BR__R",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_T1_BR__R"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_T1_BL__L",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_T1_BL__L"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "PHASE_TRANSITION",
+                    "usr": "c:@S@jkxSaberMoveController@E@phase_t@PHASE_TRANSITION"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "saber.transition.sp.2",
+          "mode": "sp",
+          "label": "Include starts and eligible returns",
+          "relationship": "common",
+          "jk2": [
+            {
+              "symbol": "game/bg_panimate.cpp:PM_SaberInTransitionAny"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/bg_panimate.cpp:PM_SaberInTransitionAny"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/weapon/SaberMoveData.h:SaberInTransitionAny",
+              "descriptor": {
+                "file": "src/game/jkx/weapon/SaberMoveData.h",
+                "function": "jkx::SaberInTransitionAny",
+                "usr": "c:@N@jkx@F@SaberInTransitionAny#$@N@jkx@E@saberMoveName_t#",
+                "kind": "Function",
+                "context": [],
+                "line": 294,
+                "column": 1,
+                "endLine": 298,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "84f0ceded8e6a479e89f1413c6e5f4ca7d448272c9ce5843a93685532e52c2f8",
+                "structure": "05ead7ed2615c8d83d95de52cd86b96a6ad50d1fb93429708c8892837cabb94c",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "cut",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_S_TL2BR",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_S_TL2BR"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cut",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_S_T2B",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_S_T2B"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cut",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_R_TL2BR",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_R_TL2BR"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cut",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_T1_BR__R",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_T1_BR__R"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cut",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_T1_BL__L",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_T1_BL__L"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "The narrow test belongs to Phase. The combined predicate is a separate helper.",
+              "evidence": "jkx-saber-source-inventory.md#sp-phase-and-transition-review",
+              "bindings": {
+                "game/bg_panimate.cpp:PM_SaberInTransition": [
+                  "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1"
+                ],
+                "game/bg_panimate.cpp:PM_SaberInTransitionAny": [
+                  "src/game/jkx/weapon/SaberMoveData.h:SaberInTransitionAny"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "JKX tests ranges inline. The combined predicate uses the Outcast return bound for both titles.",
+              "evidence": "jkx-saber-source-inventory.md#sp-phase-and-transition-review"
+            },
+            "behavior": {
+              "result": "matched",
+              "notes": "The transition interval agrees in both games. Only Outcast limits the wider predicate to the first of seven returns.",
+              "evidence": "jkx-saber-source-inventory.md#sp-phase-and-transition-review"
+            }
+          },
           "decisionOwner": "JKX",
           "source": ["game/bg_panimate.cpp:PM_SaberInTransition", "game/bg_panimate.cpp:PM_SaberInTransitionAny"],
           "classification": "common",
@@ -9250,7 +9434,31 @@
           "reviewed": ["game/bg_saber.c:PM_SaberInTransition"]
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "The narrow test belongs to Phase. The combined predicate is a separate helper.",
+              "evidence": "jkx-saber-source-inventory.md#sp-phase-and-transition-review",
+              "bindings": {
+                "game/bg_panimate.cpp:PM_SaberInTransition": [
+                  "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1"
+                ],
+                "game/bg_panimate.cpp:PM_SaberInTransitionAny": [
+                  "src/game/jkx/weapon/SaberMoveData.h:SaberInTransitionAny"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "different",
+              "notes": "JKX tests ranges inline. The combined predicate uses the Outcast return bound for both titles.",
+              "evidence": "jkx-saber-source-inventory.md#sp-phase-and-transition-review"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "The transition interval agrees in both games. Only Outcast limits the wider predicate to the first of seven returns.",
+              "evidence": "jkx-saber-source-inventory.md#sp-phase-and-transition-review"
+            }
+          },
           "source": [
             "game/bg_panimate.cpp:PM_SaberInTransition",
             "game/bg_panimate.cpp:PM_SaberInTransitionAny"
@@ -21187,9 +21395,362 @@
     {
       "id": "saber.phase", "weight": 1, "area": "saber",
       "outcomes": {"rule": "Distinguish recoil from attack and recovery"},
+      "blockMap": [
+        {
+          "id": "saber.phase.sp.1",
+          "mode": "sp",
+          "label": "Classify attacks, starts, guard, return, recoil and special states",
+          "relationship": "common",
+          "jk2": [
+            {
+              "symbol": "game/bg_panimate.cpp:PM_SaberInIdle"
+            },
+            {
+              "symbol": "game/bg_panimate.cpp:PM_SaberInAttack"
+            },
+            {
+              "symbol": "game/bg_panimate.cpp:PM_SaberInTransition"
+            },
+            {
+              "symbol": "game/bg_panimate.cpp:PM_SaberInStart"
+            },
+            {
+              "symbol": "game/bg_panimate.cpp:PM_SaberInReturn"
+            },
+            {
+              "symbol": "game/bg_panimate.cpp:PM_SaberInBounce"
+            },
+            {
+              "symbol": "game/bg_panimate.cpp:PM_SaberInDeflect"
+            },
+            {
+              "symbol": "game/bg_panimate.cpp:PM_SaberInParry"
+            },
+            {
+              "symbol": "game/bg_panimate.cpp:PM_SaberInKnockaway"
+            },
+            {
+              "symbol": "game/bg_panimate.cpp:PM_SaberInReflect"
+            },
+            {
+              "symbol": "game/bg_panimate.cpp:PM_SaberInSpecial"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/bg_panimate.cpp:PM_SaberInIdle"
+            },
+            {
+              "symbol": "game/bg_panimate.cpp:PM_SaberInAttack"
+            },
+            {
+              "symbol": "game/bg_panimate.cpp:PM_SaberInTransition"
+            },
+            {
+              "symbol": "game/bg_panimate.cpp:PM_SaberInStart"
+            },
+            {
+              "symbol": "game/bg_panimate.cpp:PM_SaberInReturn"
+            },
+            {
+              "symbol": "game/bg_panimate.cpp:PM_SaberInBounce"
+            },
+            {
+              "symbol": "game/bg_panimate.cpp:PM_SaberInDeflect"
+            },
+            {
+              "symbol": "game/bg_panimate.cpp:PM_SaberInParry"
+            },
+            {
+              "symbol": "game/bg_panimate.cpp:PM_SaberInKnockaway"
+            },
+            {
+              "symbol": "game/bg_panimate.cpp:PM_SaberInReflect"
+            },
+            {
+              "symbol": "game/bg_panimate.cpp:PM_SaberInSpecial"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1",
+              "descriptor": {
+                "file": "src/game/jkx/weapon/SaberMoveController.cpp",
+                "function": "jkxSaberMoveController::Phase",
+                "usr": "c:@S@jkxSaberMoveController@F@Phase#$@N@jkx@E@saberMoveName_t#S",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 399,
+                "column": 1,
+                "endLine": 423,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "7522d644c7ab89099e462bfbc07bc9a093cedd2a0d49d35ff1883245937d6758",
+                "structure": "682f9e383512c7362aaa192413aad699a8635b59af6c877d0f6b70f91d2bb31c",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_S_TL2BR",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_S_TL2BR"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_S_T2B",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_S_T2B"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "PHASE_START",
+                    "usr": "c:@S@jkxSaberMoveController@E@phase_t@PHASE_START"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_A_TL2BR",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_A_TL2BR"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_A_T2B",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_A_T2B"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "PHASE_STRIKE",
+                    "usr": "c:@S@jkxSaberMoveController@E@phase_t@PHASE_STRIKE"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_A_BACKSTAB",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_A_BACKSTAB"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_A_FLIP_SLASH",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_A_FLIP_SLASH"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_JUMPATTACK_CART_LEFT",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_JUMPATTACK_CART_LEFT"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_MOVE_MAX",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_MOVE_MAX"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "PHASE_SPECIAL",
+                    "usr": "c:@S@jkxSaberMoveController@E@phase_t@PHASE_SPECIAL"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_T1_BR__R",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_T1_BR__R"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_T1_BL__L",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_T1_BL__L"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "PHASE_TRANSITION",
+                    "usr": "c:@S@jkxSaberMoveController@E@phase_t@PHASE_TRANSITION"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_V1_BR",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_V1_BR"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_REFLECT_LL",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_REFLECT_LL"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "PHASE_GUARD",
+                    "usr": "c:@S@jkxSaberMoveController@E@phase_t@PHASE_GUARD"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_B1_BR",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_B1_BR"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_D1_B_",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_D1_B_"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "PHASE_RECOIL",
+                    "usr": "c:@S@jkxSaberMoveController@E@phase_t@PHASE_RECOIL"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_R_TL2BR",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_R_TL2BR"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_R_T2B",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_R_T2B"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "PHASE_RETURN",
+                    "usr": "c:@S@jkxSaberMoveController@E@phase_t@PHASE_RETURN"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "PHASE_NONE",
+                    "usr": "c:@S@jkxSaberMoveController@E@phase_t@PHASE_NONE"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "merged",
+              "notes": "Eleven overlapping retail predicates converge on the typed phase classifier.",
+              "evidence": "jkx-saber-source-inventory.md#sp-phase-and-transition-review",
+              "bindings": {
+                "game/bg_panimate.cpp:PM_SaberInIdle": [
+                  "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1"
+                ],
+                "game/bg_panimate.cpp:PM_SaberInAttack": [
+                  "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1"
+                ],
+                "game/bg_panimate.cpp:PM_SaberInTransition": [
+                  "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1"
+                ],
+                "game/bg_panimate.cpp:PM_SaberInStart": [
+                  "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1"
+                ],
+                "game/bg_panimate.cpp:PM_SaberInReturn": [
+                  "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1"
+                ],
+                "game/bg_panimate.cpp:PM_SaberInBounce": [
+                  "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1"
+                ],
+                "game/bg_panimate.cpp:PM_SaberInDeflect": [
+                  "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1"
+                ],
+                "game/bg_panimate.cpp:PM_SaberInParry": [
+                  "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1"
+                ],
+                "game/bg_panimate.cpp:PM_SaberInKnockaway": [
+                  "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1"
+                ],
+                "game/bg_panimate.cpp:PM_SaberInReflect": [
+                  "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1"
+                ],
+                "game/bg_panimate.cpp:PM_SaberInSpecial": [
+                  "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Callers also inspect the move ID for idle, guard and downward deflection distinctions.",
+              "evidence": "jkx-saber-source-inventory.md#sp-phase-and-transition-review"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "The broad phase partition separates attack, recoil and recovery, but cannot alone reproduce the overlapping retail tests.",
+              "evidence": "jkx-saber-source-inventory.md#sp-phase-and-transition-review"
+            }
+          },
           "source": [
             "game/bg_panimate.cpp:PM_SaberInIdle",
             "game/bg_panimate.cpp:PM_SaberInAttack",
@@ -21224,7 +21785,58 @@
           "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Successor"
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "merged",
+              "notes": "Eleven overlapping retail predicates converge on the typed phase classifier.",
+              "evidence": "jkx-saber-source-inventory.md#sp-phase-and-transition-review",
+              "bindings": {
+                "game/bg_panimate.cpp:PM_SaberInIdle": [
+                  "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1"
+                ],
+                "game/bg_panimate.cpp:PM_SaberInAttack": [
+                  "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1"
+                ],
+                "game/bg_panimate.cpp:PM_SaberInTransition": [
+                  "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1"
+                ],
+                "game/bg_panimate.cpp:PM_SaberInStart": [
+                  "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1"
+                ],
+                "game/bg_panimate.cpp:PM_SaberInReturn": [
+                  "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1"
+                ],
+                "game/bg_panimate.cpp:PM_SaberInBounce": [
+                  "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1"
+                ],
+                "game/bg_panimate.cpp:PM_SaberInDeflect": [
+                  "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1"
+                ],
+                "game/bg_panimate.cpp:PM_SaberInParry": [
+                  "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1"
+                ],
+                "game/bg_panimate.cpp:PM_SaberInKnockaway": [
+                  "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1"
+                ],
+                "game/bg_panimate.cpp:PM_SaberInReflect": [
+                  "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1"
+                ],
+                "game/bg_panimate.cpp:PM_SaberInSpecial": [
+                  "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Callers also inspect the move ID for idle, guard and downward deflection distinctions.",
+              "evidence": "jkx-saber-source-inventory.md#sp-phase-and-transition-review"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "The broad phase partition separates attack, recoil and recovery, but cannot alone reproduce the overlapping retail tests.",
+              "evidence": "jkx-saber-source-inventory.md#sp-phase-and-transition-review"
+            }
+          },
           "source": [
             "game/bg_panimate.cpp:PM_SaberInIdle",
             "game/bg_panimate.cpp:PM_SaberInAttack",
