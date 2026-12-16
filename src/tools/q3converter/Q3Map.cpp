@@ -1900,6 +1900,38 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			return false;
 		}
 		const mapScriptRunner_t &runner = settings.scriptRunners[ i ];
+		if ( runner.siegeTarget ) {
+			out.Text( "{\n\"classname\" \"siege_target\"\n\"name\" \"q3_siege_" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"q3_source_entity\" \"" );
+			out.Integer( runner.sourceEntity );
+			out.Text( "\"\n\"source_targetname\" \"" );
+			out.Text( runner.targetName );
+			out.Text( "\"\n\"source_target\" \"" );
+			out.Text( runner.relayTarget );
+			out.Text( "\"\n" );
+			if ( runner.siegeObjective ) {
+				out.Text( "\"side\" \"" );
+				out.Integer( runner.siegeSide );
+				out.Text( "\"\n\"objective\" \"" );
+				out.Integer( runner.siegeObjective );
+				out.Text( "\"\n" );
+				if ( runner.radarHidden ) {
+					out.Text( "\"startOffRadar\" \"1\"\n" );
+				}
+			} else if ( runner.counter ) {
+				out.Text( "\"count\" \"" );
+				out.Integer( runner.count );
+				out.Text( "\"\n\"counter_target2\" \"" );
+				out.Text( runner.counterTarget2 );
+				out.Text( "\"\n" );
+			} else if ( runner.wait == -1 ) {
+				out.Text( "\"wait\" \"-1\"\n" );
+			}
+			out.VectorKey( "origin", runner.origin );
+			out.Text( "}\n" );
+			continue;
+		}
 		if ( runner.aimPropModel > 0 ) {
 			bspModel_t model;
 			if ( !bsp.ReadModel( runner.aimPropModel, model ) || model.surfaceCount != 0 || model.brushCount != 1 ) {

@@ -132,6 +132,10 @@ struct mapScriptRunner_t {
 	bool  runOnActivator;
 	bool  changesActiveState;
 	bool  activeState;
+	bool				  siegeTarget;
+	int					  siegeSide;
+	int					  siegeObjective;
+	bool				  radarHidden;
 	bool  counter;
 	bool  checkpoint;
 	bool				  secret;

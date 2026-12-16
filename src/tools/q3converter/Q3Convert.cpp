@@ -10541,8 +10541,9 @@ static const char *AcademyCinematicCast( const entityView_t &entities, const ent
 	return NULL;
 }
 
-static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const char *scene, bool multiplayer,
+static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const char *scene, const arena_t &arena,
 								campaignRunners_t &campaign, uint64_t &work ) {
+	const bool		 multiplayer = !arena.longName.IsEmpty( );
 	entityView_t	 entities;
 	entitySettings_t limits;
 	limits.limits.maximumReferences = work;
@@ -10602,8 +10603,11 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		const bool door			= entities.Equal( *type, "func_door" );
 		const bool platform		= multiplayer && entities.Equal( *type, "func_plat" );
 		const bool brush		= usable || mover || trigger || breakable || hurt || door || platform;
-		if ( !cast && !counter && !howler && !trooper && !fx && !brush && !activate && !checkpoint && !rosh &&
-			 !placed && !tag && !exit && !goal && !entities.Equal( *type, "target_scriptrunner" ) ) {
+		const bool relay		= arena.siege && entities.Equal( *type, "target_relay" );
+		const bool objective	= arena.siege && entities.Equal( *type, "info_siege_objective" );
+		if ( !relay && !objective && !cast && !counter && !howler && !trooper && !fx && !brush && !activate &&
+			 !checkpoint && !rosh && !placed && !tag && !exit && !goal &&
+			 !entities.Equal( *type, "target_scriptrunner" ) ) {
 			continue;
 		}
 		mapScriptRunner_t runner = { };
@@ -10629,6 +10633,42 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			if ( !ReadAcademyEffect( entities, i, runner ) ) {
 				common->Printf( "Academy deferred fx_runner %d\n", i );
 				continue;
+			}
+			campaign.entries.Append( runner );
+			continue;
+		}
+		runner.siegeTarget = arena.siege && ( counter || relay || objective );
+		if ( relay || objective ) {
+			float flags;
+			if ( !RunnerText( entities, i, "target", runner.relayTarget, sizeof( runner.relayTarget ) ) ||
+				 !entities.Scalar( i, "spawnflags", flags, found ) ) {
+				return false;
+			}
+			if ( !found ) {
+				flags = 0;
+			}
+			if ( objective ) {
+				float side;
+				float number;
+				if ( ( flags != 0 && flags != 8 ) || !entities.Scalar( i, "side", side, found ) || !found ||
+					 ( side != 1 && side != 2 ) || !entities.Scalar( i, "objective", number, found ) || !found ||
+					 number < 1 || number > 16 || number != int( number ) ||
+					 !arena.sides[ int( side ) - 1 ].objectives[ int( number ) - 1 ].present ) {
+					common->Warning( "jkxQ3Convert: invalid Siege objective entity %d", i );
+					return false;
+				}
+				runner.siegeSide	  = int( side );
+				runner.siegeObjective = int( number );
+				runner.radarHidden	  = flags == 8;
+			} else {
+				if ( flags != 0 || !runner.relayTarget[ 0 ] || entities.Find( i, "usescript" ) ||
+					 !entities.Scalar( i, "wait", runner.wait, found ) ) {
+					common->Warning( "jkxQ3Convert: unsupported Siege relay %d", i );
+					return false;
+				}
+				if ( !found ) {
+					runner.wait = 0;
+				}
 			}
 			campaign.entries.Append( runner );
 			continue;
@@ -12247,7 +12287,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				return;
 			}
 		} else if ( outputNamespace.academy && modelIndex == 0 && !refreshMap &&
-					!ReadAcademyScenery( bsp, assets, stem, !arena.longName.IsEmpty( ), campaign, remainingWork ) ) {
+					!ReadAcademyScenery( bsp, assets, stem, arena, campaign, remainingWork ) ) {
 			common->Warning( "jkxQ3Convert: Academy scene preparation failed" );
 			return;
 		}
