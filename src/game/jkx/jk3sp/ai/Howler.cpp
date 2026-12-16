@@ -1,0 +1,284 @@
+#include "../../../Game_local.h"
+#include "Howler.h"
+#include "../../OutcastRandom.h"
+
+CLASS_DECLARATION( jkxNPC, jkxHowler )
+END_CLASS
+
+CLASS_STATES_DECLARATION( jkxHowler )
+STATE( "State_Combat", jkxHowler::State_Howler )
+END_CLASS_STATES
+
+namespace {
+int Draw( int low, int high ) {
+	return low + jk2::RandomInteger( gameLocal.random, high - low + 1 );
+}
+}
+
+bool jkxHowler::Bolt( const char *name, idVec3 &origin ) {
+	const jointHandle_t joint = animator.GetJointHandle( name );
+	idMat3				axis;
+	return joint != INVALID_JOINT && GetJointWorldTransform( joint, gameLocal.time, origin, axis );
+}
+
+void jkxHowler::TryDamage( bool tongue, int damage ) {
+	idVec3 start	 = physicsObj.GetAbsBounds( ).GetCenter( );
+	idVec3 direction = viewAxis[ 0 ];
+	idVec3 end		 = start + direction * 108.0f;
+	if ( tongue ) {
+		if ( !Bolt( "Tongue01", start ) || !Bolt( "Tongue08", end ) ) {
+			return;
+		}
+		direction = end - start;
+		direction.Normalize( );
+		end += direction * 16;
+	}
+	trace_t trace;
+	gameLocal.TracePoint( this, trace, start, end, MASK_SHOT_BOUNDINGBOX, this );
+	if ( trace.fraction < 1 ) {
+		idEntity *hit = gameLocal.entities[ trace.c.entityNum ];
+		if ( hit && hit->fl.takedamage && !hit->IsType( Type ) ) {
+			hit->Damage( this, this, direction, "damage_howler", damage, INVALID_JOINT );
+		}
+	}
+}
+
+void jkxHowler::Howl( ) {
+	idVec3 origin;
+	if ( !Bolt( "Jaw_Bone", origin ) ) {
+		return;
+	}
+	if ( !spawnArgs.GetBool( "howling" ) ) {
+		StartSound( "snd_howl", SND_CHANNEL_VOICE, 0, false, NULL );
+		spawnArgs.SetBool( "howling", true );
+	}
+	const float radius = ( spawnArgs.GetInt( "spawnflags" ) & 1 ) ? 256.0f : 128.0f;
+	idEntity   *targets[ 128 ];
+	const int	count =
+		gameLocal.EntitiesTouchingBounds( this, idBounds( origin ).Expand( radius ), MASK_ALL, targets, 128 );
+	for ( int i = 0; i < count; ++i ) {
+		idEntity *target = targets[ i ];
+		if ( !target->IsType( idActor::Type ) || target->IsType( Type ) || target->health <= 0 ) {
+			continue;
+		}
+		const float distance = ( target->GetPhysics( )->GetAbsBounds( ).GetCenter( ) - origin ).LengthSqr( );
+		if ( distance < radius * radius * 0.25f && Draw( 0, idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ) ) ) {
+			target->Damage( this, this, vec3_origin, "damage_howler", 1, INVALID_JOINT );
+		}
+	}
+}
+
+void jkxHowler::Attack( float distance ) {
+	const int now = gameLocal.time;
+	if ( now >= spawnArgs.GetInt( "attacking" ) ) {
+		StopMove( MOVE_STATUS_DONE );
+		const int	attack = distance <= 54 && EnemyDown( )	 ? 2
+							 : !Draw( 0, 4 )				 ? 3
+							 : distance > 54 && Draw( 0, 1 ) ? 1
+															 : 2;
+		const char *clip   = attack == 3 ? "howl" : attack == 1 ? "melee_attack" : "tongue";
+		const int	anim   = animator.GetAnim( clip );
+		if ( !anim ) {
+			gameLocal.Warning( "Missing Howler animation %s on %s", clip, GetName( ) );
+			return;
+		}
+		animator.PlayAnim( ANIMCHANNEL_ALL, anim, now, 0 );
+		if ( attack == 1 ) {
+			physicsObj.SetLinearVelocity( viewAxis[ 0 ] * ( distance * 3 ) + idVec3( 0, 0, 200 ) );
+		}
+		const int end = now + animator.AnimLength( anim );
+		spawnArgs.SetInt( "howlerAttack", attack );
+		spawnArgs.SetInt( "attackStart", now );
+		spawnArgs.SetInt( "attackEnd", end );
+		spawnArgs.SetInt( "attacking", end + ( spawnArgs.GetBool( "berserk" ) ? 0 : Draw( 0, 1500 ) ) );
+		spawnArgs.SetBool( "howling", false );
+		spawnArgs.SetInt( "walking", 0 );
+		spawnArgs.SetInt( "running", end + 5000 );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "HOWLER_ATTACK actor=%s clip=%s distance=%.1f end=%d\n", GetName( ), clip, distance,
+							  end );
+		}
+	}
+	const int elapsed = now - spawnArgs.GetInt( "attackStart" );
+	const int left	  = spawnArgs.GetInt( "attackEnd" ) - now;
+	const int attack  = spawnArgs.GetInt( "howlerAttack" );
+	const int damage  = spawnArgs.GetBool( "berserk" ) ? 5 : 2;
+	if ( left <= 0 ) {
+		Gait( "idle" );
+	} else if ( attack == 1 && elapsed >= 800 && left > 650 ) {
+		TryDamage( false, damage );
+	} else if ( attack == 2 && elapsed >= 550 && left > 350 ) {
+		TryDamage( true, damage );
+	} else if ( attack == 3 && elapsed >= 950 && left > 1800 ) {
+		Howl( );
+	}
+}
+
+bool jkxHowler::EnemyDown( ) const {
+	idAnimator *other = enemy.ent ? enemy.ent->GetAnimator( ) : NULL;
+	return other && jk2::InKnockdown( *other->CurrentAnim( ANIMCHANNEL_LEGS ), gameLocal.time );
+}
+
+bool jkxHowler::TryJump( const idVec3 &offset ) {
+	if ( gameLocal.time < spawnArgs.GetInt( "jumpNextCheckTime" ) || !enemy.ent->GetPhysics( )->HasGroundContacts( ) ) {
+		return false;
+	}
+	spawnArgs.SetInt( "jumpNextCheckTime", gameLocal.time + Draw( 1000, 3000 ) );
+	if ( offset.ToVec2( ).LengthSqr( ) > 400 * 400 || offset.z < -256 ) {
+		return false;
+	}
+	const int	 anim  = animator.GetAnim( "jump" );
+	const idVec3 start = physicsObj.GetOrigin( );
+	const idVec3 goal  = enemy.ent->GetPhysics( )->GetOrigin( );
+	const float	 speed = idMath::ClampFloat( 30, 500, offset.Length( ) );
+	for ( float trial = speed; anim && trial <= 500; trial += 50 ) {
+		idVec3 aim;
+		if ( PredictTrajectory( start, goal, trial, physicsObj.GetGravity( ), physicsObj.GetClipModel( ),
+								physicsObj.GetClipMask( ), 256, this, enemy.ent, 0, aim ) &&
+			 aim.z > 0 ) {
+			StopMove( MOVE_STATUS_DONE );
+			TurnToward( goal );
+			animator.PlayAnim( ANIMCHANNEL_ALL, anim, gameLocal.time, 0 );
+			physicsObj.SetLinearVelocity( aim * trial );
+			return true;
+		}
+	}
+	return false;
+}
+
+void jkxHowler::Gait( const char *name ) {
+	const int anim = animator.GetAnim( name );
+	if ( anim && animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) != anim ) {
+		animator.CycleAnim( ANIMCHANNEL_ALL, anim, gameLocal.time, 80 );
+	}
+}
+
+void jkxHowler::ApplyScriptMoveSpeed( idVec3 &delta ) const {
+	if ( aifl.scripted || !move.fl.moving || !CanMove( ) ) {
+		jkxNPC::ApplyScriptMoveSpeed( delta );
+		return;
+	}
+	// The Howler's GLA locomotion clips run in place. Follow Q4's steering result.
+	idVec3 direction = move.seekPos - physicsObj.GetOrigin( );
+	direction.z		 = 0;
+	direction.Normalize( );
+	const bool walk = spawnArgs.GetInt( "walking" ) > gameLocal.time;
+	delta = direction * ( spawnArgs.GetFloat( walk ? "walk_speed" : "run_speed" ) * MS2SEC( gameLocal.msec ) );
+}
+
+stateResult_t jkxHowler::State_Howler( const stateParms_t &parms ) {
+	if ( !AcademyBehavior( ) || aifl.scripted || CinematicOwnsBehavior( ) ) {
+		return State_DefaultCombat( parms );
+	}
+	const int now = gameLocal.time;
+	if ( health <= 0 || IsFrozenSolid( ) || now < spawnArgs.GetInt( "takingPain" ) ) {
+		return SRESULT_WAIT;
+	}
+	move.fl.allowAnimMove = true;
+	if ( now < spawnArgs.GetInt( "howlerThink" ) ) {
+		return SRESULT_WAIT;
+	}
+	spawnArgs.SetInt( "howlerThink", now + 100 );
+	if ( now < spawnArgs.GetInt( "attacking" ) ) {
+		Attack( 0 );
+		return SRESULT_WAIT;
+	}
+	if ( enemy.ent && enemy.ent->health <= 0 ) {
+		ClearEnemy( true );
+	}
+	if ( !enemy.ent ) {
+		CheckForEnemy( true, false );
+		if ( !enemy.ent ) {
+			Gait( move.fl.moving ? "walk" : "idle" );
+			return SRESULT_WAIT;
+		}
+	}
+	const idVec3 offset	  = enemy.ent->GetPhysics( )->GetOrigin( ) - physicsObj.GetOrigin( );
+	const float	 distance = offset.ToVec2( ).Length( );
+	const bool	 visible  = CanSee( enemy.ent, false );
+	if ( now >= spawnArgs.GetInt( "aggressionDecay" ) ) {
+		spawnArgs.SetInt( "aggression", Max( 0, spawnArgs.GetInt( "aggression", "3" ) - 1 ) );
+		spawnArgs.SetInt( "aggressionDecay", now + 500 );
+	}
+	if ( now < spawnArgs.GetInt( "flee" ) || now < spawnArgs.GetInt( "retreating" ) ) {
+		if ( distance < 300 && move.moveCommand != MOVE_OUT_OF_RANGE && !MoveOutOfRange( enemy.ent, 300, 128 ) ) {
+			spawnArgs.SetInt( "aggression", spawnArgs.GetInt( "aggression" ) + 3 );
+		}
+		Gait( move.fl.moving ? "walk" : "idle" );
+		return SRESULT_WAIT;
+	}
+	if ( spawnArgs.GetInt( "flee" ) ) {
+		spawnArgs.SetBool( "berserk", visible );
+		if ( !visible ) {
+			spawnArgs.SetInt( "standing", now + Draw( 3000, 10000 ) );
+			StopMove( MOVE_STATUS_DONE );
+		}
+		spawnArgs.Delete( "flee" );
+	}
+	if ( !spawnArgs.GetBool( "berserk" ) && spawnArgs.GetInt( "aggression" ) >= Draw( 75, 125 ) ) {
+		spawnArgs.SetBool( "berserk", true );
+	}
+	if ( !physicsObj.OnGround( ) ) {
+		if ( animator.CurrentAnim( ANIMCHANNEL_ALL )->AnimNum( ) == animator.GetAnim( "jump" ) ) {
+			TryDamage( false, 10 );
+		}
+		return SRESULT_WAIT;
+	}
+	if ( visible && distance <= ( EnemyDown( ) ? 54 : 128 ) ) {
+		TurnToward( enemy.ent->GetPhysics( )->GetOrigin( ) );
+		Attack( distance );
+	} else {
+		if ( now < spawnArgs.GetInt( "standing" ) ) {
+			Gait( "idle" );
+			return SRESULT_WAIT;
+		}
+		if ( now >= spawnArgs.GetInt( "walking" ) && now >= spawnArgs.GetInt( "running" ) ) {
+			if ( !spawnArgs.GetBool( "berserk" ) && Draw( 0, 2 ) ) {
+				spawnArgs.SetInt( "walking", now + Draw( 4000, 8000 ) );
+			} else {
+				spawnArgs.SetInt( "running", now + Draw( 2500, 5000 ) );
+			}
+		}
+		if ( ( move.fl.blocked || ( !visible && !Draw( 0, spawnArgs.GetBool( "berserk" ) ? 3 : 10 ) ) ||
+			   !MoveToEnemy( ) ) &&
+			 TryJump( offset ) ) {
+			return SRESULT_WAIT;
+		}
+		Gait( now < spawnArgs.GetInt( "walking" ) ? "walk" : "run" );
+	}
+	return SRESULT_WAIT;
+}
+
+bool jkxHowler::Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) {
+	if ( spawnArgs.GetBool( "berserk" ) ) {
+		return false;
+	}
+	const bool result = jkxNPC::Pain( inflictor, attacker, damage, dir, location );
+	if ( health <= 0 || aifl.scripted || CinematicOwnsBehavior( ) ) {
+		return result;
+	}
+	const int now = gameLocal.time;
+	spawnArgs.SetInt( "aggression", spawnArgs.GetInt( "aggression", "3" ) + damage );
+	spawnArgs.SetInt( "attacking", 0 );
+	if ( spawnArgs.GetBool( "howling" ) ) {
+		StopSound( SND_CHANNEL_VOICE, false );
+		spawnArgs.SetBool( "howling", false );
+	}
+	StopMove( MOVE_STATUS_DONE );
+	const int pain = animator.GetAnim( "pain" );
+	animator.PlayAnim( ANIMCHANNEL_ALL, pain, now, 0 );
+	spawnArgs.SetInt( "takingPain", now + animator.AnimLength( pain ) );
+	if ( health <= 10 ) {
+		if ( Draw( 0, 1 ) ) {
+			spawnArgs.SetBool( "berserk", true );
+		} else {
+			spawnArgs.SetInt( "flee", now + Draw( 10000, 30000 ) );
+		}
+	} else if ( Draw( 0, spawnArgs.GetInt( "health" ) ) > health ) {
+		spawnArgs.SetInt( "retreating", now + Draw( 1000, 5000 ) );
+	} else {
+		spawnArgs.SetInt( "running", now + animator.AnimLength( pain ) + Draw( 3000, 6000 ) );
+		spawnArgs.SetInt( "retreating", 0 );
+	}
+	return result;
+}

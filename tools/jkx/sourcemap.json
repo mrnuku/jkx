@@ -1565,15 +1565,16 @@
         },
         "jk3sp": {
           "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "reference": "jkx-npc-source-inventory.md#academy-howler-combat",
           "source": [
             "game/AI_Howler.cpp:NPC_BSHowler_Default"
           ],
-          "classification": "unresolved",
+          "owner": "src/game/jkx/jk3sp/ai/Howler.cpp:jkxHowler::State_Howler",
+          "classification": "specialized",
           "status": {
-            "decision": "open"
+            "decision": "partial"
           },
-          "notes": "Choose sonic attack and melee by range. Entry point indexed, execution requires independent evidence."
+          "notes": "JKX controls pursuit, tongue, lunge, howl and pain. Native AAS and animator execute requests. Sonic victim poses and patrol behavior remain under review."
         },
         "jk3mp": {
           "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},

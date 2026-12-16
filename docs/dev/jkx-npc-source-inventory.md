@@ -344,6 +344,16 @@ The native Academy combat conversion now includes `academy_tusken`, `academy_tus
 
 Staged Yavin1b, medium, tools/tests/jkx_academy_infantry.py. The stationary target finished at 392, 404 and 410 from 500 against the staff, Noghri stick and sniper. The Noghri previously did zero damage because repeated ranged frame commands replaced the staff clip every 128 ms. Academy now lets StaffTrace finish its clip. The native policy checks strike and lunge boundaries, 3000 ms memory and the 48-unit Noghri threshold. Sniper relocation, voice bindings, taunts and moving target qualification remain open.
 
+### Academy Howler combat
+
+Academy's [Howler controller](../../references/OpenJK/code/game/AI_Howler.cpp#L591) checks an ongoing attack before considering another movement decision. Outcast's [controller](../../references/OpenJK/codeJK2/game/AI_Howler.cpp#L222) does not own the Academy tongue and sonic sequence. The MP bot and Academy MP NPC paths remain separate.
+
+[`State_Howler`](../../src/game/jkx/jk3sp/ai/Howler.cpp "jkxHowler::State_Howler") owns autonomous pursuit after the script releases the actor. Horizontal distance is in world units. The ordinary attack threshold is 128, reduced to 54 for a downed enemy. [`Attack`](../../src/game/jkx/jk3sp/ai/Howler.cpp "jkxHowler::Attack") records the start, clip end and recovery deadline in game milliseconds. The Q4 animator supplies clip lengths and tongue joints. Native steering and hull queries remain responsible for traversal. Pending comparisons include patrol, sonic victim reactions and blocked approaches.
+
+Run `tools/tests/jkx_yavin_companion.py --howlers --q4 <directory>` to exercise the first tree, Howlers and puzzle counter. The test applies lethal damage after observing autonomous combat to isolate the existing death targets. It does not fire the counter or activate the puzzle directly.
+
+The 2026-12-16 Yavin1b run started actor 194 at the first puzzle. With the player stationary it attacked at 120.7 units, closed to 37.8 and used the tongue. Player health went from 100 to 83 to 60. The tree and two controlled deaths reduced relay 38 from 3 to 0 and released trigger 43. A separate run selected the howl. These runs establish engagement and gate continuity, leaving individual damage attribution, jump recovery, retreat and sonic stun unqualified.
+
 ### Academy specialist rig dependencies
 
 Read-only inspection of installed Academy .npc entries, GLM header animation paths and archive members. Availability here is independent of conversion and behavioral coverage.

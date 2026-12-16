@@ -16,6 +16,13 @@ void inspectCompanion() {
     sys.println("ROSH_STATE " + actor.getKey("source_targetname") + " " + actor.getKey("weapon_attack")
                 + " " + actor.getKey("force_pull_level") + " " + actor.getKey("no_impact_damage"));
 }
+void inspectHowlers() {
+    entity counter = sys.getEntity("q3_relay_38");
+    entity puzzle = sys.getEntity("q3_trigger_43");
+    entity howler = sys.getEntity("q3_combat_actor_spawner_194_actor");
+    sys.println("HOWLER_GATE " + counter.getKey("counter_remaining") + " " + puzzle.getKey("inactive")
+                + " attack=" + howler.getKey("howlerAttack"));
+}
 """
 
 
@@ -23,6 +30,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--exercise", action="store_true", help="Observe the automatic help sequence")
+    parser.add_argument("--howlers", action="store_true", help="Check first tree, autonomous pursuit and death targets")
     parser.add_argument("--trees", choices=("runner", "saber"), help="Trigger runners or attack the damage brushes")
     args = parser.parse_args()
     unit = PROFILE / "jkx/configs/check_rosh.script"
@@ -33,7 +41,21 @@ def main():
                 "testMission " + ACTOR, "testMission call inspectCompanion configs/check_rosh.script",
                 "wait 15", "saveGame rosh_check", "wait 30", "loadGame rosh_check", "waitMsec 2000",
                 "testMission " + ACTOR, "testMission call inspectCompanion", "wait 15"]
-    if args.exercise or args.trees:
+    if args.howlers:
+        inspect = "testMission call inspectHowlers"
+        actor = "q3_combat_actor_spawner_194_actor"
+        commands = commands[:3] + [
+            "ai_debugActions " + actor, "waitMsec 32000", inspect + " configs/check_rosh.script", "testMission " + actor,
+            "setviewpos 1182 -3648 315 47 180 0", "waitMsec 550", "openq4_testInput 1900 attack",
+            "waitMsec 2000", "openq4_testInput 0", "testMission q3_breakable_329",
+            "setviewpos -90.5 -3204.1 378.8 7.7 -28.1 0", "waitMsec 600", "testMission player1",
+            "waitMsec 8300", "testMission " + actor, "testMission player1",
+            # Script calls run next frame. Finish each sample before changing health or quitting.
+            inspect, "wait 10", "waitMsec 10500", "testMission player1", "testMission " + actor,
+            "damage q3_combat_actor_spawner_195_actor 500", "waitMsec 500", inspect, "wait 10",
+            "damage " + actor + " 500", "waitMsec 500", inspect, "wait 10",
+        ]
+    elif args.exercise or args.trees:
         # The authored player trigger starts roshhelp. Firing the runner a second time hides regressions.
         commands = commands[:3] + ["waitMsec 3200", "testMission " + ACTOR, "waitMsec 10400",
                                   "testMission " + ACTOR, "waitMsec 18600", "testMission " + ACTOR]
@@ -61,7 +83,7 @@ def main():
         commands += ["saveGame yavin_tree_check", "wait 30", "loadGame yavin_tree_check", "waitMsec 1800",
                      "testMission q3_mover_327", "testMission q3_mover_115", "testMission " + ACTOR]
     commands += ["echo ROSH_CHECK_END", "quit", ""]
-    label = "yavin-companion" + ("-" + args.trees if args.trees else "")
+    label = "yavin-companion" + ("-howlers" if args.howlers else "-" + args.trees if args.trees else "")
     try:
         unit.write_text(UNIT, encoding="ascii")
         cfg.write_text("\n".join(commands), encoding="ascii")
@@ -70,6 +92,17 @@ def main():
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
                          180, cinematics=True, visible=True)
         print(PROFILE / f"jkx/logs/{label}.log")
+        if args.howlers:
+            gates = re.findall(r"^HOWLER_GATE (\d+) (\d+) attack=(\d*)", log, re.M)
+            print(gates)
+            if [(count, inactive) for count, inactive, _ in gates] != [
+                ("3", "1"), ("2", "1"), ("1", "1"), ("0", "0")
+            ] or gates[1][2] not in ("1", "2", "3"):
+                raise RuntimeError("Howler combat or the first puzzle gate failed")
+            positions = re.findall(r"testMission: name=" + actor + r".*?origin=\(([^)]+)\)", log)
+            if len(positions) != 3 or positions[0] == positions[1] or "ROSH_CHECK_END" not in log:
+                raise RuntimeError("Missing autonomous Howler movement or incomplete session")
+            return
         for line in log.splitlines():
             if "ROSH_STATE" in line or "testMission: name=" + ACTOR in line:
                 print(line)
