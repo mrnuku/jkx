@@ -60,7 +60,7 @@ void jkxWeapon::FireShot( bool altFire, const fireProfile_t &profile, float powe
 		gameLocal.Printf( "JKX_FIRE_POSE slot=%d frame=%d weapon=%d alt=%d replay=%d\n", owner->entityNumber,
 						  gameLocal.framenum, owner->GetCurrentWeapon( ), altFire, !gameLocal.isNewFrame );
 	}
-	if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK2MP && AmmoAvailable( ) == 0 ) {
+	if ( !gameLocal.isMultiplayer && AmmoAvailable( ) == 0 ) {
 		const jkx::weapon_t fired = jkxWeaponFire::FromClass( GetClassname( ) );
 		if ( fired == jkx::weapon_t::WP_THERMAL || fired == jkx::weapon_t::WP_TRIP_MINE ) {
 			jkxWeaponFire::OutOfAmmoChange( *owner, fired );
@@ -150,7 +150,7 @@ stateResult_t jkxWeapon::State_Idle( const stateParms_t &parms ) {
 		return SRESULT_WAIT;
 	}
 	// PM_Weapon checks both costs even with the triggers released.
-	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && gameLocal.time >= nextAttackTime &&
+	if ( gameLocal.isMultiplayer && gameLocal.time >= nextAttackTime &&
 		 owner->GetCurrentWeapon( ) == owner->GetIdealWeapon( ) &&
 		 ( !gameLocal.isClient || owner->IsLocalClient( ) ) ) {
 		const jkx::weapon_t type	= jkxWeaponFire::FromClass( GetClassname( ) );
@@ -161,8 +161,10 @@ stateResult_t jkxWeapon::State_Idle( const stateParms_t &parms ) {
 		const bool scoped	 = type == jkx::weapon_t::WP_DISRUPTOR;
 		const bool requested = weaponChargeTime < 0 && ( scoped ? wsfl.attack && !altFire : wsfl.attack || altFire );
 		const int  ammo		 = AmmoAvailable( );
-		const bool dry = requested && ammo >= 0 && ammo < jkx::ShotCost( type, scoped ? owner->IsZoomed( ) : altFire );
-		if ( !jkx::WeaponSelectable( type, ammo, planted ) || ( dry && !planted ) ) {
+		const bool academy	 = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+		const bool dry =
+			requested && ammo >= 0 && ammo < jkx::ShotCost( type, scoped ? owner->IsZoomed( ) : altFire, academy );
+		if ( !jkx::WeaponSelectable( type, ammo, planted, academy ) || ( dry && !planted ) ) {
 			if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 				gameLocal.Printf( "JKX_NOAMMO slot=%d weapon=%d ammo=%d requested=%d alt=%d frame=%d\n",
 								  owner->entityNumber, owner->GetCurrentWeapon( ), ammo, requested, altFire,

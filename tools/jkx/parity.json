@@ -9611,10 +9611,14 @@
         },
         "jk3mp": {
           "source": ["cgame/cg_weapons.c:CG_OutOfAmmoChange", "cgame/cg_playerstate.c:CG_CheckAmmo"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"replace": "open", "remote": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "classification": "parameterized",
+          "notes": "MP replacement order for admitted slots, title-aware trigger costs and planted remote checks. Two top Academy slots and live deployment remain open.",
+          "status": {"replace": "partial", "remote": "partial"},
+          "reviewed": ["cgame/cg_weapons.c:CG_OutOfAmmoChange"],
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::OutOfAmmoChange",
+          "fixture": "tools/tests/native/JK2CombatPolicyTest.cpp",
+          "reference": "jkx-weapon-source-inventory.md#academy-multiplayer-depletion"
         }
       }
     },
