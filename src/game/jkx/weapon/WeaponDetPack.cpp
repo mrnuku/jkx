@@ -26,7 +26,7 @@ void jkxWeaponDetPack::PresentRemoteShot( bool altFire ) {
 	alternateShot = true;
 	weaponPresentation.Fired( *owner, spawnArgs, true, owner->GetEyePosition( ), owner->viewAngles.ToMat3( ),
 							  pm_thirdPerson.GetBool( ) ? 0 : owner->entityNumber + 1 );
-	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+	if ( gameLocal.isMultiplayer ) {
 		PlayShot( true );
 	} else {
 		PlayAnim( ANIMCHANNEL_ALL, "altfire", 0 );
