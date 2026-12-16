@@ -12,6 +12,18 @@ def definitions(source, path="game/example.cpp"):
 
 
 class SourceMapTest(unittest.TestCase):
+    def test_mvsdk_overlay_preserves_raven_and_flags_version_decisions(self):
+        release = definitions("int step(){return 1;} void old(){}")
+        sdk = definitions("int step(){return jk2gameplay == VERSION_1_04;} void added(){}")
+        before = release[0]["fp"].copy()
+        extras = sm.compare_mvsdk(release, sdk)
+        self.assertEqual(release[0]["fp"], before)
+        self.assertTrue(release[0]["mvVersion"])
+        self.assertIn("VERSION_1_04", release[0]["mvDiff"])
+        self.assertNotIn("cleanHash", release[0])
+        self.assertEqual(release[1]["mvComparison"], "unpaired")
+        self.assertEqual([f["name"] for f in extras], ["added"])
+
     def test_numeric_and_call_drift(self):
         left = definitions("int rate(){return 2;} int step(){return rate();}")
         right = definitions("int rate(){return 3;} int step(){/* note */return rate();}")

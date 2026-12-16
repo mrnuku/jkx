@@ -4,6 +4,7 @@ from collections import Counter, defaultdict
 from difflib import unified_diff
 import json
 from pathlib import Path
+import re
 import subprocess
 
 import gameplay_inventory as inv
@@ -16,6 +17,8 @@ IMPORT = {"jk2sp": "a09d4827fb0de284b33f1406d351ca9fd6a485e4",
           "jk3mp": "14cea1563762076974bee277afadbd5bf234c494"}
 JK2 = ("Jedi-Outcast", "85f58467344d3ccbc6e2501a9af573ff4488a898")
 JK3 = ("Jedi-Academy", "d71d53e8ecc1edd300c7a9dd22b8fbc39c095423")
+JK2MV = "7d601454c3db68492289d4d4e3dc30bff39e4246"
+MVSDK = "4c7c463638192aead1ff3de8a88cc5de266bf3a2"
 TREES = {"jk2sp": (*JK2, "code"), "jk2mp": (*JK2, "CODE-mp"),
          "jk3sp": (*JK3, "code"), "jk3mp": (*JK3, "codemp")}
 
@@ -152,6 +155,23 @@ def delta(a, b):
                                   a["path"], b["path"], lineterm="", n=3))
 
 
+def compare_mvsdk(release, sdk):
+    """Keep the multi-version comparison independent of Raven and OpenJK scoring."""
+    extras = []
+    for raw, mv, match in matches(release, sdk, snapshot=True):
+        if not mv:
+            raw["mvComparison"] = match
+            continue
+        meta = dict(mvUrl=f"https://github.com/mvdevs/mvsdk/blob/{MVSDK}/code/{mv['path']}#L{mv['line']}",
+                    mvVersion=bool(re.search(r"\b(?:jk2gameplay|jk2version|VERSION_1_0[234])\b", mv["text"], re.I)))
+        if raw:
+            raw.update(meta, mvComparison=compare(raw, mv), mvDiff=delta(raw, mv))
+        else:
+            extras.append(dict(variant="jk2mp", mvComparison=match, **meta,
+                               **{k: mv[k] for k in ("path", "line", "name", "signature", "calls")}))
+    return extras
+
+
 def catalog(variant, repo, local):
     project, revision, root = TREES[variant]
     release = [f for path, data in archive(repo, revision, root) for f in parse(path, data)]
@@ -246,12 +266,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--outcast", type=Path, default=Path(".tmp/references/Jedi-Outcast"))
     parser.add_argument("--academy", type=Path, default=Path(".tmp/references/academy-archive.git"))
+    parser.add_argument("--mvsdk", type=Path, help="Local mvdevs/mvsdk Git repository for JK2MP comparison")
     args = parser.parse_args()
     register, local = dashboard()
     sources, rows = {}, []
     for variant in TREES:
         repo = args.outcast if variant.startswith("jk2") else args.academy
         release, extras = catalog(variant, repo, local[variant])
+        if variant == "jk2mp" and args.mvsdk:
+            sdk = [f for path, data in archive(args.mvsdk, MVSDK, "code") for f in parse(path, data)]
+            extra_sdk = compare_mvsdk(release, sdk)
+            print("MVSDK", len(sdk), "definitions,", len(extra_sdk), "without a unique Raven pair",
+                  Counter(f["mvComparison"] for f in release))
+            rows.extend(dict(kind="MVSDK without Raven pair", sides=[f], diff="", inspect=[]) for f in extra_sdk)
         sources[variant] = release
         rows.extend(dict(kind="no release pair", sides=[f], diff="", inspect=[]) for f in extras)
         print(variant, len(release), "release definitions,", len(extras), "additional reference entries")
@@ -271,6 +298,8 @@ def main():
     if any("excluded" not in v for r in excluded for v in r["variants"].values()):
         raise ValueError("Applicable dashboard responsibility without a definition")
     data = dict(pins=TREES, openjk=OPENJK, register=register, rows=rows, excluded=excluded)
+    if args.mvsdk:
+        data.update(jk2mv=JK2MV, mvsdk=MVSDK)
     OUT.mkdir(exist_ok=True, parents=True)
     payload = json.dumps(data, ensure_ascii=True, separators=(",", ":"))
     (OUT / "source-map.json").write_text(payload, encoding="utf8")

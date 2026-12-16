@@ -457,6 +457,11 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
                   "These mirrors have no independent publisher checksum here. Compare the first OpenJK imports "
                   "(a09d4827 for Outcast, 14cea156 for Academy) with clean 260c59c2 before attributing a change. "
                   "JK2MP has no OpenJK counterpart. Local edits have a separate diff.", "",
+                  "For JK2MP, JK2MV `7d60145` pins MVSDK `4c7c463` "
+                  "for game, cgame and UI. Use this as a supplementary basejk reference. The map compares complete "
+                  "multi-version functions. Trace the 1.04 path through MV_SetGamePlay, including weaponData and "
+                  "forcePowerNeeded. A direct version marker cannot detect all indirect differences. "
+                  "Raven remains the scored source and botlib has no corresponding MVSDK tree.", "",
                   "Shared edit means identical SP bodies changed to another identical pair. Diverged and converged "
                   "describe changes in token equality. For example, INV_SecurityKeyCheck changed the loop bound "
                   "from <= 4 to < MAX_SECURITY_KEYS (5) in both titles. WP_ForcePowerDrain lost an Academy "
@@ -475,6 +480,8 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
                   "run `git clone --bare https://github.com/grayj/Jedi-Academy.git .tmp/references/academy-archive.git` "
                   "once. Run `python tools/jkx/source_map.py` from the repository root. The existing Outcast "
                   "mirror can stay sparse. The generator accepts `--academy` and `--outcast` mirror paths.", "",
+                  "To include JK2MV, run `git clone --bare https://github.com/mvdevs/mvsdk.git .tmp/references/mvsdk.git` "
+                  "once and generate with `python tools/jkx/source_map.py --mvsdk .tmp/references/mvsdk.git`.", "",
                   "Use `--audit` to export per-definition assignments and scope hashes to "
                   "`.tmp/jkx-parity-audit.json`. Approve only a reviewed, complete allocation. "
                   "See the [scoring rules](roadmap/jkx.md#scoring-rules).", ""])
