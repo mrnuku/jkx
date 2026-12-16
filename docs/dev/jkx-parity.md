@@ -13,7 +13,7 @@ Pending means the responsibility register is incomplete. Only reviewed scope unl
 | JK2SP | 1,607 | 496 | 265 / 3,487 | 542 | 2,945 | Pending | Pending | Pending | — | Pending |
 | JK2MP | 838 | 255 | 281 / 3,382 | 362 | 3,020 | Pending | Pending | Pending | — | Pending |
 | JK3SP | 1,598 | — | 129 / 4,649 | 574 | 4,075 | Pending | Pending | Pending | — | Pending |
-| JK3MP | 1,558 | — | 71 / 6,006 | 610 | 5,396 | Pending | Pending | Pending | — | Pending |
+| JK3MP | 1,558 | — | 75 / 6,006 | 613 | 5,393 | Pending | Pending | Pending | — | Pending |
 
 ¹ Cross-linked counts distinct Outcast definitions listed with JKX functions in numbered SP rows or MP decision, partial and native mappings. This includes adjacent responsibilities and partial ports. Each definition counts once even when several reports cite it. Academy lacks this structured pairing import. Cited includes name candidates. Assigned counts distinct source definitions attached to registered responsibilities, including unresolved candidates. Reviewed counts semantic dispositions imported from the JK2MP crosswalk plus explicit definition reviews, counted once. Other prose findings await indexing. An unassigned definition may already have working code.
 
@@ -27,7 +27,7 @@ Each cell shows raw citations · reviewed / eligible definitions by primary sour
 |---|---:|---:|---:|---:|---:|
 | [Player](jkx-player-source-inventory.md) | 33 | 161 · 24/243 · 22/32 | 82 · 43/203 · 21/34 | 154 · 23/361 · 23.13/37 | 89 · 8/341 · 0/34 |
 | [Combat](jkx-combat-source-inventory.md) | 6 | 25 · 4/42 · 4/7 | 14 · 1/28 · 0/7 | 25 · 1/46 · 2/7 | 17 · 0/43 · 1/7 |
-| [World](jkx-world-source-inventory.md) | 20 | 136 · 18/291 · 16.33/27 | 124 · 0/160 · 0/18 | 142 · 4/340 · 10/30 | 130 · 4/280 · 1/20 |
+| [World](jkx-world-source-inventory.md) | 20 | 136 · 18/291 · 16.33/27 | 124 · 0/160 · 0/18 | 142 · 4/340 · 10/30 | 130 · 8/280 · 1/20 |
 | [Presentation](jkx-presentation-source-inventory.md) | 30 | 271 · 18/817 · 11.5/19 | 232 · 36/687 · 4/30 | 271 · 7/896 · 8.5/19 | 234 · 20/875 · 1.33/32 |
 | [Systems](jkx-systems-source-inventory.md) | 7 | 81 · 7/214 · 6.5/10 | 50 · 0/1060 · 0/5 | 117 · 2/762 · 3.5/10 | 62 · 2/1272 · 0/6 |
 | [Npc](jkx-npc-source-inventory.md) | 66 | 603 · 64/703 · 40.17/62 | 0 · N/A · 0/1 | 539 · 27/898 · 27.67/72 | 609 · 0/726 · 0/65 |
