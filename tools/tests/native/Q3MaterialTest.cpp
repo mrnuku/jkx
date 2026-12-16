@@ -1256,6 +1256,21 @@ int MaterialFixtures( ) {
 	Check( strstr( armorText, "blend specularmap" ) && strstr( armorText, "textures/test/highlight" ) &&
 			   !strstr( armorText, "map _white" ),
 		   "model highlight texture replaced by constant specular" );
+	const unsigned char reflectedArmor[] =
+		"models/armor {\n{ map metal }\n{ map environment blendFunc GL_SRC_ALPHA GL_ONE tcGen environment }\n"
+		"{ map highlight blendFunc GL_SRC_ALPHA GL_ONE detail alphaGen lightingSpecular }\n}";
+	const char	  *armorLayers[] = { "textures/test/metal", "textures/test/highlight", "textures/test/cube" };
+	materialFile_t reflected;
+	Check( source.Open( reflectedArmor, sizeof( reflectedArmor ) ) &&
+			   PlanMaterial( source, 0, settings, plan, diagnostic ) && plan.nativeReflectionStage == 1 &&
+			   plan.nativeReflectionAlpha && plan.nativeReflectionGain == 1.0f &&
+			   WriteMaterial( source, plan, "textures/test/armor", armorLayers, 3, reflected, settings, diagnostic ),
+		   "model reflection before textured specular failed" );
+	reflected.bytes.Append( 0 );
+	const char *armorCube =
+		strstr( reinterpret_cast<const char *>( reflected.bytes.Ptr( ) ), "cubeMap \"textures/test/cube\"" );
+	Check( armorCube && strstr( armorCube, "blend specularmap" ) && strstr( armorCube, "textures/test/highlight" ),
+		   "model reflection displaced its specular texture" );
 	const unsigned char engineSkin[] =
 		"models/engine {\nq3map_nolightmap\n{ map metal rgbGen lightingDiffuse }\n"
 		"{ map light blendFunc add glow rgbGen identity }\n"

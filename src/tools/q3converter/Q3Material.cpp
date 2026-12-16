@@ -1149,7 +1149,8 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			const bool opaqueModelBase =
 				( kept == 1 || afterGlow ) && plan.stages[ 0 ].diffuse &&
 				( plan.stages[ 0 ].alphaTest != MATERIAL_ALPHA_NONE || plan.stages[ 0 ].sourceLightingDiffuse ||
-				  ( plan.sourceNoLightmap && plan.stages[ 0 ].blend == MATERIAL_OPAQUE ) );
+				  ( ( plan.sourceNoLightmap || plan.nativeReflectionStage == 1 ) &&
+					plan.stages[ 0 ].blend == MATERIAL_OPAQUE ) );
 			const bool specularBlend  = stage.blend == MATERIAL_ALPHA_ADD || stage.blend == MATERIAL_ALPHA;
 			const bool modelHighlight = opaqueModelBase && specularBlend && !stage.environment && !stage.video &&
 										!stage.animated && !stage.surfaceSprites && !stage.glow && !stage.depthWrite &&
@@ -1270,7 +1271,10 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			stage.sourceFactor == FACTOR_DST_COLOR && stage.destinationFactor == FACTOR_SRC_COLOR;
 		const bool modulateDestination =
 			stage.sourceFactor == FACTOR_DST_COLOR && stage.destinationFactor == FACTOR_ONE;
-		const bool alphaWeighted = stage.blend == MATERIAL_ALPHA_ADD && stage.constantAlpha;
+		// A model may use texture alpha alone for the reflection before its specular pass.
+		const bool reflectedModel = kept == 1 && record->stageCount == 3 && plan.stages[ 0 ].diffuse &&
+									plan.stages[ 0 ].blend == MATERIAL_OPAQUE && !opaqueLightmap;
+		const bool alphaWeighted  = stage.blend == MATERIAL_ALPHA_ADD && ( stage.constantAlpha || reflectedModel );
 		const bool reflectionBase =
 			i == record->firstStage && record->stageCount > 1 && stage.blend == MATERIAL_OPAQUE &&
 			!stage.constantAlpha &&
@@ -1291,7 +1295,7 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			 stage.rgbWave.kind == materialWave_t::NONE ) {
 			// Preserve the environment pass at its authored position among the retained stages.
 			memcpy( plan.nativeReflectionImage, stage.image, strlen( stage.image ) + 1 );
-			plan.nativeReflectionGain  = alphaWeighted ? stage.color[ 3 ] : 1.0f;
+			plan.nativeReflectionGain  = alphaWeighted && stage.constantAlpha ? stage.color[ 3 ] : 1.0f;
 			plan.nativeReflectionAlpha = alphaWeighted;
 			if ( reflectionBase && stage.modifierCount == 1 ) {
 				plan.reflectionScale[ 0 ] = stage.modifiers[ 0 ].values[ 0 ];
