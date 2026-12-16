@@ -6114,6 +6114,14 @@ static void Cmd_OpenQ4ReportMPState_f( const idCmdArgs &args ) {
 		mp.GetMatchSession().GetPause().state, mp.GetMatchSession().GetPause().kind,
 		mp.GetMatchSession().GetTimeoutBudget( 0 ).remaining, mp.GetMatchSession().GetTimeoutBudget( 1 ).remaining,
 		gameLocal.serverInfo.GetInt( "si_roundLimit" ) );
+	if ( gameLocal.gameType == GAME_CTF ) {
+		rvCTFGameState *ctf = static_cast<rvCTFGameState *>( state );
+		for ( int team = TEAM_MARINE; team <= TEAM_STROGG; ++team ) {
+			const idEntity *flag = mp.GetFlagEntity( team );
+			gameLocal.Printf( "MP_FLAG team=%d state=%d entity=%s\n", team, ctf->GetFlagState( team ),
+							  flag ? flag->GetName( ) : "-" );
+		}
+	}
 	// openQ4 MP-12 (match commands): the casual team locks
 	gameLocal.Printf( "MP_MATCHCMD lock_marine=%d lock_strogg=%d\n",
 		mp.CasualTeamLocked( TEAM_MARINE ) ? 1 : 0, mp.CasualTeamLocked( TEAM_STROGG ) ? 1 : 0 );
