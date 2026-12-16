@@ -3532,7 +3532,7 @@
           "decisionOwner": "Q4+JKX",
           "owner": "src/game/Game_local.cpp:idGameLocal::SelectSpawnPoint",
           "boundary": {"intent": "intentional", "reason": "JKX selects the role pool and fallback while Q4 selects a start from the further half using native occupancy and distance ordering."},
-          "notes": "JKX selects the regular Duel pool and reference position. Retain the Q4 occupied hull test, furthest-half selection and SDK spawn height. The converter does not yet retain bot and human restrictions.",
+          "notes": "JKX selects the regular Duel pool and reference position. Academy ignores the joining player alone in the occupied-start test. Retain the Q4 occupied hull test, furthest-half selection and SDK spawn height. The converter does not yet retain bot and human restrictions.",
           "status": {"location": "partial"},
           "reference": "jkx-modes-source-inventory.md#academy-duel-starts",
           "fixture": "tools/tests/jkx_mp_prediction.py"
