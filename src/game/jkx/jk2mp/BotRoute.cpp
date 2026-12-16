@@ -263,6 +263,21 @@ bool CheckForFunc( idPlayer *self, const idVec3 &point ) {
 	return hit && ( hit->IsType( idMover::Type ) || hit->IsType( idMover_Binary::Type ) );
 }
 
+void UpdateMoverWait( idPlayer *self, navigation_t &state, const idVec3 &origin ) {
+	const int current	= state.wpCurrent;
+	const int flags		= trail[ current ].flags;
+	state.waitingForNow = false;
+	if ( ( flags & ( jkx::WPFLAG_WAITFORFUNC | jkx::WPFLAG_NOMOVEFUNC ) ) &&
+		 jkx::WaitForFunc( flags, CheckForFunc( self, trail[ current ].origin ) ) ) {
+		state.beStill = gameLocal.time + 500;
+	}
+	const float distance   = ( trail[ current ].origin - origin ).Length( );
+	const float horizontal = ( trail[ current ].origin - origin ).ToVec2( ).Length( );
+	if ( horizontal < 16 && distance > 100 ) {
+		state.waitingForNow = jkx::WaitingForNow( horizontal, distance, CheckForFunc( self, origin ) );
+	}
+}
+
 jkx::routeStatus_t WPOrgVisible( idPlayer *self, navigation_t &state, const idVec3 &origin ) {
 	const waypoint_t &point = trail[ state.wpCurrent ];
 	const jkx::waypointSight_t sight   = TraceWaypoint( self, origin, point.origin, NULL );
@@ -657,15 +672,8 @@ bool jkxBotRoute::UpdateDestination( idPlayer *self, bool pursuingEnemy ) {
 	if ( flags & jkx::WPFLAG_DUCK ) {
 		state.duckTime = gameLocal.time + 100;
 	}
-	if ( ( flags & ( jkx::WPFLAG_WAITFORFUNC | jkx::WPFLAG_NOMOVEFUNC ) ) &&
-		 jkx::WaitForFunc( flags, CheckForFunc( self, trail[ current ].origin ) ) ) {
-		state.beStill = gameLocal.time + 500;
-	}
-	const float	 distance = ( trail[ current ].origin - origin ).Length( );
-	const float	 horizontal = ( trail[ current ].origin - origin ).ToVec2( ).Length( );
-	if ( horizontal < 16 && distance > 100 ) {
-		state.waitingForNow = jkx::WaitingForNow( horizontal, distance, CheckForFunc( self, origin ) );
-	}
+	UpdateMoverWait( self, state, origin );
+	const float distance = ( trail[ current ].origin - origin ).Length( );
 	if ( !jkx::BotTouchesDestination( distance ) ) {
 		return refresh;
 	}
@@ -882,6 +890,9 @@ bool jkxBotRoute::PickRoamGoal( idPlayer *self, const rvNavMesh &mesh, float max
 	}
 	// The native path ends at the next authored point, even during idle search cooldown.
 	goal = trail[ current ].origin - lift;
+	// Touch, shortcut and reacquisition can all change the point before
+	// the next command. Test that point before asking for a static path.
+	UpdateMoverWait( self, state, start + lift );
 	// A lift between floors is outside the static graph. Retain the trail
 	// while waiting, then ask for a new path when movement resumes.
 	if ( state.waitingForNow || state.beStill > gameLocal.time ) {
@@ -889,13 +900,22 @@ bool jkxBotRoute::PickRoamGoal( idPlayer *self, const rvNavMesh &mesh, float max
 		state.refreshRoute = true;
 		return true;
 	}
-	if ( ( goal - start ).LengthSqr( ) < 256 * 256 && CheckForFunc( self, start + lift ) &&
+	const bool riding	= CheckForFunc( self, start + lift );
+	const bool boarding = ( trail[ current ].flags & jkx::WPFLAG_WAITFORFUNC ) != 0;
+	if ( ( riding || boarding ) && ( goal - start ).LengthSqr( ) < 256 * 256 &&
 		 mesh.WalkLegAccepted( start, goal, NULL ) ) {
 		path.Clear( );
 		path.Append( goal, NAVTRAVEL_WALK );
 		return true;
 	}
 	if ( !mesh.FindPath( start, goal, path, false, maxImpactDelta ) ) {
+		// An occupied mover temporarily disconnects its rider from static
+		// nodes. Keep the original sight and travel deadlines in force.
+		if ( riding ) {
+			state.waitingForNow = true;
+			state.refreshRoute	= true;
+			return true;
+		}
 		DropWaypoint( self, state, jkx::routeStatus_t::unreachable );
 		return false;
 	}
