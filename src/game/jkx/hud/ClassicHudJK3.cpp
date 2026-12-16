@@ -1,6 +1,7 @@
 #include "../../Game_local.h"
 #include "../../Weapon.h"
 #include "../gamesys/ForceBindings.h"
+#include "../jk3sp/weapon/SaberCombat.h"
 #include "ClassicHud.h"
 #include "../vehicle/Mount.h"
 #include "../mp/hud/ClassicHud.h"
@@ -322,7 +323,7 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 			}
 		}
 		force = GetForcePower( player.spawnArgs );
-		style = idMath::ClampInt( 1, 3, cvarSystem->GetCVarInteger( "saberStyle" ) ) - 1;
+		style = SaberStyleIcon( jkx::SaberStyleJK3( player ) );
 	}
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );

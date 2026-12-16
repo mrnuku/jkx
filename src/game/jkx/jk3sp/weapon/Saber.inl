@@ -72,7 +72,7 @@ static bool SpinningTransitionJK3( const char *legs ) {
 	return false;
 }
 
-static int SaberStyleJK3( const idPlayer &actor ) {
+int SaberStyleJK3( const idPlayer &actor ) {
 	const idDict &args = actor.spawnArgs;
 	if ( args.GetInt( "sab_mask2" ) ) {
 		return 6;
