@@ -2454,17 +2454,21 @@ void Cmd_Teleport_f( const idCmdArgs &args ) {
 	idPlayer	*player;
 	idEntity	*ent;
 
-	player = gameLocal.GetLocalPlayer();
-	if ( !player || !gameLocal.CheatsOk() ) {
+	const bool serverTarget = args.Argc( ) == 3 && gameLocal.isMultiplayer && gameLocal.isServer && !gameLocal.isClient;
+	if ( !gameLocal.CheatsOk( !serverTarget ) ) {
+		return;
+	}
+	if ( !serverTarget && args.Argc( ) != 2 ) {
+		gameLocal.Printf( "usage: teleport [server client slot or name] <entity name>\n" );
 		return;
 	}
 
-	if ( args.Argc() != 2 ) {
-		gameLocal.Printf( "usage: teleport <name of entity to teleport to>\n" );
+	player = serverTarget ? gameLocal.GetClientByCmdArgs( args ) : gameLocal.GetLocalPlayer( );
+	if ( !player || ( serverTarget && ( player->spectating || player->health <= 0 ) ) ) {
 		return;
 	}
 
-	ent = gameLocal.FindEntity( args.Argv( 1 ) );
+	ent = gameLocal.FindEntity( args.Argv( serverTarget ? 2 : 1 ) );
 	if ( !ent ) {
 		gameLocal.Printf( "entity not found\n" );
 		return;
