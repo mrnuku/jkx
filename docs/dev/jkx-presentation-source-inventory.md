@@ -293,3 +293,9 @@ At 100 ms two staged selector runs drew bacta, zoom, bacta, zoom with exactly tw
 Academy CG_Missile dispatches a weapon trail separately from impacts. The Bryar alternate trail adds charge layers. Both JKX MP variants share [preview selection](../../src/game/jkx/mp/BoltPrediction.cpp "jkxBoltPrediction::Start") and [flight drawing](../../src/game/jkx/weapon/BoltProjectile.cpp "jkxBoltProjectile::Present@2"). Academy substitutes pistol speed. The preview clamps power to 1 through 5. Confirmed client launch reads bryar_charge from the projectile definition. Separate beam and sprite handles survive a missing render model.
 
 The [FFA2 handoff checks](jkx-force-source-inventory.md#academy-multiplayer-specialization) measured shooter renders. They do not compare all five charge profiles at a remote observer or establish a visible flight frame for a shot already terminal on receipt.
+
+## Outcast multiplayer reconciliation
+
+PlayerView calls [DrawReticle](../../src/game/jkx/gamesys/Crosshair.inl "idPlayer::DrawReticle") for Classic MP. The view projects the traced point, then player state determines tint and whether the name is shown. Spectators and concealed players bypass the ordinary red or green name path. Non-player colors remain a separate check.
+
+Retail cg_view.c forces third person for a living saber wielder before CG_AddViewWeapon. JKX permits [first-person presentation](../../src/game/jkx/weapon/WeaponSaber.cpp "jkxWeaponSaber::PresentFirstPersonHilt") for the local owner. Retail WP_SaberPositionUpdate and saberBackToOwner choose the loop. CG_EntityEffects updates the sound origin. JKX stops the held hum in flight and [updates the emitter](../../src/game/jkx/weapon/SaberBlade.h "UpdateFlightSound") at the travelling hilt. A return starting beyond 512 units plays the hum early because the JKX switch uses return state alone. These findings are source-only.

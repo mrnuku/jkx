@@ -11,7 +11,7 @@ Pending means the responsibility register is incomplete. Only reviewed scope unl
 | Variant | Cited | Cross-linked¹ | Reviewed / eligible | Assigned | Unassigned | Implementation | Verified / implemented | Verified / scope | Change | 60% score |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | JK2SP | 1,607 | 496 | 265 / 3,487 | 542 | 2,945 | Pending | Pending | Pending | — | Pending |
-| JK2MP | 838 | 256 | 300 / 3,382 | 362 | 3,020 | Pending | Pending | Pending | — | Pending |
+| JK2MP | 838 | 261 | 307 / 3,382 | 363 | 3,019 | Pending | Pending | Pending | — | Pending |
 | JK3SP | 1,598 | — | 129 / 4,649 | 574 | 4,075 | Pending | Pending | Pending | — | Pending |
 | JK3MP | 1,558 | — | 122 / 6,006 | 613 | 5,393 | Pending | Pending | Pending | — | Pending |
 
@@ -28,11 +28,11 @@ Each cell shows raw citations · reviewed / eligible definitions by primary sour
 | [Player](jkx-player-source-inventory.md) | 33 | 161 · 24/243 · 22/32 | 82 · 43/203 · 21/34 | 154 · 23/361 · 23.13/37 | 89 · 37/341 · 19/34 |
 | [Combat](jkx-combat-source-inventory.md) | 6 | 25 · 4/42 · 4/7 | 14 · 4/28 · 0/7 | 25 · 1/46 · 2/7 | 17 · 0/43 · 1/7 |
 | [World](jkx-world-source-inventory.md) | 20 | 136 · 18/291 · 16.33/27 | 124 · 1/160 · 2/18 | 142 · 4/340 · 10/30 | 130 · 8/280 · 3/20 |
-| [Presentation](jkx-presentation-source-inventory.md) | 30 | 271 · 18/817 · 11.5/19 | 232 · 37/687 · 4.5/30 | 271 · 7/896 · 8.5/19 | 234 · 22/875 · 1.83/32 |
+| [Presentation](jkx-presentation-source-inventory.md) | 30 | 271 · 18/817 · 11.5/19 | 232 · 44/687 · 5.5/30 | 271 · 7/896 · 8.5/19 | 234 · 22/875 · 1.83/32 |
 | [Systems](jkx-systems-source-inventory.md) | 7 | 81 · 7/214 · 6.5/10 | 50 · 6/1060 · 2/5 | 117 · 2/762 · 3.5/10 | 62 · 2/1272 · 0/6 |
 | [Npc](jkx-npc-source-inventory.md) | 66 | 603 · 64/703 · 40.17/62 | 0 · N/A · 1/1 | 539 · 27/898 · 27.67/72 | 609 · 0/726 · 0/65 |
 | [Jedi](jkx-jedi-source-inventory.md) | 38 | 56 · 39/56 · 39/41 | 0 · N/A · 0/1 | 52 · 26/84 · 19/41 | 0 · N/A · 0/41 |
-| [Saber](jkx-saber-source-inventory.md) | 58 | 65 · 30/65 · 34.5/62 | 23 · 36/46 · 24.5/73 | 86 · 8/307 · 29.5/64 | 51 · 2/326 · 4.5/75 |
+| [Saber](jkx-saber-source-inventory.md) | 58 | 65 · 30/65 · 34.5/62 | 23 · 36/46 · 30.5/73 | 86 · 8/307 · 29.5/64 | 51 · 2/326 · 4.5/75 |
 | [Weapon](jkx-weapon-source-inventory.md) | 38 | 94 · 25/174 · 27/36 | 76 · 53/120 · 33/46 | 90 · 10/194 · 32/44 | 77 · 11/164 · 11/48 |
 | [Force](jkx-force-source-inventory.md) | 23 | 0 · N/A · 6.67/20 | 22 · 40/62 · 7/27 | 0 · N/A · 11.67/25 | 21 · 4/67 · 5.33/29 |
 | [Mission](jkx-mission-source-inventory.md) | 42 | 66 · 34/800 · 35.17/47 | 0 · N/A · 0/2 | 61 · 20/581 · 36.78/58 | 56 · 0/767 · 0/34 |
@@ -49,7 +49,7 @@ Each row counts distinct retail definitions paired with JKX in that report. A fu
 
 | Report | Paired | Assigned | Unassigned | Reviewed |
 |---|---:|---:|---:|---:|
-| [MP crosswalk](../../tools/jkx/jk2mp_crosswalk.txt) | 256 | 225 | 31 | 256 |
+| [MP crosswalk](../../tools/jkx/jk2mp_crosswalk.txt) | 261 | 230 | 31 | 261 |
 | [Combat](jkx-combat-source-inventory.md) | 5 | 5 | 0 | 4 |
 | [Force](jkx-force-source-inventory.md) | 30 | 30 | 0 | 16 |
 | [Jedi](jkx-jedi-source-inventory.md) | 57 | 57 | 0 | 39 |
@@ -69,7 +69,7 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 | Variant | Budget | Implemented | Partial | Missing | Blocked | Open | Recorded | Verified | Failed | Stale |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 367 | 244.83 | 32 | 0 | 1.5 | 88.67 | 55 | 0 | 0 | 0 |
-| JK2MP | 296 | 113 | 76 | 16 | 0 | 91 | 55.5 | 0 | 0 | 0 |
+| JK2MP | 296 | 120 | 81 | 16 | 0 | 79 | 55.5 | 0 | 0 | 0 |
 | JK3SP | 423 | 215.74 | 66.42 | 2 | 1 | 137.83 | 42.93 | 0 | 0 | 0 |
 | JK3MP | 469 | 62.67 | 73.33 | 14 | 0 | 319 | 38.83 | 0 | 0 | 0 |
 
@@ -123,7 +123,7 @@ Count each registered outcome once, including partial work. Q4 owns inherited de
 | Variant | Q4 | Q4+JKX | JKX | Missing | Unresolved | Retain | Extract | SDK share |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 20 | 14 | 252 | 0 | 93 | 14 | 0 | 11.9% |
-| JK2MP | 35 | 9 | 150 | 16 | 92 | 6 | 3 | 22.7% |
+| JK2MP | 35 | 9 | 162 | 16 | 80 | 6 | 3 | 21.4% |
 | JK3SP | 20 | 19 | 266 | 2 | 145 | 19 | 0 | 12.8% |
 | JK3MP | 23 | 15 | 103 | 9 | 326 | 15 | 0 | 27.0% |
 
@@ -140,8 +140,8 @@ Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+
 | [Network](jkx-network-source-inventory.md) | — | 4 / 2 / 4 | — | 2 / 1 / 4 |
 | [Npc](jkx-npc-source-inventory.md) | 0 / 1 / 45 | 0 / 0 / 1 | 0 / 0 / 37 | — |
 | [Player](jkx-player-source-inventory.md) | 12 / 5 / 7 | 18 / 0 / 6 | 14 / 4 / 16 | 17 / 0 / 7 |
-| [Presentation](jkx-presentation-source-inventory.md) | 0 / 0 / 14 | 0 / 0 / 19 | 0 / 0 / 11 | 0 / 0 / 15 |
-| [Saber](jkx-saber-source-inventory.md) | 0 / 0 / 41 | 0 / 0 / 40 | 0 / 0 / 40 | 0 / 0 / 10 |
+| [Presentation](jkx-presentation-source-inventory.md) | 0 / 0 / 14 | 0 / 0 / 22 | 0 / 0 / 11 | 0 / 0 / 15 |
+| [Saber](jkx-saber-source-inventory.md) | 0 / 0 / 41 | 0 / 0 / 49 | 0 / 0 / 40 | 0 / 0 / 10 |
 | [Systems](jkx-systems-source-inventory.md) | 3 / 2 / 1 | 2 / 0 / 0 | 1 / 3 / 0 | — |
 | [Vehicle](jkx-vehicle-source-inventory.md) | 0 / 0 / 2 | — | 0 / 1 / 7 | — |
 | [Weapon](jkx-weapon-source-inventory.md) | 0 / 0 / 28 | 1 / 2 / 39 | 0 / 0 / 40 | 0 / 0 / 22 |
