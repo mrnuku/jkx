@@ -1,5 +1,14 @@
 # Lightsaber source inventory and function crosswalk
 
+## Shared SP bounce and broken state
+
+Source review on 2026-12-16 covers the two lookup decisions. Both Raven releases (JK2 `85f5846`, JK3 `d71d53e`) agree with their first OpenJK imports and OpenJK `260c59c2` in both function bodies.
+
+- `saber.bounce`. Raven reads the current move’s starting quadrant in `PM_SaberBounceForAttack`. JKX reads it in [Bounce](../../src/game/jkx/weapon/SaberMoveController.cpp "jkxSaberMoveController::Bounce") or from the captured swing in [ResolveContacts](../../src/game/jkx/weapon/SaberMoveController.cpp "jkxSaberMoveController::ResolveContacts"). The seven contiguous quadrants BR through BL index the seven recoil moves in the same order. Bottom also selects BR. Invalid directions return `LS_NONE`. This covers the directional lookup only. The caller decides whether a clash requests it.
+- `saber.broken-state` (M020). Both SP versions test two inclusive ranges. The last V move immediately precedes the first H move in both retail headers and JKX. The combined interval therefore admits exactly the same named moves. K moves remain outside. JKX player and Jedi callers consult the predicate during attack and guard decisions. This establishes predicate equivalence independently of differences in the surrounding state machines.
+
+The existing native SaberSweepTest executable passed its eight recoil cases and broken-range boundary checks. No new in-game observation is claimed.
+
 ## Replayed cooldowns
 
 A released cut needs both the recorded damaging sample and a replayed value above idle damage before a later guard observation can retime the cut. Replay at 164 ms with an attack wound through 200 ms suppresses a ray when idle is on cooldown and yields 5 when idle is available. Neither qualifies. The same guard with no attack wound yields 60 at style two.
