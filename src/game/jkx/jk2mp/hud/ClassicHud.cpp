@@ -1,6 +1,6 @@
 #include "../../../Game_local.h"
 #include "ClassicHud.h"
-#include "../Charge.h"
+#include "../../mp/RocketLock.h"
 #include "../../mp/hud/HudState.h"
 #include "../../mp/Player.h"
 #include "../../hud/ClassicHud.h"

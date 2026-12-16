@@ -9469,10 +9469,10 @@
         },
         "jk3mp": {
           "source": ["game/g_weapon.c:WP_FireRocket", "game/g_weapon.c:rocketThink"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "classification": "parameterized",
+          "notes": "Shared on-foot timing extracted. Siege doubles the lock interval. Academy dispatch still pending.",
           "status": {"lock": "open", "release": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "reference": "jkx-weapon-source-inventory.md#multiplayer-rocket-lock-ownership"
         }
       }
     },
