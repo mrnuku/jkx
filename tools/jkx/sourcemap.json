@@ -7476,7 +7476,31 @@
       "outcomes": {"consume": "Latch a case-sensitive signal until its first consumer", "persist": "Preserve an unconsumed signal across a save"},
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "merged",
+              "notes": "Two retail operations share distinct branches of the same script event.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-signal-and-cinematic-skip-review",
+              "bindings": {
+                "icarus/TaskManager.cpp:CTaskManager::Signal": [
+                  "src/game/jkx/sp/script/AffectEvents.inl:idEntity::Event_ScriptSignal"
+                ],
+                "icarus/TaskManager.cpp:CTaskManager::WaitSignal": [
+                  "src/game/jkx/sp/script/AffectEvents.inl:idEntity::Event_ScriptSignal"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "The translator emits a publish call or a polling loop. The event consumes the latch and world serialization preserves the dictionary.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-signal-and-cinematic-skip-review"
+            },
+            "behavior": {
+              "result": "matched",
+              "notes": "For supported names the latch coalesces duplicates, distinguishes case and clears on first success. Pending across save is source-only.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-signal-and-cinematic-skip-review"
+            }
+          },
           "decisionOwner": "JKX",
           "source": [
             "icarus/TaskManager.cpp:CTaskManager::Signal",
@@ -7501,7 +7525,31 @@
           "reference": "jkx-mission-source-inventory.md"
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "merged",
+              "notes": "Two retail operations share distinct branches of the same script event.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-signal-and-cinematic-skip-review",
+              "bindings": {
+                "icarus/TaskManager.cpp:CTaskManager::Signal": [
+                  "src/game/jkx/sp/script/AffectEvents.inl:idEntity::Event_ScriptSignal"
+                ],
+                "icarus/TaskManager.cpp:CTaskManager::WaitSignal": [
+                  "src/game/jkx/sp/script/AffectEvents.inl:idEntity::Event_ScriptSignal"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "The translator emits a publish call or a polling loop. The event consumes the latch and world serialization preserves the dictionary.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-signal-and-cinematic-skip-review"
+            },
+            "behavior": {
+              "result": "matched",
+              "notes": "For supported names the latch coalesces duplicates, distinguishes case and clears on first success. Pending across save is source-only.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-signal-and-cinematic-skip-review"
+            }
+          },
           "decisionOwner": "JKX",
           "ownershipPlan": {"owner": "JKX", "confidence": "Confirmed", "basis": "Academy signals use the shared ICARUS consumption rules."},
           "source": ["icarus/TaskManager.cpp:CTaskManager::Signal", "icarus/TaskManager.cpp:CTaskManager::WaitSignal"],
@@ -7525,9 +7573,866 @@
     {
       "id": "mission.skip", "weight": 2, "area": "mission",
       "outcomes": {"callback": "Dispatch the registered skip callback once", "exit": "Exit the cinematic scope into the playable map"},
+      "blockMap": [
+        {
+          "id": "mission.skip.sp.1",
+          "mode": "sp",
+          "label": "Register or clear a cinematic skip and invoke it once",
+          "relationship": "common",
+          "jk2": [
+            {
+              "symbol": "game/Q3_Interface.cpp:Q3_SetCinematicSkipScript"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/Q3_Interface.cpp:Q3_SetCinematicSkipScript"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/Game_local.cpp:idGameLocal::SetCinematicSkipScript",
+              "descriptor": {
+                "file": "src/game/Game_local.cpp",
+                "function": "idGameLocal::SetCinematicSkipScript",
+                "usr": "c:@S@idGameLocal@F@SetCinematicSkipScript#*1C#&$@S@idThread#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 9593,
+                "column": 1,
+                "endLine": 9637,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "505db238570236fbf7e368e3a875d19f03dba037e649606c584ede9516728787",
+                "structure": "846372f3673ed5353ec6698326a690ab7ed3455f19126054f5464958aae21156",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "world",
+                    "usr": "c:@S@idGameLocal@FI@world"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "isMultiplayer",
+                    "usr": "c:@S@idGameLocal@FI@isMultiplayer"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gameTitle",
+                    "usr": "c:@S@idGameLocal@FI@gameTitle"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TITLE_UNSET",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "scriptName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetCinematicScope",
+                    "usr": "c:@S@idThread@F@GetCinematicScope#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "thread",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "cinematicActiveScope",
+                    "usr": "c:@S@idGameLocal@FI@cinematicActiveScope"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetThreadNum",
+                    "usr": "c:@S@idThread@F@GetThreadNum#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "thread",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "cinematicSkipThread",
+                    "usr": "c:@S@idGameLocal@FI@cinematicSkipThread"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@ST>1#T@idEntityPtr@F@operator=#*t0.0#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "cinematicSkipRunner",
+                    "usr": "c:@S@idGameLocal@FI@cinematicSkipRunner"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "cinematicActiveScope",
+                    "usr": "c:@S@idGameLocal@FI@cinematicActiveScope"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "cinematicCameraOwned",
+                    "usr": "c:@S@idGameLocal@FI@cinematicCameraOwned"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "cinematicActiveScope",
+                    "usr": "c:@S@idGameLocal@FI@cinematicActiveScope"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "replace",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetCinematicScope",
+                    "usr": "c:@S@idThread@F@GetCinematicScope#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "thread",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "cinematicActiveScope",
+                    "usr": "c:@S@idGameLocal@FI@cinematicActiveScope"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsCinematicSkipRunning",
+                    "usr": "c:@S@idGameLocal@F@IsCinematicSkipRunning#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "replace",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "cinematicScopeSerial",
+                    "usr": "c:@S@idGameLocal@FI@cinematicScopeSerial"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entities",
+                    "usr": "c:@S@idGameLocal@FI@entities"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "entity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "entity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@jkxScriptRunner"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "scriptName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "entity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "runner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Warning",
+                    "usr": "c:@S@idGameLocal@F@Warning#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "scriptName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "runner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "entity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "runner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "FindTargetScript",
+                    "usr": "c:@F@FindTargetScript#*1C#&1$@S@idEntity#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "runner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "runner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Warning",
+                    "usr": "c:@S@idGameLocal@F@Warning#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "scriptName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "cinematicSkipThread",
+                    "usr": "c:@S@idGameLocal@FI@cinematicSkipThread"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@ST>1#T@idEntityPtr@F@operator=#*t0.0#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "cinematicSkipRunner",
+                    "usr": "c:@S@idGameLocal@FI@cinematicSkipRunner"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "runner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "replace",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "cinematicActiveScope",
+                    "usr": "c:@S@idGameLocal@FI@cinematicActiveScope"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "cinematicScopeSerial",
+                    "usr": "c:@S@idGameLocal@FI@cinematicScopeSerial"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetCinematicScope",
+                    "usr": "c:@S@idThread@F@SetCinematicScope#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "thread",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "cinematicActiveScope",
+                    "usr": "c:@S@idGameLocal@FI@cinematicActiveScope"
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/tools/q3converter/Q3Icarus.cpp:FormatCinematicSkip",
+              "descriptor": {
+                "file": "src/tools/q3converter/Q3Icarus.cpp",
+                "function": "q3converter::(anonymous namespace)::FormatCinematicSkip",
+                "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@FormatCinematicSkip#&1$@N@q3converter@S@icarusView_t#&1$@N@q3converter@S@icarusInstruction_t#*1C#&{n384C#b#",
+                "kind": "Function",
+                "context": [],
+                "line": 1867,
+                "column": 1,
+                "endLine": 1881,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "3c8c3cc58b49acb3fbae8d4dea023ed2a17000bf25bb03d625e1f7b312f8822d",
+                "structure": "732995bf4c9402699ff9accba08d3f8947c490a4197713939c60755e84c80e4d",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "icarusMember_t",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "field",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AsciiEqual",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@AsciiEqual#*1C#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "field",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "memberCount",
+                    "usr": "c:@N@q3converter@S@icarusInstruction_t@FI@memberCount"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "instruction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ReadMember",
+                    "usr": "c:@N@q3converter@S@icarusView_t@F@ReadMember#&1$@N@q3converter@S@icarusInstruction_t#I#&$@N@q3converter@S@icarusMember_t#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "script",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "instruction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "member",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ScriptText",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@ScriptText#*1C#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Text",
+                    "usr": "c:@N@q3converter@S@icarusMember_t@F@Text#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "member",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AsciiEqual",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@AsciiEqual#*1C#S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Text",
+                    "usr": "c:@N@q3converter@S@icarusMember_t@F@Text#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "member",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "CanonicalIcarusPath",
+                    "usr": "c:@N@q3converter@F@CanonicalIcarusPath#*1C#&{n512C#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Text",
+                    "usr": "c:@N@q3converter@S@icarusMember_t@F@Text#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "member",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "path",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "snPrintf",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "line",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "line",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "path",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "taskBody",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/script/Script_Thread.cpp:idThread::Event_SetCinematicSkipScript",
+              "descriptor": {
+                "file": "src/game/script/Script_Thread.cpp",
+                "function": "idThread::Event_SetCinematicSkipScript",
+                "usr": "c:@S@idThread@F@Event_SetCinematicSkipScript#*1C#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 1438,
+                "column": 1,
+                "endLine": 1440,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "f8cb7d838aeb740242867b6d683163076b891a92ebb2cd89f1fcd0e828111b29",
+                "structure": "5c0693aa52ae384ee223e6729f5ab07f88340e82c283aa54e9a9f8c87574b348",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "ReturnInt",
+                    "usr": "c:@S@idThread@F@ReturnInt#I#S"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetCinematicSkipScript",
+                    "usr": "c:@S@idGameLocal@F@SetCinematicSkipScript#*1C#&$@S@idThread#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "sourceScript",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/Game_local.cpp:idGameLocal::SkipCinematic",
+              "descriptor": {
+                "file": "src/game/Game_local.cpp",
+                "function": "idGameLocal::SkipCinematic",
+                "usr": "c:@S@idGameLocal@F@SkipCinematic#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 9649,
+                "column": 1,
+                "endLine": 9695,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "57830f9c31c544a37910ad82dc81777ae30cb1c135db6adc6b679fcd7901a635",
+                "structure": "b216213a90d309290c066ce0079dc97601944f76490e730e87d38f369cafcdeb",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "IsCinematicSkipRunning",
+                    "usr": "c:@S@idGameLocal@F@IsCinematicSkipRunning#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "inCinematic",
+                    "usr": "c:@S@idGameLocal@FI@inCinematic"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "cinematicCameraOwned",
+                    "usr": "c:@S@idGameLocal@FI@cinematicCameraOwned"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "cinematicActiveScope",
+                    "usr": "c:@S@idGameLocal@FI@cinematicActiveScope"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetEntity",
+                    "usr": "c:@ST>1#T@idEntityPtr@F@GetEntity#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "cinematicSkipRunner",
+                    "usr": "c:@S@idGameLocal@FI@cinematicSkipRunner"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetLocalPlayer",
+                    "usr": "c:@S@idGameLocal@F@GetLocalPlayer#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "runner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Warning",
+                    "usr": "c:@S@idGameLocal@F@Warning#*1C.#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "runner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "FindTargetScript",
+                    "usr": "c:@F@FindTargetScript#*1C#&1$@S@idEntity#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "name",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "runner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "callback",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "cinematicActiveScope",
+                    "usr": "c:@S@idGameLocal@FI@cinematicActiveScope"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "cinematicActiveScope",
+                    "usr": "c:@S@idGameLocal@FI@cinematicActiveScope"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@ST>1#T@idEntityPtr@F@operator=#*t0.0#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "cinematicSkipRunner",
+                    "usr": "c:@S@idGameLocal@FI@cinematicSkipRunner"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "cinematicCameraOwned",
+                    "usr": "c:@S@idGameLocal@FI@cinematicCameraOwned"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "CancelCinematicScope",
+                    "usr": "c:@S@idThread"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "scope",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "cinematicSkipThread",
+                    "usr": "c:@S@idGameLocal@FI@cinematicSkipThread"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetThreadNum",
+                    "usr": "c:@S@idThread@F@GetThreadNum#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "RunTargetScript",
+                    "usr": "c:@F@RunTargetScript#*1$@S@function_t#*$@S@idEntity#*1C#&1S3_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "callback",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "name",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "runner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "camera",
+                    "usr": "c:@S@idGameLocal@FI@camera"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "camera",
+                    "usr": "c:@S@idGameLocal@FI@camera"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetBool",
+                    "usr": "c:@S@idDict@F@SetBool#*1C#b#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "camera",
+                    "usr": "c:@S@idGameLocal@FI@camera"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetCVarFloat",
+                    "usr": "c:@S@idCVarSystem@F@SetCVarFloat#*1C#f#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cvarSystem",
+                    "usr": "c:@cvarSystem"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "BufferCommandText",
+                    "usr": "c:@S@idCmdSystem@F@BufferCommandText#$@EA@cmdExecution_t#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cmdSystem",
+                    "usr": "c:@cmdSystem"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "CMD_EXEC_APPEND",
+                    "usr": "c:@EA@cmdExecution_t@CMD_EXEC_APPEND"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "skipCinematic",
+                    "usr": "c:@S@idGameLocal@FI@skipCinematic"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "camera",
+                    "usr": "c:@S@idGameLocal@FI@camera"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Stop",
+                    "usr": "c:@S@idCamera@F@Stop#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "camera",
+                    "usr": "c:@S@idGameLocal@FI@camera"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetMute",
+                    "usr": "c:@S@idSoundSystem@F@SetMute#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "soundSystem",
+                    "usr": "c:@soundSystem"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "skipCinematic",
+                    "usr": "c:@S@idGameLocal@FI@skipCinematic"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "skipCinematic",
+                    "usr": "c:@S@idGameLocal@FI@skipCinematic"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "cinematicMaxSkipTime",
+                    "usr": "c:@S@idGameLocal@FI@cinematicMaxSkipTime"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "split",
+              "notes": "Registration spans translation, a native thread event, scoped storage and the skip consumer.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-signal-and-cinematic-skip-review",
+              "bindings": {
+                "game/Q3_Interface.cpp:Q3_SetCinematicSkipScript": [
+                  "src/game/Game_local.cpp:idGameLocal::SetCinematicSkipScript",
+                  "src/tools/q3converter/Q3Icarus.cpp:FormatCinematicSkip",
+                  "src/game/script/Script_Thread.cpp:idThread::Event_SetCinematicSkipScript",
+                  "src/game/Game_local.cpp:idGameLocal::SkipCinematic"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "The scoped runner cancels cinematic work and clears ownership before launching its callback.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-signal-and-cinematic-skip-review"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "NULL clears the runner. The other retail clear token none is incorrectly canonicalized as a script.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-signal-and-cinematic-skip-review"
+            }
+          },
           "decisionOwner": "JKX",
           "source": ["game/Q3_Interface.cpp:Q3_SetCinematicSkipScript"],
           "classification": "common",
@@ -7543,7 +8448,31 @@
           "reference": "jkx-mission-source-inventory.md"
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "split",
+              "notes": "Registration spans translation, a native thread event, scoped storage and the skip consumer.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-signal-and-cinematic-skip-review",
+              "bindings": {
+                "game/Q3_Interface.cpp:Q3_SetCinematicSkipScript": [
+                  "src/game/Game_local.cpp:idGameLocal::SetCinematicSkipScript",
+                  "src/tools/q3converter/Q3Icarus.cpp:FormatCinematicSkip",
+                  "src/game/script/Script_Thread.cpp:idThread::Event_SetCinematicSkipScript",
+                  "src/game/Game_local.cpp:idGameLocal::SkipCinematic"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "The scoped runner cancels cinematic work and clears ownership before launching its callback.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-signal-and-cinematic-skip-review"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "NULL clears the runner. The other retail clear token none is incorrectly canonicalized as a script.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-signal-and-cinematic-skip-review"
+            }
+          },
           "decisionOwner": "JKX",
           "ownershipPlan": {"owner": "JKX", "confidence": "Confirmed", "basis": "Authored Academy skip callbacks select the cleanup path."},
           "source": ["game/Q3_Interface.cpp:Q3_SetCinematicSkipScript"],
