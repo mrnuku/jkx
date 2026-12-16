@@ -10720,12 +10720,19 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				}
 			} else if ( hurt ) {
 				float damage;
-				if ( flags != 9 || !entities.Scalar( i, "dmg", damage, found ) || !found || damage != 5000 ) {
+				if ( !entities.Scalar( i, "dmg", damage, found ) || !found ) {
 					continue;
 				}
-				runner.triggerModel		 = modelIndex;
-				runner.triggerHurtDamage = int( damage );
-				runner.inactive			 = true;
+				if ( multiplayer && flags == 0 && damage == -1 ) {
+					runner.triggerFalling	 = true;
+					runner.triggerHurtDamage = 9999;
+				} else if ( flags == 9 && damage == 5000 ) {
+					runner.triggerHurtDamage = int( damage );
+					runner.inactive			 = true;
+				} else {
+					continue;
+				}
+				runner.triggerModel = modelIndex;
 			} else {
 				runner.usableModel	 = modelIndex;
 				runner.scriptedMover = mover || ( usable && runner.scriptTargetName[ 0 ] );

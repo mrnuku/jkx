@@ -3976,6 +3976,37 @@
       }
     },
     {
+      "id": "world.arena-fall", "weight": 1, "area": "world",
+      "outcomes": {"deadline": "Begin one lethal countdown per player touching a multiplayer fall volume"},
+      "variants": {
+        "jk2sp": {
+          "excluded": "Campaign FALLING triggers use spawnflags instead of the multiplayer countdown.",
+          "reference": "jkx-world-source-inventory.md#arena-fall-volumes"
+        },
+        "jk2mp": {
+          "source": ["game/g_trigger.c:hurt_touch"],
+          "classification": "common",
+          "notes": "Outcast also records fallingToDeath. Arena import and delayed player damage are Academy-only so far.",
+          "status": {"deadline": "open"},
+          "reference": "jkx-world-source-inventory.md#arena-fall-volumes"
+        },
+        "jk3sp": {
+          "excluded": "Campaign FALLING triggers use spawnflags instead of the multiplayer countdown.",
+          "reference": "jkx-world-source-inventory.md#arena-fall-volumes"
+        },
+        "jk3mp": {
+          "source": ["game/g_trigger.c:hurt_touch", "game/g_active.c:ClientThink_real"],
+          "classification": "common",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::StartFallingToDeath",
+          "notes": "The server schedules damage strictly after three seconds. Attribution, fall presentation and live timing are open.",
+          "status": {"deadline": "partial"},
+          "reference": "jkx-world-source-inventory.md#arena-fall-volumes",
+          "fixture": "tools/build/convert_jk3_arena.py"
+        }
+      }
+    },
+    {
       "id": "world.binary-mover", "weight": 2, "area": "world",
       "outcomes": {"reverse": "Allow mover state to reverse travel", "wait": "Respect the waiting state"},
       "variants": {
