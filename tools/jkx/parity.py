@@ -377,7 +377,23 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
                   f"{sum(areas.values())} responsibilities across {len(areas)} subsystems. "
                   "Recorded revisions identify the report containing the observation. "
                   "Open entries require comparison even if the variants share a function name.", "",
-                  *(details if detailed else []), "## Reproduction", "",
+                  *(details if detailed else []), "## Function source map", "",
+                  "Use the [source map generator](../../tools/jkx/source_map.py) after the inventory refresh below. "
+                  "It writes an offline browser and JSON index to `.tmp/parity/source-map.html` and "
+                  "`.tmp/parity/source-map.json`. Search by responsibility, file, function or JKX owner. "
+                  "Filter SP and MP separately. The comparison never changes scores.", "",
+                  "The generator reads pinned Git objects from the grayj mirrors of the Raven releases "
+                  "(Jedi-Outcast 85f5846 and Jedi-Academy d71d53e), independently of working edits. "
+                  "These mirrors have no independent publisher checksum here. Compare the first OpenJK imports "
+                  "(a09d4827 for Outcast, 14cea156 for Academy) with clean 260c59c2 before attributing a change. "
+                  "JK2MP has no OpenJK counterpart. Local edits have a separate diff.", "",
+                  "Shared edit means identical SP bodies changed to another identical pair. Diverged and converged "
+                  "describe changes in token equality. For example, INV_SecurityKeyCheck changed the loop bound "
+                  "from <= 4 to < MAX_SECURITY_KEYS (5) in both titles. WP_ForcePowerDrain lost an Academy "
+                  "cheat check between the mirror and first import. Neither observation establishes a later bug fix. "
+                  "Check signatures, callers, macro values, build conditions and changed callees before sharing policy. "
+                  "Unmatched names can indicate renames or splits. No name match establishes equivalence.", "",
+                  "## Reproduction", "",
                   "The detailed function indexes, source links, ownership tables and per-outcome evidence are local "
                   "reports in `.tmp/parity/`. The two campaign and multiplayer logs preserve historical observations. "
                   "Record new evidence by responsibility in the register and the affected subsystem.", "",
@@ -385,6 +401,10 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
                   "reference trees and inventory parser dependencies installed, run", "",
                   "```text", "python tools/jkx/gameplay_inventory.py --write", "python tools/jkx/jk2mp_crosswalk.py --write",
                   "python tools/jkx/parity.py --write", "python tools/jkx/parity.py --check", "```", "",
+                  "For the optional source map, use full local Git histories. If the Academy mirror is absent, "
+                  "run `git clone --bare https://github.com/grayj/Jedi-Academy.git .tmp/references/academy-archive.git` "
+                  "once. Run `python tools/jkx/source_map.py` from the repository root. The existing Outcast "
+                  "mirror can stay sparse. The generator accepts `--academy` and `--outcast` mirror paths.", "",
                   "Use `--audit` to export per-definition assignments and scope hashes to "
                   "`.tmp/jkx-parity-audit.json`. Approve only a reviewed, complete allocation. "
                   "See the [scoring rules](roadmap/jkx.md#scoring-rules).", ""])
