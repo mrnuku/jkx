@@ -17064,8 +17064,9 @@
         "jk2mp": {
           "decisionOwner": "Q4+JKX",
           "boundary": {"intent": "extract", "reason": "JKX retains the final item, governs arrival and selects retreat points. SDK progress and give-up rules govern path replacement."},
-          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "reference": "jkx-bots-source-inventory.md#multiplayer-mover-traversal",
           "source": [
+            "game/ai_main.c:WaitingForNow",
             "game/ai_main.c:WPConstantRoutine",
             "game/ai_main.c:WPTouchRoutine",
             "game/ai_main.c:GetIdealDestination",
@@ -17073,7 +17074,7 @@
             "game/ai_main.c:WPOrgVisible",
             "game/ai_main.c:BotFallbackNavigation"
           ],
-          "reviewed": ["game/ai_main.c:WPConstantRoutine", "game/ai_main.c:WPTouchRoutine", "game/ai_main.c:GetIdealDestination", "game/ai_main.c:GetNearestBadThing", "game/ai_main.c:WPOrgVisible", "game/ai_main.c:BotFallbackNavigation"],
+          "reviewed": ["game/ai_main.c:WaitingForNow", "game/ai_main.c:WPConstantRoutine", "game/ai_main.c:WPTouchRoutine", "game/ai_main.c:GetIdealDestination", "game/ai_main.c:GetNearestBadThing", "game/ai_main.c:WPOrgVisible", "game/ai_main.c:BotFallbackNavigation"],
           "classification": "specialized",
           "owner": "src/game/jkx/jk2mp/BotRoute.cpp:jkxBotRoute::UpdateDestination",
           "fixture": "tools/tests/jkx_mp_bots.py",
@@ -17090,18 +17091,24 @@
           "excluded": "Campaign actors do not occupy server bot slots."
         },
         "jk3mp": {
-          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "reference": "jkx-bots-source-inventory.md#multiplayer-mover-traversal",
           "source": [
+            "game/ai_main.c:WaitingForNow",
             "game/ai_main.c:WPConstantRoutine",
             "game/ai_main.c:WPTouchRoutine",
             "game/ai_main.c:GetIdealDestination",
             "game/ai_main.c:BotFallbackNavigation"
           ],
-          "classification": "unresolved",
+          "classification": "common",
+          "decisionOwner": "Q4+JKX",
+          "boundary": {"intent": "intentional", "reason": "JKX owns waypoint order and lift waits. Q4 accepts walkable exits and routes between static endpoints."},
+          "owner": "src/game/jkx/jk2mp/BotRoute.cpp:jkxBotRoute::UpdateDestination",
+          "reviewed": ["game/ai_main.c:WaitingForNow"],
+          "fixture": "tools/tests/jkx_mp_bots.py",
           "status": {
-            "decision": "open"
+            "decision": "partial"
           },
-          "notes": "Academy dispatch remains disabled. Compare these candidates independently."
+          "notes": "Both MP titles retain the waypoint on an aligned mover. Direct dismounts require a native walkable leg. Full fallback navigation and the use cooldown remain open."
         }
       }
     },

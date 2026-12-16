@@ -58,6 +58,7 @@ struct navigation_t {
 	int	 avoidPoint			 = -1;
 	int	 beStill			 = 0;
 	int	 wpCurrent			 = -1;
+	bool			waitingForNow		= false;
 	bool wpDirection		 = false; // true traverses the chain backwards
 	int	 wpDestination		 = -1;
 	int	 destinationGrabTime = 0;
@@ -316,7 +317,7 @@ void jkxBotRoute::Reset( int slot ) {
 
 void jkxBotRoute::ApplyTraversal( int slot, usercmd_t &cmd ) {
 	const navigation_t &state = navigation[ slot ];
-	if ( state.beStill > gameLocal.time ) {
+	if ( state.waitingForNow || state.beStill > gameLocal.time ) {
 		cmd.forwardmove = 0;
 		cmd.rightmove	= 0;
 		cmd.upmove		= 0;
@@ -629,6 +630,7 @@ bool jkxBotRoute::UpdateDestination( idPlayer *self, bool pursuingEnemy ) {
 	navigation_t &state = navigation[ self->entityNumber ];
 	const bool	  refresh = state.refreshRoute;
 	state.refreshRoute	  = false;
+	state.waitingForNow	  = false;
 	if ( pursuingEnemy ) {
 		state.duckTime		= 0;
 		state.jumpTime		= 0;
@@ -660,6 +662,10 @@ bool jkxBotRoute::UpdateDestination( idPlayer *self, bool pursuingEnemy ) {
 		state.beStill = gameLocal.time + 500;
 	}
 	const float	 distance = ( trail[ current ].origin - origin ).Length( );
+	const float	 horizontal = ( trail[ current ].origin - origin ).ToVec2( ).Length( );
+	if ( horizontal < 16 && distance > 100 ) {
+		state.waitingForNow = jkx::WaitingForNow( horizontal, distance, CheckForFunc( self, origin ) );
+	}
 	if ( !jkx::BotTouchesDestination( distance ) ) {
 		return refresh;
 	}
@@ -876,6 +882,19 @@ bool jkxBotRoute::PickRoamGoal( idPlayer *self, const rvNavMesh &mesh, float max
 	}
 	// The native path ends at the next authored point, even during idle search cooldown.
 	goal = trail[ current ].origin - lift;
+	// A lift between floors is outside the static graph. Retain the trail
+	// while waiting, then ask for a new path when movement resumes.
+	if ( state.waitingForNow || state.beStill > gameLocal.time ) {
+		path.Clear( );
+		state.refreshRoute = true;
+		return true;
+	}
+	if ( ( goal - start ).LengthSqr( ) < 256 * 256 && CheckForFunc( self, start + lift ) &&
+		 mesh.WalkLegAccepted( start, goal, NULL ) ) {
+		path.Clear( );
+		path.Append( goal, NAVTRAVEL_WALK );
+		return true;
+	}
 	if ( !mesh.FindPath( start, goal, path, false, maxImpactDelta ) ) {
 		DropWaypoint( self, state, jkx::routeStatus_t::unreachable );
 		return false;
