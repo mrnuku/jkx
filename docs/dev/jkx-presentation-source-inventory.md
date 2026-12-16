@@ -303,3 +303,7 @@ Retail cg_view.c forces third person for a living saber wielder before CG_AddVie
 ## Outcast single-player reconciliation
 
 Source comparison. [Present](../../src/game/jkx/weapon/BoltProjectile.cpp "jkxBoltProjectile::Present@1") uses the live projectile origin and velocity, clears a hidden or stopped bolt and selects the charged profile. ReadLayers accounts for the first two layers before adding further charge units. This path is independent of the current view owner. No new observer images were taken. Native DamageImpulse receives a view-local direction. Shield hit placement alone cannot establish the complete CG_DamageFeedback response.
+
+### Yavin dialogue rebinding · 2026-12-16
+
+The old female voice receipt validated its own files after ICARUS renumbered samples. Yavin1b cue 4 had become Rosh while Jaden 01jak005 moved to cue 7. Scene and script publication now rerun the native voice adapter against current script identities. Unchanged recordings retain their existing ownership. The staged caption fixture checked 13 alternate shader and WAV links across both Yavin maps and 62 references in 15 languages. This checks asset selection independently of audible playback.
