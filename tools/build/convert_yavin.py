@@ -856,7 +856,13 @@ def publish_followup_cast(base, run, ceremony=False, portraits=False):
     plan, = campaign_assets(base, run, task + "-plan")
     commands = []
     expected = []
-    for job in read_jobs(game / plan, {"skeletal-skin", "skeletal-clip"}):
+    for job in read_jobs(game / plan, {"skeletal-skin", "skeletal-clip", "sound"}):
+        if job[0] == "sound":
+            key = f"sound/jk3/{job[2]}.wav"
+            expected.append(key)
+            if key not in previous and not (game / key).exists():
+                commands.append(CONVERT + ["sound", str(base), *job[1:]])
+            continue
         clip = job[0] == "skeletal-clip"
         name = job[3 if clip else 4]
         key = f"models/jk3/{name}." + ("md5anim" if clip else "md5mesh")
@@ -871,7 +877,7 @@ def publish_followup_cast(base, run, ceremony=False, portraits=False):
     for key in expected:
         require_file((installed if key in previous else game) / key)
     definition, = campaign_assets(base, run, task)
-    keys = [definition]
+    keys = [definition] + [key for key in expected if key.startswith("sound/") and key not in previous]
     for folder, pattern in (("models/jk3", f"{prefix}_*"), ("materials/jk3", f"{prefix}_*"),
                             ("textures/jk3", f"{prefix}_*"), ("def", f"jk3_sight_{prefix}_*.def")):
         for path in (game / folder).glob(pattern):
