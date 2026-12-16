@@ -1903,6 +1903,18 @@ def academy_spawn(args):
                 job.wait(timeout=10)
 
 
+def report_scope_timing(server, owner):
+    """Match local Disruptor inputs to Q4's actual repeated commands, excluding speculative copies."""
+    pattern = r"JKX_TRIGGER slot=0 frame=(\d+) weapon=3 "
+    sent = {int(frame) for frame in re.findall(pattern, owner)}
+    received = {int(frame) for frame in re.findall(pattern, server)}
+    repeats = [(int(start), int(end)) for start, end in re.findall(
+        r"client 0: frames (\d+)-(\d+) .* ran on a repeated command", server)]
+    overlap = [(start, end) for start, end in repeats if any(start <= frame <= end for frame in sent)]
+    print("Scope first local/server input", min(sent, default=None), min(received, default=None),
+          "overlapping repeated command ranges", overlap)
+
+
 def run(args):
     jobs = []
     try:
@@ -1949,7 +1961,7 @@ def run(args):
                     raise RuntimeError(file)
                 shutil.move(file, directory / file.name)
         rank = (2 if args.guard == "mutual" or args.bacta else 0) or args.throw_guard or (3 if args.disarm or args.getup else 0) or (2 if args.escape or args.reciprocal else 0) or args.grip or args.lightning or args.expiry or args.recovery or args.mobility or args.trick or args.push or args.pull or (3 if args.lock == "push" else 0)
-        server, log = launch(args, "server", dict(net_port=28990, d_predictionForceRank=rank,
+        server, log = launch(args, "server", dict(net_port=28990, d_predictionForceRank=rank, com_showAsyncStats=1,
                                           d_rejectFirstForceImpulse=int(args.reject), d_rejectFirstInput=int(args.reject_input or args.reject_saber or args.sentry == "reject"),
                              d_saberBattleLog=int(args.contact or args.idle_blade or bool(args.guard) or bool(args.lock)), net_serverDedicated=1, si_pure=0,
                              si_maxPlayers=4, si_countDown=4, si_mapCycle=arena_name, g_mapRotation=0, g_mapQueue=0, g_mapPick=0,
@@ -2857,6 +2869,8 @@ def run(args):
                 print(role, "sentry", actions, placed)
             return
         if args.binoculars:
+            if not args.academy_contact:
+                report_scope_timing(log.read_text(errors="replace"), path.read_text(errors="replace"))
             carried = int(args.binoculars == "pickup")
             for role, trace in (("server", log), ("owner", path)):
                 data = trace.read_text(errors="replace")
