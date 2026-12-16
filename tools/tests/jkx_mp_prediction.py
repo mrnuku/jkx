@@ -267,13 +267,12 @@ def check_thermal(log, clients):
                     raise RuntimeError(f"Thermal {spawn} on {client}: {seen}")
 
 
-def check_deployment(log, path, observer):
-    check_thermal(log, (path, observer))
+def check_mounts(log, clients, count):
     mount = r"JKX_MOUNT spawn=(\d+) armed=(\d+) origin=\(([^)]+)\) axis=\(([^)]+)\)"
     expected = re.findall(mount, log.read_text(errors="replace"))
-    if len(expected) != 3 or len({key for key, *_ in expected}) != 3:
-        raise RuntimeError(f"Expected three distinct server mounts, saw {expected}")
-    for client in (path, observer):
+    if len(expected) != count or len({key for key, *_ in expected}) != count:
+        raise RuntimeError(f"Expected {count} distinct server mounts, saw {expected}")
+    for client in clients:
         if client is None:
             continue
         data = client.read_text(errors="replace")
@@ -284,6 +283,11 @@ def check_deployment(log, path, observer):
             if sent[:3] != seen[:3] or any(abs(float(a) - float(b)) > 0.001
                                            for a, b in zip(sent[3].split(), seen[3].split(), strict=True)):
                 raise RuntimeError(f"Mount mismatch on {client}: {sent} / {seen}")
+
+
+def check_deployment(log, path, observer):
+    check_thermal(log, (path, observer))
+    check_mounts(log, (path, observer), 3)
     slot = int(observer is not None)
     weapons = [("9", "0", "9"), ("9", "1", "8"), ("11", "0", "4"), ("10", "0", "4"), ("10", "1", "3")]
     cues = [(name, mode) for name in ("thermal", "detpack", "tripmine") for mode in ("0", "1")]
@@ -2272,6 +2276,7 @@ def run(args):
                 if not charge or (int(releases[0]) - int(charge[1])) * 16 < 750:
                     raise RuntimeError(f"Academy alternate fired before release on {record}")
             check_thermal(log, (path,))
+            check_mounts(log, (path,), 1)
             held = re.findall(r"JKX_THERMAL_SHOT \d+ 1 (\d+) ", log.read_text(errors="replace"))
             if len(held) != 1 or int(held[0]) <= 5000:
                 raise RuntimeError(f"Academy thermal released prematurely: {held}")
