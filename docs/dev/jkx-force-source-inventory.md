@@ -311,6 +311,10 @@ BG_LegalizedForcePowers validates rank, point cost and side before player initia
 
 Native assertions cover alignment, team powers, disabled Speed, an over-budget rank-one allocation, malformed input, free saber and offense prerequisites. These checks do not qualify the configuration menu or activation of every power.
 
+Both MP WP_InitForcePowers functions interpret zero server mastery as Jedi Master. Outcast uses a local fallback. Academy also resets the cvar for invalid ranks before BG_LegalizedForcePowers. Its bg_misc.c table grants 100 points at rank seven despite the old comment saying 50. Neither campaign has this server budget. [InitForcePowersJK3](../../src/game/jkx/jk3mp/ForceLoadout.inl "InitForcePowersJK3") normalizes the setting at Academy spawn and keeps the shared zero-cost table entry intact.
+
+On 1e8a6db10 with FFA2 and --academy-rank-reset the server reduced 032330000000001333 to 010000000000000000. After normalization the server and client retained the requested ranks, pistol and saber. Both recorded the same jump at frame 951 with an apex of 187.73 units. The baseline occupied 3,171 of 4,096 bits. A second FFA2 run with two model selections and rank reset at 100 ms passed both jump checks, both saber sequences, three pistol previews, handoffs and renders per shooter, and 16 pickup types per client. The separated shooters do not reproduce the earlier point-blank handoff failure.
+
 ### Team FFA alignment
 
 Academy WP_InitForcePowers forces red to dark and blue to light when g_forceBasedTeams is enabled. Q4 MPMatchCommandSide identifies Marine as red and Strogg as blue. FFA2 with --academy-teams and latency 100 reversed the requested alignment on each client. The server and respective owners agreed on red 011110111000111111 and blue 111111000111001111, retaining only the matching team power. This tests allocation independently of activation.
