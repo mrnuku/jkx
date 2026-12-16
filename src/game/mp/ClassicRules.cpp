@@ -9,6 +9,7 @@
 
 #include "../Game_local.h"
 #include "ClassicRules.h"
+#include "../jkx/jk3mp/Flag.h"
 
 /*
 ===============================================================================
@@ -682,8 +683,14 @@ typedef struct classicCtfClient_s {
 
 static classicCtfClient_t classicCtf[ MAX_CLIENTS ];
 
+static bool AcademyCtfActive( ) {
+	return gameLocal.isMultiplayer && !gameLocal.isClient && gameLocal.gameType == GAME_CTF &&
+		   gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+}
+
 static bool ClassicCtfActive( void ) {
-	return gameLocal.isMultiplayer && !gameLocal.isClient && gameLocal.IsClassicRuleset() && gameLocal.IsFlagGameType();
+	return AcademyCtfActive( ) || ( gameLocal.isMultiplayer && !gameLocal.isClient && gameLocal.IsClassicRuleset( ) &&
+									gameLocal.IsFlagGameType( ) );
 }
 
 static bool CarriesFlag( const idPlayer *player ) {
@@ -774,6 +781,41 @@ void rvClassicRules::NoteDamage( idPlayer *victim, idPlayer *attacker ) {
 	}
 }
 
+static bool FlagInPVS( const idEntity *flag, const idEntity *player ) {
+	const pvsHandle_t pvs	  = gameLocal.pvs.SetupCurrentPVS( flag->GetPhysics( )->GetOrigin( ) );
+	const bool		  visible = gameLocal.pvs.InCurrentPVS( pvs, player->GetPhysics( )->GetOrigin( ) );
+	gameLocal.pvs.FreeCurrentPVS( pvs );
+	return visible;
+}
+
+static bool WithinDefenseRadius( const idEntity *player, const idEntity *objective ) {
+	return ( player->GetPhysics( )->GetOrigin( ) - objective->GetPhysics( )->GetOrigin( ) ).LengthSqr( ) <
+		   1000.0f * 1000.0f;
+}
+
+static int DefenseBonusJK3MP( idPlayer *victim, idPlayer *killer ) {
+	idEntity *flag = BaseFlag( killer->team );
+	if ( !flag ) {
+		return 0;
+	}
+	const bool killerNearBase = WithinDefenseRadius( killer, flag );
+	if ( ( WithinDefenseRadius( victim, flag ) && FlagInPVS( flag, victim ) ) ||
+		 ( killerNearBase && FlagInPVS( flag, killer ) ) ) {
+		return jkx::ctfFlagDefenseBonus;
+	}
+	for ( int i = 0; i < MAX_CLIENTS; ++i ) {
+		idPlayer *carrier = gameLocal.GetClientByNum( i );
+		if ( !carrier || carrier == killer || carrier->team != killer->team || !CarriesFlag( carrier ) ) {
+			continue;
+		}
+		// Raven overwrites v1 with attacker minus carrier and retains v2 from the base check.
+		const bool escort = ( WithinDefenseRadius( killer, carrier ) && FlagInPVS( carrier, victim ) ) ||
+							( killerNearBase && FlagInPVS( carrier, killer ) );
+		return escort ? jkx::ctfCarrierProtectBonus : 0;
+	}
+	return 0;
+}
+
 /*
 ================
 rvClassicRules::AwardFragBonuses
@@ -794,9 +836,10 @@ bool rvClassicRules::AwardFragBonuses( idPlayer *victim, idPlayer *killer, int *
 
 	// fragging the enemy flag carrier
 	if ( CarriesFlag( victim ) ) {
-		mp.AddPlayerTeamScore( killer, CLASSIC_CTF_FRAG_CARRIER_BONUS );
+		const int points = AcademyCtfActive( ) ? jkx::ctfFragCarrierBonus : CLASSIC_CTF_FRAG_CARRIER_BONUS;
+		mp.AddPlayerTeamScore( killer, points );
 		if ( awardedBonus != NULL ) {
-			*awardedBonus = CLASSIC_CTF_FRAG_CARRIER_BONUS;
+			*awardedBonus = points;
 		}
 		classicCtf[ killer->entityNumber ].lastFraggedCarrier = gameLocal.time;
 		// the danger to the carrier is over for everyone on the killer's side
@@ -812,9 +855,24 @@ bool rvClassicRules::AwardFragBonuses( idPlayer *victim, idPlayer *killer, int *
 	// the victim had just been hurting the killer's carrier
 	const int hurt = classicCtf[ victim->entityNumber ].lastHurtCarrier;
 	if ( hurt && gameLocal.time - hurt < CLASSIC_CTF_CARRIER_DANGER_PROTECT_TIMEOUT && !CarriesFlag( killer ) ) {
-		mp.AddPlayerTeamScore( killer, CLASSIC_CTF_CARRIER_DANGER_PROTECT_BONUS );
+		const int points = AcademyCtfActive( ) ? jkx::ctfDangerProtectBonus : CLASSIC_CTF_CARRIER_DANGER_PROTECT_BONUS;
+		if ( AcademyCtfActive( ) ) {
+			classicCtf[ victim->entityNumber ].lastHurtCarrier = 0;
+		}
+		mp.AddPlayerTeamScore( killer, points );
 		if ( awardedBonus != NULL ) {
-			*awardedBonus = CLASSIC_CTF_CARRIER_DANGER_PROTECT_BONUS;
+			*awardedBonus = points;
+		}
+		return true;
+	}
+
+	if ( AcademyCtfActive( ) ) {
+		const int points = DefenseBonusJK3MP( victim, killer );
+		if ( points ) {
+			mp.AddPlayerTeamScore( killer, points );
+		}
+		if ( awardedBonus ) {
+			*awardedBonus = points;
 		}
 		return true;
 	}
@@ -855,7 +913,12 @@ Threewave CTF gives nothing for lifting the enemy flag.
 ================
 */
 bool rvClassicRules::AwardFlagPickup( idPlayer *player ) {
-	return ClassicCtfActive() && ClientValid( player );
+	if ( AcademyCtfActive( ) && ClientValid( player ) ) {
+		gameLocal.mpGame.AddPlayerTeamScore( player, jkx::ctfFlagBonus );
+		rvScorePlums::ServerSend( player, player->GetPhysics( )->GetAbsBounds( ).GetCenter( ), jkx::ctfFlagBonus );
+		return true;
+	}
+	return ClassicCtfActive( ) && ClientValid( player );
 }
 
 /*
@@ -864,13 +927,13 @@ rvClassicRules::AwardFlagReturn
 ================
 */
 bool rvClassicRules::AwardFlagReturn( idPlayer *player, const idVec3 *plumOrigin ) {
-	if ( !ClassicCtfActive() || !ClientValid( player ) ) {
+	if ( !ClassicCtfActive( ) || !ClientValid( player ) ) {
 		return false;
 	}
-	gameLocal.mpGame.AddPlayerTeamScore( player, CLASSIC_CTF_RECOVERY_BONUS );
-	rvScorePlums::ServerSend( player,
-		plumOrigin != NULL ? *plumOrigin : player->GetPhysics()->GetAbsBounds().GetCenter(),
-		CLASSIC_CTF_RECOVERY_BONUS );
+	const int points = AcademyCtfActive( ) ? jkx::ctfRecoveryBonus : CLASSIC_CTF_RECOVERY_BONUS;
+	gameLocal.mpGame.AddPlayerTeamScore( player, points );
+	rvScorePlums::ServerSend(
+		player, plumOrigin != NULL ? *plumOrigin : player->GetPhysics( )->GetAbsBounds( ).GetCenter( ), points );
 	classicCtf[ player->entityNumber ].lastReturnedFlag = gameLocal.time;
 	return true;
 }
@@ -881,7 +944,8 @@ rvClassicRules::AwardCapture
 ================
 */
 bool rvClassicRules::AwardCapture( idPlayer *capturer ) {
-	if ( !ClassicCtfActive() || !ClientValid( capturer ) ) {
+	const bool academy = AcademyCtfActive( );
+	if ( !ClassicCtfActive( ) || !ClientValid( capturer ) ) {
 		return false;
 	}
 
@@ -895,6 +959,13 @@ bool rvClassicRules::AwardCapture( idPlayer *capturer ) {
 		if ( p->team != capturer->team ) {
 			// the carrier they were hurting has scored; that danger is over
 			classicCtf[ i ].lastHurtCarrier = 0;
+			continue;
+		}
+		if ( academy ) {
+			const int points = jkx::CaptureBonusJK3MP( p == capturer, gameLocal.time, classicCtf[ i ].lastReturnedFlag,
+													   classicCtf[ i ].lastFraggedCarrier );
+			mp.AddPlayerTeamScore( p, points );
+			rvScorePlums::ServerSend( p, captureOrigin, points );
 			continue;
 		}
 		// the capturer takes the capture bonus, team mates the team bonus, and

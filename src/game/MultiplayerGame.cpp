@@ -28764,6 +28764,9 @@ void idMultiplayerGame::DisconnectClient( int clientNum ) {
 	if ( clientNum >= 0 && clientNum < MAX_CLIENTS ) {
 		// openQ4 MP-17: a leaver's place is kept for their return, then the slot forgets them
 		IdentityClientDisconnect( clientNum );
+		if ( gameLocal.gameType == GAME_CTF && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+			rvClassicRules::ResetClient( clientNum );
+		}
 		// openQ4 (MP-18): the connection is over, and so is its admin grant
 		matchAdminCarry[ clientNum ].Clear();
 		ClearMatchOperationTransportSlot( clientNum );
@@ -29094,6 +29097,7 @@ void idMultiplayerGame::SwitchToTeam( int clientNum, int oldteam, int newteam ) 
 		idPlayer *joining = gameLocal.GetClientByNum( clientNum );
 		if ( joining ) {
 			joining->useInitialSpawns = true;
+			rvClassicRules::ResetClient( clientNum );
 		}
 	}
 	assert( !gameLocal.isClient );
@@ -31067,6 +31071,9 @@ void idMultiplayerGame::PlayAnnouncerSounds( void ) {
 }
 
 void idMultiplayerGame::ClearTeamScores ( void ) {
+	if ( gameLocal.gameType == GAME_CTF && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+		rvClassicRules::ResetMatchState( );
+	}
 	for ( int i = 0; i < TEAM_MAX; i++ ) {
 		teamScore[ i ] = 0;
 		teamDeadZoneScore[i] = 0;
