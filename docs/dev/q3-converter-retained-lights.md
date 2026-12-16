@@ -119,6 +119,24 @@ definitions fail conversion, and unsupported `q3map_sunExt` is reported.
 The Windows Release scene fixture verifies a zenith sun direction, native
 material binding, and deduplication of identical authored directives.
 
+For a world with visible sky, a player start and no emitted sun or sky
+fill, the converter checks the Raven grid for a dominant source. Each
+spatial cell gets one vote, including repeated uses of a palette record.
+An exact direction and direct RGB must occur in at least 64 cells,
+80% of nonblack style-zero directional samples and 10% of all cells.
+The direction must point above the horizon. This is a conservative
+inference for maps whose shipped shader lacks a sun directive. RGB uses
+the sky-fill gain of 1/510. The first exported start anchors the parallel
+light, with radii expanded to retain world coverage. A geometric center
+can occupy a disconnected sky compartment and seed a spurious flood.
+
+Two-sided diffuse cutouts explicitly request shadow casting and disable
+self-shadowing. Translucent and shadow-disabled materials retain their
+existing policy. Stencil shadows follow triangle outlines. For texture
+coverage use the renderer's alpha-tested shadow maps. Refreshing Yavin1b
+also regenerates the first map's shared model declarations through the
+native converter, checking ownership and retaining identical images.
+
 Append `surface-lights` to an asset-bound world scene command to emit one
 projector per non-sky emitting world surface. The converter uses
 `q3map_surfacelight`, chooses `q3map_lightimage` or the first usable stage

@@ -26,6 +26,10 @@ struct sunLight_t {
 	float direction[ 3 ];
 };
 
+class sourceGridView_t;
+bool RecoverGridSun( const sourceGridView_t &grid, const bspModel_t &world, const float anchor[ 3 ], uint64_t &work,
+					 sunLight_t &out );
+
 bool DecodeSunLight( const shaderView_t &source, int directive, const bspModel_t &world, sunLight_t &out );
 bool BuildSkySurfaceFill( const surfaceMesh_t &mesh, const bspModel_t &world, float intensity, const float color[ 3 ],
 						  const bspSettings_t &limits, uint64_t &remainingWork, sunLight_t &out );

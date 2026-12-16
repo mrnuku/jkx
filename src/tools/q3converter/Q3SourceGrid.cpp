@@ -164,6 +164,16 @@ bool sourceGridView_t::ReadCell( int index, sourceGridCell_t &out ) const {
 	return true;
 }
 
+void sourceGridCell_t::Direction( double direction[ 3 ] ) const {
+	// Raven's direction uses a four-step byte index into a 1024-sample inclusive sine table.
+	const double step	   = 4 * 6.28318530717958647692 / 1023;
+	const double latitude  = latLong[ 1 ] * step;
+	const double longitude = latLong[ 0 ] * step;
+	direction[ 0 ]		   = cos( latitude ) * sin( longitude );
+	direction[ 1 ]		   = sin( latitude ) * sin( longitude );
+	direction[ 2 ]		   = cos( longitude );
+}
+
 bool sourceGridView_t::Sample( const double point[ 3 ], sourceGridSample_t &out ) const {
 	out = sourceGridSample_t( );
 	if ( palette == NULL || point == NULL ) {
@@ -208,14 +218,11 @@ bool sourceGridView_t::Sample( const double point[ 3 ], sourceGridSample_t &out 
 				result.direct[ channel ] += source.direct[ slot ][ channel ] * scale;
 			}
 		}
-		// Raven's direction uses a four-step byte index into a 1024-sample
-		// inclusive sine table. Keep directional lighting separate from ambient.
-		const double step	   = 4 * 6.28318530717958647692 / 1023;
-		const double latitude  = source.latLong[ 1 ] * step;
-		const double longitude = source.latLong[ 0 ] * step;
-		result.direction[ 0 ] += weight * cos( latitude ) * sin( longitude );
-		result.direction[ 1 ] += weight * sin( latitude ) * sin( longitude );
-		result.direction[ 2 ] += weight * cos( longitude );
+		double direction[ 3 ];
+		source.Direction( direction );
+		for ( int axis = 0; axis < 3; ++axis ) {
+			result.direction[ axis ] += weight * direction[ axis ];
+		}
 	}
 	if ( result.validWeight > 0 ) {
 		double lengthSquared = 0;

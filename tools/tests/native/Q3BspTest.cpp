@@ -4775,6 +4775,58 @@ static void TestAmbientLight( ) {
 	}
 }
 
+static void TestGridSun( ) {
+	fixture_t  fixture;
+	const char text[] = "{\"classname\" \"worldspawn\"}";
+	memcpy( fixture.Allocate( LUMP_ENTITIES, sizeof( text ) ), text, sizeof( text ) );
+	unsigned char *model = fixture.lumps[ LUMP_MODELS ].Ptr( );
+	PutFloat( model + 12, 576 );
+	PutFloat( model + 16, 576 );
+	unsigned char *palette = fixture.Allocate( LUMP_LIGHT_GRID, 60 );
+	for ( int i = 0; i < 2; ++i ) {
+		unsigned char *cell = palette + i * 30;
+		cell[ 12 ]			= 255;
+		cell[ 13 ]			= 254;
+		cell[ 14 ]			= 198;
+		memset( cell + 25, 255, 3 );
+		cell[ 28 ] = 9;
+		cell[ 29 ] = i == 0 ? 235 : 45;
+	}
+	unsigned char *indices = fixture.Allocate( LUMP_LIGHT_ARRAY, 200 );
+	for ( int n = 0; n < 3; ++n ) {
+		if ( n == 1 ) {
+			for ( int i = 0; i < 50; ++i ) {
+				indices[ i * 2 ] = 1;
+			}
+		} else if ( n == 2 ) {
+			memset( indices, 0, 200 );
+			palette[ 28 ] = 128;
+		}
+		const idList<unsigned char> bytes = fixture.Build( );
+		bspView_t					bsp;
+		entityView_t				entities;
+		sourceGridView_t			grid;
+		bspModel_t					world;
+		uint64_t					work = 10000;
+		if ( !bsp.Open( bytes.Ptr( ), bytes.Num( ) ) || !entities.Open( bsp ) || !bsp.ReadModel( 0, world ) ||
+			 !grid.Open( bsp, entities, bspSettings_t( ), work ) ) {
+			Check( false, "sun fixture failed to open" );
+			return;
+		}
+		sunLight_t sun;
+		uint64_t   shortBudget = 199;
+		Check( !RecoverGridSun( grid, world, world.minimum, shortBudget, sun ), "sun exceeded work budget" );
+		const bool found = RecoverGridSun( grid, world, world.minimum, work, sun );
+		Check( found == ( n == 0 ), "ambiguous or downward grid sun decision" );
+		if ( found ) {
+			Check( sun.direction[ 0 ] > 0.19f && sun.direction[ 1 ] < -0.10f && sun.direction[ 2 ] > 0.97f &&
+					   sun.color[ 0 ] == 0.5f && sun.color[ 2 ] < 0.4f && sun.origin[ 0 ] == world.minimum[ 0 ] &&
+					   sun.origin[ 0 ] + sun.radius[ 0 ] > 576,
+				   "sun direction, extent or chromaticity changed" );
+		}
+	}
+}
+
 static void TestSourceGrid( ) {
 	fixture_t  fixture;
 	const char text[] = "{\"classname\" \"worldspawn\" \"gridsize\" \"10 10 20\" "
@@ -8913,6 +8965,7 @@ int main( int argc, char **argv ) {
 	TestJKXArsenalPickupPolicy( );
 	TestJK2ArsenalPickupMap( );
 	TestEntities( );
+	TestGridSun( );
 	TestSourceGrid( );
 	TestAuthoredLightOverlapVolumes( );
 	TestAuthoredLightGroupProtection( );

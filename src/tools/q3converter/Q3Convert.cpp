@@ -8613,7 +8613,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 					   bool inlineWorld = false, bool bakeOnlyPoints = false,
 					   const worldTriangleTrace_t *worldTriangles = NULL, bool skipProvisionalRamps = false,
 					   bool brushWorld = false, const idStr *bakedEntities = NULL, const arena_t *arena = NULL,
-					   const bool *terrainBlends = NULL ) {
+					   const bool *terrainBlends = NULL, bool hasSceneSky = false ) {
 	entitySettings_t entitySettings;
 	entitySettings.limits.maximumReferences = remainingWork;
 	if ( brushWorld ) {
@@ -8646,6 +8646,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 	}
 	retainedLightSet_t lights;
 	ambientLight_t	   ambient;
+	sunLight_t		   gridSun;
 	if ( materials != NULL && modelIndex == 0 ) {
 		bspModel_t world;
 		if ( !bsp.ReadModel( 0, world ) || !DecodeAmbientLight( entities, world, ambient, outputNamespace.academy ) ) {
@@ -8653,6 +8654,18 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 			return false;
 		}
 		settings.ambient = &ambient;
+		if ( hasSceneSky && sunCount == 0 && starts.Num( ) && bsp.RecordCount( LUMP_LIGHT_ARRAY ) > 0 ) {
+			sourceGridView_t grid;
+			uint64_t		&work = settings.geometry.limits.maximumReferences;
+			if ( grid.Open( bsp, entities, settings.geometry.limits, work ) &&
+				 RecoverGridSun( grid, world, starts[ 0 ].origin, work, gridSun ) ) {
+				suns	 = &gridSun;
+				sunCount = 1;
+				common->Printf( "jkxQ3Convert: recovered grid sun direction %g %g %g color %g %g %g\n",
+								gridSun.direction[ 0 ], gridSun.direction[ 1 ], gridSun.direction[ 2 ],
+								gridSun.color[ 0 ], gridSun.color[ 1 ], gridSun.color[ 2 ] );
+			}
+		}
 		lightSettings_t lightSettings;
 		lightSettings.limits				   = entitySettings.limits;
 		lightSettings.limits.maximumReferences = settings.geometry.limits.maximumReferences;
@@ -12234,6 +12247,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	idList<surfaceEmission_t> emissions;
 	idList<surfaceEmission_t> skyEmissions;
 	bool					  hasSkyEmission = false;
+	bool							hasSceneSky	   = false;
 	idList<mapSurfaceLight_t> surfaceLights;
 	idList<surfaceOffsetOverride_t> surfaceOffsets;
 	int								areaLimitedSetbacks	  = 0;
@@ -12455,6 +12469,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				}
 				used[ i ] = 1;
 			}
+			hasSceneSky |= ( shader.surfaceFlags & ( raven::SURF_SKY | raven::SURF_NODRAW ) ) == raven::SURF_SKY;
 			if ( refreshMap == NULL && modelIndex == 0 && file != NULL &&
 				 ( shader.surfaceFlags & raven::SURF_SKY ) != 0 &&
 				 !CollectSunLights( file->view, definition->shader, model, shader.name, remainingWork, suns ) ) {
@@ -13253,7 +13268,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 								 ( emitRunners || outputNamespace.academy ) ? &campaign : NULL,
 								 projectorProc != NULL ? &projectorAreas : NULL, projectorMapCRC, inlineWorld,
 								 bakeOnlyPoints, triangleTrace, skipProvisionalRamps, brushWorld, &bakedEntities,
-								 isArena ? &arena : NULL, terrainBlends.Ptr( ) );
+								 isArena ? &arena : NULL, terrainBlends.Ptr( ), hasSceneSky );
 		}
 	}
 	if ( !success ) {

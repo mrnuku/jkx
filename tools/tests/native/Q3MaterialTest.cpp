@@ -450,6 +450,16 @@ int MaterialFixtures( ) {
 			   !PlanMaterial( foliageSource, 2, materialSettings_t( ), foliagePlan, diagnostic ) &&
 			   diagnostic.error == MATERIAL_UNSUPPORTED,
 		   "Raven vertex RGB did not supply implicit alpha or overrode an independent alpha mode" );
+	materialFile_t leaves;
+	const char	  *leafImages[] = { "textures/test/leaves.tga" };
+	Check( PlanMaterial( foliageSource, 0, materialSettings_t( ), foliagePlan, diagnostic ) &&
+			   WriteMaterial( foliageSource, foliagePlan, "textures/test/leaves", leafImages, 1, leaves,
+							  materialSettings_t( ), diagnostic ),
+		   "foliage material could not be written" );
+	leaves.bytes.Append( 0 );
+	const char *leafText = reinterpret_cast<const char *>( leaves.bytes.Ptr( ) );
+	Check( strstr( leafText, "twoSided\nforceShadows\nnoSelfShadow\n" ) && strstr( leafText, "alphaTest 0.5" ),
+		   "perforated foliage lost shadow casting" );
 	const unsigned char hair[] =
 		"models/players/test/hair {\ncull twosided\n"
 		"{map hair.tga blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA rgbGen lightingDiffuse}\n}\n";
