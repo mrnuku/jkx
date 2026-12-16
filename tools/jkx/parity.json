@@ -276,13 +276,17 @@
             "game/ai_main.c:CTFTakesPriority",
             "game/ai_main.c:CommanderBotCTFAI"
           ],
-          "classification": "exclusive",
-          "notes": "Academy MP admission and behavior require independent qualification.",
+          "classification": "common",
+          "notes": "Both MP games alternate roles. Academy selects flag and carrier waypoints before ordinary pursuit. Squad leadership, forced orders, and live capture qualification remain open.",
           "status": {
-            "commands": "open",
-            "priority": "open"
+            "commands": "partial",
+            "priority": "partial"
           },
-          "reference": "jkx-bots-source-inventory.md#academy-multiplayer-specialization"
+          "reviewed": ["game/ai_main.c:CTFTakesPriority", "game/ai_main.c:CommanderBotCTFAI"],
+          "owner": "src/game/jkx/jk2mp/BotRoute.cpp:jkxBotRoute::CTFTakesPriority",
+          "decisionOwner": "JKX",
+          "fixture": "tools/tests/jkx_mp_bots.py",
+          "reference": "jkx-bots-source-inventory.md#academy-flag-destinations"
         }
       }
     },

@@ -15,7 +15,7 @@ bool jkxBot::UsesRoster( ) {
 }
 
 bool jkxBot::UsesArenaCommands( ) {
-	if ( gameLocal.gameType == GAME_TDM ) {
+	if ( gameLocal.gameType == GAME_TDM || gameLocal.gameType == GAME_CTF ) {
 		return gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
 	}
 	return UsesRoster( ) && gameLocal.gameType == GAME_DM;
