@@ -10310,7 +10310,7 @@ void rvBot::Think( usercmd_t &cmd ) {
 		return;
 	}
 	if ( outcastFFA && self->IsType( jkxMultiplayerPlayer::Type ) ) {
-		const idDict *profile = jkxBotPersonality::Find( name.c_str( ) );
+		const idDict *profile = jkxBot::FindProfile( name.c_str( ) );
 		if ( !profile ) {
 			return;
 		}
@@ -11588,7 +11588,7 @@ bool rvBotManager::AddBot( const char *name, int skillLevel, bool requireExactCh
 		if ( requireExactCharacter && ( !name || !name[ 0 ] ) ) {
 			return false;
 		}
-		name = jkxBotPersonality::Select( name, bots );
+		name = jkxBot::SelectProfile( name, bots );
 		if ( !name ) {
 			gameLocal.Printf( "addbot: no matching unused Outcast personality available\n" );
 			return false;

@@ -10,7 +10,6 @@
 #include "../weapon/ThermalProjectile.h"
 #include "../mp/Player.h"
 #include "../mp/ai/Bot.h"
-#include "ai/BotPersonality.h"
 #include "ai/BotTactics.h"
 
 namespace {
@@ -206,7 +205,7 @@ static int CheckForShorterRoutes( idPlayer *self, int current, int destination )
 
 int GetBestIdleGoal( idPlayer *self, int current, int &highestWeight ) {
 	navigation_t &state	  = navigation[ self->entityNumber ];
-	const idDict *profile = jkxBotPersonality::Find( gameLocal.userInfo[ self->entityNumber ].GetString( "ui_name" ) );
+	const idDict *profile = jkxBot::FindProfile( gameLocal.userInfo[ self->entityNumber ].GetString( "ui_name" ) );
 	if ( profile && profile->GetInt( "camper" ) == 2 ) {
 		state.randomNav = false;
 	} else if ( state.randomNavTime < gameLocal.time ) {

@@ -2,48 +2,13 @@
 #include "../../../Game_local.h"
 #include "../../../bots/Bot.h"
 #include "BotPersonality.h"
-
-const idDict *jkxBotPersonality::Find( const char *name ) {
-	if ( !name || !name[ 0 ] ) {
-		return NULL;
-	}
-	return gameLocal.FindEntityDefDict( va( "jk2mp_bot_%s", name ), false );
-}
-
-const char *jkxBotPersonality::Select( const char *name, const rvBot *bots ) {
-	const idDict *roster = gameLocal.FindEntityDefDict( "jk2mp_roster", false );
-	if ( !roster ) {
-		return NULL;
-	}
-	const char *selected  = NULL;
-	int			available = 0;
-	for ( int i = 0; i < roster->GetInt( "count" ); i++ ) {
-		const char *candidate = roster->GetString( va( "bot%d", i ) );
-		if ( name && name[ 0 ] && idStr::Icmp( name, candidate ) ) {
-			continue;
-		}
-		bool taken = false;
-		for ( int slot = 0; slot < MAX_CLIENTS; slot++ ) {
-			if ( bots[ slot ].IsActive( ) && !idStr::Icmp( bots[ slot ].GetName( ), candidate ) ) {
-				taken = true;
-				break;
-			}
-		}
-		if ( !taken && Find( candidate ) ) {
-			available++;
-			if ( gameLocal.random.RandomInt( available ) == 0 ) {
-				selected = candidate;
-			}
-		}
-	}
-	return selected;
-}
+#include "../../mp/ai/Bot.h"
 
 void jkxBotPersonality::ApplyForceRanks( idPlayer &player ) {
 	if ( !gameLocal.isServer || !botManager.IsBot( player.entityNumber ) ) {
 		return;
 	}
-	const idDict *profile = Find( gameLocal.userInfo[ player.entityNumber ].GetString( "ui_name" ) );
+	const idDict *profile = jkxBot::FindProfile( gameLocal.userInfo[ player.entityNumber ].GetString( "ui_name" ) );
 	if ( !profile ) {
 		return;
 	}
@@ -106,12 +71,12 @@ bool jkxBotPersonality::PassLovedOneCheck( int slot, int other ) {
 	if ( !bot_attachments.GetBool( ) || !botManager.IsBot( other ) ) {
 		return true;
 	}
-	const idDict *profile = Find( ClientName( slot ) );
+	const idDict *profile = jkxBot::FindProfile( ClientName( slot ) );
 	return !profile || profile->GetInt( va( "attachment_%s", ClientName( other ) ) ) < 2;
 }
 
 void jkxBotPersonality::BotDoChat( int slot, const char *group, int subject, int alternate, bool always ) {
-	const idDict *profile = Find( ClientName( slot ) );
+	const idDict *profile = jkxBot::FindProfile( ClientName( slot ) );
 	if ( !bot_chat.GetInteger( ) || !profile || !profile->GetBool( "chatability" ) || chatTime ||
 		 ( !always && gameLocal.random.RandomInt( 10 ) >= profile->GetInt( "chatfrequency", "5" ) ) ) {
 		return;
@@ -155,7 +120,7 @@ void jkxBotPersonality::BotDeathNotify( int dead, int killer ) {
 				bot.revengeHateLevel = 0;
 			}
 		} else if ( !PassLovedOneCheck( slot, dead ) ) {
-			const idDict *profile	= Find( ClientName( slot ) );
+			const idDict *profile	= jkxBot::FindProfile( ClientName( slot ) );
 			const int	  threshold = Max( 1, profile->GetInt( "hatelevel", "3" ) );
 			if ( !PassLovedOneCheck( slot, killer ) ) {
 				bot.BotDoChat( slot, "LovedOneKilledLovedOne", dead, killer, false );
