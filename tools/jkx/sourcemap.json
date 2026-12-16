@@ -7728,7 +7728,7 @@
             },
             "behavior": {
               "result": "partial",
-              "notes": "The 12 versus 4 acceleration choice covers slick and knockback but omits the retail timed no-friction test.",
+              "notes": "The 12 versus 4 choice covers slick and knockback. Hilt shoves use native knockback for the retail 200 ms window. Other no-friction producers remain unverified.",
               "evidence": "jkx-player-source-inventory.md#shared-sp-acceleration-and-motion"
             }
           },
@@ -7772,7 +7772,7 @@
             },
             "behavior": {
               "result": "partial",
-              "notes": "The 12 versus 4 acceleration choice covers slick and knockback but omits the retail timed no-friction test.",
+              "notes": "The 12 versus 4 choice covers slick and knockback. Hilt shoves use native knockback for the retail 200 ms window. Other no-friction producers remain unverified.",
               "evidence": "jkx-player-source-inventory.md#shared-sp-acceleration-and-motion"
             }
           },
@@ -7835,11 +7835,11 @@
                 "context": [],
                 "line": 751,
                 "column": 1,
-                "endLine": 796,
+                "endLine": 801,
                 "endColumn": 2,
                 "provisional": false,
-                "fingerprint": "8d18cb6c4ad3a041dee5a5a10f74778cc5e584f0a36492a60c129b99c51bdbeb",
-                "structure": "c69f4da426b54d8b7a9d0bf6b0bcc58a511a71fe8e7c2d39832a7e4e32c0731a",
+                "fingerprint": "f5e10ff052f333c2edfd34b9377ab2485dfa7393b25f74cf73de3cf75d69237b",
+                "structure": "444df1555af80f9e4f88beedbb3039b06032d48e1c8a607d26aabc288a93e2d9",
                 "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
                 "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
                 "guards": [],
@@ -8290,6 +8290,121 @@
                     "usr": "c:@S@idPhysics_Player@FI@groundPlane"
                   },
                   {
+                    "kind": "DeclRef",
+                    "name": "campaign",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetAnimator",
+                    "usr": "c:@S@idEntity@F@GetAnimator#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "self",
+                    "usr": "c:@S@idPhysics_Base@FI@self"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "CurrentAnim",
+                    "usr": "c:@S@idAnimator@F@CurrentAnim#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetAnimator",
+                    "usr": "c:@S@idEntity@F@GetAnimator#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "self",
+                    "usr": "c:@S@idPhysics_Base@FI@self"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ANIMCHANNEL_LEGS",
+                    "usr": "c:Anim.h@ANIMCHANNEL_LEGS"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "legs",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GroundSlideOkay",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@S@idVec3@F@operator*#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "normal",
+                    "usr": "c:@S@contactInfo_t@FI@normal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c",
+                    "usr": "c:@S@trace_s@FI@c"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "groundTrace",
+                    "usr": "c:@S@idPhysics_Player@FI@groundTrace"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gravityNormal",
+                    "usr": "c:@S@idPhysics_Base@FI@gravityNormal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@S@idVec3@F@operator*#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "velocity",
+                    "usr": "c:@S@playerPState_s@FI@velocity"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "current",
+                    "usr": "c:@S@idPhysics_Player@FI@current"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gravityNormal",
+                    "usr": "c:@S@idPhysics_Base@FI@gravityNormal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AnimFullName",
+                    "usr": "c:@S@idAnimBlend@F@AnimFullName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "legs",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetGameTitle",
+                    "usr": "c:@S@idEntity@F@GetGameTitle#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "self",
+                    "usr": "c:@S@idPhysics_Base@FI@self"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAME_JK3",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
                     "kind": "Member",
                     "name": "ProjectOntoPlane",
                     "usr": "c:@S@idVec3@F@ProjectOntoPlane#&1$@S@idVec3#f#"
@@ -8385,6 +8500,126 @@
               }
             }
           ]
+        },
+        {
+          "id": "player.air-move.sp.2",
+          "mode": "sp",
+          "label": "Rising acrobatics on steep planes",
+          "relationship": "specialized",
+          "jk2": [
+            {
+              "symbol": "game/bg_pmove.cpp:PM_GroundSlideOkay"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/bg_pmove.cpp:PM_GroundSlideOkay"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/sp/MovementSpeed.h:GroundSlideOkay",
+              "descriptor": {
+                "file": "src/game/jkx/sp/MovementSpeed.h",
+                "function": "jkx::GroundSlideOkay",
+                "usr": "c:@N@jkx@F@GroundSlideOkay#f#f#*1C#b#",
+                "kind": "Function",
+                "context": [],
+                "line": 16,
+                "column": 1,
+                "endLine": 36,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "2bfeb0446d85469bc920e67f4e4830739fcfee4c5bc97a6688fec77e882a9502",
+                "structure": "44e6deb7a23c9184e8a04df7755ee0170ee17908abaed6baec10e405e0fd6bc6",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "normalUp",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "speedUp",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "legs",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Cmp",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "legs",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Cmp",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "legs",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Cmp",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "legs",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Cmp",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "legs",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "academy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "moves",
+                    "usr": "c:@N@jkx@F@GroundSlideOkay#f#f#*1C#b#@moves"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Cmp",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "legs",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
         }
       ],
       "variants": {
@@ -8392,12 +8627,15 @@
           "reconciliation": {
             "structure": {
               "result": "split",
-              "notes": "AirMove delegates conversion of command length and reverse input to AirWishSpeed.",
+              "notes": "AirMove delegates conversion of command length and reverse input to AirWishSpeed and uses GroundSlideOkay before projection.",
               "evidence": "jkx-player-source-inventory.md#shared-sp-acceleration-and-motion",
               "bindings": {
                 "game/bg_pmove.cpp:PM_AirMove": [
                   "src/game/physics/Physics_Player.cpp:idPhysics_Player::AirMove",
                   "src/game/jkx/sp/MovementSpeed.h:AirWishSpeed"
+                ],
+                "game/bg_pmove.cpp:PM_GroundSlideOkay": [
+                  "src/game/jkx/sp/MovementSpeed.h:GroundSlideOkay"
                 ]
               }
             },
@@ -8408,19 +8646,19 @@
             },
             "behavior": {
               "result": "partial",
-              "notes": "Reverse input and walking scale agree for normal SP commands. Ground-plane projection is unconditional on contact here, unlike the retail slide check.",
+              "notes": "Reverse input and walking scale agree for normal SP commands. The rising slide exception uses the active leg clip. Gravity modification and airborne jump checks remain separate.",
               "evidence": "jkx-player-source-inventory.md#shared-sp-acceleration-and-motion"
             }
           },
           "decisionOwner": "Q4+JKX",
           "boundary": {"intent": "intentional", "reason": "JKX selects raw command length, 1.35 reversal and 4 air acceleration. Q4 integrates velocity and resolves collisions."},
-          "source": ["game/bg_pmove.cpp:PM_AirMove"],
+          "source": ["game/bg_pmove.cpp:PM_AirMove", "game/bg_pmove.cpp:PM_GroundSlideOkay"],
           "classification": "common",
           "notes": "P02 campaign movement speed. See the player crosswalk for the SP command and saber restrictions.",
           "status": {"integrate": "implemented"},
           "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::AirMove",
           "reference": "jkx-player-source-inventory.md",
-          "reviewed": ["game/bg_pmove.cpp:PM_AirMove"]
+          "reviewed": ["game/bg_pmove.cpp:PM_AirMove", "game/bg_pmove.cpp:PM_GroundSlideOkay"]
         },
         "jk2mp": {
           "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
@@ -8437,12 +8675,15 @@
           "reconciliation": {
             "structure": {
               "result": "split",
-              "notes": "AirMove delegates conversion of command length and reverse input to AirWishSpeed.",
+              "notes": "AirMove delegates conversion of command length and reverse input to AirWishSpeed and uses GroundSlideOkay before projection.",
               "evidence": "jkx-player-source-inventory.md#shared-sp-acceleration-and-motion",
               "bindings": {
                 "game/bg_pmove.cpp:PM_AirMove": [
                   "src/game/physics/Physics_Player.cpp:idPhysics_Player::AirMove",
                   "src/game/jkx/sp/MovementSpeed.h:AirWishSpeed"
+                ],
+                "game/bg_pmove.cpp:PM_GroundSlideOkay": [
+                  "src/game/jkx/sp/MovementSpeed.h:GroundSlideOkay"
                 ]
               }
             },
@@ -8453,15 +8694,15 @@
             },
             "behavior": {
               "result": "partial",
-              "notes": "Reverse input and walking scale agree for normal SP commands. Ground-plane projection is unconditional on contact here, unlike the retail slide check.",
+              "notes": "Reverse input and walking scale agree for normal SP commands. The rising slide exception uses the active leg clip. Gravity modification and airborne jump checks remain separate.",
               "evidence": "jkx-player-source-inventory.md#shared-sp-acceleration-and-motion"
             }
           },
           "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::AirMove",
-          "reviewed": ["game/bg_pmove.cpp:PM_AirMove"],
+          "reviewed": ["game/bg_pmove.cpp:PM_AirMove", "game/bg_pmove.cpp:PM_GroundSlideOkay"],
           "decisionOwner": "Q4+JKX",
           "boundary": {"intent": "intentional", "reason": "JKX selects raw command length, 1.35 reversal and 4 air acceleration. Q4 integrates velocity and resolves collisions."},
-          "source": ["game/bg_pmove.cpp:PM_AirMove"],
+          "source": ["game/bg_pmove.cpp:PM_AirMove", "game/bg_pmove.cpp:PM_GroundSlideOkay"],
           "classification": "common",
           "notes": "P02 campaign movement speed. See the player crosswalk for the SP command and saber restrictions.",
           "status": {"integrate": "implemented"},
