@@ -3147,6 +3147,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				spawn = "{\n\"classname\" \"func_door\"\n\"name\" \"q3_door_";
 			} else if ( runner.scriptedMover ) {
 				spawn = "{\n\"classname\" \"func_mover\"\n\"name\" \"q3_mover_";
+			} else if ( runner.siegeBrush ) {
+				spawn = "{\n\"classname\" \"siege_brush\"\n\"name\" \"q3_breakable_";
 			} else if ( runner.breakable ) {
 				spawn = "{\n\"classname\" \"breakable\"\n\"name\" \"q3_breakable_";
 			}
@@ -3322,6 +3324,22 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				}
 				out.Text( "\"\n\"breakable\" \"1\"\n\"health\" \"" );
 				out.Integer( runner.breakableHealth );
+				if ( runner.siegeBrush ) {
+					out.Text( "\"\n\"teamnodmg\" \"" );
+					out.Integer( runner.teamNoDamage );
+					out.Text( "\"\n\"teamowner\" \"" );
+					out.Integer( runner.teamOwner );
+					out.Text( "\"\n\"delay\" \"" );
+					out.Scalar( runner.delay );
+					out.Text( "\"\n\"wait\" \"" );
+					out.Scalar( runner.wait );
+					if ( runner.useNotBreak ) {
+						out.Text( "\"\n\"use_not_break\" \"1" );
+					}
+					if ( runner.showHealth ) {
+						out.Text( "\"\n\"showhealth\" \"1" );
+					}
+				}
 				if ( runner.breakableSound[ 0 ] != '\0' ) {
 					out.Text( "\"\n\"snd_break\" \"" );
 					out.Text( runner.breakableSound );

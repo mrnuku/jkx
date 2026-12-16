@@ -10803,6 +10803,59 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 				runner.toggleFloor = usable && !runner.scriptedMover && flags == 17 && model.surfaceCount == 0;
 				if ( breakable ) {
 					float health;
+					if ( arena.siege ) {
+						if ( flags != 0 && flags != 1 && flags != 32 && flags != 64 && flags != 96 ) {
+							common->Warning( "jkxQ3Convert: unsupported Siege brush flags on entity %d", i );
+							return false;
+						}
+						float owner;
+						float protectedTeam;
+						float showHealth;
+						if ( !entities.Scalar( i, "health", health, found ) ) {
+							return false;
+						}
+						if ( !found || !health ) {
+							health = flags == 1 ? 0 : 10;
+						}
+						if ( health < 0 || health > 65535 || health != int( health ) ||
+							 !entities.Scalar( i, "teamowner", owner, found ) ) {
+							return false;
+						}
+						runner.teamOwner = found ? int( owner ) : 0;
+						if ( !entities.Scalar( i, "teamnodmg", protectedTeam, found ) ) {
+							return false;
+						}
+						runner.teamNoDamage = found ? int( protectedTeam ) : 0;
+						if ( !entities.Scalar( i, "showhealth", showHealth, found ) ) {
+							return false;
+						}
+						runner.showHealth = found && showHealth != 0;
+						if ( !entities.Scalar( i, "delay", runner.delay, found ) ) {
+							return false;
+						}
+						if ( !found ) {
+							runner.delay = 0;
+						}
+						if ( runner.delay < 0 || runner.delay > 3600 ||
+							 !RunnerText( entities, i, "paintarget", runner.painTarget, sizeof( runner.painTarget ) ) ||
+							 !entities.Scalar( i, "wait", runner.wait, found ) ) {
+							return false;
+						}
+						if ( !found ) {
+							runner.wait = 0;
+						}
+						if ( runner.wait < -1 || runner.wait > 3600000 ) {
+							return false;
+						}
+						runner.siegeBrush			= true;
+						runner.breakable			= true;
+						runner.breakableHealth		= int( health );
+						runner.breakableHeavy		= ( int( flags ) & 32 ) != 0;
+						runner.breakableNoExplosion = true;
+						runner.useNotBreak			= ( int( flags ) & 64 ) != 0;
+						campaign.entries.Append( runner );
+						continue;
+					}
 					if ( flags != 2128 || !entities.Scalar( i, "health", health, found ) || !found || health < 1 ||
 						 health > 100000 || health != int( health ) ) {
 						common->Printf( "Academy deferred breakable %d\n", i );
