@@ -10647,11 +10647,13 @@ idEntity* idGameLocal::SelectSpawnPoint( idPlayer* player ) {
 		}
 	}
 
-	const bool				academyDuel = gameType == GAME_DUEL && GameVariant( ) == jkx::gameVariant_t::JK3MP;
-	idList<idPlayerStart *> duelStarts;
-	if ( academyDuel ) {
-		jkx::DuelStarts( player, duelStarts );
-		spawnArray = &duelStarts;
+	const bool academyArena =
+		GameVariant( ) == jkx::gameVariant_t::JK3MP &&
+		( gameType == GAME_DM || gameType == GAME_TDM || gameType == GAME_DUEL || gameType == GAME_CTF );
+	idList<idPlayerStart *> arenaStarts;
+	if ( academyArena ) {
+		jkx::ArenaStartsJK3MP( player, arenaStarts );
+		spawnArray = &arenaStarts;
 	}
 	if ( spawnArray == NULL || spawnArray->Num() == 0 ) {
 		spawnArray = &spawnSpots;
@@ -10663,8 +10665,10 @@ idEntity* idGameLocal::SelectSpawnPoint( idPlayer* player ) {
 	}
 
 	idVec3 refPos;
-	if ( !academyDuel && player->lastKiller != NULL && !player->lastKiller->spectating &&
-		 player->lastKiller->GetInstance( ) == player->GetInstance( ) ) {
+	if ( academyArena && gameType == GAME_CTF ) {
+		refPos.Zero( );
+	} else if ( !academyArena && player->lastKiller != NULL && !player->lastKiller->spectating &&
+				player->lastKiller->GetInstance( ) == player->GetInstance( ) ) {
 		refPos = player->lastKiller->GetPhysics()->GetOrigin();
 	} else {
 		refPos = player->GetPhysics()->GetOrigin();
@@ -10673,7 +10677,8 @@ idEntity* idGameLocal::SelectSpawnPoint( idPlayer* player ) {
 	for ( int i = 0; i < spawnArray->Num(); i++ ) {
 		idPlayerStart* spot = (*spawnArray)[i];
 
-		if ( !academyDuel && ( spot->GetInstance( ) != player->GetInstance( ) || SpotWouldTelefrag( player, spot ) ) ) {
+		if ( !( academyArena && arenaStarts.Num( ) ) &&
+			 ( spot->GetInstance( ) != player->GetInstance( ) || SpotWouldTelefrag( player, spot ) ) ) {
 			continue;
 		}
 
@@ -10695,10 +10700,17 @@ idEntity* idGameLocal::SelectSpawnPoint( idPlayer* player ) {
 
 	qsort( ( void * )weightedSpawns.Ptr(), weightedSpawns.Num(), sizeof( spawnSpot_t ), ( int (*)(const void *, const void *) )sortSpawnPoints );
 
-	int rnd = rvRandom::flrand( 0.0, 1.0 ) * (weightedSpawns.Num() / 2);
-	if ( academyDuel && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+	const int poolSize = academyArena ? Min( 128, weightedSpawns.Num( ) ) : weightedSpawns.Num( );
+	int		  rnd	   = rvRandom::flrand( 0.0, 1.0 ) * ( poolSize / 2 );
+	if ( academyArena && gameType == GAME_DUEL && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 		Printf( "JKX_DUEL_START slot=%d source=%d candidates=%d\n", player->entityNumber,
 				weightedSpawns[ rnd ].ent->spawnArgs.GetInt( "q3_source_entity", "-1" ), weightedSpawns.Num( ) );
+	}
+	if ( academyArena && ( gameType == GAME_DM || gameType == GAME_TDM ) &&
+		 cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		Printf( "JKX_ARENA_START slot=%d source=%d candidates=%d index=%d origin=%.1f,%.1f,%.1f\n",
+				player->entityNumber, weightedSpawns[ rnd ].ent->spawnArgs.GetInt( "q3_source_entity", "-1" ), poolSize,
+				rnd, refPos.x, refPos.y, refPos.z );
 	}
 	return weightedSpawns[ rnd ].ent;
 }
