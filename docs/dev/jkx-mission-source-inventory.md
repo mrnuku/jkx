@@ -2,6 +2,14 @@
 
 Source baseline is JKX `c85e45553` and Outcast single-player OpenJK `260c59c2`. Retail runs IBI instructions through a sequencer and task manager. JKX translates supported instructions to native Q4 script at conversion time. At runtime a runner calls the generated function, an SDK thread owns its execution, and entities perform the requested operations. A matching event name alone does not establish equivalent behavior.
 
+## Shared SP brush and frame decisions
+
+Source review on 2026-12-16 traces both SP releases through [FormatBrushSet](../../src/tools/q3converter/Q3Icarus.cpp "FormatBrushSet") and the registered entity events. The five retail setter bodies are unchanged from the individual Raven releases through their OpenJK imports to `260c59c2`. Cross-title differences in diagnostic calls do not change these decisions.
+
+**Solidity and visibility.** Both games retry solidification if a body would be trapped. JKX waits on a zero result from [Event_TrySolid](../../src/game/jkx/sp/script/PropertyEvents.inl "idEntity::Event_TrySolid"), checks the owner after each frame and sets body contents and the clip bit on success. A negative result aborts. Hiding clears contents. Revealing preserves the current contents and does not undo a separate nonsolid command. [Event_MakeNonSolid](../../src/game/jkx/sp/script/PropertyEvents.inl "idEntity::Event_MakeNonSolid") chooses zero when hidden or corpse contents when visible. Both releases also clear the body bit from the clip mask for NPCs without SFB_NOTSOLID. The JKX event leaves that bit intact, so an NPC moving under its own mask can still test other bodies. The overlap query is a native bounds check. No live NPC collision claim follows.
+
+**Model frames.** Three setters converge on [Event_SetBrushFrame](../../src/game/jkx/sp/script/PropertyEvents.inl "idEntity::Event_SetBrushFrame"). Mode 3 writes start and current, mode 2 changes only end, and mode 0 tests the upper bound first. This order matters for inverted intervals. Requests below start otherwise leave the current frame alone. Shader controls use channel 9. Native model frames use the MD3 channel and replace the pending 50 ms update. The comparison covers supported converted non-client models and shader controls within their valid frame ranges. JKX rejects invalid frame dependencies and out-of-range authored endpoints. No new switch or timing playback test was run.
+
 ## Shared SP actor setter review
 
 The 2026-12-16 review compares JK2 `85f5846` and JK3 `d71d53e` with both OpenJK imports and clean `260c59c2`. The four Q3 setters retain their decisions across those revisions. Diagnostic APIs differ between titles. This review concerns campaign actors, with no MP assignment or fresh playback.
