@@ -474,8 +474,7 @@ fallback for instance copies, neutral flags, and the hidden permanent base used
 as a capture destination while its flag is being carried.
 ================
 */
-static rvItemCTFFlag *BotObjectiveFindFlag( idPlayer *self, int flagTeam,
-										bool activeOnly, bool baseOnly ) {
+rvItemCTFFlag *BotObjectiveFindFlag( idPlayer *self, int flagTeam, bool activeOnly, bool baseOnly ) {
 	rvItemCTFFlag *best = NULL;
 	float bestDistanceSqr = idMath::INFINITY;
 	const idVec3 selfOrigin = self->GetPhysics()->GetOrigin();
