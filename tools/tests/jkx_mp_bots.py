@@ -525,6 +525,9 @@ def main():
                 lifts = set(re.findall(r"JKX_BOT_LIFT mover=q3_door_(\d+)", text))
                 if lifts != {"17", "204", "205", "208"}:
                     raise RuntimeError(f"Incorrect CTF1 ride surfaces or crusher classification: {lifts}")
+                # Stop traces report the expanded bounds of the collision model.
+                if "JKX_BOT_LIFT mover=q3_door_204 bottom=71.00 top=961.00" not in text:
+                    raise RuntimeError("CTF1 lower lift stop no longer overlaps its trigger")
                 if "huge translation for bounds trace" in text:
                     raise RuntimeError("CTF flag route exceeded Q4's sweep length")
                 assignments = re.findall(r"JKX_BOT_FLAG slot=(\d+) team=([01]) role=(\d+) wp=(-?\d+)", text)

@@ -4084,7 +4084,7 @@
         "jk3mp": {
           "source": ["game/g_mover.c:Use_BinaryMover", "game/g_mover.c:SP_func_door"],
           "classification": "native",
-          "notes": "Q4 binary movers reverse travel and reschedule at the upper stop. Academy MP imports delayed lift doors and platforms. Raven also defers repeated activation, which needs separate verification.",
+          "notes": "Q4 binary movers reverse travel and reschedule at the upper stop. Academy MP imports delayed lift doors and platforms. Padded brush travel lets a CTF1 bot activate the long lift from the lower stop. Raven also defers repeated activation, which needs separate verification.",
           "status": {"reverse": "partial", "wait": "partial"},
           "reference": "jkx-world-source-inventory.md#academy-multiplayer-lifts",
           "owner": "src/game/Mover.cpp:idMover_Binary::Use_BinaryMover",
