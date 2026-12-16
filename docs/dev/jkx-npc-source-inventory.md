@@ -544,3 +544,11 @@ Common orders reach [the NPC actor](../../src/game/jkx/ai/NPC.cpp "jkxNPC::SetBe
 ## Outcast multiplayer reconciliation
 
 Outcast g_items.c pas_think runs acquisition, tracking and pas_fire. [ThinkMP](../../src/game/jkx/ai/PortableSentry.cpp "jkxPortableSentry::ThinkMP") uses a placed actor, a retained enemy and native visibility checks. Multiplayer excludes the deployer and friendly team targets and attributes shots to the owner. This credits target tracking only. Deployment timing, team edge cases and the orbiting personal seeker are separate.
+
+## Outcast single-player reconciliation
+
+Outcast NPC_RunBehavior prioritizes cinematic orders, emplacements, saber use and forced march. JKX gates ordinary behavior through CinematicOwnsBehavior and keeps cinematic fire separate. The trooper weapon-loss path does not prove complete dispatch for all classes. Academy specialist profiles cannot establish Outcast sniper, grenadier, remote, Mark I/II, astromech, seeker, Howler or Mine Monster behavior. Those outcomes remain open.
+
+[EnemyInSaberDuel](../../src/game/jkx/ai/NPC_Weapon.cpp "jkxNPC::EnemyInSaberDuel") checks the target and opponent before mobile fire. A matching mounted gate remains unresolved. Squad speech uses voice_next, a team deadline and active speech checks. Ground droids remember the attacker and handle shock. The R5 pain branch still needs comparison. Unseen probe pursuit uses a reachable AAS path and stops on a failed query.
+
+N22 has an active retail caller in player_die even though the direct die-function assignment is commented out. Interrogator_die switches to walking and sets downward velocity. [OnDeath](../../src/game/jkx/ai/Interrogator.cpp "jkxInterrogator::OnDeath") instead clears collision, hides the actor and schedules removal after the sound. Death presentation exists but the falling phase differs. All findings here are source observations.
