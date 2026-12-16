@@ -1840,6 +1840,9 @@
           "notes":"Possession checks and the camper type 2 exception to random navigation are active. UpdateCamp handles standing and crouched holds on tagged points."
         },
         "jk3mp": {
+          "gameplay": {"goal": "recorded"},
+          "revision": "b0efcf9c9",
+          "evidence": "jkx-bots-source-inventory.md#academy-ffa-command-qualification",
           "source": [
             "game/ai_main.c:GetBestIdleGoal",
             "game/ai_main.c:BotHasAssociated"
@@ -3440,6 +3443,9 @@
           "reference": "jkx-modes-source-inventory.md#capture-the-flag-arenas"
         },
         "jk3mp": {
+          "gameplay": {"spawns": "recorded", "flags": "recorded", "score": "recorded"},
+          "revision": "5f597505b",
+          "evidence": "jkx-modes-source-inventory.md#capture-the-flag-arenas",
           "source": [
             "game/g_team.c:SelectRandomTeamSpawnPoint",
             "game/g_team.c:SelectCTFSpawnPoint",
@@ -5952,6 +5958,9 @@
           "reference": "jkx-bots-source-inventory.md"
         },
         "jk3mp": {
+          "gameplay": {"fill": "recorded", "roster": "recorded"},
+          "revision": "b0efcf9c9",
+          "evidence": "jkx-bots-source-inventory.md#academy-ffa-command-qualification",
           "source": [
             "game/g_bot.c:G_CheckMinimumPlayers"
           ],
@@ -5998,6 +6007,9 @@
           "reference": "jkx-bots-source-inventory.md"
         },
         "jk3mp": {
+          "gameplay": {"command": "recorded"},
+          "revision": "b0efcf9c9",
+          "evidence": "jkx-bots-source-inventory.md#academy-ffa-command-qualification",
           "source": [
             "game/ai_main.c:BotAIStartFrame"
           ],
@@ -6711,6 +6723,9 @@
           "reference": "jkx-bots-source-inventory.md"
         },
         "jk3mp": {
+          "gameplay": {"trail": "recorded", "links": "recorded"},
+          "revision": "b0efcf9c9",
+          "evidence": "jkx-bots-source-inventory.md#academy-ffa-command-qualification",
           "source": [
             "game/ai_wpnav.c:LoadPathData"
           ],
@@ -16743,6 +16758,9 @@
           "excluded": "Campaign actors do not occupy server bot slots."
         },
         "jk3mp": {
+          "gameplay": {"decision": "recorded"},
+          "revision": "b0efcf9c9",
+          "evidence": "jkx-bots-source-inventory.md#academy-ffa-command-qualification",
           "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
           "source": [
             "game/ai_main.c:BotInputToUserCommand",
@@ -16795,6 +16813,9 @@
           "excluded": "Campaign actors do not occupy server bot slots."
         },
         "jk3mp": {
+          "gameplay": {"decision": "recorded"},
+          "revision": "b0efcf9c9",
+          "evidence": "jkx-bots-source-inventory.md#academy-ffa-command-qualification",
           "reference": "jkx-bots-source-inventory.md#academy-bot-roster",
           "source": [
             "game/ai_main.c:BotAISetupClient",
@@ -16809,7 +16830,7 @@
           "status": {
             "decision": "partial"
           },
-          "notes": "The server filters converted names, binds the network player definition and submits both hilt and color pairs plus personality forceinfo to the existing legalizer. Connected clients, skill scaling and team appearances remain unqualified."
+          "notes": "The server filters converted names, binds the network player definition and submits both hilt and color pairs plus personality forceinfo to the existing legalizer. Six connected bot identities matched server and client. Skill scaling, other characters and team appearances remain unqualified."
         }
       }
     },
