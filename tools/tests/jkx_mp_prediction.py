@@ -1092,11 +1092,47 @@ def academy_duel_drop(jobs, clients, log, departing):
 
 def academy_ctf_starts(jobs, clients, log, arena):
     """Wait for both teams to join before exercising ordinary death and respawn."""
+    start = log.stat().st_size
     for path in clients:
-        (path.parent.parent / "duel_action.cfg").write_text(
-            'set duelPump ""\nwaitMsec 8500\nopenq4_reportMPState\nkill\nwaitMsec 3200\n'
-            'set in_presentationViewProbeAttack 1\nwaitMsec 180\nset in_presentationViewProbeAttack 0\n'
-            'waitMsec 2500\nopenq4_reportMPState\necho CTF_RESPAWN_END\n')
+        game = path.parent.parent
+        (game / "respawn.cfg").write_text("// Wait for the authoritative death interval\n")
+        (game / "respawn_pump.cfg").write_text("waitMsec 250\nexec respawn.cfg\nvstr respawnPump\n")
+        batch = game / "duel_action.cfg"
+        batch.with_suffix(".tmp").write_text(
+            'set duelPump ""\nwaitMsec 8500\nopenq4_reportMPState\nkill\n'
+            'set respawnPump "exec respawn_pump.cfg"\nvstr respawnPump\n')
+        batch.with_suffix(".tmp").replace(batch)
+    # Client waitMsec advances on wall time. A busy four-view host can send the
+    # whole press before the server passes its three-second ragdoll interval.
+    dead = {}
+    pending = set(range(len(clients)))
+    deadline = time.monotonic() + 60
+    with log.open("rb") as stream:
+        stream.seek(start)
+        while pending:
+            if time.monotonic() > deadline or any(job.poll() is not None for job in jobs):
+                raise RuntimeError(f"No authoritative CTF respawn window for {pending}: {dead}")
+            offset = stream.tell()
+            line = stream.readline()
+            if not line.endswith(b"\n"):
+                stream.seek(offset)
+                time.sleep(0.1)
+                continue
+            row = re.search(rb"JKX_MOVE client=(\d+) life=(\d+) frame=(\d+) .*? hp=(-?\d+)", line)
+            if not row:
+                continue
+            slot, life, frame, hp = map(int, row.groups())
+            if slot not in pending or hp > 0:
+                continue
+            first = dead.setdefault((slot, life), frame)
+            if (frame - first) * 16 <= 3000:
+                continue
+            action = clients[slot].parent.parent / "respawn.cfg"
+            action.with_suffix(".tmp").write_text(
+                'set respawnPump ""\nset in_presentationViewProbeAttack 1\nwaitMsec 180\n'
+                'set in_presentationViewProbeAttack 0\nwaitMsec 2500\nopenq4_reportMPState\necho CTF_RESPAWN_END\n')
+            action.with_suffix(".tmp").replace(action)
+            pending.remove(slot)
     for job, path in zip(jobs[1:], clients, strict=True):
         wait(job, path, "CTF_RESPAWN_END", timeout=90, server=jobs[0])
     authority = log.read_text(errors="replace")
@@ -1170,8 +1206,20 @@ def academy_ctf_starts(jobs, clients, log, arena):
         raise RuntimeError(f"Flag recovery failed: {states}, {returned}")
     print("CTF drop and recovery", dropped, states[-1], returned[-2:])
     if arena == "jk3/ctf1":
-        step([f"teleport {defender} q3_trigger_110", "waitMsec 4500"], "CTF_LIFT_END")
-        segment = log.read_text(errors="replace").split("CTF_RETURN_END")[-1]
+        def observe(marker, milliseconds):
+            # Use server command frames for observation, even when rendering four
+            # clients takes longer than one physics tick per host frame.
+            deadline = time.monotonic() + 60
+            while jobs[0].poll() is None and time.monotonic() < deadline:
+                segment = log.read_text(errors="replace").rsplit(marker, 1)[-1]
+                frames = re.findall(rf"JKX_MOVE client={defender} life=\d+ frame=(\d+)", segment)
+                if frames and (int(frames[-1]) - int(frames[0])) * 16 >= milliseconds:
+                    return segment
+                time.sleep(0.25)
+            raise RuntimeError(f"Server failed to advance {milliseconds} ms after {marker}")
+
+        step([f"teleport {defender} q3_trigger_110"], "CTF_LIFT_START")
+        segment = observe("CTF_LIFT_START", 4500)
         # Door 205 spans z=-136..64. Its eight-unit lip leaves 192 units of travel.
         samples = re.findall(rf"JKX_MOVE client={defender} .*? z=(-?[.\d]+) .*? x=(-?[.\d]+) y=(-?[.\d]+)", segment)
         heights = [float(z) for z, x, y in samples if abs(float(x)) <= 60 and 420 <= float(y) <= 540]
@@ -1179,9 +1227,8 @@ def academy_ctf_starts(jobs, clients, log, arena):
         if bottom is None or not any(abs(z - 256) < 1 for z in heights[bottom + 1:]):
             raise RuntimeError(f"CTF lift travel {min(heights, default=None)}..{max(heights, default=None)}")
         print("CTF lift travel", min(heights), max(heights))
-        step([f"teleport {defender} q3_trigger_198", "waitMsec 3700", "openq4_reportMPState"],
-             "CTF_FALL_END", last=True)
-        segment = log.read_text(errors="replace").split("CTF_LIFT_END")[-1]
+        step([f"teleport {defender} q3_trigger_198"], "CTF_FALL_START", last=True)
+        segment = observe("CTF_FALL_START", 3700)
         events = re.findall(rf"JKX_FALL slot={defender} life=(\d+) (start|finish)=(\d+)", segment)
         if (len(events) != 2 or events[0][0] != events[1][0] or [e[1] for e in events] != ["start", "finish"]
                 or not 3000 < int(events[1][2]) - int(events[0][2]) <= 3016
