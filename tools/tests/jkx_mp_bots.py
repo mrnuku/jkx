@@ -462,6 +462,13 @@ def main():
         if args.academy:
             remote = capture.read_text(errors="replace") if client else None
             check_academy_profiles(counts["bots"], args.bots, text, remote)
+            assert "JK3MP bot trail: 1707 waypoints" in text
+            assert "Invalid bot shortcut" not in text
+            commands = re.findall(r"JKX_BOT_COMMAND slot=(\d+) frame=(\d+)", text)
+            assert len(set(commands)) == len(commands)
+            assert {int(slot) for slot, frame in commands} == set(range(args.bots))
+            counts["command_samples"] = len(commands)
+            counts["destinations"] = len(re.findall(r"JK3MP bot \d+ trail ", text))
             print(json.dumps(counts))
             return
         if client:

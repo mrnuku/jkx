@@ -40,6 +40,9 @@ At this first milestone the trail only scored goals. Later [ordered traversal](#
 
 ## FFA decision ownership
 
+Academy MP ai_main.c calls BotAI → StandardBotAI before BotUpdateInput → BotInputToUserCommand (7583–7597). [UsesFFACommands](../../src/game/jkx/mp/ai/Bot.cpp "jkxBot::UsesFFACommands") selects the shared JKX command loop instead of Q4 purchasing and combat for FFA. The bot retains native movement execution and server slot lifecycle. Academy BotSelectIdealWeapon tests primary energy, including zero for the pistol, retains the 700-unit thermal limit and switches at 300 units. The melee preference inherits WP_STUN_BATON in ai_util.c. Academy uses admitted player ranks, never the Outcast rank override. Route retention, Force and saber responses still need independent comparison. The [loopback fixture](../../tools/tests/jkx_mp_bots.py) checks all FFA2 waypoint imports and distinct sampled command frames per bot. Team coordination is outside this FFA decision.
+
+
 Both multiplayer trees split the condition and braces in `StandardBotAI` across Force jump preprocessor directives. The inventory recovers the charged-jump definition from the default branch and keeps the original unexpanded symbols. The table includes every JK2MP definition from ai_main, ai_util, ai_wpnav and g_bot. A matching Academy name remains a candidate.
 
 | Source family | Definitions | FFA responsibility | Boundary |
