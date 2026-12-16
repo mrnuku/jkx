@@ -227,3 +227,9 @@ The replicated server setting `si_powerDuel` selects the extra contender byte on
 The subsequent elimination stage carries the authoritative spawn cap in ten bits after Duel losses for Power Duel only. [ReadFromSnapshot](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::ReadFromSnapshot") updates both inventory and the value reused by userinfo processing. The four-client round fixture observed 3,188 of 4,096 player bits and a returning lone winner at 144/144. Ordinary Duel and JK2MP skip this field.
 
 Power Duel adds two role bits after the health cap so a queued player can query the server-approved selection. The four-client role test observed 3,190 of 4,096 player bits. [ServerReceiveEvent](../../src/game/jkx/jk3mp/DuelTeam.inl "jkxMultiplayerPlayer::ServerReceiveEvent") accepts one byte for a role request after Q4's sender and spawn identity checks. Replay does not submit console requests. Other modes omit the extra bits.
+
+## Academy command lifetime
+
+The earlier Academy bootstrap limits describe the first loopback run. The active multiplayer subclass now calls native local prediction for both titles. [Move](../../src/game/Player.cpp "idPlayer::Move") runs BeginMove, native physics and EndMove in that order. JKX owns the command decisions and Q4 integrates the buffered movement. This split covers the on-foot role of codemp PmoveSingle independently of vehicle replay or speculative weapon effects.
+
+On re-entry through SpawnFromSpawnSpot, [SpawnToPoint](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::SpawnToPoint") clears grip and lightning, replaces prediction state and increments the player lifetime. A committed stance can survive. Pending inputs cannot use the old lifetime. Compare Academy SetTeam and ClientBegin for team re-entry. This is a source finding, with reconnect and impaired spectator transitions still requiring an Academy run.
