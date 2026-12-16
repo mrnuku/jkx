@@ -154,7 +154,7 @@ The JK2MP held move transmits a 3-bit lock pose. A bound pair carries a spawn ID
 
 ## JK2MP flight snapshots
 
-JKX appends launch, turn and steering times in milliseconds, rank, return state, world-space origin, velocity and yaw to the MP player state. The two world-space trajectory keys persist through the 300 ms catch cooldown so remote rendering can interpolate missed phases. The server stamps the guard move and contact time once. Clients deduplicate the visual reaction by that time. No separate predicted entity is spawned. Wound cooldown remains server-only. Clients and server must use matching JKX modules. The largest observed baseline in the [flight fixture](jkx-mp-parity.md) was 3324 of 4096 bits. The inherited player payload and campaign saves are unchanged.
+JKX appends launch, turn and steering times in milliseconds, rank, return state, world-space origin, velocity and yaw to the MP player state. The two world-space trajectory keys persist through the 300 ms catch cooldown so remote rendering can interpolate missed phases. The server stamps the guard move and contact time once. Clients deduplicate the visual reaction by that time. No separate predicted entity is spawned. Wound cooldown remains server-only. Clients and server must use matching JKX modules. The largest observed baseline in the [flight fixture](jkx-mp-sourcemap.md) was 3324 of 4096 bits. The inherited player payload and campaign saves are unchanged.
 
 The entity appends [`jkxMultiplayerPlayer::WriteToSnapshot`](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::WriteToSnapshot") after the SDK payload. [`jkxMultiplayerPlayer::ReadFromSnapshot`](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::ReadFromSnapshot") restores deadlines before [`jkxMultiplayerPlayer::BeginMove`](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::BeginMove") replays local movement. [`jkxMultiplayerPlayer::PredictImpulse`](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::PredictImpulse") records reliable input and [`jkxMultiplayerPlayer::RunHeldPowers`](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::RunHeldPowers") handles button state.
 
@@ -166,11 +166,11 @@ jkxMultiplayerPlayer appends its own typed state after idPlayer serialization. S
 
 CG_PredictPlayerState (JK2MP cg_predict.c:568, Academy cg_predict.c:927) replays commands after authoritative player state. Q4 AsyncClient already runs both catch-up and snapshot-only replay. Restore extra state with the network entity before LocalClientPredictionThink. Academy also predicts vehicle movement (cg_predict.c:1370), requiring separate owner, mount and dismount reconciliation.
 
-Compare the player command replay in CG_PredictPlayerState with Q4 client prediction. Preserve Q4 snapshot encoding and server authority. See [loopback results](jkx-mp-parity.md) for tested costs, strike timing and unresolved actions.
+Compare the player command replay in CG_PredictPlayerState with Q4 client prediction. Preserve Q4 snapshot encoding and server authority. See [loopback results](jkx-mp-sourcemap.md) for tested costs, strike timing and unresolved actions.
 
 ## Four-way source candidates
 
-Generate the [local source and ownership tables](jkx-parity.md#reproduction) for this subsystem. Name matches require semantic review.
+Generate the [local source and ownership tables](jkx-sourcemap.md#reproduction) for this subsystem. Name matches require semantic review.
 
 See [mobile vehicle ownership and outstanding dependencies](jkx-vehicle-source-inventory.md#state-and-consumers).
 

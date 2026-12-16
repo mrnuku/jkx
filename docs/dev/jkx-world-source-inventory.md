@@ -1,6 +1,6 @@
 # Outcast and JKX world interactions
 
-[Gameplay inventory](jkx-parity.md#subsystems) · [SP evidence](jkx-sp-parity.md)
+[Gameplay inventory](jkx-sourcemap.md#subsystems) · [SP evidence](jkx-sp-sourcemap.md)
 
 Source comparison against OpenJK 260c59c2. Read each row from the retail decision to the JKX owner. Runtime status is recorded separately.
 
@@ -41,7 +41,7 @@ Deployed portable sentries, separately spawned saber hilts, Force crystals, seve
 
 ### Yavin dependency audit · 2026-12-12
 
-Academy fire_wall runners 286/333 and 570/618 share effect assets. The two interactive trees on the second map require separate breakable, moving and clip entities. The first map lacks a tree1_runner receiver. [Source evidence](jkx-sp-parity.md#academy-mission-dependencies). Runtime pending.
+Academy fire_wall runners 286/333 and 570/618 share effect assets. The two interactive trees on the second map require separate breakable, moving and clip entities. The first map lacks a tree1_runner receiver. [Source evidence](jkx-sp-sourcemap.md#academy-mission-dependencies). Runtime pending.
 
 ### Academy interactive trees and effects
 
@@ -69,7 +69,7 @@ On the staged Kejim Post map, 988 surface lights produced 1,976 byte-identical r
 
 ## Four-way source candidates
 
-Generate the [local source and ownership tables](jkx-parity.md#reproduction) for this subsystem. Name matches require semantic review.
+Generate the [local source and ownership tables](jkx-sourcemap.md#reproduction) for this subsystem. Name matches require semantic review.
 
 ### Yavin second tree passage
 

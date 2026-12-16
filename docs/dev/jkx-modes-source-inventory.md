@@ -4,7 +4,7 @@ ClientSpawn also exists in SP. Team membership, scoring and match termination re
 
 ## Four-way source candidates
 
-Generate the [local source and ownership tables](jkx-parity.md#reproduction) for this subsystem. Name matches require semantic review.
+Generate the [local source and ownership tables](jkx-sourcemap.md#reproduction) for this subsystem. Name matches require semantic review.
 
 ## Academy multiplayer specialization
 
