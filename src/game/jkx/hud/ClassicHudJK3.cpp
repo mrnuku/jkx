@@ -4,9 +4,11 @@
 #include "ClassicHud.h"
 #include "../vehicle/Mount.h"
 #include "../mp/hud/ClassicHud.h"
+#include "../mp/Player.h"
+#include "../mp/hud/HudState.h"
 #include "../weapon/ArsenalPickupPolicy.h"
 
-// Academy SP cg_draw.cpp consumes the signed rectangles from ui/hud.menu.
+// Academy SP and MP consume the signed rectangles from ui/hud.menu.
 static void DrawElement( const idDict &layout, const char *key, const char *material ) {
 	const idVec4 rect = layout.GetVec4( key );
 	jkxClassicHud::ClassicPic( rect.x, rect.y, rect.z, rect.w, material );
@@ -43,14 +45,34 @@ static void DrawTics( const idDict &layout, const char *group, int value, int ma
 	}
 }
 
-static void DrawAmmo( idPlayer &player, const idDict &layout ) {
+static int SaberStyleIcon( int level ) {
+	// CG_DrawSaberStyle groups Tavion with fast, dual and staff with medium.
+	switch ( level ) {
+		case 1:
+		case 5:
+			return 0;
+		case 2:
+		case 6:
+		case 7:
+			return 1;
+		case 3:
+		case 4:
+			return 2;
+		default:
+			return -1;
+	}
+}
+
+static void DrawAmmo( idPlayer &player, const idDict &layout, int style ) {
 	if ( !player.weapon ) {
 		return;
 	}
 	const char *name = player.weapon->spawnArgs.GetString( "classname" );
 	if ( !idStr::Icmp( name, "weapon_saber" ) ) {
 		const char *const styles[] = { "fast", "medium", "strong" };
-		const int		  style	   = idMath::ClampInt( 1, 3, cvarSystem->GetCVarInteger( "saberStyle" ) ) - 1;
+		if ( style < 0 ) {
+			return;
+		}
 		renderSystem->SetColor( colorWhite );
 		DrawElement( layout, va( "saberstyle_%s", styles[ style ] ),
 					 style == 1 ? "jk3/classic/saber_med" : va( "jk3/classic/saber_%s", styles[ style ] ) );
@@ -251,6 +273,30 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 	if ( !layout ) {
 		return;
 	}
+	bool known;
+	int	 force;
+	int	 style;
+	if ( player.IsType( jkxMultiplayerPlayer::Type ) ) {
+		const jkxMultiplayerPlayer &view = static_cast<const jkxMultiplayerPlayer &>( player );
+		const jkxHudState			snapshot( view );
+		known = view.HasForcePowersJK3MP( );
+		force = snapshot.energy;
+		style = SaberStyleIcon( snapshot.style );
+		if ( snapshot.zoom ) {
+			return;
+		}
+	} else {
+		known = player.spawnArgs.GetInt( "saber_offense" ) > 0 || player.spawnArgs.GetInt( "saber_defense" ) > 0 ||
+				player.spawnArgs.GetInt( "saber_throw" ) > 0;
+		for ( const jk2ForceBinding_t &power : JK2_FORCE_BINDINGS ) {
+			if ( player.spawnArgs.GetInt( power.powerLevelKey ) > 0 ) {
+				known = true;
+				break;
+			}
+		}
+		force = GetForcePower( player.spawnArgs );
+		style = idMath::ClampInt( 1, 3, cvarSystem->GetCVarInteger( "saberStyle" ) ) - 1;
+	}
 	const bool viewport = renderSystem->GetUseUIViewportFor2D( );
 	renderSystem->SetUseUIViewportFor2D( false );
 	renderSystem->SetColor( colorWhite );
@@ -260,22 +306,27 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 	DrawTics( *layout, "armor", player.inventory.armor, player.inventory.maxHealth );
 	DrawAmount( *layout, "healthamount", player.health, idVec4( .835f, .015f, .015f, 1 ) );
 	DrawAmount( *layout, "armoramount", player.inventory.armor, idVec4( 0, .613f, .097f, 1 ) );
-	bool known = player.spawnArgs.GetInt( "saber_offense" ) > 0 || player.spawnArgs.GetInt( "saber_defense" ) > 0 ||
-				 player.spawnArgs.GetInt( "saber_throw" ) > 0;
-	for ( const jk2ForceBinding_t &power : JK2_FORCE_BINDINGS ) {
-		if ( player.spawnArgs.GetInt( power.powerLevelKey ) > 0 ) {
-			known = true;
-			break;
-		}
-	}
 	if ( known ) {
-		const int  force   = GetForcePower( player.spawnArgs );
 		const bool warning = player.classicSelector.forceFlashTime > gameLocal.time &&
 							 ( ( player.classicSelector.forceFlashTime - gameLocal.time ) / 400 ) % 2 == 0;
 		DrawTics( *layout, "force", force, JK2_FORCE_MAX_ENERGY, warning );
 		DrawAmount( *layout, "forceamount", force, warning ? colorRed : idVec4( .359f, .524f, .722f, 1 ) );
 	}
-	DrawAmmo( player, *layout );
+	if ( gameLocal.isMultiplayer && !rvDuelGameState::PowerDuel( ) ) {
+		// ui/hud.menu score_line is relative to the signed righthud frame.
+		const idVec4 frame	= layout->GetVec4( "righthud" );
+		const float	 scale	= idMath::ClampFloat( .5f, 2.f, cvarSystem->GetCVarFloat( "ui_hudScale" ) );
+		const float	 aspect = float( SCREEN_WIDTH ) * Max( 1, renderSystem->GetScreenHeight( ) ) /
+							  ( float( SCREEN_HEIGHT ) * Max( 1, renderSystem->GetScreenWidth( ) ) );
+		idStr score = va( "%s: %d", common->GetLocalizedString( "#str_981195" ), gameLocal.mpGame.GetScore( &player ) );
+		if ( gameLocal.gameType == GAME_DUEL ) {
+			score += va( "/%d", gameLocal.serverInfo.GetInt( "si_fragLimit" ) );
+		}
+		jkxClassicMatchHud::Text( score.c_str( ), frame.x - 150 * scale * aspect,
+								  SCREEN_HEIGHT + ( frame.y + 92 - SCREEN_HEIGHT ) * scale, 125, colorWhite, 1.f,
+								  true );
+	}
+	DrawAmmo( player, *layout, style );
 	if ( boss && boss->health > 0 ) {
 		DrawClassicHealthMeter( boss->health, playerHud->GetStateInt( "boss_maxhealth" ), true );
 	}

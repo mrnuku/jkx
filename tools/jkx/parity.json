@@ -3329,14 +3329,15 @@
           ]
         },
         "jk3mp": {
-          "source": ["cgame/cg_draw.c:CG_DrawStats", "cgame/cg_view.c:CG_DrawActiveFrame", "cgame/cg_draw.c:CG_DrawHUD", "cgame/cg_draw.c:CG_DrawAmmo", "cgame/cg_draw.c:CG_DrawForcePower"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {
-            "gauges": "open",
-            "timing": "open"
-          },
-          "reference": "jkx-presentation-source-inventory.md"
+          "source": ["cgame/cg_draw.c:CG_DrawStats", "cgame/cg_view.c:CG_DrawActiveFrame", "cgame/cg_draw.c:CG_DrawHUD", "cgame/cg_draw.c:CG_DrawAmmo", "cgame/cg_draw.c:CG_DrawForcePower", "cgame/cg_draw.c:CG_DrawSaberStyle"],
+          "classification": "specialized",
+          "notes": "Signed Academy frames use viewed health, armor, predicted Force and the MP saber draw level. Timing and other selectors remain under review.",
+          "status": {"gauges": "partial", "timing": "open"},
+          "reference": "jkx-presentation-source-inventory.md#academy-multiplayer-classic",
+          "owner": "src/game/jkx/hud/ClassicHudJK3.cpp:jkxClassicHud::DrawHUDJK3",
+          "decisionOwner": "JKX",
+          "reviewed": ["cgame/cg_draw.c:CG_DrawHUD", "cgame/cg_draw.c:CG_DrawAmmo", "cgame/cg_draw.c:CG_DrawForcePower", "cgame/cg_draw.c:CG_DrawSaberStyle"],
+          "fixture": "tools/tests/jkx_mp_prediction.py"
         }
       }
     },
@@ -6071,11 +6072,15 @@
           "reference": "jkx-presentation-source-inventory.md"
         },
         "jk3mp": {
-          "source": ["cgame/cg_draw.c:CG_DrawScoreboard", "cgame/cg_draw.c:CG_DrawIntermission"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"rows": "open", "awards": "open"},
-          "reference": "jkx-presentation-source-inventory.md"
+          "source": ["cgame/cg_draw.c:CG_DrawScoreboard", "cgame/cg_draw.c:CG_DrawIntermission", "cgame/cg_scoreboard.c:CG_DrawOldScoreboard"],
+          "classification": "specialized",
+          "notes": "The held board reads names, ping, elapsed time, scores and spectator membership from Q4. Academy rank awards and duel-specific decoration remain open.",
+          "status": {"rows": "partial", "awards": "open"},
+          "reference": "jkx-presentation-source-inventory.md#academy-multiplayer-classic",
+          "owner": "src/game/jkx/mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawScoreboard",
+          "decisionOwner": "JKX",
+          "reviewed": ["cgame/cg_draw.c:CG_DrawScoreboard", "cgame/cg_draw.c:CG_DrawIntermission", "cgame/cg_scoreboard.c:CG_DrawOldScoreboard"],
+          "fixture": "tools/tests/jkx_mp_prediction.py"
         }
       }
     },
@@ -12211,10 +12216,14 @@
         },
         "jk3mp": {
           "source": ["cgame/cg_draw.c:CG_DrawLagometer"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"stats": "open", "graph": "open"},
-          "reference": "jkx-presentation-source-inventory.md"
+          "classification": "common",
+          "notes": "Native ping and loss values are optional. No packet history graph.",
+          "status": {"stats": "partial", "graph": "open"},
+          "reference": "jkx-presentation-source-inventory.md#academy-multiplayer-classic",
+          "owner": "src/game/jkx/mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch",
+          "decisionOwner": "JKX",
+          "reviewed": ["cgame/cg_draw.c:CG_DrawLagometer"],
+          "fixture": "tools/tests/jkx_mp_prediction.py"
         }
       }
     },
@@ -13467,10 +13476,14 @@
         },
         "jk3mp": {
           "source": ["cgame/cg_draw.c:CG_DrawMiniScoreboard", "cgame/cg_draw.c:CG_DrawTimer", "cgame/cg_draw.c:CG_DrawUpperRight"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-presentation-source-inventory.md"
+          "classification": "common",
+          "notes": "The match clock and score lines use Q4 publications. Retail mini-score layout and draw switches differ.",
+          "status": {"rule": "partial"},
+          "reference": "jkx-presentation-source-inventory.md#academy-multiplayer-classic",
+          "owner": "src/game/jkx/mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch",
+          "decisionOwner": "JKX",
+          "reviewed": ["cgame/cg_draw.c:CG_DrawMiniScoreboard", "cgame/cg_draw.c:CG_DrawTimer", "cgame/cg_draw.c:CG_DrawUpperRight"],
+          "fixture": "tools/tests/jkx_mp_prediction.py"
         }
       }
     },
@@ -13498,10 +13511,14 @@
         },
         "jk3mp": {
           "source": ["cgame/cg_draw.c:CG_DrawDisconnect"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-presentation-source-inventory.md"
+          "classification": "common",
+          "notes": "The native lag flag drives a warning. Academy instead compares the oldest buffered command with acknowledged time.",
+          "status": {"rule": "partial"},
+          "reference": "jkx-presentation-source-inventory.md#academy-multiplayer-classic",
+          "owner": "src/game/jkx/mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch",
+          "decisionOwner": "JKX",
+          "reviewed": ["cgame/cg_draw.c:CG_DrawDisconnect"],
+          "fixture": "tools/tests/jkx_mp_prediction.py"
         }
       }
     },
@@ -13592,10 +13609,14 @@
         },
         "jk3mp": {
           "source": ["cgame/cg_draw.c:CG_DrawSpectator", "cgame/cg_draw.c:CG_DrawFollow"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-presentation-source-inventory.md"
+          "classification": "specialized",
+          "notes": "Free spectator controls and followed names use the local client. Duelist profiles are absent.",
+          "status": {"rule": "partial"},
+          "reference": "jkx-presentation-source-inventory.md#academy-multiplayer-classic",
+          "owner": "src/game/jkx/mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch",
+          "decisionOwner": "JKX",
+          "reviewed": ["cgame/cg_draw.c:CG_DrawSpectator", "cgame/cg_draw.c:CG_DrawFollow"],
+          "fixture": "tools/tests/jkx_mp_prediction.py"
         }
       }
     },
@@ -13623,10 +13644,14 @@
         },
         "jk3mp": {
           "source": ["cgame/cg_draw.c:CG_DrawVote"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-presentation-source-inventory.md"
+          "classification": "common",
+          "notes": "Published vote text and yes/no counts are displayed. Academy team votes and modification beeps are unqualified.",
+          "status": {"rule": "partial"},
+          "reference": "jkx-presentation-source-inventory.md#academy-multiplayer-classic",
+          "owner": "src/game/jkx/mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch",
+          "decisionOwner": "JKX",
+          "reviewed": ["cgame/cg_draw.c:CG_DrawVote"],
+          "fixture": "tools/tests/jkx_mp_prediction.py"
         }
       }
     },
@@ -13685,10 +13710,14 @@
         },
         "jk3mp": {
           "source": ["cgame/cg_draw.c:CG_DrawWarmup"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-presentation-source-inventory.md"
+          "classification": "common",
+          "notes": "Native readiness, warmup and countdown strings are drawn. Academy duelist countdown art is absent.",
+          "status": {"rule": "partial"},
+          "reference": "jkx-presentation-source-inventory.md#academy-multiplayer-classic",
+          "owner": "src/game/jkx/mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch",
+          "decisionOwner": "JKX",
+          "reviewed": ["cgame/cg_draw.c:CG_DrawWarmup"],
+          "fixture": "tools/tests/jkx_mp_prediction.py"
         }
       }
     },
@@ -13716,10 +13745,14 @@
         },
         "jk3mp": {
           "source": ["cgame/cg_draw.c:CG_DrawFlagStatus"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-presentation-source-inventory.md"
+          "classification": "specialized",
+          "notes": "Team colors and the flag status text reflect native team ownership. The retail relative flag shaders are absent.",
+          "status": {"rule": "partial"},
+          "reference": "jkx-presentation-source-inventory.md#academy-multiplayer-classic",
+          "owner": "src/game/jkx/mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch",
+          "decisionOwner": "JKX",
+          "reviewed": ["cgame/cg_draw.c:CG_DrawFlagStatus"],
+          "fixture": "tools/tests/jkx_mp_prediction.py"
         }
       }
     },

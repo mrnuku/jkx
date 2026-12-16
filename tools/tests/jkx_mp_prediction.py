@@ -167,7 +167,7 @@ def launch(args, role, options, commands):
     if args.hud:
         # Windows can stall both clients for over 40 seconds during cold asset verification.
         settings.update(net_clientServerTimeout=240, net_serverClientTimeout=240, win_noActivate=1,
-                        com_showFPS=0, con_notifyTime=0)
+                        com_showFPS=1, com_showLightCount=1, con_notifyTime=0)
     if args.deploy or args.packs or args.empty or args.charge_guard or getattr(args, "academy_stores", False):
         settings["developer"] = 1
         settings["g_debugWeapon"] = 1
@@ -1917,9 +1917,9 @@ def run(args):
         elif args.academy_contact:
             arena_name = "jk3/pit_mp_contact"
         if args.hud_arena:
-            if not args.hud or args.compile or arena_name != MAP or not re.fullmatch(r"[a-z0-9_]+", args.hud_arena):
+            if not args.hud or args.compile or arena_name != MAP or not re.fullmatch(r"(?:jk[23]/)?[a-z0-9_]+", args.hud_arena):
                 raise ValueError("A staged arena requires --hud without compilation or fixture geometry")
-            arena_name = "jk2/" + args.hud_arena
+            arena_name = args.hud_arena if "/" in args.hud_arena else "jk2/" + args.hud_arena
         elif args.lock or args.hud or three_spawns:
             declarations = RUNTIME / "jkx/def"
             declarations.mkdir(exist_ok=True)
@@ -3711,7 +3711,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--compile", action="store_true")
-    parser.add_argument("--hud-arena", help="Use an already converted JK2 arena for HUD loopback")
+    parser.add_argument("--hud-arena", help="Staged Classic HUD map, e.g. ffa_raven or jk3/ffa2")
     parser.add_argument("--hud", choices=("ffa","duel"))
     parser.add_argument("--clients", type=int, choices=[1, 2, 3, 4], default=1)
     parser.add_argument("--x", type=int, required=True, help="Secondary display window X")
