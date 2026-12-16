@@ -1086,6 +1086,32 @@ def academy_duel_drop(jobs, clients, log, departing):
     print("Duel disconnect", departing, "winner", opponent if opponent >= 0 else "none")
 
 
+def academy_power_regen(jobs, clients, log):
+    """Stop Speed on each player, then compare the authoritative and predicted recharge clocks."""
+    for path in clients:
+        (path.parent.parent / "duel_action.cfg").write_text(
+            'set duelPump ""\nwaitMsec 4500\n_impulse56\nwaitMsec 2300\n_impulse56\n'
+            'waitMsec 11900\necho POWER_REGEN_END\n')
+    for job, path in zip(jobs[1:], clients, strict=True):
+        wait(job, path, "POWER_REGEN_END", timeout=60, server=jobs[0])
+    authority = log.read_text(errors="replace")
+    for slot, path in enumerate(clients):
+        pattern = rf"JKX_REGEN slot={slot} time=(\d+) interval=(\d+) next=(\d+) energy=(\d+) gain=(\d+)"
+        interval = 120 if slot == 1 else 200
+        server = [tuple(map(int, row)) for row in re.findall(pattern, authority)]
+        local = [tuple(map(int, row)) for row in re.findall(pattern, path.read_text(errors="replace"))]
+        if [row[3] for row in server] != list(range(51, 101)):
+            raise RuntimeError(f"Bad recharge on slot {slot}: {server[:4]} .. {server[-2:]}")
+        for index, (now, period, deadline, energy, gained) in enumerate(server):
+            if (period != interval or gained != 1 or deadline != server[0][2] + index * interval
+                    or not 0 < now - (deadline - interval) <= 16):
+                raise RuntimeError(f"Bad server cadence on slot {slot}: {server[index]}")
+        matched = len(set(local) & set(server))
+        if matched < 40 or any(row[1] != interval for row in local):
+            raise RuntimeError(f"Prediction mismatch on {slot}: {matched} matches, samples {local[:3]}")
+        print("Power Duel regeneration", slot, "interval", interval, "matched", matched, "of", len(server))
+
+
 def academy_power_drop(jobs, clients, log, departing):
     """Drop a live duelist or a queued observer while the remaining peers sample the match."""
     for slot, path in enumerate(clients):
@@ -1277,6 +1303,8 @@ def academy_spawn(args):
         ("7-1-010000000000000033", "1", "010000000000000000", 4097),
         ("7-1-111111111111111111", "1", "111111000110001111", 5),
     )
+    if args.power_regen:
+        allocations = (allocations[0],) * 3
     if args.academy_teams:
         # MPMatchCommandSide maps Marine to red and Strogg to blue. Request the opposite
         # side on purpose and include both team powers to exercise the server filter.
@@ -1367,6 +1395,8 @@ def academy_spawn(args):
             clients.append(path)
             token = "JKX_MOVE client=0" if args.team_power and i == 1 else "ACADEMY_SPAWN_END"
             wait(client, path, token, timeout=420, server=server)
+        if args.power_regen:
+            return academy_power_regen(jobs, clients, log)
         if args.power_drop is not None:
             return academy_power_drop(jobs, clients, log, args.power_drop)
         if args.power_timeout or args.power_partial:
@@ -3371,6 +3401,7 @@ if __name__ == "__main__":
     scenario.add_argument("--academy-pickup", action="store_true")
     scenario.add_argument("--team-power", choices=("energy", "heal"))
     duel_test = parser.add_mutually_exclusive_group()
+    duel_test.add_argument("--power-regen", action="store_true")
     duel_test.add_argument("--power-drop", type=int, choices=range(4))
     duel_test.add_argument("--power-partial", action="store_true")
     duel_test.add_argument("--power-timeout", action="store_true")
@@ -3383,6 +3414,10 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if (args.duel_series or args.duel_draw or args.duel_drop is not None) and (args.academy_spawn != "duel8" or args.clients != 3):
         parser.error("Duel rotation requires --academy-spawn duel8 --clients 3")
+    if args.power_regen:
+        args.power_duel = True
+        if args.clients != 3:
+            parser.error("Power Duel regeneration needs three clients")
     if args.power_rounds or args.power_roles or args.power_timeout or args.power_partial or args.power_drop is not None:
         args.power_duel = True
         if args.clients != 4:

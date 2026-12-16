@@ -12910,11 +12910,14 @@
           "decisionOwner": "JKX"
         },
         "jk3mp": {
-          "source": ["game/w_force.c:WP_ForcePowerRegenerate", "game/bg_saber.c:BG_ForcePowerDrain"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-force-source-inventory.md"
+          "source": ["game/w_force.c:WP_ForcePowerRegenerate", "game/bg_saber.c:BG_ForcePowerDrain", "game/w_force.c:WP_ForcePowersUpdate", "game/bg_panimate.c:BG_SaberInSpecial"],
+          "classification": "specialized",
+          "notes": "Advance the previous deadline, gate on active powers, specials and flight, and scale lone Power Duel recovery by wins. Siege modifiers, Drain and the full cost table remain open.",
+          "status": {"rule": "partial"},
+          "reference": "jkx-force-source-inventory.md#academy-multiplayer-regeneration",
+          "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::BeginMove",
+          "decisionOwner": "JKX",
+          "fixture": "tools/tests/jkx_mp_prediction.py"
         }
       }
     },

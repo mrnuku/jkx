@@ -230,6 +230,7 @@ static_assert( jkx::BotWeaponCanLead( 3 ) == 0 );
 #include "src/game/jkx/jk3mp/SaberContact.h"
 #include "src/game/jkx/jk3mp/DuelResult.h"
 #include "src/game/jkx/jk3mp/PowerDuel.h"
+#include "src/game/jkx/jk3mp/ForceRegen.h"
 #include "src/game/jkx/vehicle/Boarding.h"
 #include "src/game/jkx/sp/script/ActorPolicy.h"
 #include "src/game/jkx/sp/script/FramePolicy.h"
@@ -2307,6 +2308,31 @@ constexpr bool AcademyWoundRecovery( ) {
 static_assert( AcademyWoundRecovery( ) );
 
 namespace {
+constexpr bool AcademyRegenDeadlines( ) {
+	int energy	 = 50;
+	int deadline = 0;
+	if ( jkx::RegenerateForceJK3MP( 1000, 120, true, false, deadline, energy ) || deadline != 1000 ) {
+		return false;
+	}
+	if ( jkx::RegenerateForceJK3MP( 1240, 120, false, false, deadline, energy ) != 2 || deadline != 1240 ) {
+		return false;
+	}
+	if ( jkx::RegenerateForceJK3MP( 1241, 120, false, true, deadline, energy ) != 6 || energy != 58 ) {
+		return false;
+	}
+	return jkx::RegenerateForceJK3MP( 10000, 120, false, false, deadline, energy ) == 42 && energy == 100 &&
+		   deadline == 10000;
+}
+
+static_assert( AcademyRegenDeadlines( ) );
+static_assert( jkx::ForceRegenIntervalJK3MP( 200, true, 0, 10 ) == 120 );
+static_assert( jkx::ForceRegenIntervalJK3MP( 200, true, 1, 10 ) == 126 );
+static_assert( jkx::ForceRegenIntervalJK3MP( 200, true, 0, 0 ) == 140 );
+static_assert( jkx::ForceRegenIntervalJK3MP( 200, false, 1, 10 ) == 200 );
+static_assert( jkx::ForceRegenIntervalJK3MP( 0, false, 0, 0 ) == 1 );
+static_assert( jkx::SaberInSpecialJK3MP( jkx::LS_A_BACKSTAB ) );
+static_assert( jkx::SaberInSpecialJK3MP( jkx::LS_HILT_BASH ) );
+static_assert( !jkx::SaberInSpecialJK3MP( jkx::LS_A_T2B ) );
 using jkx::duelTeam_t;
 static_assert( !jkx::CanChangeDuelTeam( duelTeam_t::LONE, duelTeam_t::LONE, 5000, 0 ) );
 static_assert( !jkx::CanChangeDuelTeam( duelTeam_t::DOUBLE, duelTeam_t::LONE, 4999, 5000 ) );
