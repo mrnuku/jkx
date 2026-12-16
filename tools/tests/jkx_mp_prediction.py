@@ -2233,7 +2233,7 @@ def run(args):
                 for slot in (3, 6, 8, 10, 9):
                     commands.extend([f"_impulse{slot}", "waitMsec 1700", "set in_presentationViewProbeAttack 1",
                                      "waitMsec 125", "set in_presentationViewProbeAttack 0", "waitMsec 1400"])
-                    if slot == 6:
+                    if slot in (6, 8):
                         commands.extend(["set in_presentationViewProbeZoom 1", "waitMsec 870",
                                          "set in_presentationViewProbeZoom 0", "waitMsec 1400"])
                 commands.extend(["waitMsec 2500", "set in_presentationViewProbeZoom 1", "waitMsec 5200",
@@ -2262,6 +2262,15 @@ def run(args):
         if args.academy_stores:
             wait(proc, path, "PREDICT_END", server=server)
             check_stores(log, path)
+            for record in (log, path):
+                data = record.read_text(errors="replace")
+                releases = re.findall(r"JKX_SHOT slot=0 frame=(\d+) weapon=8 alt=1 cost=2 remaining=3 ", data)
+                poses = re.findall(r"JKX_FIRE_POSE slot=0 frame=(\d+) weapon=8 alt=1 replay=0", data)
+                if len(releases) != 1 or poses != releases:
+                    raise RuntimeError(f"Academy alternate release or pose mismatch {releases}, {poses}")
+                charge = re.search(r"JKX_TRIGGER slot=0 frame=(\d+) weapon=8 ammo=5 .*?charge=\d+", data)
+                if not charge or (int(releases[0]) - int(charge[1])) * 16 < 750:
+                    raise RuntimeError(f"Academy alternate fired before release on {record}")
             check_thermal(log, (path,))
             held = re.findall(r"JKX_THERMAL_SHOT \d+ 1 (\d+) ", log.read_text(errors="replace"))
             if len(held) != 1 or int(held[0]) <= 5000:

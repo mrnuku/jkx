@@ -3,6 +3,7 @@
 #include "../../Projectile.h"
 #include "WeaponRocket.h"
 #include "../mp/RocketLock.h"
+#include "../mp/Player.h"
 #include "Weapon.h"
 
 
@@ -31,10 +32,10 @@ bool jkxWeaponRocket::IsLockCandidate( const idEntity *target ) const {
 		 !target->IsType( idActor::GetClassType( ) ) ) {
 		return false;
 	}
-	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+	if ( gameLocal.isMultiplayer ) {
 		return target->IsType( idPlayer::Type ) && !static_cast<const idPlayer *>( target )->spectating &&
 			   target->GetInstance( ) == owner->GetInstance( ) &&
-			   ( !gameLocal.IsTeamGame( ) || static_cast<const idActor *>( target )->team != owner->team );
+			   !jkxMultiplayerPlayer::OnSameTeam( *owner, *static_cast<const idPlayer *>( target ) );
 	}
 	return static_cast<const idActor *>( target )->team != owner->team;
 }
@@ -126,7 +127,7 @@ void jkxWeaponRocket::CancelTrigger( ) {
 }
 
 void jkxWeaponRocket::ProcessTrigger( bool altFire ) {
-	if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK2MP || ( !altFire && weaponChargeTime < 0 ) ) {
+	if ( !gameLocal.isMultiplayer || ( !altFire && weaponChargeTime < 0 ) ) {
 		jkxWeapon::ProcessTrigger( altFire );
 		return;
 	}
@@ -148,7 +149,7 @@ void jkxWeaponRocket::ProcessTrigger( bool altFire ) {
 }
 
 void jkxWeaponRocket::Think( ) {
-	if ( gameLocal.isNewFrame && gameLocal.GameVariant( ) != jkx::gameVariant_t::JK2MP ) {
+	if ( gameLocal.isNewFrame && !gameLocal.isMultiplayer ) {
 		UpdateLock( );
 	}
 	jkxWeapon::Think( );
@@ -162,7 +163,7 @@ void jkxWeaponRocket::OnLaunchProjectile( idProjectile *projectile ) {
 	const bool altFire	 = projectile->IsType( idGuidedProjectile::GetClassType( ) );
 	idEntity  *target	 = lockTarget.GetEntity( );
 	bool	   guided	 = false;
-	if ( altFire && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+	if ( altFire && gameLocal.isMultiplayer ) {
 		const int elapsed = target ? gameLocal.time - rocketLockTime : 0;
 		guided			  = IsLockCandidate( target ) && elapsed >= jkx::rocketLock_t::guidance;
 		if ( guided ) {
