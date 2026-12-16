@@ -2065,7 +2065,30 @@
           "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::ResolveContacts",
           "decisionOwner": "JKX"
         },
-        "jk3mp":{"source":["game/w_saber.c:CheckSaberDamage"],"classification":"unresolved","reference":"jkx-saber-source-inventory.md#four-way-source-candidates","status":{"damage":"open","timing":"open"},"notes":"Review authoritative multi-blade contact and prediction."}
+        "jk3mp":{
+          "source": [
+            "game/w_saber.c:CheckSaberDamage"
+          ],
+          "classification": "specialized",
+          "reference": "jkx-saber-source-inventory.md#academy-multiplayer-paired-contact",
+          "status": {
+            "damage": "implemented",
+            "timing": "partial"
+          },
+          "notes": "Authoritative held sweeps resolve eligible player contacts. Dual and staff strike ramps are recorded. Blade isolation, special moves and reaction timing remain incomplete.",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::ResolveContacts",
+          "reviewed": [
+            "game/w_saber.c:CheckSaberDamage"
+          ],
+          "revision": "2563f35e6",
+          "evidence": "jkx-saber-source-inventory.md#academy-multiplayer-paired-contact",
+          "fixture": "tools/tests/jkx_mp_prediction.py",
+          "gameplay": {
+            "damage": "recorded",
+            "timing": "recorded"
+          }
+        }
       }
     },
     {
@@ -5105,14 +5128,23 @@
           "reference": "jkx-weapon-source-inventory.md#academy-multiplayer-punches"
         },
         "jk3mp": {
-          "source": ["game/bg_pmove.c:PM_Weapon", "game/g_weapon.c:WP_FireMelee"],
+          "source": [
+            "game/bg_pmove.c:PM_Weapon",
+            "game/g_weapon.c:WP_FireMelee"
+          ],
           "classification": "exclusive",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/jk3mp/WeaponMelee.inl:jkxWeaponMelee::FireMeleeJK3MP",
           "fixture": "tools/tests/jkx_mp_prediction.py",
           "reference": "jkx-weapon-source-inventory.md#academy-multiplayer-punches",
-          "status": {"sequence": "partial", "contact": "partial"},
-          "gameplay": {"sequence": "recorded", "contact": "recorded"},
+          "status": {
+            "sequence": "implemented",
+            "contact": "partial"
+          },
+          "gameplay": {
+            "sequence": "recorded",
+            "contact": "recorded"
+          },
           "revision": "0a64288cf",
           "evidence": "jkx-weapon-source-inventory.md#academy-multiplayer-punches",
           "notes": "FFA2 checked two-client torso alternation and cadence. Academy Pit checked both hits and zero armor loss at initial hull overlap. Ordinary on-foot attacks only. Heavy Siege classes, broken arms and private duel filters remain open."
@@ -5739,14 +5771,25 @@
           "decisionOwner": "JKX"
         },
         "jk3mp": {
-          "source": ["game/g_weapon.c:WP_FireThermalDetonator", "game/g_weapon.c:thermalDetonatorExplode", "game/g_weapon.c:thermalThinkStandard"],
+          "source": [
+            "game/g_weapon.c:WP_FireThermalDetonator",
+            "game/g_weapon.c:thermalDetonatorExplode",
+            "game/g_weapon.c:thermalThinkStandard"
+          ],
           "classification": "common",
           "notes": "Server countdown and impact branch now bypass campaign proximity timing. Exact ticks and receiving-client confirmation need live checks.",
-          "reviewed": ["game/g_weapon.c:WP_FireThermalDetonator", "game/g_weapon.c:thermalDetonatorExplode", "game/g_weapon.c:thermalThinkStandard"],
+          "reviewed": [
+            "game/g_weapon.c:WP_FireThermalDetonator",
+            "game/g_weapon.c:thermalDetonatorExplode",
+            "game/g_weapon.c:thermalThinkStandard"
+          ],
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/weapon/ThermalProjectile.cpp:jkxThermalProjectile::Explode",
           "fixture": "tools/tests/jkx_mp_prediction.py",
-          "status": {"warning": "partial", "impact": "partial"},
+          "status": {
+            "warning": "implemented",
+            "impact": "implemented"
+          },
           "reference": "jkx-weapon-source-inventory.md#multiplayer-thermal-countdown"
         }
       }
@@ -5796,13 +5839,28 @@
           "decisionOwner": "JKX"
         },
         "jk3mp": {
-          "source": ["game/g_weapon.c:WP_PlaceLaserTrap", "game/g_weapon.c:laserTrapThink", "game/g_weapon.c:laserTrapExplode", "game/g_weapon.c:laserTrapDelayedExplode", "game/g_weapon.c:touchLaserTrap", "game/g_weapon.c:laserTrapStick", "game/g_weapon.c:TrapThink", "game/g_weapon.c:CreateLaserTrap"],
+          "source": [
+            "game/g_weapon.c:WP_PlaceLaserTrap",
+            "game/g_weapon.c:laserTrapThink",
+            "game/g_weapon.c:laserTrapExplode",
+            "game/g_weapon.c:laserTrapDelayedExplode",
+            "game/g_weapon.c:touchLaserTrap",
+            "game/g_weapon.c:laserTrapStick",
+            "game/g_weapon.c:TrapThink",
+            "game/g_weapon.c:CreateLaserTrap"
+          ],
           "classification": "specialized",
-          "notes": "Separate Academy proximity activation, team checks and expiry. Live limit and mount evidence pending.",
-          "status": {"arm": "partial", "limit": "partial"},
-          "reviewed": ["game/g_weapon.c:WP_PlaceLaserTrap", "game/g_weapon.c:laserTrapStick"],
+          "notes": "The server retires earlier active mines for the same owner in spawn order on placement eleven. Proximity, mounting and activation timing still need independent checks.",
+          "status": {
+            "arm": "partial",
+            "limit": "implemented"
+          },
+          "reviewed": [
+            "game/g_weapon.c:WP_PlaceLaserTrap",
+            "game/g_weapon.c:laserTrapStick"
+          ],
           "decisionOwner": "JKX",
-          "owner": "src/game/jkx/weapon/DeployedCharge.cpp:jkxDeployedCharge::CheckProximity",
+          "owner": "src/game/jkx/weapon/DeployedCharge.cpp:jkxDeployedCharge::Launch",
           "fixture": "tools/tests/native/JK2CombatPolicyTest.cpp",
           "reference": "jkx-weapon-source-inventory.md#academy-multiplayer-deployments"
         }
@@ -6720,13 +6778,23 @@
           "reference": "jkx-force-source-inventory.md"
         },
         "jk3mp": {
-          "source": ["game/w_force.c:ForceTeamHeal"],
+          "source": [
+            "game/w_force.c:ForceTeamHeal"
+          ],
           "classification": "parameterized",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ForceTeamPower",
           "notes": "Academy server selects eligible teammates, divides health by recipient count and drains once per cast. Recipient events and special exclusions remain open.",
-          "status": {"activate": "partial"},
-          "reference": "jkx-force-source-inventory.md#academy-multiplayer-team-powers"
+          "status": {
+            "activate": "partial"
+          },
+          "reference": "jkx-force-source-inventory.md#academy-multiplayer-team-powers",
+          "revision": "5b35a8b29",
+          "evidence": "jkx-force-source-inventory.md#academy-multiplayer-team-powers",
+          "fixture": "tools/tests/jkx_mp_prediction.py",
+          "gameplay": {
+            "activate": "recorded"
+          }
         }
       }
     },
@@ -6751,13 +6819,23 @@
           "reference": "jkx-force-source-inventory.md"
         },
         "jk3mp": {
-          "source": ["game/w_force.c:ForceTeamForceReplenish"],
+          "source": [
+            "game/w_force.c:ForceTeamForceReplenish"
+          ],
           "classification": "parameterized",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ForceTeamPower",
           "notes": "Academy server selects eligible teammates, divides Force by recipient count and drains once per cast. Recipient events and special exclusions remain open.",
-          "status": {"activate": "partial"},
-          "reference": "jkx-force-source-inventory.md#academy-multiplayer-team-powers"
+          "status": {
+            "activate": "partial"
+          },
+          "reference": "jkx-force-source-inventory.md#academy-multiplayer-team-powers",
+          "revision": "5b35a8b29",
+          "evidence": "jkx-force-source-inventory.md#academy-multiplayer-team-powers",
+          "fixture": "tools/tests/jkx_mp_prediction.py",
+          "gameplay": {
+            "activate": "recorded"
+          }
         }
       }
     },
@@ -9290,13 +9368,19 @@
             "cgame/cg_ents.c:CG_Missile",
             "cgame/fx_bryarpistol.c:FX_BryarProjectileThink"
           ],
-          "classification": "unresolved",
-          "notes": "Review the title-specific flight and charge paths independently of impact effects.",
+          "classification": "common",
+          "notes": "Preview and confirmed flight call the shared presenter. Charge travels by projectile definition. Remote visual agreement across every charge level is unqualified.",
           "status": {
-            "flight": "open",
-            "charge": "open"
+            "flight": "implemented",
+            "charge": "partial"
           },
-          "reference": "jkx-presentation-source-inventory.md"
+          "reference": "jkx-presentation-source-inventory.md#academy-multiplayer-bolt-layers",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::Present@2",
+          "reviewed": [
+            "cgame/cg_ents.c:CG_Missile",
+            "cgame/fx_bryarpistol.c:FX_BryarProjectileThink"
+          ]
         }
       }
     },
@@ -13271,11 +13355,28 @@
           "decisionOwner": "JKX"
         },
         "jk3mp": {
-          "source": ["game/w_force.c:WP_InitForcePowers", "game/w_force.c:WP_SpawnInitForcePowers"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-force-source-inventory.md"
+          "source": [
+            "game/w_force.c:WP_InitForcePowers",
+            "game/w_force.c:WP_SpawnInitForcePowers"
+          ],
+          "classification": "specialized",
+          "notes": "Server spawn legalizes the 18 requested ranks using mastery, team side, saber availability and disable mask. Clients read the resulting levels. Siege class overrides remain separate.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-force-source-inventory.md#academy-multiplayer-specialization",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/jk3mp/ForceLoadout.inl:InitForcePowersJK3",
+          "reviewed": [
+            "game/w_force.c:WP_InitForcePowers",
+            "game/w_force.c:WP_SpawnInitForcePowers"
+          ],
+          "revision": "1e8a6db10",
+          "evidence": "jkx-force-source-inventory.md#academy-multiplayer-specialization",
+          "fixture": "tools/tests/jkx_mp_prediction.py",
+          "gameplay": {
+            "rule": "recorded"
+          }
         }
       }
     },
@@ -15671,12 +15772,18 @@
           "reference": "jkx-saber-source-inventory.md#academy-controller-outcomes"
         },
         "jk3mp": {
-          "source": ["game/g_cmds.c:G_SetSaber", "game/bg_saberLoad.c:WP_SetSaber", "game/g_client.c:ClientSpawn"],
+          "source": [
+            "game/g_cmds.c:G_SetSaber",
+            "game/bg_saberLoad.c:WP_SetSaber",
+            "game/g_client.c:ClientSpawn"
+          ],
           "classification": "specialized",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::UpdateHandMount",
-          "notes": "Server admits the fifteen retail player hilt identities and sends both slots, colors and second blade state. Siege restrictions and detach or catch need qualification.",
-          "status": {"rule": "partial"},
+          "notes": "UpdateHandMount binds equipped models on the held path. The server validates both slots. Detach, catch and Siege legality require separate evidence.",
+          "status": {
+            "rule": "implemented"
+          },
           "reference": "jkx-saber-source-inventory.md#academy-hilt-ownership"
         }
       }
