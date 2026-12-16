@@ -2480,7 +2480,8 @@
               }
             }
           ],
-          "id": "force.speed.sp.1"
+          "id": "force.speed.sp.1",
+          "variants": ["jk3sp"]
         }
       ],
       "weight": 2,
