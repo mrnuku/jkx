@@ -7,6 +7,7 @@
 #include "../../jk2mp/ai/BotTactics.h"
 #include "../../weapon/WeaponRocket.h"
 #include "../../jk2mp/ai/BotPersonality.h"
+#include "../../jk3mp/ai/BotSaber.h"
 #include "Bot.h"
 
 bool jkxBot::UsesRoster( ) {
@@ -245,6 +246,61 @@ static void CombatBotAI( jkxMultiplayerPlayer &self, jkxBot &state, usercmd_t &c
 	}
 }
 
+// Retail traces around the player origin 24 units above the soles. Native actors
+// use the soles as their origin, so the same 56-unit hull starts at zero.
+static bool SaberFloor( jkxMultiplayerPlayer &self, const idVec3 &point, int &floor ) {
+	const idBounds bounds( idVec3( -15, -15, 0 ), idVec3( 15, 15, 56 ) );
+	trace_t		   trace;
+	gameLocal.TraceBounds( &self, trace, point, point - idVec3( 0, 0, 4096 ), bounds, MASK_SOLID, &self );
+	floor = static_cast<int>( trace.endpos.z + 24 );
+	return trace.fraction > 0 && trace.fraction < 1;
+}
+
+static bool SaberCombatHandlingJK3( jkxMultiplayerPlayer &self, jkxBot &state, const idPlayer &enemy, float distance,
+									usercmd_t &cmd ) {
+	const int now	= gameLocal.time;
+	const int style = self.SaberStyle( );
+	if ( state.saberPowerTime < now ) {
+		state.saberPower	 = gameLocal.random.RandomInt( 10 ) < 5;
+		state.saberPowerTime = now + 3000 + gameLocal.random.RandomInt( 12001 );
+	}
+	if ( jkx::BotCycleSaberJK3( style, self.spawnArgs.GetInt( "saber_offense" ), enemy.health, state.saberPower ) ) {
+		state.RequestImpulse( cmd, jkx::saberAttackCycleImpulse );
+	}
+	if ( distance > 128 ) {
+		return false;
+	}
+	if ( state.nextStrafeTime < now ) {
+		state.meleeStrafeDir = !state.meleeStrafeDir;
+		state.nextStrafeTime = now + 500 + gameLocal.random.RandomInt( 1301 );
+	}
+	if ( distance < 80 ) {
+		state.strafe = state.meleeStrafeDir ? 127 : -127;
+	}
+	const idVec3 origin	   = self.GetPhysics( )->GetOrigin( );
+	const idVec3 target	   = enemy.GetPhysics( )->GetOrigin( );
+	idVec3		 direction = target - origin;
+	direction.Normalize( );
+	int mine;
+	int theirs;
+	int middle;
+	if ( SaberFloor( self, target, theirs ) && SaberFloor( self, origin, mine ) && mine == theirs &&
+		 SaberFloor( self, origin + direction * ( distance * 0.5f ), middle ) && middle == mine ) {
+		if ( state.saberDefendDecideTime < now ) {
+			state.saberDefending		= !state.saberDefending;
+			state.saberDefendDecideTime = now + 500 + gameLocal.random.RandomInt( 1501 );
+			if ( bot_debug.GetInteger( ) ) {
+				gameLocal.Printf( "JKX_BOT_DEFEND slot=%d time=%d active=%d until=%d\n", self.entityNumber, now,
+								  state.saberDefending, state.saberDefendDecideTime );
+			}
+		}
+	} else if ( distance <= 56 ) {
+		state.saberDefending = false;
+		return true;
+	}
+	return false;
+}
+
 bool jkxBot::StandardBotAI( jkxMultiplayerPlayer &self, const idDict &profile, float skill, idAngles &angles,
 							usercmd_t &cmd ) {
 	jkxBot				 &state	   = jkxBot::ForClient( self.entityNumber );
@@ -304,21 +360,28 @@ bool jkxBot::StandardBotAI( jkxMultiplayerPlayer &self, const idDict &profile, f
 	const bool	ready = now >= state.timeToReact;
 	const float error = Max( idMath::Fabs( idMath::AngleDelta( goal.yaw, angles.yaw ) ),
 							 idMath::Fabs( idMath::AngleDelta( goal.pitch, angles.pitch ) ) );
+	const bool	academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	const bool	closeStrike =
+		academy && weapon == 2 && desired == 2 && SaberCombatHandlingJK3( self, state, *enemy, distance, cmd );
 	if ( !ready || UseForce( self, state, error <= 25, distance, cmd ) ) {
 		return true;
 	}
 	if ( weapon == desired && ( weapon == 2 || weapon == 12 ) ) {
-		if ( distance < 80 && state.nextStrafeTime <= now ) {
+		if ( ( !academy || weapon != 2 ) && distance < 80 && state.nextStrafeTime <= now ) {
 			state.strafe		 = gameLocal.random.RandomInt( 2 ) ? 127 : -127;
 			state.nextStrafeTime = now + 300 + gameLocal.random.RandomInt( 500 );
 		}
-		if ( linedUp && distance <= ( weapon == 2 ? 128 : 64 ) ) {
+		const bool defend =
+			academy && weapon == 2 && state.saberDefending && jkx::BotWeaponBlockableJK3( enemy->GetCurrentWeapon( ) );
+		const bool flying = self.BotState( ).flight.rank != 0;
+		const bool canThrow =
+			academy ? jkx::BotCanThrowJK3( self.SaberStyle( ), distance, flying, now, state.saberThrowTime )
+					: distance > 128 && distance < 800 && ( flying ? distance > 300 : now >= state.saberThrowTime );
+		if ( !defend && ( closeStrike || ( linedUp && distance <= ( weapon == 2 ? 128 : 64 ) ) ) ) {
 			cmd.buttons |= BUTTON_ATTACK;
-		} else if ( weapon == 2 && distance > 128 && distance < 800 &&
-					( self.BotState( ).flight.rank
-						  ? distance > 300
-						  : ( error <= 15 && now >= state.saberThrowTime && self.spawnArgs.GetInt( "saber_throw" ) &&
-							  self.BotState( ).forcePower >= 20 ) ) ) {
+		} else if ( weapon == 2 && canThrow &&
+					( flying || ( error <= 15 && self.spawnArgs.GetInt( "saber_throw" ) &&
+								  self.BotState( ).forcePower >= 20 ) ) ) {
 			cmd.buttons |= BUTTON_ZOOM;
 		}
 		return true;
