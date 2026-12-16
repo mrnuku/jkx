@@ -4,6 +4,7 @@
 #include "../../spawner.h"
 #include "DeployedCharge.h"
 #include "../mp/Player.h"
+#include "../jk3mp/Deployment.h"
 #include "../ai/AlertEvents.h"
 
 static constexpr float TRIPWIRE_EMITTER_OFFSET = 6.6f;
@@ -34,7 +35,7 @@ void jkxDeployedCharge::TraceMount( ) const {
 
 void jkxDeployedCharge::WriteToSnapshot( idBitMsgDelta &msg ) const {
 	idProjectile::WriteToSnapshot( msg );
-	if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK2MP ) {
+	if ( !gameLocal.isMultiplayer ) {
 		return;
 	}
 	msg.WriteBits( state == STUCK, 1 );
@@ -51,7 +52,7 @@ void jkxDeployedCharge::WriteToSnapshot( idBitMsgDelta &msg ) const {
 void jkxDeployedCharge::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	const bool mounted = state == STUCK;
 	idProjectile::ReadFromSnapshot( msg );
-	if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK2MP || msg.IsReadOverflowed( ) || !msg.ReadBits( 1 ) ) {
+	if ( !gameLocal.isMultiplayer || msg.IsReadOverflowed( ) || !msg.ReadBits( 1 ) ) {
 		return;
 	}
 	const int deadline = msg.ReadLong( );
@@ -79,14 +80,18 @@ bool jkxDeployedCharge::ActiveDeployment( ) const {
 void jkxDeployedCharge::Launch( const idVec3 &start, const idVec3 &dir, const idVec3 &pushVelocity, float timeSinceFire,
 								float damagePower ) {
 	idProjectile::Launch( start, dir, pushVelocity, timeSinceFire, damagePower );
-	if ( spawnArgs.GetInt( "deploy" ) != 1 || gameLocal.isClient ) {
+	const int  role	   = spawnArgs.GetInt( "deploy" );
+	const bool limited = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP
+							 ? jkx::LimitDeploymentsJK3( role, cvarSystem->GetCVarBool( "net_allowCheats" ) )
+							 : role == 1;
+	if ( !limited || gameLocal.isClient ) {
 		return;
 	}
 	idList<jkxDeployedCharge *> traps;
 	for ( idEntity *ent = gameLocal.spawnedEntities.Next( ); ent != NULL; ent = ent->spawnNode.Next( ) ) {
 		if ( ent != this && ent->IsType( Type ) ) {
 			jkxDeployedCharge *trap = static_cast<jkxDeployedCharge *>( ent );
-			if ( trap->GetOwner( ) == GetOwner( ) && trap->spawnArgs.GetInt( "deploy" ) == 1 &&
+			if ( trap->GetOwner( ) == GetOwner( ) && trap->spawnArgs.GetInt( "deploy" ) == role &&
 				 trap->ActiveDeployment( ) ) {
 				traps.Append( trap );
 			}
@@ -130,9 +135,7 @@ int jkxDeployedCharge::DetonateDetPacks( idEntity *source ) {
 			 !pack->spawnArgs.GetBool( "remoteTriggered" ) ) {
 			pack->spawnArgs.SetBool( "remoteTriggered", true );
 			pack->CancelEvents( &EV_Explode );
-			pack->PostEventMS(
-				&EV_Explode,
-				100 + gameLocal.random.RandomInt( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ? 201 : 101 ) );
+			pack->PostEventMS( &EV_Explode, 100 + gameLocal.random.RandomInt( gameLocal.isMultiplayer ? 201 : 101 ) );
 			++count;
 		}
 	}
@@ -140,7 +143,7 @@ int jkxDeployedCharge::DetonateDetPacks( idEntity *source ) {
 }
 
 bool jkxDeployedCharge::Collide( const trace_t &collision, const idVec3 &velocity, bool &hitTeleporter ) {
-	if ( gameLocal.isClient && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+	if ( gameLocal.isClient && gameLocal.isMultiplayer ) {
 		return idProjectile::Collide( collision, velocity, hitTeleporter );
 	}
 	idEntity *hit = collision.c.entityNum >= 0 && collision.c.entityNum < ENTITYNUM_MAX_NORMAL
@@ -148,8 +151,8 @@ bool jkxDeployedCharge::Collide( const trace_t &collision, const idVec3 &velocit
 						: NULL;
 	// Raven charge_stick leaves a pack in flight on contact with a player.
 	// Let the particle physics handle deflection without firing direct damage.
-	if ( state == LAUNCHED && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP &&
-		 spawnArgs.GetInt( "deploy" ) == 2 && hit && hit->IsType( idPlayer::Type ) ) {
+	if ( state == LAUNCHED && gameLocal.isMultiplayer && spawnArgs.GetInt( "deploy" ) == 2 && hit &&
+		 hit->IsType( idPlayer::Type ) ) {
 		hitTeleporter = false;
 		return false;
 	}
@@ -180,8 +183,10 @@ bool jkxDeployedCharge::Collide( const trace_t &collision, const idVec3 &velocit
 		trace_t contact = collision;
 		contact.endpos	= tripMine ? collision.c.point + normal * CM_CLIP_EPSILON : collision.endpos + normal * 2.0f;
 		Stick( contact, hit, velocity.ToNormal( ) );
-		armedAt = gameLocal.time + 1000;
-		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+		const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+		armedAt = gameLocal.time +
+				  ( academy && tripMine ? jkx::TrapActivationJK3( spawnArgs.GetBool( "proximity" ) ) : 1000 );
+		if ( gameLocal.isMultiplayer ) {
 			TraceMount( );
 		}
 		GetPhysics( )->SetContents( CONTENTS_BODY );
@@ -189,7 +194,7 @@ bool jkxDeployedCharge::Collide( const trace_t &collision, const idVec3 &velocit
 			GetPhysics( )->GetClipModel( )->SetOwner( this );
 		}
 		GetPhysics( )->LinkClip( );
-		health		  = spawnArgs.GetInt( "deploy" ) == 1 ? 15 : 5;
+		health		  = tripMine && !academy ? 15 : 5;
 		fl.takedamage = true;
 		BecomeActive( TH_THINK );
 		hitTeleporter = false;
@@ -226,6 +231,28 @@ void jkxDeployedCharge::Hide( ) {
 }
 
 bool jkxDeployedCharge::CheckProximity( const idVec3 &start ) {
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+		const idEntity *source = GetOwner( );
+		if ( !source || !source->IsType( idPlayer::Type ) || jkx::ProximityExpiredJK3( gameLocal.time, armedAt ) ) {
+			return true;
+		}
+		const idPlayer &placer		 = *static_cast<const idPlayer *>( source );
+		const bool		friendlyFire = gameLocal.serverInfo.GetBool( "si_teamDamage" );
+		for ( int i = 0; i < gameLocal.numClients; i++ ) {
+			const idPlayer *player = gameLocal.GetClientByNum( i );
+			if ( !player || player == source || player->spectating || player->health <= 0 ||
+				 player->GetInstance( ) != placer.GetInstance( ) ) {
+				continue;
+			}
+			const float distanceSquared =
+				( player->GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( ) ).LengthSqr( );
+			if ( jkx::TriggersProximityJK3( distanceSquared, jkxMultiplayerPlayer::OnSameTeam( placer, *player ),
+											friendlyFire ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
 	bool tripped = gameLocal.time >= armedAt + SEC2MS( 40 );
 	for ( int i = 0; !tripped && i < ENTITYNUM_MAX_NORMAL; ++i ) {
 		idEntity *entity = gameLocal.entities[ i ];
@@ -265,7 +292,7 @@ void jkxDeployedCharge::Think( ) {
 	const idVec3 start	   = GetPhysics( )->GetOrigin( ) + GetPhysics( )->GetAxis( )[ 0 ] * TRIPWIRE_EMITTER_OFFSET;
 	bool		 tripped   = false;
 	const bool	 proximity = spawnArgs.GetBool( "proximity" );
-	if ( gameLocal.isClient && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+	if ( gameLocal.isClient && gameLocal.isMultiplayer ) {
 		if ( !proximity ) {
 			TraceLaserTrap( start );
 		}
@@ -290,7 +317,9 @@ void jkxDeployedCharge::Think( ) {
 							  int( spawnArgs.GetBool( "proximity" ) ) );
 		}
 		if ( proximity ) {
-			spawnArgs.SetInt( "proximity_detonate_at", gameLocal.time + 200 );
+			spawnArgs.SetInt( "proximity_detonate_at",
+							  gameLocal.time +
+								  ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ? gameLocal.msec : 200 ) );
 		} else {
 			Explode( NULL, true );
 		}

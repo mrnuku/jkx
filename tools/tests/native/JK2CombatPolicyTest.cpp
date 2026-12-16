@@ -431,6 +431,16 @@ static_assert( jkx::EffectiveTitle( jkx::TITLE_UNSET, jkx::GAME_JK3 ) == jkx::TI
 #include "../../../src/game/jkx/weapon/JK2CombatPolicy.h"
 #include "../../../src/game/jkx/jk3sp/weapon/Selection.h"
 #include "../../../src/game/jkx/jk3sp/weapon/Combat.h"
+#include "src/game/jkx/jk3mp/Deployment.h"
+
+static_assert( jkx::TrapActivationJK3( false ) == 1000 && jkx::TrapActivationJK3( true ) == 2000 );
+static_assert( !jkx::ProximityExpiredJK3( 31000, 3000 ) && jkx::ProximityExpiredJK3( 31001, 3000 ) );
+static_assert( !jkx::TriggersProximityJK3( 128 * 128, false, false ) );
+static_assert( jkx::TriggersProximityJK3( 127 * 127, false, false ) );
+static_assert( !jkx::TriggersProximityJK3( 100, true, false ) && jkx::TriggersProximityJK3( 100, true, true ) );
+static_assert( jkx::LimitDeploymentsJK3( 1, true ) && !jkx::LimitDeploymentsJK3( 2, true ) );
+static_assert( jkx::LimitDeploymentsJK3( 2, false ) );
+
 #include "src/game/jkx/mp/RocketLock.h"
 #include "src/game/jkx/mp/Charge.h"
 #include "src/game/jkx/jk2mp/Scope.h"

@@ -5558,10 +5558,14 @@
         },
         "jk3mp": {
           "source": ["game/g_weapon.c:WP_PlaceLaserTrap", "game/g_weapon.c:laserTrapThink", "game/g_weapon.c:laserTrapExplode", "game/g_weapon.c:laserTrapDelayedExplode", "game/g_weapon.c:touchLaserTrap", "game/g_weapon.c:laserTrapStick", "game/g_weapon.c:TrapThink", "game/g_weapon.c:CreateLaserTrap"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"arm": "open", "limit": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "classification": "specialized",
+          "notes": "Separate Academy proximity activation, team checks and expiry. Live limit and mount evidence pending.",
+          "status": {"arm": "partial", "limit": "partial"},
+          "reviewed": ["game/g_weapon.c:WP_PlaceLaserTrap", "game/g_weapon.c:laserTrapStick"],
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/DeployedCharge.cpp:jkxDeployedCharge::CheckProximity",
+          "fixture": "tools/tests/native/JK2CombatPolicyTest.cpp",
+          "reference": "jkx-weapon-source-inventory.md#academy-multiplayer-deployments"
         }
       }
     },
@@ -5611,10 +5615,14 @@
         },
         "jk3mp": {
           "source": ["game/g_weapon.c:WP_DropDetPack", "game/g_weapon.c:charge_stick", "game/g_weapon.c:DetPackBlow", "game/g_weapon.c:drop_charge", "game/g_weapon.c:BlowDetpacks"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"mount": "open", "remote": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "classification": "specialized",
+          "notes": "Server mounting and remote delay use MP execution. Academy caps deployments by kind outside cheats. Live confirmation pending.",
+          "status": {"mount": "partial", "remote": "partial"},
+          "reviewed": ["game/g_weapon.c:WP_DropDetPack", "game/g_weapon.c:BlowDetpacks"],
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/DeployedCharge.cpp:jkxDeployedCharge::DetonateDetPacks",
+          "fixture": "tools/tests/native/JK2CombatPolicyTest.cpp",
+          "reference": "jkx-weapon-source-inventory.md#academy-multiplayer-deployments"
         }
       }
     },
