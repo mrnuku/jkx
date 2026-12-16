@@ -5501,10 +5501,10 @@
         },
         "jk3mp": {
           "source": ["game/g_weapon.c:WP_FireThermalDetonator", "game/g_weapon.c:thermalDetonatorExplode", "game/g_weapon.c:thermalThinkStandard"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "classification": "common",
+          "notes": "Shared countdown constants extracted. Academy still enters campaign projectile timing.",
           "status": {"warning": "open", "impact": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "reference": "jkx-weapon-source-inventory.md#multiplayer-thermal-countdown"
         }
       }
     },
