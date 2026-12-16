@@ -72,7 +72,7 @@ def parse(path, source):
             if parent.type.startswith("preproc_if"):
                 fp["conditional"] = True
             parent = parent.parent
-        result.append(dict(path=path, line=decl.start_point.row + 1, name=name, fp=fp,
+        result.append(dict(path=path, line=decl.start_point.row + 1, textLine=node.start_point.row + 1, name=name, fp=fp,
                            signature=source[node.start_byte:body.start_byte].decode(errors="replace").strip(),
                            text=node.text.decode(errors="replace"),
                            calls=sorted({n for pos, n in calls if body.start_byte <= pos < body.end_byte})))
@@ -147,7 +147,66 @@ def dashboard():
             local.append(dict(f, area=area, reviewed=key in reviewed[variant],
                               ids=mapped[variant].get(key, []), pairs=sorted(pairs.get((filename, line), []))))
         result[variant] = local
-    return register["responsibilities"], result
+    return register["responsibilities"], result, index
+
+
+def implementation_maps(register, index, rows, code):
+    """Join by resolved definition, including renamed pairs and many-to-one targets."""
+    by_id = {item["id"]: item for item in register}
+    explicit = defaultdict(list)
+
+    def endpoint(spec, variant=None):
+        symbol = spec["symbol"]
+        path, start, name = key = parity.resolve(index, (parity.ROOTS[variant] if variant else "") + symbol)
+        location = f"{path}#L{start}"
+        if location not in code:
+            lines = parity.source_lines(path)[start - 1:index.ends[key]]
+            code[location] = dict(start=start, text="\n".join(lines), url="../../" + location,
+                                  origin="Working reference" if variant else "JKX")
+        body = code[location]
+        first, end = parity.block_range(body["text"].splitlines(), spec)
+        return dict(symbol=symbol, location=location, first=first, end=end)
+
+    for item in register:
+        for link in item.get("functionMap", []):
+            sides = {title: endpoint(link[title], title + link["mode"])
+                     for title in ("jk2", "jk3") if title in link}
+            mapped = dict(id=item["id"], label=link["label"], relationship=link["relationship"],
+                          block=any("first" in spec for spec in [*(link[t] for t in sides), *link["jkx"]]),
+                          **sides, jkx=[endpoint(spec) for spec in link["jkx"]])
+            for side in sides.values():
+                explicit[item["id"], side["location"]].append(mapped)
+
+    for row in rows:
+        maps = []
+        candidates = {}
+        for f in row["sides"]:
+            for key in f.get("ids", []):
+                mapped = explicit.get((key, f["working"]))
+                if mapped:
+                    maps.extend(m for m in mapped if m not in maps)
+                    continue
+                v = f["variant"]
+                record = by_id[key]["variants"][v]
+                source = f["sourceSymbols"][key]
+                entry = candidates.setdefault(key, dict(id=key, label="Responsibility owner", relationship="candidate",
+                                                        jkx=[], block=False, targetSources={}))
+                entry[v[:3]] = endpoint({"symbol": source}, v)
+                structure = record["reconciliation"]["structure"]
+                if isinstance(structure, dict):
+                    targets = structure["bindings"][source]
+                else:
+                    targets = [record["owner"]] if record.get("owner") else []
+                entry["targetSources"][v[:3]] = dict(symbols=targets, reviewed=isinstance(structure, dict))
+                for target in targets:
+                    dest = endpoint({"symbol": target})
+                    if dest not in entry["jkx"]:
+                        entry["jkx"].append(dest)
+        if maps or candidates:
+            for entry in candidates.values():
+                if all(value["reviewed"] for value in entry["targetSources"].values()):
+                    entry.update(label="Reviewed structural bindings", relationship="bound")
+            row["maps"] = maps + list(candidates.values())
 
 
 def delta(a, b):
@@ -172,7 +231,7 @@ def compare_mvsdk(release, sdk):
     return extras
 
 
-def catalog(variant, repo, local):
+def catalog(variant, repo, local, code):
     project, revision, root = TREES[variant]
     release = [f for path, data in archive(repo, revision, root) for f in parse(path, data)]
     for f in release:
@@ -195,6 +254,11 @@ def catalog(variant, repo, local):
                     **{k: current[k] for k in ("area", "ids", "reviewed", "pairs")})
         if base:
             base.update(link)
+            if current["ids"]:
+                url = base["url"] if variant == "jk2mp" else (
+                    f"https://github.com/JACoders/OpenJK/blob/{OPENJK}/{base_dir.name}/{base['path']}#L{base['line']}")
+                code[link["working"]] = dict(start=base.get("textLine", base["line"]), text=base["text"], url=url,
+                                             origin="Raven" if variant == "jk2mp" else "OpenJK")
             if base["text"] != current.get("text"):
                 base["local"] = delta(base, current) if "text" in current else "parse review"
         else:
@@ -268,11 +332,18 @@ def main():
     parser.add_argument("--academy", type=Path, default=Path(".tmp/references/academy-archive.git"))
     parser.add_argument("--mvsdk", type=Path, help="Local mvdevs/mvsdk Git repository for JK2MP comparison")
     args = parser.parse_args()
-    register, local = dashboard()
+    register, local, index = dashboard()
+    code = {}
+    source_symbols = {}
+    for item in register:
+        for variant, record in item["variants"].items():
+            for symbol in record.get("source", []):
+                path, start, _ = parity.resolve(index, parity.ROOTS[variant] + symbol)
+                source_symbols[item["id"], f"{path}#L{start}"] = symbol
     sources, rows = {}, []
     for variant in TREES:
         repo = args.outcast if variant.startswith("jk2") else args.academy
-        release, extras = catalog(variant, repo, local[variant])
+        release, extras = catalog(variant, repo, local[variant], code)
         if variant == "jk2mp" and args.mvsdk:
             sdk = [f for path, data in archive(args.mvsdk, MVSDK, "code") for f in parse(path, data)]
             extra_sdk = compare_mvsdk(release, sdk)
@@ -297,7 +368,12 @@ def main():
     excluded = [r for r in register if r["id"] not in linked]
     if any("excluded" not in v for r in excluded for v in r["variants"].values()):
         raise ValueError("Applicable dashboard responsibility without a definition")
-    data = dict(pins=TREES, openjk=OPENJK, register=register, rows=rows, excluded=excluded)
+    for row in rows:
+        for f in row["sides"]:
+            if f.get("ids"):
+                f["sourceSymbols"] = {key: source_symbols[key, f["working"]] for key in f["ids"]}
+    implementation_maps(register, index, rows, code)
+    data = dict(pins=TREES, openjk=OPENJK, register=register, rows=rows, excluded=excluded, code=code)
     if args.mvsdk:
         data.update(jk2mv=JK2MV, mvsdk=MVSDK)
     OUT.mkdir(exist_ok=True, parents=True)

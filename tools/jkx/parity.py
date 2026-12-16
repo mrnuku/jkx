@@ -80,6 +80,12 @@ def report_pairs(data, rows):
     return pairs
 
 
+class DefinitionIndex(defaultdict):
+    def __init__(self):
+        super().__init__(list)
+        self.ends = {}
+
+
 def source_index(data):
     areas = {}
     cited = Counter()
@@ -94,20 +100,21 @@ def source_index(data):
     groups = mp.review(data)
     counts, rows, skipped = mp.collect(data, groups)
     decisions = {(mp.BASE + file, line): state for file, line, _, state, *_ in rows}
-    definitions = defaultdict(list)
+    definitions = DefinitionIndex()
     records = {v: {} for v in ROOTS}
     artifacts = Counter()
     for path, symbols in data.items():
         variant = next((v for v, root in ROOTS.items() if path.startswith(root)), None)
         if variant:
             require(path in areas and areas[path] in AREAS, f"Unclassified {path}")
-        for line, kind, name, _ in symbols:
+        for line, kind, name, end in symbols:
             if kind != "function":
                 continue
             if name == "if":
                 artifacts[variant] += 1
                 continue
             key = (path, line, name)
+            definitions.ends[key] = end
             definitions[path + ":" + name].append(key)
             if variant:
                 records[variant][key] = (areas[path], decisions.get((path, line), "U"))
@@ -173,6 +180,47 @@ def link(key):
     return f"[`{name}`](../../{path}#L{line})"
 
 
+def block_range(lines, endpoint):
+    """Resolve inclusive, exact trimmed lines inside one definition, never file offsets."""
+    if "first" not in endpoint and "last" not in endpoint:
+        return 0, len(lines)
+    positions = []
+    for field in ("first", "last"):
+        marker = endpoint.get(field)
+        matches = [i for i, line in enumerate(lines) if line.strip() == marker]
+        require(marker and len(matches) == 1, f"Missing or ambiguous {field} in {endpoint}")
+        positions.append(matches[0])
+    require(positions[0] <= positions[1], f"Reversed source block {endpoint}")
+    return positions[0], positions[1] + 1
+
+
+def function_links(parent, index):
+    seen = set()
+    for link in parent.get("functionMap", []):
+        mode, label = link.get("mode"), link.get("label")
+        require(mode in ("sp", "mp") and label and (mode, label) not in seen, parent["id"])
+        seen.add((mode, label))
+        titles = set(link) & {"jk2", "jk3"}
+        require(titles and set(link) == titles | {"mode", "label", "relationship", "jkx"}
+                and link["relationship"] in CLASSES and isinstance(link["jkx"], list) and link["jkx"],
+                f"Invalid function map {label}")
+        require(link["relationship"] != "common" or len(titles) == 2, f"Missing common counterpart {label}")
+        for side in sorted(titles) + ["jkx"]:
+            for endpoint in link[side] if side == "jkx" else [link[side]]:
+                require(isinstance(endpoint, dict) and "symbol" in endpoint
+                        and set(endpoint) <= {"symbol", "first", "last"}, f"Invalid endpoint {label}")
+                name = endpoint["symbol"]
+                if side == "jkx":
+                    require(name.startswith("src/"), f"Invalid target {name}")
+                else:
+                    variant = side + mode
+                    require(name in parent["variants"][variant].get("source", []), f"Unregistered {name}")
+                    name = ROOTS[variant] + name
+                key = resolve(index, name)
+                path, start, _ = key
+                block_range(source_lines(path)[start - 1:index.ends[key]], endpoint)
+
+
 def reconciliation(row, index, label):
     """Review independently from legacy implementation, ownership and playback evidence."""
     review = row.get("reconciliation")
@@ -231,6 +279,7 @@ def evaluate(register, index, records, audit=None):
         ids.add(key)
         require(type(parent["weight"]) is int and parent["weight"] in (1, 2, 3), "Invalid budget")
         require(parent["variants"].keys() == ROOTS.keys(), f"Missing variant in {key}")
+        function_links(parent, index)
         if area != last_area:
             last_area = area
             details.extend([f"### {area.title()} evidence", "",
@@ -452,6 +501,18 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
                   "It writes an offline browser and JSON index to `.tmp/parity/source-map.html` and "
                   "`.tmp/parity/source-map.json`. Search by responsibility, file, function or JKX owner. "
                   "Filter SP and MP separately. The comparison never changes scores.", "",
+                  "The implementation view follows a function or a block from its reference to JKX. Shared "
+                  "decisions default to JK2 and JKX with JK3 expandable. Specialized pairs show all three columns. "
+                  "An owner candidate is a starting point for review. Equal tokens or a shared owner never collapse "
+                  "a pair automatically. The source panes use clean OpenJK or Raven JK2MP where available, "
+                  "and label unmatched local definitions as working references.", "",
+                  "Add a `functionMap` array to a responsibility. Each entry has a unique `label` within its "
+                  "`mode` (sp or mp), a `relationship`, a `jk2` and/or `jk3` endpoint, and an array of `jkx` "
+                  "endpoints. Use both titles for common logic. Each endpoint names a registered `symbol`. "
+                  "To select a block, add `first` and `last` as unique trimmed lines inside the function, inclusive. "
+                  "Omit both for the entire definition. Multiple entries may cover distinct decisions in one function. "
+                  "See `saber.bounce`, `force.speed` and `mission.signal`. Mapping locations alone leaves the "
+                  "three reconciliation reviews pending.", "",
                   "The generator reads pinned Git objects from the grayj mirrors of the Raven releases "
                   "(Jedi-Outcast 85f5846 and Jedi-Academy d71d53e), independently of working edits. "
                   "These mirrors have no independent publisher checksum here. Compare the first OpenJK imports "
