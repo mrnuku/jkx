@@ -1086,6 +1086,37 @@ def academy_duel_drop(jobs, clients, log, departing):
     print("Duel disconnect", departing, "winner", opponent if opponent >= 0 else "none")
 
 
+def academy_ctf_starts(jobs, clients, log):
+    """Wait for both teams to join before exercising ordinary death and respawn."""
+    for path in clients:
+        (path.parent.parent / "duel_action.cfg").write_text(
+            'set duelPump ""\nwaitMsec 8500\nopenq4_reportMPState\nkill\nwaitMsec 3200\n'
+            'set in_presentationViewProbeAttack 1\nwaitMsec 180\nset in_presentationViewProbeAttack 0\n'
+            'waitMsec 2500\nopenq4_reportMPState\necho CTF_RESPAWN_END\n')
+    for job, path in zip(jobs[1:], clients, strict=True):
+        wait(job, path, "CTF_RESPAWN_END", timeout=90, server=jobs[0])
+    authority = log.read_text(errors="replace")
+    teams = []
+    for slot, path in enumerate(clients):
+        starts = re.findall(rf"JKX_CTF_START slot={slot} team=(\d+) role=team_CTF_(\w+) entity=q3_start_(\d+) candidates=(\d+)", authority)
+        gear = re.findall(rf"JKX_FFA_START slot={slot} life=(\d+) weapons=(\d+) ammo=(\d+)", authority)
+        if len(starts) < 2 or len(gear) < 2:
+            raise RuntimeError(f"Missing CTF respawn for client {slot}: {starts}, {gear}")
+        side = int(starts[-1][0])
+        color = ("red", "blue")[side]
+        if [row[1] for row in starts[-2:]] != [color + "player", color + "spawn"] or not all(
+                int(row[3]) > 0 and int(row[0]) == side for row in starts[-2:]):
+            raise RuntimeError(f"Wrong team starts for {slot}: {starts}")
+        if gear[-1][1:] != gear[-2][1:] or gear[-1][2] != "100" or gear[-1][0] == gear[-2][0]:
+            raise RuntimeError(f"Wrong CTF inventory for {slot}: {gear}")
+        if "MP_STATE time=" not in path.read_text(errors="replace"):
+            raise RuntimeError(f"Missing local match state on {slot}")
+        teams.append(side)
+        print("CTF spawn and respawn", slot, starts[-2:], gear[-2:])
+    if set(teams) != {0, 1}:
+        raise RuntimeError(f"Missing CTF team: {teams}")
+
+
 def academy_power_targets(jobs, clients, log):
     """Move the lone duelist into range of both partners, then cast from a double."""
     for slot, path in enumerate(clients):
@@ -1341,6 +1372,7 @@ def academy_spawn(args):
         # Request rank-three offense to test a committed stance across the team-change respawn.
         request = "7-1-011000000001000333" if args.team_power == "heal" else "7-2-011000000000100333"
         allocations = ((request,),) * 2
+    ctf = args.academy_spawn.startswith("ctf")
     duel = args.academy_spawn.startswith("duel")
     rotation = duel and (args.clients == 3 or args.power_duel)
     loser = 1 if args.duel_draw else 0
@@ -1359,7 +1391,9 @@ def academy_spawn(args):
                         si_timeLimit=1 if args.duel_draw or args.power_timeout or args.power_partial else 0, si_fragLimit=10)
     if args.academy_hilts:
         settings["developer"] = 1
-    if args.academy_teams:
+    if ctf:
+        settings.update(si_gameType="CTF", si_timeLimit=0, si_autoBalance=0)
+    elif args.academy_teams:
         settings["si_gameType"] = "Team DM"
     if args.team_power:
         settings.update(si_autoBalance=0, si_teamDamage=1)
@@ -1394,7 +1428,7 @@ def academy_spawn(args):
                            (prepare + f'{command}\nwaitMsec 500\n{command}\n' if i == 2 else
                             ('_impulse56\nwaitMsec 5000\n' * 8 if args.team_power == 'energy' else 'waitMsec 7000\n')) +
                            'waitMsec 1800\necho ACADEMY_SPAWN_END\n')
-            if rotation:
+            if rotation or ctf:
                 actions = 'waitMsec 2000\nopenq4_reportMPState\necho ACADEMY_SPAWN_END\n'
                 (game / "duel_action.cfg").write_text('// Waiting for challenger\n')
                 (game / "duel_pump.cfg").write_text('waitMsec 500\nexec duel_action.cfg\nvstr duelPump\n')
@@ -1414,6 +1448,8 @@ def academy_spawn(args):
             clients.append(path)
             token = "JKX_MOVE client=0" if args.team_power and i == 1 else "ACADEMY_SPAWN_END"
             wait(client, path, token, timeout=420, server=server)
+        if ctf:
+            return academy_ctf_starts(jobs, clients, log)
         if args.power_targets:
             return academy_power_targets(jobs, clients, log)
         if args.power_regen:
@@ -3367,7 +3403,7 @@ if __name__ == "__main__":
     scenario = parser.add_mutually_exclusive_group()
     parser.add_argument("--academy-teams", action="store_true", help="Check Team FFA spawns and forced alignment")
     parser.add_argument("--academy-combat", action="store_true", help="Exercise saber and pistol after Academy spawn")
-    scenario.add_argument("--academy-spawn", choices=("ffa3", "ffa1", "ffa2", "ffa4", "ffa5", "duel8"))
+    scenario.add_argument("--academy-spawn", choices=("ffa3", "ffa1", "ffa2", "ffa4", "ffa5", "duel8", "ctf1"))
     scenario.add_argument("--lock", nargs="?", const="taps", choices=("taps", "cw", "ccw", "timeout", "push", "disconnect"))
     scenario.add_argument("--guard", choices=("held", "release", "approach", "mutual"))
     parser.add_argument("--paired-contact", choices=("dual", "staff"))
@@ -3448,6 +3484,8 @@ if __name__ == "__main__":
             parser.error("Power Duel round rotation needs four clients")
     if args.power_duel and (args.academy_spawn != "duel8" or args.clients not in (3, 4)):
         parser.error("Power Duel requires three or four clients on duel8")
+    if args.academy_spawn == "ctf1" and (args.clients not in (2, 4) or args.academy_combat or args.academy_hilts or args.academy_teams):
+        parser.error("CTF spawn checks require two or four clients without FFA options")
     if args.academy_spawn == "duel8" and ((not args.power_duel and args.clients not in (2, 3)) or args.academy_teams or args.academy_combat):
         parser.error("Duel requires two or three clients without teams or pistol combat")
     if args.academy_restrictions and (args.academy_spawn != "ffa2" or args.clients != 1 or args.academy_combat

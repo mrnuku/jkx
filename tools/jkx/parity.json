@@ -3435,12 +3435,15 @@
             "game/g_team.c:Team_FragBonuses"
           ],
           "classification": "common",
-          "notes": "CTF1 compiled with 44 validated team positions, 177 route nodes and both flag bases with original model frames. Runtime selection, flag handling and scoring still need qualification.",
+          "decisionOwner": "JKX",
+          "owner": "src/game/Game_local.cpp:idGameLocal::SelectSpawnPoint",
+          "notes": "Academy selects the initial or repeat role, filters occupied native hulls and samples the team pool. Missing pools still use Q4 fallback. Live CTF1 qualification pending.",
           "status": {
-            "spawns": "open",
+            "spawns": "partial",
             "flags": "open",
             "score": "open"
           },
+          "fixture": "tools/tests/jkx_mp_prediction.py",
           "reference": "jkx-modes-source-inventory.md#capture-the-flag-arenas"
         }
       }
