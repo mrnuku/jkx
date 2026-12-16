@@ -1915,7 +1915,10 @@ def run(args):
         elif args.academy_pickup:
             arena_name = "jk3/pit_mp_pickup"
         elif args.academy_contact:
-            arena_name = "jk3/pit_mp_bacta" if args.bacta else "jk3/pit_mp_contact"
+            if args.binoculars == "pickup":
+                arena_name = "jk3/pit_mp_optics"
+            else:
+                arena_name = "jk3/pit_mp_bacta" if args.bacta else "jk3/pit_mp_contact"
         if args.hud_arena:
             if not args.hud or args.compile or arena_name != MAP or not re.fullmatch(r"(?:jk[23]/)?[a-z0-9_]+", args.hud_arena):
                 raise ValueError("A staged arena requires --hud without compilation or fixture geometry")
@@ -2272,6 +2275,11 @@ def run(args):
                             "waitMsec 1400", "set in_presentationViewProbeZoom 1", "waitMsec 600",
                             "set in_presentationViewProbeZoom 0", "waitMsec 800", "use_electrobinoculars",
                             "waitMsec 1050", "echo PREDICT_END"]
+                if args.academy_contact:
+                    # Zoom with the starting saber, switch to pistol while zoomed, toggle twice.
+                    commands = ["waitMsec 2200", "echo PREDICT_START", "use_electrobinoculars",
+                                "waitMsec 1500", "_impulse0", "waitMsec 1500", "use_electrobinoculars",
+                                "waitMsec 1500", "use_electrobinoculars", "waitMsec 1300", "echo PREDICT_END"]
                 (game / "actions.cfg").write_text("\n".join(commands + [""]))
             if args.scope:
                 commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse3", "waitMsec 1400",
@@ -2855,10 +2863,13 @@ def run(args):
                 actions = re.findall(r"JKX_BINOCULARS slot=0 weapon=(\d+) carried=(\d) active=(\d)", data)
                 expected = [(str(slot), str(carried), str(active * carried))
                             for slot, active in ((2, 0), (1, 1), (1, 0), (1, 1), (3, 0))]
+                if args.academy_contact:
+                    expected = [("2", str(carried), str(carried)), ("0", str(carried), str(carried)),
+                                ("0", str(carried), "0")]
                 if actions != expected:
                     raise RuntimeError(f"{role} binoculars {actions} vs {expected}")
                 scope = re.findall(r"JKX_SCOPE slot=0 time=\d+ active=(\d) locked=(\d)", data)
-                if scope != [("1", "0"), ("1", "1")]:
+                if scope != ([] if args.academy_contact else [("1", "0"), ("1", "1")]):
                     raise RuntimeError(f"{role} binoculars interfered with scope {scope}")
                 print(role, "binoculars", actions)
             acks = re.findall(r"JKX_ITEM_ACK slot=0 .* binoculars=(\d) active=(\d)", data)
@@ -3863,8 +3874,8 @@ if __name__ == "__main__":
         if not args.contact:
             parser.error("--paired-contact requires --contact")
         args.academy_contact = True
-    if args.academy_contact and not (args.contact or args.idle_blade or args.trick or args.bacta):
-        parser.error("--academy-contact requires --contact, --idle-blade, --trick or --bacta")
+    if args.academy_contact and not (args.contact or args.idle_blade or args.trick or args.bacta or args.binoculars):
+        parser.error("--academy-contact requires --contact, --idle-blade, --trick, --bacta or --binoculars")
     if (args.academy_teams or args.academy_combat) and not args.academy_spawn:
         parser.error("--academy-teams and --academy-combat require --academy-spawn")
     if args.academy_spawn:
