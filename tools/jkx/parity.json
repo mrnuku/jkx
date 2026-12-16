@@ -172,7 +172,7 @@
           "owner": "src/tools/q3converter/Q3Map.cpp:WriteCollisionMap",
           "reviewed": ["game/g_client.c:SP_info_player_siegeteam1", "game/g_client.c:SP_info_player_siegeteam2", "game/g_team.c:SelectRandomTeamSpawnPoint"],
           "fixture": "tools/tests/native/Q3BspTest.cpp",
-          "notes": "Native conversion retains Siege spawn roles, initial activation and target groups. Reinforcement, runtime group toggles and match rules remain open.",
+          "notes": "Native conversion retains Siege spawn roles, initial activation and target groups. Korriban compiled with all 95 starts and 22,596 reachable areas. Reinforcement, runtime group toggles and match rules remain open.",
           "status": {
             "objectives": "open",
             "round": "open",

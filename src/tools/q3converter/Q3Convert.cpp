@@ -826,11 +826,13 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 							const char *implicitImage = NULL, const bspShader_t *compiledShader = NULL,
 							bool actorFill = false, bool *opaqueOccluder = NULL, bool entityModeFrames = false,
 							bool vertexAlphaIsOpaque = false, bool boundWorldMirror = false, bool noSelfShadow = false,
-							bool vertexColorIsWhite = false, bool staticModel = false, bool customizable = false ) {
+							bool vertexColorIsWhite = false, bool staticModel = false, bool customizable = false,
+							bool *terrainBlend = NULL ) {
 	if ( opaqueOccluder != NULL ) {
 		*opaqueOccluder = false;
 	}
 	materialSettings_t settings;
+	settings.brushBlendWeights			   = terrainBlend != NULL;
 	settings.noSelfShadow				   = noSelfShadow;
 	settings.actorFill					   = actorFill;
 	settings.entityModeFrames			   = entityModeFrames;
@@ -849,6 +851,9 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 	materialDiagnostic_t diagnostic;
 	const bool planned = implicitImage != NULL ? PlanImplicitMaterial( implicitImage, settings, plan, diagnostic )
 											   : PlanMaterial( source, shader, settings, plan, diagnostic );
+	if ( terrainBlend ) {
+		*terrainBlend = planned && plan.terrainBlend;
+	}
 	if ( !planned ) {
 		char operation[ 256 ] = { 0 };
 		char materialName[ 512 ] = { 0 };
@@ -7937,7 +7942,7 @@ static bool AxialBrushTextureMatrix( const bspView_t &bsp, const collisionSide_t
 // Use the map reader's own tangent basis, including its convention at axial poles.
 static bool BrushTextureMatrix( const bspView_t &bsp, const collisionSide_t &side, const bspSurface_t &surface,
 								float matrix[ 2 ][ 3 ], const mapSettings_t &settings, mapReport_t &report,
-								const collisionHull_t *terrain = NULL ) {
+								const collisionHull_t *terrain = NULL, float *blendPlane = NULL ) {
 	idVec3		   rows[ 2 ];
 	const idVec3   normal( side.plane.normal[ 0 ], side.plane.normal[ 1 ], side.plane.normal[ 2 ] );
 	idMapBrushSide basis;
@@ -8053,6 +8058,15 @@ static bool BrushTextureMatrix( const bspView_t &bsp, const collisionSide_t &sid
 			continue;
 		}
 		largest = area;
+		if ( blendPlane ) {
+			// Project the same triangle and basis used for the side's ST matrix.
+			const float	 base = points[ 0 ].color[ 0 ][ 3 ];
+			const idVec2 gradient =
+				edges * idVec2( points[ 1 ].color[ 0 ][ 3 ] - base, points[ 2 ].color[ 0 ][ 3 ] - base );
+			const idVec3 direction = axes[ 0 ].ToVec3( ) * gradient.x + axes[ 1 ].ToVec3( ) * gradient.y;
+			memcpy( blendPlane, direction.ToFloatPtr( ), 3 * sizeof( float ) );
+			blendPlane[ 3 ] = base - gradient * xy[ 0 ];
+		}
 		for ( int channel = 0; channel < 2; ++channel ) {
 			const float	 base = points[ 0 ].st[ channel ];
 			const idVec2 gradient =
@@ -8460,7 +8474,10 @@ static siblingUV_t SiblingMaterialUV( const idMaterial *material ) {
 
 static bool TexturedBrushSide( const bspView_t &bsp, const collisionHull_t &hull, const collisionSide_t &side,
 							   const bspSurface_t &surface, float matrix[ 2 ][ 3 ], const mapSettings_t &settings,
-							   mapReport_t &report ) {
+							   mapReport_t &report, float *blendPlane ) {
+	if ( blendPlane ) {
+		return BrushTextureMatrix( bsp, side, surface, matrix, settings, report, &hull, blendPlane );
+	}
 	if ( settings.academyScene && surface.type == MST_PLANAR ) {
 		if ( side.source.surface != 0 && BrushTextureMatrix( bsp, side, surface, matrix, settings, report ) ) {
 			return settings.brushSiblings->Match( bsp, hull, side, matrix, settings, report );
@@ -8595,7 +8612,8 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 					   const procAreaView_t *projectorAreas = NULL, uint32_t projectorMapCRC = 0,
 					   bool inlineWorld = false, bool bakeOnlyPoints = false,
 					   const worldTriangleTrace_t *worldTriangles = NULL, bool skipProvisionalRamps = false,
-					   bool brushWorld = false, const idStr *bakedEntities = NULL, const arena_t *arena = NULL ) {
+					   bool brushWorld = false, const idStr *bakedEntities = NULL, const arena_t *arena = NULL,
+					   const bool *terrainBlends = NULL ) {
 	entitySettings_t entitySettings;
 	entitySettings.limits.maximumReferences = remainingWork;
 	if ( brushWorld ) {
@@ -8770,6 +8788,7 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		}
 		settings.brushSiblings		= &brushSiblings;
 		settings.brushTextureMatrix = TexturedBrushSide;
+		settings.terrainBlends		 = terrainBlends;
 		settings.entityTextureMatrix = EntityTextureMatrix;
 		settings.nonBlockingFace	= NonBlockingFace;
 		settings.brushMaterials		= materials;
@@ -11979,8 +11998,9 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	}
 	const int	   shaderCount = bsp.RecordCount( LUMP_SHADERS );
 	const uint64_t tableBudget =
-		uint64_t( shaderCount + 16 ) * ( sizeof( idStr ) * 2 + sizeof( const char * ) + sizeof( int ) * 2 +
-										 sizeof( sceneAlphaProof_t ) + ( trimWorldTriangles ? sizeof( bool ) : 0 ) );
+		uint64_t( shaderCount + 16 ) *
+		( sizeof( idStr ) * 2 + sizeof( const char * ) + sizeof( int ) * 2 + sizeof( sceneAlphaProof_t ) +
+		  sizeof( bool ) + ( trimWorldTriangles ? sizeof( bool ) : 0 ) );
 	const uint64_t fogBudget = uint64_t( 1024 + 16 ) * sizeof( mapFog_t );
 	const uint64_t baseHeld =
 		uint64_t( bsp.FileBytes( ) ) + tableBudget + fogBudget + staticMapBytes +
@@ -12066,6 +12086,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	uint64_t			 remainingOutput = 512u * 1024u * 1024u;
 	uint64_t			 remainingImageWork = 512u * 1024u * 1024u;
 	idList<idStr>		 names;
+	idList<bool>					terrainBlends;
 	idList<bool>			  opaqueOccluders;
 	worldTriangleTrace_t	  worldTriangles;
 	idList<idStr>		 implicitKeys;
@@ -12114,6 +12135,10 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		}
 	}
 	names.SetNum( shaderCount );
+	terrainBlends.SetNum( shaderCount );
+	for ( int i = 0; i < shaderCount; ++i ) {
+		terrainBlends[ i ] = false;
+	}
 	if ( trimWorldTriangles ) {
 		opaqueOccluders.SetNum( shaderCount );
 	}
@@ -12379,6 +12404,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				 surfaceKeys[ exported[ selected ] ] == surfaceKeys[ i ] &&
 				 vertexAlphaProof[ exported[ selected ] ] == vertexAlphaProof[ i ] ) {
 				names[ i ] = names[ exported[ selected ] ];
+				terrainBlends[ i ] = terrainBlends[ exported[ selected ] ];
 				if ( trimWorldTriangles ) {
 					opaqueOccluders[ i ] = opaqueOccluders[ exported[ selected ] ];
 				}
@@ -12396,7 +12422,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				remainingOutput, remainingImageWork, definition == NULL ? shader.name : NULL, &shader, false,
 				trimWorldTriangles ? &opaqueOccluders[ i ] : NULL, false,
 				vertexAlphaProof[ i ] == SCENE_ALPHA_OPAQUE || vertexAlphaProof[ i ] == SCENE_RGBA_WHITE,
-				boundWorldMirror, false, brushWorld && vertexAlphaProof[ i ] == SCENE_RGBA_WHITE );
+				boundWorldMirror, false, brushWorld && vertexAlphaProof[ i ] == SCENE_RGBA_WHITE, false, false,
+				brushWorld ? &terrainBlends[ i ] : NULL );
 			if ( success ) {
 				nameStorage += uint64_t( names[ i ].Allocated( ) );
 				if ( selected >= 0 ) {
@@ -13086,13 +13113,13 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			success = false;
 		} else {
 			remainingWork -= uint64_t( owned.Num( ) );
-			success =
-				ExportMap( bsp, bytes, modelIndex, stem, true, bindings.Ptr( ), bindings.Num( ), held, remainingWork,
-						   remainingOutput, fogs.Ptr( ), fogs.Num( ), suns.Ptr( ), suns.Num( ), pointTrim, spotTrim,
-						   surfaceLights.Ptr( ), surfaceLights.Num( ), groupPoints,
-						   ( emitRunners || outputNamespace.academy ) ? &campaign : NULL,
-						   projectorProc != NULL ? &projectorAreas : NULL, projectorMapCRC, inlineWorld, bakeOnlyPoints,
-						   triangleTrace, skipProvisionalRamps, brushWorld, &bakedEntities, isArena ? &arena : NULL );
+			success = ExportMap( bsp, bytes, modelIndex, stem, true, bindings.Ptr( ), bindings.Num( ), held,
+								 remainingWork, remainingOutput, fogs.Ptr( ), fogs.Num( ), suns.Ptr( ), suns.Num( ),
+								 pointTrim, spotTrim, surfaceLights.Ptr( ), surfaceLights.Num( ), groupPoints,
+								 ( emitRunners || outputNamespace.academy ) ? &campaign : NULL,
+								 projectorProc != NULL ? &projectorAreas : NULL, projectorMapCRC, inlineWorld,
+								 bakeOnlyPoints, triangleTrace, skipProvisionalRamps, brushWorld, &bakedEntities,
+								 isArena ? &arena : NULL, terrainBlends.Ptr( ) );
 		}
 	}
 	if ( !success ) {
