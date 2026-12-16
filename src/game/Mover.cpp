@@ -4667,8 +4667,10 @@ void idDoor::Spawn( void ) {
 	abs_movedir[1] = idMath::Fabs( movedir[ 1 ] );
 	abs_movedir[2] = idMath::Fabs( movedir[ 2 ] );
 	size = GetPhysics()->GetAbsBounds()[1] - GetPhysics()->GetAbsBounds()[0];
+	// Academy MP SP_func_door uses CM_ModelBounds, including the same
+	// one-unit expansion on both sides as Q4 GetAbsBounds.
 	if ( spawnArgs.GetBool( "unpadded_travel" ) && gameLocal.world != NULL &&
-		 ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET || gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) ) {
+		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		const idBounds &localBounds = GetPhysics( )->GetBounds( );
 		size						= localBounds[ 1 ] - localBounds[ 0 ];
 	}
