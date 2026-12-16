@@ -2481,7 +2481,9 @@
             }
           ],
           "id": "force.speed.sp.1",
-          "variants": ["jk3sp"]
+          "variants": [
+            "jk3sp"
+          ]
         }
       ],
       "weight": 2,
@@ -10988,15 +10990,15 @@
               "descriptor": {
                 "file": "src/game/jkx/weapon/SaberMoveData.h",
                 "function": "jkx::SaberInTransitionAny",
-                "usr": "c:@N@jkx@F@SaberInTransitionAny#$@N@jkx@E@saberMoveName_t#",
+                "usr": "c:@N@jkx@F@SaberInTransitionAny#$@N@jkx@E@saberMoveName_t#b#",
                 "kind": "Function",
                 "context": [],
                 "line": 294,
                 "column": 1,
-                "endLine": 298,
+                "endLine": 299,
                 "endColumn": 2,
                 "provisional": false,
-                "fingerprint": "84f0ceded8e6a479e89f1413c6e5f4ca7d448272c9ce5843a93685532e52c2f8",
+                "fingerprint": "9da0b16864c8d7e898c6f7ec6fde673810f652865082cb8daf22cc1e77ba8eec",
                 "structure": "05ead7ed2615c8d83d95de52cd86b96a6ad50d1fb93429708c8892837cabb94c",
                 "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
                 "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
@@ -11026,6 +11028,26 @@
                     "kind": "DeclRef",
                     "name": "cut",
                     "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_R_TL2BR",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_R_TL2BR"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cut",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "academy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_R_T2B",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_R_T2B"
                   },
                   {
                     "kind": "DeclRef",
@@ -11076,7 +11098,7 @@
             },
             "callTree": {
               "result": "adapted",
-              "notes": "JKX tests ranges inline. The combined predicate uses the Outcast return bound for both titles.",
+              "notes": "Retail calls three predicates. JKX inlines their ranges and selects the return bound per wielder for jump interruption, arc sweeps, reflection, damage and clashes.",
               "evidence": "jkx-saber-source-inventory.md#sp-phase-and-transition-review"
             },
             "behavior": {
@@ -11121,12 +11143,12 @@
               }
             },
             "callTree": {
-              "result": "different",
-              "notes": "JKX tests ranges inline. The combined predicate uses the Outcast return bound for both titles.",
+              "result": "adapted",
+              "notes": "Retail calls three predicates. JKX inlines their ranges and selects the return bound per wielder for jump interruption, arc sweeps, reflection, damage and clashes.",
               "evidence": "jkx-saber-source-inventory.md#sp-phase-and-transition-review"
             },
             "behavior": {
-              "result": "partial",
+              "result": "matched",
               "notes": "The transition interval agrees in both games. Only Outcast limits the wider predicate to the first of seven returns.",
               "evidence": "jkx-saber-source-inventory.md#sp-phase-and-transition-review"
             }

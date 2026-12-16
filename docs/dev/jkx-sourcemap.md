@@ -162,7 +162,7 @@ One plan per applicable responsibility. Confirmed requires a matching observed p
 
 2,499 indexed symbols Â· 49,553 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-34 unchanged | 0 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+30 unchanged | 4 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 
