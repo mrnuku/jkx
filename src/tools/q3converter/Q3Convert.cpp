@@ -25271,9 +25271,9 @@ static bool BotPersonality( assetSet_t &assets, const char *path, idStr &decl ) 
 	return !lexer.HadError( );
 }
 
-// Each selectable profile gets its own network entity definition. All JK2
-// roster GLMs use the humanoid animation bank and the existing player clips.
-static bool ExportBotBody( const char *base, const idDict &entry, idStr &definitions ) {
+// Several profiles share a body but have different equipment and voices.
+// Keep the network entity identity separate from the model declaration.
+static bool ExportBotBody( const char *base, const idDict &entry, idStr &definitions, idStrList &models ) {
 	idStr model = entry.GetString( "model" );
 	model.ToLower( );
 	const int	slash = model.Find( '/' );
@@ -25284,10 +25284,11 @@ static bool ExportBotBody( const char *base, const idDict &entry, idStr &definit
 	if ( !idGameDirPolicy::IsPortableSegment( model ) || !idGameDirPolicy::IsPortableSegment( skin ) ) {
 		return false;
 	}
-	const idStr stem	= idStr( "mpbot_" ) + model + "_" + skin;
+	const bool	academy = outputNamespace.academy;
+	const idStr stem	= idStr( academy ? "mp3bot_" : "mpbot_" ) + model + "_" + skin;
 	const idStr folder	= idStr( "models/players/" ) + model + "/";
-	const idStr mesh	= idStr( "models/jk2/" ) + stem + ".md5mesh";
-	const idStr binding = idStr( "models/jk2/" ) + stem + ".q3anims";
+	const idStr mesh	= outputNamespace.Assets( "models" ) + stem + ".md5mesh";
+	const idStr binding = outputNamespace.Assets( "models" ) + stem + ".q3anims";
 	if ( fileSystem->ReadFile( mesh, NULL ) <= 0 ) {
 		idStrList	owned;
 		const idStr glm		 = folder + "model.glm";
@@ -25303,18 +25304,22 @@ static bool ExportBotBody( const char *base, const idDict &entry, idStr &definit
 		common->Warning( "jkxQ3Convert: missing bot animation binding %s", binding.c_str( ) );
 		return false;
 	}
-	const char				*name	  = entry.GetString( "name" );
+	const char				*name	  = entry.GetString( "id" );
 	static const char *const colors[] = { "red", "orange", "yellow", "green", "blue", "purple" };
 	const int				 color	  = entry.GetInt( "color1", "4" );
 	if ( color < 0 || color >= 6 ) {
 		return false;
 	}
-	definitions += va( "model %s_model\n{\ninherit kyle_saber_style_model\nmesh %s\nchannel torso ( *lower_lumbar "
-					   "*Motion )\nchannel legs ( *origin -*lower_lumbar -*Motion )\n}\n",
-					   stem.c_str( ), mesh.c_str( ) );
-	definitions += va( "entityDef \"player_bot_%s\" {\n\"inherit\" \"player_outcast_mp\"\n\"model\" "
+	if ( models.FindIndex( stem ) < 0 ) {
+		models.Append( stem );
+		definitions += va( "model %s_model\n{\ninherit %s\nmesh %s\nchannel torso ( *lower_lumbar "
+						   "*Motion )\nchannel legs ( *origin -*lower_lumbar -*Motion )\n}\n",
+						   stem.c_str( ), academy ? "jaden_model" : "kyle_saber_style_model", mesh.c_str( ) );
+	}
+	definitions += va( "entityDef \"player_bot_%s%s\" {\n\"inherit\" \"%s\"\n\"model\" "
 					   "\"%s_model\"\n\"saber_color\" \"%s\"\n}\n",
-					   name, stem.c_str( ), colors[ color ] );
+					   academy ? "jk3_" : "", name, academy ? "player_academy_mp" : "player_outcast_mp", stem.c_str( ),
+					   colors[ color ] );
 	return true;
 }
 
@@ -25331,19 +25336,24 @@ static bool ExportBotVoice( assetSet_t &assets, const idDict &entry, idStr &defs
 		return false;
 	}
 	idStr			 directory = idStr( "chars/" ) + model + "/misc";
-	const idStr		 cfg	   = idStr( "models/players/" ) + model + "/sounds.cfg";
+	idStr			 cfg	   = idStr( "models/players/" ) + model + "/sounds.cfg";
 	assetReference_t source;
 	bool			 female = false;
+	if ( outputNamespace.academy && !assets.Find( cfg, source ) ) {
+		cfg = idStr( "models/players/" ) + model + "/sounds_default.cfg";
+	}
 	if ( assets.Find( cfg, source ) ) {
 		idLexer		 lexer;
 		idList<byte> bytes;
 		idToken		 path;
 		idToken		 gender;
 		if ( !ReadBotText( assets, cfg, bytes, lexer ) || !lexer.ReadToken( &path ) || !lexer.ReadToken( &gender ) ||
-			 path.Icmpn( "chars/", 6 ) || path.Find( ".." ) >= 0 || path.Find( '\\' ) >= 0 || path.Length( ) > 96 ) {
+			 ( outputNamespace.academy ? !idGameDirPolicy::IsPortableSegment( path )
+									   : path.Icmpn( "chars/", 6 ) != 0 ) ||
+			 path.Find( ".." ) >= 0 || path.Find( '\\' ) >= 0 || path.Length( ) > 96 ) {
 			return false;
 		}
-		directory = path;
+		directory = outputNamespace.academy ? idStr( "chars/" ) + path + "/misc" : idStr( path );
 		directory.ToLower( );
 		female = gender.Icmp( "f" ) == 0;
 	}
@@ -25360,8 +25370,8 @@ static bool ExportBotVoice( assetSet_t &assets, const idDict &entry, idStr &defs
 		{ "pain_medium", "pain50", 1 }, { "pain_large", "pain75", 1 }, { "pain_huge", "pain100", 1 },
 		{ "falling", "falling1", 1 },	{ "choke", "choke", 3 },	   { "gasp", "gasp", 1 },
 		{ "land", "land1", 1 },			{ "taunt", "taunt", 1 } };
-	const char *name = entry.GetString( "name" );
-	defs += va( "entityDef \"voice_player_bot_%s\" {\n", name );
+	const char *name = entry.GetString( "id" );
+	defs += va( "entityDef \"voice_player_bot_%s%s\" {\n", outputNamespace.academy ? "jk3_" : "", name );
 	for ( const cue_t &cue : cues ) {
 		idStr waves;
 		for ( int i = 1; i <= cue.count; i++ ) {
@@ -25376,9 +25386,9 @@ static bool ExportBotVoice( assetSet_t &assets, const idDict &entry, idStr &defs
 				if ( !assets.Find( member + ".wav", source ) && !assets.Find( member + ".mp3", source ) ) {
 					continue;
 				}
-				const idStr wave = idStr( "sound/jk2/mpbot/" ) + path + "/" + leaf + ".wav";
+				const idStr wave = outputNamespace.Assets( "sound" ) + "mpbot/" + path + "/" + leaf + ".wav";
 				if ( samples.FindIndex( wave ) < 0 ) {
-					if ( samples.Num( ) >= 512 ||
+					if ( samples.Num( ) >= ( outputNamespace.academy ? 1024 : 512 ) ||
 						 ( fileSystem->ReadFile( wave, NULL ) <= 0 &&
 						   !ExportResolvedSound( assets, source, wave, 2u * 1024u * 1024u, NULL, NULL ) ) ) {
 						return false;
@@ -25394,7 +25404,7 @@ static bool ExportBotVoice( assetSet_t &assets, const idDict &entry, idStr &defs
 			}
 		}
 		if ( !waves.IsEmpty( ) ) {
-			const idStr shader = va( "jk2mp/voice/%s/%s", name, cue.key );
+			const idStr shader = va( "%smp/voice/%s/%s", outputNamespace.assets, name, cue.key );
 			defs += va( "\"snd_%s\" \"%s\"\n", cue.key, shader.c_str( ) );
 			shaders += idStr( "\"" ) + shader + "\"\n{\nminDistance 80\nmaxDistance 1200\nvolumeDb 0\n" + waves + "}\n";
 		}
@@ -25410,7 +25420,10 @@ static bool ExportBotRoster( const char *base ) {
 	if ( !OpenSources( base, assets ) || !ReadBotText( assets, "botfiles/bots.txt", bytes, lexer ) ) {
 		return false;
 	}
-	idStr	  roster = "entityDef jk2mp_roster {\n";
+	const bool	academy = outputNamespace.academy;
+	const idStr prefix	= idStr( outputNamespace.assets ) + "mp";
+	idStr		roster	= idStr( "entityDef " ) + prefix + "_roster {\n";
+	idStrList	models;
 	idStr	  definitions;
 	idStrList names;
 	idStr	  bodies;
@@ -25431,18 +25444,34 @@ static bool ExportBotRoster( const char *base ) {
 		if ( name == "@STOPHERE" ) {
 			break;
 		}
+		idStr id = name;
+		if ( academy ) {
+			id.Replace( " ", "_" );
+		}
+		entry.Set( "id", id );
 		idStr path = entry.GetString( "personality" );
 		path.StripLeading( '/' );
-		if ( !idGameDirPolicy::IsPortableSegment( name ) || names.Num( ) >= 128 || names.FindIndex( name ) >= 0 ||
+		if ( !idGameDirPolicy::IsPortableSegment( id ) || names.Num( ) >= 128 || names.FindIndex( id ) >= 0 ||
 			 path.Icmpn( "botfiles/", 9 ) || !path.CheckExtension( ".jkb" ) ) {
 			return false;
 		}
 		roster += va( "\"bot%d\" \"%s\"\n", names.Num( ), name.c_str( ) );
-		names.Append( name );
-		if ( !ExportBotBody( base, entry, bodies ) || !ExportBotVoice( assets, entry, voices, shaders, samples ) ) {
+		names.Append( id );
+		if ( !ExportBotBody( base, entry, bodies, models ) ||
+			 !ExportBotVoice( assets, entry, voices, shaders, samples ) ) {
 			return false;
 		}
-		definitions += va( "entityDef \"jk2mp_bot_%s\" {\n", name.c_str( ) );
+		definitions += va( "entityDef \"%s_bot_%s\" {\n", prefix.c_str( ), id.c_str( ) );
+		if ( academy ) {
+			static const char *const keys[] = { "saber1",		  "saber2",		 "color2",		   "sex",
+												"gender",		  "forcepowers", "char_color_red", "char_color_green",
+												"char_color_blue" };
+			for ( const char *key : keys ) {
+				if ( entry.FindKey( key ) && !BotField( definitions, key, entry.GetString( key ) ) ) {
+					return false;
+				}
+			}
+		}
 		if ( !BotField( definitions, "bot_name", name ) ||
 			 !BotField( definitions, "bot_model", entry.GetString( "model" ) ) ||
 			 !BotField( definitions, "color1", entry.GetString( "color1" ) ) ||
@@ -25455,20 +25484,21 @@ static bool ExportBotRoster( const char *base ) {
 	roster += va( "\"count\" \"%d\"\n}\n", names.Num( ) );
 	roster += definitions;
 	idStrList owned;
-	if ( !names.Num( ) || lexer.HadError( ) || !PublishArenaDecl( "sound/jk2mp_voices.sndshd", shaders, owned ) ||
-		 !PublishArenaDecl( "def/jk2mp_voices.def", voices, owned ) ||
-		 !PublishArenaDecl( "def/jk2mp_models.def", bodies, owned ) ||
-		 !PublishArenaDecl( "def/jk2mp_roster.def", roster, owned ) ) {
+	if ( !names.Num( ) || lexer.HadError( ) ||
+		 !PublishArenaDecl( idStr( "sound/" ) + prefix + "_voices.sndshd", shaders, owned ) ||
+		 !PublishArenaDecl( idStr( "def/" ) + prefix + "_voices.def", voices, owned ) ||
+		 !PublishArenaDecl( idStr( "def/" ) + prefix + "_models.def", bodies, owned ) ||
+		 !PublishArenaDecl( idStr( "def/" ) + prefix + "_roster.def", roster, owned ) ) {
 		return false;
 	}
-	common->Printf( "jkxQ3Convert: exported %d Outcast bot personalities\n", names.Num( ) );
+	common->Printf( "jkxQ3Convert: exported %d %s bot personalities\n", names.Num( ), academy ? "Academy" : "Outcast" );
 	return true;
 }
 
 static void ConvertWithNamespace( const idCmdArgs &args ) {
-	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), "jk2-bots" ) ) {
+	if ( args.Argc( ) == 3 && !idStr::Icmp( args.Argv( 1 ), outputNamespace.academy ? "jk3-bots" : "jk2-bots" ) ) {
 		if ( !ExportBotRoster( args.Argv( 2 ) ) ) {
-			common->Warning( "jkxQ3Convert: Outcast bot roster export failed" );
+			common->Warning( "jkxQ3Convert: bot roster export failed" );
 		}
 		return;
 	}

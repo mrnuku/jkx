@@ -16733,18 +16733,18 @@
           "excluded": "Campaign actors do not occupy server bot slots."
         },
         "jk3mp": {
-          "reference": "jkx-bots-source-inventory.md#ffa-decision-ownership",
+          "reference": "jkx-bots-source-inventory.md#academy-bot-roster",
           "source": [
             "game/ai_main.c:BotAISetupClient",
             "game/ai_util.c:BotUtilizePersonality",
             "game/g_bot.c:G_AddBot",
             "game/g_bot.c:G_LoadBots"
           ],
-          "classification": "unresolved",
+          "classification": "specialized",
           "status": {
             "decision": "open"
           },
-          "notes": "Academy dispatch remains disabled. Compare these candidates independently."
+          "notes": "G_LoadBots and G_AddBot use both saber and color pairs. Native profile import added, with no server admission credit yet."
         }
       }
     },
