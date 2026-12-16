@@ -15211,7 +15211,8 @@ static bool ExportLimbMeshes( assetSet_t &assets, const glmView_t &mesh, const g
 			// A separation makes the hidden cap visible. Academy binds its material through the skin.
 			cap.flags &= ~2u; // G2SURFACEFLAG_OFF
 			bool		hidden	  = false;
-			const char *capShader = outputNamespace.academy ? RavenSurfaceShader( cap, skin, &hidden ) : cap.shader;
+			const char *capShader =
+				outputNamespace.academy ? RavenSurfaceShader( cap, skin, &hidden, "_default" ) : cap.shader;
 			if ( !capShader && !hidden ) {
 				common->Warning( "jkxQ3Convert: missing cap shader for %s on %s", cap.name, stem );
 				return false;
@@ -15219,6 +15220,10 @@ static bool ExportLimbMeshes( assetSet_t &assets, const glmView_t &mesh, const g
 			if ( hidden ) {
 				// A double-off cap has no skin binding. Keep the rest of the limb.
 				common->Printf( "jkxQ3Convert: %s suppresses %s through its skin\n", stem, cap.name );
+			} else if ( !idStr::Icmp( capShader, "_default" ) ) {
+				capMaterials[ side ] = capShader;
+				common->Printf( "jkxQ3Convert: %s has no skin entry for %s, using the default shader\n", stem,
+								cap.name );
 			} else if ( exportedCaps.FindKey( capShader ) ) {
 				capMaterials[ side ] = exportedCaps.GetString( capShader );
 			} else {
@@ -25322,11 +25327,14 @@ static bool BotPersonality( assetSet_t &assets, const char *path, idStr &decl ) 
 
 // Several profiles share a body but have different equipment and voices.
 // Keep the network entity identity separate from the model declaration.
-static bool ExportBotBody( const char *base, const idDict &entry, idStr &definitions, idStrList &models ) {
+static bool ExportBotBody( const char *base, const idDict &entry, idStr &definitions, idStrList &models,
+						   const char *teamSkin = NULL ) {
 	idStr model = entry.GetString( "model" );
 	model.ToLower( );
 	const int	slash = model.Find( '/' );
-	const idStr skin  = slash < 0 ? idStr( "default" ) : model.Mid( slash + 1, model.Length( ) - slash - 1 );
+	const idStr skin  = teamSkin
+							? idStr( teamSkin )
+							: ( slash < 0 ? idStr( "default" ) : model.Mid( slash + 1, model.Length( ) - slash - 1 ) );
 	if ( slash >= 0 ) {
 		model.CapLength( slash );
 	}
@@ -25364,6 +25372,10 @@ static bool ExportBotBody( const char *base, const idDict &entry, idStr &definit
 		definitions += va( "model %s_model\n{\ninherit %s\nmesh %s\nchannel torso ( *lower_lumbar "
 						   "*Motion )\nchannel legs ( *origin -*lower_lumbar -*Motion )\n}\n",
 						   stem.c_str( ), academy ? "jaden_model" : "kyle_saber_style_model", mesh.c_str( ) );
+	}
+	// Team skins share the original player definition and voice profile.
+	if ( teamSkin ) {
+		return true;
 	}
 	definitions += va( "entityDef \"player_bot_%s%s\" {\n\"inherit\" \"%s\"\n\"model\" "
 					   "\"%s_model\"\n\"saber_color\" \"%s\"\n}\n",
@@ -25475,6 +25487,7 @@ static bool ExportBotRoster( const char *base ) {
 	idStrList	models;
 	idStr	  definitions;
 	idStrList names;
+	idStr		teamBodies;
 	idStr	  bodies;
 	idStr	  voices;
 	idStr	  shaders;
@@ -25510,6 +25523,10 @@ static bool ExportBotRoster( const char *base ) {
 			 !ExportBotVoice( assets, entry, voices, shaders, samples ) ) {
 			return false;
 		}
+		if ( academy && ( !ExportBotBody( base, entry, teamBodies, models, "red" ) ||
+						  !ExportBotBody( base, entry, teamBodies, models, "blue" ) ) ) {
+			return false;
+		}
 		definitions += va( "entityDef \"%s_bot_%s\" {\n", prefix.c_str( ), id.c_str( ) );
 		if ( academy ) {
 			static const char *const keys[] = { "saber1",		  "saber2",		 "color2",		   "sex",
@@ -25537,6 +25554,7 @@ static bool ExportBotRoster( const char *base ) {
 		 !PublishArenaDecl( idStr( "sound/" ) + prefix + "_voices.sndshd", shaders, owned ) ||
 		 !PublishArenaDecl( idStr( "def/" ) + prefix + "_voices.def", voices, owned ) ||
 		 !PublishArenaDecl( idStr( "def/" ) + prefix + "_models.def", bodies, owned ) ||
+		 ( academy && !PublishArenaDecl( idStr( "def/" ) + prefix + "_team_models.def", teamBodies, owned ) ) ||
 		 !PublishArenaDecl( idStr( "def/" ) + prefix + "_roster.def", roster, owned ) ) {
 		return false;
 	}
