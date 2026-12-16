@@ -490,11 +490,16 @@ static_assert( !jkx::CanUseBinoculars( true, false, false, false ) );
 static_assert( !jkx::CanUseBinoculars( true, true, true, false ) );
 static_assert( !jkx::CanUseBinoculars( true, true, false, true ) );
 
-static_assert( jkx::MedPackHeal( false, 50, 100 ) == 0 );
-static_assert( jkx::MedPackHeal( true, 0, 100 ) == 0 );
-static_assert( jkx::MedPackHeal( true, 100, 100 ) == 0 );
-static_assert( jkx::MedPackHeal( true, 80, 100 ) == 20 );
-static_assert( jkx::MedPackHeal( true, 1, 200 ) == 100 );
+static_assert( jkx::MedPackHeal( false, 50, 100, false ) == 0 );
+static_assert( jkx::MedPackHeal( true, 0, 100, false ) == 0 );
+static_assert( jkx::MedPackHeal( true, 100, 100, false ) == 0 );
+static_assert( jkx::MedPackHeal( true, 80, 100, false ) == 20 );
+static_assert( jkx::MedPackHeal( true, 1, 200, false ) == 100 );
+static_assert( jkx::MedPackHeal( false, 50, 100, true ) == 0 );
+static_assert( jkx::MedPackHeal( true, 0, 100, true ) == 0 );
+static_assert( jkx::MedPackHeal( true, 100, 100, true ) == 0 );
+static_assert( jkx::MedPackHeal( true, 80, 100, true ) == 20 );
+static_assert( jkx::MedPackHeal( true, 1, 200, true ) == 25 );
 
 static_assert( jkx::ShotCost( jkx::weapon_t::WP_REPEATER, true, true ) == 15 );
 static_assert( jkx::ShotCost( jkx::weapon_t::WP_REPEATER, true ) == 8 );

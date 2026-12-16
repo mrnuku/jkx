@@ -17,10 +17,11 @@ constexpr bool CanUseBinoculars( bool carried, bool ready, bool saber, bool scop
 }
 
 // G_ItemUsable and ItemUse_MedPack. A rejected use keeps the holdable.
-constexpr int MedPackHeal( bool carried, int health, int maximum ) {
+constexpr int MedPackHeal( bool carried, int health, int maximum, bool academy ) {
 	if ( !carried || health <= 0 || health >= maximum ) {
 		return 0;
 	}
-	return maximum - health < 100 ? maximum - health : 100;
+	const int amount = academy ? 25 : 100;
+	return maximum - health < amount ? maximum - health : amount;
 }
 }
