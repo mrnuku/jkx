@@ -27,6 +27,9 @@
 #include "../jk2mp/SaberAttack.h"
 #include "../weapon/ArsenalPickupPolicy.h"
 
+static idCVar g_forceRegenTime( "g_forceRegenTime", "200", CVAR_GAME | CVAR_INTEGER | CVAR_ARCHIVE | CVAR_SERVERINFO,
+								"Multiplayer Force regeneration interval in milliseconds", 1, 60000 );
+
 static idCVar g_weaponDisable( "g_weaponDisable", "0", CVAR_GAME | CVAR_INTEGER | CVAR_SERVERINFO,
 							   "Multiplayer disabled weapon mask" );
 
@@ -455,6 +458,7 @@ void jkxMultiplayerPlayer::SaberClash( const idVec3 &point ) {
 }
 
 #include "../jk3mp/DuelTeam.inl"
+#include "../jk3mp/ForceRegen.h"
 
 bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
 	if ( event == EVENT_SENTRY_EXPLOSION ) {
@@ -1162,8 +1166,13 @@ void jkxMultiplayerPlayer::RejectFirstInput( const usercmd_t &cmd ) {
 }
 
 void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd ) {
+	const bool academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+	bool	   special = false;
 	prePower = boonUntil > gameLocal.time ? predicted.forcePower : 0;
 	if ( health <= 0 || spectating || noclip || gameLocal.mpGame.ArenaCampaignLocksPlayers( ) ) {
+		if ( academy ) {
+			predicted.forceRegenTime = gameLocal.time;
+		}
 		predicted.flight		 = jkx::saberFlight_t( );
 		predicted.jumping		 = false;
 		predicted.levitating = false;
@@ -1208,7 +1217,11 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 	}
 	if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
 		const jkxSaberMoveController &moves = static_cast<jkxWeaponSaber *>( weapon )->HeldMoves( );
+		special								= academy && jkx::SaberInSpecialJK3MP( moves.Current( ) );
 		if ( moves.Paired( ) || moves.LockWeaponUntil( ) > gameLocal.time ) {
+			if ( academy ) {
+				predicted.forceRegenTime = gameLocal.time;
+			}
 			cmd.forwardmove = 0;
 			cmd.rightmove	= 0;
 			cmd.upmove		= 0;
@@ -1263,6 +1276,9 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		} else {
 			// PM_FLOAT uses collision-aware flight without player acceleration.
 			// Only the physics movement mode changes. Keep the player hull and mask.
+			if ( academy ) {
+				predicted.forceRegenTime = gameLocal.time;
+			}
 			physics.SetMovementType( PM_SPECTATOR );
 			cmd.forwardmove		 = 0;
 			cmd.rightmove		 = 0;
@@ -1285,17 +1301,32 @@ void jkxMultiplayerPlayer::BeginMove( idPhysics_Player &physics, usercmd_t &cmd 
 		predicted.levitating = false;
 		predicted.jumping	 = false;
 	}
+	const bool blocked = predicted.levitating || predicted.trickUntil > gameLocal.time || predicted.seeingUntil ||
+						 predicted.speedUntil || predicted.flight.rank || predicted.gripUntil ||
+						 predicted.lightningUntil;
+	const int  base	   = gameLocal.serverInfo.GetInt( "g_forceRegenTime", "200" );
+	if ( academy ) {
+		const bool lone =
+			rvDuelGameState::PowerDuel( ) &&
+			static_cast<rvDuelGameState *>( gameLocal.mpGame.GetGameState( ) )->GetContender( 0 ) == entityNumber;
+		const int interval = jkx::ForceRegenIntervalJK3MP( base, lone, gameLocal.mpGame.GetWins( entityNumber ),
+														   gameLocal.serverInfo.GetInt( "duel_fraglimit", "10" ) );
+		const int gained =
+			jkx::RegenerateForceJK3MP( gameLocal.time, interval, blocked || special, boonUntil > gameLocal.time,
+									   predicted.forceRegenTime, predicted.forcePower );
+		if ( gained && gameLocal.isNewFrame && d_predictionLog.GetBool( ) ) {
+			gameLocal.Printf( "JKX_REGEN slot=%d time=%d interval=%d next=%d energy=%d gain=%d\n", entityNumber,
+							  gameLocal.time, interval, predicted.forceRegenTime, predicted.forcePower, gained );
+		}
+	} else if ( !blocked && predicted.forcePower < 100 && predicted.forceRegenTime < gameLocal.time ) {
+		predicted.forcePower	 = Min( 100, predicted.forcePower + ( boonUntil > gameLocal.time ? 6 : 1 ) );
+		predicted.forceRegenTime = gameLocal.time + base;
+	}
 	if ( predicted.levitating && ( !predicted.jumping || predicted.jumpMove >= jkx::jumpMove_t::Backflip ) ) {
 		AdjustAngleForWallRun( physics, cmd, pressed );
 		const int rank = ForceRank( "force_jump_level" );
 		jkx::DrainJump( rank, gameLocal.time, predicted.forcePower, predicted.jumpDrainTime );
 		return;
-	}
-	if ( !predicted.levitating && predicted.trickUntil <= gameLocal.time && !predicted.seeingUntil &&
-		 !predicted.speedUntil && !predicted.flight.rank && predicted.gripUntil == 0 && predicted.lightningUntil == 0 &&
-		 predicted.forcePower < 100 && predicted.forceRegenTime < gameLocal.time ) {
-		predicted.forcePower	 = Min( 100, predicted.forcePower + ( boonUntil > gameLocal.time ? 6 : 1 ) );
-		predicted.forceRegenTime = gameLocal.time + 200;
 	}
 	if ( !predicted.jumping || physics.OnLadder( ) || physics.GetWaterLevel( ) >= WATERLEVEL_WAIST ) {
 		return;
