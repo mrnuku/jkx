@@ -12,6 +12,7 @@
 #include "../ai/PortableSentry.h"
 #include "../weapon/Weapon.h"
 #include "../weapon/WeaponBryar.h"
+#include "../weapon/WeaponMelee.h"
 #include "../weapon/DeployedCharge.h"
 #include "../weapon/ThermalProjectile.h"
 #include "Player.h"
@@ -566,6 +567,12 @@ void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 		msg.WriteBits( gun && gun->ShotCooldown( ), 1 );
 		msg.WriteBits( gun && gun->AlternateShot( ), 1 );
 	}
+	if ( GetCurrentWeapon( ) == 12 && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+		msg.WriteBits( weapon && weapon->IsType( jkxWeaponMelee::Type )
+						   ? static_cast<const jkxWeaponMelee *>( weapon )->ActivePunch( )
+						   : 0,
+					   2 );
+	}
 	msg.WriteLong( NetworkChargeStart( weapon ) );
 	msg.WriteLong( weaponChargeSubtractTime );
 	msg.WriteBits( spawnArgs.GetBool( "saber_active", "1" ), 1 );
@@ -685,6 +692,7 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	}
 	const bool shotCooldown	 = jkxWeapon::ReplicatesShot( slot ) && msg.ReadBits( 1 ) != 0;
 	const bool alternateShot = jkxWeapon::ReplicatesShot( slot ) && msg.ReadBits( 1 ) != 0;
+	const int  punch = slot == 12 && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ? msg.ReadBits( 2 ) : 0;
 	const int chargeStart = msg.ReadLong( );
 	const int subtractTime = msg.ReadLong( );
 	const bool active		= msg.ReadBits( 1 ) != 0;
@@ -732,6 +740,9 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 							  weapon->GetNextAttackTime( ), deadline );
 		}
 		weapon->nextAttackTime = deadline;
+		if ( punch && deadline > snapshotTime && weapon->IsType( jkxWeaponMelee::Type ) ) {
+			static_cast<jkxWeaponMelee *>( weapon )->ReceivePunch( punch, deadline );
+		}
 		if ( !IsLocalClient( ) && shotCooldown && deadline > snapshotTime && weapon->IsType( jkxWeapon::Type ) ) {
 			static_cast<jkxWeapon *>( weapon )->ReceiveShot( deadline, alternateShot );
 		}

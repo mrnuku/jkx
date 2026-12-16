@@ -10,6 +10,8 @@ STATE( "Idle", jkxWeaponMelee::State_Idle )
 END_CLASS_STATES
 
 void jkxWeaponMelee::Spawn( ) {
+	punchDeadline = 0;
+	punchNumber	  = 0;
 	SetState( "Idle", 0 );
 }
 
@@ -43,6 +45,8 @@ bool jkxWeaponMelee::Melee( idActor &attacker, const idVec3 &muzzle, const idVec
 	return true;
 }
 
+#include "../jk3mp/WeaponMelee.inl"
+
 stateResult_t jkxWeaponMelee::State_Idle( const stateParms_t &parms ) {
 	if ( wsfl.lowerWeapon ) {
 		SetStatus( WP_HOLSTERED );
@@ -53,9 +57,15 @@ stateResult_t jkxWeaponMelee::State_Idle( const stateParms_t &parms ) {
 		return SRESULT_STAGE( 1 );
 	}
 	bool alternate = false;
-	if ( !owner || wfl.disabled || gameLocal.time < nextAttackTime ||
-		 jkx::GameVariant( owner->GetGameTitle( ), gameLocal.isMultiplayer ) != jkx::gameVariant_t::JK3SP ||
+	if ( !owner || wfl.disabled || gameLocal.time < nextAttackTime || owner->GetGameTitle( ) != jkx::GAME_JK3 ||
 		 !owner->GetHeldWeaponInput( alternate ) || ( !alternate && !wsfl.attack ) ) {
+		return SRESULT_WAIT;
+	}
+	if ( gameLocal.isMultiplayer ) {
+		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
+			 ( !gameLocal.isClient || owner->IsLocalClient( ) ) ) {
+			FireMeleeJK3MP( alternate );
+		}
 		return SRESULT_WAIT;
 	}
 	idAnimator *animator  = owner->GetAnimator( );

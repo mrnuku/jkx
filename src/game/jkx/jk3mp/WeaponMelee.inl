@@ -1,0 +1,50 @@
+// PM_Weapon and WP_FireMelee. Ordinary punches use the weaponData interval
+// on either trigger. The optional debugMelee kick and grapple are separate.
+static constexpr int punchInterval = 400;
+
+int jkxWeaponMelee::ActivePunch( ) const {
+	return punchDeadline == nextAttackTime && gameLocal.time < punchDeadline ? punchNumber : 0;
+}
+
+void jkxWeaponMelee::ReceivePunch( int punch, int deadline ) {
+	if ( !owner || ( punch != 1 && punch != 2 ) || ( punchDeadline == deadline && punchNumber == punch ) ) {
+		return;
+	}
+	punchNumber	  = punch;
+	punchDeadline = deadline;
+	owner->spawnArgs.Set( "melee_clip", punch == 2 ? "BOTH_MELEE2" : "BOTH_MELEE1" );
+	owner->spawnArgs.SetBool( "melee_standing", false );
+	owner->spawnArgs.SetInt( "body_shot_time", deadline - punchInterval );
+	owner->spawnArgs.SetInt( "body_shot_weapon", owner->GetCurrentWeapon( ) );
+}
+
+void jkxWeaponMelee::FireMeleeJK3MP( bool alternate ) {
+	const int punch = punchNumber == 1 && gameLocal.time - punchDeadline < gameLocal.GetMSec( ) ? 2 : 1;
+	if ( !owner->GetAnimator( )->GetAnim( punch == 2 ? "BOTH_MELEE2" : "BOTH_MELEE1" ) ) {
+		return;
+	}
+	nextAttackTime = gameLocal.time + punchInterval;
+	ReceivePunch( punch, nextAttackTime );
+	if ( gameLocal.isClient ) {
+		owner->inventory.ammoPredictTime = gameLocal.time;
+	}
+	if ( gameLocal.isNewFrame ) {
+		owner->WeaponFireFeedback( &spawnArgs );
+	}
+	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_PUNCH slot=%d frame=%d punch=%d alt=%d deadline=%d\n", owner->entityNumber,
+						  gameLocal.framenum, punch, int( alternate ), nextAttackTime );
+	}
+	if ( gameLocal.isClient ) {
+		return;
+	}
+	const idMat3 axis	= owner->viewAngles.ToMat3( );
+	const idVec3 muzzle = owner->GetEyePosition( ) - idVec3( 0, 0, 6 ) + 20.0f * axis[ 0 ] - 4.0f * axis[ 1 ];
+	trace_t		 trace;
+	gameLocal.TraceBounds( owner, trace, muzzle, muzzle + 8.0f * axis[ 0 ], idBounds( vec3_origin ).Expand( 6.0f ),
+						   MASK_SHOT_BOUNDINGBOX, owner );
+	idEntity *hit = trace.fraction < 1.0f ? gameLocal.GetTraceEntity( trace ) : NULL;
+	if ( hit && hit->fl.takedamage ) {
+		hit->Damage( owner, owner, axis[ 0 ], "damage_arena_punch", punch == 2 ? 12.0f : 10.0f, INVALID_JOINT );
+	}
+}
