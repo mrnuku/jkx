@@ -71,7 +71,7 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 | JK2SP | 367 | 244.83 | 32 | 0 | 1.5 | 88.67 | 55 | 0 | 0 | 0 |
 | JK2MP | 292 | 92.5 | 65.5 | 17 | 0 | 117 | 55.5 | 0 | 0 | 0 |
 | JK3SP | 423 | 215.74 | 66.42 | 2 | 1 | 137.83 | 42.93 | 0 | 0 | 0 |
-| JK3MP | 462 | 14.83 | 26.17 | 17 | 0 | 404 | 10.83 | 0 | 0 | 0 |
+| JK3MP | 462 | 14.83 | 27.17 | 17 | 0 | 403 | 10.83 | 0 | 0 | 0 |
 
 ## Academy SP outcome audit
 
@@ -112,9 +112,9 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 | Mission | 0 | 0 | 0 | 0 | 35 | 0 | 0 |
 | Network | 1 | 3 | 2 | 0 | 9 | 1 | 0 |
 | Modes | 2 | 10 | 0 | 0 | 11 | 2 | 0 |
-| Bots | 1 | 0 | 3 | 0 | 25 | 0 | 0 |
+| Bots | 1 | 1 | 3 | 0 | 24 | 0 | 0 |
 | Vehicle | 0 | 0 | 4 | 0 | 0 | 0 | 0 |
-| Total | 16 | 26 | 12 | 0 | 411 | 12 | 0 |
+| Total | 16 | 27 | 12 | 0 | 410 | 12 | 0 |
 
 ## Decision ownership
 
@@ -125,13 +125,13 @@ Count each registered outcome once, including partial work. Q4 owns inherited de
 | JK2SP | 20 | 14 | 252 | 0 | 93 | 14 | 0 | 11.9% |
 | JK2MP | 25 | 6 | 130 | 16 | 118 | 3 | 3 | 19.3% |
 | JK3SP | 20 | 19 | 266 | 2 | 145 | 19 | 0 | 12.8% |
-| JK3MP | 1 | 6 | 35 | 12 | 411 | 6 | 0 | 16.7% |
+| JK3MP | 1 | 6 | 36 | 12 | 410 | 6 | 0 | 16.3% |
 
 Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+JKX / JKX counts. A dash means no attributed outcomes.
 
 | Subsystem | JK2SP | JK2MP | JK3SP | JK3MP |
 |---|---|---|---|---|
-| [Bots](jkx-bots-source-inventory.md) | — | 3 / 4 / 20 | — | 0 / 0 / 1 |
+| [Bots](jkx-bots-source-inventory.md) | — | 3 / 4 / 20 | — | 0 / 0 / 2 |
 | [Combat](jkx-combat-source-inventory.md) | 1 / 1 / 3 | — | 1 / 1 / 1 | 0 / 0 / 1 |
 | [Force](jkx-force-source-inventory.md) | 0 / 0 / 18 | 0 / 0 / 20 | 0 / 0 / 28 | 0 / 0 / 9 |
 | [Jedi](jkx-jedi-source-inventory.md) | 0 / 0 / 40 | — | 0 / 0 / 27 | — |

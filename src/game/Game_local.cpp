@@ -10,6 +10,7 @@
 
 #include "jkx/ai/AlertEvents.h"
 #include "jkx/mp/Pickup.h"
+#include "jkx/mp/ai/Bot.h"
 #include "jkx/jk3mp/CTF.inl"
 #include "jkx/jk3mp/Duel.inl"
 #include "jkx/jk3sp/script/Campaign.h"
@@ -4697,10 +4698,10 @@ void idGameLocal::SpawnPlayer( int clientNum, bool isBot, const char* botName ) 
 	args.Set( "name", va( "player%d", clientNum + 1 ) );
 // RAVEN BEGIN
 // bdube: changed marine class
-	if ( isBot && GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
-		const idStr definition = idStr( "player_bot_" ) + userInfo[ clientNum ].GetString( "ui_name" );
+	if ( isBot && jkxBot::UsesRoster( ) ) {
+		const idStr definition = jkxBot::PlayerDefinition( userInfo[ clientNum ].GetString( "ui_name" ) );
 		if ( !FindEntityDef( definition.c_str( ), false ) ) {
-			Error( "Missing Outcast bot definition %s. Run jkxQ3Convert jk2-bots", definition.c_str( ) );
+			Error( "Missing multiplayer bot definition %s", definition.c_str( ) );
 		}
 		args.Set( "classname", definition );
 	} else {

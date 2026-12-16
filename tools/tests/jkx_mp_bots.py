@@ -339,12 +339,38 @@ def check_route_fixture(text, mode):
     print("Camps", camps[:6])
 
 
+def check_academy_profiles(names, expected, authority, peer):
+    """Match network definitions with the selected roster, even for shared meshes."""
+    if len(names) != expected or len(set(names)) != expected:
+        raise RuntimeError(f"Unexpected Academy roster: {names}")
+    defs = RUNTIME / "jkx/def"
+    profiles = (defs / "jk3mp_roster.def").read_text(encoding="ascii")
+    for slot, name in enumerate(names):
+        key = name.replace(" ", "_")
+        block = re.search(rf'entityDef "jk3mp_bot_{re.escape(key)}"\s*{{([^}}]*)}}', profiles)
+        if not block:
+            raise RuntimeError(f"Missing profile {name}")
+        fields = dict(re.findall(r'^"([^"]+)" "([^"]*)"', block[1], re.M))
+        if fields["bot_name"] != name:
+            raise RuntimeError(f"Inconsistent roster identity for {name}")
+        stem = fields["bot_model"].lower()
+        body = f"JKX_BOT_BODY slot={slot} def=player_bot_jk3_{key} model=mp3bot_{stem}_default_model voice=jk3mp/voice/{key}/death"
+        hilts = f'JKX_HILTS slot={slot} primary={fields["saber1"]} secondary={fields["saber2"]} '
+        for text in (authority, peer):
+            if text is not None and (body not in text or hilts not in text):
+                raise RuntimeError(f"Missing {body} or {hilts} on {'server' if text is authority else 'client'}")
+        if f"JKX_LOADOUT slot={slot} " not in authority or f"JKX_FFA_START slot={slot} " not in authority:
+            raise RuntimeError(f"Missing accepted player inventory for {name}")
+        print("Academy roster", slot, name, fields["saber1"], fields["saber2"])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--x", type=int, required=True)
     parser.add_argument("--bots", type=int, choices=(2, 4), default=2)
     parser.add_argument("--seconds", type=int, default=25)
+    parser.add_argument("--academy", action="store_true", help="Check Academy bot profiles on FFA2")
     parser.add_argument("--observe", action="store_true")
     parser.add_argument("--gait", action="store_true", help="Release bot input twice to check gait recovery")
     parser.add_argument("--route-fixture", choices=("stand", "crouch", "blocked", "jump", "hazard", "shield"))
@@ -354,14 +380,18 @@ def main():
     built = RUNTIME.parent / "builddir/jkx/game_x64.dll"
     if built.is_file() and not filecmp.cmp(built, RUNTIME / "jkx/game_x64.dll", shallow=False):
         raise RuntimeError("The JKX DLL differs from builddir/jkx. Stage jkx-mod before running bots.")
-    if args.names and (len(args.names) != args.bots or not all(re.fullmatch(r"[a-zA-Z0-9_-]+", n) for n in args.names)):
+    if args.academy and (args.route_fixture or args.gait):
+        parser.error("Raven-specific probes require an Outcast arena")
+    name_pattern = r"[a-zA-Z0-9_-]+(?: [a-zA-Z0-9_-]+)*" if args.academy else r"[a-zA-Z0-9_-]+"
+    if args.names and (len(args.names) != args.bots or not all(re.fullmatch(name_pattern, n) for n in args.names)):
         parser.error("Provide one roster name per bot")
-    args.hud_arena = "ffa_raven"
+    arena = "jk3/ffa2" if args.academy else "jk2/ffa_raven"
+    args.hud_arena = arena.split("/")[1]
     args.hud = "ffa"
     args.lock = args.deploy = args.packs = args.empty = args.charge_guard = args.kick = False
     options = dict(net_port=28990, net_serverDedicated=1, si_pure=0, si_maxPlayers=args.bots + 2, si_timeLimit=0, si_fragLimit=999, si_warmup=0,
                    bot_enable=1, bot_minPlayers=0 if args.names else args.bots, bot_chat=1, bot_debug=1, g_mapRotation=0, g_mapQueue=0, g_mapPick=0)
-    commands = ["+spawnServer", "jk2/ffa_raven"]
+    commands = ["+spawnServer", arena]
     if args.gait:
         if args.names or args.route_fixture or args.seconds < 16:
             parser.error("--gait requires automatic population, no route fixture and at least 16 seconds")
@@ -404,7 +434,7 @@ def main():
                 net_forceLatency=args.latency, net_forceJitter=15 if args.latency else 0,
                 net_forceDrop=2 if args.latency else 0, net_forceSeed=40708,
                 g_autoExecAfterMapLoad=shots.name), ["+connect", "127.0.0.1:28990"])
-            wait(client, capture, "LightGrid setup for maps/jk2/ffa_raven", timeout=180, server=server)
+            wait(client, capture, f"LightGrid setup for maps/{arena}", timeout=180, server=server)
         # Measure actual server ticks, including a slow host, independently of wall time.
         with log.open(errors="replace") as stream:
             start = None
@@ -429,6 +459,11 @@ def main():
         counts["bots"] = re.findall(r"addbot: '([^']+)' joined as client", text)
         if args.names:
             assert counts["bots"] == args.names
+        if args.academy:
+            remote = capture.read_text(errors="replace") if client else None
+            check_academy_profiles(counts["bots"], args.bots, text, remote)
+            print(json.dumps(counts))
+            return
         if client:
             remote = capture.read_text(errors="replace")
             assert "loading 'materials/portable_shield.mtr'" in remote
