@@ -1927,7 +1927,9 @@ def run(args):
         elif args.academy_pickup:
             arena_name = "jk3/pit_mp_pickup"
         elif args.academy_contact:
-            if args.binoculars == "pickup":
+            if args.binoculars == "selector":
+                arena_name = "jk3/pit_mp_selector"
+            elif args.binoculars == "pickup":
                 arena_name = "jk3/pit_mp_optics"
             else:
                 arena_name = "jk3/pit_mp_bacta" if args.bacta else "jk3/pit_mp_contact"
@@ -1942,8 +1944,8 @@ def run(args):
                 f'mapDef {arena_name} {{\n"name" "Pit MP"\n"DM" "1"\n"Duel" "1"\n"Tourney" "1"\n}}\n')
         if args.compile:
             directory = RUNTIME / "jkx/maps/jk2"
-            fixture = arena((directory / "pit.map").read_text(), walls, rear, three_spawns, args.bacta,
-                            args.binoculars == "pickup", args.sentry, args.academy_pickup, args.academy_stores)
+            fixture = arena((directory / "pit.map").read_text(), walls, rear, three_spawns, args.bacta or args.binoculars == "selector",
+                            args.binoculars in ("pickup", "selector"), args.sentry, args.academy_pickup, args.academy_stores)
             if args.academy_contact or args.academy_pickup or args.academy_stores:
                 directory = RUNTIME / "jkx/maps/jk3"
                 directory.mkdir(exist_ok=True)
@@ -2292,6 +2294,13 @@ def run(args):
                     commands = ["waitMsec 2200", "echo PREDICT_START", "use_electrobinoculars",
                                 "waitMsec 1500", "_impulse0", "waitMsec 1500", "use_electrobinoculars",
                                 "waitMsec 1500", "use_electrobinoculars", "waitMsec 1300", "echo PREDICT_END"]
+                if args.binoculars == "selector":
+                    commands = ["set cg_hudStyle classic", "waitMsec 2200", "echo PREDICT_START",
+                                "invnext", "waitMsec 550", "invnext", "waitMsec 550",
+                                "invprev", "waitMsec 550", "invprev", "waitMsec 550",
+                                'screenshot "screenshots/academy-selector.png"', "waitMsec 550", "invuse",
+                                "waitMsec 1500", "_impulse0", "waitMsec 1500", "invuse",
+                                "waitMsec 1500", "invuse", "waitMsec 1300", "echo PREDICT_END"]
                 (game / "actions.cfg").write_text("\n".join(commands + [""]))
             if args.scope:
                 commands = ["waitMsec 2000", "echo PREDICT_START", "_impulse3", "waitMsec 1400",
@@ -2871,7 +2880,7 @@ def run(args):
         if args.binoculars:
             if not args.academy_contact:
                 report_scope_timing(log.read_text(errors="replace"), path.read_text(errors="replace"))
-            carried = int(args.binoculars == "pickup")
+            carried = int(args.binoculars != "empty")
             for role, trace in (("server", log), ("owner", path)):
                 data = trace.read_text(errors="replace")
                 actions = re.findall(r"JKX_BINOCULARS slot=0 weapon=(\d+) carried=(\d) active=(\d)", data)
@@ -2886,6 +2895,11 @@ def run(args):
                 if scope != ([] if args.academy_contact else [("1", "0"), ("1", "1")]):
                     raise RuntimeError(f"{role} binoculars interfered with scope {scope}")
                 print(role, "binoculars", actions)
+            if args.binoculars == "selector":
+                icons = re.findall(r"JKX_MP_ITEM tag=(\d+) icon=jk3/classic/i_icon_(\w+) count=(\d+)", data)
+                if icons != [("3", "bacta", "2"), ("5", "zoom", "2")] * 2:
+                    raise RuntimeError(f"Academy selected icons {icons}")
+                print("Academy selected icons", icons)
             acks = re.findall(r"JKX_ITEM_ACK slot=0 .* binoculars=(\d) active=(\d)", data)
             if acks[-len(expected):] != [(owned, active) for _, owned, active in expected]:
                 raise RuntimeError(f"Optics acknowledgements {acks}")
@@ -3777,7 +3791,7 @@ if __name__ == "__main__":
     scenario.add_argument("--grip", type=int, choices=(1, 2, 3))
     scenario.add_argument("--charge-guard", action="store_true", help="Cast Lightning toward an owned wall charge")
     scenario.add_argument("--sentry", choices=["clear", "blocked", "reject", "expiry", "exhaust", "destroy"])
-    scenario.add_argument("--binoculars", choices=["pickup", "empty"])
+    scenario.add_argument("--binoculars", choices=["pickup", "empty", "selector"])
     scenario.add_argument("--bacta", action="store_true", help="Pick up and use a medpac after Lightning")
     scenario.add_argument("--fanout", action="store_true", help="Rank-three Lightning against two live players")
     scenario.add_argument("--lightning", type=int, choices=(1, 2, 3))
@@ -3887,6 +3901,8 @@ if __name__ == "__main__":
     if args.paired_contact:
         if not args.contact:
             parser.error("--paired-contact requires --contact")
+        args.academy_contact = True
+    if args.binoculars == "selector":
         args.academy_contact = True
     if args.academy_contact and not (args.contact or args.idle_blade or args.trick or args.bacta or args.binoculars):
         parser.error("--academy-contact requires --contact, --idle-blade, --trick, --bacta or --binoculars")
