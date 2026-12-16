@@ -1086,7 +1086,7 @@ def academy_duel_drop(jobs, clients, log, departing):
     print("Duel disconnect", departing, "winner", opponent if opponent >= 0 else "none")
 
 
-def academy_ctf_starts(jobs, clients, log):
+def academy_ctf_starts(jobs, clients, log, arena):
     """Wait for both teams to join before exercising ordinary death and respawn."""
     for path in clients:
         (path.parent.parent / "duel_action.cfg").write_text(
@@ -1115,6 +1115,30 @@ def academy_ctf_starts(jobs, clients, log):
         print("CTF spawn and respawn", slot, starts[-2:], gear[-2:])
     if set(teams) != {0, 1}:
         raise RuntimeError(f"Missing CTF team: {teams}")
+
+    # Server-only cheat placement. Leave touches and all scoring to ordinary match code.
+    source = (RUNTIME / f"jkx/maps/{arena}.map").read_text(errors="replace")
+    flags = [re.search(rf'"classname" "mp_ctf_{side}_flag"[^{{}}]*?"name" "(\w+)"', source)[1]
+             for side in ("marine", "strogg")]
+    runner = teams.index(0)
+    actions = ['set ctfPump ""', 'openq4_reportMPState']
+    for flag in reversed(flags):
+        actions += [f'teleport {runner} {flag}', 'waitMsec 1600', 'openq4_reportMPState']
+    actions.append('echo CTF_CAPTURE_END')
+    action = log.parent.parent / 'ctf_action.cfg'
+    action.with_suffix(".tmp").write_text("\n".join(actions) + "\n")
+    action.with_suffix(".tmp").replace(action)
+    wait(jobs[0], log, "CTF_CAPTURE_END", timeout=30)
+    authority = log.read_text(errors="replace")
+    scores = re.findall(r"MP_STATE .*?marine=(-?\d+) strogg=(-?\d+)", authority)[-3:]
+    if scores != [('0','0'), ('0','0'), ('1','0')]:
+        raise RuntimeError(f"CTF team capture failed: {scores}")
+    for slot, team in enumerate(teams):
+        points = list(map(int, re.findall(rf"MP_PLAYER slot={slot} .*?teamScore=(-?\d+)", authority)[-3:]))
+        expected = [10, 110] if slot == runner else [0, 0 if team else 25]
+        if len(points) != 3 or [value - points[0] for value in points[1:]] != expected:
+            raise RuntimeError(f"CTF bonus mismatch for {slot}: {points}, expected deltas {expected}")
+        print("CTF points", slot, points)
 
 
 def academy_power_targets(jobs, clients, log):
@@ -1392,18 +1416,28 @@ def academy_spawn(args):
     if args.academy_hilts:
         settings["developer"] = 1
     if ctf:
-        settings.update(si_gameType="CTF", si_timeLimit=0, si_autoBalance=0)
+        settings.update(si_gameType="CTF")
     elif args.academy_teams:
         settings["si_gameType"] = "Team DM"
     if args.team_power:
         settings.update(si_autoBalance=0, si_teamDamage=1)
     try:
-        server, log = launch(args, "server", dict(settings, net_port=28990, net_serverDedicated=1,
+        server_commands = ["+spawnServer", arena_name]
+        server_settings = settings.copy()
+        if ctf:
+            game = OUT / "server/jkx"
+            game.mkdir(parents=True, exist_ok=True)
+            (game / "ctf_action.cfg").write_text("// Wait for live players\n")
+            (game / "ctf_pump.cfg").write_text("waitMsec 500\nexec ctf_action.cfg\nvstr ctfPump\n")
+            (game / "ctf_start.cfg").write_text('set ctfPump "exec ctf_pump.cfg"\nvstr ctfPump\n')
+            server_commands += ["+exec", "ctf_start.cfg"]
+            server_settings.update(developer=1, si_timeLimit=0, si_autoBalance=0)
+        server, log = launch(args, "server", dict(server_settings, net_port=28990, net_serverDedicated=1,
                              g_forceBasedTeams=int(args.academy_teams and not args.team_power),
                              g_weaponDisable=restrictions.get(args.academy_restrictions, 0),
                              si_pure=0, si_maxPlayers=4, si_countDown=4, si_mapCycle=arena_name,
                              g_mapRotation=0, g_mapQueue=0, g_mapPick=0, bot_minPlayers=0),
-                             ["+spawnServer", arena_name])
+                             server_commands)
         jobs.append(server)
         position_server_console(server, args.x)
         wait(server, log, "Server spawned on port 28990", timeout=420)
@@ -1458,7 +1492,7 @@ def academy_spawn(args):
             if len(tables) != 1 or int(tables[0]) <= 0 or "dropping the table" in text:
                 raise RuntimeError(f"Invalid arena interaction table on {path}: {tables}")
         if ctf:
-            return academy_ctf_starts(jobs, clients, log)
+            return academy_ctf_starts(jobs, clients, log, arena_name)
         if args.power_targets:
             return academy_power_targets(jobs, clients, log)
         if args.power_regen:
