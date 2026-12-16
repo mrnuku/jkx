@@ -1490,9 +1490,10 @@ const char *PlayerStartClass( const entityView_t &entities, int index, bool acad
 	if ( !classname ) {
 		return NULL;
 	}
-	static const char *const classes[] = { "info_player_start", "info_player_deathmatch", "info_player_duel",
-										   "info_player_duel1", "info_player_duel2" };
-	const int				 count	   = academyArena ? 5 : 2;
+	static const char *const classes[] = { "info_player_start",	  "info_player_deathmatch", "info_player_duel",
+										   "info_player_duel1",	  "info_player_duel2",		"team_CTF_redplayer",
+										   "team_CTF_blueplayer", "team_CTF_redspawn",		"team_CTF_bluespawn" };
+	const int				 count	   = academyArena ? int( sizeof( classes ) / sizeof( classes[ 0 ] ) ) : 2;
 	for ( int i = 0; i < count; ++i ) {
 		if ( entities.Equal( *classname, classes[ i ] ) ) {
 			return classes[ i ];
@@ -3821,7 +3822,14 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			return false;
 		}
 		out.Text( "{\n\"classname\" \"" );
-		out.Text( classname );
+		const bool teamStart = !idStr::Icmpn( classname, "team_CTF_", 9 );
+		out.Text( teamStart ? "info_player_team" : classname );
+		if ( teamStart ) {
+			out.Text( "\"\n\"team\" \"" );
+			out.Text( classname[ 9 ] == 'r' ? "marine" : "strogg" );
+			out.Text( "\"\n\"arena_start\" \"" );
+			out.Text( classname );
+		}
 		out.Text( "\"\n" );
 		out.Text( "\"name\" \"q3_start_" );
 		out.Integer( start.sourceEntity );
