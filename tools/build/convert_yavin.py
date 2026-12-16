@@ -220,6 +220,8 @@ def publish(game):
             if not path.is_file():
                 continue
             key = path.relative_to(game / directory / "jk3").parts[0]
+            if directory == "models" and key == "compiled" and re.fullmatch(r"surface_yavin1_\d+\.lwo", path.name):
+                paths.append(path)
             if re.match(r"^(?:yavin1[_.]|md3_|jaden[_.]|academy_reborn[_.]|anims$|map_objects$)", key):
                 paths.append(path)
     keys = [path.relative_to(game).as_posix() for path in paths]
@@ -272,14 +274,17 @@ def publish(game):
 
 
 def scene_file(key):
+    if key.startswith("models/jk3/compiled/surface_yavin1_"):
+        return True
     return key.startswith(("lipsync/jk3_yavin1_captions.lipsync", "sound/jk3/yavin1_cue_", "sound/jk3_yavin1_cue_", "maps/jk3/yavin1.", "models/jk3/map_objects/", "materials/jk3/md3_",
                            "materials/jk3/yavin1", "textures/jk3/md3_", "textures/jk3/yavin1"))
 
 
 def scene_models(game):
-    for path in (game / "models/jk3/map_objects").rglob("*"):
-        if path.suffix.lower() in (".lwo", ".md3") and path.is_file():
-            yield path
+    for folder in ("map_objects", "compiled"):
+        for path in (game / "models/jk3" / folder).rglob("*"):
+            if path.suffix.lower() in (".lwo", ".md3") and path.is_file():
+                yield path
 
 
 def model_dependencies(game, meshes, installed=None):
@@ -333,7 +338,7 @@ def publish_followup(game, refreshing=False, *, stem="yavin1b"):
     if (maps / f"{stem}.lin").exists():
         raise ValueError("Unresolved leak")
     scene = (maps / f"{stem}.map").read_text(encoding="utf-8")
-    models = set(re.findall(r'^"model" "(models/jk3/(?:map_objects|items)/[\w./-]+\.(?:lwo|md3))"', scene, re.M))
+    models = set(re.findall(r'^"model" "(models/jk3/(?:map_objects|compiled|items)/[\w./-]+\.(?:lwo|md3))"', scene, re.M))
     keys = {path.relative_to(game).as_posix() for directory in ("maps", "materials", "textures")
             for path in (game / directory / "jk3").rglob("*") if path.is_file()
             and re.match(rf"^{re.escape(stem)}[_.]", path.relative_to(game / directory / "jk3").parts[0])}

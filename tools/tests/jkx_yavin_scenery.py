@@ -1,4 +1,5 @@
 """Verify the Academy RBSP UV seam, compiled materials and cinematic equipment."""
+import argparse
 import re
 from pathlib import Path
 
@@ -40,5 +41,35 @@ def check():
     print("Yavin brush UV islands, compiled material families and cast prop dependencies passed")
 
 
+def check_followup():
+    game = Path(__file__).resolve().parents[2] / ".install/jkx"
+    scene = (game / "maps/jk3/yavin1b.map").read_text()
+    proc = (game / "maps/jk3/yavin1b.proc").read_text()
+    for data in (scene, proc):
+        assert '"textures/jk3/yavin1b_m2/material"' not in data, "rock collision faces rendered twice"
+    assert '"model" "models/jk3/map_objects/desert/rock_x1y1z2.lwo"' in scene
+    assert "// source brush 3475\n" in scene
+    models = re.findall(r'^"model" "(models/jk3/compiled/surface_yavin1b_\d+\.lwo)"', scene, re.M)
+    assert models and len(models) == len(set(models))
+    for model in models:
+        assert (game / model).read_bytes()[:4] == b"FORM", model
+    assert "models/jk3/compiled/surface_yavin1b_41.lwo" in models
+    for model, origin in (("grass_b", "1032 -3960 128"), ("fern3_b", "1368 -3584 296")):
+        assert re.search(rf'"model" "models/jk3/map_objects/yavin/{model}\.lwo"[^}}]*"origin" "{origin}"', scene)
+    mist = (game / "effects/jk3/waterfall_mist.fx").read_text()
+    assert 'spawner "waterfall_mist_0_0" { start 0,0.1 count 1,1' in mist
+    envelope = re.search(r"fade \{ envelope (\w+)", mist)[1]
+    material = (game / "materials/jk3/env.mtr").read_text()
+    values = re.search(rf"table {envelope} \{{ clamp \{{ ([^}}]+)", material)[1]
+    samples = [float(v) for v in values.split(",")]
+    assert samples[0] == 0 and max(samples) > 1.99 and samples[-1] < 0.2
+    print(f"Yavin1b rock coverage, {len(models)} recovered surfaces, river plants and mist envelope passed")
+
+
 if __name__ == "__main__":
-    check()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--followup", action="store_true")
+    if parser.parse_args().followup:
+        check_followup()
+    else:
+        check()

@@ -1738,7 +1738,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					++report.references;
 					if ( surface.shader != side.source.shader ||
 						 !( ( ( j < 0 || settings.academyScene ) && surface.type == MST_PLANAR ) ||
-							( terrain && surface.type == MST_TRIANGLE_SOUP ) ) ) {
+							// A fitted model already draws this soup. Keep its collision hull untextured.
+							( terrain && surface.type == MST_TRIANGLE_SOUP &&
+							  !( *settings.nativeSurfaces )[ id ] ) ) ) {
 						continue;
 					}
 					weight = settings.terrainBlends && settings.terrainBlends[ surface.shader ] ? blend : NULL;
