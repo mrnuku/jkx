@@ -1278,6 +1278,13 @@ static void Cmd_UseLightAmpGoggles_f( const idCmdArgs &args ) {
 	player->spawnArgs.SetInt( "goggles_drain_time", gameLocal.time );
 }
 
+static void Cmd_DuelTeam_f( const idCmdArgs &args ) {
+	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( player && player->IsType( jkxMultiplayerPlayer::Type ) && rvDuelGameState::PowerDuel( ) ) {
+		static_cast<jkxMultiplayerPlayer *>( player )->DuelTeamCommand( args );
+	}
+}
+
 static void Cmd_ForceTeamPower_f( const idCmdArgs &args ) {
 	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && gameLocal.GetLocalPlayer( ) ) {
 		const int impulse =
@@ -6946,6 +6953,7 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "opticsZoomOut", Cmd_AdjustOptics_f, CMD_FL_GAME, "decrease optical magnification" );
 	cmdSystem->AddCommand( "use_lightamp_goggles", Cmd_UseLightAmpGoggles_f, CMD_FL_GAME,
 						   "toggle carried light amplification goggles" );
+	cmdSystem->AddCommand( "duelteam", Cmd_DuelTeam_f, CMD_FL_GAME, "duelteam [free|single|double]" );
 	cmdSystem->AddCommand( "force_healother", Cmd_ForceTeamPower_f, CMD_FL_GAME, "heal nearby teammates" );
 	cmdSystem->AddCommand( "force_forcepowerother", Cmd_ForceTeamPower_f, CMD_FL_GAME,
 						   "replenish nearby teammates' Force" );

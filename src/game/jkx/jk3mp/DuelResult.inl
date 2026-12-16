@@ -53,6 +53,44 @@ static void DuelResetWinsLosses( ) {
 }
 }
 
+void rvDuelGameState::ChangeDuelTeam( idPlayer *player, jkx::duelTeam_t requested ) {
+	if ( !gameLocal.isServer || !PowerDuel( ) || !player || !player->IsType( jkxMultiplayerPlayer::Type ) ||
+		 currentState == GAMEREVIEW || currentState == NEXTGAME ) {
+		return;
+	}
+	const int slot = player->entityNumber;
+	if ( slot < 0 || slot >= MAX_CLIENTS ||
+		 !jkx::CanChangeDuelTeam( duelTeam[ slot ], requested, gameLocal.time, switchDuelTeamTime[ slot ] ) ) {
+		return;
+	}
+	if ( IsContender( slot ) ) {
+		if ( currentState == GAMEON ) {
+			if ( !player->spectating && player->health > 0 ) {
+				// player_die evaluates the old team before Cmd_DuelTeam_f changes it.
+				player->Kill( false, false );
+				if ( player->health > 0 ) {
+					return;
+				}
+			}
+		} else {
+			for ( int i = 0; i < 3; i++ ) {
+				if ( contenders[ i ] == slot ) {
+					contenders[ i ] = -1;
+					eliminated[ i ] = false;
+				}
+			}
+			player->ServerSpectate( true );
+		}
+	}
+	duelTeam[ slot ]		   = requested;
+	switchDuelTeamTime[ slot ] = gameLocal.time + 5000;
+	gameLocal.mpGame.SetPlayerWin( player, 0 );
+	static_cast<jkxMultiplayerPlayer *>( player )->duelLosses = 0;
+	if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_DUEL_TEAM slot=%d role=%d time=%d\n", slot, int( requested ), gameLocal.time );
+	}
+}
+
 void rvDuelGameState::AdjustTournamentScoresJK3( ) {
 	// A live disconnect can already have awarded the deciding win.
 	if ( PowerDuel( ) ) {
@@ -70,7 +108,8 @@ void rvDuelGameState::AdjustTournamentScoresJK3( ) {
 			jkxMultiplayerPlayer *duelist = static_cast<jkxMultiplayerPlayer *>( player );
 			if ( won && !eliminated[ i ] && !player->spectating && player->health > 0 ) {
 				gameLocal.mpGame.AddPlayerWin( player, 1 );
-			} else if ( !won && eliminated[ i ] ) {
+			} else if ( !won && eliminated[ i ] &&
+						duelTeam[ slot ] == ( i == 0 ? jkx::duelTeam_t::LONE : jkx::duelTeam_t::DOUBLE ) ) {
 				duelist->duelLosses = Min( duelist->duelLosses + 1, MP_PLAYER_MAXWINS );
 			}
 			if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {

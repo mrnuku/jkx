@@ -1,5 +1,6 @@
 #pragma once
 #include "BoltPrediction.h"
+#include "../jk3mp/PowerDuel.h"
 #include "../jk2mp/ForcePowers.h"
 #include "../jk2mp/Holdable.h"
 #include "SaberStyle.h"
@@ -84,6 +85,8 @@ public:
 	void Present( ) override;
 	void SpawnToPoint( const idVec3 &origin, const idAngles &angles ) override;
 	void SaberClash( const idVec3 &point );
+	void DuelTeamCommand( const idCmdArgs &args );
+	bool ServerReceiveEvent( int event, int time, const idBitMsg &msg ) override;
 	bool ClientReceiveEvent( int event, int time, const idBitMsg &msg ) override;
 	void WriteToSnapshot( idBitMsgDelta &msg ) const override;
 	void ReadFromSnapshot( const idBitMsgDelta &msg ) override;
@@ -237,6 +240,7 @@ public:
 	void UpdateMindTrickVisibility( renderEntity_t *weaponRender );
 
 private:
+	jkx::duelTeam_t replicatedDuelTeam = jkx::duelTeam_t::UNASSIGNED;
 	friend class jkxHudState;
 	bool				   hasDetPackPlanted  = false;
 	int					   detPackCommandTime = 0;
@@ -309,7 +313,8 @@ private:
 
 	enum {
 		EVENT_SABER_CLASH = idPlayer::EVENT_MAXEVENTS,
-		EVENT_SENTRY_EXPLOSION
+		EVENT_SENTRY_EXPLOSION,
+		EVENT_DUEL_TEAM
 	};
 
 	void SentryExplosion( int spawnId, const idVec3 &origin );

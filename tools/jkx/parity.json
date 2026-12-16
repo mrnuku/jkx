@@ -44,6 +44,39 @@
       }
     },
     {
+      "id": "modes.power-duel-switch",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "selection": "Query and change roles with a five-second server cooldown",
+        "active": "Resolve a live switch under the old role and clear the new role's record"
+      },
+      "variants": {
+        "jk2sp": {
+          "excluded": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
+          "reference": "jkx-modes-source-inventory.md#academy-multiplayer-specialization"
+        },
+        "jk2mp": {
+          "excluded": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
+          "reference": "jkx-modes-source-inventory.md#academy-multiplayer-specialization"
+        },
+        "jk3sp": {
+          "excluded": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
+          "reference": "jkx-modes-source-inventory.md#academy-multiplayer-specialization"
+        },
+        "jk3mp": {
+          "source": ["game/g_cmds.c:Cmd_DuelTeam_f"],
+          "classification": "exclusive",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/jk3mp/DuelResult.inl:rvDuelGameState::ChangeDuelTeam",
+          "notes": "Q4 validates caller identity. JKX decides whether a switch succeeds, times the lockout and changes roles after the old seat's death.",
+          "status": {"selection": "implemented", "active": "partial"},
+          "fixture": "tools/tests/jkx_mp_prediction.py",
+          "reference": "jkx-modes-source-inventory.md#power-duel-role-changes"
+        }
+      }
+    },
+    {
       "id": "modes.power-duel",
       "area": "modes",
       "weight": 3,
@@ -81,7 +114,7 @@
           "decisionOwner": "Q4+JKX",
           "owner": "src/game/mp/Duel.cpp:rvDuelGameState::AddPowerDuelPlayers",
           "boundary": {"intent": "intentional", "reason": "Q4 owns spectator eligibility and arrival order. JKX assigns roles, gates all three seats and sets role-specific spawn health."},
-          "notes": "Four duel8 clients agreed on the three seats, health and queued observer. The death hook holds eliminated players out of play and review awards living winners. Explicit role changes, disconnects and time-limit turnover need further work.",
+          "notes": "Four duel8 clients agreed on the three seats, health and queued observer. The death hook holds eliminated players out of play and review awards living winners. Explicit role changes have separate coverage. Disconnects and time-limit turnover need further work.",
           "status": {
             "roles": "partial",
             "rotation": "partial",
