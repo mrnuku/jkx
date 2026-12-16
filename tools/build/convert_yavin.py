@@ -119,9 +119,9 @@ def scene_entities(stem, maps):
     return json.loads(path.read_text(encoding="utf-8"))["entities"]
 
 
-def native_programs(stem, maps, report):
+def native_programs(stem, maps, report, *, script=None):
     """Do not publish partial openings or a script with dangling native callbacks."""
-    text = (maps / f"{stem}.script").read_text(encoding="ascii")
+    text = (script or maps / f"{stem}.script").read_text(encoding="ascii")
     scene = (maps / f"{stem}.map").read_text(encoding="utf-8")
     callbacks = re.findall(r'^"(?:function|spawn_function|death_function)" "jk3::(\w+)"', scene, re.M)
     for callback in callbacks:
@@ -397,6 +397,42 @@ def promote_scene(game, installed, keys, previous, publication=PUBLICATION):
         for key in reversed(promoted):
             (installed / key).replace(game / key)
         raise
+
+
+def refresh_script(stem, members, base, run):
+    """Refresh a self-contained Academy script while retaining the installed scene and grids."""
+    if stem == "yavin1":
+        raise ValueError("The opening also links actor loops. Use the complete opening refresh.")
+    installed = RUNTIME / "jkx"
+    game = PROFILE / "jkx"
+    receipt = ROOT / f".tmp/jkx/{stem}-published.json"
+    previous = json.loads(receipt.read_text(encoding="utf-8"))
+    key = f"maps/jk3/{stem}.script"
+    dest = installed / key
+    pending = game / key
+    if pending.exists() or pending.resolve() != pending:
+        raise FileExistsError(pending)
+    for suffix in ("map", "entities.json", "script"):
+        name = f"maps/jk3/{stem}.{suffix}"
+        path = installed / name
+        if path.resolve() != path or sha256(path.read_bytes()).hexdigest() != previous.get(name):
+            raise FileExistsError(f"Unowned or edited scene input {path}")
+    original = dest.read_bytes()
+    src = ROOT / ".tmp/jkx" / f"{stem}.bsp"
+    src.write_bytes(read_member(members[f"maps/{stem}.bsp"]))
+    try:
+        run(f"{stem}-script-refresh", CONVERT + ["scene-script", str(src), "0", stem, str(base)])
+        native_programs(stem, dest.parent, inventory(stem, members, dest.parent), script=pending)
+        if dest.read_bytes() != original:
+            raise FileExistsError(f"Edited during conversion: {dest}")
+        try:
+            promote_scene(game, installed, [key], previous, receipt)
+        except BaseException:
+            if not dest.exists():
+                dest.write_bytes(original)
+            raise
+    finally:
+        pending.unlink(missing_ok=True)
 
 
 def refresh_scene(args):
@@ -997,12 +1033,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", type=Path, required=True, help="GameData/base")
-    parser.add_argument("step", choices=("selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
+    parser.add_argument("step", choices=("selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
     args = parser.parse_args()
-    if args.map == "academy1" and args.step not in ("scene", "compile", "grid", "ceremony-cast", "inventory", "publish"):
+    if args.map == "academy1" and args.step not in ("refresh-script", "scene", "compile", "grid", "ceremony-cast", "inventory", "publish"):
         parser.error("unsupported academy1 operation")
     base = args.academy.resolve(strict=True)
     members = source_members(base)
@@ -1177,6 +1213,9 @@ def main():
         if args.map != "yavin1":
             parser.error("Only yavin1 has a publication receipt")
         publish_dependencies()
+        return
+    if args.step == "refresh-script":
+        refresh_script(args.map, members, base, run)
         return
     if args.step == "refresh":
         refresh_scene(args)

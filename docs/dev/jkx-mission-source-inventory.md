@@ -10,6 +10,8 @@ Source review on 2026-12-16 traces both SP releases through [FormatBrushSet](../
 
 The Release Q3 BSP fixture checked the emitted retry and the combat-policy fixture checked the mask matrix. On 2026-12-16 the mixed-title Yavin1b fixture reached TITLE_SOLID_OK with module SHA-256 prefix 477ba3d1c. It exercised an occupied initial attempt, an occupied retry and both success paths. It did not measure the mask bits in the live session.
 
+For a staged, self-contained Academy scene, run `python tools/build/convert_yavin.py refresh-script --map yavin1b --q4 <Q4-root> --academy <GameData/base>`. This uses native `scene-script` with the original BSP and checks the existing map, entity inventory and script hashes before publishing. The Yavin opening still requires the separate actor links in its full refresh. Yavin1b resolved 32 map callbacks, emitted three retry sites, and passed the mixed-title fixture again after publication. No geometry, AAS or lighting refresh was needed.
+
 **Model frames.** Three setters converge on [Event_SetBrushFrame](../../src/game/jkx/sp/script/PropertyEvents.inl "idEntity::Event_SetBrushFrame"). Mode 3 writes start and current, mode 2 changes only end, and mode 0 tests the upper bound first. This order matters for inverted intervals. Requests below start otherwise leave the current frame alone. Shader controls use channel 9. Native model frames use the MD3 channel and replace the pending 50 ms update. The comparison covers supported converted non-client models and shader controls within their valid frame ranges. JKX rejects invalid frame dependencies and out-of-range authored endpoints. No new switch or timing playback test was run.
 
 ## Shared SP actor setter review

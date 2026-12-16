@@ -12140,15 +12140,27 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 		uint64_t	  work = captionLimits.maximumReferences;
 		idStrList	  owned;
 		if ( !OpenSources( retailBase, assets, captionLimits ) ||
-			 assets.MemoryBytes( ) + RUNNER_SCRATCH_BYTES + uint64_t( bsp.FileBytes( ) ) >= captionLimits.memoryLimit ||
-			 !PrepareCampaignRunners( bsp, assets,
-									  captionLimits.memoryLimit - assets.MemoryBytes( ) - RUNNER_SCRATCH_BYTES, work,
-									  stem, baseExitStem, campaign ) ||
+			 assets.MemoryBytes( ) + RUNNER_SCRATCH_BYTES + uint64_t( bsp.FileBytes( ) ) >=
+				 captionLimits.memoryLimit ) {
+			common->Warning( "jkxQ3Convert: scene script inputs unavailable or over budget" );
+			return;
+		}
+		bool prepared;
+		if ( scriptOnly && outputNamespace.academy ) {
+			arena_t arena;
+			prepared = ReadMultiplayerArena( assets, bsp, bytes, sourceBsp, arena ) && arena.longName.IsEmpty( ) &&
+					   ReadAcademyScenery( bsp, assets, stem, arena, campaign, work );
+		} else {
+			prepared = PrepareCampaignRunners( bsp, assets,
+											   captionLimits.memoryLimit - assets.MemoryBytes( ) - RUNNER_SCRATCH_BYTES,
+											   work, stem, baseExitStem, campaign );
+		}
+		if ( !prepared ||
 			 ( captionsOnly && !ExportJK2SceneCaptions( assets, sourceBsp, stem, campaign.sounds, owned ) ) ) {
 			for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
 				fileSystem->RemoveFileChecked( owned[ i ] );
 			}
-			common->Warning( "jkxQ3Convert: JK2 scene script preparation or caption export failed" );
+			common->Warning( "jkxQ3Convert: scene script preparation or caption export failed" );
 		} else if ( scriptOnly ) {
 			const idStr output	= idStr( "maps/" ) + outputNamespace.maps + "/" + stem + ".script";
 			const idStr pending = output + ".pending";
@@ -26541,6 +26553,8 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		common->Printf( "jkxQ3Convert jk2-force-puff <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-crawl <retail base directory>\n" );
 		common->Printf( "jkxQ3Convert jk2-objectives <retail base directory>\n" );
+		common->Printf( "jkxQ3Convert --title jk3 --namespace jk3 scene-script <OS BSP path> 0 <scene stem> <retail "
+						"base directory>\n" );
 		common->Printf( "jkxQ3Convert scene-script <OS BSP path> 0 <scene stem> <retail base directory> jk2-runners "
 						"[scene options]\n" );
 		common->Printf( "jkxQ3Convert scene-captions <OS BSP path> 0 <scene stem> <retail base directory> jk2-runners "
@@ -26924,7 +26938,11 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 	if ( !modelOnly ) {
 		if ( scene && argc >= 6 ) {
 			lightRaySettings_t trim;
-			if ( ( captionsOnly || scriptOnly ) && !emitRunners ) {
+			if ( scriptOnly && outputNamespace.academy && ( model != 0 || emitRunners ) ) {
+				common->Warning( "jkxQ3Convert: Academy scene-script requires world model 0 without jk2-runners" );
+				return;
+			}
+			if ( ( captionsOnly || ( scriptOnly && !outputNamespace.academy ) ) && !emitRunners ) {
 				common->Warning(
 					"jkxQ3Convert: script and caption refresh require the original scene's jk2-runners options" );
 				return;
