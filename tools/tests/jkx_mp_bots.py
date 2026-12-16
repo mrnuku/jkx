@@ -522,6 +522,9 @@ def main():
             assert len(set(commands)) == len(commands)
             assert {int(slot) for slot, frame in commands} == set(range(args.bots))
             if args.ctf:
+                lifts = set(re.findall(r"JKX_BOT_LIFT mover=q3_door_(\d+)", text))
+                if lifts != {"17", "204", "205", "208"}:
+                    raise RuntimeError(f"Incorrect CTF1 ride surfaces or crusher classification: {lifts}")
                 if "huge translation for bounds trace" in text:
                     raise RuntimeError("CTF flag route exceeded Q4's sweep length")
                 assignments = re.findall(r"JKX_BOT_FLAG slot=(\d+) team=([01]) role=(\d+) wp=(-?\d+)", text)

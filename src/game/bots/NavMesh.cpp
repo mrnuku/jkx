@@ -10,6 +10,7 @@
 
 #include "../Game_local.h"
 #include "../mp/ClassicRules.h"
+#include "../jkx/jk2mp/BotRoute.h"
 #include "NavMesh.h"
 
 rvNavMesh					navMesh;
@@ -1862,7 +1863,9 @@ void rvNavMesh::GatherHazards( void ) {
 			continue;
 		}
 
-		bool dangerous = ent->spawnArgs.GetFloat( "damage", "0" ) > 0.0f;
+		// A marked ride surface is not a pain trigger. Retain the lethal
+		// volume check below even for a designated lift.
+		bool dangerous = ent->spawnArgs.GetFloat( "damage", "0" ) > 0.0f && !jkxBotRoute::IsRouteLift( *ent );
 		for ( int i = 0; i < lethalVolumes && !dangerous; i++ ) {
 			const idBounds &below = hazards[i].bounds;
 			if ( !hazards[i].lethal ||

@@ -174,6 +174,10 @@ static_assert( jkx::WaypointStatus( 10000, 10500, 10000, true ) == jkx::routeSta
 static_assert( jkx::WaypointSeenTime( 300, 1500, 0, false ) == 1500 );
 static_assert( jkx::WaypointSeenTime( 300, 1500, jkx::WPFLAG_NOVIS, false ) == 1800 );
 static_assert( jkx::WaypointSeenTime( 300, 1500, 0, true ) == 1800 );
+static_assert( jkx::WaypointOverStop( 94.125f, 72.25f ) );
+static_assert( jkx::WaypointOverStop( 984.125f, 960.25f ) );
+static_assert( !jkx::WaypointOverStop( 99, 100 ) );
+static_assert( !jkx::WaypointOverStop( 164, 100 ) );
 static_assert( jkx::WaitingForNow( 15.9f, 100.1f, true ) );
 static_assert( !jkx::WaitingForNow( 16.0f, 100.1f, true ) );
 static_assert( !jkx::WaitingForNow( 15.9f, 100.0f, true ) );

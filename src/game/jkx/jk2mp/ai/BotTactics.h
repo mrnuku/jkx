@@ -82,6 +82,11 @@ constexpr int WaypointSeenTime( int now, int previous, int flags, bool visible )
 	return visible || ( flags & WPFLAG_NOVIS ) ? now + 1500 : previous;
 }
 
+// CheckForFunc traces 64 units down. Opposite stop bands must not overlap.
+constexpr bool WaypointOverStop( float waypoint, float surface ) {
+	return waypoint >= surface && waypoint - surface < 64;
+}
+
 constexpr bool WaitingForNow( float horizontal, float distance, bool riding ) {
 	return horizontal < 16.0f && distance > 100.0f && riding;
 }
