@@ -229,6 +229,7 @@ static_assert( jkx::BotWeaponCanLead( 3 ) == 0 );
 #include "src/game/jkx/jk3mp/Pistol.h"
 #include "src/game/jkx/jk3mp/SaberContact.h"
 #include "src/game/jkx/jk3mp/DuelResult.h"
+#include "src/game/jkx/jk3mp/PowerDuel.h"
 #include "src/game/jkx/vehicle/Boarding.h"
 #include "src/game/jkx/sp/script/ActorPolicy.h"
 #include "src/game/jkx/sp/script/FramePolicy.h"
@@ -2304,6 +2305,24 @@ constexpr bool AcademyWoundRecovery( ) {
 }
 
 static_assert( AcademyWoundRecovery( ) );
+
+namespace {
+using jkx::duelTeam_t;
+constexpr duelTeam_t waitingDuelists[] = { duelTeam_t::FREE, duelTeam_t::DOUBLE, duelTeam_t::LONE, duelTeam_t::DOUBLE,
+										   duelTeam_t::LONE };
+static_assert( jkx::powerDuelCount_t{ }.InitialTeam( ) == duelTeam_t::DOUBLE );
+static_assert( jkx::powerDuelCount_t{ 0, 1 }.InitialTeam( ) == duelTeam_t::LONE );
+static_assert( jkx::powerDuelCount_t{ 1, 1 }.InitialTeam( ) == duelTeam_t::DOUBLE );
+static_assert( jkx::powerDuelCount_t{ 1, 2 }.InitialTeam( ) == duelTeam_t::LONE );
+static_assert( jkx::NextPowerDuelPlayer( { }, waitingDuelists, 3 ) == -1 );
+static_assert( jkx::NextPowerDuelPlayer( { }, waitingDuelists, 5 ) == 1 );
+static_assert( jkx::NextPowerDuelPlayer( { 0, 2 }, waitingDuelists, 5 ) == 2 );
+static_assert( jkx::NextPowerDuelPlayer( { 1, 1 }, waitingDuelists + 2, 3 ) == 1 );
+static_assert( jkx::NextPowerDuelPlayer( { 1, 2 }, waitingDuelists, 5 ) == -1 );
+static_assert( jkx::PowerDuelHealth( duelTeam_t::LONE, 2, 7, 150, 90 ) == 132 );
+static_assert( jkx::PowerDuelHealth( duelTeam_t::LONE, 3, 0, 200, 80 ) == 150 );
+static_assert( jkx::PowerDuelHealth( duelTeam_t::DOUBLE, 3, 10, 200, 80 ) == 100 );
+}
 
 static_assert( !jkx::DuelWinLimitReached( 100, 0 ) );
 static_assert( !jkx::DuelWinLimitReached( 9, 10 ) );

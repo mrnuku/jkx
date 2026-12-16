@@ -67,11 +67,14 @@
         },
         "jk3mp": {
           "source": [
+            "game/g_session.c:G_InitSessionData",
             "game/g_main.c:G_PowerDuelCount",
+            "game/g_main.c:AddPowerDuelPlayers",
+            "game/g_client.c:ClientSpawn",
             "game/g_main.c:RemovePowerDuelLosers"
           ],
           "classification": "exclusive",
-          "notes": "Abandoned City loaded in native Duel for baking. The info_player_duel1 and info_player_duel2 markers retain lone and paired locations. Admission, seat selection and role health remain open.",
+          "notes": "Abandoned City loaded in native Duel for baking. The info_player_duel1 and info_player_duel2 markers retain lone and paired locations. Native fixtures cover role balance, admission and health decisions. Live assignment, spawning and rotation remain open.",
           "status": {
             "roles": "open",
             "rotation": "open",
