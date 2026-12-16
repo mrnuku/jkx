@@ -5,6 +5,9 @@ class rvBot;
 // Server input state. Player execution still owns all resource and damage decisions.
 class jkxBot {
 public:
+	static bool UsesRoster( );
+	static idStr PlayerDefinition( const char *name );
+	static void FillUserInfoJK3( const char *name, idDict &info );
 	static const idDict *FindProfile( const char *name );
 	static const char *SelectProfile( const char *name, const rvBot *bots );
 	static jkxBot &ForClient( int slot );

@@ -907,12 +907,12 @@ void rvBot::Init( int clientNum, const char *name, int skillOverride, bool requi
 	// out unused characters first, so a full server is a cast rather than eight
 	// copies of the same opponent.  A NULL answer - no roster, or
 	// bot_characters 0 - is normal and leaves the bot on the plain skill curve.
-	if ( !rejoining ) {
+	if ( !rejoining || jkxBot::UsesRoster( ) ) {
 		if ( character ) {
 			botCharacterManager.ReleaseCharacter( character );
 			character = NULL;
 		}
-		if ( gameLocal.GameVariant( ) != jkx::gameVariant_t::JK2MP && bot_characters.GetBool( ) ) {
+		if ( !jkxBot::UsesRoster( ) && bot_characters.GetBool( ) ) {
 			const rvBotCharacter *requestedCharacter = botCharacterManager.FindCharacter( this->name.c_str() );
 
 			if ( requestedCharacter && !requestedCharacter->IsInUse() ) {
@@ -1275,6 +1275,9 @@ every user info update for a bot is topped up here instead.
 */
 void rvBot::FillUserInfo( idDict &info ) {
 	info.Set( "ui_name", name.c_str() );
+	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+		jkxBot::FillUserInfoJK3( name, info );
+	}
 	info.SetBool( "ui_autoJoin", true );
 	info.SetBool( "ui_joined", true );
 	info.Set( "ui_spectate", "Play" );
@@ -11584,13 +11587,13 @@ bool rvBotManager::AddBot( const char *name, int skillLevel, bool requireExactCh
 		gameLocal.Printf( "addbot: skill must be 1 to %d\n", BOT_SKILL_LEVELS );
 		return false;
 	}
-	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+	if ( jkxBot::UsesRoster( ) ) {
 		if ( requireExactCharacter && ( !name || !name[ 0 ] ) ) {
 			return false;
 		}
 		name = jkxBot::SelectProfile( name, bots );
 		if ( !name ) {
-			gameLocal.Printf( "addbot: no matching unused Outcast personality available\n" );
+			gameLocal.Printf( "addbot: no matching unused roster personality available\n" );
 			return false;
 		}
 	} else if ( requireExactCharacter ) {
@@ -11989,6 +11992,10 @@ void rvBotManager::OnSpawnPlayer( int clientNum, bool isBot, const char *botName
 		// A bot re-begun after a map change never goes through AddBot, so this
 		// is the earliest point the new map's navmesh can be built.
 		EnsureNavMesh();
+		// A map transition can bring a server slot from the other roster.
+		if ( jkxBot::UsesRoster( ) && !jkxBot::FindProfile( botName ) ) {
+			botName = jkxBot::SelectProfile( NULL, bots );
+		}
 		bots[clientNum].Init( clientNum, botName, pendingSkill, pendingExactCharacter );
 		return;
 	}
