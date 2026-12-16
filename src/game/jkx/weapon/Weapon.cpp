@@ -56,7 +56,7 @@ void jkxWeapon::FireShot( bool altFire, const fireProfile_t &profile, float powe
 	alternateShot  = altFire;
 	nextAttackTime = gameLocal.time + ( charged ? rule.fireTime : profile.fireTime );
 	PlayShot( altFire );
-	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+	if ( gameLocal.isMultiplayer && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 		gameLocal.Printf( "JKX_FIRE_POSE slot=%d frame=%d weapon=%d alt=%d replay=%d\n", owner->entityNumber,
 						  gameLocal.framenum, owner->GetCurrentWeapon( ), altFire, !gameLocal.isNewFrame );
 	}
@@ -130,7 +130,7 @@ stateResult_t jkxWeapon::State_Idle( const stateParms_t &parms ) {
 	}
 	// Remote usercmds can arrive on either side of the snapshot that
 	// installs the cooldown. Only the authoritative release owns this pose.
-	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && gameLocal.isClient && !owner->IsLocalClient( ) &&
+	if ( gameLocal.isMultiplayer && gameLocal.isClient && !owner->IsLocalClient( ) &&
 		 ReplicatesShot( owner->GetCurrentWeapon( ) ) ) {
 		if ( pendingShot && cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 			gameLocal.Printf( "JKX_REMOTE_CUE slot=%d weapon=%d time=%d deadline=%d alt=%d\n", owner->entityNumber,
