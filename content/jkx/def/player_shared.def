@@ -60,3 +60,8 @@ entityDef damage_arena_fall {
 	"knockback" "0"
 	"push" "0"
 }
+
+entityDef damage_arena_thermal {
+	"inherit" "thermal_direct"
+	"damage" "70"
+}

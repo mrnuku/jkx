@@ -5502,8 +5502,12 @@
         "jk3mp": {
           "source": ["game/g_weapon.c:WP_FireThermalDetonator", "game/g_weapon.c:thermalDetonatorExplode", "game/g_weapon.c:thermalThinkStandard"],
           "classification": "common",
-          "notes": "Shared countdown constants extracted. Academy still enters campaign projectile timing.",
-          "status": {"warning": "open", "impact": "open"},
+          "notes": "Server countdown and impact branch now bypass campaign proximity timing. Exact ticks and receiving-client confirmation need live checks.",
+          "reviewed": ["game/g_weapon.c:WP_FireThermalDetonator", "game/g_weapon.c:thermalDetonatorExplode", "game/g_weapon.c:thermalThinkStandard"],
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/ThermalProjectile.cpp:jkxThermalProjectile::Explode",
+          "fixture": "tools/tests/jkx_mp_prediction.py",
+          "status": {"warning": "partial", "impact": "partial"},
           "reference": "jkx-weapon-source-inventory.md#multiplayer-thermal-countdown"
         }
       }
