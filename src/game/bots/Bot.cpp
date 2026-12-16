@@ -5070,7 +5070,7 @@ bool rvBot::HoldStrafeJump( idPlayer *self, usercmd_t &cmd ) {
 bool rvBot::TryStrafeJump( idPlayer *self, const idVec3 &routeDir, usercmd_t &cmd ) {
 	// Outcast FFA requests jumps for traversal, obstructions and combat.
 	// A clear walking corridor alone is not a jump request.
-	if ( jkxBot::UsesFFACommands( ) ) {
+	if ( jkxBot::UsesArenaCommands( ) ) {
 		return false;
 	}
 	if ( effectiveSkill < BOT_STRAFE_JUMP_MIN_SKILL || strafeJumpActive || dodgeHopActive || airRecovering ||
@@ -10243,8 +10243,8 @@ void rvBot::Think( usercmd_t &cmd ) {
 	// Talking is not an input and does not stop for bot_pause, for death or for
 	// spectating: a bot that was fragged one second after its own kill should
 	// still get the line out.
-	const bool arenaFFA = jkxBot::UsesFFACommands( );
-	if ( arenaFFA ) {
+	const bool arenaCommands = jkxBot::UsesArenaCommands( );
+	if ( arenaCommands ) {
 		jkxBot::ForClient( clientNum ).BeginFrame( cmd );
 	} else {
 		UpdateChat( self );
@@ -10311,7 +10311,7 @@ void rvBot::Think( usercmd_t &cmd ) {
 		ReportProbeGrounding( self );
 		return;
 	}
-	if ( arenaFFA && self->IsType( jkxMultiplayerPlayer::Type ) ) {
+	if ( arenaCommands && self->IsType( jkxMultiplayerPlayer::Type ) ) {
 		const idDict *profile = jkxBot::FindProfile( name.c_str( ) );
 		if ( !profile ) {
 			return;
@@ -10406,7 +10406,7 @@ void rvBot::Think( usercmd_t &cmd ) {
 	// first so a sharp turn cannot rotate the world-space route input away from
 	// a narrow takeoff or landing during the frame it matters most.
 	UpdateMovement( self, cmd );
-	if ( !arenaFFA ) {
+	if ( !arenaCommands ) {
 		UpdateBuying( self );
 		UpdateWeapon( self );
 	}
@@ -12275,7 +12275,7 @@ void rvBotManager::OnPlayerDeath( idPlayer *dead, idPlayer *killer, int methodOf
 	const int killerNum	= killer ? killer->entityNumber : -1;
 	const bool teamKill	= killer && killer != dead && gameLocal.PlayersShareSide() && killer->team == dead->team;
 
-	if ( jkxBot::UsesFFACommands( ) ) {
+	if ( jkxBot::UsesArenaCommands( ) ) {
 		jkxBotPersonality::BotDeathNotify( deadNum, killerNum );
 		if ( bot_debug.GetInteger( ) ) {
 			gameLocal.Printf( "JKX_BOT_DEATH slot=%d killer=%d cause=%d time=%d\n", deadNum, killerNum, methodOfDeath,

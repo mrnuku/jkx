@@ -14,12 +14,12 @@ bool jkxBot::UsesRoster( ) {
 	return variant == jkx::gameVariant_t::JK2MP || variant == jkx::gameVariant_t::JK3MP;
 }
 
-bool jkxBot::UsesFFACommands( ) {
+bool jkxBot::UsesArenaCommands( ) {
 	return UsesRoster( ) && gameLocal.gameType == GAME_DM;
 }
 
 bool jkxBot::UsesRoutes( ) {
-	return gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP || UsesFFACommands( );
+	return gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP || UsesArenaCommands( );
 }
 
 static idStr ProfileKey( const char *name ) {
