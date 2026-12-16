@@ -27,7 +27,7 @@ Each cell shows raw citations · reviewed / eligible definitions by primary sour
 |---|---:|---:|---:|---:|---:|
 | [Player](jkx-player-source-inventory.md) | 33 | 161 · 24/243 · 22/32 | 82 · 43/203 · 21/34 | 154 · 23/361 · 23.13/37 | 89 · 37/341 · 19/34 |
 | [Combat](jkx-combat-source-inventory.md) | 6 | 25 · 4/42 · 4/7 | 14 · 1/28 · 0/7 | 25 · 1/46 · 2/7 | 17 · 0/43 · 1/7 |
-| [World](jkx-world-source-inventory.md) | 20 | 136 · 18/291 · 16.33/27 | 124 · 0/160 · 0/18 | 142 · 4/340 · 10/30 | 130 · 8/280 · 1/20 |
+| [World](jkx-world-source-inventory.md) | 20 | 136 · 18/291 · 16.33/27 | 124 · 0/160 · 0/18 | 142 · 4/340 · 10/30 | 130 · 8/280 · 3/20 |
 | [Presentation](jkx-presentation-source-inventory.md) | 30 | 271 · 18/817 · 11.5/19 | 232 · 36/687 · 4/30 | 271 · 7/896 · 8.5/19 | 234 · 20/875 · 1.33/32 |
 | [Systems](jkx-systems-source-inventory.md) | 7 | 81 · 7/214 · 6.5/10 | 50 · 0/1060 · 0/5 | 117 · 2/762 · 3.5/10 | 62 · 2/1272 · 0/6 |
 | [Npc](jkx-npc-source-inventory.md) | 66 | 603 · 64/703 · 40.17/62 | 0 · N/A · 0/1 | 539 · 27/898 · 27.67/72 | 609 · 0/726 · 0/65 |
@@ -37,7 +37,7 @@ Each cell shows raw citations · reviewed / eligible definitions by primary sour
 | [Force](jkx-force-source-inventory.md) | 23 | 0 · N/A · 6.67/20 | 22 · 40/62 · 7/27 | 0 · N/A · 11.67/25 | 21 · 2/67 · 4.33/29 |
 | [Mission](jkx-mission-source-inventory.md) | 42 | 66 · 34/800 · 35.17/47 | 0 · N/A · 0/2 | 61 · 20/581 · 36.78/58 | 56 · 0/767 · 0/34 |
 | [Network](jkx-network-source-inventory.md) | 11 | 34 · 1/67 · — | 28 · 8/71 · 7/11 | 35 · 1/80 · — | 28 · 4/112 · 4/16 |
-| [Modes](jkx-modes-source-inventory.md) | 17 | 5 · 1/5 · — | 6 · 0/41 · 1/14 | 5 · 0/5 · — | 6 · 1/40 · 1.5/25 |
+| [Modes](jkx-modes-source-inventory.md) | 17 | 5 · 1/5 · — | 6 · 0/41 · 1/14 | 5 · 0/5 · — | 6 · 1/40 · 7/25 |
 | [Bots](jkx-bots-source-inventory.md) | 23 | 0 · N/A · — | 181 · 72/904 · 9/27 | 0 · N/A · — | 175 · 19/915 · 3/29 |
 | [Vehicle](jkx-vehicle-source-inventory.md) | 8 | 10 · 0/10 · 2/4 | 0 · N/A · — | 21 · 0/95 · 12/16 | 3 · 0/78 · 0/8 |
 
@@ -71,7 +71,7 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 | JK2SP | 367 | 244.83 | 32 | 0 | 1.5 | 88.67 | 55 | 0 | 0 | 0 |
 | JK2MP | 296 | 92.5 | 67.5 | 18 | 0 | 118 | 55.5 | 0 | 0 | 0 |
 | JK3SP | 423 | 215.74 | 66.42 | 2 | 1 | 137.83 | 42.93 | 0 | 0 | 0 |
-| JK3MP | 469 | 44.17 | 72.83 | 14 | 0 | 338 | 25.83 | 0 | 0 | 0 |
+| JK3MP | 469 | 51.67 | 67.33 | 14 | 0 | 336 | 30.83 | 0 | 0 | 0 |
 
 ## Academy SP outcome audit
 
@@ -101,7 +101,7 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Player | 19 | 5 | 0 | 0 | 12 | 0 | 0 |
 | Combat | 1 | 0 | 0 | 0 | 6 | 1 | 0 |
-| World | 1 | 2 | 0 | 0 | 17 | 1 | 0 |
+| World | 3 | 2 | 0 | 0 | 15 | 3 | 0 |
 | Presentation | 2 | 11 | 0 | 0 | 22 | 1 | 0 |
 | Systems | 0 | 0 | 0 | 0 | 6 | 0 | 0 |
 | Npc | 0 | 0 | 0 | 0 | 68 | 0 | 0 |
@@ -111,10 +111,10 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 | Force | 5 | 4 | 0 | 0 | 23 | 4 | 0 |
 | Mission | 0 | 0 | 0 | 0 | 35 | 0 | 0 |
 | Network | 4 | 3 | 2 | 0 | 6 | 1 | 0 |
-| Modes | 2 | 16 | 0 | 0 | 8 | 2 | 0 |
+| Modes | 8 | 10 | 0 | 0 | 8 | 5 | 0 |
 | Bots | 3 | 14 | 0 | 0 | 12 | 3 | 0 |
 | Vehicle | 0 | 0 | 4 | 0 | 0 | 0 | 0 |
-| Total | 46 | 76 | 9 | 0 | 345 | 16 | 0 |
+| Total | 54 | 70 | 9 | 0 | 343 | 21 | 0 |
 
 ## Decision ownership
 
@@ -125,7 +125,7 @@ Count each registered outcome once, including partial work. Q4 owns inherited de
 | JK2SP | 20 | 14 | 252 | 0 | 93 | 14 | 0 | 11.9% |
 | JK2MP | 25 | 7 | 133 | 18 | 119 | 4 | 3 | 19.4% |
 | JK3SP | 20 | 19 | 266 | 2 | 145 | 19 | 0 | 12.8% |
-| JK3MP | 23 | 15 | 84 | 9 | 345 | 15 | 0 | 31.1% |
+| JK3MP | 23 | 15 | 86 | 9 | 343 | 15 | 0 | 30.6% |
 
 Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+JKX / JKX counts. A dash means no attributed outcomes.
 
@@ -145,7 +145,7 @@ Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+
 | [Systems](jkx-systems-source-inventory.md) | 3 / 2 / 1 | — | 1 / 3 / 0 | — |
 | [Vehicle](jkx-vehicle-source-inventory.md) | 0 / 0 / 2 | — | 0 / 1 / 7 | — |
 | [Weapon](jkx-weapon-source-inventory.md) | 0 / 0 / 28 | 0 / 0 / 23 | 0 / 0 / 40 | 0 / 0 / 22 |
-| [World](jkx-world-source-inventory.md) | 3 / 0 / 16 | — | 3 / 4 / 3 | 2 / 0 / 1 |
+| [World](jkx-world-source-inventory.md) | 3 / 0 / 16 | — | 3 / 4 / 3 | 2 / 0 / 3 |
 
 ### Academy ownership planning
 
