@@ -356,7 +356,7 @@ def check_team_targets(text, bots):
     return enemies
 
 
-def check_academy_profiles(names, expected, authority, peer):
+def check_academy_profiles(names, expected, authority, peer, team_game):
     """Match network definitions with the selected roster, even for shared meshes."""
     if len(names) != expected or len(set(names)) != expected:
         raise RuntimeError(f"Unexpected Academy roster: {names}")
@@ -371,10 +371,25 @@ def check_academy_profiles(names, expected, authority, peer):
         if fields["bot_name"] != name:
             raise RuntimeError(f"Inconsistent roster identity for {name}")
         stem = fields["bot_model"].lower()
-        body = f"JKX_BOT_BODY slot={slot} def=player_bot_jk3_{key.lower()} model=mp3bot_{stem}_default_model voice=jk3mp/voice/{key}/death"
+        skin = "default"
+        if team_game:
+            teams = re.findall(rf"JKX_LOADOUT slot={slot} .* team=([01])", authority)
+            if not teams:
+                raise RuntimeError(f"No team assignment for {name}")
+            skin = ("red", "blue")[int(teams[-1])]
+        body = f"JKX_BOT_BODY slot={slot} def=player_bot_jk3_{key.lower()} model=mp3bot_{stem}_"
         hilts = f'JKX_HILTS slot={slot} primary={fields["saber1"]} secondary={fields["saber2"]} '
         for text in (authority, peer):
-            if text is not None and (body not in text or hilts not in text):
+            if text is not None and team_game:
+                applied = re.findall(rf"JKX_PLAYER_BODY slot={slot} model=(\S+) voice=(\S+) joints=(\d+)", text)
+                target = (f"mp3bot_{stem}_{skin}_model", f"jk3mp/voice/{key}/death", "54")
+                if not applied or applied[-1] != target:
+                    raise RuntimeError(f"Incorrect final team binding for {name}: {applied} vs {target}")
+            # Server Spawn precedes the team assignment. Validate the final
+            # JKX_PLAYER_BODY above and keep the initial identity check separate.
+            initial = "(?:red|blue|default)" if team_game else "default"
+            binding = rf"{re.escape(body)}{initial}_model voice=jk3mp/voice/{re.escape(key)}/death"
+            if text is not None and (not re.search(binding, text) or hilts not in text):
                 raise RuntimeError(f"Missing {body} or {hilts} on {'server' if text is authority else 'client'}")
         if f"JKX_LOADOUT slot={slot} " not in authority or f"JKX_FFA_START slot={slot} " not in authority:
             raise RuntimeError(f"Missing accepted player inventory for {name}")
@@ -500,7 +515,7 @@ def main():
             assert counts["bots"] == args.names
         if args.academy:
             remote = capture.read_text(errors="replace") if client else None
-            check_academy_profiles(counts["bots"], args.bots, text, remote)
+            check_academy_profiles(counts["bots"], args.bots, text, remote, args.team or args.ctf)
             waypoints = 84 if duel else 177 if args.ctf else 1707
             assert f"JK3MP bot trail: {waypoints} waypoints" in text
             if remote is not None:

@@ -1496,9 +1496,27 @@ def check_academy_attack_bindings():
         if len(paths) != 1 or not (game / paths[0]).is_file():
             raise RuntimeError(f"Academy player attack binding {name}: {paths}")
     bodies = (game / "def/jk3mp_models.def").read_text()
+    bodies += (game / "def/jk3mp_team_models.def").read_text()
     models = re.findall(r"^model (mp3bot_\S+)\s*\{([^}]*)\}", bodies, re.M)
     if not models or any("inherit jaden_model" not in body for _, body in models):
         raise RuntimeError("Missing Academy multiplayer player library")
+    skeletons = {}
+    for model, body in models:
+        mesh = re.search(r"^mesh (\S+)", body, re.M)
+        if not mesh or Path(mesh[1]).stem + "_model" != model:
+            raise RuntimeError(f"Incorrect Academy mesh for {model}")
+        text = (game / mesh[1]).read_text()
+        joints = re.findall(r'^"([^"]+)" (-?\d+) \(', text, re.M)
+        if len(joints) != 54 or model in skeletons:
+            raise RuntimeError(f"Missing joints or duplicate model for {model}")
+        skeletons[model] = joints
+    defaults = [key.removesuffix("_default_model") for key in skeletons if key.endswith("_default_model")]
+    if len(defaults) != 41 or len(models) != len(defaults) * 3:
+        raise RuntimeError(f"Unexpected Academy body count {len(defaults)} in {len(models)}")
+    for stem in defaults:
+        for skin in ("red", "blue"):
+            if skeletons.get(f"{stem}_{skin}_model") != skeletons[f"{stem}_default_model"]:
+                raise RuntimeError(f"Incompatible Academy team skeleton {stem}/{skin}")
     print("Academy attack bindings", len(models), "models")
 
 
@@ -1602,6 +1620,9 @@ def academy_spawn(args):
                 del settings[name]
         models = (("alora/default", "alora", "Alora"), ("TAVION_NEW", "tavion_new", "Tavion"),
                   ("unknown_model", "kyle", "Kyle_Katarn"), ("luke", "luke", "Luke_Skywalker"))
+        if args.academy_models and (args.academy_teams or args.academy_skins):
+            # Request the opposite of the assigned team. FFA should keep the request.
+            models = (("alora/blue", "alora", "Alora"), ("TAVION_NEW/RED", "tavion_new", "Tavion"), *models[2:])
         for i in range(1, args.clients + 1):
             role = f"client{i}"
             game = OUT / role / "jkx"
@@ -1652,7 +1673,12 @@ def academy_spawn(args):
                 data = peer.read_text(errors="replace")
                 for slot, (_, model, voice) in enumerate(models[:args.clients]):
                     choices = re.findall(rf"JKX_PLAYER_BODY slot={slot} model=(\S+) voice=(\S+) joints=(\d+)", data)
-                    expected = (f"mp3bot_{model}_default_model", f"jk3mp/voice/{voice}/death", "54")
+                    skin = "default"
+                    if args.academy_teams:
+                        skin = ("red", "blue")[slot % 2]
+                    elif args.academy_skins and slot < 2:
+                        skin = ("blue", "red")[slot]
+                    expected = (f"mp3bot_{model}_{skin}_model", f"jk3mp/voice/{voice}/death", "54")
                     if not choices or choices[-1] != expected:
                         raise RuntimeError(f"Academy body on {peer} slot {slot}: {choices}, wanted {expected}")
                 print("Academy bodies and voices", peer, args.clients)
@@ -3750,6 +3776,7 @@ if __name__ == "__main__":
     parser.add_argument("--pistol-contact", action="store_true")
     parser.add_argument("--punch-contact", action="store_true")
     parser.add_argument("--academy-melee", action="store_true")
+    parser.add_argument("--academy-skins", action="store_true", help="Request red and blue Academy roster skins")
     parser.add_argument("--academy-models", action="store_true")
     parser.add_argument("--academy-hilts", action="store_true")
     scenario.add_argument("--academy-stores", action="store_true")
@@ -3785,6 +3812,8 @@ if __name__ == "__main__":
     if args.academy_melee and (args.academy_spawn != "ffa2" or args.academy_combat or args.academy_teams
                                or args.academy_hilts or args.academy_restrictions):
         parser.error("--academy-melee requires ordinary FFA2 starts")
+    if args.academy_skins:
+        args.academy_models = True
     if args.academy_models and args.academy_spawn != "ffa2":
         parser.error("--academy-models requires --academy-spawn ffa2")
     if args.academy_spawn == "ctf1" and (args.clients not in (2, 4) or args.academy_combat or args.academy_hilts or args.academy_teams):

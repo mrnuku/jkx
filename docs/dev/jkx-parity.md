@@ -71,7 +71,7 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 | JK2SP | 367 | 244.83 | 32 | 0 | 1.5 | 88.67 | 55 | 0 | 0 | 0 |
 | JK2MP | 294 | 92.5 | 65.5 | 18 | 0 | 118 | 55.5 | 0 | 0 | 0 |
 | JK3SP | 423 | 215.74 | 66.42 | 2 | 1 | 137.83 | 42.93 | 0 | 0 | 0 |
-| JK3MP | 467 | 17.83 | 56.67 | 14.5 | 0 | 378 | 25.83 | 0 | 0 | 0 |
+| JK3MP | 467 | 17.83 | 57.17 | 14 | 0 | 378 | 25.83 | 0 | 0 | 0 |
 
 ## Academy SP outcome audit
 
@@ -99,7 +99,7 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 
 | Subsystem | Implemented | Partial | Missing | Blocked | Open | Recorded | Verified |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Player | 0 | 1 | 1 | 0 | 34 | 0 | 0 |
+| Player | 0 | 2 | 0 | 0 | 34 | 0 | 0 |
 | Combat | 1 | 0 | 0 | 0 | 6 | 1 | 0 |
 | World | 1 | 2 | 0 | 0 | 17 | 1 | 0 |
 | Presentation | 1 | 0 | 0 | 0 | 31 | 1 | 0 |
@@ -114,7 +114,7 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 | Modes | 2 | 13 | 0 | 0 | 10 | 2 | 0 |
 | Bots | 3 | 14 | 0 | 0 | 12 | 3 | 0 |
 | Vehicle | 0 | 0 | 4 | 0 | 0 | 0 | 0 |
-| Total | 19 | 58 | 10 | 0 | 385 | 16 | 0 |
+| Total | 19 | 59 | 9 | 0 | 385 | 16 | 0 |
 
 ## Decision ownership
 
@@ -125,7 +125,7 @@ Count each registered outcome once, including partial work. Q4 owns inherited de
 | JK2SP | 20 | 14 | 252 | 0 | 93 | 14 | 0 | 11.9% |
 | JK2MP | 25 | 6 | 130 | 18 | 119 | 3 | 3 | 19.3% |
 | JK3SP | 20 | 19 | 266 | 2 | 145 | 19 | 0 | 12.8% |
-| JK3MP | 5 | 14 | 58 | 10 | 385 | 14 | 0 | 24.7% |
+| JK3MP | 5 | 14 | 59 | 9 | 385 | 14 | 0 | 24.4% |
 
 Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+JKX / JKX counts. A dash means no attributed outcomes.
 
@@ -139,7 +139,7 @@ Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+
 | [Modes](jkx-modes-source-inventory.md) | — | 0 / 0 / 1 | — | 0 / 10 / 5 |
 | [Network](jkx-network-source-inventory.md) | — | 4 / 2 / 4 | — | 1 / 1 / 2 |
 | [Npc](jkx-npc-source-inventory.md) | 0 / 1 / 45 | — | 0 / 0 / 37 | — |
-| [Player](jkx-player-source-inventory.md) | 12 / 5 / 7 | 18 / 0 / 6 | 14 / 4 / 16 | 0 / 0 / 1 |
+| [Player](jkx-player-source-inventory.md) | 12 / 5 / 7 | 18 / 0 / 6 | 14 / 4 / 16 | 0 / 0 / 2 |
 | [Presentation](jkx-presentation-source-inventory.md) | 0 / 0 / 14 | 0 / 0 / 16 | 0 / 0 / 11 | 0 / 0 / 1 |
 | [Saber](jkx-saber-source-inventory.md) | 0 / 0 / 41 | 0 / 0 / 40 | 0 / 0 / 40 | 0 / 0 / 8 |
 | [Systems](jkx-systems-source-inventory.md) | 3 / 2 / 1 | — | 1 / 3 / 0 | — |
