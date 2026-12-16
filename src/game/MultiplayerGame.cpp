@@ -13061,11 +13061,10 @@ bool idMultiplayerGame::EnoughClientsToPlay() {
 			}
 		}
 
-		// Academy CheckTournament fills live vacancies. Preserve the remaining
-		// player's health and match clock while the next challenger takes a seat.
-		if ( !rvDuelGameState::PowerDuel( ) && contenders == 1 &&
-			 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && gameState->GetMPGameState( ) == GAMEON &&
-			 !IsManagedMatch( ) ) {
+		// CheckTournament handles Academy vacancies while play continues.
+		// CheckAbortGame still ends a session without an active human.
+		if ( contenders > 0 && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP &&
+			 gameState->GetMPGameState( ) == GAMEON && !IsManagedMatch( ) ) {
 			return true;
 		}
 		return contenders >= rvDuelGameState::SeatCount( );

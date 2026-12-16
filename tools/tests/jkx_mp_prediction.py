@@ -1086,6 +1086,39 @@ def academy_duel_drop(jobs, clients, log, departing):
     print("Duel disconnect", departing, "winner", opponent if opponent >= 0 else "none")
 
 
+def academy_power_drop(jobs, clients, log, departing):
+    """Drop a live duelist or a queued observer while the remaining peers sample the match."""
+    for slot, path in enumerate(clients):
+        action = ("disconnect\n" if slot == departing else
+                  "waitMsec 500\nopenq4_reportMPState\n" * 22 + "echo POWER_DROP_END\n")
+        # A waiting double must not replace a single departed partner mid-round.
+        request = "duelteam double\n" if slot == 3 and departing in (0, 2) else ""
+        (path.parent.parent / "duel_action.cfg").write_text(
+            'set duelPump ""\n' + request + 'waitMsec 4000\nopenq4_reportMPState\nwaitMsec 1500\n' + action)
+    for slot, path in enumerate(clients):
+        if slot == departing:
+            continue
+        wait(jobs[slot + 1], path, "POWER_DROP_END", timeout=60, server=jobs[0])
+        reports = path.read_text(errors="replace").split("MP_STATE time=")[-23:]
+        phases = [int(re.search(r" phase=(\d+) ", r.splitlines()[0])[1]) for r in reports]
+        if phases != [3] * 23 or any(f"JKX_DUEL_RECORD slot={slot} wins=0 losses=0" not in r for r in reports):
+            raise RuntimeError(f"Unintended transition or score on slot {slot} {phases}")
+        expected = ["3" if departing == 1 else "1", "-1" if departing == 0 else "0",
+                    "-1" if departing == 2 else "2"]
+        spectator = int(str(slot) not in expected)
+        if (f"JKX_POWER_DUEL slot={slot} lone={expected[0]} pair={expected[1]},{expected[2]} "
+                f"spectator={spectator}") not in reports[-1]:
+            raise RuntimeError(f"Bad Power Duel roster {reports[-1][:450]}")
+    authority = log.read_text(errors="replace")
+    _, marker, after = authority.partition(f"client {departing} disconnected")
+    if departing in (0, 2) and "JKX_DUEL_TEAM slot=3 role=2" not in authority:
+        raise RuntimeError("No waiting double during partial departure")
+    starts = re.findall(r"JKX_DUEL_START slot=(\d+)", after)
+    if not marker or "JKX_POWER_RESULT" in authority or sorted(starts) != (["0", "2", "3"] if departing == 1 else []):
+        raise RuntimeError(f"Unexpected spawn wave after Power Duel disconnect {starts}")
+    print("Power Duel departure", departing, "respawns", starts, "no review or record change")
+
+
 def academy_power_timeout(jobs, clients, log):
     """Wait for an unscored time limit and verify the lone seat changes on restart."""
     for path in clients:
@@ -1328,6 +1361,8 @@ def academy_spawn(args):
             clients.append(path)
             token = "JKX_MOVE client=0" if args.team_power and i == 1 else "ACADEMY_SPAWN_END"
             wait(client, path, token, timeout=420, server=server)
+        if args.power_drop is not None:
+            return academy_power_drop(jobs, clients, log, args.power_drop)
         if args.power_timeout:
             return academy_power_timeout(jobs, clients, log)
         if args.power_roles:
@@ -3330,6 +3365,7 @@ if __name__ == "__main__":
     scenario.add_argument("--academy-pickup", action="store_true")
     scenario.add_argument("--team-power", choices=("energy", "heal"))
     duel_test = parser.add_mutually_exclusive_group()
+    duel_test.add_argument("--power-drop", type=int, choices=range(4))
     duel_test.add_argument("--power-timeout", action="store_true")
     duel_test.add_argument("--power-roles", action="store_true")
     duel_test.add_argument("--power-rounds", action="store_true")
@@ -3340,7 +3376,7 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if (args.duel_series or args.duel_draw or args.duel_drop is not None) and (args.academy_spawn != "duel8" or args.clients != 3):
         parser.error("Duel rotation requires --academy-spawn duel8 --clients 3")
-    if args.power_rounds or args.power_roles or args.power_timeout:
+    if args.power_rounds or args.power_roles or args.power_timeout or args.power_drop is not None:
         args.power_duel = True
         if args.clients != 4:
             parser.error("Power Duel round rotation needs four clients")

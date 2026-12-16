@@ -216,6 +216,12 @@ void rvDuelGameState::AddPowerDuelPlayers( ) {
 			total.Add( role );
 		}
 	}
+	// CheckTournament reopens a live lineup only when an entire side is missing.
+	// Losing one partner leaves the remaining pair member in play.
+	if ( currentState == GAMEON && active.loners && active.doubles ) {
+		return;
+	}
+	const bool reset = currentState == GAMEON && !eliminated[ 0 ] && !eliminated[ 1 ] && !eliminated[ 2 ];
 	while ( !active.Complete( ) ) {
 		jkx::duelTeam_t waiting[ MAX_CLIENTS ];
 		for ( int i = 0; i < queue.Num( ); i++ ) {
@@ -232,6 +238,13 @@ void rvDuelGameState::AddPowerDuelPlayers( ) {
 		queue.RemoveIndex( next );
 		active.Add( role );
 		static_cast<idPlayer *>( gameLocal.entities[ slot ] )->forceRespawn = true;
+	}
+	if ( reset ) {
+		// G_ResetDuelists starts the restored lineup together. Use the same
+		// server spawn pass as the promoted player without scoring deaths.
+		for ( int slot : contenders ) {
+			static_cast<idPlayer *>( gameLocal.entities[ slot ] )->forceRespawn = true;
+		}
 	}
 }
 
