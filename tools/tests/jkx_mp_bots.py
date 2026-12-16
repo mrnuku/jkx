@@ -509,6 +509,12 @@ def main():
         counts = {key: text.count("JKX_" + key + " ") for key in
                   ("PICKUP", "BOT_TARGET", "SHOT", "CAST", "GRIP", "LIGHTNING", "BOT_DEATH", "BOT_CHAT", "FFA_START",
                    "BOT_RETREAT", "SEEKER_USE", "SEEKER_FIRE", "SHIELD_USE", "SHIELD_FIELD")}
+        hops = re.findall(r"JKX_BOT_HOP slot=(\d+) time=(\d+) selected=(\d+) unstick=(\d+) dodge=(\d+)", text)
+        counts["route_hops"] = len(hops)
+        for slot, now, selected, until, dodge in hops:
+            if int(dodge) and int(until) > int(now):
+                # Q4 arms a 900 ms recovery window only after a 700 ms progress sample.
+                assert int(until) - 900 > int(selected) + 700, (slot, now, selected, until)
         counts["cuts"] = len(set(re.findall(r"JKX_CUT slot=(\d+) .*?start=(\d+) .*?clip=BOTH_A", text)))
         counts["bots"] = re.findall(r"addbot: '([^']+)' joined as client", text)
         if args.names:
