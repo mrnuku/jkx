@@ -2,6 +2,22 @@
 
 Source baseline is JKX `c85e45553` and Outcast single-player OpenJK `260c59c2`. Retail runs IBI instructions through a sequencer and task manager. JKX translates supported instructions to native Q4 script at conversion time. At runtime a runner calls the generated function, an SDK thread owns its execution, and entities perform the requested operations. A matching event name alone does not establish equivalent behavior.
 
+## Shared SP signal and cinematic skip review
+
+Comparing Raven JK2 `85f5846` and JK3 `d71d53e` with the first OpenJK imports and clean `260c59c2` on 2026-12-16 found no body changes within each title’s three registered source functions.
+
+### Signal ownership
+
+Both task managers publish before completing the task and consume only when a named signal exists. Repeated publication overwrites a single entry. Outcast uses its owning ICARUS instance and Academy passes the interface explicitly. Both use case-sensitive string keys. The [translator](../../src/tools/q3converter/Q3Icarus.cpp "WriteIcarusBody") emits a publish call or a frame wait loop. The [shared event](../../src/game/jkx/sp/script/AffectEvents.inl "idEntity::Event_ScriptSignal") converts name bytes to hex so the world dictionary preserves case distinctions. A miss returns zero without deleting anything. Success removes the entry before returning one.
+
+The two mapped branches share one event. The save path is a native equivalent for the stored latch. Both retail instances serialize their signals. JKX serializes the world entity’s spawn arguments in [Save](../../src/game/Entity.cpp "idEntity::Save") and [Restore](../../src/game/Entity.cpp "idEntity::Restore"). This source finding covers supported literal names. It does not qualify the pending-across-save runtime case.
+
+### Skip registration
+
+Both retail setters clear on either `none` or `NULL` without regard to case. Both `g_active.cpp` consumers run the named callback once and clear the binding. Buffer sizes and the run-script interface differ. JKX [formats the SET](../../src/tools/q3converter/Q3Icarus.cpp "FormatCinematicSkip"), dispatches through the thread event and registers one scoped runner. [SkipCinematic](../../src/game/Game_local.cpp "idGameLocal::SkipCinematic") clears ownership before cancellation and callback execution.
+
+**Partial in both titles.** Literal dependency discovery ignores both clear tokens, but the formatter converts only `null` to an empty name. It canonicalizes `none` to `scripts/none.ibi`. In the absence of that runner registration fails, the generated script returns early and the previous callback can remain set. Existing successful authored skip tests do not establish this case.
+
 ## Function crosswalk
 
 Each row follows one responsibility from the retail owner through the corresponding JKX entry and its consumers. The relationships below describe source behavior. The [single-player evidence](jkx-sp-sourcemap.md) records gameplay observations separately.
