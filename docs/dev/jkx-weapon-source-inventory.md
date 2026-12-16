@@ -444,3 +444,9 @@ On f28190481, 95 slot-12 trigger samples left the deadline at zero. With the new
 On c107afe83 both opposite starting orientations produced the correct two punches but neither damaged the opponent. At a separation of roughly 30 units the initial six-unit hull already overlaps the target. Native Q4 Translation calls ContentsTrm for a stationary test. Testing the initial hull before sweeping the eight-unit segment preserved the retail reach. On the staged build the two-client Academy Pit fixture at 100 ms matched frames 1642 and 1667. Owner, server and remote observed BOTH_MELEE1 then BOTH_MELEE2. Server damage was 10 then 12 with zero armor spent on both contacts.
 
 The staged Yavin1b equipment regression on 0a64288cf retained BOTH_MELEE2 on both channels when stationary, BOTH_MELEE1 over BOTH_LAND1 in motion and BOTH_STAND2 after the switch. Seeker restore and inventory checks passed in the same run.
+
+## Multiplayer holdable execution
+
+[Holdable.h](../../src/game/jkx/mp/Holdable.h) now owns the common multiplayer use impulses, eligibility and capped heal calculation. No campaign inventory enters the MP command path. Both retail g_active.c implementations consume commands through holdable eligibility and g_items.c item use. The move preserves the previous 100 point cap for comparison. Academy instead uses MedPackGive with 25 for HI_MEDPAC and 50 for HI_MEDPAC_BIG. These are separate from item_medpak_instant. Both bot policies request the normal pack at health 50 or less.
+
+The first two-client JK2MP Pit run reached the first use at 110 health during spawn decay. The server and owner retained the canister, then restored 14 from 86. The fixture expected exactly 100 on the first attempt. Gating on full health in the pickup life exposed a second issue. A joining spectator occupied the other start and the server telefragged the waiting player. Neither result qualifies the three-use assertion.

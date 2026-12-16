@@ -1,7 +1,7 @@
 #include "../../../Game_local.h"
 #include "../../../bots/Bot.h"
 #include "../Player.h"
-#include "../../jk2mp/Holdable.h"
+#include "../Holdable.h"
 #include "../../jk2mp/BotRoute.h"
 #include "../../jk2mp/ai/BotCombat.h"
 #include "../../jk2mp/ai/BotTactics.h"
