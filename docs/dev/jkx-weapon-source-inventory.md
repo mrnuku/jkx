@@ -483,3 +483,9 @@ Outcast MP selection passes through the weapon profile, [multiplayer overrides](
 | SeekerDroneUpdate | The [personal seeker](../../src/game/jkx/jk2mp/SeekerDrone.cpp "jkxSeekerDrone::Think") follows the owner for a 30-second lifetime and stops firing in the last five seconds. The [historical record](jkx-mp-parity.md#ffa-seeker-deployment) supersedes the missing classification. |
 
 [GetAttackMuzzle](../../src/game/Weapon.cpp "rvWeapon::GetAttackMuzzle") resolves the launch point. The supported bolt branch corrects obstruction before native launch. Engine collision resolves travel impacts independently of campaign and multiplayer overrides. The [shared presenter](jkx-presentation-source-inventory.md#academy-multiplayer-bolt-layers) serves both MP titles. Outcast observer charge levels still require a dedicated check.
+
+## Outcast single-player reconciliation
+
+Source comparison. [Weapon_Combat](../../src/game/Player.cpp "idPlayer::Weapon_Combat") calls PutAway, waits for holstering and raises the requested weapon. PM_BeginWeaponChange adds 200 ms to the retail weapon timer. The native holster wait does not establish that delay or every interrupt window.
+
+W13 splits charge selection from [AltRadiusDamage](../../src/game/jkx/weapon/BoltProjectile.cpp "jkxBoltProjectile::AltRadiusDamage"). Both implementations use elapsed milliseconds divided by 1300, cubed and scaled by 200 units. The previous shell radius excludes old hits on 50 ms updates. Native projectile collision includes a JKX saber guard decision before ordinary damage. Redirection and detonation ordering across all projectile types remains partial. W08 reaches world presentation independently of the shooter view, as described in the presentation inventory.

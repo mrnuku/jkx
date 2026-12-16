@@ -5573,13 +5573,20 @@
       "variants": {
         "jk2sp": {
           "decisionOwner": "JKX",
-          "source": ["game/wp_bryar_pistol.cpp:WP_FireBryarPistol"],
+          "source": [
+            "game/wp_bryar_pistol.cpp:WP_FireBryarPistol"
+          ],
           "classification": "specialized",
-          "notes": "W08 separates held charge from impact presentation.",
-          "status": {"release": "implemented", "remote": "open"},
-          "reference": "jkx-sp-parity.md#bryar-pistol",
+          "notes": "W08 release feeds shared world projectile presentation independent of the observing view. No new observer capture.",
+          "status": {
+            "release": "implemented",
+            "remote": "implemented"
+          },
+          "reference": "jkx-weapon-source-inventory.md#outcast-single-player-reconciliation",
           "owner": "src/game/jkx/weapon/WeaponBryar.cpp:jkxWeaponBryar::FireBryarPistol",
-          "reviewed": ["game/wp_bryar_pistol.cpp:WP_FireBryarPistol"]
+          "reviewed": [
+            "game/wp_bryar_pistol.cpp:WP_FireBryarPistol"
+          ]
         },
         "jk2mp": {
           "decisionOwner": "JKX",
@@ -9516,12 +9523,12 @@
             "cgame/FX_BryarPistol.cpp:FX_BryarProjectileThink"
           ],
           "classification": "common",
-          "notes": "The live bolt updates its own layers and reads bolt_charge. All charge and observer combinations remain unqualified.",
+          "notes": "The launched world bolt selects a charged profile and extra layers by bolt_charge independently of view ownership. Observer imagery remains unqualified.",
           "status": {
             "flight": "implemented",
-            "charge": "partial"
+            "charge": "implemented"
           },
-          "reference": "jkx-presentation-source-inventory.md#academy-campaign-paths",
+          "reference": "jkx-presentation-source-inventory.md#outcast-single-player-reconciliation",
           "owner": "src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::Present@1",
           "decisionOwner": "JKX"
         },
@@ -9926,13 +9933,23 @@
       "variants": {
         "jk2sp": {
           "decisionOwner": "JKX",
-          "source": ["game/wp_demp2.cpp:WP_DEMP2_AltFire", "game/wp_demp2.cpp:DEMP2_AltRadiusDamage", "game/wp_demp2.cpp:WP_DEMP2_MainFire"],
+          "source": [
+            "game/wp_demp2.cpp:WP_DEMP2_AltFire",
+            "game/wp_demp2.cpp:DEMP2_AltRadiusDamage",
+            "game/wp_demp2.cpp:WP_DEMP2_MainFire"
+          ],
           "classification": "specialized",
-          "notes": "W13 The retail damage formula requires more than a shot-power argument.",
-          "status": {"charge": "implemented", "radius": "open"},
-          "owner": "src/game/jkx/weapon/WeaponDEMP2.cpp:jkxWeaponDEMP2::ProcessTrigger",
-          "reference": "jkx-weapon-source-inventory.md",
-          "reviewed": ["game/wp_demp2.cpp:WP_DEMP2_AltFire", "game/wp_demp2.cpp:DEMP2_AltRadiusDamage"]
+          "notes": "W13 The retail damage formula requires more than a shot-power argument. AltRadiusDamage advances a cubic 200-unit shell over 1300 ms in 50 ms steps.",
+          "status": {
+            "charge": "implemented",
+            "radius": "implemented"
+          },
+          "owner": "src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::AltRadiusDamage",
+          "reference": "jkx-weapon-source-inventory.md#outcast-single-player-reconciliation",
+          "reviewed": [
+            "game/wp_demp2.cpp:WP_DEMP2_AltFire",
+            "game/wp_demp2.cpp:DEMP2_AltRadiusDamage"
+          ]
         },
         "jk2mp": {
           "source": [
@@ -12494,11 +12511,20 @@
       "outcomes": {"native": "Check crouch and standing headroom"},
       "variants": {
         "jk2sp": {
-          "source": ["game/bg_pmove.cpp:PM_CheckDuck"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"native": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pmove.cpp:PM_CheckDuck"
+          ],
+          "classification": "native",
+          "notes": "Native crouch state and headroom trace select bounds before movement.",
+          "status": {
+            "native": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#outcast-single-player-reconciliation",
+          "decisionOwner": "Q4",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::CheckDuck",
+          "reviewed": [
+            "game/bg_pmove.cpp:PM_CheckDuck"
+          ]
         },
         "jk2mp": {
           "decisionOwner": "Q4",
@@ -12671,11 +12697,20 @@
       "outcomes": {"native": "Consume view input under native angle constraints"},
       "variants": {
         "jk2sp": {
-          "source": ["game/bg_pangles.cpp:PM_UpdateViewAngles"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"native": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pangles.cpp:PM_UpdateViewAngles"
+          ],
+          "classification": "native",
+          "notes": "Native command angles and pitch limits drive view input.",
+          "status": {
+            "native": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#outcast-single-player-reconciliation",
+          "decisionOwner": "Q4",
+          "owner": "src/game/Player.cpp:idPlayer::UpdateViewAngles",
+          "reviewed": [
+            "game/bg_pangles.cpp:PM_UpdateViewAngles"
+          ]
         },
         "jk2mp": {
           "decisionOwner": "Q4",
@@ -12762,11 +12797,23 @@
       "outcomes": {"select": "Lower and raise on a requested switch", "windows": "Match exact interrupt and timing windows"},
       "variants": {
         "jk2sp": {
-          "source": ["game/bg_pmove.cpp:PM_BeginWeaponChange", "game/bg_pmove.cpp:PM_FinishWeaponChange"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"select": "open", "windows": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "source": [
+            "game/bg_pmove.cpp:PM_BeginWeaponChange",
+            "game/bg_pmove.cpp:PM_FinishWeaponChange"
+          ],
+          "classification": "native",
+          "notes": "Native put-away, holster and raise execute the switch. Retail duration and abort conditions differ from a holster wait.",
+          "status": {
+            "select": "implemented",
+            "windows": "partial"
+          },
+          "reference": "jkx-weapon-source-inventory.md#outcast-single-player-reconciliation",
+          "decisionOwner": "Q4",
+          "owner": "src/game/Player.cpp:idPlayer::Weapon_Combat",
+          "reviewed": [
+            "game/bg_pmove.cpp:PM_BeginWeaponChange",
+            "game/bg_pmove.cpp:PM_FinishWeaponChange"
+          ]
         },
         "jk2mp": {
           "decisionOwner": "JKX",
@@ -13128,12 +13175,17 @@
       "outcomes": {"rule": "Avoid integrating platform displacement twice on wake"},
       "variants": {
         "jk2sp": {
-          "source": ["game/g_mover.cpp:G_RunMover"],
-          "classification": "unresolved",
-          "notes": "PX04. A dormant monster skips physics evaluation. The translated hull must not integrate the same push again on wake. This Q4 safeguard is independent of route selection.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md",
-          "owner": "src/game/physics/Physics_Monster.cpp:idPhysics_Monster::SetPushed"
+          "source": [
+            "game/g_mover.cpp:G_RunMover"
+          ],
+          "classification": "native",
+          "notes": "The JKX dormant guard explicitly clears pushVelocity after the hull has moved. The upstream implementation accumulates the translation.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/game/physics/Physics_Monster.cpp:idPhysics_Monster::SetPushed",
+          "decisionOwner": "JKX"
         },
         "jk2mp": {
           "excluded": "This outcome concerns campaign actors or script state.",
@@ -13303,12 +13355,17 @@
       "outcomes": {"rule": "Compare damage direction and view response"},
       "variants": {
         "jk2sp": {
-          "source": ["cgame/cg_playerstate.cpp:CG_DamageFeedback"],
-          "classification": "unresolved",
-          "notes": "CX02. Additional JKX feedback. Contact is in world space at hit time, then stored relative to a posed joint. It supplements view damage feedback and does not replace the retail directional decision.",
-          "status": {"rule": "open"},
-          "reference": "jkx-presentation-source-inventory.md",
-          "owner": "src/game/jkx/gamesys/ShieldImpact.inl:idPlayerView::AddShieldHit"
+          "source": [
+            "cgame/cg_playerstate.cpp:CG_DamageFeedback"
+          ],
+          "classification": "native",
+          "notes": "Native local-direction kick supplies view feedback. Retail damage direction, scaling and timing are not established.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-presentation-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/game/PlayerView.cpp:idPlayerView::DamageImpulse",
+          "decisionOwner": "Q4"
         },
         "jk2mp": {
           "source": ["cgame/cg_playerstate.c:CG_DamageFeedback"],
@@ -15535,12 +15592,20 @@
       "outcomes": {"rule": "Recover from a solid start"},
       "variants": {
         "jk2sp": {
-          "source": ["game/bg_pmove.cpp:PM_CorrectAllSolid"],
-          "classification": "unresolved",
-          "notes": "Q4 supplies the physics operation. Compare campaign entry conditions and state changes separately.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md",
-          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::CorrectAllSolid"
+          "source": [
+            "game/bg_pmove.cpp:PM_CorrectAllSolid"
+          ],
+          "classification": "native",
+          "notes": "Native all-solid fallback can synthesize ground while Outcast clears walking. Neither searches for a free position.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-player-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::CorrectAllSolid",
+          "decisionOwner": "Q4",
+          "reviewed": [
+            "game/bg_pmove.cpp:PM_CorrectAllSolid"
+          ]
         },
         "jk2mp": {
           "decisionOwner": "Q4",
@@ -15644,12 +15709,20 @@
       "outcomes": {"rule": "Adjust yaw while running along a wall"},
       "variants": {
         "jk2sp": {
-          "source": ["game/bg_pangles.cpp:PM_AdjustAngleForWallRun"],
-          "classification": "unresolved",
-          "notes": "Compare trace clearance and yaw steering independently of the jump decision.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md",
-          "owner": "src/game/jkx/sp/ForceJump.inl:UpdateAcrobatics"
+          "source": [
+            "game/bg_pangles.cpp:PM_AdjustAngleForWallRun"
+          ],
+          "classification": "common",
+          "notes": "UpdateAcrobatics takes the traced wall normal yaw and offsets by minus or plus 90 degrees for right or left.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/game/jkx/sp/ForceJump.inl:UpdateAcrobatics",
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "game/bg_pangles.cpp:PM_AdjustAngleForWallRun"
+          ]
         },
         "jk2mp": {
           "decisionOwner": "JKX",
@@ -16730,12 +16803,17 @@
       "outcomes": {"rule": "Choose an actor for automatic facing"},
       "variants": {
         "jk2sp": {
-          "source": ["game/g_active.cpp:G_ChooseLookEnemy"],
-          "classification": "unresolved",
-          "notes": "Compare look target selection independently of the rear strike trace.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md",
-          "owner": "src/game/jkx/weapon/WeaponSaber.cpp:UpdatePlayerLookEnemy"
+          "source": [
+            "game/g_active.cpp:G_ChooseLookEnemy"
+          ],
+          "classification": "specialized",
+          "notes": "Saber look selection retains a target on backstab and delays reacquisition after a paired action.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/game/jkx/weapon/WeaponSaber.cpp:UpdatePlayerLookEnemy",
+          "decisionOwner": "JKX"
         },
         "jk2mp": {
           "source": ["cgame/cg_players.c:CG_G2PlayerAngles"],
@@ -17086,12 +17164,20 @@
       "outcomes": {"rule": "Select a legal recovery from a knockdown"},
       "variants": {
         "jk2sp": {
-          "source": ["game/bg_pmove.cpp:PM_InKnockDown", "game/bg_pmove.cpp:PM_InKnockDownOnGround", "game/bg_pmove.cpp:PM_CrouchGetup", "game/bg_pmove.cpp:PM_GettingUpFromKnockDown"],
-          "classification": "unresolved",
-          "notes": "Compare crouched, grounded and rising poses with input restrictions during recovery.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md",
-          "owner": "src/game/jkx/weapon/SaberMoveData.h:KnockdownRecovery"
+          "source": [
+            "game/bg_pmove.cpp:PM_InKnockDown",
+            "game/bg_pmove.cpp:PM_InKnockDownOnGround",
+            "game/bg_pmove.cpp:PM_CrouchGetup",
+            "game/bg_pmove.cpp:PM_GettingUpFromKnockDown"
+          ],
+          "classification": "specialized",
+          "notes": "Recovery tests standing clearance, fall, crouch, jump and levitation before selecting a clip.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-player-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/game/jkx/weapon/SaberMoveData.h:KnockdownRecovery",
+          "decisionOwner": "JKX"
         },
         "jk2mp": {
           "decisionOwner": "JKX",
@@ -17948,12 +18034,24 @@
       "outcomes": {"rule": "Resolve an impact along a moving missile path"},
       "variants": {
         "jk2sp": {
-          "source": ["game/g_missile.cpp:G_MissileImpact", "game/g_weapon.cpp:WP_Explode", "game/g_missile.cpp:G_RunMissile", "game/g_missile.cpp:G_ExplodeMissile"],
-          "classification": "unresolved",
-          "notes": "M140. Compare collision, redirection and explosion order.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md",
-          "owner": "src/game/Projectile.cpp:idProjectile::Collide@2"
+          "source": [
+            "game/g_missile.cpp:G_MissileImpact",
+            "game/g_weapon.cpp:WP_Explode",
+            "game/g_missile.cpp:G_RunMissile",
+            "game/g_missile.cpp:G_ExplodeMissile"
+          ],
+          "classification": "specialized",
+          "notes": "Native collision and detonation cooperate with JKX saber interception. Complete redirection and explosion ordering remains unresolved.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-weapon-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/game/Projectile.cpp:idProjectile::Collide@2",
+          "decisionOwner": "Q4+JKX",
+          "boundary": {
+            "intent": "intentional",
+            "reason": "Q4 decides impact and detonation eligibility. JKX decides whether a saber intercepts the bolt before damage. Retain the native collision callback."
+          }
         },
         "jk2mp": {
           "source": [
