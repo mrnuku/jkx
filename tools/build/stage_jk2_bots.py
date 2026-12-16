@@ -79,7 +79,13 @@ def main():
         for shader in re.findall(rf'shader "(textures/{title}/{stem_prefix}\w+)/material"', generated(mesh).read_text()):
             material = Path("jkx/materials") / (shader.removeprefix("textures/") + ".mtr")
             files.add(material)
-            for image in re.findall(r'"(textures/[^"]+)"', generated(material).read_text()):
+            declaration = generated(material).read_text()
+            for cube in re.findall(r'(?im)^\s*cubeMap\s+"(textures/[^"]+)"', declaration):
+                if ".." in Path(cube).parts:
+                    raise ValueError(f"Invalid bot reflection {cube}")
+                for axis in ("px", "nx", "py", "ny", "pz", "nz"):
+                    files.add(Path("jkx") / f"{cube}_{axis}.tga")
+            for image in re.findall(r'"(textures/[^"]+)"', declaration):
                 if Path(image).suffix and ".." not in Path(image).parts:
                     files.add(Path("jkx") / image)
     for relative in files:
