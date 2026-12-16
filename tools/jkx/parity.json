@@ -4921,6 +4921,36 @@
       }
     },
     {
+      "id": "weapon.academy-mp-punch",
+      "area": "weapon",
+      "weight": 2,
+      "outcomes": {"sequence": "Alternate unarmed attacks on the torso at the MP interval", "contact": "Resolve unarmed contact and armor bypass on the server"},
+      "variants": {
+        "jk2sp": {
+          "excluded": "Outcast campaign melee has no Academy player punch sequence.",
+          "reference": "jkx-weapon-source-inventory.md#academy-multiplayer-punches"
+        },
+        "jk2mp": {
+          "excluded": "Outcast MP uses the baton and has no selectable WP_MELEE.",
+          "reference": "jkx-weapon-source-inventory.md#academy-multiplayer-punches"
+        },
+        "jk3sp": {
+          "excluded": "Campaign WP_Melee uses independent input, damage and animation rules.",
+          "reference": "jkx-weapon-source-inventory.md#academy-multiplayer-punches"
+        },
+        "jk3mp": {
+          "source": ["game/bg_pmove.c:PM_Weapon", "game/g_weapon.c:WP_FireMelee"],
+          "classification": "exclusive",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/jk3mp/WeaponMelee.inl:jkxWeaponMelee::FireMeleeJK3MP",
+          "fixture": "tools/tests/jkx_mp_prediction.py",
+          "reference": "jkx-weapon-source-inventory.md#academy-multiplayer-punches",
+          "status": {"sequence": "partial", "contact": "partial"},
+          "notes": "FFA2 checked two-client torso alternation and cadence. Ordinary on-foot attacks only. Heavy Siege classes, broken arms and private duel filters remain open."
+        }
+      }
+    },
+    {
       "id": "weapon.academy-pistol",
       "weight": 1,
       "area": "weapon",

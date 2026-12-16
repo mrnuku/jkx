@@ -151,6 +151,8 @@ def launch(args, role, options, commands):
         if role.startswith("client"):
             settings.update(saber1="dual_1" if pair == "staff" else "Kyle", saber2="single_2" if pair == "dual" else "none")
         allocation = f"7-1-01000{args.trick}000000000111" if args.trick else "7-1-032330000000001333"
+        if args.punch_contact:
+            allocation = "7-1-010000000000000000"
         if args.seeing and role == "client1":
             allocation = f"7-1-01000000000000{args.seeing}111"
         settings.update(forcepowers=allocation, g_debugDamage=1, win_noActivate=1, com_showFPS=1,
@@ -1464,6 +1466,24 @@ def academy_duel_series(jobs, clients, log):
     print("Duel series", results, "records cleared for all three clients")
 
 
+def check_academy_punches(slot, authority, local):
+    pattern = rf"JKX_PUNCH slot={slot} frame=(\d+) punch=(\d) alt=(\d) deadline=(\d+)"
+    punches = re.findall(pattern, authority)
+    if not punches or punches != re.findall(pattern, local):
+        raise RuntimeError(f"Punch prediction slot {slot}: {punches} vs {re.findall(pattern, local)}")
+    if [(p, alt) for _, p, alt, _ in punches] != [("1", "0"), ("2", "0"), ("1", "0"), ("2", "0"), ("1", "1")]:
+        raise RuntimeError(f"Incorrect punch order {punches}")
+    for i, (frame, _, _, deadline) in enumerate(punches):
+        if int(deadline) - int(frame) * 16 != 400 or (0 < i < 4 and int(frame) - int(punches[i-1][0]) != 25):
+            raise RuntimeError(f"Incorrect melee cadence {punches}")
+    for log in (authority, local):
+        poses = re.findall(rf"JKX_PUNCH_POSE slot={slot} time=(\d+) torso=(\S+) legs=(\S+)", log)
+        if [(t, torso) for t, torso, _ in poses] != [(str(int(f)*16), "BOTH_MELEE"+p) for f,p,_,_ in punches] or any(
+                "MELEE" in legs for _, _, legs in poses):
+            raise RuntimeError(f"Incorrect melee channels {poses}")
+    print("Predicted punches", slot, punches)
+
+
 def check_academy_attack_bindings():
     game = RUNTIME / "jkx"
     definition = (game / "def/jk3_jaden.def").read_text()
@@ -1490,6 +1510,8 @@ def academy_spawn(args):
         ("7-1-010000000000000033", "1", "010000000000000000", 4097),
         ("7-1-111111111111111111", "1", "111111000110001111", 5),
     )
+    if args.academy_melee:
+        allocations = (allocations[2],) * args.clients
     if args.power_targets:
         allocations = (("7-1-030003000000000333", "1", "030003000000000333", 5),) * 3
     if args.power_regen:
@@ -1570,6 +1592,12 @@ def academy_spawn(args):
                 'waitMsec 6000\nset in_movementProbe _moveUp\nwaitMsec 100\nset in_movementProbe ""\n'
                 'waitMsec 1800\nset in_movementProbe _forward\nwaitMsec 500\nset in_movementProbe ""\n'
                 + (combat if args.academy_combat else 'waitMsec 1000\n') + 'echo ACADEMY_SPAWN_END\n')
+            if args.academy_melee:
+                actions = actions.replace('echo ACADEMY_SPAWN_END', (
+                    '_impulse12\nwaitMsec 1600\nset in_presentationViewProbeAttack 1\n'
+                    'waitMsec 1410\nset in_presentationViewProbeAttack 0\nwaitMsec 1300\n'
+                    'set in_presentationViewProbeZoom 1\nwaitMsec 150\nset in_presentationViewProbeZoom 0\n'
+                    'waitMsec 1000\necho ACADEMY_SPAWN_END'))
             if args.academy_hilts and i <= 2:
                 actions = actions.replace("_impulse0", "_impulse59\nwaitMsec 850\n_impulse59\nwaitMsec 850\n_impulse0")
             if args.team_power:
@@ -1722,6 +1750,8 @@ def academy_spawn(args):
                 raise RuntimeError(f"Missing or oversized snapshot for slot {slot}")
             print(f"Slot {slot} largest baseline {max(sizes)}")
             local = path.read_text(errors="replace")
+            if args.academy_melee:
+                check_academy_punches(slot, authority, local)
             if args.academy_hilts:
                 profile = ("single_2 secondary=single_3 masks=1/1 colors=green/purple",
                            "dual_1 secondary=none masks=3/0 colors=yellow/orange",
@@ -1895,6 +1925,10 @@ def run(args):
                     # FFA starts with the saber equipped. Keep the target on its free pistol.
                     # Keep the existing medium contact baseline by cycling from fast.
                     actions = actions.replace("_impulse1", "_impulse0").replace("_impulse2", "" if args.paired_contact else "_impulse59")
+                if args.punch_contact and i == 2:
+                    actions = ('_impulse12\nwaitMsec 1600\nset in_movementProbe _forward\nwaitMsec 800\n'
+                               'set in_movementProbe ""\nset in_presentationViewProbeAttack 1\nwaitMsec 650\n'
+                               'set in_presentationViewProbeAttack 0\nwaitMsec 1100\n')
                 if args.idle_blade and i == 2:
                     actions = ("waitMsec 1500\nset in_movementProbe _forward\nwaitMsec 800\n"
                                'set in_movementProbe ""\nwaitMsec 2200\n')
@@ -3510,6 +3544,21 @@ def run(args):
             health = [int(x) for x in re.findall(r"JKX_MOVE client=0 .*?hp=(-?\d+)", data)]
             remote = (OUT / "client1/jkx/logs/prediction.log").read_text(errors="replace")
             observed = [int(x) for x in re.findall(r"JKX_MOVE client=0 .*?hp=(-?\d+)", remote)]
+            if args.punch_contact:
+                owner_log = (OUT / "client2/jkx/logs/prediction.log").read_text(errors="replace")
+                pattern = r"JKX_PUNCH slot=1 frame=(\d+) punch=(\d) alt=0"
+                strikes = re.findall(pattern, data)
+                if [p for _, p in strikes] != ["1", "2"] or strikes != re.findall(pattern, owner_log):
+                    raise RuntimeError(f"Melee command mismatch {strikes} vs {re.findall(pattern, owner_log)}")
+                damage = re.findall(r"client:0 health:-?\d+ damage:(\d+) armor:(\d+) attacker:player2 ", data)
+                if damage != [("10", "0"), ("12", "0")] or min(observed) != min(health):
+                    raise RuntimeError(f"Melee damage {damage}, health {min(observed)} vs {min(health)}")
+                for trace in (owner_log, data, remote):
+                    poses = re.findall(r"JKX_PUNCH_POSE slot=1 .*?torso=(\S+)", trace)
+                    if poses != ["BOTH_MELEE1", "BOTH_MELEE2"]:
+                        raise RuntimeError(f"Melee playback {poses}")
+                print("Predicted and remote punches", strikes, "server health and armor costs", damage)
+                return
             style = {"dual": 6, "staff": 7, None: 2}[args.paired_contact]
             hits = [tuple(map(int, hit)) for hit in re.findall(
                 rf"SABER_PLAYER_PASS t=(\d+) attacker=player2 armed=0 incoming=(\d+) move=(\d+) style={style} trace=(\d+)", data)]
@@ -3647,6 +3696,8 @@ if __name__ == "__main__":
     parser.add_argument("--last-alt", action="store_true", help="Request guided fire with one remaining rocket")
     parser.add_argument("--academy-restrictions", choices=("selective", "saber"))
     parser.add_argument("--academy-rank-reset", action="store_true")
+    parser.add_argument("--punch-contact", action="store_true")
+    parser.add_argument("--academy-melee", action="store_true")
     parser.add_argument("--academy-models", action="store_true")
     parser.add_argument("--academy-hilts", action="store_true")
     scenario.add_argument("--academy-stores", action="store_true")
@@ -3679,6 +3730,9 @@ if __name__ == "__main__":
         parser.error("Power Duel requires three or four clients on duel8")
     if args.academy_rank_reset and args.academy_spawn != "ffa2":
         parser.error("--academy-rank-reset requires --academy-spawn ffa2")
+    if args.academy_melee and (args.academy_spawn != "ffa2" or args.academy_combat or args.academy_teams
+                               or args.academy_hilts or args.academy_restrictions):
+        parser.error("--academy-melee requires ordinary FFA2 starts")
     if args.academy_models and args.academy_spawn != "ffa2":
         parser.error("--academy-models requires --academy-spawn ffa2")
     if args.academy_spawn == "ctf1" and (args.clients not in (2, 4) or args.academy_combat or args.academy_hilts or args.academy_teams):
@@ -3699,6 +3753,10 @@ if __name__ == "__main__":
     if args.seeing:
         if not args.trick:
             parser.error("--seeing requires --trick")
+        args.academy_contact = True
+    if args.punch_contact:
+        if not args.contact or args.paired_contact:
+            parser.error("--punch-contact needs --contact without saber pairs")
         args.academy_contact = True
     if args.paired_contact:
         if not args.contact:
