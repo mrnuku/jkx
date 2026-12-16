@@ -15399,20 +15399,21 @@ void idPlayer::CalcDamagePoints( idEntity *inflictor, idEntity *attacker, const 
 
 	// check for team damage.  openQ4 MP-26: Horde's fighters share one side
  	// without being a team game, so they are spared each other's fire the same way
- 	if ( ( gameLocal.IsTeamGame() || MPGameTypeHasAny( gameLocal.gameType, GTF_HORDE ) )
- 		&& !gameLocal.serverInfo.GetBool( "si_teamDamage" )
- 		&& !damageDef->GetBool( "noTeam" )
- 		&& player
- 		&& player != this		// you get self damage no matter what
- 		&& player->team == team ) {
- 			damage = 0;
- 			// openQ4: the armour save is computed above, before this test, and
- 			// idPlayer::Damage subtracts it from inventory.armor unconditionally.
- 			// Zeroing only the health component let a team mate silently drain
- 			// your armour to nothing with si_teamDamage off.  Self damage still
- 			// burns your own armour: this branch never fires for player == this.
- 			armorSave = 0;
- 	}
+	const bool partners = player && rvDuelGameState::PowerDuel( ) && gameLocal.mpGame.GetGameState( ) &&
+						  static_cast<const rvDuelGameState *>( gameLocal.mpGame.GetGameState( ) )
+							  ->PairedDuelists( entityNumber, player->entityNumber );
+	if ( ( partners || ( ( gameLocal.IsTeamGame( ) || MPGameTypeHasAny( gameLocal.gameType, GTF_HORDE ) ) && player &&
+						 player->team == team ) ) &&
+		 !gameLocal.serverInfo.GetBool( "si_teamDamage" ) && !damageDef->GetBool( "noTeam" ) && player &&
+		 player != this ) {
+		damage = 0;
+		// openQ4: the armour save is computed above, before this test, and
+		// idPlayer::Damage subtracts it from inventory.armor unconditionally.
+		// Zeroing only the health component let a team mate silently drain
+		// your armour to nothing with si_teamDamage off.  Self damage still
+		// burns your own armour: this branch never fires for player == this.
+		armorSave = 0;
+	}
 
 	*health =
 		blaster ? static_cast<jkxBoltProjectile *>( inflictor )->BlasterDamage( damage, animator, location ) : damage;

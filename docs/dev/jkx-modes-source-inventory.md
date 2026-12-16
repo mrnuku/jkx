@@ -20,6 +20,14 @@ In casual Academy Duel, serverInfo `si_powerDuel 1` selects [three-seat admissio
 
 The staged `--academy-spawn duel8 --power-duel --clients 4 --latency 100` run put slot 1 at source 100 with 150 current and maximum health. Slots 0 and 2 started at 99 and 98 with 100 each. Armor was zero. All clients reported the same three seats and slot 3 remained an observer. The first client reported no occupied seats while waiting for partners. Round results, elimination, partner protection, new-round health after wins and explicit role changes still need qualification.
 
+### Power Duel eliminations
+
+Academy MP player_die ends the contest on the lone player's death or the last partner's death. [PlayerDeath](../../src/game/mp/Duel.cpp "rvDuelGameState::PlayerDeath") records eliminated seats on the server. An eliminated partner cannot respawn while the other still plays. The first terminal result stays fixed until review. [AdjustTournamentScoresJK3](../../src/game/jkx/jk3mp/DuelResult.inl "rvDuelGameState::AdjustTournamentScoresJK3") counts only living winners and defeated members of the losing side. NEXTGAME yields eliminated seats to the existing queue. Ordinary Duel retains the two-seat score and vitality comparison. Neither campaign has these rules.
+
+Native ranking tests exercise duplicate death notifications, a single surviving partner, lone elimination and loser removal. A time limit ends the round, but the fallback removal by sorted client order, withdrawals and disconnect awards remain unresolved.
+
+The four-client duel8 `--power-rounds` fixture at 100 ms used the ordinary kill command to control death order. The pair won round one and the queued lone challenger replaced the loser. In round two the first partner's death left play live. The second partner's death awarded the lone winner one win and each defeated partner one loss. All four clients agreed on the lineup through review and restart. The returning winner held 144 health out of 144. The initial run had drained to 134 despite zero damage. UserInfoChanged had restored the definition's 100 cap, so spawn now sets the per-life maxhealth value as well. This exercise covers elimination outcomes independently of combat damage.
+
 ### Academy Duel arena conversion
 
 2026-12-16. The two SP titles use campaign starts and Outcast MP uses deathmatch starts for tournament play. Academy MP SelectDuelSpawnPoint looks for info_player_duel in regular Duel, info_player_duel1 for the lone duelist and info_player_duel2 for the pair. It falls back to deathmatch starts. Native conversion now retains each distinct class as an editable player start. The BSP mixed-start fixture and the [arena staging check](../../tools/build/convert_jk3_arena.py) compare roles and source identity independently of game-rule execution.

@@ -100,6 +100,7 @@ public:
     virtual bool NewState(mpGameState_t s);
     virtual void Run() {}
     virtual void ClientDisconnect(idPlayer *) {}
+    virtual void PlayerDeath(idPlayer *, idPlayer *) {}
     virtual bool AllowRespawn(idPlayer *) { return true; }
     virtual void SendState(const idMessageSender &, int = -1) {}
     virtual void ReceiveState(const idBitMsg &) {}
@@ -449,6 +450,21 @@ static void PowerDuelAdmission() {
     state.ClientDisconnect(&players[1]); gameLocal.entities[1] = nullptr;
     state.Run();
     CHECK(state.GetContender(0) == 3 && state.GetQueueLength() == 0);
+    CHECK(state.PairedDuelists(0, 2) && state.PairedDuelists(2, 0) && !state.PairedDuelists(3, 0));
+    state.NewState(GAMEON);
+    state.PlayerDeath(&players[0], &players[3]);
+    CHECK(!state.AllowRespawn(&players[0]) && !state.PowerDuelOver());
+    state.PlayerDeath(&players[0], &players[3]);
+    CHECK(!state.PowerDuelOver());
+    state.PlayerDeath(&players[2], &players[3]);
+    CHECK(state.PowerDuelOver());
+    state.NewState(GAMEREVIEW);
+    state.NewState(NEXTGAME);
+    CHECK(!state.PowerDuelOver() && state.IsContender(3) && !state.IsContender(2));
+    state.Run();
+    state.NewState(GAMEON);
+    state.PlayerDeath(&players[3], &players[0]);
+    CHECK(state.PowerDuelOver());
     gameLocal.mpGame.gameState = nullptr;
     gameLocal.serverInfo.power = false;
     gameLocal.variant = jkx::gameVariant_t::NONE;

@@ -1289,6 +1289,12 @@ void rvDMGameState::Run( void ) {
 	switch( currentState ) {
 		case GAMEON: {
 			const bool academyDuel = jkx::CasualDuelJK3MP( );
+			if ( rvDuelGameState::PowerDuel( ) ) {
+				if ( static_cast<rvDuelGameState *>( this )->PowerDuelOver( ) || gameLocal.mpGame.TimeLimitHit( ) ) {
+					NewState( GAMEREVIEW );
+				}
+				break;
+			}
 			if ( academyDuel && jkx::DuelLimitHit( ) ) {
 				NewState( GAMEREVIEW );
 				break;

@@ -399,6 +399,8 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	if ( arenaLoadout && gameLocal.isServer && !spectating ) {
 		if ( academyMatch && gameLocal.gameType == GAME_DUEL ) {
 			inventory.maxHealth = jkx::DuelSpawnHealth( entityNumber );
+			// UserInfoChanged reads this cap again during play, including on ready changes.
+			spawnArgs.SetInt( "maxhealth", inventory.maxHealth );
 			health				= inventory.maxHealth;
 			inventory.armor		= 0;
 			if ( d_predictionLog.GetBool( ) ) {
@@ -490,6 +492,9 @@ void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
 		if ( gameLocal.gameType == GAME_DUEL ) {
 			msg.WriteBits( duelLosses, ASYNC_PLAYER_WINS_BITS );
+			if ( rvDuelGameState::PowerDuel( ) ) {
+				msg.WriteBits( spawnArgs.GetInt( "maxhealth", "100" ), 10 );
+			}
 		}
 		WriteForceLoadoutJK3( spawnArgs, msg );
 		msg.WriteBits( spawnArgs.GetInt( "mp_sabers", "1" ), 14 );
@@ -536,6 +541,10 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 	const int previousSequence = predicted.impulseSequence;
 	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
 		duelLosses = gameLocal.gameType == GAME_DUEL ? msg.ReadBits( ASYNC_PLAYER_WINS_BITS ) : 0;
+		if ( rvDuelGameState::PowerDuel( ) ) {
+			inventory.maxHealth = idMath::ClampInt( 1, 999, msg.ReadBits( 10 ) );
+			spawnArgs.SetInt( "maxhealth", inventory.maxHealth );
+		}
 		ReadForceLoadoutJK3( spawnArgs, msg );
 		jkx::ReadSabersJK3MP( *this, msg );
 	}

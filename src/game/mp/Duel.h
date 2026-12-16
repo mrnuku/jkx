@@ -52,6 +52,17 @@ public:
 		return PowerDuel( ) ? 3 : 2;
 	}
 	void AdjustTournamentScoresJK3( );
+	virtual void PlayerDeath( idPlayer *dead, idPlayer *killer );
+
+	bool PowerDuelOver( ) const {
+		return eliminated[ 0 ] || ( eliminated[ 1 ] && eliminated[ 2 ] );
+	}
+
+	bool PairedDuelists( int first, int second ) const {
+		return first >= 0 && second >= 0 &&
+			   ( ( first == contenders[ 1 ] && second == contenders[ 2 ] ) ||
+				 ( first == contenders[ 2 ] && second == contenders[ 1 ] ) );
+	}
 	void			SetForfeitingContender( int clientNum ) {
 						forfeitingContender = IsContender( clientNum ) ? clientNum : -2;
 					}
@@ -70,6 +81,7 @@ private:
 
 	// Academy Power Duel reserves seat zero for the lone duelist.
 	void AddPowerDuelPlayers( );
+	bool			eliminated[ 3 ];
 	jkx::duelTeam_t duelTeam[ MAX_CLIENTS ];
 	int				contenders[ 3 ];
 	int				previousContenders[ 3 ];
