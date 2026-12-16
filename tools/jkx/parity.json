@@ -6062,7 +6062,7 @@
           "evidence": "jkx-mp-parity.md#loopback-evidence-december-13-2026",
           "revision": "2553c3136",
           "gameplay": {"rows": "recorded"},
-          "owner": "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawScoreboard",
+          "owner": "src/game/jkx/mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawScoreboard",
           "reference": "jkx-presentation-source-inventory.md",
           "reviewed": ["cgame/cg_draw.c:CG_DrawScoreboard"]
         },
@@ -12202,7 +12202,7 @@
           "notes": "Native text ping and loss are available. The historical graph is missing.",
           "status": {"stats": "implemented", "graph": "missing"},
           "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
-          "owner": "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch",
+          "owner": "src/game/jkx/mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch",
           "reviewed": ["cgame/cg_draw.c:CG_DrawLagometer"]
         },
         "jk3sp": {
@@ -13455,7 +13455,7 @@
           "status": {"rule": "partial"},
           "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["cgame/cg_draw.c:CG_DrawMiniScoreboard", "cgame/cg_draw.c:CG_DrawTimer", "cgame/cg_draw.c:CG_DrawUpperRight"],
-          "owner": "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch",
+          "owner": "src/game/jkx/mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch",
           "gameplay": {"rule": "recorded"},
           "revision": "2553c3136",
           "evidence": "jkx-mp-parity.md#loopback-evidence-december-13-2026",
@@ -13490,7 +13490,7 @@
           "status": {"rule": "partial"},
           "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["cgame/cg_draw.c:CG_DrawDisconnect"],
-          "owner": "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch"
+          "owner": "src/game/jkx/mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch"
         },
         "jk3sp": {
           "excluded": "This outcome belongs to multiplayer sessions.",
@@ -13583,7 +13583,7 @@
           "status": {"rule": "partial"},
           "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["cgame/cg_draw.c:CG_DrawSpectator", "cgame/cg_draw.c:CG_DrawFollow"],
-          "owner": "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch",
+          "owner": "src/game/jkx/mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch",
           "fixture": "tools/tests/jkx_mp_prediction.py"
         },
         "jk3sp": {
@@ -13615,7 +13615,7 @@
           "status": {"rule": "partial"},
           "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["cgame/cg_draw.c:CG_DrawVote"],
-          "owner": "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch"
+          "owner": "src/game/jkx/mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch"
         },
         "jk3sp": {
           "excluded": "This outcome belongs to multiplayer sessions.",
@@ -13677,7 +13677,7 @@
           "status": {"rule": "partial"},
           "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["cgame/cg_draw.c:CG_DrawWarmup"],
-          "owner": "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch"
+          "owner": "src/game/jkx/mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch"
         },
         "jk3sp": {
           "excluded": "This outcome belongs to multiplayer sessions.",
@@ -13708,7 +13708,7 @@
           "status": {"rule": "partial"},
           "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
           "reviewed": ["cgame/cg_draw.c:CG_DrawFlagStatus"],
-          "owner": "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch"
+          "owner": "src/game/jkx/mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch"
         },
         "jk3sp": {
           "excluded": "This outcome belongs to multiplayer sessions.",

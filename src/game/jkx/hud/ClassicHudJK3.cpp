@@ -3,7 +3,7 @@
 #include "../gamesys/ForceBindings.h"
 #include "ClassicHud.h"
 #include "../vehicle/Mount.h"
-#include "../jk2mp/hud/ClassicHud.h"
+#include "../mp/hud/ClassicHud.h"
 #include "../weapon/ArsenalPickupPolicy.h"
 
 // Academy SP cg_draw.cpp consumes the signed rectangles from ui/hud.menu.

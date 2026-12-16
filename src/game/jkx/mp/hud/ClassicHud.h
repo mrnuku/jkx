@@ -9,6 +9,7 @@ struct jkxScoreRow {
 	int	  ping;
 	bool  spectator;
 };
+
 class jkxClassicMatchHud {
 public:
 	static void DrawScoreboard( const jkxScoreRow *rows, int count, int local, bool review, int scroll );
