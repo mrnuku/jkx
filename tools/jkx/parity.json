@@ -16741,10 +16741,13 @@
             "game/g_bot.c:G_LoadBots"
           ],
           "classification": "specialized",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/mp/ai/Bot.cpp:jkxBot::SelectProfile",
+          "fixture": "tools/tests/jkx_mp_bots.py",
           "status": {
-            "decision": "open"
+            "decision": "partial"
           },
-          "notes": "G_LoadBots and G_AddBot use both saber and color pairs. Native profile import added, with no server admission credit yet."
+          "notes": "The server filters converted names, binds the network player definition and submits both hilt and color pairs plus personality forceinfo to the existing legalizer. Connected clients, skill scaling and team appearances remain unqualified."
         }
       }
     },
