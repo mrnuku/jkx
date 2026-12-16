@@ -697,13 +697,14 @@ static void TestEntities( ) {
 									   "{ classname info_player_deathmatch nobots 1 }\n{ classname info_player_duel nohumans 1 }\n"
 									   "{ classname info_player_duel1 }\n{ classname info_player_duel2 }\n"
 									   "{ classname team_CTF_redplayer }\n{ classname team_CTF_bluespawn }\n{ classname "
-									   "info_player_start_red nobots 0 }\n{ classname info_player_start_blue nohumans -1 }\n";
+									   "info_player_start_red nobots 0 }\n{ classname info_player_start_blue nohumans -1 }\n"
+									   "{ classname info_player_siegeteam1 startoff 1 }\n{ classname info_player_siegeteam2 }\n";
 	idList<unsigned char> mixedBytes = EntityFixture( mixed, sizeof( mixed ) );
 	bspView_t			  mixedBsp;
 	entityView_t		  mixedEntities;
 	Check( mixedBsp.Open( mixedBytes.Ptr( ), mixedBytes.Num( ) ) && mixedEntities.Open( mixedBsp ),
 		   "mixed start fixture invalid" );
-	mapStart_t markers[]	  = { start, start, start, start, start, start, start, start, start };
+	mapStart_t markers[]	  = { start, start, start, start, start, start, start, start, start, start, start };
 	markers[ 1 ].sourceEntity = 2;
 	mapSettings_t arena		  = mapSettings;
 	arena.entities			  = &mixedEntities;
@@ -722,16 +723,23 @@ static void TestEntities( ) {
 			   strstr( arenaText, "\"info_player_deathmatch\"\n\"name\" \"q3_start_2\"" ) != NULL,
 		   "mixed start classes lost their source identities" );
 	arena.academyScene = true;
-	arena.startCount   = 9;
+	arena.startCount   = 11;
+	idStr::Copynz( markers[ 9 ].spawnGroup, "stage2", sizeof( markers[ 9 ].spawnGroup ) );
 	for ( int i = 2; i < arena.startCount; ++i ) {
 		markers[ i ].sourceEntity = i + 1;
 		Check( !PlayerStartClass( mixedEntities, i + 1, false ), "Duel start leaked into a different variant" );
 	}
 	testFile_t academyMap;
-	Check( WriteCollisionMap( mixedBsp, 0, academyMap, arena, report ) && report.playerStarts == 9,
+	Check( WriteCollisionMap( mixedBsp, 0, academyMap, arena, report ) && report.playerStarts == 11,
 		   "Academy multiplayer starts lost" );
 	academyMap.bytes.Append( 0 );
 	const char *academyText = reinterpret_cast<const char *>( academyMap.bytes.Ptr( ) );
+	Check( strstr( academyText, "\"team\" \"marine\"\n\"arena_start\" \"info_player_siegeteam1\"" ) &&
+			   strstr( academyText,
+					   "\"q3_source_entity\" \"10\"\n\"startoff\" \"1\"\n\"source_targetname\" \"stage2\"" ) &&
+			   strstr( academyText, "\"team\" \"strogg\"\n\"arena_start\" \"info_player_siegeteam2\"" ) &&
+			   strstr( academyText, "\"q3_source_entity\" \"11\"\n\"origin\"" ),
+		   "Siege start group, activation or side" );
 	Check( strstr( academyText, "\"title\" \"jk3\"" ) && !strstr( academyText, "player_jaden" ) &&
 			   !strstr( academyText, "\"title\" \"jk2\"" ),
 		   "Arena leaked campaign or Outcast player identity" );
