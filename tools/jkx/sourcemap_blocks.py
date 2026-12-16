@@ -103,8 +103,13 @@ def inspect_targets(register, index):
     tasks = {}
     for _, target in endpoints:
         old = target["descriptor"]
-        matches = index.get(target["symbol"].split("@")[0], [])
-        if len(matches) == 1:
+        name, _, ordinal = target["symbol"].partition("@")
+        matches = index.get(name, [])
+        if ordinal.isdigit() and 0 < int(ordinal) <= len(matches):
+            # Same one-based ordering as sourcemap.resolve. The live USR still
+            # has to match, even if edits have reordered the overloads.
+            file, line, _ = matches[int(ordinal) - 1]
+        elif not ordinal and len(matches) == 1:
             file, line, _ = matches[0]
         else:
             file, line = old["file"], None
