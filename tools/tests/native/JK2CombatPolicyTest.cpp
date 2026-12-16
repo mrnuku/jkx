@@ -478,6 +478,12 @@ static_assert( jkx::MedPackHeal( true, 100, 100 ) == 0 );
 static_assert( jkx::MedPackHeal( true, 80, 100 ) == 20 );
 static_assert( jkx::MedPackHeal( true, 1, 200 ) == 100 );
 
+static_assert( jkx::ShotCost( jkx::weapon_t::WP_REPEATER, true, true ) == 15 );
+static_assert( jkx::ShotCost( jkx::weapon_t::WP_REPEATER, true ) == 8 );
+static_assert( jkx::WeaponSelectable( jkx::weapon_t::WP_BRYAR_PISTOL, 0, false, true ) );
+static_assert( !jkx::WeaponSelectable( jkx::weapon_t::WP_BRYAR_PISTOL, 0, false ) );
+static_assert( !jkx::WeaponSelectable( jkx::weapon_t::WP_DET_PACK, 0, false, true ) );
+static_assert( jkx::WeaponSelectable( jkx::weapon_t::WP_DET_PACK, 0, true, true ) );
 static_assert( jkx::ShotCost( jkx::weapon_t::WP_ROCKET_LAUNCHER, true ) == 2 );
 static_assert( jkx::WeaponSelectable( jkx::weapon_t::WP_ROCKET_LAUNCHER, 1, false ) );
 static_assert( jkx::ShotCost( jkx::weapon_t::WP_DET_PACK, true ) == 0 );

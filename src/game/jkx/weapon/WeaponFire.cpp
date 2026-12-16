@@ -531,13 +531,15 @@ static bool SelectReplacement( idPlayer &player, int index ) {
 		return false;
 	}
 	const arsenalPickupPolicy_t *reserve = ArsenalPickupPolicy( slot );
-	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+	if ( gameLocal.isMultiplayer ) {
 		const jkx::weapon_t weapon = static_cast<jkx::weapon_t>( index );
-		const int			cost   = jkx::MinimumAmmo( weapon );
+		const bool			academy = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP;
+		const int			cost	= jkx::MinimumAmmo( weapon, academy );
 		const bool			custom = reserve && !idStr::Icmp( name, reserve->weapon ) && reserve->ammoKey[ 0 ];
 		const bool			available =
-			custom ? player.spawnArgs.GetInt( reserve->ammoKey ) >= cost
-				   : player.inventory.HasAmmo( player.inventory.AmmoIndexForWeaponClass( name ), cost ) != 0;
+			( academy && cost == 0 ) ||
+			( custom ? player.spawnArgs.GetInt( reserve->ammoKey ) >= cost
+					 : player.inventory.HasAmmo( player.inventory.AmmoIndexForWeaponClass( name ), cost ) != 0 );
 		if ( !available && !jkxDeployedCharge::HasDetPacks( &player, name ) ) {
 			return false;
 		}
@@ -560,7 +562,7 @@ static bool SelectReplacement( idPlayer &player, int index ) {
 }
 
 void jkxWeaponFire::OutOfAmmoChange( idPlayer &player, jkx::weapon_t empty ) {
-	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+	if ( gameLocal.isMultiplayer ) {
 		for ( int index = int( jkx::weapon_t::WP_DET_PACK ); index >= int( jkx::weapon_t::WP_SABER ); --index ) {
 			const jkx::weapon_t candidate = static_cast<jkx::weapon_t>( index );
 			if ( !jkx::AutoSwitchCandidate( candidate, empty, cg_autoswitch.GetInteger( ) == 1 ) ) {
@@ -569,6 +571,10 @@ void jkxWeaponFire::OutOfAmmoChange( idPlayer &player, jkx::weapon_t empty ) {
 			if ( SelectReplacement( player, index ) ) {
 				return;
 			}
+		}
+		if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP && empty != jkx::weapon_t::WP_MELEE &&
+			 SelectReplacement( player, int( jkx::weapon_t::WP_MELEE ) ) ) {
+			return;
 		}
 		SelectReplacement( player, int( jkx::weapon_t::WP_STUN_BATON ) );
 		return;
