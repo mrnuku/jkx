@@ -3,6 +3,9 @@
 #pragma hdrstop
 #include "../../Game_local.h"
 #include "../../bots/Bot.h"
+#include "../../bots/BotObjective.h"
+#include "../../mp/GameState.h"
+#include "../mp/ai/BotFlag.h"
 #include "BotRoute.h"
 #include "PortableShield.h"
 #include "../ai/PortableSentry.h"
@@ -34,6 +37,10 @@ struct waypoint_t {
 };
 
 struct navigation_t {
+	jkx::ctfState_t ctfState			= jkx::ctfState_t::none;
+	int				flagPoint			= -1;
+	int				wpDestSwitchTime	= 0;
+	int				lastDeadTime		= 0;
 	int				wpStoreDest			= -1;
 	int				escapeDirTime		= 0;
 	int				dontGoBack			= 0;
@@ -304,6 +311,7 @@ void jkxBotRoute::Clear( ) {
 
 void jkxBotRoute::Reset( int slot ) {
 	navigation[ slot ] = navigation_t( );
+	navigation[ slot ].lastDeadTime = gameLocal.time;
 }
 
 void jkxBotRoute::ApplyTraversal( int slot, usercmd_t &cmd ) {
@@ -483,6 +491,112 @@ bool jkxBotRoute::EscapeHazard( idPlayer *self ) {
 							  self->entityNumber, danger->GetType( )->classname, current, state.wpCurrent,
 							  state.wpStoreDest, now, state.dontGoBack, state.escapeDirTime );
 		}
+	}
+	return true;
+}
+
+// ai_wpnav.c FlagObjects and ai_main.c GetNewFlagPoint use the nearest clear flag-sized trace.
+static int FlagPoint( idPlayer *self, int team, bool dropped ) {
+	rvItemCTFFlag *flag = BotObjectiveFindFlag( self, team, dropped, !dropped );
+	if ( !flag ) {
+		return -1;
+	}
+	const idVec3   origin = flag->GetPhysics( )->GetOrigin( );
+	const idBounds bounds( idVec3( -15, -15, -5 ), idVec3( 15, 15, 5 ) );
+	float		   best	 = idMath::INFINITY;
+	int			   point = -1;
+	for ( int i = 0; i < trail.Num( ); i++ ) {
+		const float distance = ( origin - trail[ i ].origin ).LengthSqr( );
+		if ( distance < best &&
+			 TraceWaypoint( flag, origin, trail[ i ].origin, &bounds ) == jkx::waypointSight_t::clear ) {
+			best  = distance;
+			point = i;
+		}
+	}
+	return point;
+}
+
+static jkx::ctfState_t FlagOrder( idPlayer *self, int carrier, int thief ) {
+	int teammates = 0;
+	int attackers = 0;
+	int order	  = 0;
+	for ( int i = 0; i < gameLocal.numClients; i++ ) {
+		const idPlayer *other = gameLocal.GetClientByNum( i );
+		if ( !other || other->spectating || other->GetInstance( ) != self->GetInstance( ) ) {
+			continue;
+		}
+		const bool			  bot  = botManager.IsBot( i );
+		const jkx::ctfState_t role = navigation[ i ].ctfState;
+		if ( !bot || role == jkx::ctfState_t::attacker || role == jkx::ctfState_t::retrieval ) {
+			attackers++;
+		}
+		if ( other->team == self->team ) {
+			teammates++;
+			if ( bot && i != carrier && i < self->entityNumber ) {
+				order++;
+			}
+		}
+	}
+	if ( carrier == self->entityNumber ) {
+		return jkx::FlagCarrierOrder( teammates, attackers, thief >= 0 );
+	}
+	return jkx::CommanderBotCTFAI( order, carrier >= 0, thief >= 0 );
+}
+
+bool jkxBotRoute::CTFTakesPriority( idPlayer *self ) {
+	if ( gameLocal.gameType != GAME_CTF || !trail.Num( ) || !gameLocal.mpGame.GetGameState( ) ||
+		 ( self->team != TEAM_MARINE && self->team != TEAM_STROGG ) ) {
+		return false;
+	}
+	navigation_t		 &state	  = navigation[ self->entityNumber ];
+	const int			  now	  = gameLocal.time;
+	rvCTFGameState		 *flags	  = static_cast<rvCTFGameState *>( gameLocal.mpGame.GetGameState( ) );
+	const int			  own	  = self->team;
+	const int			  enemy	  = own == TEAM_MARINE ? TEAM_STROGG : TEAM_MARINE;
+	const int			  carrier = flags->GetFlagState( enemy ) == FS_TAKEN ? flags->GetFlagCarrier( enemy ) : -1;
+	const int			  thief	  = flags->GetFlagState( own ) == FS_TAKEN ? flags->GetFlagCarrier( own ) : -1;
+	const jkx::ctfState_t role	  = FlagOrder( self, carrier, thief );
+	if ( self->GetCurrentWeapon( ) == 0 && now - state.lastDeadTime < 5000 && carrier != self->entityNumber &&
+		 ( now - state.lastDeadTime < 1000 ||
+		   ( state.wpDestination >= 0 && trail[ state.wpDestination ].weight > 0 ) ) ) {
+		return false;
+	}
+	const bool changed = state.ctfState != role;
+	if ( changed || state.wpDestSwitchTime <= now || state.flagPoint < 0 ) {
+		int point = -1;
+		if ( role == jkx::ctfState_t::guardCarrier || role == jkx::ctfState_t::retrieval ) {
+			const int slot	 = role == jkx::ctfState_t::guardCarrier ? carrier : thief;
+			idPlayer *target = slot >= 0 ? gameLocal.GetClientByNum( slot ) : NULL;
+			if ( target ) {
+				point = NearestVisible( target, target->GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 ), 800, false );
+			}
+			state.wpDestSwitchTime = now + 1000 + gameLocal.random.RandomInt( 4001 );
+		} else {
+			const int team		   = role == jkx::ctfState_t::attacker ? enemy : own;
+			point				   = FlagPoint( self, team, flags->GetFlagState( team ) == FS_DROPPED );
+			state.wpDestSwitchTime = now + 500;
+		}
+		if ( changed || state.flagPoint != point ) {
+			state.wpDestination = -1;
+			state.refreshRoute	= true;
+			if ( bot_debug.GetInteger( ) ) {
+				gameLocal.Printf( "JKX_BOT_FLAG slot=%d team=%d role=%d wp=%d time=%d\n", self->entityNumber, own,
+								  static_cast<int>( role ), point, now );
+			}
+		}
+		state.ctfState	= role;
+		state.flagPoint = point;
+	}
+	if ( state.flagPoint < 0 ) {
+		return false;
+	}
+	if ( state.wpCurrent >= 0 && TotalTrailDistance( state.wpCurrent, state.flagPoint ) < 0 ) {
+		return false;
+	}
+	const idVec3 origin = self->GetPhysics( )->GetOrigin( ) + idVec3( 0, 0, 24 );
+	if ( role == jkx::ctfState_t::guardCarrier || role == jkx::ctfState_t::retrieval ||
+		 ( origin - trail[ state.flagPoint ].origin ).Length( ) > 256 ) {
+		state.wpDestination = state.flagPoint;
 	}
 	return true;
 }
@@ -711,7 +825,8 @@ bool jkxBotRoute::PickRoamGoal( idPlayer *self, const rvNavMesh &mesh, float max
 		SetWaypoint( state, point );
 	}
 	const int current = state.wpCurrent;
-	if ( state.dontGoBack <= gameLocal.time && state.wpCamping < 0 && state.wpDestIgnoreTime <= gameLocal.time &&
+	if ( state.flagPoint < 0 && state.dontGoBack <= gameLocal.time && state.wpCamping < 0 &&
+		 state.wpDestIgnoreTime <= gameLocal.time &&
 		 jkx::BotMayGrabDestination( state.destinationGrabTime, gameLocal.time ) ) {
 		if ( bot_debug.GetInteger( ) ) {
 			gameLocal.Printf( "JKX_BOT_SEARCH slot=%d time=%d\n", self->entityNumber, gameLocal.time );
