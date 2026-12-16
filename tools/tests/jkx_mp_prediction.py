@@ -1915,7 +1915,7 @@ def run(args):
         elif args.academy_pickup:
             arena_name = "jk3/pit_mp_pickup"
         elif args.academy_contact:
-            arena_name = "jk3/pit_mp_contact"
+            arena_name = "jk3/pit_mp_bacta" if args.bacta else "jk3/pit_mp_contact"
         if args.hud_arena:
             if not args.hud or args.compile or arena_name != MAP or not re.fullmatch(r"(?:jk[23]/)?[a-z0-9_]+", args.hud_arena):
                 raise ValueError("A staged arena requires --hud without compilation or fixture geometry")
@@ -2045,8 +2045,15 @@ def run(args):
                 commands = ["waitMsec 2000", "echo PREDICT_START"]
                 if i == 1:
                     (game / "bacta.cfg").write_text("waitMsec 100\nexec bacta.cfg\n")
-                    commands.extend(["exec bacta.cfg", "use_bacta", "waitMsec 3000", "use_bacta",
+                    if args.academy_contact:
+                        commands[:0] = ["_impulse0"]
+                    delay = 8000 if args.academy_contact else 3000
+                    commands.extend(["exec bacta.cfg", "use_bacta", f"waitMsec {delay}", "use_bacta",
                                      "waitMsec 1200", "use_bacta", "waitMsec 1200"])
+                elif args.academy_contact:
+                    # Five close-range hits leave a deficit greater than the small pack without killing the target.
+                    commands.extend(["_impulse0", "waitMsec 1600", "set in_presentationViewProbeAttack 1",
+                                     "waitMsec 3800", "set in_presentationViewProbeAttack 0", "waitMsec 6000"])
                 else:
                     commands.extend(["waitMsec 1400", "set in_forceProbe 2", "waitMsec 320",
                                      "set in_forceProbe 0", "waitMsec 5500"])
@@ -2864,13 +2871,18 @@ def run(args):
                 raise RuntimeError("Optics did not settle once at 40 degrees per use")
             return
         if args.bacta:
+            server_hp = [int(x) for x in re.findall(r"JKX_MOVE client=0 .*?hp=(-?\d+)", log.read_text(errors="replace"))]
+            low = min(server_hp)
+            if low <= 0 or low >= (75 if args.academy_contact else 100):
+                raise AssertionError(f"Insufficient injury for medpac test: {low}")
+            restored = low + 25 if args.academy_contact else 100
             for role in ("server", "client1", "client2"):
                 data = (OUT / role / "jkx/logs/prediction.log").read_text(errors="replace")
                 uses = [tuple(map(int, row)) for row in re.findall(
                     r"JKX_MEDPAC slot=0 life=\d+ time=\d+ amount=(\d+) carried=(\d+) hp=(\d+)", data)]
                 if role != "server":
                     acks = re.findall(r"JKX_ITEM_ACK slot=0 life=\d+ seq=(\d+) medpac=(\d+) hp=(\d+)", data)
-                    if acks != [("1", "1", "100"), ("2", "0", "100"), ("3", "0", "100")]:
+                    if acks != [("1", "1", "100"), ("2", "0", str(restored)), ("3", "0", str(restored))]:
                         raise RuntimeError(f"Bacta {role} acknowledgements {acks}")
                     if "JKX_MEDPAC_PICKUP" in data:
                         raise RuntimeError(f"Client granted a pickup in {role}")
@@ -2879,9 +2891,9 @@ def run(args):
                         raise RuntimeError(f"Observer executed item use {uses}")
                     continue
                 hp = [int(x) for x in re.findall(r"JKX_MOVE client=0 .*?hp=(\d+)", data)]
-                if not hp or min(hp) >= 100 or hp[-1] != 100:
+                if not hp or min(hp) != low or hp[-1] != restored:
                     raise RuntimeError(f"Bacta {role}: HP range {min(hp, default=None)}, final {hp[-1:]}")
-                expected = [(0, 1, 100), (100-min(hp), 0, 100 if role == "server" else min(hp)), (0, 0, 100)]
+                expected = [(0, 1, 100), (restored-low, 0, restored if role == "server" else low), (0, 0, restored)]
                 if uses != expected:
                     raise RuntimeError(f"Bacta {role}: {uses} vs {expected}")
                 print(role, "medpac uses", uses)
@@ -3851,8 +3863,8 @@ if __name__ == "__main__":
         if not args.contact:
             parser.error("--paired-contact requires --contact")
         args.academy_contact = True
-    if args.academy_contact and not (args.contact or args.idle_blade or args.trick):
-        parser.error("--academy-contact requires --contact, --idle-blade or --trick")
+    if args.academy_contact and not (args.contact or args.idle_blade or args.trick or args.bacta):
+        parser.error("--academy-contact requires --contact, --idle-blade, --trick or --bacta")
     if (args.academy_teams or args.academy_combat) and not args.academy_spawn:
         parser.error("--academy-teams and --academy-combat require --academy-spawn")
     if args.academy_spawn:

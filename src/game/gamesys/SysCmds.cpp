@@ -1222,11 +1222,19 @@ static bool LitSaberInFlight( const idPlayer &player ) {
 	return player.spawnArgs.GetBool( "saber_active" ) && player.spawnArgs.GetBool( "saber_inflight" );
 }
 
+static bool QueueHoldable( idPlayer *player, int impulse ) {
+	if ( !player || !player->IsType( jkxMultiplayerPlayer::Type ) ) {
+		return false;
+	}
+	cmdSystem->BufferCommandText( CMD_EXEC_INSERT, va( "_impulse%d\n", impulse ) );
+	return true;
+}
+
 static void Cmd_AdjustOptics_f( const idCmdArgs &args ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
-	if ( player && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+	if ( player && player->IsType( jkxMultiplayerPlayer::Type ) ) {
 		if ( !idStr::Icmp( args.Argv( 0 ), "use_electrobinoculars" ) ) {
-			cmdSystem->BufferCommandText( CMD_EXEC_INSERT, va( "_impulse%d\n", jkx::useBinocularsImpulse ) );
+			QueueHoldable( player, jkx::useBinocularsImpulse );
 		}
 		return;
 	}
@@ -1294,22 +1302,19 @@ static void Cmd_ForceTeamPower_f( const idCmdArgs &args ) {
 }
 
 static void Cmd_UseShield_f( const idCmdArgs &args ) {
-	if ( gameLocal.GetLocalPlayer( ) && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
-		cmdSystem->BufferCommandText( CMD_EXEC_INSERT, va( "_impulse%d\n", jkx::useShieldImpulse ) );
-	}
+	QueueHoldable( gameLocal.GetLocalPlayer( ), jkx::useShieldImpulse );
 }
+
 static void Cmd_UseSeeker_f( const idCmdArgs &args ) {
-	if ( gameLocal.GetLocalPlayer( ) && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
-		cmdSystem->BufferCommandText( CMD_EXEC_INSERT, va( "_impulse%d\n", jkx::useSeekerImpulse ) );
-	} else if ( gameLocal.GetLocalPlayer( ) ) {
-		jkxSeeker::Use( *gameLocal.GetLocalPlayer( ) );
+	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( player && !QueueHoldable( player, jkx::useSeekerImpulse ) ) {
+		jkxSeeker::Use( *player );
 	}
 }
 
 static void Cmd_UseSentry_f( const idCmdArgs &args ) {
 	idPlayer *player = gameLocal.GetLocalPlayer( );
-	if ( player && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
-		cmdSystem->BufferCommandText( CMD_EXEC_INSERT, va( "_impulse%d\n", jkx::useSentryImpulse ) );
+	if ( QueueHoldable( player, jkx::useSentryImpulse ) ) {
 		return;
 	}
 	if ( !player || !idPlayer::UsesJediMovementBounds( ) || player->health <= 0 || gameLocal.inCinematic ||
@@ -1323,11 +1328,10 @@ static void Cmd_UseSentry_f( const idCmdArgs &args ) {
 }
 
 static void Cmd_UseBacta_f( const idCmdArgs &args ) {
-	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && gameLocal.GetLocalPlayer( ) ) {
-		cmdSystem->BufferCommandText( CMD_EXEC_INSERT, va( "_impulse%d\n", jkx::useBactaImpulse ) );
+	idPlayer *player = gameLocal.GetLocalPlayer( );
+	if ( QueueHoldable( player, jkx::useBactaImpulse ) ) {
 		return;
 	}
-	idPlayer *player = gameLocal.GetLocalPlayer( );
 	if ( player == NULL || player->health <= 0 || gameLocal.inCinematic || gameLocal.IsCinematicSkipRunning( ) ||
 		 !idPlayer::UsesJediMovementBounds( ) ) {
 		return;
@@ -6973,10 +6977,10 @@ void idGameLocal::InitConsoleCommands( void ) {
 	cmdSystem->AddCommand( "force_healother", Cmd_ForceTeamPower_f, CMD_FL_GAME, "heal nearby teammates" );
 	cmdSystem->AddCommand( "force_forcepowerother", Cmd_ForceTeamPower_f, CMD_FL_GAME,
 						   "replenish nearby teammates' Force" );
-	cmdSystem->AddCommand( "use_shield", Cmd_UseShield_f, CMD_FL_GAME, "deploy a carried Outcast portable shield" );
-	cmdSystem->AddCommand( "use_seeker", Cmd_UseSeeker_f, CMD_FL_GAME, "deploy a carried Outcast seeker drone" );
+	cmdSystem->AddCommand( "use_shield", Cmd_UseShield_f, CMD_FL_GAME, "deploy a carried portable shield" );
+	cmdSystem->AddCommand( "use_seeker", Cmd_UseSeeker_f, CMD_FL_GAME, "deploy a carried seeker drone" );
 	cmdSystem->AddCommand( "use_sentry", Cmd_UseSentry_f, CMD_FL_GAME, "place a carried personal assault sentry" );
-	cmdSystem->AddCommand( "use_bacta", Cmd_UseBacta_f, CMD_FL_GAME, "use one carried Jedi Outcast bacta canister" );
+	cmdSystem->AddCommand( "use_bacta", Cmd_UseBacta_f, CMD_FL_GAME, "use one carried bacta canister" );
 	cmdSystem->AddCommand( "openq4_killHostiles",	Cmd_OpenQ4KillHostiles_f,	CMD_FL_GAME|CMD_FL_CHEAT,	"kills the AI fighting the player through ordinary damage, for headless progression tests" );
 	cmdSystem->AddCommand( "openq4_testInput",	Cmd_OpenQ4TestInput_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"holds buttons and movement on the local player for headless tests" );
 	cmdSystem->AddCommand( "openq4_viewReport",	Cmd_OpenQ4ViewReport_f,		CMD_FL_GAME|CMD_FL_CHEAT,	"prints the local player's view, field of view and god mode for headless tests" );
