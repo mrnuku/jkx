@@ -20307,9 +20307,125 @@
     {
       "id": "jedi.resistance-cue", "weight": 1, "area": "jedi",
       "outcomes": {"rule": "Play the cue for resisting a Force throw"},
+      "blockMap": [
+        {
+          "id": "jedi.resistance-cue.sp.1",
+          "mode": "sp",
+          "label": "Reserve and play a blocked push reaction",
+          "relationship": "common",
+          "jk2": [
+            {
+              "symbol": "game/AI_Jedi.cpp:Jedi_PlayBlockedPushSound"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/AI_Jedi.cpp:Jedi_PlayBlockedPushSound"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/ai/Jedi.cpp:jkxJedi::PlayThrowResistance",
+              "descriptor": {
+                "file": "src/game/jkx/ai/Jedi.cpp",
+                "function": "jkxJedi::PlayThrowResistance",
+                "usr": "c:@S@jkxJedi@F@PlayThrowResistance#&$@S@idActor#b#b#",
+                "kind": "If",
+                "context": [
+                  "CXXMethod",
+                  "Compound"
+                ],
+                "line": 4182,
+                "column": 2,
+                "endLine": 4187,
+                "endColumn": 3,
+                "provisional": false,
+                "fingerprint": "17fc5ff49c1afbf438c580f6f42b0a4c5c41f8b63b658aa97a2ac56d4d9cf826",
+                "structure": "39bec77eb794e7612592a726f09f0a4229fc2be2c14df72468325fd5d80559c2",
+                "before": "a069a7e2320538f129b26235396eeac12be7289505623cb1b63317349afe960e",
+                "after": "bca1a87a77fa91a5a98cd5908a78688bf816d214a4b95dbf506c241d99c8e469",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsSpeaking",
+                    "usr": "c:@S@idAI@F@IsSpeaking#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "StartSound",
+                    "usr": "c:@S@idEntity@F@StartSound#*1C#I#I#b#*I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SND_CHANNEL_VOICE",
+                    "usr": "c:@EA@gameSoundChannel_t@SND_CHANNEL_VOICE"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "sound",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "The retail NPC helper maps to the voice branch inside PlayThrowResistance.",
+              "evidence": "jkx-jedi-source-inventory.md#shared-sp-reaction-voice-decisions",
+              "bindings": {
+                "game/AI_Jedi.cpp:Jedi_PlayBlockedPushSound": [
+                  "src/game/jkx/ai/Jedi.cpp:jkxJedi::PlayThrowResistance"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "After resistance admission JKX requests the voice shader directly instead of G_AddVoiceEvent.",
+              "evidence": "jkx-jedi-source-inventory.md#shared-sp-reaction-voice-decisions"
+            },
+            "behavior": {
+              "result": "matched",
+              "notes": "An eligible NPC requests PUSHFAIL without a draw and reserves 3000 ms even if already speaking.",
+              "evidence": "jkx-jedi-source-inventory.md#shared-sp-reaction-voice-decisions"
+            }
+          },
           "decisionOwner": "JKX",
           "source": ["game/AI_Jedi.cpp:Jedi_PlayBlockedPushSound"],
           "classification": "specialized",
@@ -20328,7 +20444,28 @@
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "The same voice branch implements the shared helper body.",
+              "evidence": "jkx-jedi-source-inventory.md#shared-sp-reaction-voice-decisions",
+              "bindings": {
+                "game/AI_Jedi.cpp:Jedi_PlayBlockedPushSound": [
+                  "src/game/jkx/ai/Jedi.cpp:jkxJedi::PlayThrowResistance"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "different",
+              "notes": "The protected-target scan invokes the reaction without the Academy pusher relationship gate.",
+              "evidence": "jkx-jedi-source-inventory.md#shared-sp-reaction-voice-decisions"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "The cooldown agrees but an allied non-enemy pusher can wrongly trigger or reserve the cue.",
+              "evidence": "jkx-jedi-source-inventory.md#shared-sp-reaction-voice-decisions"
+            }
+          },
           "source": ["game/AI_Jedi.cpp:Jedi_PlayBlockedPushSound"],
           "classification": "common",
           "notes": "Both games reserve three seconds for push failure. JKX uses the actor speech deadline. Academy profiles still need the associated voice assets.",
@@ -20351,12 +20488,185 @@
     {
       "id": "jedi.deflect-cue", "weight": 1, "area": "jedi",
       "outcomes": {"rule": "Select a voice response to a deflection"},
+      "blockMap": [
+        {
+          "id": "jedi.deflect-cue.sp.1",
+          "mode": "sp",
+          "label": "Gate deflection speech and choose one of three numbered samples",
+          "relationship": "common",
+          "jk2": [
+            {
+              "symbol": "game/AI_Jedi.cpp:Jedi_PlayDeflectSound"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/AI_Jedi.cpp:Jedi_PlayDeflectSound"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/ai/Jedi.cpp:jkxJedi::PlayDeflectSound",
+              "descriptor": {
+                "file": "src/game/jkx/ai/Jedi.cpp",
+                "function": "jkxJedi::PlayDeflectSound",
+                "usr": "c:@S@jkxJedi@F@PlayDeflectSound#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 5637,
+                "column": 1,
+                "endLine": 5648,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "08ffa3ccb9c4e18de8e19ef71ed36be0145902b1e8d7ac6d6121c5c0ad9579fb",
+                "structure": "6c1d01e901d244e7524fb057f7bae744cf213c0772cdd3f1b17faf28817ee576",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JediRandomInt",
+                    "usr": "c:Jedi.cpp@F@JediRandomInt#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PlayNumberedVoice",
+                    "usr": "c:@S@jkxNPC@F@PlayNumberedVoice#*1C#I#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "event",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "DebugActions",
+                    "usr": "c:@S@idAI@F@DebugActions#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "event",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "length",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "One NPC voice helper owns the selection and deadline.",
+              "evidence": "jkx-jedi-source-inventory.md#shared-sp-reaction-voice-decisions",
+              "bindings": {
+                "game/AI_Jedi.cpp:Jedi_PlayDeflectSound": [
+                  "src/game/jkx/ai/Jedi.cpp:jkxJedi::PlayDeflectSound"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Jedi deflection callers use PlayNumberedVoice in place of event dispatch. The NPC scope excludes the player-only draw.",
+              "evidence": "jkx-jedi-source-inventory.md#shared-sp-reaction-voice-decisions"
+            },
+            "behavior": {
+              "result": "matched",
+              "notes": "For a living NPC past the deadline one three-way draw precedes a 3000 ms reservation even on suppressed playback.",
+              "evidence": "jkx-jedi-source-inventory.md#shared-sp-reaction-voice-decisions"
+            }
+          },
           "decisionOwner": "JKX",
           "source": ["game/AI_Jedi.cpp:Jedi_PlayDeflectSound"],
-          "classification": "specialized",
+          "classification": "common",
           "notes": "Tavion suppressed speech during cooldown and played deflect2 and deflect3 against Grip with three-second deadlines. Ordinary missile reflection does not request this speech. Hilt playback remains open.",
           "status": {"rule": "partial"},
           "reference": "jkx-jedi-source-inventory.md",
@@ -20372,7 +20682,28 @@
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "One NPC voice helper owns the selection and deadline.",
+              "evidence": "jkx-jedi-source-inventory.md#shared-sp-reaction-voice-decisions",
+              "bindings": {
+                "game/AI_Jedi.cpp:Jedi_PlayDeflectSound": [
+                  "src/game/jkx/ai/Jedi.cpp:jkxJedi::PlayDeflectSound"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Jedi deflection callers use PlayNumberedVoice in place of event dispatch. The NPC scope excludes the player-only draw.",
+              "evidence": "jkx-jedi-source-inventory.md#shared-sp-reaction-voice-decisions"
+            },
+            "behavior": {
+              "result": "matched",
+              "notes": "For a living NPC past the deadline one three-way draw precedes a 3000 ms reservation even on suppressed playback.",
+              "evidence": "jkx-jedi-source-inventory.md#shared-sp-reaction-voice-decisions"
+            }
+          },
           "source": ["game/AI_Jedi.cpp:Jedi_PlayDeflectSound"],
           "classification": "common",
           "notes": "Both retail NPC branches pick one of three deflection events and reserve three seconds. The JKX caller and timer exist. Academy profile voice sets remain unbound.",
