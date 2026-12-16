@@ -269,3 +269,9 @@ Source review only. The [command path](jkx-network-source-inventory.md#academy-c
 Both [TryRoll call sites](../../src/game/Player.cpp "idPlayer::Move") require campaign movement. Outcast MP calls PM_TryRoll from PM_Footsteps and PM_CrashLand. It checks saber and power eligibility and traces a hull 64 units against CONTENTS_SOLID. The campaign live-enemy bypass and drop test cannot be carried into this comparison. The shared enemy outcome stays unresolved pending a scope decision.
 
 [BobCycle](../../src/game/Player.cpp "idPlayer::BobCycle") advances modulo 256 but resets on input release. The [leg decision](../../src/game/jkx/gamesys/PlayerAnimation.inl "PlayerGaitActive") separately keeps the MP gait while coasting at five units per second or more. The [FFA Raven observation](jkx-bots-source-inventory.md#bot-gait-and-stopping) supports full clip wrapping only. Positive loop suffixes and sound cadence still need checks.
+
+## Outcast single-player reconciliation
+
+Source review. CheckDuck runs before native movement and checks headroom before restoring height. UpdateViewAngles consumes command angles and applies native pitch limits. Outcast PM_CorrectAllSolid clears walking and ground contact. [CorrectAllSolid](../../src/game/physics/Physics_Player.cpp "idPhysics_Player::CorrectAllSolid") can synthesize an upward ground trace. Neither guarantees escape from solid geometry. FlyMove has no identified active player caller.
+
+PX04 has a JKX-owned dormant guard in native physics. Unlike upstream 9453fe45b, SetPushed clears accumulated push velocity when evaluation will be skipped. Wall facing uses the traced normal with opposite 90-degree offsets. Saber look selection holds the previous enemy during a backstab, and knockdown recovery checks standing clearance before pose selection. No new movement run.
