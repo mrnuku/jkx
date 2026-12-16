@@ -1399,7 +1399,9 @@ bool FollowupCast( assetSet_t &assets, bool plan ) {
 			   "y1b_trooper_run BOTH_RUN1 200\n";
 		out += "skeletal-skin models/players/howler/model.glm models/players/howler/howler.gla "
 			   "models/players/howler/model_default.skin y1b_howler\n";
-		const char *poses[] = { "BOTH_STAND1", "BOTH_WALK1", "BOTH_RUN1", "BOTH_PAIN1", "BOTH_DEATH1", "BOTH_ATTACK1" };
+		out += "sound sound/chars/howler/howl.mp3 y1b_howler_howl\n";
+		const char *poses[] = { "BOTH_STAND1",	"BOTH_WALK1",	"BOTH_RUN1",	 "BOTH_PAIN1", "BOTH_DEATH1",
+								"BOTH_ATTACK1", "BOTH_ATTACK2", "BOTH_GESTURE1", "BOTH_JUMP1" };
 		for ( const char *pose : poses ) {
 			idStr stem = "y1b_howler_";
 			stem += pose;
@@ -1456,11 +1458,18 @@ bool FollowupCast( assetSet_t &assets, bool plan ) {
 		   "anim run models/jk3/y1b_howler_both_run1.md5anim\n"
 		   "anim pain models/jk3/y1b_howler_both_pain1.md5anim\n"
 		   "anim death models/jk3/y1b_howler_both_death1.md5anim\n"
-		   "anim melee_attack models/jk3/y1b_howler_both_attack1.md5anim\n}\n"
-		   "entityDef academy_howler\n{\n\"spawnclass\" \"jkxNPC\"\n\"title\" \"jk3\"\n"
+		   "anim melee_attack models/jk3/y1b_howler_both_attack1.md5anim\n"
+		   "anim tongue models/jk3/y1b_howler_both_attack2.md5anim\n"
+		   "anim howl models/jk3/y1b_howler_both_gesture1.md5anim\n"
+		   "anim jump models/jk3/y1b_howler_both_jump1.md5anim\n}\n"
+		   "entityDef damage_howler\n{\n\"damage\" \"1\"\n\"knockback\" \"0\"\n\"noDifficultyScale\" \"1\"\n"
+		   "\"noDynamicProtection\" \"1\"\n}\n"
+		   "entityDef academy_howler\n{\n\"spawnclass\" \"jkxHowler\"\n\"title\" \"jk3\"\n"
+		   "\"snd_howl\" \"sound/jk3/y1b_howler_howl.wav\"\n\"aggression\" \"3\"\n\"turn_rate\" \"60\"\n"
 		   "\"model\" \"y1b_howler_model\"\n\"npc_class\" \"howler\"\n\"team\" \"1\"\n"
 		   "\"health\" \"60\"\n\"use_aas\" \"aas32\"\n\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 32\"\n"
-		   "\"ik_numLegs\" \"0\"\n\"walk_speed\" \"100\"\n\"run_speed\" \"300\"\n}\n";
+		   "\"ik_numLegs\" \"0\"\n\"walk_speed\" \"100\"\n\"run_speed\" \"300\"\n}\n"
+		   "entityDef academy_howler_cinematic\n{\n\"inherit\" \"academy_howler\"\n\"behavior\" \"bs_cinematic\"\n}\n";
 	return WriteText( "def/jk3_yavin1b_cast.def", out );
 }
 

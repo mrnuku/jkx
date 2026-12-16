@@ -10919,7 +10919,7 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 					idStr::Copynz( runner.actorSpawnDef, cast, sizeof( runner.actorSpawnDef ) );
 				}
 			} else {
-				const char *definition = howler	   ? "academy_howler"
+				const char *definition = howler	   ? ( bits & 32 ? "academy_howler_cinematic" : "academy_howler" )
 										 : trooper ? "academy_stormtrooper"
 										 : cultist ? "academy_cultist_saber"
 												   : "rosh_penin_noforce";

@@ -70,7 +70,7 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 367 | 281.33 | 49.5 | 0 | 1.5 | 34.67 | 55 | 0 | 0 | 0 |
 | JK2MP | 296 | 122 | 84 | 17.33 | 0 | 72.67 | 56.5 | 0 | 0 | 0 |
-| JK3SP | 423 | 215.74 | 66.42 | 2 | 1 | 137.83 | 42.93 | 0 | 0 | 0 |
+| JK3SP | 423 | 215.74 | 67.42 | 2 | 1 | 136.83 | 42.93 | 0 | 0 | 0 |
 | JK3MP | 469 | 62.67 | 73.33 | 14 | 0 | 319 | 38.83 | 0 | 0 | 0 |
 
 ## Academy SP outcome audit
@@ -84,14 +84,14 @@ These are unweighted counts of individual JK3SP outcomes. Open means the compari
 | World | 9 | 1 | 0 | 0 | 20 | 4 | 0 |
 | Presentation | 9 | 2 | 0 | 1 | 8 | 2 | 0 |
 | Systems | 3 | 1 | 0 | 0 | 5 | 1 | 0 |
-| Npc | 31 | 6 | 0 | 0 | 39 | 0 | 0 |
+| Npc | 31 | 7 | 0 | 0 | 38 | 0 | 0 |
 | Jedi | 19 | 8 | 0 | 0 | 14 | 0 | 0 |
 | Saber | 29 | 11 | 2 | 0 | 21 | 3 | 0 |
 | Weapon | 32 | 8 | 0 | 0 | 4 | 6 | 0 |
 | Force | 13 | 15 | 0 | 0 | 0 | 5 | 0 |
 | Mission | 57 | 6 | 0 | 0 | 21 | 14 | 0 |
 | Vehicle | 6 | 2 | 0 | 0 | 0 | 1 | 0 |
-| Total | 236 | 69 | 2 | 1 | 144 | 45 | 0 |
+| Total | 236 | 70 | 2 | 1 | 143 | 45 | 0 |
 
 ## Academy MP outcome audit
 
@@ -160,9 +160,9 @@ One plan per applicable responsibility. Confirmed requires a matching observed p
 
 28 explicit mappings Â· 15 whole function Â· 13 partial function Â· 26 common Â· 2 specialized.
 
-2,503 indexed symbols Â· 49,572 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+2,504 indexed symbols Â· 49,601 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-44 unchanged | 10 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+40 unchanged | 14 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 
@@ -171,7 +171,7 @@ One plan per applicable responsibility. Confirmed requires a matching observed p
 | jk2mp | 0 | 157 | 5 | 69 | 189 |
 | jk2sp | 16 | 252 | 5 | 11 | 136 |
 | jk3mp | 0 | 100 | 6 | 255 | 59 |
-| jk3sp | 17 | 198 | 5 | 110 | 90 |
+| jk3sp | 17 | 199 | 5 | 109 | 90 |
 
 Each row counts responsibilities once. An explicit range can cover only part of one decision. Candidates include owner-only suggestions. No candidate changes implementation or review scores.
 
