@@ -73,3 +73,9 @@ See [mobile vehicle ownership and outstanding dependencies](jkx-vehicle-source-i
 ### Academy runtime ownership
 
 [RunFrame](../../src/game/Game_local.cpp "idGameLocal::RunFrame") dispatches simulation and events for both campaigns. [SavePersistantInfo](../../src/game/Player.cpp "idPlayer::SavePersistantInfo") copies inventory and selected slots. The Academy character dictionary additionally requires an Academy player in an Academy campaign. The earlier title-switch fixture covers its recorded route. It does not certify every transient HUD selection on travel.
+
+## Outcast multiplayer reconciliation
+
+Raven G_RunFrame visits entities and dispatches due G_RunThink callbacks. [RunFrame](../../src/game/Game_local.cpp "idGameLocal::RunFrame") advances the active list and services events. This credits dispatch across both MP titles without assuming identical callback order.
+
+Raven G_Spawn and G_FreeEntity recycle slots. [RegisterEntity](../../src/game/Game_local.cpp "idGameLocal::RegisterEntity") assigns a spawn generation. The [idEntityPtr lookup](../../src/game/Game_local.h) checks it before resolving a reference. Raw client numbers do not have this guarantee. G_WriteSessionData concerns match membership, so it provides no evidence for the campaign inventory travel row.

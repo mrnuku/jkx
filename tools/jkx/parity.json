@@ -2302,13 +2302,22 @@
           ]
         },
         "jk2mp": {
-          "source": ["game/g_combat.c:CheckArmor", "game/g_combat.c:G_Damage"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "source": [
+            "game/g_combat.c:CheckArmor",
+            "game/g_combat.c:G_Damage"
+          ],
+          "classification": "native",
+          "notes": "Standard Q4 MP armor scales the hit and preserves one point of health damage. JK2MP ordinarily protects up to the entire remaining shield pool. Only Academy calls CheckArmorMP.",
           "status": {
-            "split": "open"
+            "split": "partial"
           },
-          "reference": "jkx-combat-source-inventory.md"
+          "reference": "jkx-combat-source-inventory.md#outcast-multiplayer-reconciliation",
+          "decisionOwner": "Q4",
+          "owner": "src/game/Player.cpp:idPlayer::CalcDamagePoints",
+          "reviewed": [
+            "game/g_combat.c:CheckArmor",
+            "game/g_combat.c:G_Damage"
+          ]
         },
         "jk3sp": {
           "source": [
@@ -4173,11 +4182,20 @@
           "reviewed": ["game/g_utils.cpp:G_UseTargets"]
         },
         "jk2mp": {
-          "source": ["game/g_utils.c:G_UseTargets"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"targets": "open"},
-          "reference": "jkx-world-source-inventory.md"
+          "source": [
+            "game/g_utils.c:G_UseTargets"
+          ],
+          "classification": "native",
+          "notes": "Live named targets receive the incoming activator through EV_Activate. Import of particular relay types is separate.",
+          "status": {
+            "targets": "implemented"
+          },
+          "reference": "jkx-world-source-inventory.md#outcast-multiplayer-reconciliation",
+          "decisionOwner": "Q4",
+          "owner": "src/game/Entity.cpp:idEntity::ActivateTargets",
+          "reviewed": [
+            "game/g_utils.c:G_UseTargets"
+          ]
         },
         "jk3sp": {
           "source": [
@@ -4299,11 +4317,22 @@
           "reviewed": ["game/g_main.cpp:G_RunFrame"]
         },
         "jk2mp": {
-          "source": ["game/g_main.c:G_RunFrame", "game/g_main.c:G_RunThink"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"tick": "open"},
-          "reference": "jkx-systems-source-inventory.md"
+          "source": [
+            "game/g_main.c:G_RunFrame",
+            "game/g_main.c:G_RunThink"
+          ],
+          "classification": "native",
+          "notes": "The MP server advances active entities and services pending events. The SDK owns the event queue and frame order.",
+          "status": {
+            "tick": "implemented"
+          },
+          "reference": "jkx-systems-source-inventory.md#outcast-multiplayer-reconciliation",
+          "decisionOwner": "Q4",
+          "owner": "src/game/Game_local.cpp:idGameLocal::RunFrame",
+          "reviewed": [
+            "game/g_main.c:G_RunFrame",
+            "game/g_main.c:G_RunThink"
+          ]
         },
         "jk3sp": {
           "source": [
@@ -8284,11 +8313,24 @@
           "reviewed": ["game/g_turret.cpp:pas_find_enemies", "game/g_turret.cpp:pas_fire"]
         },
         "jk2mp": {
-          "source": ["game/g_items.c:pas_find_enemies", "game/g_items.c:pas_fire", "game/g_items.c:pas_think"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"track": "open"},
-          "reference": "jkx-npc-source-inventory.md"
+          "source": [
+            "game/g_items.c:pas_find_enemies",
+            "game/g_items.c:pas_fire",
+            "game/g_items.c:pas_think"
+          ],
+          "classification": "parameterized",
+          "notes": "The placed device acquires a visible actor, tracks and fires through the deployer. This is separate from the personal seeker.",
+          "status": {
+            "track": "implemented"
+          },
+          "reference": "jkx-npc-source-inventory.md#outcast-multiplayer-reconciliation",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/PortableSentry.cpp:jkxPortableSentry::ThinkMP",
+          "reviewed": [
+            "game/g_items.c:pas_find_enemies",
+            "game/g_items.c:pas_fire",
+            "game/g_items.c:pas_think"
+          ]
         },
         "jk3sp": {
           "source": ["game/g_turret.cpp:pas_find_enemies", "game/g_turret.cpp:pas_fire", "game/g_turret.cpp:place_portable_assault_sentry", "game/g_turret.cpp:pas_think"],
@@ -12855,11 +12897,20 @@
           "owner": "src/game/Player.cpp:idPlayer::Killed"
         },
         "jk2mp": {
-          "source": ["game/g_combat.c:player_die"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-combat-source-inventory.md"
+          "source": [
+            "game/g_combat.c:player_die"
+          ],
+          "classification": "native",
+          "notes": "Lethal damage runs native death, drop, match notification and respawn handling. Retail objective drops and individual power teardown remain unresolved.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-combat-source-inventory.md#outcast-multiplayer-reconciliation",
+          "decisionOwner": "Q4",
+          "owner": "src/game/Player.cpp:idPlayer::Killed",
+          "reviewed": [
+            "game/g_combat.c:player_die"
+          ]
         },
         "jk3sp": {
           "source": [
@@ -12902,11 +12953,20 @@
           "owner": "src/game/Game_local.cpp:idGameLocal::SpawnEntityDef@1"
         },
         "jk2mp": {
-          "source": ["game/g_spawn.c:G_SpawnGEntityFromSpawnVars"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-world-source-inventory.md"
+          "source": [
+            "game/g_spawn.c:G_SpawnGEntityFromSpawnVars"
+          ],
+          "classification": "native",
+          "notes": "Converted classnames resolve through entity definitions and spawnclass, independent of the source entity number.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-world-source-inventory.md#outcast-multiplayer-reconciliation",
+          "decisionOwner": "Q4",
+          "owner": "src/game/Game_local.cpp:idGameLocal::SpawnEntityDef@1",
+          "reviewed": [
+            "game/g_spawn.c:G_SpawnGEntityFromSpawnVars"
+          ]
         },
         "jk3sp": {
           "source": [
@@ -13189,11 +13249,22 @@
           "owner": "src/game/Game_local.cpp:idGameLocal::SpawnEntityDef@1"
         },
         "jk2mp": {
-          "source": ["game/g_utils.c:G_Spawn", "game/g_utils.c:G_FreeEntity"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-systems-source-inventory.md"
+          "source": [
+            "game/g_utils.c:G_Spawn",
+            "game/g_utils.c:G_FreeEntity"
+          ],
+          "classification": "native",
+          "notes": "Spawn generations let deferred idEntityPtr users reject a recycled slot. This does not claim matching allocation order.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-systems-source-inventory.md#outcast-multiplayer-reconciliation",
+          "decisionOwner": "Q4",
+          "owner": "src/game/Game_local.cpp:idGameLocal::RegisterEntity",
+          "reviewed": [
+            "game/g_utils.c:G_Spawn",
+            "game/g_utils.c:G_FreeEntity"
+          ]
         },
         "jk3sp": {
           "source": ["game/g_utils.cpp:G_Spawn", "game/g_utils.cpp:G_FreeEntity"],
@@ -16184,11 +16255,20 @@
           "owner": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::ReactToSaberWound"
         },
         "jk2mp": {
-          "source": ["cgame/cg_event.c:CG_PainEvent"],
-          "classification": "unresolved",
-          "notes": "Inspect the related MP path for this campaign decision. A direct counterpart is unresolved.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "cgame/cg_event.c:CG_PainEvent"
+          ],
+          "classification": "native",
+          "notes": "Q4 pain on a nonlethal hit and replicated health loss reaches voice feedback. Health tiers and the retail 500 ms gate are not established.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-combat-source-inventory.md#outcast-multiplayer-reconciliation",
+          "decisionOwner": "Q4",
+          "owner": "src/game/Actor.cpp:idActor::Pain",
+          "reviewed": [
+            "cgame/cg_event.c:CG_PainEvent"
+          ]
         },
         "jk3sp": {
           "source": ["game/g_combat.cpp:PlayerPain"],
@@ -16867,12 +16947,20 @@
           "reference": "jkx-modes-source-inventory.md"
         },
         "jk2mp": {
-          "source": ["game/g_combat.c:AddScore"],
-          "classification": "specialized",
-          "notes": "Q4 publishes match standings. Retail scoring decisions remain unported.",
-          "status": {"rule": "missing"},
-          "reference": "jkx-modes-source-inventory.md",
-          "reviewed": ["game/g_combat.c:AddScore"]
+          "source": [
+            "game/g_combat.c:AddScore"
+          ],
+          "classification": "native",
+          "notes": "Native kill and suicide score changes exist. The complete Raven AddScore policy across modes is missing.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-modes-source-inventory.md#outcast-multiplayer-reconciliation",
+          "reviewed": [
+            "game/g_combat.c:AddScore"
+          ],
+          "decisionOwner": "Q4",
+          "owner": "src/game/MultiplayerGame.cpp:idMultiplayerGame::PlayerDeath"
         },
         "jk3sp": {
           "excluded": "This outcome belongs to multiplayer sessions.",
@@ -16896,11 +16984,20 @@
           "reference": "jkx-modes-source-inventory.md"
         },
         "jk2mp": {
-          "source": ["game/g_main.c:CheckExitRules"],
-          "classification": "unresolved",
-          "notes": "Compare the Q4 end conditions with Raven overtime and team rules.",
-          "status": {"rule": "open"},
-          "reference": "jkx-modes-source-inventory.md"
+          "source": [
+            "game/g_main.c:CheckExitRules"
+          ],
+          "classification": "native",
+          "notes": "Q4 checks time, frags and ties. Its delayed review and overtime rules do not establish Outcast tournament or team limits.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-modes-source-inventory.md#outcast-multiplayer-reconciliation",
+          "decisionOwner": "Q4",
+          "owner": "src/game/mp/GameState.cpp:rvDMGameState::Run",
+          "reviewed": [
+            "game/g_main.c:CheckExitRules"
+          ]
         },
         "jk3sp": {
           "excluded": "This outcome belongs to multiplayer sessions.",
@@ -16974,9 +17071,9 @@
           "owner": "src/game/Game_local.cpp:idGameLocal::SpotWouldTelefrag",
           "fixture": "tools/tests/jkx_mp_prediction.py",
           "status": {
-            "joining": "partial"
+            "joining": "implemented"
           },
-          "notes": "The arena start query excludes the observer hull. Contention when all starts are occupied remains unqualified."
+          "notes": "The shared arena query ignores the joining body alone. Other occupied starts still fail the test. Pool exhaustion is a separate fallback."
         },
         "jk3sp": {
           "reference": "jkx-modes-source-inventory.md#academy-spawn-occupancy",

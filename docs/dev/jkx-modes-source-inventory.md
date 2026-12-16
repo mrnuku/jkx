@@ -229,3 +229,9 @@ The unresolved target warnings now identify crystals, crystalsinplacelaser, scep
 [CTF starts](../../src/game/jkx/jk3mp/CTF.inl) choose initial or repeat roles and collect up to 32 unoccupied starts before the first matching fallback. The two Imperial Drop Zone runs together cover pickup, death drop, defender return and capture. This credits ordinary flag transitions only. Timed return and the full assist matrix still need independent evidence.
 
 The gate and valley door run supersedes the earlier missing brush 585 observation. Server-side brush removal is separate from objective delivery. The counter test invoked crystal objectives directly. Neither transporting items nor completing a timed round follows from that run.
+
+## Outcast multiplayer reconciliation
+
+The [spawn occupancy check](../../src/game/Game_local.cpp "idGameLocal::SpotWouldTelefrag") compensates for the restored player hull on both MP paths. Raven ClientBegin unlinks the entrant. Other players still block the spot.
+
+[PlayerDeath](../../src/game/MultiplayerGame.cpp "idMultiplayerGame::PlayerDeath") updates native match scores for kills and suicides. [Deathmatch](../../src/game/mp/GameState.cpp "rvDMGameState::Run") evaluates frag and time limits and handles ties through Q4 review and sudden death. Raven AddScore and CheckExitRules include mode-specific rules. Partial credit covers the common match path only. Academy Duel rotation and CTF fixtures give no Outcast match evidence.

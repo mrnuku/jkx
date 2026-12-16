@@ -540,3 +540,7 @@ JK2MP bots take the player command path. Academy MP PM_Footsteps has its own des
 The [ranged policy](../../src/game/jkx/jk3sp/ai/Infantry.h "RangedOrderJK3") checks approach, weapon, range and shot clearance. A blocked muzzle can prompt relocation without proving general splash safety. The sniper, squad membership, Boba re-entry and Kothos pulse findings above and in the [Jedi inventory](jkx-jedi-source-inventory.md#academy-linked-healing) apply to their narrow decisions. Retreat destination scoring and all rocket landing transitions remain partial.
 
 Common orders reach [the NPC actor](../../src/game/jkx/ai/NPC.cpp "jkxNPC::SetBehaviorOrder"). Goal overlap, jump orders, follower aim and pain callbacks have separate owners. An inherited order path establishes source coverage only.
+
+## Outcast multiplayer reconciliation
+
+Outcast g_items.c pas_think runs acquisition, tracking and pas_fire. [ThinkMP](../../src/game/jkx/ai/PortableSentry.cpp "jkxPortableSentry::ThinkMP") uses a placed actor, a retained enemy and native visibility checks. Multiplayer excludes the deployer and friendly team targets and attributes shots to the owner. This credits target tracking only. Deployment timing, team edge cases and the orbiting personal seeker are separate.
