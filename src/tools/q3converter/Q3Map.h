@@ -317,6 +317,11 @@ struct mapScriptRunner_t {
 	bool				  maglock;
 	bool				  gasTank;
 	bool				  gasTankLargeBlast;
+	bool				  siegeBrush;
+	bool				  useNotBreak;
+	int					  teamNoDamage;
+	int					  teamOwner;
+	bool				  showHealth;
 	bool  breakableHeavy;
 	bool				  breakableNoExplosion;
 	bool				  breakableSaberOnly;

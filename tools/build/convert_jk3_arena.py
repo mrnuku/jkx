@@ -277,10 +277,13 @@ def check_siege_starts(run, maps, stem, objectives):
     for index, team in enumerate(("Strogg", "Marine"), 1):
         if objectives:
             if index == 1:
-                commands.append("trigger q3_siege_586")
+                commands.extend(["damage q3_breakable_579 1 damage_bryar_player",
+                                 "damage q3_breakable_579 1499 damage_saber_brush",
+                                 "echo SIEGE_GATE_STILL_CLOSED", "wait 2",
+                                 "damage q3_breakable_579 1 damage_saber_brush"])
             else:
                 commands.extend(["trigger q3_siege_286", "trigger q3_siege_602",
-                                 "trigger q3_siege_603", "trigger q3_siege_223"])
+                                 "trigger q3_siege_603", "waitMsec 5500"])
         else:
             groups = (f"spawnset{index}", f"spawnset{index + 1}")
             commands.extend(f"trigger q3_start_{i}" for i, fields in starts.items() if fields.get("targetname") in groups)
@@ -307,10 +310,22 @@ def check_siege_starts(run, maps, stem, objectives):
     if objectives:
         events = re.findall(r"JKX_SIEGE_(REVEAL|OBJECTIVE) side=1 objective=(\d+)", log)
         counter = re.findall(r"JKX_SIEGE_COUNTER entity=q3_siege_604 remaining=(\d+)", log)
-        if (sorted(i for event, i in events if event == "REVEAL") != ["2", "3", "4"] or
+        if (sorted(i for event, i in events if event == "REVEAL") != ["2", "3", "4", "5"] or
+                events[-1] != ("REVEAL", "5") or
                 [i for event, i in events if event == "OBJECTIVE"] != ["1", "2", "3", "4"] or
                 counter != ["2", "1", "0"]):
             raise RuntimeError(f"Unexpected Siege objectives or crystal counter {events} {counter}")
+        starts_at = re.findall(r"JKX_SIEGE_BREAK entity=q3_breakable_(\d+) time=(\d+) delay=(\d+)", log)
+        opens = re.findall(r"JKX_SIEGE_OPEN entity=q3_breakable_(\d+) time=(\d+) hidden=1 contents=0", log)
+        if ([i for i, _, _ in starts_at] != ["579", "585"] or [i for i, _ in opens] != ["579", "585"] or
+                "SIEGE_GATE_STILL_CLOSED" not in log or
+                log.index("JKX_SIEGE_OPEN entity=q3_breakable_585") > log.index("JKX_SIEGE_REVEAL side=1 objective=5") or
+                log.index("SIEGE_GATE_STILL_CLOSED") > log.index("JKX_SIEGE_BREAK entity=q3_breakable_579")):
+            raise RuntimeError(f"Unexpected Siege brush sequence {starts_at} {opens}")
+        for (_, start, delay), (_, opened), expected in zip(starts_at, opens, (0, 5000)):
+            if int(delay) != expected or not expected <= int(opened) - int(start) <= expected + 16:
+                raise RuntimeError(f"Incorrect Siege brush delay {starts_at} {opens}")
+        print("Siege brush transitions", starts_at, opens)
         print("Siege objective events", events, counter)
     print("Siege point activation", choices)
 

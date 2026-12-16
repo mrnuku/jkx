@@ -40,6 +40,11 @@ entityDef secret {
 	"secret" "1"
 }
 
+entityDef siege_brush {
+	"spawnclass" "jkxSiegeBrush"
+	"networkSync" "1"
+}
+
 entityDef siege_target {
 	"editor_mins" "-4 -4 -4"
 	"editor_maxs" "4 4 4"
