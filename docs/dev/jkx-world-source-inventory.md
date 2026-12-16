@@ -104,3 +104,9 @@ Both single-player g_breakable.cpp implementations and Academy MP g_mover.c shar
 ### Korriban collision evidence
 
 In codemp game/g_mover.c, SP_func_breakable installs the brush and funcBBrushDie can defer funcBBrushDieGo. [SetBroken](../../src/game/jkx/jk3mp/SiegeBrush.cpp "jkxSiegeBrush::SetBroken") disables clipping and hides the model before firing targets. The [gate test](jkx-modes-source-inventory.md#korriban-gate-and-valley-door) recorded the authoritative transition with diagnostic damage. Clip removal follows from source review. No separate remote traversal measurement was made.
+
+## Outcast multiplayer reconciliation
+
+G_SpawnGEntityFromSpawnVars passes a classname to G_CallSpawn. The [native factory](../../src/game/Game_local.cpp "idGameLocal::SpawnEntityDef@1") uses the converted definition and spawnclass. As in G_UseTargets, [ActivateTargets](../../src/game/Entity.cpp "idEntity::ActivateTargets") passes the original activator to live targets. These are native operations for both titles.
+
+The Academy scenery import and StartFallingToDeath guard are title specific. Their existence does not establish Outcast arena conversion of doors, breakables, scripted relays or lethal countdowns. The JK2MP hurt_touch branch for damage -1 still needs a corresponding route.
