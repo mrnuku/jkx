@@ -181,8 +181,11 @@ def link(key):
     return f"[`{name}`](../../{path}#L{line})"
 
 
-def block_range(lines, endpoint):
+def block_range(lines, endpoint, start=1):
     """Resolve inclusive, exact trimmed lines inside one definition, never file offsets."""
+    if "descriptor" in endpoint:
+        d = endpoint["descriptor"]
+        return d["line"] - start, d["endLine"] - start + 1
     if "first" not in endpoint and "last" not in endpoint:
         return 0, len(lines)
     positions = []
@@ -212,7 +215,7 @@ def function_links(parent, index):
             require(isinstance(link[side], list) and link[side], f"Missing ranges {label}")
             for endpoint in link[side]:
                 require(isinstance(endpoint, dict) and "symbol" in endpoint
-                        and set(endpoint) <= {"symbol", "first", "last"}, f"Invalid endpoint {label}")
+                        and set(endpoint) <= {"symbol", "first", "last", "descriptor"}, f"Invalid endpoint {label}")
                 name = endpoint["symbol"]
                 if side == "jkx":
                     require(name.startswith("src/"), f"Invalid target {name}")
@@ -222,7 +225,7 @@ def function_links(parent, index):
                     name = ROOTS[variant] + name
                 key = resolve(index, name)
                 path, start, _ = key
-                block_range(source_lines(path)[start - 1:index.ends[key]], endpoint)
+                block_range(source_lines(path)[start - 1:index.ends[key]], endpoint, start)
 
 
 def reconciliation(row, index, label):
@@ -570,14 +573,25 @@ def publish(path, text, write):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
-    for name in ("write", "check", "audit", "migrate"):
+    for name in ("write", "check", "audit", "migrate", "check-blocks"):
         mode.add_argument("--" + name, action="store_true")
     args = parser.parse_args()
-    if args.migrate:
-        REGISTER.write_bytes(blocks.migrate(REGISTER.read_text(encoding="utf8")).encode())
-        return
-    register = json.loads(REGISTER.read_text(encoding="utf8"), object_pairs_hook=unique)
+    text = REGISTER.read_text(encoding="utf8")
+    register = json.loads(blocks.migrate(text) if args.migrate else text, object_pairs_hook=unique)
     index, records, artifacts, cited, pairs = source_index(json.loads(mp.INDEX.read_text(encoding="utf8")))
+    if args.migrate:
+        blocks.seed(__import__("sys").modules[__name__], register, index)
+        evaluate(register, index, records)
+        if json.loads(text)["schema"] == 2:
+            REGISTER.write_bytes(blocks.migrate(text).encode())
+        blocks.save_links(REGISTER, register)
+        return
+    if args.check_blocks:
+        result = blocks.inspect_targets(register, index)
+        blocks.write_local("blocks.json", dict(results=result, reverse=blocks.reverse(register)))
+        for key, entries in result.items():
+            print(key, [r["status"] for r in entries])
+        return
     if args.audit:
         audit = {}
         evaluate({**register, "approvedScope": {}}, index, records, audit)

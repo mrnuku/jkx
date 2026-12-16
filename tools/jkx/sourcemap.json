@@ -2446,8 +2446,38 @@
           "jkx": [
             {
               "symbol": "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::ForceSpeed",
-              "first": "if ( jkx::AcademyForce( *this ) && spawnArgs.GetInt( \"force_speed_until\" ) > gameLocal.time &&",
-              "last": "spawnArgs.SetInt( \"force_speed_until\", 0 );"
+              "descriptor": {
+                "file": "src/game/jkx/gamesys/PlayerForce.inl",
+                "function": "idPlayer::ForceSpeed",
+                "usr": "c:@S@idPlayer@F@ForceSpeed#",
+                "kind": "If",
+                "context": [
+                  "CXXMethod",
+                  "Compound"
+                ],
+                "line": 157,
+                "column": 2,
+                "endLine": 161,
+                "endColumn": 3,
+                "provisional": false,
+                "fingerprint": "3ff3a842d5340d1ede4e9607ab60b6ec4f773a8d316ba50e7de0250cf53a9696",
+                "structure": "37f562878c9a2d395d40bbf1feeb369ba2e921c54ce0194673bcf5983b938620",
+                "before": "bd0d4a408d64d3c09cd73e4bcf780681f468b76d46144a4cd018e9eb27b62a05",
+                "after": "a2331201db884a71265efc4cdd196eefe58aa09bb3aff086b44ce5aeb47e2c0e",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  }
+                ]
+              }
             }
           ],
           "id": "force.speed.sp.1"
@@ -7297,8 +7327,55 @@
           "jkx": [
             {
               "symbol": "src/game/jkx/sp/script/AffectEvents.inl:idEntity::Event_ScriptSignal",
-              "first": "if ( publish != 0.0f ) {",
-              "last": "signals.SetBool( key, true );"
+              "descriptor": {
+                "file": "src/game/jkx/sp/script/AffectEvents.inl",
+                "function": "idEntity::Event_ScriptSignal",
+                "usr": "c:@S@idEntity@F@Event_ScriptSignal#*1C#f#",
+                "kind": "If",
+                "context": [
+                  "CXXMethod",
+                  "Compound"
+                ],
+                "line": 29,
+                "column": 2,
+                "endLine": 31,
+                "endColumn": 3,
+                "provisional": false,
+                "fingerprint": "ae27bf2ac1988847058430133d4076f0845750f7607f91b615b9430f6b62a0e6",
+                "structure": "5c0693aa52ae384ee223e6729f5ab07f88340e82c283aa54e9a9f8c87574b348",
+                "before": "a9973787c7f762b8bbdb5d8aae43c3008e230851e61d49ec722c1c6dd2a34cd2",
+                "after": "8f76174b206d4a637fef913edb489150f5d3e3e2a089b3104f01a7cddb57b9fc",
+                "guards": [
+                  "29dcb510f7eeb0b8310c27c28039ec5ce21f43ba045691262de33d0aad04de4a"
+                ],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "publish",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetBool",
+                    "usr": "c:@S@idDict@F@SetBool#*1C#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "signals",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator const char *",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "key",
+                    "usr": ""
+                  }
+                ]
+              }
             }
           ],
           "id": "mission.signal.sp.1"
@@ -7324,8 +7401,72 @@
           "jkx": [
             {
               "symbol": "src/game/jkx/sp/script/AffectEvents.inl:idEntity::Event_ScriptSignal",
-              "first": "} else if ( signals.GetBool( key ) ) {",
-              "last": "signals.Delete( key );"
+              "descriptor": {
+                "file": "src/game/jkx/sp/script/AffectEvents.inl",
+                "function": "idEntity::Event_ScriptSignal",
+                "usr": "c:@S@idEntity@F@Event_ScriptSignal#*1C#f#",
+                "kind": "If",
+                "context": [
+                  "CXXMethod",
+                  "Compound",
+                  "Else"
+                ],
+                "line": 31,
+                "column": 9,
+                "endLine": 33,
+                "endColumn": 3,
+                "provisional": false,
+                "fingerprint": "279a5a9012188f37b6428145c423a8b7fa5456511bb13afeaa43d9d5157dd3d2",
+                "structure": "5c0693aa52ae384ee223e6729f5ab07f88340e82c283aa54e9a9f8c87574b348",
+                "before": "8aebf75a9ff820bd0339f81c724c991aaa6ca0e2b5b7ad644dcf47ac59656d0f",
+                "after": "86de6d0745fe6504de49ab4c77c8553f936cd73f764d9690cf061415ba092acc",
+                "guards": [
+                  "29dcb510f7eeb0b8310c27c28039ec5ce21f43ba045691262de33d0aad04de4a",
+                  "020dedbbe5b7035bc29d80c84ec82f868a35383894c441cf368f775f3f7f54a5"
+                ],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "signals",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator const char *",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "key",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Delete",
+                    "usr": "c:@S@idDict@F@Delete#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "signals",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator const char *",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "key",
+                    "usr": ""
+                  }
+                ]
+              }
             }
           ],
           "id": "mission.signal.sp.2"
@@ -17805,7 +17946,76 @@
           ],
           "jkx": [
             {
-              "symbol": "src/game/jkx/weapon/SaberMoveData.h:SaberBounceForAttack"
+              "symbol": "src/game/jkx/weapon/SaberMoveData.h:SaberBounceForAttack",
+              "descriptor": {
+                "file": "src/game/jkx/weapon/SaberMoveData.h",
+                "function": "jkx::SaberBounceForAttack",
+                "usr": "c:@N@jkx@F@SaberBounceForAttack#$@N@jkx@E@saberQuadrant_t#",
+                "kind": "Function",
+                "context": [],
+                "line": 238,
+                "column": 1,
+                "endLine": 246,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "07db13f0042233bc3b72f48664c46837fb4b82a7814b255fceec6fef37498d9f",
+                "structure": "7acb741708d7b1bfb3454efd7681e3cbd4713f40c3e72b1ea6042cbba14402fa",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "start",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SABER_B",
+                    "usr": "c:@N@jkx@E@saberQuadrant_t@SABER_B"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_B1_BR",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_B1_BR"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "start",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SABER_BR",
+                    "usr": "c:@N@jkx@E@saberQuadrant_t@SABER_BR"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "start",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SABER_BL",
+                    "usr": "c:@N@jkx@E@saberQuadrant_t@SABER_BL"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_NONE",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_NONE"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LS_B1_BR",
+                    "usr": "c:@N@jkx@E@saberMoveName_t@LS_B1_BR"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "start",
+                    "usr": ""
+                  }
+                ]
+              }
             }
           ],
           "id": "saber.bounce.sp.1"
