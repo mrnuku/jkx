@@ -786,9 +786,14 @@ void idPhysics_Player::AirMove( void ) {
 
 	// we may have a ground plane that is very steep, even
 	// though we don't have a groundentity
-	// slide along the steep plane
 	if ( groundPlane ) {
-		current.velocity.ProjectOntoPlane( groundTrace.c.normal, OVERCLIP );
+		const idAnimBlend *legs =
+			campaign && self->GetAnimator( ) ? self->GetAnimator( )->CurrentAnim( ANIMCHANNEL_LEGS ) : NULL;
+		if ( !legs ||
+			 jkx::GroundSlideOkay( -( groundTrace.c.normal * gravityNormal ), -( current.velocity * gravityNormal ),
+								   legs->AnimFullName( ), self->GetGameTitle( ) == jkx::GAME_JK3 ) ) {
+			current.velocity.ProjectOntoPlane( groundTrace.c.normal, OVERCLIP );
+		}
 	}
 
 	// NOTE: enable stair checking while moving through the air in multiplayer to allow bunny hopping onto stairs

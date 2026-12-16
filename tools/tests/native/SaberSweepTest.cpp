@@ -223,6 +223,23 @@ static bool CheckLockFinishers( ) {
 #include "../../../src/game/jkx/sp/Roll.h"
 
 int main( ) {
+	if ( jkx::GroundSlideOkay( 0.1f, 1, "BOTH_WALL_RUN_RIGHT", false ) ||
+		 jkx::GroundSlideOkay( 0.1f, 1, "BOTH_WALL_RUN_LEFT_STOP", true ) ||
+		 !jkx::GroundSlideOkay( 0, 1, "BOTH_WALL_RUN_LEFT", false ) ||
+		 !jkx::GroundSlideOkay( 0.1f, 0, "BOTH_WALL_RUN_LEFT", true ) ||
+		 !jkx::GroundSlideOkay( 0.1f, -1, "BOTH_FORCELONGLEAP_LAND", true ) ||
+		 !jkx::GroundSlideOkay( 0.1f, 1, "BOTH_FORCEWALLHOLD_LEFT", true ) ) {
+		return 1;
+	}
+	const char *const academyMoves[] = { "BOTH_FORCEWALLRUNFLIP_START",	  "BOTH_FORCELONGLEAP_START",
+										 "BOTH_FORCELONGLEAP_ATTACK",	  "BOTH_FORCELONGLEAP_LAND",
+										 "BOTH_FORCEWALLREBOUND_FORWARD", "BOTH_FORCEWALLREBOUND_BACK",
+										 "BOTH_FORCEWALLREBOUND_LEFT",	  "BOTH_FORCEWALLREBOUND_RIGHT" };
+	for ( const char *move : academyMoves ) {
+		if ( jkx::GroundSlideOkay( 0.1f, 1, move, true ) || !jkx::GroundSlideOkay( 0.1f, 1, move, false ) ) {
+			return 1;
+		}
+	}
 	if ( strcmp( jkx::SaberGaitJK3( 2, false, false ), "BOTH_WALK2" ) ||
 		 strcmp( jkx::SaberGaitJK3( 6, true, false ), "BOTH_RUN_DUAL" ) ||
 		 strcmp( jkx::SaberGaitJK3( 7, true, false ), "BOTH_RUN_STAFF" ) ||
