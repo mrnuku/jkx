@@ -1084,6 +1084,18 @@ int MaterialFixtures( ) {
 	spriteOutput.bytes.Append( 0 );
 	Check( strstr( reinterpret_cast<const char *>( spriteOutput.bytes.Ptr( ) ), "discrete\ndeform sprite" ) != NULL,
 		   "native discrete sprite deformation missing" );
+	const unsigned char terrainShader[] =
+		"textures/terrain {\nq3map_lightmapaxis z\nq3map_tcGen ivector ( 256 0 0 ) ( 0 256 0 )\n"
+		"{\nmap a.tga\n}\n{\nmap $lightmap\nblendFunc GL_DST_COLOR GL_ZERO\ntcGen lightmap\n}\n}\n";
+	Check( source.Open( terrainShader, sizeof( terrainShader ) ) &&
+			   PlanMaterial( source, 0, settings, plan, diagnostic ) && plan.stages.Num( ) == 1 &&
+			   plan.stages[ 0 ].diffuse && !plan.stages[ 0 ].modifierCount && plan.excludedLightmapStages == 1,
+		   "terrain must retain baked coordinates without a second projection" );
+	const unsigned char badProjection[] =
+		"textures/invalid {\nq3map_tcGen ivector ( 0 0 0 ) ( 0 256 0 )\n{map a.tga}\n}\n";
+	Check( source.Open( badProjection, sizeof( badProjection ) ) &&
+			   !PlanMaterial( source, 0, settings, plan, diagnostic ),
+		   "invalid terrain projection accepted" );
 	const unsigned char chainShader[] = "textures/chain {\ncull twosided\ndeformVertexes autoSprite2\n"
 										"{\nmap a.tga\nalphaFunc GE128\ndepthWrite\n}\n"
 										"{\nmap $lightmap\nblendFunc GL_DST_COLOR GL_ZERO\ndepthFunc equal\n}\n}\n";

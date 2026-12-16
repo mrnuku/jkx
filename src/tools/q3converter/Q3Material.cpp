@@ -965,6 +965,30 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			}
 			plan.sourceWaveDeform = true;
 			++plan.approximations;
+		} else if ( source.Equal( key, "q3map_tcgen" ) ) {
+			// Q3Map already projected the base ST coordinates in the BSP. Reapplying
+			// the projection here would lose surface offsets and double-scale the image.
+			if ( directive->tokenCount != 12 || !source.Equal( key + 1, "ivector" ) ) {
+				return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, key );
+			}
+			for ( int axis = 0; axis < 2; ++axis ) {
+				const int first = key + 2 + axis * 5;
+				if ( source.Token( first )->kind != SHADER_LPAREN ||
+					 source.Token( first + 4 )->kind != SHADER_RPAREN ) {
+					return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, first );
+				}
+				bool nonzero = false;
+				for ( int component = 1; component <= 3; ++component ) {
+					float value;
+					if ( !source.Number( first + component, value ) ) {
+						return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, first + component );
+					}
+					nonzero |= value != 0.0f;
+				}
+				if ( !nonzero ) {
+					return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, first );
+				}
+			}
 		} else if ( source.Equal( key, "q3map_shadeangle" ) ) {
 			// The input BSP already contains normals from the offline smoothing pass.
 			float angle;
