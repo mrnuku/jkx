@@ -321,6 +321,12 @@ static_assert( !jkx::ScriptSurvives( 0, -4, true, false ) );
 static_assert( !jkx::ScriptSurvives( 10, -1, false, false ) );
 static_assert( !jkx::ScriptSurvives( 10, -1, true, true ) );
 #include "src/game/jkx/sp/script/ObjectiveState.h"
+static_assert( !jkx::PendingObjective( 0 ) );
+static_assert( jkx::PendingObjective( jkx::OBJECTIVE_VISIBLE ) );
+static_assert( !jkx::PendingObjective( jkx::OBJECTIVE_COMPLETE ) );
+static_assert( !jkx::PendingObjective( jkx::OBJECTIVE_FAILED ) );
+static_assert( !jkx::PendingObjective( jkx::OBJECTIVE_VISIBLE | jkx::OBJECTIVE_COMPLETE ) );
+static_assert( !jkx::PendingObjective( jkx::OBJECTIVE_VISIBLE | jkx::OBJECTIVE_FAILED ) );
 static_assert( jkx::ObjectiveState( 0, jkx::OBJECTIVE_SHOW ) == 1 );
 static_assert( jkx::ObjectiveState( 1, jkx::OBJECTIVE_SUCCEED ) == 3 );
 static_assert( jkx::ObjectiveState( 3, jkx::OBJECTIVE_HIDE ) == 2 );

@@ -24,6 +24,22 @@ void prepare() {
     visitor.jkxSetActor( "SET_IGNOREENEMIES", 1 );
     resident.jkxSetActor( "SET_IGNOREENEMIES", 1 );
 }
+void prepareDeath() {
+    entity player = sys.getEntity( "player1" );
+    if ( !player.jkxObjective( "YAVIN1_OBJ2", 1 ) || !player.jkxObjective( "YAVIN1_OBJ2", 2 ) ) { return; }
+    if ( !player.jkxObjective( "T2_RANCOR_OBJ2", 1 ) ) { return; }
+    if ( !player.jkxObjective( "YAVIN1_OBJ1", 1 ) || !player.jkxObjective( "YAVIN1_OBJ1", 0 ) ) { return; }
+    sys.println( "TITLE_DEATH_READY" );
+}
+void checkDeath() {
+    entity player = sys.getEntity( "player1" );
+    if ( player.getHealth() > 0 ) { return; }
+    sys.println( "TITLE_PLAYER_DEAD" );
+    if ( player.getFloatKey( "obj_YAVIN1_OBJ2" ) != 3 || player.getFloatKey( "obj_YAVIN1_OBJ1" ) != 0 ) { return; }
+    if ( player.getFloatKey( "obj_T2_RANCOR_OBJ2" ) != 5 ) { return; }
+    if ( player.getFloatKey( "obj_initialized" ) != 1 || player.getFloatKey( "obj_alignment" ) != 2 ) { return; }
+    sys.println( "TITLE_DEATH_OBJECTIVES_OK" );
+}
 void cinematicRequests() {
     entity actor = sys.getEntity( "resident" );
     entity player = sys.getEntity( "player1" );
@@ -245,6 +261,9 @@ def main():
                      "give weaponnum 17", "give weaponnum 18", "wait 15", "testMission player1",
                      "devmap jk2/pit", "wait 150", "testMission player1", "testMission tavion",
                      "devmap jk2/pit2", "wait 150", "testMission player1", "testMission tavion"]
+    else:
+        commands += ["testMission call jk3::prepareDeath configs/academy_check.script", "wait 4", "kill", "wait 3",
+                     "testMission call jk3::checkDeath configs/academy_check.script", "wait 4"]
     commands += ["echo TITLE_CHECK_DONE", "quit", ""]
     if cfg.exists() or fixture.exists():
         raise FileExistsError("Title fixture already present")
@@ -264,6 +283,10 @@ def main():
                    "name=player1 mission=jk3 effective=jk3 model=jedi_tf_model"]:
         if marker not in log:
             raise RuntimeError(f"Missing {marker}")
+    if not args.switch:
+        for marker in ("TITLE_DEATH_READY", "TITLE_PLAYER_DEAD", "TITLE_DEATH_OBJECTIVES_OK"):
+            if marker not in log:
+                raise RuntimeError(f"Missing {marker}")
     if args.switch and re.findall(r"Mission title (jk[23]) map ", log) != ["jk2", "jk3", "jk3", "jk2", "jk2"]:
         raise RuntimeError("Unexpected mission sequence")
     grids = re.findall(r'"r_useLightGrid" is:"(\d+)"', log)

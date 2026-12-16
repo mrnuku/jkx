@@ -17,6 +17,11 @@ enum objectiveState_t {
 	OBJECTIVE_FAILED   = 4
 };
 
+// OBJ_SetPendingObjectives compares both display and status on player death.
+constexpr bool PendingObjective( int state ) {
+	return ( state & OBJECTIVE_VISIBLE ) && !( state & ( OBJECTIVE_COMPLETE | OBJECTIVE_FAILED ) );
+}
+
 constexpr int ObjectiveState( int previous, int action ) {
 	switch ( action ) {
 		case OBJECTIVE_HIDE:

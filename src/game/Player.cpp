@@ -15069,6 +15069,9 @@ void idPlayer::Killed( idEntity *inflictor, idEntity *attacker, int damage, cons
 		return;
 	}
 	jkxJedi::RecordOpponentDeath( attacker, *this );
+	if ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
+		SetPendingObjectives( );
+	}
 
 	// openQ4: Classic ruleset: the hook lets go and any mega health stops draining
 	ResetClassicHook( false );
