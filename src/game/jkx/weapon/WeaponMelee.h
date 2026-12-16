@@ -9,7 +9,13 @@ public:
 	void Restore( idRestoreGame *savefile );
 	static bool Melee( idActor &attacker, const idVec3 &muzzle, const idVec3 &direction, bool alternate );
 
+	int ActivePunch( ) const;
+	void ReceivePunch( int punch, int deadline );
+
 private:
+	int punchDeadline = 0;
+	int punchNumber	  = 0;
+	void FireMeleeJK3MP( bool alternate );
 	stateResult_t State_Idle( const stateParms_t &parms );
 	CLASS_STATES_PROTOTYPE( jkxWeaponMelee );
 };

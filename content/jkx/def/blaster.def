@@ -136,6 +136,12 @@ entityDef scepter_damage {
 	"inherit" "disruptor_damage"
 	"damage" "1"
 }
+entityDef damage_arena_punch {
+	"damage" "1"
+	"noArmor" "1"
+	"noDifficultyScale" "1"
+}
+
 entityDef academy_melee_damage {
 	"damage" "1"
 	"knockback" "0"

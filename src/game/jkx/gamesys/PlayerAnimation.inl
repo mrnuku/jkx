@@ -405,6 +405,12 @@ void idPlayer::UpdateAnimState( ) {
 		gameLocal.Printf( "JKX_AIR slot=%d time=%d start=%d request=%s legs=%s torso=%s\n", entityNumber, gameLocal.time, jumpStart, airClip,
 						  animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ), animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ) );
 	}
+	if ( networkPlayer && melee && firing && shotTime != spawnArgs.GetInt( "body_pose_shot", "-1000" ) &&
+		 cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+		gameLocal.Printf( "JKX_PUNCH_POSE slot=%d time=%d torso=%s legs=%s\n", entityNumber, shotTime,
+						  animator.CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ),
+						  animator.CurrentAnim( ANIMCHANNEL_LEGS )->AnimFullName( ) );
+	}
 	spawnArgs.SetInt( "body_pose_shot", shotTime );
 	spawnArgs.Set( "body_legs", legs );
 	spawnArgs.Set( "body_torso", usePose != NULL ? usePose : torso );
