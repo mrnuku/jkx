@@ -41,6 +41,14 @@ entityDef player_academy_mp {
 	"joint_neckLean" "cervical"
 }
 
+entityDef info_player_start_red {
+	"inherit" "info_player_deathmatch"
+}
+
+entityDef info_player_start_blue {
+	"inherit" "info_player_deathmatch"
+}
+
 entityDef info_player_duel {
 	"inherit" "info_player_deathmatch"
 }

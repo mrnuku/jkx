@@ -693,16 +693,17 @@ static void TestEntities( ) {
 			   strstr( mapText, "\"origin\" \"1 -2.5 30\"" ) != NULL,
 		   "source start identity/pose changed" );
 	Check( strstr( mapText, "\"classname\" \"info_player_start\"" ) != NULL, "single-player spawn lost" );
-	const char			  mixed[]	 = "{ classname worldspawn }\n{ classname info_player_start }\n"
-									   "{ classname info_player_deathmatch }\n{ classname info_player_duel }\n"
+	const char mixed[]				 = "{ classname worldspawn }\n{ classname info_player_start }\n"
+									   "{ classname info_player_deathmatch nobots 1 }\n{ classname info_player_duel nohumans 1 }\n"
 									   "{ classname info_player_duel1 }\n{ classname info_player_duel2 }\n"
-									   "{ classname team_CTF_redplayer }\n{ classname team_CTF_bluespawn }\n";
+									   "{ classname team_CTF_redplayer }\n{ classname team_CTF_bluespawn }\n{ classname "
+									   "info_player_start_red nobots 0 }\n{ classname info_player_start_blue nohumans -1 }\n";
 	idList<unsigned char> mixedBytes = EntityFixture( mixed, sizeof( mixed ) );
 	bspView_t			  mixedBsp;
 	entityView_t		  mixedEntities;
 	Check( mixedBsp.Open( mixedBytes.Ptr( ), mixedBytes.Num( ) ) && mixedEntities.Open( mixedBsp ),
 		   "mixed start fixture invalid" );
-	mapStart_t markers[]	  = { start, start, start, start, start, start, start };
+	mapStart_t markers[]	  = { start, start, start, start, start, start, start, start, start };
 	markers[ 1 ].sourceEntity = 2;
 	mapSettings_t arena		  = mapSettings;
 	arena.entities			  = &mixedEntities;
@@ -721,19 +722,28 @@ static void TestEntities( ) {
 			   strstr( arenaText, "\"info_player_deathmatch\"\n\"name\" \"q3_start_2\"" ) != NULL,
 		   "mixed start classes lost their source identities" );
 	arena.academyScene = true;
-	arena.startCount   = 7;
+	arena.startCount   = 9;
 	for ( int i = 2; i < arena.startCount; ++i ) {
 		markers[ i ].sourceEntity = i + 1;
 		Check( !PlayerStartClass( mixedEntities, i + 1, false ), "Duel start leaked into a different variant" );
 	}
 	testFile_t academyMap;
-	Check( WriteCollisionMap( mixedBsp, 0, academyMap, arena, report ) && report.playerStarts == 7,
+	Check( WriteCollisionMap( mixedBsp, 0, academyMap, arena, report ) && report.playerStarts == 9,
 		   "Academy multiplayer starts lost" );
 	academyMap.bytes.Append( 0 );
 	const char *academyText = reinterpret_cast<const char *>( academyMap.bytes.Ptr( ) );
 	Check( strstr( academyText, "\"title\" \"jk3\"" ) && !strstr( academyText, "player_jaden" ) &&
 			   !strstr( academyText, "\"title\" \"jk2\"" ),
 		   "Arena leaked campaign or Outcast player identity" );
+	Check(
+		!strstr( arenaText, "\"nobots\"" ) && strstr( academyText, "\"q3_source_entity\" \"2\"\n\"nobots\" \"1\"" ) &&
+			strstr( academyText, "\"q3_source_entity\" \"3\"\n\"nohumans\" \"1\"" ) &&
+			strstr( academyText,
+					"\"info_player_start_red\"\n\"name\" \"q3_start_8\"\n\"q3_source_entity\" \"8\"\n\"origin\"" ) &&
+			strstr(
+				academyText,
+				"\"info_player_start_blue\"\n\"name\" \"q3_start_9\"\n\"q3_source_entity\" \"9\"\n\"nohumans\" \"1\"" ),
+		"Academy start exclusions or Team FFA identities lost" );
 	Check( strstr( academyText, "\"info_player_duel\"\n\"name\" \"q3_start_3\"" ) &&
 			   strstr( academyText, "\"info_player_duel1\"\n\"name\" \"q3_start_4\"" ) &&
 			   strstr( academyText, "\"info_player_duel2\"\n\"name\" \"q3_start_5\"" ),
