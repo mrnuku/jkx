@@ -2135,10 +2135,10 @@
             "game/w_force.c:ForceHeal"
           ],
           "classification": "specialized",
-          "notes": "The paired clients recovered 10, 25 and 50 health. Global power usability is separate.",
+          "notes": "The paired clients recovered 10, 25 and 50 health. Rank, energy, living and missing-health gates are enforced. Full WP_ForcePowerUsable exclusions remain unresolved.",
           "status": {
             "restore": "implemented",
-            "limits": "open"
+            "limits": "partial"
           },
           "owner": "src/game/jkx/jk2mp/ForcePowers.h:ForceHeal",
           "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
@@ -3541,15 +3541,18 @@
           "reference": "jkx-network-source-inventory.md"
         },
         "jk2mp": {
-          "decisionOwner": {"replay": "Q4", "recoil": "JKX"},
+          "decisionOwner": {
+            "replay": "Q4",
+            "recoil": "JKX"
+          },
           "source": [
             "cgame/cg_predict.c:CG_PredictPlayerState"
           ],
           "classification": "native",
-          "notes": "Q4 buffers commands. Trigger prediction and speculative recoil remain open.",
+          "notes": "Q4 replays commands and tests item touches for active players and multi-trigger touches for spectators. Ordinary item grants are server-only. Full teleport and push prediction remains open.",
           "status": {
             "replay": "implemented",
-            "triggers": "open",
+            "triggers": "partial",
             "recoil": "partial"
           },
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ClientPredictionThink",
@@ -3945,11 +3948,20 @@
           "evidence": "jkx-sp-parity.md#shared-campaign-roll-verification"
         },
         "jk2mp": {
-          "source": ["game/bg_pmove.c:PM_TryRoll"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"admit": "open", "clear": "open", "enemy": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_pmove.c:PM_TryRoll"
+          ],
+          "classification": "specialized",
+          "notes": "Both TryRoll call sites require campaign movement. MP lacks Raven saber admission and 64-unit solid hull clearance. A separate live-enemy exception is not present in the JK2MP trace.",
+          "status": {
+            "admit": "missing",
+            "clear": "missing",
+            "enemy": "open"
+          },
+          "reference": "jkx-player-source-inventory.md#outcast-multiplayer-reconciliation",
+          "reviewed": [
+            "game/bg_pmove.c:PM_TryRoll"
+          ]
         },
         "jk3sp": {
           "source": [
@@ -4004,14 +4016,25 @@
           "reviewed": ["game/bg_pmove.cpp:PM_CrashLand"]
         },
         "jk2mp": {
-          "decisionOwner": "Q4",
-          "source": ["game/bg_pmove.c:PM_CrashLand"],
-          "classification": "native",
-          "notes": "Q4 handles impact. MP roll and animation thresholds require comparison.",
-          "status": {"impact": "implemented", "pose": "open"},
+          "decisionOwner": "Q4+JKX",
+          "source": [
+            "game/bg_pmove.c:PM_CrashLand"
+          ],
+          "classification": "common",
+          "notes": "CrashLand handles impact. On walkable support EndMove clears predicted jump and levitation, releasing JumpPose to normal animation selection. Landing rolls are separate.",
+          "status": {
+            "impact": "implemented",
+            "pose": "implemented"
+          },
           "owner": "src/game/Player.cpp:idPlayer::CrashLand",
-          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
-          "reviewed": ["game/bg_pmove.c:PM_CrashLand"]
+          "reference": "jkx-player-source-inventory.md#outcast-multiplayer-reconciliation",
+          "reviewed": [
+            "game/bg_pmove.c:PM_CrashLand"
+          ],
+          "boundary": {
+            "intent": "intentional",
+            "reason": "Q4 determines walkable ground and impact. JKX releases jump animation ownership on support."
+          }
         },
         "jk3sp": {
           "source": [
@@ -4062,11 +4085,21 @@
           "reviewed": ["game/bg_pmove.cpp:PM_Footsteps"]
         },
         "jk2mp": {
-          "source": ["game/bg_pmove.c:PM_Footsteps"],
-          "classification": "unresolved",
-          "notes": "FFA Raven verified run-to-stance selection during bot coasting. Stride and audio remain separate checks.",
-          "status": {"cycle": "open", "audio": "open"},
-          "reference": "jkx-player-source-inventory.md#multiplayer-stopping-follow-up"
+          "source": [
+            "game/bg_pmove.c:PM_Footsteps"
+          ],
+          "classification": "native",
+          "notes": "The SDK advances an eight-bit cycle but resets on input release. JKX leg gait continues while coasting at five units per second or faster. Footstep cadence is unqualified.",
+          "status": {
+            "cycle": "partial",
+            "audio": "open"
+          },
+          "reference": "jkx-player-source-inventory.md#outcast-multiplayer-reconciliation",
+          "decisionOwner": "Q4",
+          "owner": "src/game/Player.cpp:idPlayer::BobCycle",
+          "reviewed": [
+            "game/bg_pmove.c:PM_Footsteps"
+          ]
         },
         "jk3sp": {
           "source": [
@@ -12962,11 +12995,23 @@
           "owner": "src/game/anim/Anim.cpp:idMD5Anim::ConvertTimeToFrame"
         },
         "jk2mp": {
-          "source": ["game/bg_panimate.c:PM_SetAnim"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-player-source-inventory.md"
+          "source": [
+            "game/bg_panimate.c:PM_SetAnim"
+          ],
+          "classification": "common",
+          "notes": "FFA Raven recorded complete run cycles on the server and observer. Positive loop suffixes remain unqualified.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-player-source-inventory.md#outcast-multiplayer-reconciliation",
+          "decisionOwner": "JKX",
+          "owner": "src/game/anim/Anim_Blend.cpp:idAnim::SetLibraryAnim",
+          "gameplay": {
+            "rule": "recorded"
+          },
+          "revision": "2a1f9d7b2",
+          "fixture": "tools/tests/jkx_mp_bots.py",
+          "evidence": "jkx-bots-source-inventory.md#bot-gait-and-stopping"
         },
         "jk3sp": {
           "source": [
@@ -14689,12 +14734,18 @@
         },
         "jk2mp": {
           "decisionOwner": "JKX",
-          "source": ["game/bg_pmove.c:PmoveSingle"],
-          "classification": "specialized",
-          "notes": "BeginMove and EndMove wrap native movement. Retail event sequence only partly mapped.",
-          "status": {"rule": "partial"},
-          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
-          "reviewed": ["game/bg_pmove.c:PmoveSingle"],
+          "source": [
+            "game/bg_pmove.c:PmoveSingle"
+          ],
+          "classification": "common",
+          "notes": "Both MP paths bracket RunPhysics with BeginMove and EndMove. This decision covers the boundary only, not every retail event.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-network-source-inventory.md#outcast-multiplayer-reconciliation",
+          "reviewed": [
+            "game/bg_pmove.c:PmoveSingle"
+          ],
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::BeginMove"
         },
         "jk3sp": {

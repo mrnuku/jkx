@@ -360,3 +360,7 @@ On staged duel8, three clients at 100 ms ran `--power-targets`. Slot 1 approache
 ### Academy MP initialization scope
 
 WP_InitForcePowers and WP_SpawnInitForcePowers separate rank admission from transient state. JKX legalizes the loadout at spawn and serializes side and two bits per rank. The [rank reset](#academy-multiplayer-specialization) covers ordinary initialization. The [two team transfers](#academy-multiplayer-team-powers) are recorded separately and remain partial pending special exclusions. No Siege class or menu credit follows from these checks.
+
+## Outcast multiplayer reconciliation
+
+[ForceHeal](../../src/game/jkx/jk2mp/ForcePowers.h "ForceHeal") rejects invalid ranks, dead or full-health players and energy below 25. Accepted requests deduct 25 and cap healing at the health deficit. The paired rank observations establish healing amounts. Raven additionally calls WP_ForcePowerUsable. Full global activation and interruption behavior remains partial.

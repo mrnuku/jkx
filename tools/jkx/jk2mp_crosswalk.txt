@@ -23,7 +23,7 @@ PM_WalkMove N p.WalkMove Q4 ground movement and stepping.
 PM_DeadMove N p.DeadMove Native dead movement.
 PM_NoclipMove N p.NoclipMove Q4 noclip.
 PM_FootstepForSurface U - Surface sound selection needs an MP material comparison.
-PM_TryRoll U - Check grounded roll eligibility and locked input separately from flipping.
+PM_TryRoll M - Running and landing TryRoll are campaign-only. JK2MP needs its own saber admission and solid trace.
 PM_CrashLand P q.CrashLand Native landing handles impact. JK2 roll and event thresholds remain unverified.
 PM_CorrectAllSolid N p.CorrectAllSolid Native overlap recovery.
 PM_GroundTraceMissed N p.CheckGround Native support loss detection. Jump poses tracked separately.
@@ -32,7 +32,7 @@ PM_SetWaterLevel N p.SetWaterLevel Native water sampling.
 PM_CheckDuck N p.CheckDuck Native crouch and headroom.
 PM_Use U - Check debounced use versus Q4 interaction.
 PM_RunningAnim U - Check locomotion classification on remote actors.
-PM_Footsteps U - MP cadence, roll and water audio need direct comparison.
+PM_Footsteps P q.BobCycle Eight-bit stride advances. Q4 resets bob on release even while MP leg animation coasts. Water audio remains open.
 PM_WaterEvents U - Check enter, leave, submerge and resurface events.
 PM_BeginWeaponChange P q.ScheduleWeaponSwitch Selection enters Q4 weapon lowering. JK2 timers and restrictions need matching.
 PM_FinishWeaponChange P q.UpdateWeapon Q4 raise and ready plus JKX selection acknowledgement. Exact switch windows open.
@@ -56,10 +56,10 @@ CG_ClipMoveToEntities N p.SlideMove Clip world queries include linked entities.
 CG_Trace N p.SlideMove Native swept collision query.
 CG_PointContents N p.SetWaterLevel Q4 contents queries replace snapshot iteration.
 CG_InterpolatePlayerState N q.NonLocalClientPredictionThink Native remote smoothing and prediction.
-CG_TouchItem U m.PickupMedPack A pickup handler alone does not establish speculative item touch.
-CG_TouchTriggerPrediction U - Verify predicted teleport and push triggers against server acceptance.
+CG_TouchItem P q.LocalClientPredictionThink Living players test item contacts but the SDK client exits before granting ordinary items.
+CG_TouchTriggerPrediction P q.LocalClientPredictionThink Native item and spectator touches. Active push and teleport trigger equivalence remains open.
 CG_EntityStateToPlayerState N m.ReadFromSnapshot Q4 player payload plus JKX state replace entityState reconstruction.
-CG_PredictPlayerState P m.ClientPredictionThink Restores and replays local commands. Trigger prediction and speculative recoil remain open.
+CG_PredictPlayerState P m.ClientPredictionThink Restores and replays local commands. Trigger prediction and speculative recoil remain partial.
 [game/bg_saber.c]
 PM_irand_timesync P a.SaberCommandIndex Command-seeded low bits used for neutral and bounce choices. Draw order across chains open.
 BG_ForcePowerDrain P h.DrainJump Per-action costs distributed among MP policies. Full power table absent.
