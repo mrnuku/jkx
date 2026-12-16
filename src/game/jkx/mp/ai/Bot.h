@@ -9,6 +9,8 @@ public:
 	static bool StandardBotAI( jkxMultiplayerPlayer &self, const idDict &profile, float skill, idAngles &angles,
 							   usercmd_t &cmd );
 	static bool UsesRoster( );
+	static bool UsesFFACommands( );
+	static bool UsesRoutes( );
 	static idStr PlayerDefinition( const char *name );
 	static void FillUserInfoJK3( const char *name, idDict &info );
 	static const idDict *FindProfile( const char *name );
@@ -17,6 +19,7 @@ public:
 	void Reset( );
 	void BeginFrame( usercmd_t &cmd );
 	bool RequestImpulse( usercmd_t &cmd, int impulse );
+	int	   nextDecisionReport = 0;
 	int	   nextWeaponTime	= 0;
 	int	   nextForceTime	= 0;
 	int	   nextStrafeTime	= 0;

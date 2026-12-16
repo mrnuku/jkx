@@ -2,6 +2,7 @@
 #include "../../../Game_local.h"
 #include "../../../bots/BotCombat.h"
 #include "../../mp/Player.h"
+#include "../../mp/Charge.h"
 #include "../../mp/ai/Bot.h"
 #include "../ForcePowers.h"
 #include "BotCombat.h"
@@ -84,7 +85,21 @@ int jkxBotCombat::BotSelectIdealWeapon( jkxMultiplayerPlayer &self, const idDict
 										   "WP_BOWCASTER",		 "WP_REPEATER", "WP_DEMP2",		"WP_FLECHETTE",
 										   "WP_ROCKET_LAUNCHER", "WP_THERMAL",	"WP_TRIP_MINE", "WP_DET_PACK",
 										   "WP_STUN_BATON" };
-	static const int		 costs[]   = { 2, 2, 0, 5, 5, 1, 8, 10, 1, 1, 1, 1, 0 };
+	const int				 costs[]   = {
+		jkx::FireRule( jkx::weapon_t::WP_BRYAR_PISTOL, false, gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP )
+			.energyPerShot,
+		2,
+		0,
+		5,
+		5,
+		1,
+		8,
+		10,
+		1,
+		1,
+		1,
+		1,
+		0 };
 	static const int		 order[]   = { 12, 2, 0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11 };
 	int						 best	   = -1;
 	int						 weight	   = -1;

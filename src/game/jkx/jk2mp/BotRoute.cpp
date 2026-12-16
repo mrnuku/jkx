@@ -572,6 +572,10 @@ bool jkxBotRoute::UpdateDestination( idPlayer *self, bool pursuingEnemy ) {
 	return true;
 }
 
+static const char *TrailTitle( ) {
+	return gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ? "JK3MP" : "JK2MP";
+}
+
 void jkxBotRoute::LoadPathData( const idMapFile &map ) {
 	Clear( );
 	idDict				   names;
@@ -661,9 +665,9 @@ void jkxBotRoute::LoadPathData( const idMapFile &map ) {
 			shortcuts++;
 		}
 	}
-	gameLocal.Printf( "JK2MP bot automatic jump exclusions: %d\n", disabled );
-	gameLocal.Printf( "JK2MP bot shortcuts: %d\n", shortcuts );
-	gameLocal.Printf( "JK2MP bot trail: %d waypoints\n", trail.Num( ) );
+	gameLocal.Printf( "%s bot automatic jump exclusions: %d\n", TrailTitle( ), disabled );
+	gameLocal.Printf( "%s bot shortcuts: %d\n", TrailTitle( ), shortcuts );
+	gameLocal.Printf( "%s bot trail: %d waypoints\n", TrailTitle( ), trail.Num( ) );
 }
 
 // GetIdealDestination: take the adjacent point farther from the threat.
@@ -721,7 +725,7 @@ bool jkxBotRoute::PickRoamGoal( idPlayer *self, const rvNavMesh &mesh, float max
 			int highestWeight	= 0;
 			state.wpDestination = GetBestIdleGoal( self, current, highestWeight );
 			if ( state.wpDestination >= 0 && bot_debug.GetInteger( ) ) {
-				gameLocal.Printf( "JK2MP bot %d trail %d -> %d weight %d\n", self->entityNumber, current,
+				gameLocal.Printf( "%s bot %d trail %d -> %d weight %d\n", TrailTitle( ), self->entityNumber, current,
 								  state.wpDestination, highestWeight );
 			}
 		} else if ( TotalTrailDistance( current, state.wpDestination ) < 0 ) {

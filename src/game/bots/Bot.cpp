@@ -866,7 +866,7 @@ rvBot::Init
 ================
 */
 void rvBot::Init( int clientNum, const char *name, int skillOverride, bool requireExactCharacter ) {
-	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP ) {
+	if ( jkxBot::UsesRoster( ) ) {
 		jkxBotPersonality::Reset( clientNum );
 	}
 
@@ -1066,7 +1066,7 @@ rvBot::OnSpawn
 ================
 */
 void rvBot::OnSpawn( void ) {
-	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && clientNum >= 0 && clientNum < MAX_CLIENTS ) {
+	if ( jkxBot::UsesRoster( ) && clientNum >= 0 && clientNum < MAX_CLIENTS ) {
 		jkxBot::ForClient( clientNum ).Reset( );
 		jkxBotRoute::Reset( clientNum );
 	}
@@ -3584,7 +3584,7 @@ bool rvBot::PickRoamGoal( idPlayer *self, idVec3 &roam, rvNavPath &roamPath ) {
 	const idVec3 origin = self->GetPhysics()->GetOrigin();
 
 	roamPath.Clear();
-	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP &&
+	if ( jkxBot::UsesRoutes( ) &&
 		 jkxBotRoute::PickRoamGoal( self, navMesh, BotMaxSafeFallDelta( self ), roam, roamPath ) ) {
 		RememberRoamPoint( roam );
 		return true;
@@ -5070,7 +5070,7 @@ bool rvBot::HoldStrafeJump( idPlayer *self, usercmd_t &cmd ) {
 bool rvBot::TryStrafeJump( idPlayer *self, const idVec3 &routeDir, usercmd_t &cmd ) {
 	// Outcast FFA requests jumps for traversal, obstructions and combat.
 	// A clear walking corridor alone is not a jump request.
-	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && gameLocal.gameType == GAME_DM ) {
+	if ( jkxBot::UsesFFACommands( ) ) {
 		return false;
 	}
 	if ( effectiveSkill < BOT_STRAFE_JUMP_MIN_SKILL || strafeJumpActive || dodgeHopActive || airRecovering ||
@@ -10243,8 +10243,8 @@ void rvBot::Think( usercmd_t &cmd ) {
 	// Talking is not an input and does not stop for bot_pause, for death or for
 	// spectating: a bot that was fragged one second after its own kill should
 	// still get the line out.
-	const bool outcastFFA = gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && gameLocal.gameType == GAME_DM;
-	if ( outcastFFA ) {
+	const bool arenaFFA = jkxBot::UsesFFACommands( );
+	if ( arenaFFA ) {
 		jkxBot::ForClient( clientNum ).BeginFrame( cmd );
 	} else {
 		UpdateChat( self );
@@ -10311,7 +10311,7 @@ void rvBot::Think( usercmd_t &cmd ) {
 		ReportProbeGrounding( self );
 		return;
 	}
-	if ( outcastFFA && self->IsType( jkxMultiplayerPlayer::Type ) ) {
+	if ( arenaFFA && self->IsType( jkxMultiplayerPlayer::Type ) ) {
 		const idDict *profile = jkxBot::FindProfile( name.c_str( ) );
 		if ( !profile ) {
 			return;
@@ -10406,7 +10406,7 @@ void rvBot::Think( usercmd_t &cmd ) {
 	// first so a sharp turn cannot rotate the world-space route input away from
 	// a narrow takeoff or landing during the frame it matters most.
 	UpdateMovement( self, cmd );
-	if ( !outcastFFA ) {
+	if ( !arenaFFA ) {
 		UpdateBuying( self );
 		UpdateWeapon( self );
 	}
@@ -11514,7 +11514,7 @@ bool rvBotManager::EnsureNavMesh( void ) {
 	}
 
 	navBuilt = true;
-	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && gameLocal.GetMapFile( ) != NULL ) {
+	if ( jkxBot::UsesRoutes( ) && gameLocal.GetMapFile( ) != NULL ) {
 		jkxBotRoute::LoadPathData( *gameLocal.GetMapFile( ) );
 	}
 
@@ -12275,7 +12275,7 @@ void rvBotManager::OnPlayerDeath( idPlayer *dead, idPlayer *killer, int methodOf
 	const int killerNum	= killer ? killer->entityNumber : -1;
 	const bool teamKill	= killer && killer != dead && gameLocal.PlayersShareSide() && killer->team == dead->team;
 
-	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2MP && gameLocal.gameType == GAME_DM ) {
+	if ( jkxBot::UsesFFACommands( ) ) {
 		jkxBotPersonality::BotDeathNotify( deadNum, killerNum );
 		if ( bot_debug.GetInteger( ) ) {
 			gameLocal.Printf( "JKX_BOT_DEATH slot=%d killer=%d cause=%d time=%d\n", deadNum, killerNum, methodOfDeath,
