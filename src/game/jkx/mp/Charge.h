@@ -84,28 +84,28 @@ constexpr chargeRule_t ChargeRule( weapon_t weapon, bool academy = false ) {
 
 // PM_Weapon and CG_WeaponSelectable use the initial cost, independent
 // of extra charge ticks. Empty detonators require an existing pack.
-constexpr int ShotCost( weapon_t weapon, bool altFire ) {
+constexpr int ShotCost( weapon_t weapon, bool altFire, bool academy = false ) {
 	if ( weapon == weapon_t::WP_THERMAL || weapon == weapon_t::WP_TRIP_MINE ) {
 		return 1;
 	}
 	if ( weapon == weapon_t::WP_DET_PACK ) {
 		return altFire ? 0 : 1;
 	}
-	const int base = FireRule( weapon, altFire ).energyPerShot;
-	return base ? base : ChargeRule( weapon ).energyPerShot;
+	const int base = FireRule( weapon, altFire, academy ).energyPerShot;
+	return base ? base : ChargeRule( weapon, academy ).energyPerShot;
 }
 
-constexpr int MinimumAmmo( weapon_t weapon ) {
+constexpr int MinimumAmmo( weapon_t weapon, bool academy = false ) {
 	if ( weapon == weapon_t::WP_DET_PACK ) {
 		return 1;
 	}
-	const int primary	= ShotCost( weapon, false );
-	const int alternate = ShotCost( weapon, true );
+	const int primary	= ShotCost( weapon, false, academy );
+	const int alternate = ShotCost( weapon, true, academy );
 	return primary < alternate ? primary : alternate;
 }
 
-constexpr bool WeaponSelectable( weapon_t weapon, int ammo, bool planted ) {
-	return ammo < 0 || ammo >= MinimumAmmo( weapon ) || ( weapon == weapon_t::WP_DET_PACK && planted );
+constexpr bool WeaponSelectable( weapon_t weapon, int ammo, bool planted, bool academy = false ) {
+	return ammo < 0 || ammo >= MinimumAmmo( weapon, academy ) || ( weapon == weapon_t::WP_DET_PACK && planted );
 }
 
 // Both MP titles share the countdown. Only Outcast calls Release from the input path.
