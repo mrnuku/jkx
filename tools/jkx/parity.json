@@ -769,15 +769,20 @@
       },
       "variants": {
         "jk2sp": {
-          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
+          "reference": "jkx-npc-source-inventory.md#outcast-single-player-reconciliation",
           "source": [
             "game/NPC.cpp:NPC_RunBehavior"
           ],
-          "classification": "unresolved",
+          "classification": "specialized",
           "status": {
-            "decision": "open"
+            "decision": "partial"
           },
-          "notes": "Select one behavior from live class, weapon, flags and orders. Entry point indexed, execution requires independent evidence."
+          "notes": "The Outcast actor paths arbitrate cinematic, forced and disarmed orders. A full live-class fallback equivalent to NPC_RunBehavior is unresolved.",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::ThinkNPC",
+          "reviewed": [
+            "game/NPC.cpp:NPC_RunBehavior"
+          ]
         },
         "jk2mp": {
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
@@ -17016,12 +17021,30 @@
       "outcomes": {"rule": "Bind the authored duelist to its spawn definition"},
       "variants": {
         "jk2sp": {
-          "source": ["game/NPC_spawn.cpp:SP_NPC_Luke", "game/NPC_spawn.cpp:SP_NPC_Desann", "game/NPC_spawn.cpp:SP_NPC_Tavion", "game/NPC_spawn.cpp:SP_NPC_Reborn", "game/NPC_spawn.cpp:SP_NPC_ShadowTrooper", "game/NPC_spawn.cpp:SP_NPC_Jedi"],
-          "classification": "unresolved",
-          "notes": "The three named Pit duelists received rank-three offense and defense in the refreshed declarations. Compare all remaining spawn properties and generic templates.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md",
-          "owner": "src/tools/q3converter/Q3Convert.cpp:ExportJK2Duelist"
+          "source": [
+            "game/NPC_spawn.cpp:SP_NPC_Luke",
+            "game/NPC_spawn.cpp:SP_NPC_Desann",
+            "game/NPC_spawn.cpp:SP_NPC_Tavion",
+            "game/NPC_spawn.cpp:SP_NPC_Reborn",
+            "game/NPC_spawn.cpp:SP_NPC_ShadowTrooper",
+            "game/NPC_spawn.cpp:SP_NPC_Jedi"
+          ],
+          "classification": "specialized",
+          "notes": "The three named Pit duelists received rank-three offense and defense in the refreshed declarations. Compare all remaining spawn properties and generic templates. Generic spawnflag and random defaults remain unresolved.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-jedi-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/tools/q3converter/Q3Convert.cpp:ExportJK2Duelist",
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "game/NPC_spawn.cpp:SP_NPC_Luke",
+            "game/NPC_spawn.cpp:SP_NPC_Desann",
+            "game/NPC_spawn.cpp:SP_NPC_Tavion",
+            "game/NPC_spawn.cpp:SP_NPC_Reborn",
+            "game/NPC_spawn.cpp:SP_NPC_ShadowTrooper",
+            "game/NPC_spawn.cpp:SP_NPC_Jedi"
+          ]
         },
         "jk2mp": {
           "excluded": "Outcast MP bots use a separate decision loop.",
@@ -17251,12 +17274,22 @@
       "outcomes": {"rule": "Withhold fire into a saber duel"},
       "variants": {
         "jk2sp": {
-          "source": ["game/AI_Stormtrooper.cpp:NPC_BSST_Attack", "game/NPC_behavior.cpp:NPC_BSEmplaced"],
-          "classification": "unresolved",
-          "notes": "Check mounted and mobile firing lanes independently when an ally enters a saber duel.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md",
-          "owner": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::EnemyInSaberDuel"
+          "source": [
+            "game/AI_Stormtrooper.cpp:NPC_BSST_Attack",
+            "game/NPC_behavior.cpp:NPC_BSEmplaced"
+          ],
+          "classification": "specialized",
+          "notes": "The mobile firing path checks both saber users. The separate NPC_BSEmplaced gate remains unresolved.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-npc-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::EnemyInSaberDuel",
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "game/AI_Stormtrooper.cpp:NPC_BSST_Attack",
+            "game/NPC_behavior.cpp:NPC_BSEmplaced"
+          ]
         },
         "jk2mp": {
           "excluded": "Outcast MP bots use a separate decision loop.",
@@ -17778,12 +17811,22 @@
       "outcomes": {"rule": "Give cinematic orders priority over ordinary AI"},
       "variants": {
         "jk2sp": {
-          "source": ["game/NPC_behavior.cpp:NPC_BSCinematic", "game/NPC.cpp:NPC_ApplyScriptFlags"],
-          "classification": "unresolved",
-          "notes": "N04. Check script flags and ownership through interruption.",
-          "status": {"rule": "open"},
-          "reference": "jkx-npc-source-inventory.md",
-          "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::CinematicOwnsBehavior"
+          "source": [
+            "game/NPC_behavior.cpp:NPC_BSCinematic",
+            "game/NPC.cpp:NPC_ApplyScriptFlags"
+          ],
+          "classification": "common",
+          "notes": "CinematicOwnsBehavior suppresses ordinary decisions while cinematic fire and motion remain separately available.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-npc-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::CinematicOwnsBehavior",
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "game/NPC_behavior.cpp:NPC_BSCinematic",
+            "game/NPC.cpp:NPC_ApplyScriptFlags"
+          ]
         },
         "jk2mp": {
           "excluded": "Outcast MP bots use a separate decision loop.",
@@ -17817,12 +17860,17 @@
       "outcomes": {"rule": "React to damage on ground droids"},
       "variants": {
         "jk2sp": {
-          "source": ["game/AI_Droid.cpp:NPC_Droid_Pain"],
-          "classification": "unresolved",
-          "notes": "N18. The common damage path is separate from Gonk battery transfer.",
-          "status": {"rule": "open"},
-          "reference": "jkx-npc-source-inventory.md",
-          "owner": "src/game/jkx/ai/GroundDroid.cpp:jkxGroundDroid::Damage"
+          "source": [
+            "game/AI_Droid.cpp:NPC_Droid_Pain"
+          ],
+          "classification": "specialized",
+          "notes": "Ground droids retain attacker and shock reactions. The R5 class pain and spin decisions are not established.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-npc-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/game/jkx/ai/GroundDroid.cpp:jkxGroundDroid::Damage",
+          "decisionOwner": "JKX"
         },
         "jk2mp": {
           "excluded": "Outcast MP bots use a separate decision loop.",
@@ -17849,12 +17897,20 @@
       "outcomes": {"rule": "Debounce squad speech independently of pain"},
       "variants": {
         "jk2sp": {
-          "source": ["game/NPC_sounds.cpp:G_AddVoiceEvent"],
-          "classification": "unresolved",
-          "notes": "N14. Compare channel ownership and interruption deadlines.",
-          "status": {"rule": "open"},
-          "reference": "jkx-npc-source-inventory.md",
-          "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::PlayCombatVoice"
+          "source": [
+            "game/NPC_sounds.cpp:G_AddVoiceEvent"
+          ],
+          "classification": "common",
+          "notes": "N14 uses actor voice_next and a team deadline in addition to the voice channel, independent of the pain timer.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-npc-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/game/jkx/ai/NPC.cpp:jkxNPC::PlayCombatVoice",
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "game/NPC_sounds.cpp:G_AddVoiceEvent"
+          ]
         },
         "jk2mp": {
           "excluded": "Outcast MP bots use a separate decision loop.",
@@ -17881,12 +17937,20 @@
       "outcomes": {"rule": "Pursue an unseen target"},
       "variants": {
         "jk2sp": {
-          "source": ["game/AI_ImperialProbe.cpp:ImperialProbe_Hunt"],
-          "classification": "unresolved",
-          "notes": "N20. Route selection is separate from combat-height correction.",
-          "status": {"rule": "open"},
-          "reference": "jkx-npc-source-inventory.md",
-          "owner": "src/game/jkx/ai/ImperialProbe.cpp:jkxImperialProbe::Hunt"
+          "source": [
+            "game/AI_ImperialProbe.cpp:ImperialProbe_Hunt"
+          ],
+          "classification": "common",
+          "notes": "An unseen advancing probe routes to the target through AAS and aborts when no path is available.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-npc-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/game/jkx/ai/ImperialProbe.cpp:jkxImperialProbe::Hunt",
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "game/AI_ImperialProbe.cpp:ImperialProbe_Hunt"
+          ]
         },
         "jk2mp": {
           "excluded": "Outcast MP bots use a separate decision loop.",
@@ -17913,12 +17977,20 @@
       "outcomes": {"rule": "Handle destruction of an interrogator"},
       "variants": {
         "jk2sp": {
-          "source": ["game/AI_Interrogator.cpp:Interrogator_die"],
-          "classification": "unresolved",
-          "notes": "N22. Compare the death path separately from melee reach and animated parts.",
-          "status": {"rule": "open"},
-          "reference": "jkx-npc-source-inventory.md",
-          "owner": "src/game/jkx/ai/Interrogator.cpp:jkxInterrogator::ThinkNPC"
+          "source": [
+            "game/AI_Interrogator.cpp:Interrogator_die"
+          ],
+          "classification": "specialized",
+          "notes": "OnDeath handles sound, effects, hiding and removal but omits the retail walk and falling velocity transition.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-npc-source-inventory.md#outcast-single-player-reconciliation",
+          "owner": "src/game/jkx/ai/Interrogator.cpp:jkxInterrogator::OnDeath",
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "game/AI_Interrogator.cpp:Interrogator_die"
+          ]
         },
         "jk2mp": {
           "excluded": "Outcast MP bots use a separate decision loop.",

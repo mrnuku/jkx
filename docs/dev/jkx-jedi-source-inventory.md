@@ -558,3 +558,7 @@ Staged Yavin1b, medium, `tools/tests/jkx_academy_jedi.py --twins` with the Q4 pa
 [Combat](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::Combat") exits after a successful blocked-path hunt. In ordinary combat, [CombatTimersUpdate](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::CombatTimersUpdate") refreshes roam and strafe deadlines and consumes saber events before distance selection. The distance phase can request an attack. The caller samples Grip again before facing and attack arbitration. Scripted movement retains ownership over lateral steps.
 
 The register now distinguishes a 300 ms enemy projection from complete field-of-view decisions, a lateral request from a successful sidestep, and attack requests from playback admission. Style restrictions apply to the actor’s equipment. Only the primary hilt flies, as established above. Full random ordering, special evasions and boss hit exceptions remain unqualified. These are source conclusions without a new duel run.
+
+## Outcast single-player reconciliation
+
+The Luke, Tavion and Desann spawn functions choose fixed NPC types and saber models. [ExportJK2Duelist](../../src/tools/q3converter/Q3Convert.cpp "ExportJK2Duelist") resolves named definitions from retail records. The existing named Pit declarations do not establish parity for the generic Jedi and Reborn spawnflag choices or random Shadow Trooper fallback. Spawn binding remains partial. No new encounter evidence.
