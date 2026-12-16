@@ -295,6 +295,11 @@ static_assert( jkx::RemovalCandidateJK3( 0, 3, true, false ) == 3 );
 #include "src/game/jkx/vehicle/Boarding.h"
 #include "src/game/jkx/sp/script/ActorPolicy.h"
 #include "src/game/jkx/sp/script/FramePolicy.h"
+
+static_assert( jkx::NonSolidClipMask( 7, 2, true, 32 ) == 5 );
+static_assert( jkx::NonSolidClipMask( 5, 2, true, 0 ) == 5 );
+static_assert( jkx::NonSolidClipMask( 7, 2, true, 64 | 32 ) == 7 );
+static_assert( jkx::NonSolidClipMask( 7, 2, false, 0 ) == 7 );
 static_assert( jkx::NextModelFrame( 0, 0, 4 ) == 1 );
 static_assert( jkx::NextModelFrame( 4, 0, 4 ) == 4 );
 static_assert( jkx::NextModelFrame( 3, 4, 0 ) == 2 );

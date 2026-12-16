@@ -3176,13 +3176,13 @@
                 "usr": "c:@S@idEntity@F@Event_MakeNonSolid#",
                 "kind": "CXXMethod",
                 "context": [],
-                "line": 167,
+                "line": 168,
                 "column": 1,
-                "endLine": 175,
+                "endLine": 182,
                 "endColumn": 2,
                 "provisional": false,
-                "fingerprint": "a812ce97b40ba3e535df5b28bf195f9eeb88bbe6e0882b91bc09947b4d915eb9",
-                "structure": "9b6a8c3a8035b82239fb9852cdaa72f47070b51ea080d3b27b487bc3d438ff5f",
+                "fingerprint": "a42be76727757125a941191e21afe794850457d68410f75cfc29215447de9d94",
+                "structure": "6c1d01e901d244e7524fb057f7bae744cf213c0772cdd3f1b17faf28817ee576",
                 "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
                 "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
                 "guards": [],
@@ -3253,9 +3253,131 @@
                     "usr": "c:@EA@contentsFlags_t@CONTENTS_CORPSE"
                   },
                   {
+                    "kind": "Member",
+                    "name": "GetClipMask",
+                    "usr": "c:@S@idPhysics@F@GetClipMask#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "NonSolidClipMask",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mask",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "CONTENTS_BODY",
+                    "usr": "c:@EA@contentsFlags_t@CONTENTS_BODY"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@idAI"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "updated",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mask",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetClipMask",
+                    "usr": "c:@S@idPhysics@F@SetClipMask#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "updated",
+                    "usr": ""
+                  },
+                  {
                     "kind": "DeclRef",
                     "name": "ReturnInt",
                     "usr": "c:@S@idThread"
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/sp/script/ActorPolicy.h:NonSolidClipMask",
+              "descriptor": {
+                "file": "src/game/jkx/sp/script/ActorPolicy.h",
+                "function": "jkx::NonSolidClipMask",
+                "usr": "c:@N@jkx@F@NonSolidClipMask#I#I#b#I#",
+                "kind": "Function",
+                "context": [],
+                "line": 10,
+                "column": 1,
+                "endLine": 13,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "7593989919d7cb549e0511e4245258c29ba5af6a361adf393c780abb9d2c32cc",
+                "structure": "f3321ddba89ef7e596dfbf2b3e7de254368a1659403f2e9dcce436cc08f1d4bc",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "npc",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "spawnFlags",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "notSolid",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mask",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "body",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mask",
+                    "usr": ""
                   }
                 ]
               }
@@ -3443,7 +3565,8 @@
               "bindings": {
                 "game/Q3_Interface.cpp:Q3_SetSolid": [
                   "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_TrySolid",
-                  "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_MakeNonSolid"
+                  "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_MakeNonSolid",
+                  "src/game/jkx/sp/script/ActorPolicy.h:NonSolidClipMask"
                 ],
                 "game/Q3_Interface.cpp:Q3_SetInvisible": [
                   "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_SetScriptInvisible"
@@ -3457,7 +3580,7 @@
             },
             "behavior": {
               "result": "partial",
-              "notes": "Contents, visibility and retry agree. NPC nonsolid does not clear the body clip-mask bit for the retail eligible case.",
+              "notes": "Nonsolid clears BODY on moving NPCs except flag 64. Retries still use the immediate success mask instead of the narrower retail delayed solidifier.",
               "evidence": "jkx-mission-source-inventory.md#shared-sp-brush-and-frame-decisions"
             }
           },
@@ -3479,7 +3602,8 @@
               "bindings": {
                 "game/Q3_Interface.cpp:Q3_SetSolid": [
                   "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_TrySolid",
-                  "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_MakeNonSolid"
+                  "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_MakeNonSolid",
+                  "src/game/jkx/sp/script/ActorPolicy.h:NonSolidClipMask"
                 ],
                 "game/Q3_Interface.cpp:Q3_SetInvisible": [
                   "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_SetScriptInvisible"
@@ -3493,7 +3617,7 @@
             },
             "behavior": {
               "result": "partial",
-              "notes": "Contents, visibility and retry agree. NPC nonsolid does not clear the body clip-mask bit for the retail eligible case.",
+              "notes": "Nonsolid clears BODY on moving NPCs except flag 64. Retries still use the immediate success mask instead of the narrower retail delayed solidifier.",
               "evidence": "jkx-mission-source-inventory.md#shared-sp-brush-and-frame-decisions"
             }
           },
