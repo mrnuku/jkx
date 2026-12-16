@@ -25298,7 +25298,7 @@ static bool ExportBotBody( const char *base, const idDict &entry, idStr &definit
 		const idStr glm		 = folder + "model.glm";
 		const idStr material = folder + "model_" + skin + ".skin";
 		ExportSkeletal( base, glm.c_str( ), "models/players/_humanoid/_humanoid.gla", stem.c_str( ), NULL, NULL,
-						material.c_str( ), 0.0f, false, &owned, NULL, NULL, NULL, 1, false, NULL, true );
+						material.c_str( ), 0.0f, academy, &owned, NULL, NULL, NULL, 1, false, NULL, true );
 		if ( owned.FindIndex( mesh ) < 0 ) {
 			common->Warning( "jkxQ3Convert: could not bind bot %s with %s", glm.c_str( ), material.c_str( ) );
 			return false;
