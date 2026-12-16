@@ -2,6 +2,13 @@
 
 Source baseline is JKX `c85e45553` and Outcast single-player OpenJK `260c59c2`. Retail runs IBI instructions through a sequencer and task manager. JKX translates supported instructions to native Q4 script at conversion time. At runtime a runner calls the generated function, an SDK thread owns its execution, and entities perform the requested operations. A matching event name alone does not establish equivalent behavior.
 
+## Shared SP actor setter review
+
+The 2026-12-16 review compares JK2 `85f5846` and JK3 `d71d53e` with both OpenJK imports and clean `260c59c2`. The four Q3 setters retain their decisions across those revisions. Diagnostic APIs differ between titles. This review concerns campaign actors, with no MP assignment or fresh playback.
+
+- **Actor stats.** The [NPC dispatch](../../src/game/jkx/ai/NPC.cpp "jkxNPC::Event_SetActor") accepts integer aggression 1 through 5 without clamping rejected values. The Jedi controller consumes that value. Undying is independent of invincibility. The NPC and [player paths](../../src/game/jkx/sp/script/PlayerEvents.inl "idPlayer::Event_SetActor") retain the flag across hits. [ScriptSurvives](../../src/game/jkx/sp/script/ActorPolicy.h "ScriptSurvives") requires a previously living actor, a lethal result and no bypass. [CheckScriptDeath](../../src/game/Actor.cpp "CheckScriptDeath") restores one health before running an available death callback. Rosh’s linked intervention occurs earlier. The setter review does not certify that encounter’s callback timing.
+- **Movement flags.** The NPC-only fall flag is read before fatal tumble anticipation in AI.cpp. Already committed falls and damage are separate decisions. Knockback can also be set on the player. When the scripted jump owns the native flag, the NPC setter changes the saved restoration value. The jump cleanup consumes and deletes that value. This matches the authored flag intent and leaves actual impulse-path coverage open.
+
 ## Shared SP signal and cinematic skip review
 
 Comparing Raven JK2 `85f5846` and JK3 `d71d53e` with the first OpenJK imports and clean `260c59c2` on 2026-12-16 found no body changes within each title’s three registered source functions.
