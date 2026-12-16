@@ -2375,12 +2375,17 @@
           "source": [
             "game/g_missile.c:CreateMissile"
           ],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "classification": "common",
+          "notes": "The selected bolt enters idProjectile::Launch with an owner, origin and direction. Damage balance is separate.",
           "status": {
-            "launch": "open"
+            "launch": "implemented"
           },
-          "reference": "jkx-weapon-source-inventory.md"
+          "reference": "jkx-weapon-source-inventory.md#outcast-multiplayer-reconciliation",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::Launch",
+          "reviewed": [
+            "game/g_missile.c:CreateMissile"
+          ]
         },
         "jk3sp": {
           "source": [
@@ -5533,16 +5538,25 @@
         },
         "jk2mp": {
           "decisionOwner": "JKX",
-          "source": ["game/g_weapon.c:WP_FireBryarPistol"],
+          "source": [
+            "game/g_weapon.c:WP_FireBryarPistol"
+          ],
           "classification": "specialized",
-          "notes": "The server and shooter matched charge release. The Bryar observer pose lacks a diagnostic.",
-          "status": {"release": "implemented", "remote": "open"},
+          "notes": "The server and shooter matched charge release. Client launch resolves the charged definition. Remote pose and layer equivalence remain unqualified.",
+          "status": {
+            "release": "implemented",
+            "remote": "partial"
+          },
           "evidence": "jkx-mp-parity.md#two-client-charged-releases",
           "revision": "2553c3136",
-          "gameplay": {"release": "recorded"},
+          "gameplay": {
+            "release": "recorded"
+          },
           "owner": "src/game/jkx/weapon/WeaponBryar.cpp:jkxWeaponBryar::FireBryarPistol",
           "reference": "jkx-weapon-source-inventory.md",
-          "reviewed": ["game/g_weapon.c:WP_FireBryarPistol"]
+          "reviewed": [
+            "game/g_weapon.c:WP_FireBryarPistol"
+          ]
         },
         "jk3sp": {
           "source": [
@@ -5587,11 +5601,22 @@
           "reviewed": ["game/wp_blaster_rifle.cpp:WP_FireBlaster"]
         },
         "jk2mp": {
-          "source": ["game/g_weapon.c:WP_FireBlaster", "game/g_weapon.c:WP_FireBlasterMissile"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"profile": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "source": [
+            "game/g_weapon.c:WP_FireBlaster",
+            "game/g_weapon.c:WP_FireBlasterMissile"
+          ],
+          "classification": "parameterized",
+          "notes": "Primary and alternate E-11 inputs select the shared profile with the Outcast MP cost and interval override. Spread parity is unresolved.",
+          "status": {
+            "profile": "implemented"
+          },
+          "reference": "jkx-weapon-source-inventory.md#outcast-multiplayer-reconciliation",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/WeaponE11.cpp:jkxWeaponE11::FireProfile",
+          "reviewed": [
+            "game/g_weapon.c:WP_FireBlaster",
+            "game/g_weapon.c:WP_FireBlasterMissile"
+          ]
         },
         "jk3sp": {
           "source": [
@@ -5631,11 +5656,25 @@
           "reviewed": ["game/wp_disruptor.cpp:WP_DisruptorAltFire"]
         },
         "jk2mp": {
-          "source": ["game/g_weapon.c:WP_DisruptorAltFire", "game/g_weapon.c:WP_DisruptorMainFire", "game/g_weapon.c:WP_FireDisruptor"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"release": "open", "penetration": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "source": [
+            "game/g_weapon.c:WP_DisruptorAltFire",
+            "game/g_weapon.c:WP_DisruptorMainFire",
+            "game/g_weapon.c:WP_FireDisruptor"
+          ],
+          "classification": "common",
+          "notes": "Scoped release passes charge to PrepareHitscan and FireShot. Full target penetration and disintegration remain unresolved.",
+          "status": {
+            "release": "implemented",
+            "penetration": "partial"
+          },
+          "reference": "jkx-weapon-source-inventory.md#outcast-multiplayer-reconciliation",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/WeaponDisruptor.cpp:jkxWeaponDisruptor::DisruptorAltFire",
+          "reviewed": [
+            "game/g_weapon.c:WP_DisruptorAltFire",
+            "game/g_weapon.c:WP_DisruptorMainFire",
+            "game/g_weapon.c:WP_FireDisruptor"
+          ]
         },
         "jk3sp": {
           "source": [
@@ -5679,11 +5718,25 @@
           "reviewed": ["game/wp_bowcaster.cpp:WP_BowcasterMainFire"]
         },
         "jk2mp": {
-          "source": ["game/g_weapon.c:WP_BowcasterMainFire", "game/g_weapon.c:WP_BowcasterAltFire", "game/g_weapon.c:WP_FireBowcaster"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"center": "open", "fan": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "source": [
+            "game/g_weapon.c:WP_BowcasterMainFire",
+            "game/g_weapon.c:WP_BowcasterAltFire",
+            "game/g_weapon.c:WP_FireBowcaster"
+          ],
+          "classification": "common",
+          "notes": "The player branch calls BowcasterDirection with zero NPC spread. A single shot keeps yaw and the odd volley steps by five degrees. Random pitch remains intentional.",
+          "status": {
+            "center": "implemented",
+            "fan": "implemented"
+          },
+          "reference": "jkx-weapon-source-inventory.md#outcast-multiplayer-reconciliation",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::BowcasterDirection",
+          "reviewed": [
+            "game/g_weapon.c:WP_BowcasterMainFire",
+            "game/g_weapon.c:WP_BowcasterAltFire",
+            "game/g_weapon.c:WP_FireBowcaster"
+          ]
         },
         "jk3sp": {
           "source": [
@@ -5731,11 +5784,20 @@
           "reviewed": ["game/wp_stun_baton.cpp:WP_FireStunBaton"]
         },
         "jk2mp": {
-          "source": ["game/g_weapon.c:WP_FireStunBaton"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"hit": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "source": [
+            "game/g_weapon.c:WP_FireStunBaton"
+          ],
+          "classification": "specialized",
+          "notes": "A timed shock is applied on hit. The shared five-unit hull over 25 units differs from the MP six-unit hull over eight units.",
+          "status": {
+            "hit": "partial"
+          },
+          "reference": "jkx-weapon-source-inventory.md#outcast-multiplayer-reconciliation",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/WeaponFire.cpp:jkxWeaponFire::FireStunBaton",
+          "reviewed": [
+            "game/g_weapon.c:WP_FireStunBaton"
+          ]
         },
         "jk3sp": {
           "source": ["game/wp_stun_baton.cpp:WP_FireStunBaton"],
@@ -5839,16 +5901,32 @@
         },
         "jk2mp": {
           "decisionOwner": "JKX",
-          "source": ["game/g_weapon.c:WP_PlaceLaserTrap", "game/g_weapon.c:laserTrapThink", "game/g_weapon.c:laserTrapExplode", "game/g_weapon.c:laserTrapDelayedExplode", "game/g_weapon.c:touchLaserTrap", "game/g_weapon.c:laserTrapStick", "game/g_weapon.c:TrapThink", "game/g_weapon.c:CreateLaserTrap"],
+          "source": [
+            "game/g_weapon.c:WP_PlaceLaserTrap",
+            "game/g_weapon.c:laserTrapThink",
+            "game/g_weapon.c:laserTrapExplode",
+            "game/g_weapon.c:laserTrapDelayedExplode",
+            "game/g_weapon.c:touchLaserTrap",
+            "game/g_weapon.c:laserTrapStick",
+            "game/g_weapon.c:TrapThink",
+            "game/g_weapon.c:CreateLaserTrap"
+          ],
           "classification": "specialized",
-          "notes": "The later deployment fixture aligned deadlines, origins and axes across three participants.",
-          "status": {"arm": "implemented", "limit": "open"},
+          "notes": "The later deployment fixture aligned deadlines, origins and axes across three participants. The server removes the oldest active mine for that owner on placement eleven. This limit is source-reviewed only.",
+          "status": {
+            "arm": "implemented",
+            "limit": "implemented"
+          },
           "evidence": "jkx-mp-parity.md#deployment-reconciliation",
           "revision": "2553c3136",
-          "gameplay": {"arm": "recorded"},
+          "gameplay": {
+            "arm": "recorded"
+          },
           "owner": "src/game/jkx/weapon/DeployedCharge.cpp:jkxDeployedCharge::Launch",
           "reference": "jkx-weapon-source-inventory.md",
-          "reviewed": ["game/g_weapon.c:WP_PlaceLaserTrap"]
+          "reviewed": [
+            "game/g_weapon.c:WP_PlaceLaserTrap"
+          ]
         },
         "jk3sp": {
           "source": [
@@ -9396,9 +9474,9 @@
             "cgame/fx_bryarpistol.c:FX_BryarProjectileThink"
           ],
           "classification": "specialized",
-          "notes": "Q4 snapshots and local prediction feed the shared SP presentation. Test muzzle, first snapshot and close hits separately. Full Bryar charge matches on both clients through the replicated projectile definition. Intermediate levels remain unverified.",
+          "notes": "Moving layers use shared presentation independently of muzzle and impact. All charge levels on both peers still require qualification.",
           "status": {
-            "flight": "partial",
+            "flight": "implemented",
             "charge": "partial"
           },
           "reference": "jkx-presentation-source-inventory.md",
@@ -9680,11 +9758,27 @@
           "reviewed": ["game/g_weapon.cpp:CalcMuzzlePoint", "game/g_weapon.cpp:WP_TraceSetStart"]
         },
         "jk2mp": {
-          "source": ["game/g_weapon.c:CalcMuzzlePoint", "game/g_weapon.c:WP_TraceSetStart"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"socket": "open", "clear": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "source": [
+            "game/g_weapon.c:CalcMuzzlePoint",
+            "game/g_weapon.c:WP_TraceSetStart"
+          ],
+          "classification": "specialized",
+          "notes": "Q4 resolves a barrel joint or view offset. TraceSetStart corrects selected bolt paths. Full MP muzzle offsets and all clearance consumers remain open.",
+          "status": {
+            "socket": "implemented",
+            "clear": "partial"
+          },
+          "reference": "jkx-weapon-source-inventory.md#outcast-multiplayer-reconciliation",
+          "decisionOwner": "Q4+JKX",
+          "owner": "src/game/Weapon.cpp:rvWeapon::GetAttackMuzzle",
+          "reviewed": [
+            "game/g_weapon.c:CalcMuzzlePoint",
+            "game/g_weapon.c:WP_TraceSetStart"
+          ],
+          "boundary": {
+            "intent": "intentional",
+            "reason": "Q4 selects the world-space barrel or view fallback. JKX adjusts the start of supported bolts with a hull trace."
+          }
         },
         "jk3sp": {
           "source": [
@@ -9725,11 +9819,25 @@
           "reviewed": ["game/wp_repeater.cpp:WP_RepeaterMainFire", "game/wp_repeater.cpp:WP_RepeaterAltFire"]
         },
         "jk2mp": {
-          "source": ["game/g_weapon.c:WP_RepeaterMainFire", "game/g_weapon.c:WP_RepeaterAltFire", "game/g_weapon.c:WP_FireRepeater"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"mode": "open", "arc": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "source": [
+            "game/g_weapon.c:WP_RepeaterMainFire",
+            "game/g_weapon.c:WP_RepeaterAltFire",
+            "game/g_weapon.c:WP_FireRepeater"
+          ],
+          "classification": "parameterized",
+          "notes": "The profile selects primary or alternate. FinishProjectile adds 40 to vertical velocity on alternate launch. Splash behavior is separate.",
+          "status": {
+            "mode": "implemented",
+            "arc": "implemented"
+          },
+          "reference": "jkx-weapon-source-inventory.md#outcast-multiplayer-reconciliation",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/WeaponRepeater.cpp:jkxWeaponRepeater::OnLaunchProjectile",
+          "reviewed": [
+            "game/g_weapon.c:WP_RepeaterMainFire",
+            "game/g_weapon.c:WP_RepeaterAltFire",
+            "game/g_weapon.c:WP_FireRepeater"
+          ]
         },
         "jk3sp": {
           "source": [
@@ -9770,11 +9878,29 @@
           "reviewed": ["game/wp_demp2.cpp:WP_DEMP2_AltFire", "game/wp_demp2.cpp:DEMP2_AltRadiusDamage"]
         },
         "jk2mp": {
-          "source": ["game/g_weapon.c:WP_DEMP2_AltFire", "game/g_weapon.c:DEMP2_AltRadiusDamage", "game/g_weapon.c:WP_DEMP2_MainFire", "game/g_weapon.c:DEMP2_AltDetonate", "game/g_weapon.c:WP_FireDEMP2"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"charge": "open", "radius": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "source": [
+            "game/g_weapon.c:WP_DEMP2_AltFire",
+            "game/g_weapon.c:DEMP2_AltRadiusDamage",
+            "game/g_weapon.c:WP_DEMP2_MainFire",
+            "game/g_weapon.c:DEMP2_AltDetonate",
+            "game/g_weapon.c:WP_FireDEMP2"
+          ],
+          "classification": "specialized",
+          "notes": "On release the MP branch uses one to three 700 ms steps and passes the derived power. AltRadiusDamage advances a shell. Target filters and charge-specific radii remain unresolved.",
+          "status": {
+            "charge": "implemented",
+            "radius": "partial"
+          },
+          "reference": "jkx-weapon-source-inventory.md#outcast-multiplayer-reconciliation",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/WeaponDEMP2.cpp:jkxWeaponDEMP2::ProcessTrigger",
+          "reviewed": [
+            "game/g_weapon.c:WP_DEMP2_AltFire",
+            "game/g_weapon.c:DEMP2_AltRadiusDamage",
+            "game/g_weapon.c:WP_DEMP2_MainFire",
+            "game/g_weapon.c:DEMP2_AltDetonate",
+            "game/g_weapon.c:WP_FireDEMP2"
+          ]
         },
         "jk3sp": {
           "source": [
@@ -9803,7 +9929,7 @@
     },
     {
       "id": "weapon.flechette", "weight": 2, "area": "weapon",
-      "outcomes": {"pellets": "Fire six primary pellets", "grenades": "Launch two alternate grenades"},
+      "outcomes": {"pellets": "Fire the retail primary pellet count (six in SP, five in MP)", "grenades": "Launch two alternate grenades"},
       "variants": {
         "jk2sp": {
           "decisionOwner": "JKX",
@@ -9816,11 +9942,27 @@
           "reviewed": ["game/wp_flechette.cpp:WP_FlechetteMainFire", "game/wp_flechette.cpp:WP_FlechetteAltFire"]
         },
         "jk2mp": {
-          "source": ["game/g_weapon.c:WP_FlechetteMainFire", "game/g_weapon.c:WP_FlechetteAltFire", "game/g_weapon.c:WP_CreateFlechetteBouncyThing", "game/g_weapon.c:WP_FireFlechette"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"pellets": "open", "grenades": "open"},
-          "reference": "jkx-weapon-source-inventory.md"
+          "source": [
+            "game/g_weapon.c:WP_FlechetteMainFire",
+            "game/g_weapon.c:WP_FlechetteAltFire",
+            "game/g_weapon.c:WP_CreateFlechetteBouncyThing",
+            "game/g_weapon.c:WP_FireFlechette"
+          ],
+          "classification": "parameterized",
+          "notes": "MP FireRule overrides the campaign count with five primary pellets or two alternate projectiles. Fuse, spread and bounce behavior are outside these count checks.",
+          "status": {
+            "pellets": "implemented",
+            "grenades": "implemented"
+          },
+          "reference": "jkx-weapon-source-inventory.md#outcast-multiplayer-reconciliation",
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/WeaponFlechette.cpp:jkxWeaponFlechette::FireProfile",
+          "reviewed": [
+            "game/g_weapon.c:WP_FlechetteMainFire",
+            "game/g_weapon.c:WP_FlechetteAltFire",
+            "game/g_weapon.c:WP_CreateFlechetteBouncyThing",
+            "game/g_weapon.c:WP_FireFlechette"
+          ]
         },
         "jk3sp": {
           "source": [
@@ -14606,12 +14748,20 @@
           "reference": "jkx-weapon-source-inventory.md"
         },
         "jk2mp": {
-          "source": ["game/w_force.c:SeekerDroneUpdate"],
-          "classification": "exclusive",
-          "notes": "Sentry deployable does not provide a player-following seeker.",
-          "status": {"rule": "missing"},
-          "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
-          "reviewed": ["game/w_force.c:SeekerDroneUpdate"]
+          "source": [
+            "game/w_force.c:SeekerDroneUpdate"
+          ],
+          "classification": "specialized",
+          "notes": "Deploy creates a separate server entity. The owner and deadline drive orbit, targeting, repeat fire and expiry. Remote presentation remains unqualified.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-weapon-source-inventory.md#outcast-multiplayer-reconciliation",
+          "reviewed": [
+            "game/w_force.c:SeekerDroneUpdate"
+          ],
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/jk2mp/SeekerDrone.cpp:jkxSeekerDrone::Think"
         },
         "jk3sp": {
           "excluded": "This outcome belongs to multiplayer sessions.",
@@ -17494,11 +17644,24 @@
           "owner": "src/game/Projectile.cpp:idProjectile::Collide@2"
         },
         "jk2mp": {
-          "source": ["game/g_missile.c:G_MissileImpact", "game/g_missile.c:G_RunMissile", "game/g_missile.c:G_ExplodeMissile"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-saber-source-inventory.md"
+          "source": [
+            "game/g_missile.c:G_MissileImpact",
+            "game/g_missile.c:G_RunMissile",
+            "game/g_missile.c:G_ExplodeMissile"
+          ],
+          "classification": "native",
+          "notes": "Native swept collisions dispatch hits and terminal explosions. Weapon-specific reactions are separate.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-weapon-source-inventory.md#outcast-multiplayer-reconciliation",
+          "decisionOwner": "Q4",
+          "owner": "src/game/Projectile.cpp:idProjectile::Collide@2",
+          "reviewed": [
+            "game/g_missile.c:G_MissileImpact",
+            "game/g_missile.c:G_RunMissile",
+            "game/g_missile.c:G_ExplodeMissile"
+          ]
         },
         "jk3sp": {
           "source": ["game/g_missile.cpp:G_MissileImpact", "game/g_weapon.cpp:WP_Explode", "game/g_missile.cpp:G_RunMissile", "game/g_missile.cpp:G_ExplodeMissile"],

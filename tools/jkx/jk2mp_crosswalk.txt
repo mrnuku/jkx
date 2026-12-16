@@ -127,7 +127,7 @@ WP_UpdateMindtrickEnts P m.UpdateMindTrickEnts Visibility and release tracked. S
 WP_ForcePowerRun P m.RunHeldPowers Sustained Grip and Lightning. Drain and passive powers incomplete.
 WP_DoSpecificPower P m.ApplyForceImpulse Existing actions dispatch by impulse. Full selected-power menu unavailable.
 FindGenericEnemyIndex P drone.FindGenericEnemyIndex Forward visibility and target retention. Needs remote checks.
-SeekerDroneUpdate P drone.Think Server-owned orbital seeker with native projectiles. Timing and visual qualification pending.
+SeekerDroneUpdate P drone.Think Dedicated server orbit and 400 to 700 ms refire. Live damage and remote presentation remain pending.
 HolocronUpdate M - No Holocron mode grants.
 JediMasterUpdate M - No Jedi Master mode power rules.
 WP_ForcePowersUpdate P m.BeginMove Per-command simulation plus held powers and end-of-move recovery. Mode updates incomplete.
@@ -182,13 +182,13 @@ DEMP2_AltRadiusDamage P BoltProjectile.AltRadiusDamage Expanding effect. Check M
 DEMP2_AltDetonate P BoltProjectile.Explode Native explosion lifecycle. Check duration and repeated victim suppression.
 WP_DEMP2_AltFire P WeaponDEMP2.ProcessTrigger Charge release observed. Radial damage parity open.
 WP_FireDEMP2 P WeaponDEMP2.FireProfile Primary and alternate profiles. Counter interactions open.
-WP_FlechetteMainFire P WeaponFlechette.FireProfile Pellet profile available. Verify pellet and bounce counts.
+WP_FlechetteMainFire P WeaponFlechette.FireProfile MP FireRule overrides the campaign six with five pellets. Bounce and spread remain open.
 prox_mine_think U - Check reachability and fuse behavior.
 WP_TraceSetStart P BoltProjectile.TraceSetStart Native muzzle clearance. Check starts inside geometry.
 WP_ExplosiveDie U - Compare explosive death dispatch and attacker attribution.
 WP_flechette_alt_blow U - Check paired explosion and ownership.
 WP_CreateFlechetteBouncyThing P WeaponFlechette.OnLaunchProjectile Projectile launch hook. Fuse and bounce parity open.
-WP_FlechetteAltFire P WeaponFlechette.FireProfile Alternate projectile profile. Verify pair behavior.
+WP_FlechetteAltFire P WeaponFlechette.FireProfile The MP profile requests two grenades. Paired impact behavior remains open.
 WP_FireFlechette P WeaponFlechette.FireProfile Shared dispatch. Verify all hit paths.
 rocketThink P WeaponFire.GuideRocket Guidance implemented. Check lock loss and expiry.
 WP_FireRocket P WeaponRocket.FireProfile Guided and unguided paths. Remote release exercised. Target restrictions open.

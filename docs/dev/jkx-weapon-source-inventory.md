@@ -466,3 +466,20 @@ The Pit harness now correlates local scope inputs with CountLateUsercmds before 
 [Launch](../../src/game/jkx/weapon/DeployedCharge.cpp "jkxDeployedCharge::Launch") retires the oldest matching deployment when ten earlier mines exist, matching WP_PlaceLaserTrap for ordinary placement. This does not qualify every mounting surface. In [Explode](../../src/game/jkx/weapon/ThermalProjectile.cpp "jkxThermalProjectile::Explode") only a fuse without a collision starts the warning. Receiving a terminal snapshot bypasses that warning. These are source findings.
 
 The [punch fixture](#academy-multiplayer-punches) covers torso alternation and cadence. Ordinary contact and armor bypass were observed, with class exceptions still open.
+
+## Outcast multiplayer reconciliation
+
+Outcast MP selection passes through the weapon profile, [multiplayer overrides](../../src/game/jkx/mp/Charge.h "FireRule") and [FireShot](../../src/game/jkx/weapon/Weapon.cpp "jkxWeapon::FireShot"). The counts below follow the last override. They do not measure damage.
+
+| Retail decision | Active path and limit |
+|---|---|
+| WP_FireBlaster | Primary and alternate consume 2 and 3 at 350 and 150 ms respectively. The shared profile alone does not establish MP spread. |
+| WP_BowcasterMainFire | [BowcasterDirection](../../src/game/jkx/weapon/WeaponFire.cpp "jkxWeaponFire::BowcasterDirection") centers the odd volley with five-degree yaw spacing. Pitch varies even on the center bolt. |
+| WP_RepeaterAltFire | FinishProjectile adds 40 vertical units per second. Native physics integrates the arc. |
+| WP_FlechetteMainFire and WP_FlechetteAltFire | Both campaigns define six primary pellets. Both MP g_weapon.c files define five. MP FireRule selects five and two. |
+| WP_DisruptorAltFire and WP_DEMP2_AltFire | Scoped release enters native hitscan. DEMP2 translates elapsed time into charge and power before dispatching its expanding shell. Penetration and radius coverage remain partial. |
+| WP_FireStunBaton | The MP reference sweeps eight units with six-unit half-extents. The shared strike sweeps 25 with five-unit half-extents. Hits near the boundary can differ. |
+| WP_PlaceLaserTrap | Active same-owner mines are retired in spawn order above ten. The earlier mounting test did not exercise this limit. |
+| SeekerDroneUpdate | The [personal seeker](../../src/game/jkx/jk2mp/SeekerDrone.cpp "jkxSeekerDrone::Think") follows the owner for a 30-second lifetime and stops firing in the last five seconds. The [historical record](jkx-mp-parity.md#ffa-seeker-deployment) supersedes the missing classification. |
+
+[GetAttackMuzzle](../../src/game/Weapon.cpp "rvWeapon::GetAttackMuzzle") resolves the launch point. The supported bolt branch corrects obstruction before native launch. Engine collision resolves travel impacts independently of campaign and multiplayer overrides. The [shared presenter](jkx-presentation-source-inventory.md#academy-multiplayer-bolt-layers) serves both MP titles. Outcast observer charge levels still require a dedicated check.
