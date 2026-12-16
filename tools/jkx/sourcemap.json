@@ -2989,181 +2989,26 @@
                 "usr": "c:@S@idEntity@F@Event_TrySolid#",
                 "kind": "CXXMethod",
                 "context": [],
-                "line": 148,
+                "line": 172,
                 "column": 1,
-                "endLine": 165,
+                "endLine": 174,
                 "endColumn": 2,
                 "provisional": false,
-                "fingerprint": "f290347836a581ac3e66b13c4f4a9fc43d5338a66aa04d0379a3097e463723b8",
-                "structure": "cb43b50b63d7b8e4489d9a4bcf253c392c2680fb8b8926a1d3df0faf38033ec1",
+                "fingerprint": "a0df5f652fa6f8452729e15c30a2ba8bb07a5102215f1f9ba013861189d3ad64",
+                "structure": "5c0693aa52ae384ee223e6729f5ab07f88340e82c283aa54e9a9f8c87574b348",
                 "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
                 "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
                 "guards": [],
                 "dependencies": [
                   {
-                    "kind": "Member",
-                    "name": "world",
-                    "usr": "c:@S@idGameLocal@FI@world"
-                  },
-                  {
-                    "kind": "DeclRef",
-                    "name": "gameLocal",
-                    "usr": "c:@gameLocal"
-                  },
-                  {
-                    "kind": "Member",
-                    "name": "CampaignTitle",
-                    "usr": "c:@S@idGameLocal@F@CampaignTitle#1"
-                  },
-                  {
-                    "kind": "DeclRef",
-                    "name": "gameLocal",
-                    "usr": "c:@gameLocal"
-                  },
-                  {
-                    "kind": "DeclRef",
-                    "name": "TITLE_UNSET",
-                    "usr": "c:@N@jkx"
-                  },
-                  {
-                    "kind": "Member",
-                    "name": "GetPhysics",
-                    "usr": "c:@S@idEntity@F@GetPhysics#1"
-                  },
-                  {
                     "kind": "DeclRef",
                     "name": "ReturnInt",
                     "usr": "c:@S@idThread"
                   },
                   {
-                    "kind": "Member",
-                    "name": "EntitiesTouchingBounds",
-                    "usr": "c:@S@idGameLocal@F@EntitiesTouchingBounds#*1$@S@idEntity#&1$@S@idBounds#I#**S1_#I#1"
-                  },
-                  {
                     "kind": "DeclRef",
-                    "name": "gameLocal",
-                    "usr": "c:@gameLocal"
-                  },
-                  {
-                    "kind": "Member",
-                    "name": "GetAbsBounds",
-                    "usr": "c:@S@idPhysics@F@GetAbsBounds#I#1"
-                  },
-                  {
-                    "kind": "Member",
-                    "name": "GetPhysics",
-                    "usr": "c:@S@idEntity@F@GetPhysics#1"
-                  },
-                  {
-                    "kind": "DeclRef",
-                    "name": "CONTENTS_BODY",
-                    "usr": "c:@EA@contentsFlags_t@CONTENTS_BODY"
-                  },
-                  {
-                    "kind": "DeclRef",
-                    "name": "touching",
-                    "usr": ""
-                  },
-                  {
-                    "kind": "DeclRef",
-                    "name": "i",
-                    "usr": ""
-                  },
-                  {
-                    "kind": "DeclRef",
-                    "name": "count",
-                    "usr": ""
-                  },
-                  {
-                    "kind": "DeclRef",
-                    "name": "i",
-                    "usr": ""
-                  },
-                  {
-                    "kind": "DeclRef",
-                    "name": "touching",
-                    "usr": ""
-                  },
-                  {
-                    "kind": "DeclRef",
-                    "name": "i",
-                    "usr": ""
-                  },
-                  {
-                    "kind": "Member",
-                    "name": "GetContents",
-                    "usr": "c:@S@idPhysics@F@GetContents#I#1"
-                  },
-                  {
-                    "kind": "Member",
-                    "name": "GetPhysics",
-                    "usr": "c:@S@idEntity@F@GetPhysics#1"
-                  },
-                  {
-                    "kind": "DeclRef",
-                    "name": "touching",
-                    "usr": ""
-                  },
-                  {
-                    "kind": "DeclRef",
-                    "name": "i",
-                    "usr": ""
-                  },
-                  {
-                    "kind": "DeclRef",
-                    "name": "CONTENTS_BODY",
-                    "usr": "c:@EA@contentsFlags_t@CONTENTS_BODY"
-                  },
-                  {
-                    "kind": "DeclRef",
-                    "name": "ReturnInt",
-                    "usr": "c:@S@idThread"
-                  },
-                  {
-                    "kind": "Member",
-                    "name": "SetContents",
-                    "usr": "c:@S@idPhysics@F@SetContents#I#I#"
-                  },
-                  {
-                    "kind": "Member",
-                    "name": "GetPhysics",
-                    "usr": "c:@S@idEntity@F@GetPhysics#1"
-                  },
-                  {
-                    "kind": "DeclRef",
-                    "name": "CONTENTS_BODY",
-                    "usr": "c:@EA@contentsFlags_t@CONTENTS_BODY"
-                  },
-                  {
-                    "kind": "Member",
-                    "name": "SetClipMask",
-                    "usr": "c:@S@idPhysics@F@SetClipMask#I#I#"
-                  },
-                  {
-                    "kind": "Member",
-                    "name": "GetPhysics",
-                    "usr": "c:@S@idEntity@F@GetPhysics#1"
-                  },
-                  {
-                    "kind": "Member",
-                    "name": "GetClipMask",
-                    "usr": "c:@S@idPhysics@F@GetClipMask#I#1"
-                  },
-                  {
-                    "kind": "Member",
-                    "name": "GetPhysics",
-                    "usr": "c:@S@idEntity@F@GetPhysics#1"
-                  },
-                  {
-                    "kind": "DeclRef",
-                    "name": "CONTENTS_BODY",
-                    "usr": "c:@EA@contentsFlags_t@CONTENTS_BODY"
-                  },
-                  {
-                    "kind": "DeclRef",
-                    "name": "ReturnInt",
-                    "usr": "c:@S@idThread"
+                    "name": "TrySolid",
+                    "usr": "c:PropertyEvents.inl@F@TrySolid#&$@S@idEntity#b#"
                   }
                 ]
               }
@@ -3176,9 +3021,9 @@
                 "usr": "c:@S@idEntity@F@Event_MakeNonSolid#",
                 "kind": "CXXMethod",
                 "context": [],
-                "line": 168,
+                "line": 180,
                 "column": 1,
-                "endLine": 182,
+                "endLine": 194,
                 "endColumn": 2,
                 "provisional": false,
                 "fingerprint": "a42be76727757125a941191e21afe794850457d68410f75cfc29215447de9d94",
@@ -3338,12 +3183,373 @@
                 "usr": "c:@N@jkx@F@NonSolidClipMask#I#I#b#I#",
                 "kind": "Function",
                 "context": [],
+                "line": 15,
+                "column": 1,
+                "endLine": 17,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "e0c54b208fcbc05d4d44f5b46ce07bb5dab6184e755e28707aebe3efc0d8060b",
+                "structure": "05ead7ed2615c8d83d95de52cd86b96a6ad50d1fb93429708c8892837cabb94c",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "ScriptChangesBodyMask",
+                    "usr": "c:@N@jkx@F@ScriptChangesBodyMask#b#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "npc",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "spawnFlags",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mask",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "body",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mask",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/sp/script/PropertyEvents.inl:TrySolid",
+              "descriptor": {
+                "file": "src/game/jkx/sp/script/PropertyEvents.inl",
+                "function": "TrySolid",
+                "usr": "c:PropertyEvents.inl@F@TrySolid#&$@S@idEntity#b#",
+                "kind": "Function",
+                "context": [],
+                "line": 149,
+                "column": 1,
+                "endLine": 170,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "a48fa317c4f94b71c848584854d7fcf6ca29e595b2dd86c37d1948e281360a2b",
+                "structure": "7b173d19eefec2706714e15bfb2842a42e5dfd1a4862e0f9aae2e586f2598c60",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "owner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "world",
+                    "usr": "c:@S@idGameLocal@FI@world"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "CampaignTitle",
+                    "usr": "c:@S@idGameLocal@F@CampaignTitle#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TITLE_UNSET",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "physics",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "EntitiesTouchingBounds",
+                    "usr": "c:@S@idGameLocal@F@EntitiesTouchingBounds#*1$@S@idEntity#&1$@S@idBounds#I#**S1_#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "owner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetAbsBounds",
+                    "usr": "c:@S@idPhysics@F@GetAbsBounds#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "physics",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "CONTENTS_BODY",
+                    "usr": "c:@EA@contentsFlags_t@CONTENTS_BODY"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "touching",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "count",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "touching",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "owner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetContents",
+                    "usr": "c:@S@idPhysics@F@GetContents#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "touching",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "CONTENTS_BODY",
+                    "usr": "c:@EA@contentsFlags_t@CONTENTS_BODY"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetContents",
+                    "usr": "c:@S@idPhysics@F@SetContents#I#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "physics",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "CONTENTS_BODY",
+                    "usr": "c:@EA@contentsFlags_t@CONTENTS_BODY"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetClipMask",
+                    "usr": "c:@S@idPhysics@F@GetClipMask#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "physics",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SolidClipMask",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mask",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "CONTENTS_BODY",
+                    "usr": "c:@EA@contentsFlags_t@CONTENTS_BODY"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "owner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@idAI"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "owner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "retry",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "updated",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mask",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetClipMask",
+                    "usr": "c:@S@idPhysics@F@SetClipMask#I#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "physics",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "updated",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/sp/script/ActorPolicy.h:SolidClipMask",
+              "descriptor": {
+                "file": "src/game/jkx/sp/script/ActorPolicy.h",
+                "function": "jkx::SolidClipMask",
+                "usr": "c:@N@jkx@F@SolidClipMask#I#I#b#I#b#",
+                "kind": "Function",
+                "context": [],
+                "line": 20,
+                "column": 1,
+                "endLine": 22,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "3e02e0aedaa68fc05c25aa6eb1e80efddbcca1fff37bd19848a25d45fadeb3b7",
+                "structure": "05ead7ed2615c8d83d95de52cd86b96a6ad50d1fb93429708c8892837cabb94c",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "retry",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ScriptChangesBodyMask",
+                    "usr": "c:@N@jkx@F@ScriptChangesBodyMask#b#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "npc",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "spawnFlags",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mask",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "body",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mask",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/sp/script/ActorPolicy.h:ScriptChangesBodyMask",
+              "descriptor": {
+                "file": "src/game/jkx/sp/script/ActorPolicy.h",
+                "function": "jkx::ScriptChangesBodyMask",
+                "usr": "c:@N@jkx@F@ScriptChangesBodyMask#b#I#",
+                "kind": "Function",
+                "context": [],
                 "line": 10,
                 "column": 1,
                 "endLine": 13,
                 "endColumn": 2,
                 "provisional": false,
-                "fingerprint": "7593989919d7cb549e0511e4245258c29ba5af6a361adf393c780abb9d2c32cc",
+                "fingerprint": "1ccdaaa0b198d1452e7022cee082ff4f5d102c6175f59cf5b1a4435629ea2411",
                 "structure": "f3321ddba89ef7e596dfbf2b3e7de254368a1659403f2e9dcce436cc08f1d4bc",
                 "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
                 "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
@@ -3363,20 +3569,552 @@
                     "kind": "DeclRef",
                     "name": "notSolid",
                     "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/tools/q3converter/Q3Icarus.cpp:FormatBrushSet",
+              "descriptor": {
+                "file": "src/tools/q3converter/Q3Icarus.cpp",
+                "function": "q3converter::(anonymous namespace)::FormatBrushSet",
+                "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@FormatBrushSet#&1$@N@q3converter@S@icarusView_t#&1$@N@q3converter@S@icarusInstruction_t#*1C#&{n384C#b#",
+                "kind": "Function",
+                "context": [],
+                "line": 2176,
+                "column": 1,
+                "endLine": 2250,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "50240a09171064ed778f6e31dada3115baf2f9c4afca5905d4bd858c36789c5e",
+                "structure": "63f1e10ad4cf694804f2d262bfef4643f9b0081af47449aead7e1dbc6f586dbc",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "field",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "memberCount",
+                    "usr": "c:@N@q3converter@S@icarusInstruction_t@FI@memberCount"
                   },
                   {
                     "kind": "DeclRef",
-                    "name": "mask",
+                    "name": "instruction",
                     "usr": ""
                   },
                   {
                     "kind": "DeclRef",
-                    "name": "body",
+                    "name": "AsciiEqual",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@AsciiEqual#*1C#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "field",
                     "usr": ""
                   },
                   {
                     "kind": "DeclRef",
-                    "name": "mask",
+                    "name": "invisible",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AsciiEqual",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@AsciiEqual#*1C#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "field",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "icarusMember_t",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ReadMember",
+                    "usr": "c:@N@q3converter@S@icarusView_t@F@ReadMember#&1$@N@q3converter@S@icarusInstruction_t#I#&$@N@q3converter@S@icarusMember_t#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "script",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "instruction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operand",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Text",
+                    "usr": "c:@N@q3converter@S@icarusMember_t@F@Text#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operand",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AsciiEqual",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@AsciiEqual#*1C#S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Text",
+                    "usr": "c:@N@q3converter@S@icarusMember_t@F@Text#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operand",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "enabled",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AsciiEqual",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@AsciiEqual#*1C#S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Text",
+                    "usr": "c:@N@q3converter@S@icarusMember_t@F@Text#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operand",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "invisible",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "snPrintf",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "line",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "line",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "enabled",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "taskBody",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "enabled",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "snPrintf",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "line",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "line",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "offset",
+                    "usr": "c:@N@q3converter@S@icarusInstruction_t@FI@offset"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "instruction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "offset",
+                    "usr": "c:@N@q3converter@S@icarusInstruction_t@FI@offset"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "instruction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "taskBody",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "offset",
+                    "usr": "c:@N@q3converter@S@icarusInstruction_t@FI@offset"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "instruction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "offset",
+                    "usr": "c:@N@q3converter@S@icarusInstruction_t@FI@offset"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "instruction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "taskBody",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "snPrintf",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "line",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "line",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "taskBody",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AsciiEqual",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@AsciiEqual#*1C#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "field",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AsciiEqual",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@AsciiEqual#*1C#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "field",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AsciiEqual",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@AsciiEqual#*1C#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "field",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AsciiEqual",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@AsciiEqual#*1C#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "field",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "setMode",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "setVisible",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "setStart",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "setEnd",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AsciiEqual",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@AsciiEqual#*1C#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "field",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "icarusMember_t",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ReadMember",
+                    "usr": "c:@N@q3converter@S@icarusView_t@F@ReadMember#&1$@N@q3converter@S@icarusInstruction_t#I#&$@N@q3converter@S@icarusMember_t#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "script",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "instruction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operand",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "setMode",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "setVisible",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Text",
+                    "usr": "c:@N@q3converter@S@icarusMember_t@F@Text#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operand",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "text",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AsciiEqual",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@AsciiEqual#*1C#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "text",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AsciiEqual",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@AsciiEqual#*1C#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "text",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "value",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AsciiEqual",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@AsciiEqual#*1C#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "text",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "type",
+                    "usr": "c:@N@q3converter@S@icarusMember_t@FI@type"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operand",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TK_FLOAT",
+                    "usr": "c:@N@q3converter@N@ravenIcarus@E@token_t@TK_FLOAT"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ReadU32",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@ReadU32#*1c#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "data",
+                    "usr": "c:@N@q3converter@S@icarusMember_t@FI@data"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operand",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "memcpy",
+                    "usr": "c:@F@memcpy"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "authored",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bits",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "authored",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "authored",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "authored",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "value",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "authored",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "setVisible",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "snPrintf",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "line",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "line",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "value",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "taskBody",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "snPrintf",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "line",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "line",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "setMode",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "setStart",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "setEnd",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "value",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "taskBody",
                     "usr": ""
                   }
                 ]
@@ -3553,23 +4291,977 @@
               }
             }
           ]
+        },
+        {
+          "id": "mission.solidity.sp.3",
+          "mode": "sp",
+          "label": "Deferred restoration after a blocked solidification",
+          "relationship": "common",
+          "jk2": [
+            {
+              "symbol": "game/Q3_Interface.cpp:SolidifyOwner"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/Q3_Interface.cpp:SolidifyOwner"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_RetrySolid",
+              "descriptor": {
+                "file": "src/game/jkx/sp/script/PropertyEvents.inl",
+                "function": "idEntity::Event_RetrySolid",
+                "usr": "c:@S@idEntity@F@Event_RetrySolid#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 176,
+                "column": 1,
+                "endLine": 178,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "c5c7362fd92f7022393181322009772a788067011867639369332ce002904627",
+                "structure": "5c0693aa52ae384ee223e6729f5ab07f88340e82c283aa54e9a9f8c87574b348",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "ReturnInt",
+                    "usr": "c:@S@idThread"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TrySolid",
+                    "usr": "c:PropertyEvents.inl@F@TrySolid#&$@S@idEntity#b#"
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/sp/script/PropertyEvents.inl:TrySolid",
+              "descriptor": {
+                "file": "src/game/jkx/sp/script/PropertyEvents.inl",
+                "function": "TrySolid",
+                "usr": "c:PropertyEvents.inl@F@TrySolid#&$@S@idEntity#b#",
+                "kind": "Function",
+                "context": [],
+                "line": 149,
+                "column": 1,
+                "endLine": 170,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "a48fa317c4f94b71c848584854d7fcf6ca29e595b2dd86c37d1948e281360a2b",
+                "structure": "7b173d19eefec2706714e15bfb2842a42e5dfd1a4862e0f9aae2e586f2598c60",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "owner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "world",
+                    "usr": "c:@S@idGameLocal@FI@world"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "CampaignTitle",
+                    "usr": "c:@S@idGameLocal@F@CampaignTitle#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TITLE_UNSET",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "physics",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "EntitiesTouchingBounds",
+                    "usr": "c:@S@idGameLocal@F@EntitiesTouchingBounds#*1$@S@idEntity#&1$@S@idBounds#I#**S1_#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "owner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetAbsBounds",
+                    "usr": "c:@S@idPhysics@F@GetAbsBounds#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "physics",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "CONTENTS_BODY",
+                    "usr": "c:@EA@contentsFlags_t@CONTENTS_BODY"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "touching",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "count",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "touching",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "owner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetContents",
+                    "usr": "c:@S@idPhysics@F@GetContents#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "touching",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "CONTENTS_BODY",
+                    "usr": "c:@EA@contentsFlags_t@CONTENTS_BODY"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetContents",
+                    "usr": "c:@S@idPhysics@F@SetContents#I#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "physics",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "CONTENTS_BODY",
+                    "usr": "c:@EA@contentsFlags_t@CONTENTS_BODY"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetClipMask",
+                    "usr": "c:@S@idPhysics@F@GetClipMask#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "physics",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SolidClipMask",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mask",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "CONTENTS_BODY",
+                    "usr": "c:@EA@contentsFlags_t@CONTENTS_BODY"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "owner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@idAI"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "owner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "retry",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "updated",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mask",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetClipMask",
+                    "usr": "c:@S@idPhysics@F@SetClipMask#I#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "physics",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "updated",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/sp/script/ActorPolicy.h:SolidClipMask",
+              "descriptor": {
+                "file": "src/game/jkx/sp/script/ActorPolicy.h",
+                "function": "jkx::SolidClipMask",
+                "usr": "c:@N@jkx@F@SolidClipMask#I#I#b#I#b#",
+                "kind": "Function",
+                "context": [],
+                "line": 20,
+                "column": 1,
+                "endLine": 22,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "3e02e0aedaa68fc05c25aa6eb1e80efddbcca1fff37bd19848a25d45fadeb3b7",
+                "structure": "05ead7ed2615c8d83d95de52cd86b96a6ad50d1fb93429708c8892837cabb94c",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "retry",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ScriptChangesBodyMask",
+                    "usr": "c:@N@jkx@F@ScriptChangesBodyMask#b#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "npc",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "spawnFlags",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mask",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "body",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mask",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/sp/script/ActorPolicy.h:ScriptChangesBodyMask",
+              "descriptor": {
+                "file": "src/game/jkx/sp/script/ActorPolicy.h",
+                "function": "jkx::ScriptChangesBodyMask",
+                "usr": "c:@N@jkx@F@ScriptChangesBodyMask#b#I#",
+                "kind": "Function",
+                "context": [],
+                "line": 10,
+                "column": 1,
+                "endLine": 13,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "1ccdaaa0b198d1452e7022cee082ff4f5d102c6175f59cf5b1a4435629ea2411",
+                "structure": "f3321ddba89ef7e596dfbf2b3e7de254368a1659403f2e9dcce436cc08f1d4bc",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "npc",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "spawnFlags",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "notSolid",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/tools/q3converter/Q3Icarus.cpp:FormatBrushSet",
+              "descriptor": {
+                "file": "src/tools/q3converter/Q3Icarus.cpp",
+                "function": "q3converter::(anonymous namespace)::FormatBrushSet",
+                "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@FormatBrushSet#&1$@N@q3converter@S@icarusView_t#&1$@N@q3converter@S@icarusInstruction_t#*1C#&{n384C#b#",
+                "kind": "Function",
+                "context": [],
+                "line": 2176,
+                "column": 1,
+                "endLine": 2250,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "50240a09171064ed778f6e31dada3115baf2f9c4afca5905d4bd858c36789c5e",
+                "structure": "63f1e10ad4cf694804f2d262bfef4643f9b0081af47449aead7e1dbc6f586dbc",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "field",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "memberCount",
+                    "usr": "c:@N@q3converter@S@icarusInstruction_t@FI@memberCount"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "instruction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AsciiEqual",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@AsciiEqual#*1C#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "field",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "invisible",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AsciiEqual",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@AsciiEqual#*1C#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "field",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "icarusMember_t",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ReadMember",
+                    "usr": "c:@N@q3converter@S@icarusView_t@F@ReadMember#&1$@N@q3converter@S@icarusInstruction_t#I#&$@N@q3converter@S@icarusMember_t#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "script",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "instruction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operand",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Text",
+                    "usr": "c:@N@q3converter@S@icarusMember_t@F@Text#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operand",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AsciiEqual",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@AsciiEqual#*1C#S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Text",
+                    "usr": "c:@N@q3converter@S@icarusMember_t@F@Text#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operand",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "enabled",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AsciiEqual",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@AsciiEqual#*1C#S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Text",
+                    "usr": "c:@N@q3converter@S@icarusMember_t@F@Text#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operand",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "invisible",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "snPrintf",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "line",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "line",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "enabled",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "taskBody",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "enabled",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "snPrintf",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "line",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "line",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "offset",
+                    "usr": "c:@N@q3converter@S@icarusInstruction_t@FI@offset"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "instruction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "offset",
+                    "usr": "c:@N@q3converter@S@icarusInstruction_t@FI@offset"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "instruction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "taskBody",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "offset",
+                    "usr": "c:@N@q3converter@S@icarusInstruction_t@FI@offset"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "instruction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "offset",
+                    "usr": "c:@N@q3converter@S@icarusInstruction_t@FI@offset"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "instruction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "taskBody",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "snPrintf",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "line",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "line",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "taskBody",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AsciiEqual",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@AsciiEqual#*1C#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "field",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AsciiEqual",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@AsciiEqual#*1C#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "field",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AsciiEqual",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@AsciiEqual#*1C#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "field",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AsciiEqual",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@AsciiEqual#*1C#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "field",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "setMode",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "setVisible",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "setStart",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "setEnd",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AsciiEqual",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@AsciiEqual#*1C#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "field",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "icarusMember_t",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ReadMember",
+                    "usr": "c:@N@q3converter@S@icarusView_t@F@ReadMember#&1$@N@q3converter@S@icarusInstruction_t#I#&$@N@q3converter@S@icarusMember_t#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "script",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "instruction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operand",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "setMode",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "setVisible",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Text",
+                    "usr": "c:@N@q3converter@S@icarusMember_t@F@Text#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operand",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "text",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AsciiEqual",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@AsciiEqual#*1C#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "text",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AsciiEqual",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@AsciiEqual#*1C#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "text",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "value",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AsciiEqual",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@AsciiEqual#*1C#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "text",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "type",
+                    "usr": "c:@N@q3converter@S@icarusMember_t@FI@type"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operand",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TK_FLOAT",
+                    "usr": "c:@N@q3converter@N@ravenIcarus@E@token_t@TK_FLOAT"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ReadU32",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@ReadU32#*1c#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "data",
+                    "usr": "c:@N@q3converter@S@icarusMember_t@FI@data"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operand",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "memcpy",
+                    "usr": "c:@F@memcpy"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "authored",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bits",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "authored",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "authored",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "authored",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "value",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "authored",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "setVisible",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "snPrintf",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "line",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "line",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "value",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "taskBody",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "snPrintf",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "line",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "line",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "setMode",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "setStart",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "setEnd",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "value",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "taskBody",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
         }
       ],
       "variants": {
         "jk2sp": {
           "reconciliation": {
             "structure": {
-              "result": "split",
-              "notes": "Solid and nonsolid have separate native events. Visibility has its own event.",
+              "result": "mixed",
+              "notes": "The immediate and retry events share the occupancy check. Script generation selects the event and the native helper applies the mask.",
               "evidence": "jkx-mission-source-inventory.md#shared-sp-brush-and-frame-decisions",
               "bindings": {
                 "game/Q3_Interface.cpp:Q3_SetSolid": [
                   "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_TrySolid",
                   "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_MakeNonSolid",
-                  "src/game/jkx/sp/script/ActorPolicy.h:NonSolidClipMask"
+                  "src/game/jkx/sp/script/ActorPolicy.h:NonSolidClipMask",
+                  "src/game/jkx/sp/script/PropertyEvents.inl:TrySolid",
+                  "src/game/jkx/sp/script/ActorPolicy.h:SolidClipMask",
+                  "src/game/jkx/sp/script/ActorPolicy.h:ScriptChangesBodyMask",
+                  "src/tools/q3converter/Q3Icarus.cpp:FormatBrushSet"
                 ],
                 "game/Q3_Interface.cpp:Q3_SetInvisible": [
                   "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_SetScriptInvisible"
+                ],
+                "game/Q3_Interface.cpp:SolidifyOwner": [
+                  "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_RetrySolid",
+                  "src/game/jkx/sp/script/PropertyEvents.inl:TrySolid",
+                  "src/game/jkx/sp/script/ActorPolicy.h:SolidClipMask",
+                  "src/game/jkx/sp/script/ActorPolicy.h:ScriptChangesBodyMask",
+                  "src/tools/q3converter/Q3Icarus.cpp:FormatBrushSet"
                 ]
               }
             },
@@ -3580,33 +5272,44 @@
             },
             "behavior": {
               "result": "partial",
-              "notes": "Nonsolid clears BODY on moving NPCs except flag 64. Retries still use the immediate success mask instead of the narrower retail delayed solidifier.",
+              "notes": "Nonsolid clears BODY on moving NPCs except flag 64. Immediate success sets BODY on every mask. Delayed success adds it only for eligible NPCs. Q4 uses bounds for the overlap check.",
               "evidence": "jkx-mission-source-inventory.md#shared-sp-brush-and-frame-decisions"
             }
           },
-          "source": ["game/Q3_Interface.cpp:Q3_SetSolid", "game/Q3_Interface.cpp:Q3_SetInvisible"],
+          "source": ["game/Q3_Interface.cpp:Q3_SetSolid", "game/Q3_Interface.cpp:Q3_SetInvisible", "game/Q3_Interface.cpp:SolidifyOwner"],
           "decisionOwner": "JKX",
           "classification": "common",
           "notes": "JKX decides when to hide or wait on Q4 overlap. See Scripted facing and inserted concealment for the immediate INSERT subset.",
           "status": {"visibility": "implemented", "retry": "implemented"},
           "owner": "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_TrySolid",
           "reference": "jkx-mission-source-inventory.md#actor-visibility-and-solidity",
-          "reviewed": ["game/Q3_Interface.cpp:Q3_SetSolid", "game/Q3_Interface.cpp:Q3_SetInvisible"]
+          "reviewed": ["game/Q3_Interface.cpp:Q3_SetSolid", "game/Q3_Interface.cpp:Q3_SetInvisible", "game/Q3_Interface.cpp:SolidifyOwner"]
         },
         "jk3sp": {
           "reconciliation": {
             "structure": {
-              "result": "split",
-              "notes": "Solid and nonsolid have separate native events. Visibility has its own event.",
+              "result": "mixed",
+              "notes": "The immediate and retry events share the occupancy check. Script generation selects the event and the native helper applies the mask.",
               "evidence": "jkx-mission-source-inventory.md#shared-sp-brush-and-frame-decisions",
               "bindings": {
                 "game/Q3_Interface.cpp:Q3_SetSolid": [
                   "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_TrySolid",
                   "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_MakeNonSolid",
-                  "src/game/jkx/sp/script/ActorPolicy.h:NonSolidClipMask"
+                  "src/game/jkx/sp/script/ActorPolicy.h:NonSolidClipMask",
+                  "src/game/jkx/sp/script/PropertyEvents.inl:TrySolid",
+                  "src/game/jkx/sp/script/ActorPolicy.h:SolidClipMask",
+                  "src/game/jkx/sp/script/ActorPolicy.h:ScriptChangesBodyMask",
+                  "src/tools/q3converter/Q3Icarus.cpp:FormatBrushSet"
                 ],
                 "game/Q3_Interface.cpp:Q3_SetInvisible": [
                   "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_SetScriptInvisible"
+                ],
+                "game/Q3_Interface.cpp:SolidifyOwner": [
+                  "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_RetrySolid",
+                  "src/game/jkx/sp/script/PropertyEvents.inl:TrySolid",
+                  "src/game/jkx/sp/script/ActorPolicy.h:SolidClipMask",
+                  "src/game/jkx/sp/script/ActorPolicy.h:ScriptChangesBodyMask",
+                  "src/tools/q3converter/Q3Icarus.cpp:FormatBrushSet"
                 ]
               }
             },
@@ -3617,11 +5320,11 @@
             },
             "behavior": {
               "result": "partial",
-              "notes": "Nonsolid clears BODY on moving NPCs except flag 64. Retries still use the immediate success mask instead of the narrower retail delayed solidifier.",
+              "notes": "Nonsolid clears BODY on moving NPCs except flag 64. Immediate success sets BODY on every mask. Delayed success adds it only for eligible NPCs. Q4 uses bounds for the overlap check.",
               "evidence": "jkx-mission-source-inventory.md#shared-sp-brush-and-frame-decisions"
             }
           },
-          "source": ["game/Q3_Interface.cpp:Q3_SetSolid", "game/Q3_Interface.cpp:Q3_SetInvisible"],
+          "source": ["game/Q3_Interface.cpp:Q3_SetSolid", "game/Q3_Interface.cpp:Q3_SetInvisible", "game/Q3_Interface.cpp:SolidifyOwner"],
           "decisionOwner": "JKX",
           "ownershipPlan": {"owner": "JKX", "confidence": "Confirmed", "basis": "The shared SP adapter controls actor visibility and defers solidity on overlap."},
           "classification": "common",
@@ -3629,7 +5332,7 @@
           "status": {"visibility": "implemented", "retry": "implemented"},
           "owner": "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_TrySolid",
           "reference": "jkx-mission-source-inventory.md#actor-visibility-and-solidity",
-          "reviewed": ["game/Q3_Interface.cpp:Q3_SetSolid", "game/Q3_Interface.cpp:Q3_SetInvisible"]
+          "reviewed": ["game/Q3_Interface.cpp:Q3_SetSolid", "game/Q3_Interface.cpp:Q3_SetInvisible", "game/Q3_Interface.cpp:SolidifyOwner"]
         },
         "jk2mp": {
           "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},

@@ -296,6 +296,12 @@ static_assert( jkx::RemovalCandidateJK3( 0, 3, true, false ) == 3 );
 #include "src/game/jkx/sp/script/ActorPolicy.h"
 #include "src/game/jkx/sp/script/FramePolicy.h"
 
+static_assert( jkx::SolidClipMask( 5, 2, false, 0, false ) == 7 );
+static_assert( jkx::SolidClipMask( 5, 2, true, 64, false ) == 7 );
+static_assert( jkx::SolidClipMask( 5, 2, false, 0, true ) == 5 );
+static_assert( jkx::SolidClipMask( 5, 2, true, 64, true ) == 5 );
+static_assert( jkx::SolidClipMask( 5, 2, true, 32, true ) == 7 );
+static_assert( jkx::SolidClipMask( 7, 2, true, 64, true ) == 7 );
 static_assert( jkx::NonSolidClipMask( 7, 2, true, 32 ) == 5 );
 static_assert( jkx::NonSolidClipMask( 5, 2, true, 0 ) == 5 );
 static_assert( jkx::NonSolidClipMask( 7, 2, true, 64 | 32 ) == 7 );

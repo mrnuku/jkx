@@ -10,9 +10,9 @@ Pending means the responsibility register is incomplete. Only reviewed scope unl
 
 | Variant | Cited | Cross-linked¹ | Reviewed / eligible | Assigned | Unassigned | Implementation | Verified / implemented | Verified / scope | Change | 60% score |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| JK2SP | 1,607 | 496 | 296 / 3,487 | 543 | 2,944 | Pending | Pending | Pending | — | Pending |
+| JK2SP | 1,607 | 496 | 297 / 3,487 | 544 | 2,943 | Pending | Pending | Pending | — | Pending |
 | JK2MP | 838 | 264 | 311 / 3,382 | 363 | 3,019 | Pending | Pending | Pending | — | Pending |
-| JK3SP | 1,598 | — | 130 / 4,649 | 575 | 4,074 | Pending | Pending | Pending | — | Pending |
+| JK3SP | 1,598 | — | 131 / 4,649 | 576 | 4,073 | Pending | Pending | Pending | — | Pending |
 | JK3MP | 1,558 | — | 122 / 6,006 | 613 | 5,393 | Pending | Pending | Pending | — | Pending |
 
 ¹ Cross-linked counts distinct Outcast definitions listed with JKX functions in numbered SP rows or MP decision, partial and native mappings. This includes adjacent responsibilities and partial ports. Each definition counts once even when several reports cite it. Academy lacks this structured pairing import. Cited includes name candidates. Assigned counts distinct source definitions attached to registered responsibilities, including unresolved candidates. Reviewed counts semantic dispositions imported from the JK2MP crosswalk plus explicit definition reviews, counted once. Other prose findings await indexing. An unassigned definition may already have working code.
@@ -35,7 +35,7 @@ Each cell shows raw citations · reviewed / eligible definitions by primary sour
 | [Saber](jkx-saber-source-inventory.md) | 58 | 65 · 30/65 · 47.5/62 | 23 · 36/46 · 30.5/73 | 86 · 8/307 · 29.5/64 | 51 · 2/326 · 4.5/75 |
 | [Weapon](jkx-weapon-source-inventory.md) | 38 | 94 · 26/174 · 30/36 | 76 · 53/120 · 33/46 | 90 · 10/194 · 32/44 | 77 · 11/164 · 11/48 |
 | [Force](jkx-force-source-inventory.md) | 23 | 0 · N/A · 8/20 | 22 · 40/62 · 7/27 | 0 · N/A · 11.67/25 | 21 · 4/67 · 5.33/29 |
-| [Mission](jkx-mission-source-inventory.md) | 42 | 66 · 35/800 · 37.83/47 | 0 · N/A · 0/2 | 61 · 20/581 · 36.78/58 | 56 · 0/767 · 0/34 |
+| [Mission](jkx-mission-source-inventory.md) | 42 | 66 · 36/800 · 37.83/47 | 0 · N/A · 0/2 | 61 · 21/581 · 36.78/58 | 56 · 0/767 · 0/34 |
 | [Network](jkx-network-source-inventory.md) | 11 | 34 · 2/67 · — | 28 · 10/71 · 8/11 | 35 · 1/80 · — | 28 · 4/112 · 4/16 |
 | [Modes](jkx-modes-source-inventory.md) | 17 | 5 · 1/5 · — | 6 · 0/41 · 2/14 | 5 · 0/5 · — | 6 · 1/40 · 7/25 |
 | [Bots](jkx-bots-source-inventory.md) | 23 | 0 · N/A · — | 181 · 72/904 · 9/27 | 0 · N/A · — | 175 · 31/915 · 6/29 |
@@ -158,11 +158,11 @@ One plan per applicable responsibility. Confirmed requires a matching observed p
 
 ## Semantic blocks
 
-23 explicit mappings Â· 13 whole function Â· 10 partial function Â· 21 common Â· 2 specialized.
+24 explicit mappings Â· 14 whole function Â· 10 partial function Â· 22 common Â· 2 specialized.
 
-2,501 indexed symbols Â· 49,564 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+2,503 indexed symbols Â· 49,571 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-25 unchanged | 11 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+35 unchanged | 10 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 

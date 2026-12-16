@@ -146,23 +146,35 @@ void idEntity::Event_SetScriptInvisible( float invisible ) {
 
 // Q3_SetSolid and SpotWouldTelefrag2. The requesting script thread owns
 // the retry, so cancellation cannot leave behind a delayed solidification.
-void idEntity::Event_TrySolid( ) {
-	if ( !gameLocal.world || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || !GetPhysics( ) ) {
-		idThread::ReturnInt( -1 );
-		return;
+static int TrySolid( idEntity &owner, bool retry ) {
+	idPhysics *physics = owner.GetPhysics( );
+	if ( !gameLocal.world || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET || !physics ) {
+		return -1;
 	}
 	idEntity *touching[ MAX_GENTITIES ];
-	const int count = gameLocal.EntitiesTouchingBounds( this, GetPhysics( )->GetAbsBounds( ), CONTENTS_BODY, touching,
-														MAX_GENTITIES );
+	const int count =
+		gameLocal.EntitiesTouchingBounds( &owner, physics->GetAbsBounds( ), CONTENTS_BODY, touching, MAX_GENTITIES );
 	for ( int i = 0; i < count; ++i ) {
-		if ( touching[ i ] != this && ( touching[ i ]->GetPhysics( )->GetContents( ) & CONTENTS_BODY ) ) {
-			idThread::ReturnInt( 0 );
-			return;
+		if ( touching[ i ] != &owner && ( touching[ i ]->GetPhysics( )->GetContents( ) & CONTENTS_BODY ) ) {
+			return 0;
 		}
 	}
-	GetPhysics( )->SetContents( CONTENTS_BODY );
-	GetPhysics( )->SetClipMask( GetPhysics( )->GetClipMask( ) | CONTENTS_BODY );
-	idThread::ReturnInt( 1 );
+	physics->SetContents( CONTENTS_BODY );
+	const int mask	  = physics->GetClipMask( );
+	const int updated = jkx::SolidClipMask( mask, CONTENTS_BODY, owner.IsType( idAI::Type ),
+											owner.spawnArgs.GetInt( "spawnflags" ), retry );
+	if ( updated != mask ) {
+		physics->SetClipMask( updated );
+	}
+	return 1;
+}
+
+void idEntity::Event_TrySolid( ) {
+	idThread::ReturnInt( TrySolid( *this, false ) );
+}
+
+void idEntity::Event_RetrySolid( ) {
+	idThread::ReturnInt( TrySolid( *this, true ) );
 }
 
 void idEntity::Event_MakeNonSolid( ) {
