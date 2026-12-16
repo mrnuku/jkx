@@ -2308,6 +2308,11 @@ static_assert( AcademyWoundRecovery( ) );
 
 namespace {
 using jkx::duelTeam_t;
+static_assert( !jkx::CanChangeDuelTeam( duelTeam_t::LONE, duelTeam_t::LONE, 5000, 0 ) );
+static_assert( !jkx::CanChangeDuelTeam( duelTeam_t::DOUBLE, duelTeam_t::LONE, 4999, 5000 ) );
+static_assert( jkx::CanChangeDuelTeam( duelTeam_t::DOUBLE, duelTeam_t::FREE, 5000, 5000 ) );
+static_assert( !jkx::CanChangeDuelTeam( duelTeam_t::LONE, duelTeam_t::UNASSIGNED, 6000, 0 ) );
+static_assert( !jkx::CanChangeDuelTeam( duelTeam_t::LONE, static_cast<duelTeam_t>( 255 ), 6000, 0 ) );
 constexpr duelTeam_t waitingDuelists[] = { duelTeam_t::FREE, duelTeam_t::DOUBLE, duelTeam_t::LONE, duelTeam_t::DOUBLE,
 										   duelTeam_t::LONE };
 static_assert( jkx::powerDuelCount_t{ }.InitialTeam( ) == duelTeam_t::DOUBLE );
