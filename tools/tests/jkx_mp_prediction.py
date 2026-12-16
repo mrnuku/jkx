@@ -1448,6 +1448,15 @@ def academy_spawn(args):
             clients.append(path)
             token = "JKX_MOVE client=0" if args.team_power and i == 1 else "ACADEMY_SPAWN_END"
             wait(client, path, token, timeout=420, server=server)
+        # Dedicated servers have no views. A remote arena builds one lookup per map,
+        # even if it is still waiting for the first replicated lights.
+        if "idRenderWorld::GenerateAllInteractions," in log.read_text(errors="replace"):
+            raise RuntimeError("Dedicated server generated view interactions")
+        for path in clients:
+            text = path.read_text(errors="replace")
+            tables = re.findall(r"interactionTable size: (\d+) bytes", text)
+            if len(tables) != 1 or int(tables[0]) <= 0 or "dropping the table" in text:
+                raise RuntimeError(f"Invalid arena interaction table on {path}: {tables}")
         if ctf:
             return academy_ctf_starts(jobs, clients, log)
         if args.power_targets:
