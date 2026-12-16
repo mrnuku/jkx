@@ -284,6 +284,7 @@ static_assert( jkx::FlagCarrierOrder( 2, 1, true ) == jkx::ctfState_t::getFlagHo
 
 static_assert( !jkx::CheckMinimumPlayersJK3( 9999, 0, false ) );
 static_assert( jkx::CheckMinimumPlayersJK3( 10000, 0, false ) );
+static_assert( !jkx::CheckMinimumPlayersJK3( 10000, 0, false, true ) );
 static_assert( !jkx::CheckMinimumPlayersJK3( 19999, 20000, false ) );
 static_assert( !jkx::CheckMinimumPlayersJK3( 20000, 20000, true ) );
 static_assert( jkx::RemovalCandidateJK3( -1, 0, false, false ) == 0 );

@@ -12,6 +12,7 @@
 #include "jkx/mp/Pickup.h"
 #include "jkx/mp/Player.h"
 #include "jkx/mp/ai/Bot.h"
+#include "jkx/jk3mp/Siege.h"
 #include "jkx/jk3mp/CTF.inl"
 #include "jkx/jk3mp/Duel.inl"
 #include "jkx/jk3sp/script/Campaign.h"
@@ -10621,8 +10622,9 @@ idEntity* idGameLocal::SelectSpawnPoint( idPlayer* player ) {
 		return spawnSpots[ random.RandomInt( spawnSpots.Num() ) ];
 	}
 
-	if ( gameType == GAME_CTF && GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
-		idPlayerStart *spot = jkx::SelectCTFSpawnPoint( player, teamSpawnSpots[ player->team ] );
+	const bool siege = jkx::SiegeJK3MP( );
+	if ( siege || ( gameType == GAME_CTF && GameVariant( ) == jkx::gameVariant_t::JK3MP ) ) {
+		idPlayerStart *spot = jkx::SelectRandomTeamSpawnPoint( player, teamSpawnSpots[ player->team ], siege );
 		if ( spot ) {
 			return spot;
 		}

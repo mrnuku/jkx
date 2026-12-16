@@ -171,7 +171,7 @@ def publish(stem):
     if (game / (prefix + ".lin")).exists():
         raise ValueError(f"Unresolved leak in {stem}")
     text = (game / (prefix + ".map")).read_text()
-    start = "info_player_team" if stem.startswith("ctf") else "info_player_deathmatch"
+    start = "info_player_team" if stem.startswith(("ctf", "siege_")) else "info_player_deathmatch"
     if '"title" "jk3"' not in text or f'"classname" "{start}"' not in text:
         raise ValueError("Expected Academy arena identity and starts")
     keys.update(lighting_files(game, stem))
@@ -268,6 +268,38 @@ def refresh(args):
             pending.rmdir()
 
 
+def check_siege_starts(run, maps, stem):
+    """Isolate point activation from objective scripts on a local listen server."""
+    source = json.loads((maps / f"{stem}.entities.json").read_text())
+    starts = {e["id"]: dict(e["pairs"]) for e in source["entities"]
+              if dict(e["pairs"]).get("classname") in ("info_player_siegeteam1", "info_player_siegeteam2")}
+    commands = [f"spawnServer jk3/{stem}", "wait 400", "openq4_reportMPState"]
+    for index, team in enumerate(("Strogg", "Marine"), 1):
+        groups = (f"spawnset{index}", f"spawnset{index + 1}")
+        commands.extend(f"trigger q3_start_{i}" for i, fields in starts.items() if fields.get("targetname") in groups)
+        commands.extend([f"set ui_team {team}", "waitMsec 6000", "openq4_reportMPState"])
+    commands += ["echo JKX_SIEGE_SPAWNS_END", "quit", ""]
+    cfg = PROFILE / "jkx/configs/siege-starts.cfg"
+    with cfg.open("x", encoding="ascii") as stream:
+        stream.write("\n".join(commands))
+    try:
+        log = run("siege-starts", ["+set", "developer", "1", "+set", "ui_team", "Marine",
+                                   "+set", "r_useLightGrid", "0", "+set", "d_predictionLog", "1",
+                                   "+set", "com_skipLoadingContinue", "1", "+exec", f"configs/{cfg.name}"])
+    finally:
+        cfg.unlink()
+    choices = re.findall(r"JKX_SIEGE_START slot=0 team=(\d) role=(\w+) entity=q3_start_(\d+) candidates=(\d+)", log)
+    if "JKX_SIEGE_SPAWNS_END" not in log or len(choices) != 3 or "entity not found" in log:
+        raise RuntimeError(f"Incomplete Siege start test {choices}")
+    for index, (team, role, entity, count) in enumerate(choices):
+        expected = f"info_player_siegeteam{1 + index % 2}"
+        pool = [i for i, fields in starts.items() if fields["classname"] == expected
+                and fields.get("targetname") == f"spawnset{index + 1}"]
+        if int(team) != index % 2 or role != expected or int(entity) not in pool or int(count) != len(pool):
+            raise RuntimeError(f"Unexpected Siege pool {index + 1} in {choices}")
+    print("Siege point activation", choices)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
@@ -277,7 +309,7 @@ def main():
     arenas.append("siege_korriban")
     parser.add_argument("--timeout", type=int, default=1800, help="Seconds per native phase, including dense arena grid bakes")
     parser.add_argument("--map", choices=arenas, default="ffa3")
-    parser.add_argument("step", choices=["scene", "compile", "grid", "publish", "refresh"])
+    parser.add_argument("step", choices=["scene", "compile", "grid", "publish", "refresh", "siege-starts"])
     args = parser.parse_args()
     if args.timeout < 1:
         parser.error("--timeout must be positive")
@@ -286,7 +318,11 @@ def main():
     maps = PROFILE / "jkx/maps/jk3"
 
     mode = None
-    if args.step == "grid":
+    if args.step == "siege-starts":
+        if stem != "siege_korriban":
+            parser.error("siege-starts requires --map siege_korriban")
+        mode = "Team DM"
+    elif args.step == "grid":
         declaration = (PROFILE / f"jkx/def/jk3_{stem}.def").read_text()
         mode = next((name for name in ("CTF", "DM", "Duel", "Team DM") if f'"{name}" "1"' in declaration), None)
         if not mode:
@@ -302,11 +338,16 @@ def main():
                                         "+set", "com_showLightCount", "1", *command], args.timeout,
                           visible=True, arena_mode=mode)
 
-    if args.step == "refresh":
+    if args.step == "siege-starts":
+        check_siege_starts(run, maps, stem)
+    elif args.step == "refresh":
         refresh(args)
     elif args.step == "scene":
-        run(f"{stem}-scene", CONVERT + ["scene", str(source(base, stem)), "0", stem, str(base),
+        log = run(f"{stem}-scene", CONVERT + ["scene", str(source(base, stem)), "0", stem, str(base),
                                         "trim-lights", "8", "64", "surface-lights", "group-points", "brush-world"])
+        if (f"jkxQ3Convert: wrote maps/jk3/{stem}.map (" not in log or
+                "jkxQ3Convert: lit scene bound " not in log):
+            raise RuntimeError(f"No fresh completed native scene for {stem}. Inspect {stem}-scene.log")
         require_file(maps / f"{stem}.map")
         validate_starts(maps, stem)
         require_file(PROFILE / f"jkx/def/jk3_{stem}.def")

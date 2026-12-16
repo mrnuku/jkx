@@ -9,6 +9,7 @@ Various utility objects and functions.
 
 #include "Game_local.h"
 #include "mp/match/MatchDeadline.h"
+#include "jkx/jk3mp/Siege.h"
 
 // RAVEN BEGIN
 // nmckenzie: added ai
@@ -339,6 +340,16 @@ idPlayerStart::Event_TeleportPlayer
 ================
 */
 void idPlayerStart::Event_Teleport( idEntity *activator ) {
+	if ( jkx::SiegeJK3MP( ) ) {
+		const char *role = spawnArgs.GetString( "arena_start" );
+		if ( !idStr::Icmp( role, jkx::SiegeSpawnRole( TEAM_MARINE ) ) ||
+			 !idStr::Icmp( role, jkx::SiegeSpawnRole( TEAM_STROGG ) ) ) {
+			if ( !gameLocal.isClient ) {
+				spawnArgs.SetBool( "startoff", !spawnArgs.GetBool( "startoff" ) );
+			}
+			return;
+		}
+	}
 	Event_TeleportEntity( activator, true );
 }
 

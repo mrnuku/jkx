@@ -11944,7 +11944,7 @@ static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idS
 	if ( outputNamespace.academy && arena.siege ) {
 		decl += "\"Siege\" \"1\"\n";
 	}
-	if ( arena.team ) {
+	if ( arena.team || ( outputNamespace.academy && arena.siege ) ) {
 		decl += "\"Team DM\" \"1\"\n";
 	}
 	decl += "}\n";
