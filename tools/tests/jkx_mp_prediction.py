@@ -166,7 +166,7 @@ def launch(args, role, options, commands):
         # Windows can stall both clients for over 40 seconds during cold asset verification.
         settings.update(net_clientServerTimeout=240, net_serverClientTimeout=240, win_noActivate=1,
                         com_showFPS=0, con_notifyTime=0)
-    if args.deploy or args.packs or args.empty or args.charge_guard:
+    if args.deploy or args.packs or args.empty or args.charge_guard or getattr(args, "academy_stores", False):
         settings["developer"] = 1
         settings["g_debugWeapon"] = 1
     if args.kick and role != "server":
@@ -2236,6 +2236,8 @@ def run(args):
                     if slot == 6:
                         commands.extend(["set in_presentationViewProbeZoom 1", "waitMsec 870",
                                          "set in_presentationViewProbeZoom 0", "waitMsec 1400"])
+                commands.extend(["waitMsec 2500", "set in_presentationViewProbeZoom 1", "waitMsec 5200",
+                                 "set in_presentationViewProbeZoom 0", "waitMsec 2900"])
                 (game / "actions.cfg").write_text("\n".join(commands + ["echo PREDICT_END", ""]))
             if args.academy_pickup:
                 (game / "actions.cfg").write_text(
@@ -2260,6 +2262,10 @@ def run(args):
         if args.academy_stores:
             wait(proc, path, "PREDICT_END", server=server)
             check_stores(log, path)
+            check_thermal(log, (path,))
+            held = re.findall(r"JKX_THERMAL_SHOT \d+ 1 (\d+) ", log.read_text(errors="replace"))
+            if len(held) != 1 or int(held[0]) <= 5000:
+                raise RuntimeError(f"Academy thermal released prematurely: {held}")
             return
         if args.academy_pickup:
             wait(proc, path, "PREDICT_END", server=server)
