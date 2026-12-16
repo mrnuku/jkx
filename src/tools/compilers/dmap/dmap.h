@@ -117,6 +117,8 @@ typedef struct side_s {
 
 	const idMaterial *	material;
 	textureVectors_t	texVec;
+	idVec4				blendPlane;
+	bool				hasBlendPlane;
 
 	idWinding *			winding;		// only clipped to the other sides of the brush
 	idWinding *			visibleHull;	// also clipped to the solid parts of the world

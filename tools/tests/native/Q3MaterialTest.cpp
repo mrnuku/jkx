@@ -1091,6 +1091,25 @@ int MaterialFixtures( ) {
 			   PlanMaterial( source, 0, settings, plan, diagnostic ) && plan.stages.Num( ) == 1 &&
 			   plan.stages[ 0 ].diffuse && !plan.stages[ 0 ].modifierCount && plan.excludedLightmapStages == 1,
 		   "terrain must retain baked coordinates without a second projection" );
+	const unsigned char layeredTerrain[] =
+		"textures/rock {\nq3map_nonplanar\nq3map_tcGen ivector ( 256 0 0 ) ( 0 256 0 )\n"
+		"{\nmap a.tga\n}\n{\nmap b.tga\nblendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA\nalphaGen vertex\n}\n"
+		"{\nmap $lightmap\nblendFunc GL_DST_COLOR GL_ZERO\ntcGen lightmap\n}\n}\n";
+	Check( source.Open( layeredTerrain, sizeof( layeredTerrain ) ) &&
+			   !PlanMaterial( source, 0, settings, plan, diagnostic ),
+		   "terrain requires weight export" );
+	settings.brushBlendWeights = true;
+	Check( PlanMaterial( source, 0, settings, plan, diagnostic ) && plan.terrainBlend && plan.stages.Num( ) == 2 &&
+			   plan.stages[ 0 ].inverseVertexColor && plan.stages[ 1 ].vertexColor && plan.stages[ 1 ].diffuse,
+		   "terrain alpha did not select complementary diffuse layers" );
+	materialFile_t layers;
+	Check( WriteMaterial( source, plan, "textures/test/terrain", images, 2, layers, settings, diagnostic ),
+		   "terrain material export failed" );
+	layers.bytes.Append( 0 );
+	const char *terrainText = reinterpret_cast<const char *>( layers.bytes.Ptr( ) );
+	Check( strstr( terrainText, "inverseVertexColor" ) && strstr( terrainText, "\nvertexColor\n" ),
+		   "terrain material lost blend weights" );
+	settings.brushBlendWeights = false;
 	const unsigned char badProjection[] =
 		"textures/invalid {\nq3map_tcGen ivector ( 0 0 0 ) ( 0 256 0 )\n{map a.tga}\n}\n";
 	Check( source.Open( badProjection, sizeof( badProjection ) ) &&

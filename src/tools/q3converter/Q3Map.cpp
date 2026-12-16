@@ -1682,7 +1682,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					float matrix[ 2 ][ 3 ];
 					if ( surface.type == MST_PLANAR && side.source.shader == surface.shader &&
 						 settings.brushMaterials[ surface.shader ] != NULL ) {
-						settings.brushTextureMatrix( bsp, hull, side, surface, matrix, settings, report );
+						settings.brushTextureMatrix( bsp, hull, side, surface, matrix, settings, report, NULL );
 						if ( report.error != MAP_OK ) {
 							return false;
 						}
@@ -1699,6 +1699,7 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 		const bool solid = ( hull.shader.contents & raven::CONTENTS_SOLID ) != 0;
 		const int  kind	 = RenderProxyOccludes( hull ) ? -2 : solid ? -1 : mask;
 		out.Text( "{\nbrushDef3\n{\n" );
+		int face = 0;
 		for ( int sideIndex = 0; sideIndex < hull.sides.Num( ); ++sideIndex ) {
 			if ( !Poll( settings, report ) ) {
 				return false;
@@ -1709,17 +1710,13 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				continue;
 			}
 			const bspPlane_t &plane = hull.sides[ sideIndex ].plane;
-			out.Text( "( " );
-			for ( int axis = 0; axis < 3; ++axis ) {
-				out.Scalar( plane.normal[ axis ] );
-				out.Text( " " );
-			}
-			out.Scalar( -plane.distance );
 			const collisionSide_t &side = hull.sides[ sideIndex ];
 			bspSurface_t		   surface;
 			float				   rows[ 2 ][ 3 ];
 			bool				   textured = false;
 			int					   matchedSurface = -1;
+			float				   blend[ 4 ];
+			float				  *weight = NULL;
 			if ( settings.brushMaterials != NULL && portalCap < 0 && side.source.shader >= 0 &&
 				 side.source.shader < bsp.RecordCount( LUMP_SHADERS ) &&
 				 settings.brushMaterials[ side.source.shader ] != NULL ) {
@@ -1744,7 +1741,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 							( terrain && surface.type == MST_TRIANGLE_SOUP ) ) ) {
 						continue;
 					}
-					if ( settings.brushTextureMatrix( bsp, hull, side, surface, rows, settings, report ) ) {
+					weight = settings.terrainBlends && settings.terrainBlends[ surface.shader ] ? blend : NULL;
+					if ( settings.brushTextureMatrix( bsp, hull, side, surface, rows, settings, report, weight ) ) {
 						textured = true;
 						matchedSurface = id;
 						break;
@@ -1754,6 +1752,25 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 					}
 				}
 			}
+			if ( textured && weight ) {
+				out.Text( "\"vertexBlend" );
+				out.Integer( face );
+				out.Text( "\" \"" );
+				for ( int n = 0; n < 4; ++n ) {
+					if ( n ) {
+						out.Text( " " );
+					}
+					out.Scalar( blend[ n ] );
+				}
+				out.Text( "\"\n" );
+			}
+			++face;
+			out.Text( "( " );
+			for ( int axis = 0; axis < 3; ++axis ) {
+				out.Scalar( plane.normal[ axis ] );
+				out.Text( " " );
+			}
+			out.Scalar( -plane.distance );
 			if ( textured ) {
 				out.Text( " ) ( " );
 				for ( int channel = 0; channel < 2; ++channel ) {
