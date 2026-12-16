@@ -365,10 +365,13 @@ def check_bolt_graphics(log, path, shooter=0):
         confirmed = data.count("JKX_BOLT_HANDOFF ")
         if previews != len(expected) or confirmed != previews:
             raise RuntimeError(f"Bolt prediction and handoff counts {previews}, {confirmed}, expected {len(expected)}")
-    missing = {spawn: slot for spawn, slot in expected.items() if spawn not in rendered}
+    completed = set(re.findall(rf"JKX_BOLT_TERMINAL spawn=(\d+) owner={shooter}\b", data)) & expected.keys()
+    if completed & rendered:
+        raise RuntimeError(f"Already completed bolts rendered again: {completed & rendered}")
+    missing = {spawn: slot for spawn, slot in expected.items() if spawn not in rendered | completed}
     if not expected or missing:
         raise RuntimeError(f"Missing client bolt graphics by spawn and weapon: {missing}")
-    print("Client rendered", len(expected), "model-less projectiles")
+    print("Client rendered", len(expected) - len(completed), "model-less projectiles, terminal only", len(completed))
 
 
 def check_arsenal(log, path):
@@ -1925,6 +1928,10 @@ def run(args):
                     # FFA starts with the saber equipped. Keep the target on its free pistol.
                     # Keep the existing medium contact baseline by cycling from fast.
                     actions = actions.replace("_impulse1", "_impulse0").replace("_impulse2", "" if args.paired_contact else "_impulse59")
+                if args.pistol_contact and i == 2:
+                    actions = ('_impulse0\nwaitMsec 1600\nset in_movementProbe _forward\nwaitMsec 800\n'
+                               'set in_movementProbe ""\nset in_presentationViewProbeAttack 1\nwaitMsec 1050\n'
+                               'set in_presentationViewProbeAttack 0\nwaitMsec 1200\n')
                 if args.punch_contact and i == 2:
                     actions = ('_impulse12\nwaitMsec 1600\nset in_movementProbe _forward\nwaitMsec 800\n'
                                'set in_movementProbe ""\nset in_presentationViewProbeAttack 1\nwaitMsec 650\n'
@@ -3546,6 +3553,28 @@ def run(args):
             observed = [int(x) for x in re.findall(r"JKX_MOVE client=0 .*?hp=(-?\d+)", remote)]
             if args.academy_contact and "def:damage_telefrag" in data:
                 raise RuntimeError("Two combatants overlapped at spawn with an available second start")
+            if args.pistol_contact:
+                owner_log = (OUT / "client2/jkx/logs/prediction.log").read_text(errors="replace")
+                pattern = r"JKX_SHOT slot=1 frame=(\d+) weapon=0 alt=0"
+                shots = re.findall(pattern, data)
+                if len(shots) != 2 or shots != re.findall(pattern, owner_log):
+                    raise RuntimeError(f"Pistol command mismatch {shots} vs {re.findall(pattern, owner_log)}")
+                damage = re.findall(r"client:0 health:-?\d+ damage:(\d+) armor:(\d+) attacker:player2 ", data)
+                if len(damage) != 2 or any(int(taken) + int(absorbed) != 10 for taken, absorbed in damage):
+                    raise RuntimeError(f"Incorrect pistol damage {damage}")
+                previews = owner_log.count("JKX_BOLT_PREVIEW ")
+                receipts = owner_log.count("JKX_BOLT_HANDOFF ")
+                print("Close pistol", shots, damage, "preview", previews, "handoff", receipts)
+                if previews != 2 or receipts != 2:
+                    raise RuntimeError("Missing predicted or confirmed close pistol shots")
+                launches = re.findall(r"JKX_LAUNCH slot=1 weapon=0 spawn=(\d+)", data)
+                if len(set(launches)) != 2:
+                    raise RuntimeError(f"Incorrect close shot identities {launches}")
+                for trace in (owner_log, remote):
+                    terminal = re.findall(r"JKX_BOLT_TERMINAL spawn=(\d+) owner=1", trace)
+                    if terminal != launches or any(f"JKX_BOLT_RENDER spawn={spawn} " in trace for spawn in terminal):
+                        raise RuntimeError(f"Incorrect first-impact snapshots {terminal} for {launches}")
+                return
             if args.punch_contact:
                 owner_log = (OUT / "client2/jkx/logs/prediction.log").read_text(errors="replace")
                 pattern = r"JKX_PUNCH slot=1 frame=(\d+) punch=(\d) alt=0"
@@ -3698,6 +3727,7 @@ if __name__ == "__main__":
     parser.add_argument("--last-alt", action="store_true", help="Request guided fire with one remaining rocket")
     parser.add_argument("--academy-restrictions", choices=("selective", "saber"))
     parser.add_argument("--academy-rank-reset", action="store_true")
+    parser.add_argument("--pistol-contact", action="store_true")
     parser.add_argument("--punch-contact", action="store_true")
     parser.add_argument("--academy-melee", action="store_true")
     parser.add_argument("--academy-models", action="store_true")
@@ -3755,6 +3785,10 @@ if __name__ == "__main__":
     if args.seeing:
         if not args.trick:
             parser.error("--seeing requires --trick")
+        args.academy_contact = True
+    if args.pistol_contact:
+        if not args.contact or args.paired_contact or args.punch_contact:
+            parser.error("--pistol-contact needs --contact without saber pairs or punches")
         args.academy_contact = True
     if args.punch_contact:
         if not args.contact or args.paired_contact:
