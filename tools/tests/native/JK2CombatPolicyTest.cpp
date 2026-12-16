@@ -230,6 +230,7 @@ static_assert( jkx::BotWeaponCanLead( 3 ) == 0 );
 #include "src/game/jkx/jk3mp/SaberContact.h"
 #include "src/game/jkx/jk3mp/DuelResult.h"
 #include "src/game/jkx/jk3mp/PowerDuel.h"
+#include "src/game/jkx/jk3mp/Flag.h"
 #include "src/game/jkx/jk3mp/ForceRegen.h"
 #include "src/game/jkx/vehicle/Boarding.h"
 #include "src/game/jkx/sp/script/ActorPolicy.h"
@@ -2408,3 +2409,12 @@ static_assert( jkx::HasSetSaberOnly( 524278, true ) && !jkx::HasSetSaberOnly( 52
 static_assert( jkx::ArenaWeaponDisabled( 1 << 6, 3, true ) && !jkx::ArenaWeaponDisabled( 1 << 6, 3, false ) );
 static_assert( jkx::ArenaWeaponDisabled( 1 << 10, 8, false ) && jkx::ArenaWeaponDisabled( 1 << 11, 8, true ) );
 static_assert( !jkx::ArenaWeaponDisabled( -1, 0, true ) && !jkx::ArenaWeaponDisabled( -1, 9, true ) );
+
+static_assert( jkx::CaptureBonusJK3MP( true, 25000, 24000, 24500 ) == 100 );
+static_assert( jkx::CaptureBonusJK3MP( false, 25000, 15000, 15000 ) == 25 );
+static_assert( jkx::CaptureBonusJK3MP( false, 25000, 15001, 15000 ) == 35 );
+static_assert( jkx::CaptureBonusJK3MP( false, 25000, 15000, 15001 ) == 35 );
+static_assert( jkx::CaptureBonusJK3MP( false, 25000, 15001, 15001 ) == 45 );
+static_assert( jkx::ctfFragCarrierBonus == 20 && jkx::ctfDangerProtectBonus == 5 );
+static_assert( jkx::ctfFlagDefenseBonus == 10 && jkx::ctfCarrierProtectBonus == 2 );
+static_assert( jkx::ctfFlagBonus == 10 && jkx::ctfRecoveryBonus == 10 );
