@@ -165,14 +165,15 @@
             "game/g_saga.c:SiegeObjectiveCompleted",
             "game/g_client.c:SP_info_player_siegeteam1",
             "game/g_client.c:SP_info_player_siegeteam2",
+            "game/g_client.c:SiegePointUse",
             "game/g_team.c:SelectRandomTeamSpawnPoint"
           ],
           "classification": "exclusive",
           "decisionOwner": "JKX",
           "owner": "src/tools/q3converter/Q3Map.cpp:WriteCollisionMap",
-          "reviewed": ["game/g_client.c:SP_info_player_siegeteam1", "game/g_client.c:SP_info_player_siegeteam2", "game/g_team.c:SelectRandomTeamSpawnPoint"],
+          "reviewed": ["game/g_client.c:SP_info_player_siegeteam1", "game/g_client.c:SP_info_player_siegeteam2", "game/g_client.c:SiegePointUse", "game/g_team.c:SelectRandomTeamSpawnPoint"],
           "fixture": "tools/tests/native/Q3BspTest.cpp",
-          "notes": "Native conversion retains Siege spawn roles, initial activation and target groups. Korriban compiled with all 95 starts and 22,596 reachable areas. Reinforcement, runtime group toggles and match rules remain open.",
+          "notes": "Native conversion retains Siege spawn roles, initial activation and target groups. Korriban compiled with all 95 starts and 22,596 reachable areas. Team starts now filter inactive points and accept activation toggles. Reinforcements, class priority and authored objective dispatch remain open.",
           "status": {
             "objectives": "open",
             "round": "open",
@@ -6163,7 +6164,7 @@
             "game/g_bot.c:G_CheckMinimumPlayers"
           ],
           "classification": "specialized",
-          "notes": "Academy polls all connected players every ten seconds and favors idle spectators for removal. Native private slot reservations and managed-match admission still apply. Siege gating awaits ruleset selection.",
+          "notes": "Academy polls all connected players every ten seconds and favors idle spectators for removal. Native private slot reservations and managed-match admission still apply. Academy Siege map declarations inhibit automatic population.",
           "status": {
             "fill": "partial",
             "roster": "partial"

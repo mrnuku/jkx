@@ -27,6 +27,7 @@
 #include "../jkx/jk2mp/ai/BotPersonality.h"
 #include "../jkx/mp/ai/Bot.h"
 #include "../jkx/jk3mp/ai/BotPopulation.h"
+#include "../jkx/jk3mp/Siege.h"
 #include "../jkx/mp/Player.h"
 
 rvBotManager				botManager;
@@ -12498,8 +12499,8 @@ void rvBotManager::CheckMinPlayers( void ) {
 	if ( academy ) {
 		rvGameState		   *state = gameLocal.mpGame.GetGameState( );
 		const mpGameState_t phase = state ? state->GetMPGameState( ) : INACTIVE;
-		if ( !jkx::CheckMinimumPlayersJK3( gameLocal.time, nextMinPlayerCheck,
-										   phase == GAMEREVIEW || phase == NEXTGAME ) ) {
+		if ( !jkx::CheckMinimumPlayersJK3( gameLocal.time, nextMinPlayerCheck, phase == GAMEREVIEW || phase == NEXTGAME,
+										   jkx::SiegeJK3MP( ) ) ) {
 			return;
 		}
 	}
