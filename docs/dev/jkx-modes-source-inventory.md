@@ -1,6 +1,6 @@
 # Match rules
 
-ClientSpawn also exists in SP. Team membership, scoring and match termination require MP game rules. Q4 owns session lifecycle. Jedi duel rotation, team scoring and respawn policy remain unported.
+ClientSpawn also exists in SP. Team membership, scoring and match termination require MP game rules. Q4 owns session lifecycle. See the individual findings below for rotation, team scoring and respawn coverage.
 
 ## Four-way source candidates
 
@@ -9,6 +9,12 @@ Generate the [local source and ownership tables](jkx-parity.md#reproduction) for
 ## Academy multiplayer specialization
 
 JK2MP duel rotation cannot represent the one-versus-two admission in G_PowerDuelCount. Siege class admission precedes loadout assignment. SiegeObjectiveCompleted operates on server round state. SP campaign objectives remain independent. Tatooine City advertises FFA and Team FFA, Bespin Courtyard supports both duel variants, Imperial Drop Zone supports CTF and Korriban supplies six objectives.
+
+### Power Duel admission and health
+
+Only Academy MP has these roles. Neither campaign has a match queue and Outcast MP seats two opponents. Academy's G_InitSessionData counts spectators when assigning new arrivals to double, single, double and then single. AddPowerDuelPlayers counts active seats separately and waits until both roles can be filled. [NextPowerDuelPlayer](../../src/game/jkx/jk3mp/PowerDuel.h "NextPowerDuelPlayer") selects the oldest eligible candidate from the ordered queue. Callers must exclude dedicated followers and scoreboard spectators first.
+
+ClientSpawn sets the lone player's current and maximum health from tournament wins. [PowerDuelHealth](../../src/game/jkx/jk3mp/PowerDuel.h "PowerDuelHealth") truncates after interpolation, giving 132 at two wins out of seven with the default 150 to 90 range. A disabled win limit gives 150 regardless of the configured range. Partners receive 100. Native fixtures cover these decisions, skipped roles and incomplete lineups. No runtime credit until the server admits and spawns these roles. Cmd_DuelTeam_f also requires a five-second switch deadline, death under the old active role and clearing both records on a change.
 
 ### Academy Duel arena conversion
 
