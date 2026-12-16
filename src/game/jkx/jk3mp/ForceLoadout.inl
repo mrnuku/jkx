@@ -17,6 +17,15 @@ static const char *const forceKeysJK3[] = { "force_heal_level",		  "force_jump_l
 											"saber_offense",		  "saber_defense",		   "saber_throw" };
 static_assert( sizeof( forceKeysJK3 ) / sizeof( forceKeysJK3[ 0 ] ) == jkx::forceLoadout_t::Count );
 
+// WP_InitForcePowers normalizes the server setting before allocating points.
+// Rank zero remains a valid index in the shared cost table.
+constexpr int MasteryRankJK3MP( int rank ) {
+	return rank <= 0 || rank > 7 ? 7 : rank;
+}
+
+static_assert( MasteryRankJK3MP( -1 ) == 7 && MasteryRankJK3MP( 0 ) == 7 && MasteryRankJK3MP( 8 ) == 7 );
+static_assert( MasteryRankJK3MP( 1 ) == 1 && MasteryRankJK3MP( 6 ) == 6 && MasteryRankJK3MP( 7 ) == 7 );
+
 static void InitForcePowersJK3( jkxMultiplayerPlayer &player ) {
 	const idDict &server  = gameLocal.serverInfo;
 	const bool	  teams	  = gameLocal.IsTeamGame( );
@@ -24,9 +33,13 @@ static void InitForcePowersJK3( jkxMultiplayerPlayer &player ) {
 	const int	  side	  = !aligned ? 0 : ( player.team == TEAM_MARINE ? 2 : player.team == TEAM_STROGG ? 1 : 0 );
 	const bool				  freeSaber	   = jkx::HasSetSaberOnly( ArenaWeaponMask( ), true );
 	const char				 *request	   = player.GetUserInfo( )->GetString( "forcepowers", defaultForcePowers );
+	const int				  rank		   = server.GetInt( "g_maxForceRank", "7" );
+	const int				  maxRank	   = MasteryRankJK3MP( rank );
+	if ( gameLocal.isServer && rank != maxRank ) {
+		g_maxForceRank.SetInteger( maxRank );
+	}
 	const jkx::forceLoadout_t powers =
-		jkx::LegalizedForcePowers( request, server.GetInt( "g_maxForceRank", "7" ), freeSaber, side, teams,
-								   server.GetInt( "g_forcePowerDisable" ) );
+		jkx::LegalizedForcePowers( request, maxRank, freeSaber, side, teams, server.GetInt( "g_forcePowerDisable" ) );
 	player.spawnArgs.SetInt( "force_side", powers.side );
 	idStr levels;
 	for ( int i = 0; i < jkx::forceLoadout_t::Count; ++i ) {

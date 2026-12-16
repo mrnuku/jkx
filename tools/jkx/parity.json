@@ -233,12 +233,13 @@
         },
         "jk3mp": {
           "source": [
-            "game/bg_misc.c:BG_LegalizedForcePowers"
+            "game/bg_misc.c:BG_LegalizedForcePowers",
+            "game/w_force.c:WP_InitForcePowers"
           ],
           "classification": "exclusive",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::SpawnToPoint",
-          "notes": "Academy consumes MP point costs, server rank, alignment, team and disabled power rules on spawn. Team FFA forced opposing requests to dark red and light blue with the corresponding team power.",
+          "notes": "Academy consumes MP point costs, server rank, alignment, team and disabled power rules on spawn. FFA2 retained the requested allocation when zero server mastery reset to rank seven. Team FFA forced opposing requests to dark red and light blue with the corresponding team power.",
           "status": {
             "points": "implemented",
             "side": "implemented"
