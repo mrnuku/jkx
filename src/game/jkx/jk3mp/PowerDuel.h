@@ -6,8 +6,14 @@ int DuelSpawnHealth( int slot );
 enum class duelTeam_t {
 	FREE,
 	LONE,
-	DOUBLE
+	DOUBLE,
+	UNASSIGNED
 };
+
+constexpr bool CanChangeDuelTeam( duelTeam_t current, duelTeam_t requested, int now, int switchDuelTeamTime ) {
+	return requested >= duelTeam_t::FREE && requested <= duelTeam_t::DOUBLE && current != requested &&
+		   now >= switchDuelTeamTime;
+}
 
 struct powerDuelCount_t {
 	int loners	= 0;

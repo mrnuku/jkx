@@ -454,6 +454,8 @@ void jkxMultiplayerPlayer::SaberClash( const idVec3 &point ) {
 	}
 }
 
+#include "../jk3mp/DuelTeam.inl"
+
 bool jkxMultiplayerPlayer::ClientReceiveEvent( int event, int time, const idBitMsg &msg ) {
 	if ( event == EVENT_SENTRY_EXPLOSION ) {
 		if ( msg.GetRemainingReadBits( ) == 128 ) {
@@ -494,6 +496,8 @@ void jkxMultiplayerPlayer::WriteToSnapshot( idBitMsgDelta &msg ) const {
 			msg.WriteBits( duelLosses, ASYNC_PLAYER_WINS_BITS );
 			if ( rvDuelGameState::PowerDuel( ) ) {
 				msg.WriteBits( spawnArgs.GetInt( "maxhealth", "100" ), 10 );
+				const rvDuelGameState *duel = static_cast<const rvDuelGameState *>( gameLocal.mpGame.GetGameState( ) );
+				msg.WriteBits( int( duel->GetDuelTeam( entityNumber ) ), 2 );
 			}
 		}
 		WriteForceLoadoutJK3( spawnArgs, msg );
@@ -544,6 +548,7 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		if ( rvDuelGameState::PowerDuel( ) ) {
 			inventory.maxHealth = idMath::ClampInt( 1, 999, msg.ReadBits( 10 ) );
 			spawnArgs.SetInt( "maxhealth", inventory.maxHealth );
+			replicatedDuelTeam = static_cast<jkx::duelTeam_t>( msg.ReadBits( 2 ) );
 		}
 		ReadForceLoadoutJK3( spawnArgs, msg );
 		jkx::ReadSabersJK3MP( *this, msg );

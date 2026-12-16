@@ -52,6 +52,11 @@ public:
 		return PowerDuel( ) ? 3 : 2;
 	}
 	void AdjustTournamentScoresJK3( );
+	void ChangeDuelTeam( idPlayer *player, jkx::duelTeam_t requested );
+
+	jkx::duelTeam_t GetDuelTeam( int slot ) const {
+		return slot >= 0 && slot < MAX_CLIENTS ? duelTeam[ slot ] : jkx::duelTeam_t::UNASSIGNED;
+	}
 	virtual void PlayerDeath( idPlayer *dead, idPlayer *killer );
 
 	bool PowerDuelOver( ) const {
@@ -83,6 +88,7 @@ private:
 	void AddPowerDuelPlayers( );
 	bool			eliminated[ 3 ];
 	jkx::duelTeam_t duelTeam[ MAX_CLIENTS ];
+	int				switchDuelTeamTime[ MAX_CLIENTS ];
 	int				contenders[ 3 ];
 	int				previousContenders[ 3 ];
 	int				roundLoser;

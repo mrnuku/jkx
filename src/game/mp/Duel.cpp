@@ -43,11 +43,14 @@ void rvDuelGameState::Clear( void ) {
 	contenders[ 2 ]			= -1;
 	previousContenders[ 2 ] = -1;
 	for ( jkx::duelTeam_t &role : duelTeam ) {
-		role = jkx::duelTeam_t::FREE;
+		role = jkx::duelTeam_t::UNASSIGNED;
 	}
 	forfeitingContender = -1;
 	turnoverCancelled = false;
 	roundLoser				= -1;
+	for ( int &deadline : switchDuelTeamTime ) {
+		deadline = 0;
+	}
 	for ( bool &lost : eliminated ) {
 		lost = false;
 	}
@@ -200,14 +203,15 @@ void rvDuelGameState::AddPowerDuelPlayers( ) {
 	for ( jkx::duelTeam_t role : duelTeam ) {
 		total.Add( role );
 	}
-	for ( int slot : contenders ) {
-		if ( slot >= 0 ) {
-			active.Add( duelTeam[ slot ] );
+	// An eliminated player can already have requested a different role for next round.
+	for ( int i = 0; i < 3; i++ ) {
+		if ( contenders[ i ] >= 0 ) {
+			active.Add( i == 0 ? jkx::duelTeam_t::LONE : jkx::duelTeam_t::DOUBLE );
 		}
 	}
 	for ( int i = 0; i < queue.Num( ); i++ ) {
 		jkx::duelTeam_t &role = duelTeam[ queue[ i ] ];
-		if ( role == jkx::duelTeam_t::FREE ) {
+		if ( role == jkx::duelTeam_t::UNASSIGNED ) {
 			role = total.InitialTeam( );
 			total.Add( role );
 		}
@@ -438,7 +442,8 @@ void rvDuelGameState::ClientDisconnect( idPlayer* player ) {
 		}
 	}
 
-	duelTeam[ player->entityNumber ] = jkx::duelTeam_t::FREE;
+	duelTeam[ player->entityNumber ]		   = jkx::duelTeam_t::UNASSIGNED;
+	switchDuelTeamTime[ player->entityNumber ] = 0;
 	i = GetQueuePosition( player->entityNumber );
 	if ( i > 0 ) {
 		queue.RemoveIndex( i - 1 );
