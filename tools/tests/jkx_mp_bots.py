@@ -524,12 +524,12 @@ def main():
             return
         check_trace(text, (RUNTIME / "jkx/maps/jk2/ffa_raven.map").read_text(), args.bots)
     finally:
-        if client and client.poll() is None:
-            client.terminate()
-            client.wait(timeout=10)
-        if server and server.poll() is None:
-            server.terminate()
-            server.wait(timeout=10)
+        # Request both shutdowns before waiting for graphics driver cleanup.
+        jobs = [job for job in (client, server) if job and job.poll() is None]
+        for job in jobs:
+            job.terminate()
+        for job in jobs:
+            job.wait(timeout=45)
         if args.route_fixture and companion.is_file() and companion.read_text(encoding="utf8") == data:
             companion.unlink()
 
