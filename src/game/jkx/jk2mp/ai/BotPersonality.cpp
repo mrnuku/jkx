@@ -68,7 +68,8 @@ static const char *ClientName( int slot ) {
 }
 
 bool jkxBotPersonality::PassLovedOneCheck( int slot, int other ) {
-	if ( !bot_attachments.GetBool( ) || !botManager.IsBot( other ) ) {
+	if ( ( gameLocal.gameType == GAME_DUEL && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) ||
+		 !bot_attachments.GetBool( ) || !botManager.IsBot( other ) ) {
 		return true;
 	}
 	const idDict *profile = jkxBot::FindProfile( ClientName( slot ) );

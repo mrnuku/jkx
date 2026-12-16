@@ -111,7 +111,10 @@ int jkxBotCombat::BotSelectIdealWeapon( jkxMultiplayerPlayer &self, const idDict
 			continue;
 		}
 		available |= 1 << slot;
-		const int preference = profile.GetInt( weights[ slot ] );
+		const int preference =
+			slot == 2 && gameLocal.gameType == GAME_DUEL && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP
+				? 13
+				: profile.GetInt( weights[ slot ] );
 		if ( preference > weight ) {
 			best   = slot;
 			weight = preference;
