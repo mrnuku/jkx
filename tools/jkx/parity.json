@@ -3999,8 +3999,11 @@
           "classification": "common",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::StartFallingToDeath",
-          "notes": "The server schedules damage strictly after three seconds. Attribution, fall presentation and live timing are open.",
-          "status": {"deadline": "partial"},
+          "notes": "The server schedules damage strictly after three seconds. CTF1 measured 3008 ms once in life 5. Recent-pusher attribution and presentation remain open.",
+          "status": {"deadline": "implemented"},
+          "gameplay": {"deadline": "recorded"},
+          "revision": "223fe50fb",
+          "evidence": "jkx-world-source-inventory.md#arena-fall-volumes",
           "reference": "jkx-world-source-inventory.md#arena-fall-volumes",
           "fixture": "tools/tests/jkx_mp_prediction.py"
         }
