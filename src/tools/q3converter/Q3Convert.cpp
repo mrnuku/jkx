@@ -11790,6 +11790,18 @@ static bool ReadMultiplayerArena( assetSet_t &assets, const bspView_t &bsp, cons
 		return false;
 	}
 	data.Clear( );
+	if ( outputNamespace.academy && arena.siege ) {
+		if ( !assets.Find( idStr( "maps/" ) + stem + ".siege", source ) || !assets.Read( source, data, 65536 ) ) {
+			common->Warning( "jkxQ3Convert: missing Siege definition %s", stem.c_str( ) );
+			return false;
+		}
+		data.Append( 0 );
+		if ( !ReadSiege( reinterpret_cast<const char *>( data.Ptr( ) ), data.Num( ) - 1, arena ) ) {
+			common->Warning( "jkxQ3Convert: invalid Siege definition %s", source.name );
+			return false;
+		}
+		data.Clear( );
+	}
 	if ( assets.Find( idStr( "botroutes/" ) + stem + ".wnt", source ) ) {
 		if ( !assets.Read( source, data, 524287 ) ) {
 			return false;
@@ -11943,6 +11955,23 @@ static bool PublishMultiplayerArena( const arena_t &arena, const char *stem, idS
 	}
 	if ( outputNamespace.academy && arena.siege ) {
 		decl += "\"Siege\" \"1\"\n";
+		for ( int i = 0; i < 2; ++i ) {
+			const siegeSide_t &side = arena.sides[ i ];
+			decl += va( "\"siege%d_theme\" \"%s\"\n\"siege%d_required\" \"%d\"\n\"siege%d_timed\" \"%d\"\n", i + 1,
+						side.theme.c_str( ), i + 1, side.required, i + 1, side.timed );
+			if ( !side.roundTarget.IsEmpty( ) ) {
+				decl += va( "\"siege%d_roundTarget\" \"%s\"\n", i + 1, side.roundTarget.c_str( ) );
+			}
+			for ( int j = 0; j < 16; ++j ) {
+				const siegeObjective_t &objective = side.objectives[ j ];
+				if ( objective.present ) {
+					decl += va( "\"siege%d_obj%d_final\" \"%d\"\n", i + 1, j + 1, objective.final );
+					if ( !objective.target.IsEmpty( ) ) {
+						decl += va( "\"siege%d_obj%d_target\" \"%s\"\n", i + 1, j + 1, objective.target.c_str( ) );
+					}
+				}
+			}
+		}
 	}
 	if ( arena.team || ( outputNamespace.academy && arena.siege ) ) {
 		decl += "\"Team DM\" \"1\"\n";
