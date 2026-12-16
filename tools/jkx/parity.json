@@ -17108,7 +17108,7 @@
           "status": {
             "decision": "partial"
           },
-          "notes": "Both MP titles retain the waypoint on an aligned mover. Direct dismounts require a native walkable leg. Full fallback navigation and the use cooldown remain open."
+          "notes": "Both MP titles retain the waypoint on an aligned mover. Boarding and direct dismounts require a native walkable leg. New waypoints check mover availability before routing. Full fallback navigation and the use cooldown remain open."
         }
       }
     },
