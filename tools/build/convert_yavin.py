@@ -997,7 +997,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", type=Path, required=True, help="GameData/base")
-    parser.add_argument("step", choices=("selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
+    parser.add_argument("step", choices=("selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
@@ -1352,12 +1352,14 @@ def main():
         return
     if args.step in ("actors", "character-bindings"):
         publish_duelists(base, run, gaits_only=True)
-    if args.step == "character-bindings":
+    if args.step in ("character-bindings", "player-bindings"):
         # Refresh only generated declarations. Maps and baked products have other owners.
         for task, filename in (
             ("jaden", "yavin1-published.json"), ("cast", "yavin-cast.json"),
             ("rosh_penin", "rosh-published.json"), ("academy_reborn", "yavin1-published.json"),
         ):
+            if args.step == "player-bindings" and task != "jaden":
+                continue
             receipt = ROOT / ".tmp/jkx" / filename
             previous = json.loads(receipt.read_text())
             keys = campaign_assets(base, run, task)

@@ -1464,8 +1464,25 @@ def academy_duel_series(jobs, clients, log):
     print("Duel series", results, "records cleared for all three clients")
 
 
+def check_academy_attack_bindings():
+    game = RUNTIME / "jkx"
+    definition = (game / "def/jk3_jaden.def").read_text()
+    for name in ("BOTH_MELEE1", "BOTH_MELEE2", "BOTH_ATTACK2", "BOTH_ATTACK3",
+                 "BOTH_ATTACK4", "BOTH_THERMAL_THROW"):
+        paths = re.findall(rf'^anim {name} "([^"]+)"', definition, re.M)
+        if len(paths) != 1 or not (game / paths[0]).is_file():
+            raise RuntimeError(f"Academy player attack binding {name}: {paths}")
+    bodies = (game / "def/jk3mp_models.def").read_text()
+    models = re.findall(r"^model (mp3bot_\S+)\s*\{([^}]*)\}", bodies, re.M)
+    if not models or any("inherit jaden_model" not in body for _, body in models):
+        raise RuntimeError("Missing Academy multiplayer player library")
+    print("Academy attack bindings", len(models), "models")
+
+
 def academy_spawn(args):
     """Check authoritative FFA loadouts and receipt of local player commands for every slot."""
+    if args.academy_models:
+        check_academy_attack_bindings()
     # Request and expected server correction, in retail MP power order.
     allocations = (
         ("7-1-032330000000001333", "1", "032330000000001333", 5),
