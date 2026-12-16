@@ -72,6 +72,9 @@
           "notes": "Q4 validates caller identity. JKX decides whether a switch succeeds, times the lockout and changes roles after the old seat's death.",
           "status": {"selection": "implemented", "active": "partial"},
           "fixture": "tools/tests/jkx_mp_prediction.py",
+          "revision": "a14824e79",
+          "gameplay": {"selection": "recorded"},
+          "evidence": "jkx-modes-source-inventory.md#power-duel-role-changes",
           "reference": "jkx-modes-source-inventory.md#power-duel-role-changes"
         }
       }
@@ -105,6 +108,8 @@
             "game/g_main.c:AddPowerDuelPlayers",
             "game/g_client.c:ClientSpawn",
             "game/g_main.c:RemovePowerDuelLosers",
+            "game/g_main.c:SortRanks",
+            "game/g_main.c:CheckExitRules",
             "game/g_combat.c:player_die",
             "game/g_combat.c:G_AddPowerDuelScore",
             "game/g_combat.c:G_AddPowerDuelLoserScore",
@@ -114,7 +119,7 @@
           "decisionOwner": "Q4+JKX",
           "owner": "src/game/mp/Duel.cpp:rvDuelGameState::AddPowerDuelPlayers",
           "boundary": {"intent": "intentional", "reason": "Q4 owns spectator eligibility and arrival order. JKX assigns roles, gates all three seats and sets role-specific spawn health."},
-          "notes": "Four duel8 clients agreed on the three seats, health and queued observer. The death hook holds eliminated players out of play and review awards living winners. Explicit role changes have separate coverage. Disconnects and time-limit turnover need further work.",
+          "notes": "Four duel8 clients agreed on the three seats, health and queued observer. The death hook holds eliminated players out of play and review awards living winners. Explicit role changes have separate coverage. A scoreless timeout yields the lone seat. Disconnects remain open.",
           "status": {
             "roles": "partial",
             "rotation": "partial",
