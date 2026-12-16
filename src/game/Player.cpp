@@ -23,7 +23,7 @@
 #include "jkx/force/Powers.h"
 #include "jkx/hud/ClassicHud.h"
 #include "jkx/mp/hud/HudState.h"
-#include "jkx/jk2mp/hud/ClassicHud.h"
+#include "jkx/mp/hud/ClassicHud.h"
 #include "jkx/sp/hud/Datapad.h"
 #include "jkx/sp/script/ActorPolicy.h"
 #include "jkx/weapon/Blaster.h"

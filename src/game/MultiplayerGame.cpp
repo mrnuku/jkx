@@ -8,7 +8,7 @@
 
 #include "Game_local.h"
 #include "jkx/hud/ClassicHud.h"
-#include "jkx/jk2mp/hud/ClassicHud.h"
+#include "jkx/mp/hud/ClassicHud.h"
 #include "mp/Duel.h"
 #include "jkx/jk3mp/DuelDisconnect.inl"
 #include "mp/match/MatchControlLocalization.h"
