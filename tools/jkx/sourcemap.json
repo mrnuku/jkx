@@ -6575,9 +6575,1037 @@
     {
       "id": "player.walk-move", "weight": 1, "area": "player",
       "outcomes": {"integrate": "Integrate ground movement and step across obstacles"},
+      "blockMap": [
+        {
+          "id": "player.walk-move.sp.1",
+          "mode": "sp",
+          "label": "Grounded command integration",
+          "relationship": "common",
+          "jk2": [
+            {
+              "symbol": "game/bg_pmove.cpp:PM_WalkMove"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/bg_pmove.cpp:PM_WalkMove"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/physics/Physics_Player.cpp:idPhysics_Player::WalkMove",
+              "descriptor": {
+                "file": "src/game/physics/Physics_Player.cpp",
+                "function": "idPhysics_Player::WalkMove",
+                "usr": "c:@S@idPhysics_Player@F@WalkMove#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 803,
+                "column": 1,
+                "endLine": 906,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "90bc98c65d32850ce63ca753983655852496f0a911884be41e7fee14f0b46888",
+                "structure": "ee5e7b01b85504b55b18a73a208d3cb130dbf228dc80960233ec6339033fc829",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "waterLevel",
+                    "usr": "c:@S@idPhysics_Player@FI@waterLevel"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "WATERLEVEL_WAIST",
+                    "usr": "c:@EA@waterLevel_t@WATERLEVEL_WAIST"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@S@idVec3@F@operator*#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "viewForward",
+                    "usr": "c:@S@idPhysics_Player@FI@viewForward"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "normal",
+                    "usr": "c:@S@contactInfo_t@FI@normal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c",
+                    "usr": "c:@S@trace_s@FI@c"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "groundTrace",
+                    "usr": "c:@S@idPhysics_Player@FI@groundTrace"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "WaterMove",
+                    "usr": "c:@S@idPhysics_Player@F@WaterMove#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "CheckJump",
+                    "usr": "c:@S@idPhysics_Player@F@CheckJump#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "waterLevel",
+                    "usr": "c:@S@idPhysics_Player@FI@waterLevel"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "WATERLEVEL_FEET",
+                    "usr": "c:@EA@waterLevel_t@WATERLEVEL_FEET"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "WaterMove",
+                    "usr": "c:@S@idPhysics_Player@F@WaterMove#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AirMove",
+                    "usr": "c:@S@idPhysics_Player@F@AirMove#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Friction",
+                    "usr": "c:@S@idPhysics_Player@F@Friction#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "scale",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "CmdScale",
+                    "usr": "c:@S@idPhysics_Player@F@CmdScale#&1$@S@usercmd_t#b#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "command",
+                    "usr": "c:@S@idPhysics_Player@FI@command"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator-=",
+                    "usr": "c:@S@idVec3@F@operator-=#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "viewForward",
+                    "usr": "c:@S@idPhysics_Player@FI@viewForward"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@F@operator*#f#$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@S@idVec3@F@operator*#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "viewForward",
+                    "usr": "c:@S@idPhysics_Player@FI@viewForward"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gravityNormal",
+                    "usr": "c:@S@idPhysics_Base@FI@gravityNormal"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": "c:@S@idPhysics_Base@FI@gravityNormal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gravityNormal",
+                    "usr": "c:@S@idPhysics_Base@FI@gravityNormal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator-=",
+                    "usr": "c:@S@idVec3@F@operator-=#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "viewRight",
+                    "usr": "c:@S@idPhysics_Player@FI@viewRight"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@F@operator*#f#$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@S@idVec3@F@operator*#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "viewRight",
+                    "usr": "c:@S@idPhysics_Player@FI@viewRight"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gravityNormal",
+                    "usr": "c:@S@idPhysics_Base@FI@gravityNormal"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": "c:@S@idPhysics_Base@FI@gravityNormal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gravityNormal",
+                    "usr": "c:@S@idPhysics_Base@FI@gravityNormal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "isMultiplayer",
+                    "usr": "c:@S@idGameLocal@FI@isMultiplayer"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@S@idVec3@F@operator=#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "viewForward",
+                    "usr": "c:@S@idPhysics_Player@FI@viewForward"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AdjustVertically",
+                    "usr": "c:@S@idPhysics_Player@F@AdjustVertically#&1$@S@idVec3#S0_#I#S"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "normal",
+                    "usr": "c:@S@contactInfo_t@FI@normal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c",
+                    "usr": "c:@S@trace_s@FI@c"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "groundTrace",
+                    "usr": "c:@S@idPhysics_Player@FI@groundTrace"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "viewForward",
+                    "usr": "c:@S@idPhysics_Player@FI@viewForward"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@S@idVec3@F@operator=#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "viewRight",
+                    "usr": "c:@S@idPhysics_Player@FI@viewRight"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AdjustVertically",
+                    "usr": "c:@S@idPhysics_Player@F@AdjustVertically#&1$@S@idVec3#S0_#I#S"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "normal",
+                    "usr": "c:@S@contactInfo_t@FI@normal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c",
+                    "usr": "c:@S@trace_s@FI@c"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "groundTrace",
+                    "usr": "c:@S@idPhysics_Player@FI@groundTrace"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "viewRight",
+                    "usr": "c:@S@idPhysics_Player@FI@viewRight"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ProjectOntoPlane",
+                    "usr": "c:@S@idVec3@F@ProjectOntoPlane#&1$@S@idVec3#f#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "viewForward",
+                    "usr": "c:@S@idPhysics_Player@FI@viewForward"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "normal",
+                    "usr": "c:@S@contactInfo_t@FI@normal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c",
+                    "usr": "c:@S@trace_s@FI@c"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "groundTrace",
+                    "usr": "c:@S@idPhysics_Player@FI@groundTrace"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OVERCLIP",
+                    "usr": "c:Physics_Player.cpp@OVERCLIP"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ProjectOntoPlane",
+                    "usr": "c:@S@idVec3@F@ProjectOntoPlane#&1$@S@idVec3#f#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "viewRight",
+                    "usr": "c:@S@idPhysics_Player@FI@viewRight"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "normal",
+                    "usr": "c:@S@contactInfo_t@FI@normal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c",
+                    "usr": "c:@S@trace_s@FI@c"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "groundTrace",
+                    "usr": "c:@S@idPhysics_Player@FI@groundTrace"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OVERCLIP",
+                    "usr": "c:Physics_Player.cpp@OVERCLIP"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Normalize",
+                    "usr": "c:@S@idVec3@F@Normalize#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "viewForward",
+                    "usr": "c:@S@idPhysics_Player@FI@viewForward"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Normalize",
+                    "usr": "c:@S@idVec3@F@Normalize#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "viewRight",
+                    "usr": "c:@S@idPhysics_Player@FI@viewRight"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@S@idVec3@F@operator=#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wishvel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+",
+                    "usr": "c:@S@idVec3@F@operator+#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@S@idVec3@F@operator*#f#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "viewForward",
+                    "usr": "c:@S@idPhysics_Player@FI@viewForward"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forwardmove",
+                    "usr": "c:@S@usercmd_t@FI@forwardmove"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "command",
+                    "usr": "c:@S@idPhysics_Player@FI@command"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@S@idVec3@F@operator*#f#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "viewRight",
+                    "usr": "c:@S@idPhysics_Player@FI@viewRight"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "rightmove",
+                    "usr": "c:@S@usercmd_t@FI@rightmove"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "command",
+                    "usr": "c:@S@idPhysics_Player@FI@command"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@S@idVec3@F@operator=#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wishdir",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wishvel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wishspeed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Normalize",
+                    "usr": "c:@S@idVec3@F@Normalize#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wishdir",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wishspeed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "scale",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "waterLevel",
+                    "usr": "c:@S@idPhysics_Player@FI@waterLevel"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "waterScale",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "waterLevel",
+                    "usr": "c:@S@idPhysics_Player@FI@waterLevel"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "waterScale",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "PM_SWIMSCALE",
+                    "usr": "c:Physics_Player.cpp@PM_SWIMSCALE"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "waterScale",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wishspeed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "playerSpeed",
+                    "usr": "c:@S@idPhysics_Player@FI@playerSpeed"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "waterScale",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wishspeed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "playerSpeed",
+                    "usr": "c:@S@idPhysics_Player@FI@playerSpeed"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "waterScale",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "movementFlags",
+                    "usr": "c:@S@playerPState_s@FI@movementFlags"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "current",
+                    "usr": "c:@S@idPhysics_Player@FI@current"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "PMF_TIME_KNOCKBACK",
+                    "usr": "c:Physics_Player.cpp@PMF_TIME_KNOCKBACK"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "groundMaterial",
+                    "usr": "c:@S@idPhysics_Player@FI@groundMaterial"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetSurfaceFlags",
+                    "usr": "c:@S@idMaterial@F@GetSurfaceFlags#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "groundMaterial",
+                    "usr": "c:@S@idPhysics_Player@FI@groundMaterial"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SURF_SLICK",
+                    "usr": "c:@EA@surfaceFlags_t@SURF_SLICK"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "self",
+                    "usr": "c:@S@idPhysics_Base@FI@self"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "isMultiplayer",
+                    "usr": "c:@S@idGameLocal@FI@isMultiplayer"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetGameTitle",
+                    "usr": "c:@S@idEntity@F@GetGameTitle#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "self",
+                    "usr": "c:@S@idPhysics_Base@FI@self"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TITLE_UNSET",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "accelerate",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "fLowControl",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "airAccelerate",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "groundAccelerate",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "accelerate",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "fLowControl",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Pm_AirAccelerate",
+                    "usr": "c:@S@idPhysics_Player@F@Pm_AirAccelerate#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Pm_Accelerate",
+                    "usr": "c:@S@idPhysics_Player@F@Pm_Accelerate#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Accelerate",
+                    "usr": "c:@S@idPhysics_Player@F@Accelerate#&1$@S@idVec3#f#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wishdir",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wishspeed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "accelerate",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "fLowControl",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+=",
+                    "usr": "c:@S@idVec3@F@operator+=#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "velocity",
+                    "usr": "c:@S@playerPState_s@FI@velocity"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "current",
+                    "usr": "c:@S@idPhysics_Player@FI@current"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@S@idVec3@F@operator*#f#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gravityVector",
+                    "usr": "c:@S@idPhysics_Base@FI@gravityVector"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "frametime",
+                    "usr": "c:@S@idPhysics_Player@FI@frametime"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "isMultiplayer",
+                    "usr": "c:@S@idGameLocal@FI@isMultiplayer"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@S@idVec3@F@operator=#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "velocity",
+                    "usr": "c:@S@playerPState_s@FI@velocity"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "current",
+                    "usr": "c:@S@idPhysics_Player@FI@current"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AdjustVertically",
+                    "usr": "c:@S@idPhysics_Player@F@AdjustVertically#&1$@S@idVec3#S0_#I#S"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "normal",
+                    "usr": "c:@S@contactInfo_t@FI@normal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c",
+                    "usr": "c:@S@trace_s@FI@c"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "groundTrace",
+                    "usr": "c:@S@idPhysics_Player@FI@groundTrace"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "velocity",
+                    "usr": "c:@S@playerPState_s@FI@velocity"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "current",
+                    "usr": "c:@S@idPhysics_Player@FI@current"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@S@idVec3@F@operator=#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "oldVelocity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "velocity",
+                    "usr": "c:@S@playerPState_s@FI@velocity"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "current",
+                    "usr": "c:@S@idPhysics_Player@FI@current"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ProjectOntoPlane",
+                    "usr": "c:@S@idVec3@F@ProjectOntoPlane#&1$@S@idVec3#f#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "velocity",
+                    "usr": "c:@S@playerPState_s@FI@velocity"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "current",
+                    "usr": "c:@S@idPhysics_Player@FI@current"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "normal",
+                    "usr": "c:@S@contactInfo_t@FI@normal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c",
+                    "usr": "c:@S@trace_s@FI@c"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "groundTrace",
+                    "usr": "c:@S@idPhysics_Player@FI@groundTrace"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OVERCLIP",
+                    "usr": "c:Physics_Player.cpp@OVERCLIP"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@S@idVec3@F@operator*#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "oldVelocity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "velocity",
+                    "usr": "c:@S@playerPState_s@FI@velocity"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "current",
+                    "usr": "c:@S@idPhysics_Player@FI@current"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "newVel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "LengthSqr",
+                    "usr": "c:@S@idVec3@F@LengthSqr#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "velocity",
+                    "usr": "c:@S@playerPState_s@FI@velocity"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "current",
+                    "usr": "c:@S@idPhysics_Player@FI@current"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "newVel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "oldVel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "LengthSqr",
+                    "usr": "c:@S@idVec3@F@LengthSqr#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "oldVelocity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "oldVel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*=",
+                    "usr": "c:@S@idVec3@F@operator*=#f#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "velocity",
+                    "usr": "c:@S@playerPState_s@FI@velocity"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "current",
+                    "usr": "c:@S@idPhysics_Player@FI@current"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Sqrt",
+                    "usr": "c:@S@idMath"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "oldVel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "newVel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@S@idVec3@F@operator=#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "vel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator-",
+                    "usr": "c:@S@idVec3@F@operator-#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "velocity",
+                    "usr": "c:@S@playerPState_s@FI@velocity"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "current",
+                    "usr": "c:@S@idPhysics_Player@FI@current"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@F@operator*#f#$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@S@idVec3@F@operator*#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "velocity",
+                    "usr": "c:@S@playerPState_s@FI@velocity"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "current",
+                    "usr": "c:@S@idPhysics_Player@FI@current"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gravityNormal",
+                    "usr": "c:@S@idPhysics_Base@FI@gravityNormal"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": "c:@S@idPhysics_Base@FI@gravityNormal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gravityNormal",
+                    "usr": "c:@S@idPhysics_Base@FI@gravityNormal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsZero",
+                    "usr": "c:@S@idVec3@F@IsZero#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "vel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "InitSavingPushedEntityPositions",
+                    "usr": "c:@S@idPush@F@InitSavingPushedEntityPositions#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "push",
+                    "usr": "c:@S@idGameLocal@FI@push"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SlideMove",
+                    "usr": "c:@S@idPhysics_Player@F@SlideMove#b#b#b#b#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "isMultiplayer",
+                    "usr": "c:@S@idGameLocal@FI@isMultiplayer"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "WalkMove owns the ground step including the campaign acceleration branch.",
+              "evidence": "jkx-player-source-inventory.md#shared-sp-acceleration-and-motion",
+              "bindings": {
+                "game/bg_pmove.cpp:PM_WalkMove": [
+                  "src/game/physics/Physics_Player.cpp:idPhysics_Player::WalkMove"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "MovePlayer selects walk on support. Water and accepted jumps transfer before friction.",
+              "evidence": "jkx-player-source-inventory.md#shared-sp-acceleration-and-motion"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "The 12 versus 4 acceleration choice covers slick and knockback but omits the retail timed no-friction test.",
+              "evidence": "jkx-player-source-inventory.md#shared-sp-acceleration-and-motion"
+            }
+          },
           "decisionOwner": "Q4+JKX",
           "boundary": {"intent": "intentional", "reason": "JKX selects 250 base, 64/127 walking and 12 ground acceleration. Q4 integrates velocity and resolves collisions."},
           "source": ["game/bg_pmove.cpp:PM_WalkMove"],
@@ -6600,7 +7628,28 @@
           "reviewed": ["game/bg_pmove.c:PM_WalkMove"]
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "WalkMove owns the ground step including the campaign acceleration branch.",
+              "evidence": "jkx-player-source-inventory.md#shared-sp-acceleration-and-motion",
+              "bindings": {
+                "game/bg_pmove.cpp:PM_WalkMove": [
+                  "src/game/physics/Physics_Player.cpp:idPhysics_Player::WalkMove"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "MovePlayer selects walk on support. Water and accepted jumps transfer before friction.",
+              "evidence": "jkx-player-source-inventory.md#shared-sp-acceleration-and-motion"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "The 12 versus 4 acceleration choice covers slick and knockback but omits the retail timed no-friction test.",
+              "evidence": "jkx-player-source-inventory.md#shared-sp-acceleration-and-motion"
+            }
+          },
           "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::WalkMove",
           "reviewed": ["game/bg_pmove.cpp:PM_WalkMove"],
           "decisionOwner": "Q4+JKX",
@@ -6633,9 +7682,610 @@
     {
       "id": "player.air-move", "weight": 1, "area": "player",
       "outcomes": {"integrate": "Integrate airborne velocity after movement requests"},
+      "blockMap": [
+        {
+          "id": "player.air-move.sp.1",
+          "mode": "sp",
+          "label": "Air command magnitude and integration",
+          "relationship": "common",
+          "jk2": [
+            {
+              "symbol": "game/bg_pmove.cpp:PM_AirMove"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/bg_pmove.cpp:PM_AirMove"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/physics/Physics_Player.cpp:idPhysics_Player::AirMove",
+              "descriptor": {
+                "file": "src/game/physics/Physics_Player.cpp",
+                "function": "idPhysics_Player::AirMove",
+                "usr": "c:@S@idPhysics_Player@F@AirMove#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 751,
+                "column": 1,
+                "endLine": 796,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "8d18cb6c4ad3a041dee5a5a10f74778cc5e584f0a36492a60c129b99c51bdbeb",
+                "structure": "c69f4da426b54d8b7a9d0bf6b0bcc58a511a71fe8e7c2d39832a7e4e32c0731a",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "upmove",
+                    "usr": "c:@S@usercmd_t@FI@upmove"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "command",
+                    "usr": "c:@S@idPhysics_Player@FI@command"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@S@idVec3@F@operator*#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "velocity",
+                    "usr": "c:@S@playerPState_s@FI@velocity"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "current",
+                    "usr": "c:@S@idPhysics_Player@FI@current"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gravityNormal",
+                    "usr": "c:@S@idPhysics_Base@FI@gravityNormal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "crouchSlideTime",
+                    "usr": "c:@S@playerPState_s@FI@crouchSlideTime"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "current",
+                    "usr": "c:@S@idPhysics_Player@FI@current"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ClampInt",
+                    "usr": "c:@S@idMath"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "crouchSlideTime",
+                    "usr": "c:@S@playerPState_s@FI@crouchSlideTime"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "current",
+                    "usr": "c:@S@idPhysics_Player@FI@current"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "framemsec",
+                    "usr": "c:@S@idPhysics_Player@FI@framemsec"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Friction",
+                    "usr": "c:@S@idPhysics_Player@F@Friction#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "scale",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "CmdScale",
+                    "usr": "c:@S@idPhysics_Player@F@CmdScale#&1$@S@usercmd_t#b#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "command",
+                    "usr": "c:@S@idPhysics_Player@FI@command"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator-=",
+                    "usr": "c:@S@idVec3@F@operator-=#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "viewForward",
+                    "usr": "c:@S@idPhysics_Player@FI@viewForward"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@F@operator*#f#$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@S@idVec3@F@operator*#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "viewForward",
+                    "usr": "c:@S@idPhysics_Player@FI@viewForward"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gravityNormal",
+                    "usr": "c:@S@idPhysics_Base@FI@gravityNormal"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": "c:@S@idPhysics_Base@FI@gravityNormal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gravityNormal",
+                    "usr": "c:@S@idPhysics_Base@FI@gravityNormal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator-=",
+                    "usr": "c:@S@idVec3@F@operator-=#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "viewRight",
+                    "usr": "c:@S@idPhysics_Player@FI@viewRight"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@F@operator*#f#$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@S@idVec3@F@operator*#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "viewRight",
+                    "usr": "c:@S@idPhysics_Player@FI@viewRight"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gravityNormal",
+                    "usr": "c:@S@idPhysics_Base@FI@gravityNormal"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": "c:@S@idPhysics_Base@FI@gravityNormal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gravityNormal",
+                    "usr": "c:@S@idPhysics_Base@FI@gravityNormal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Normalize",
+                    "usr": "c:@S@idVec3@F@Normalize#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "viewForward",
+                    "usr": "c:@S@idPhysics_Player@FI@viewForward"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Normalize",
+                    "usr": "c:@S@idVec3@F@Normalize#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "viewRight",
+                    "usr": "c:@S@idPhysics_Player@FI@viewRight"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@S@idVec3@F@operator=#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wishvel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+",
+                    "usr": "c:@S@idVec3@F@operator+#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@S@idVec3@F@operator*#f#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "viewForward",
+                    "usr": "c:@S@idPhysics_Player@FI@viewForward"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forwardmove",
+                    "usr": "c:@S@usercmd_t@FI@forwardmove"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "command",
+                    "usr": "c:@S@idPhysics_Player@FI@command"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@S@idVec3@F@operator*#f#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "viewRight",
+                    "usr": "c:@S@idPhysics_Player@FI@viewRight"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "rightmove",
+                    "usr": "c:@S@usercmd_t@FI@rightmove"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "command",
+                    "usr": "c:@S@idPhysics_Player@FI@command"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator-=",
+                    "usr": "c:@S@idVec3@F@operator-=#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wishvel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@F@operator*#f#$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@S@idVec3@F@operator*#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wishvel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gravityNormal",
+                    "usr": "c:@S@idPhysics_Base@FI@gravityNormal"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": "c:@S@idPhysics_Base@FI@gravityNormal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gravityNormal",
+                    "usr": "c:@S@idPhysics_Base@FI@gravityNormal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@S@idVec3@F@operator=#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wishdir",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wishvel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wishspeed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Normalize",
+                    "usr": "c:@S@idVec3@F@Normalize#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wishdir",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "self",
+                    "usr": "c:@S@idPhysics_Base@FI@self"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "isMultiplayer",
+                    "usr": "c:@S@idGameLocal@FI@isMultiplayer"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetGameTitle",
+                    "usr": "c:@S@idEntity@F@GetGameTitle#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "self",
+                    "usr": "c:@S@idPhysics_Base@FI@self"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TITLE_UNSET",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "campaign",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wishspeed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AirWishSpeed",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wishspeed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "buttons",
+                    "usr": "c:@S@usercmd_t@FI@buttons"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "command",
+                    "usr": "c:@S@idPhysics_Player@FI@command"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BUTTON_RUN",
+                    "usr": "c:UsercmdGen.h@BUTTON_RUN"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@S@idVec3@F@operator*#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "velocity",
+                    "usr": "c:@S@playerPState_s@FI@velocity"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "current",
+                    "usr": "c:@S@idPhysics_Player@FI@current"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wishdir",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wishspeed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "scale",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Accelerate",
+                    "usr": "c:@S@idPhysics_Player@F@Accelerate#&1$@S@idVec3#f#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wishdir",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "wishspeed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "campaign",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "airAccelerate",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Pm_AirAccelerate",
+                    "usr": "c:@S@idPhysics_Player@F@Pm_AirAccelerate#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "groundPlane",
+                    "usr": "c:@S@idPhysics_Player@FI@groundPlane"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ProjectOntoPlane",
+                    "usr": "c:@S@idVec3@F@ProjectOntoPlane#&1$@S@idVec3#f#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "velocity",
+                    "usr": "c:@S@playerPState_s@FI@velocity"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "current",
+                    "usr": "c:@S@idPhysics_Player@FI@current"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "normal",
+                    "usr": "c:@S@contactInfo_t@FI@normal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c",
+                    "usr": "c:@S@trace_s@FI@c"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "groundTrace",
+                    "usr": "c:@S@idPhysics_Player@FI@groundTrace"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "OVERCLIP",
+                    "usr": "c:Physics_Player.cpp@OVERCLIP"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SlideMove",
+                    "usr": "c:@S@idPhysics_Player@F@SlideMove#b#b#b#b#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "isMultiplayer",
+                    "usr": "c:@S@idGameLocal@FI@isMultiplayer"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "UsesJediMovementBounds",
+                    "usr": "c:@S@idPlayer"
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/sp/MovementSpeed.h:AirWishSpeed",
+              "descriptor": {
+                "file": "src/game/jkx/sp/MovementSpeed.h",
+                "function": "jkx::AirWishSpeed",
+                "usr": "c:@N@jkx@F@AirWishSpeed#f#b#b#",
+                "kind": "Function",
+                "context": [],
+                "line": 10,
+                "column": 1,
+                "endLine": 12,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "0822545362c1cf5c9c2b62a559f515c0f72047fe79693fe8250773862d5b744e",
+                "structure": "05ead7ed2615c8d83d95de52cd86b96a6ad50d1fb93429708c8892837cabb94c",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "commandLength",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "running",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "reversing",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "split",
+              "notes": "AirMove delegates conversion of command length and reverse input to AirWishSpeed.",
+              "evidence": "jkx-player-source-inventory.md#shared-sp-acceleration-and-motion",
+              "bindings": {
+                "game/bg_pmove.cpp:PM_AirMove": [
+                  "src/game/physics/Physics_Player.cpp:idPhysics_Player::AirMove",
+                  "src/game/jkx/sp/MovementSpeed.h:AirWishSpeed"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "MovePlayer and a successful dry jump in WalkMove enter AirMove before native slide integration.",
+              "evidence": "jkx-player-source-inventory.md#shared-sp-acceleration-and-motion"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "Reverse input and walking scale agree for normal SP commands. Ground-plane projection is unconditional on contact here, unlike the retail slide check.",
+              "evidence": "jkx-player-source-inventory.md#shared-sp-acceleration-and-motion"
+            }
+          },
           "decisionOwner": "Q4+JKX",
           "boundary": {"intent": "intentional", "reason": "JKX selects raw command length, 1.35 reversal and 4 air acceleration. Q4 integrates velocity and resolves collisions."},
           "source": ["game/bg_pmove.cpp:PM_AirMove"],
@@ -6658,7 +8308,29 @@
           "reviewed": ["game/bg_pmove.c:PM_AirMove"]
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "split",
+              "notes": "AirMove delegates conversion of command length and reverse input to AirWishSpeed.",
+              "evidence": "jkx-player-source-inventory.md#shared-sp-acceleration-and-motion",
+              "bindings": {
+                "game/bg_pmove.cpp:PM_AirMove": [
+                  "src/game/physics/Physics_Player.cpp:idPhysics_Player::AirMove",
+                  "src/game/jkx/sp/MovementSpeed.h:AirWishSpeed"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "MovePlayer and a successful dry jump in WalkMove enter AirMove before native slide integration.",
+              "evidence": "jkx-player-source-inventory.md#shared-sp-acceleration-and-motion"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "Reverse input and walking scale agree for normal SP commands. Ground-plane projection is unconditional on contact here, unlike the retail slide check.",
+              "evidence": "jkx-player-source-inventory.md#shared-sp-acceleration-and-motion"
+            }
+          },
           "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::AirMove",
           "reviewed": ["game/bg_pmove.cpp:PM_AirMove"],
           "decisionOwner": "Q4+JKX",
