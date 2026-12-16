@@ -353,8 +353,10 @@ struct mapSettings_t {
 	// In the brush-world trial these arrays belong to the scene exporter.
 	const char *const	*brushMaterials																			= NULL;
 	brushSiblingIndex_t *brushSiblings																			= NULL;
+	const bool			*terrainBlends																			= NULL;
 	bool ( *brushTextureMatrix )( const bspView_t &, const collisionHull_t &, const collisionSide_t &,
-								  const bspSurface_t &, float[ 2 ][ 3 ], const mapSettings_t &, mapReport_t & ) = NULL;
+								  const bspSurface_t &, float[ 2 ][ 3 ], const mapSettings_t &, mapReport_t &,
+								  float * )																		= NULL;
 	bool ( *entityTextureMatrix )( const bspView_t &, const collisionSide_t &, const bspSurface_t &, const float *,
 								   float[ 2 ][ 3 ], const mapSettings_t &, mapReport_t & )						= NULL;
 	bool ( *nonBlockingFace )( const bspView_t &, const collisionHull_t &, const collisionSide_t &,

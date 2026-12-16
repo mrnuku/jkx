@@ -281,6 +281,10 @@ static void ParseBrush( const idMapBrush *mapBrush, int primitiveNum ) {
 		s->planenum = FindFloatPlane( ms->GetPlane( ), &fixedDegeneracies );
 		s->material = declManager->FindMaterial( ms->GetMaterial() );
 		ms->GetTextureVectors( s->texVec.v );
+		if ( mapBrush->epairs.GetNumKeyVals( ) && DmapMaterialUsesVertexColor( s->material ) ) {
+			// Brush epairs are indexed before duplicate planes are removed.
+			s->hasBlendPlane = mapBrush->epairs.GetVec4( va( "vertexBlend%d", i ), NULL, s->blendPlane );
+		}
 		// remove any integral shift, which will help with grouping
 		s->texVec.v[0][3] -= floor( s->texVec.v[0][3] );
 		s->texVec.v[1][3] -= floor( s->texVec.v[1][3] );

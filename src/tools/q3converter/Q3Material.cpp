@@ -240,7 +240,7 @@ static bool ValidateSurfaceSpriteOption( const shaderView_t &source, const surfa
 }
 
 static bool Stage( const shaderView_t &source, int index, const materialSettings_t &settings, materialStage_t &stage,
-				   materialDiagnostic_t &diagnostic, int &approximations ) {
+				   materialDiagnostic_t &diagnostic, int &approximations, bool *terrainBlend = NULL ) {
 	stage							  = materialStage_t( );
 	stage.sourceStage				  = index;
 	const shaderStage_t *record		  = source.Stage( index );
@@ -533,6 +533,13 @@ static bool Stage( const shaderView_t &source, int index, const materialSettings
 	if ( stage.image[ 0 ] == '\0' ) {
 		return Fail( source, diagnostic, MATERIAL_BAD_SOURCE, -1 );
 	}
+	if ( terrainBlend && alphaVertex && !rgbVertex && !rgbInverse && !alphaInverse && stage.blend == MATERIAL_ALPHA &&
+		 stage.alphaTest == MATERIAL_ALPHA_NONE && !stage.depthWrite && !stage.animated && !stage.environment ) {
+		*terrainBlend	  = true;
+		stage.vertexColor = true;
+		stage.diffuse	  = true;
+		return true;
+	}
 	// Native vertexColor modulates all channels. Independent source channels need
 	// geometry attribute preparation; never silently tint RGB to recover alpha.
 	const bool alphaUnused = stage.alphaTest == MATERIAL_ALPHA_NONE && stage.blend != MATERIAL_ALPHA &&
@@ -756,6 +763,7 @@ void materialPlan_t::Clear( ) {
 	sourceSeeThroughSort  = false;
 	sourcePolygonOffset	  = false;
 	sourceSprite		  = false;
+	terrainBlend			  = false;
 	sourceTube				  = false;
 	sourceWaveDeform	  = false;
 	sourceCrystalReflectionUv = false;
@@ -900,6 +908,7 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		plan.nativeBodyOverride	   = true;
 		return true;
 	}
+	bool projected = false;
 	// The projected symbol sits on the same plane as the console's world screen.
 	plan.sourcePolygonOffset = IsKejimPuzzleOverlay( source, record->nameToken );
 	for ( int i = record->firstDirective; i < record->firstDirective + record->directiveCount; ++i ) {
@@ -966,6 +975,7 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			plan.sourceWaveDeform = true;
 			++plan.approximations;
 		} else if ( source.Equal( key, "q3map_tcgen" ) ) {
+			projected = true;
 			// Q3Map already projected the base ST coordinates in the BSP. Reapplying
 			// the projection here would lose surface offsets and double-scale the image.
 			if ( directive->tokenCount != 12 || !source.Equal( key + 1, "ivector" ) ) {
@@ -1145,7 +1155,12 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 	bool opaqueLightmap = false;
 	for ( int i = record->firstStage; i < record->firstStage + record->stageCount; ++i ) {
 		materialStage_t stage;
-		if ( !Stage( source, i, settings, stage, diagnostic, plan.approximations ) ) {
+		const bool		blendCandidate = projected && settings.brushBlendWeights && kept == 1 &&
+										 i == record->firstStage + 1 && record->stageCount == 3 &&
+										 plan.stages[ 0 ].diffuse && plan.stages[ 0 ].blend == MATERIAL_OPAQUE &&
+										 !plan.stages[ 0 ].vertexColor && !plan.stages[ 0 ].inverseVertexColor;
+		if ( !Stage( source, i, settings, stage, diagnostic, plan.approximations,
+					 blendCandidate ? &plan.terrainBlend : NULL ) ) {
 			plan.stages.Clear( );
 			return false;
 		}
@@ -1484,6 +1499,12 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		   plan.stages[ 2 ].blend != MATERIAL_ALPHA ) ) {
 		plan.stages.Clear( );
 		return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
+	}
+	if ( plan.terrainBlend ) {
+		if ( kept != 2 || plan.excludedLightmapStages != 1 ) {
+			return Fail( source, diagnostic, MATERIAL_UNSUPPORTED, record->nameToken );
+		}
+		plan.stages[ 0 ].inverseVertexColor = true;
 	}
 	plan.stages.SetNum( kept, false );
 	if ( kept == 1 && plan.excludedLightmapStages == 1 && plan.stages[ 0 ].diffuse &&

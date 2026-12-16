@@ -146,6 +146,7 @@ struct materialPlan_t {
 	bool					sourcePolygonOffset		  = false;
 	char					mountedGlowImage[ 512 ]	  = { 0 };
 	bool					sourceSprite			  = false;
+	bool					terrainBlend				   = false;
 	bool					sourceTube					   = false;
 	bool					sourceWaveDeform		  = false;
 	float					sourceWaveSpread		  = 0;
@@ -209,6 +210,7 @@ struct materialSettings_t {
 	bool		  entityModeFrames				= false;
 	bool		  assumeZeroEntityTextureOffset = false;
 	// Caller has verified opaque alpha on the exported geometry using this material.
+	bool brushBlendWeights	 = false;
 	bool vertexAlphaIsOpaque = false;
 	bool vertexColorIsWhite	 = false;
 	// First-person weapon receivers ignore local actor shadows without hiding world casters.

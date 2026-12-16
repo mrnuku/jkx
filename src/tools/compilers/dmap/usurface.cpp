@@ -388,6 +388,21 @@ mapTri_t *TriListForSide( const side_t *s, const idWinding *w ) {
 		}
 	}
 
+	// Evaluate after clipping, so portal splits and added edge vertices
+	// use the same local-space weight as the original brush face.
+	if ( s->hasBlendPlane ) {
+		for ( tri = triList; tri; tri = tri->next ) {
+			for ( idDrawVert &vertex : tri->v ) {
+				const float weight = s->blendPlane.ToVec3( ) * vertex.xyz + s->blendPlane.w;
+				const byte	value  = idMath::Ftob( idMath::ClampFloat( 0.0f, 255.0f, weight ) + 0.5f );
+				vertex.color[ 0 ]  = value;
+				vertex.color[ 1 ]  = value;
+				vertex.color[ 2 ]  = value;
+				vertex.color[ 3 ]  = 255;
+			}
+		}
+	}
+
 	// set merge groups if needed, to prevent multiple sides from being
 	// merged into a single surface in the case of gui shaders, mirrors, and autosprites
 	if ( s->material->IsDiscrete() ) {
