@@ -16441,6 +16441,70 @@
       }
     },
     {
+      "id": "modes.start-occupancy",
+      "area": "modes",
+      "weight": 1,
+      "outcomes": {
+        "joining": "Allow the joining client's own start while excluding other occupied starts"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-modes-source-inventory.md#academy-spawn-occupancy",
+          "excluded": "Campaign player starts do not use MP spectator admission."
+        },
+        "jk2mp": {
+          "reference": "jkx-modes-source-inventory.md#academy-spawn-occupancy",
+          "source": [
+            "game/g_client.c:ClientBegin",
+            "game/g_client.c:SpotWouldTelefrag"
+          ],
+          "reviewed": [
+            "game/g_client.c:ClientBegin",
+            "game/g_client.c:SpotWouldTelefrag"
+          ],
+          "classification": "common",
+          "decisionOwner": "Q4+JKX",
+          "boundary": {
+            "intent": "intentional",
+            "reason": "JKX ignores a sole self match. Q4 tests player bounds and other bodies."
+          },
+          "owner": "src/game/Game_local.cpp:idGameLocal::SpotWouldTelefrag",
+          "fixture": "tools/tests/jkx_mp_prediction.py",
+          "status": {
+            "joining": "partial"
+          },
+          "notes": "The arena start query excludes the observer hull. Contention when all starts are occupied remains unqualified."
+        },
+        "jk3sp": {
+          "reference": "jkx-modes-source-inventory.md#academy-spawn-occupancy",
+          "excluded": "Campaign player starts do not use MP spectator admission."
+        },
+        "jk3mp": {
+          "reference": "jkx-modes-source-inventory.md#academy-spawn-occupancy",
+          "source": [
+            "game/g_client.c:ClientBegin",
+            "game/g_client.c:SpotWouldTelefrag"
+          ],
+          "reviewed": [
+            "game/g_client.c:ClientBegin",
+            "game/g_client.c:SpotWouldTelefrag"
+          ],
+          "classification": "common",
+          "decisionOwner": "Q4+JKX",
+          "boundary": {
+            "intent": "intentional",
+            "reason": "JKX ignores a sole self match. Q4 tests player bounds and other bodies."
+          },
+          "owner": "src/game/Game_local.cpp:idGameLocal::SpotWouldTelefrag",
+          "fixture": "tools/tests/jkx_mp_prediction.py",
+          "status": {
+            "joining": "partial"
+          },
+          "notes": "The arena start query excludes the observer hull. Contention when all starts are occupied remains unqualified."
+        }
+      }
+    },
+    {
       "id": "modes.respawn", "weight": 1, "area": "modes",
       "outcomes": {"rule": "Reset resources and transient power state on ordinary respawn"},
       "variants": {

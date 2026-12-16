@@ -170,6 +170,10 @@ Staged Release scene and dmap commands for ctf1 validated both flag positions, 2
 
 ### Academy spawn occupancy
 
-Academy MP ClientBegin unlinks the joining player before ClientSpawn selects a start. Q4 ServerSpectate restores the player hull at the previous observer position first. [SpotWouldTelefrag](../../src/game/Game_local.cpp "idGameLocal::SpotWouldTelefrag") now ignores a sole self match for Academy MP. A second body still blocks the position. Other variants retain the existing check.
+Outcast MP g_client.c ClientBegin also unlinks the joining player before evaluating starts. In the two-client Pit bacta fixture, slot 1 observed from y -1032 beside slot 0 at y -1128. At frame 2478 slot 1 joined at -1128 and slot 0 immediately fell to -999 health. The sole-self exception now applies to both multiplayer player definitions. Native blocking of any other body remains intact. This is separate from the Academy-only ranked pool and team selection below.
+
+At initial integration Academy MP ClientBegin unlinks the joining player before ClientSpawn selects a start. Q4 ServerSpectate restores the player hull at the previous observer position first. [SpotWouldTelefrag](../../src/game/Game_local.cpp "idGameLocal::SpotWouldTelefrag") now ignores a sole self match for Academy MP. A second body still blocks the position. This first correction left Outcast unchanged.
 
 On 39664b0c2 the two-start Academy contact fixture recorded 9,999 telefrag damage on entry. Two 100 ms reruns observed the joining player's own hull on duel_start_0 and duel_start_1 respectively. Both clients entered opposite positions without a telefrag. Both trials failed the later melee contact assertion at 30 units of separation.
+
+The two-client Outcast Pit bacta retest at 100 ms recorded a sole self match for slot 0. Slot 1 joined at the opposite start. Its observer origin coincided with the first player this time, so that draw did not repeat the precise failed ordering. Both retained independent pickup state. The updated fixture waits for 100 health in the pickup life before admitting the second player, excluding earlier spectator readings. Server and owner retained at 100, consumed once from 79 and rejected empty use. Both clients acknowledged all three decisions.

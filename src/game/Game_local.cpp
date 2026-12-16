@@ -10,6 +10,7 @@
 
 #include "jkx/ai/AlertEvents.h"
 #include "jkx/mp/Pickup.h"
+#include "jkx/mp/Player.h"
 #include "jkx/mp/ai/Bot.h"
 #include "jkx/jk3mp/CTF.inl"
 #include "jkx/jk3mp/Duel.inl"
@@ -10583,9 +10584,9 @@ bool idGameLocal::SpotWouldTelefrag( idPlayer* player, idPlayerStart* spawn ) {
 	bound.TranslateSelf( spawn->GetPhysics()->GetOrigin() );
 	int numEntities = PlayersTouchingBounds( player, bound, CONTENTS_BODY, playerList, MAX_CLIENTS );
 
-	// Academy ClientBegin unlinks the joining player before selecting a start.
+	// Both Jedi MP versions of ClientBegin unlink the joining player before selecting a start.
 	// Q4 restores the play hull at the spectator origin before asking here.
-	if ( GameVariant( ) == jkx::gameVariant_t::JK3MP && numEntities == 1 && playerList[ 0 ] == player ) {
+	if ( numEntities == 1 && playerList[ 0 ] == player && player->IsType( jkxMultiplayerPlayer::Type ) ) {
 		if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
 			Printf( "JKX_SPAWN_SELF slot=%d start=%s\n", player->entityNumber, spawn->GetName( ) );
 		}
