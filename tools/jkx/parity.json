@@ -3437,11 +3437,11 @@
           "classification": "common",
           "decisionOwner": "JKX",
           "owner": "src/game/Game_local.cpp:idGameLocal::SelectSpawnPoint",
-          "notes": "Academy selects the initial or repeat role, filters occupied native hulls and samples the team pool. Missing pools still use Q4 fallback. Live CTF1 qualification pending.",
+          "notes": "JKX selects the initial or repeat role, filters occupied native hulls and samples the team pool. Q4 handles missing pools. Academy capture, defense and assist bonuses use Q4 team points and existing flag events. Live qualification pending.",
           "status": {
             "spawns": "partial",
             "flags": "open",
-            "score": "open"
+            "score": "partial"
           },
           "fixture": "tools/tests/jkx_mp_prediction.py",
           "reference": "jkx-modes-source-inventory.md#capture-the-flag-arenas"
