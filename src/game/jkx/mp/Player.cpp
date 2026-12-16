@@ -398,8 +398,8 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	idPlayer::SpawnToPoint( origin, angles );
 	if ( arenaLoadout && gameLocal.isServer && !spectating ) {
 		if ( academyMatch && gameLocal.gameType == GAME_DUEL ) {
-			inventory.maxHealth = 100;
-			health				= 100;
+			inventory.maxHealth = jkx::DuelSpawnHealth( entityNumber );
+			health				= inventory.maxHealth;
 			inventory.armor		= 0;
 			if ( d_predictionLog.GetBool( ) ) {
 				gameLocal.Printf( "JKX_DUEL_LOADOUT slot=%d life=%d health=%d max=%d armor=%d\n", entityNumber,

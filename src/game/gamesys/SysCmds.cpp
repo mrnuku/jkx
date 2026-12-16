@@ -6113,6 +6113,12 @@ static void Cmd_OpenQ4ReportMPState_f( const idCmdArgs &args ) {
 			const jkxMultiplayerPlayer *duelist = static_cast<const jkxMultiplayerPlayer *>( local );
 			gameLocal.Printf( "JKX_DUEL_RECORD slot=%d wins=%d losses=%d\n", local->entityNumber, mp.GetWins( local ),
 							  duelist->duelLosses );
+			if ( rvDuelGameState::PowerDuel( ) && mp.GetGameState( ) ) {
+				const rvDuelGameState *duel = static_cast<const rvDuelGameState *>( mp.GetGameState( ) );
+				gameLocal.Printf( "JKX_POWER_DUEL slot=%d lone=%d pair=%d,%d spectator=%d health=%d\n",
+								  local->entityNumber, duel->GetContender( 0 ), duel->GetContender( 1 ),
+								  duel->GetContender( 2 ), int( local->spectating ), local->health );
+			}
 		}
 		gameLocal.Printf( "MP_LOCAL client=%d entity=%d demo=%d serverDemo=%d repeater=%d spectator=%d fake=%d spectating=%d follow0=%d\n",
 			gameLocal.localClientNum, local->entityNumber, gameLocal.GetDemoState(),

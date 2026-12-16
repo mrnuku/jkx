@@ -219,3 +219,7 @@ FFA2 with four clients at 100 ms also peaked at 3,138 bits. Owners matched the s
 Academy now sends one second-blade flag after the hilt pair and colors, restoring the mask before command replay. FFA2 --academy-hilts peaked at 3,139 of 4,096 bits with two clients at 100 ms. Outcast does not serialize this flag.
 
 Academy Seeing adds a 32-bit expiration time after Mind Trick, restored before impulse replay. The 100 ms two-client baseline reached 3,171 of 4,096 bits. Both peers must use the matching Academy layout. JK2MP skips the field.
+
+### Academy Power Duel seats
+
+The replicated server setting `si_powerDuel` selects the extra contender byte only for casual JK3MP Duel. [ReceiveState](../../src/game/mp/Duel.cpp "rvDuelGameState::ReceiveState") validates the entire 19-byte state before committing it. Ordinary Duel retains 18 bytes. The native ranking fixture rejects duplicate, out-of-range and missing third seats and checks JK2MP and managed exclusion. Four clients on duel8 reported identical seats at 100 ms. Matching builds are still required. Player snapshot fields are unchanged by this stage.
