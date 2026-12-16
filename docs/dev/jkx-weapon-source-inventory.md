@@ -308,7 +308,7 @@ The staged Yavin1b grant and firing fixture reached slot 14. Primary left 360 of
 
 ### Academy unarmed attacks
 
-Academy wp_melee.cpp WP_Melee maps to jkxWeaponMelee::Melee, shared by player input and the Tusken rifle primary request. The equipped library supplies the cooldown and PlayerAnimation owns the two body channels. The staged Yavin1b equipment fixture sampled BOTH_MELEE2 on both channels standing and BOTH_MELEE1 above BOTH_LAND1 during forward input. Both channels returned to BOTH_SABERSLOW_STANCE. Both traces missed, leaving contact damage, alternate damage distribution and NPC animation unqualified.
+Academy wp_melee.cpp WP_Melee maps to [Melee](../../src/game/jkx/weapon/WeaponMelee.cpp "jkxWeaponMelee::Melee"), shared by player input and the Tusken rifle primary request. The equipped library supplies the cooldown and PlayerAnimation owns the two body channels. The staged Yavin1b equipment fixture sampled BOTH_MELEE2 on both channels standing and BOTH_MELEE1 above BOTH_LAND1 during forward input. Both channels returned to BOTH_SABERSLOW_STANCE. Both traces missed, leaving contact damage, alternate damage distribution and NPC animation unqualified.
 
 ### Academy campaign seeker
 

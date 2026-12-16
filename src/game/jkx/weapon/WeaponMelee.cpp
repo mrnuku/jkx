@@ -1,5 +1,5 @@
-#include "../../../Game_local.h"
-#include "../../../Weapon.h"
+#include "../../Game_local.h"
+#include "../../Weapon.h"
 #include "WeaponMelee.h"
 
 CLASS_DECLARATION( rvWeapon, jkxWeaponMelee )
