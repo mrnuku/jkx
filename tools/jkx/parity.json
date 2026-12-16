@@ -3438,7 +3438,7 @@
           "decisionOwner": "Q4+JKX",
           "boundary": {"intent": "intentional", "reason": "JKX selects retail start pools and awards. Q4 arbitrates flag touches, carried powerups and capture eligibility."},
           "owner": "src/game/Game_local.cpp:idGameLocal::SelectSpawnPoint",
-          "notes": "JKX selects the initial or repeat role, filters occupied native hulls and samples the team pool. Q4 handles missing pools. Academy capture, defense and assist bonuses use Q4 team points and existing flag events. Two and four clients at 100 ms passed team respawns and native pickup and capture with individual and team awards. Drop, return and assists still require live checks.",
+          "notes": "JKX selects the initial or repeat role, filters occupied native hulls and samples the team pool. Q4 handles missing pools. Academy capture, defense and assist bonuses use Q4 team points and existing flag events. Two and four clients at 100 ms passed team respawns and native pickup and capture with individual and team awards. The two-client run also passed carrier death, drop and a defender return for 10. Timeout, assists and remote presentation remain open.",
           "status": {
             "spawns": "partial",
             "flags": "partial",

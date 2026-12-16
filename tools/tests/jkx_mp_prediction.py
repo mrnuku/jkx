@@ -1121,14 +1121,22 @@ def academy_ctf_starts(jobs, clients, log, arena):
     flags = [re.search(rf'"classname" "mp_ctf_{side}_flag"[^{{}}]*?"name" "(\w+)"', source)[1]
              for side in ("marine", "strogg")]
     runner = teams.index(0)
-    actions = ['set ctfPump ""', 'openq4_reportMPState']
+    def step(commands, marker, *, last=False):
+        action = log.parent.parent / 'ctf_action.cfg'
+        # Install each batch atomically, then wait for its final server marker.
+        batch = ['set ctfPump ""', *commands, f'echo {marker}']
+        if not last:
+            batch += ['set ctfPump "exec ctf_pump.cfg"']
+        action.with_suffix(".tmp").write_text("\n".join(batch) + "\n")
+        action.with_suffix(".tmp").replace(action)
+        wait(jobs[0], log, marker, timeout=60)
+        action.with_suffix(".tmp").write_text("// Wait for next step\n")
+        action.with_suffix(".tmp").replace(action)
+
+    actions = ['openq4_reportMPState']
     for flag in reversed(flags):
         actions += [f'teleport {runner} {flag}', 'waitMsec 1600', 'openq4_reportMPState']
-    actions.append('echo CTF_CAPTURE_END')
-    action = log.parent.parent / 'ctf_action.cfg'
-    action.with_suffix(".tmp").write_text("\n".join(actions) + "\n")
-    action.with_suffix(".tmp").replace(action)
-    wait(jobs[0], log, "CTF_CAPTURE_END", timeout=30)
+    step(actions, 'CTF_CAPTURE_END')
     authority = log.read_text(errors="replace")
     scores = re.findall(r"MP_STATE .*?marine=(-?\d+) strogg=(-?\d+)", authority)[-3:]
     if scores != [('0','0'), ('0','0'), ('1','0')]:
@@ -1139,6 +1147,24 @@ def academy_ctf_starts(jobs, clients, log, arena):
         if len(points) != 3 or [value - points[0] for value in points[1:]] != expected:
             raise RuntimeError(f"CTF bonus mismatch for {slot}: {points}, expected deltas {expected}")
         print("CTF points", slot, points)
+
+    defender = teams.index(1)
+    step([f"teleport {runner} {flags[1]}", "waitMsec 1000", "openq4_reportMPState",
+          f"kill {runner}", "waitMsec 2200", "openq4_reportMPState"], "CTF_DROP_END")
+    authority = log.read_text(errors="replace")
+    state = re.findall(r"MP_FLAG team=1 state=(\d+) entity=(\S+)", authority)
+    if [v for v, name in state[-5:]] != ["0", "2", "0", "2", "1"]:
+        raise RuntimeError(f"Incorrect flag states: {state}")
+    dropped = state[-1][1]
+    if not re.fullmatch(r"\w+", dropped) or dropped == flags[1]:
+        raise RuntimeError(f"Missing dropped flag: {dropped}")
+    step([f"teleport {defender} {dropped}", "waitMsec 1200", "openq4_reportMPState"], "CTF_RETURN_END", last=True)
+    authority = log.read_text(errors="replace")
+    states = re.findall(r"MP_FLAG team=1 state=(\d+) entity=(\S+)", authority)
+    returned = re.findall(rf"MP_PLAYER slot={defender} .*?teamScore=(-?\d+)", authority)
+    if states[-1] != ("0", flags[1]) or int(returned[-1]) - int(returned[-2]) != 10:
+        raise RuntimeError(f"Flag recovery failed: {states}, {returned}")
+    print("CTF drop and recovery", dropped, states[-1], returned[-2:])
 
 
 def academy_power_targets(jobs, clients, log):
