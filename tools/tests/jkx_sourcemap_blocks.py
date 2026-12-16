@@ -56,6 +56,17 @@ class ReviewTests(unittest.TestCase):
                 with patch.object(sys, "argv", ["sourcemap.py", "--check-blocks"]):
                     sm.main()
 
+    def test_overload_query_keeps_identity(self):
+        target = deepcopy(self.links["saber.bounce.sp.1"]["jkx"][0])
+        target["symbol"] = "src/file.cpp:Phase@2"
+        reg = {"responsibilities": [{"blockMap": [{"id": "test", "jkx": [target]}]}]}
+        index = {"src/file.cpp:Phase": [("src/file.cpp", n, "Phase") for n in (33, 99)]}
+        other = dict(target["descriptor"], usr="different-overload")
+        with patch.object(blocks, "query", return_value=[[other]]) as query:
+            status = blocks.inspect_targets(reg, index)
+            self.assertEqual(query.call_args.args[0][0]["line"], 99)
+            self.assertEqual(status["test"][0]["status"], "extracted")
+
     def test_sibling_and_evidence(self):
         row = self.rows["mission.signal"]["variants"]["jk2sp"]["reconciliation"]
         row["behavior"] = {"result": "matched", "evidence": "kept"}
