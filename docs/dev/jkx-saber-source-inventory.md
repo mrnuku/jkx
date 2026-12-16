@@ -2654,3 +2654,7 @@ M004. After special selection, [AdvanceSaberAttack](../../src/game/jkx/weapon/We
 Before the split, FFA2 slot 1 used command times 44032 and 44080 at 100 ms latency. The client chose move 8 and the server move 5. The first acknowledgment arrived at presentation time 44352 after the authoritative windup ended at 44246. The title-specific choice removes the command seed from Academy idle input. It cannot guarantee identical timestamps when commands arrive late.
 
 Staged FFA2 with one local client and with two at 100 ms passed the stricter overhead assertion, phases 24 → 10 → 31 with identical animation deadlines on the successful runs. In a separate impaired run the same overhead began 112 ms early locally. The dual loadout also matched the overhead but failed the subsequent pistol frame comparison. JK2MP Pit's three style draws and strikes agreed, but its blade trace reported an extra active event (1,1,0,1). Keep the timing and activation assertions open.
+
+### Academy held contact scope
+
+[Hand binding](../../src/game/jkx/weapon/WeaponSaber.cpp "jkxWeaponSaber::UpdateHandMount") is distinct from hilt legality and return. The shared [contact pass](../../src/game/jkx/weapon/SaberMoveController.cpp "jkxSaberMoveController::ResolveContacts") applies server damage. [ReplaySaberWounds](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::ReplaySaberWounds") reconstructs wound deadlines. The [paired contact runs](#academy-multiplayer-paired-contact) measured health changes without identifying the blade. Timing credit remains partial.
