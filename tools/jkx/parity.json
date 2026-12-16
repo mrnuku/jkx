@@ -9470,8 +9470,12 @@
         "jk3mp": {
           "source": ["game/g_weapon.c:WP_FireRocket", "game/g_weapon.c:rocketThink"],
           "classification": "parameterized",
-          "notes": "Shared on-foot timing extracted. Siege doubles the lock interval. Academy dispatch still pending.",
-          "status": {"lock": "open", "release": "open"},
+          "notes": "Academy alternate fire now waits for release. Muzzle offset, cloak and Siege timing remain open.",
+          "status": {"lock": "partial", "release": "partial"},
+          "reviewed": ["game/g_weapon.c:WP_FireRocket"],
+          "decisionOwner": "JKX",
+          "owner": "src/game/jkx/weapon/WeaponRocket.cpp:jkxWeaponRocket::UpdateRocketLockMP",
+          "fixture": "tools/tests/jkx_mp_prediction.py",
           "reference": "jkx-weapon-source-inventory.md#multiplayer-rocket-lock-ownership"
         }
       }
