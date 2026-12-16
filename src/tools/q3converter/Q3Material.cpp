@@ -972,7 +972,8 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 		} else if ( directive->tokenCount == 1 &&
 					( source.Equal( key, "q3map_nonplanar" ) || source.Equal( key, "q3map_splotchfix" ) ||
 					  source.Equal( key, "q3map_alphashadow" ) || source.Equal( key, "q3map_structural" ) ||
-					  source.Equal( key, "q3map_vlight" ) ) ) {
+					  source.Equal( key, "q3map_vlight" ) || source.Equal( key, "q3map_forcemeta" ) ||
+					  source.Equal( key, "q3map_clipmodel" ) ) ) {
 			// Q3Map compiler directives have no runtime stage.
 			continue;
 		} else if ( source.Equal( key, "q3map_tesssize" ) || source.Equal( key, "tesssize" ) ) {

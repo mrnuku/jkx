@@ -1338,7 +1338,11 @@ bool TrimProjectorDepth( const bspView_t &bsp, const bspModel_t &world, const li
 	const double minimumSegments = surface ? 1 : 4;
 	const double columns		 = fmax( minimumSegments, ceil( width / settings.spacing ) );
 	const double rows			 = fmax( minimumSegments, ceil( height / settings.spacing ) );
-	if ( columns > 127 || rows > 127 ) {
+	// A curved emitting patch may project a very wide grid. It is traversed
+	// incrementally. Bound the refined sample counter and the first pass by
+	// available work, then charge actual BSP and triangle visits on both passes.
+	if ( ( !surface && ( columns > 127 || rows > 127 ) ) || ( columns + 1 ) * ( rows + 1 ) > double( remainingWork ) ||
+		 ( 2 * columns + 1 ) * ( 2 * rows + 1 ) > INT32_MAX ) {
 		return false;
 	}
 	int				nx			= int( columns );
@@ -1421,8 +1425,10 @@ bool TrimProjectorDepth( const bspView_t &bsp, const bspModel_t &world, const li
 		if ( !invalidStart && furthest - nearest <= refinementThreshold ) {
 			break;
 		}
-		nx *= 2;
-		ny *= 2;
+		if ( pass == 0 ) {
+			nx *= 2;
+			ny *= 2;
+		}
 	}
 	if ( furthest == 0 ) {
 		out = result;
