@@ -1544,6 +1544,8 @@ def academy_spawn(args):
                     predicted = list(dict.fromkeys(re.findall(cut, local)))
                     if phases != predicted or [row[3] for row in phases] != ["1", "2", "4"]:
                         raise RuntimeError(f"Saber sequence mismatch {phases} vs {predicted}")
+                    if phases[1][0] != "10" or not phases[1][5].endswith("_T__B_"):
+                        raise RuntimeError(f"Academy idle input must open overhead: {phases}")
                     style = (6, 7, 1, 1)[slot] if args.academy_hilts else 1
                     if any(int(row[4]) != style or not row[5].startswith(f"BOTH_{prefix}{style}_")
                            for prefix, row in zip("SAR", phases)):
