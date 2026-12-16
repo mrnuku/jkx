@@ -3499,7 +3499,7 @@
           "decisionOwner": "Q4+JKX",
           "boundary": {"intent": "intentional", "reason": "JKX selects retail start pools and awards. Q4 arbitrates flag touches, carried powerups and capture eligibility."},
           "owner": "src/game/Game_local.cpp:idGameLocal::SelectSpawnPoint",
-          "notes": "JKX selects the initial or repeat role, filters occupied native hulls and samples the team pool. Q4 handles missing pools. Academy capture, defense and assist bonuses use Q4 team points and existing flag events. Two and four clients at 100 ms passed team respawns and native pickup and capture with individual and team awards. The two-client run also passed carrier death, drop and a defender return for 10. Timeout, assists and remote presentation remain open.",
+          "notes": "JKX selects the initial or repeat role, filters occupied native hulls and samples the team pool. If the CTF role is absent, Academy selects deathmatch starts relative to the world origin. Academy capture, defense and assist bonuses use Q4 team points and existing flag events. Two and four clients at 100 ms passed team respawns and native pickup and capture with individual and team awards. The two-client run also passed carrier death, drop and a defender return for 10. Timeout, assists and remote presentation remain open.",
           "status": {
             "spawns": "partial",
             "flags": "partial",
@@ -3507,6 +3507,26 @@
           },
           "fixture": "tools/tests/jkx_mp_prediction.py",
           "reference": "jkx-modes-source-inventory.md#capture-the-flag-arenas"
+        }
+      }
+    },
+    {
+      "id": "modes.academy-ffa-starts", "weight": 1, "area": "modes",
+      "outcomes": {"pool": "Select Team FFA roles before ordinary starts and apply participant exclusions", "distance": "Rank eligible starts from the previous player origin"},
+      "variants": {
+        "jk2sp": {"excluded": "No competitive team starts.", "reference": "jkx-modes-source-inventory.md#academy-team-ffa-starts"},
+        "jk2mp": {"excluded": "No Academy Team FFA red and blue priority pools. Outcast general respawn remains separate.", "reference": "jkx-modes-source-inventory.md#academy-team-ffa-starts"},
+        "jk3sp": {"excluded": "No competitive team starts.", "reference": "jkx-modes-source-inventory.md#academy-team-ffa-starts"},
+        "jk3mp": {
+          "source": ["game/g_client.c:SelectRandomFurthestSpawnPoint", "game/g_client.c:ClientSpawn"],
+          "classification": "specialized",
+          "decisionOwner": "Q4+JKX",
+          "owner": "src/game/Game_local.cpp:idGameLocal::SelectSpawnPoint",
+          "boundary": {"intent": "intentional", "reason": "JKX chooses the reference, team and eligible participants. Retain native Q4 hull checks, sorting and random selection from the further half."},
+          "notes": "Dedicated server decisions only. Initial local listen-server starts and equal-distance tie order remain open.",
+          "status": {"pool": "partial", "distance": "partial"},
+          "fixture": "tools/tests/jkx_mp_prediction.py",
+          "reference": "jkx-modes-source-inventory.md#academy-team-ffa-starts"
         }
       }
     },
@@ -3532,7 +3552,7 @@
           "decisionOwner": "Q4+JKX",
           "owner": "src/game/Game_local.cpp:idGameLocal::SelectSpawnPoint",
           "boundary": {"intent": "intentional", "reason": "JKX selects the role pool and fallback while Q4 selects a start from the further half using native occupancy and distance ordering."},
-          "notes": "JKX selects the regular Duel pool and reference position. Academy ignores the joining player alone in the occupied-start test. Retain the Q4 occupied hull test, furthest-half selection and SDK spawn height. Native conversion preserves bot and human exclusions. Live Duel8 has no restricted spawns.",
+          "notes": "JKX selects the regular Duel pool and reference position, then uses the shared Academy arena fallback including info_player_start. Academy ignores the joining player alone in the occupied-start test. Retain the Q4 occupied hull test, furthest-half selection and SDK spawn height. Native conversion preserves bot and human exclusions. Live Duel8 has no restricted spawns.",
           "status": {"location": "partial"},
           "reference": "jkx-modes-source-inventory.md#academy-duel-starts",
           "fixture": "tools/tests/jkx_mp_prediction.py"
