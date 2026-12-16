@@ -170,7 +170,7 @@ def fingerprint(node):
                 conditional=any(t.startswith(b"#if") for t in tokens), count=len(tokens))
 
 
-def bot_dispatch(source):
+def charged_jump_source(source):
     # Raven splits both an if header and its braces across preprocessor blocks.
     # Parse the default charged-jump path separately, retaining original lines.
     def charged(match):
@@ -179,7 +179,11 @@ def bot_dispatch(source):
 
     text = re.sub(rb"(?ms)^#ifndef FORCEJUMP_INSTANTMETHOD[^\n]*\n(.*?)(?:^#else\b.*?)?^#endif[^\n]*\n",
                   charged, source)
-    tree = C_PARSER.parse(text)
+    return text
+
+
+def bot_dispatch(source):
+    tree = C_PARSER.parse(charged_jump_source(source))
     for node in QueryCursor(C_QUERY).captures(tree.root_node)["function"]:
         decl = node.child_by_field_name("declarator")
         if decl and symbol(decl) == "StandardBotAI":
