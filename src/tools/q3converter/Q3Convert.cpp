@@ -8613,7 +8613,8 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 					   bool inlineWorld = false, bool bakeOnlyPoints = false,
 					   const worldTriangleTrace_t *worldTriangles = NULL, bool skipProvisionalRamps = false,
 					   bool brushWorld = false, const idStr *bakedEntities = NULL, const arena_t *arena = NULL,
-					   const bool *terrainBlends = NULL, bool hasSceneSky = false ) {
+					   const bool *terrainBlends = NULL, bool hasSceneSky = false,
+					   const idList<int> *bakedSurfaces = NULL ) {
 	entitySettings_t entitySettings;
 	entitySettings.limits.maximumReferences = remainingWork;
 	if ( brushWorld ) {
@@ -8805,6 +8806,11 @@ static bool ExportMap( const bspView_t &bsp, const unsigned char *sourceBytes, i
 		settings.entityTextureMatrix = EntityTextureMatrix;
 		settings.nonBlockingFace	= NonBlockingFace;
 		settings.brushMaterials		= materials;
+		if ( bakedSurfaces ) {
+			for ( int i = 0; i < bakedSurfaces->Num( ); ++i ) {
+				nativeSurfaces[ ( *bakedSurfaces )[ i ] ] = true;
+			}
+		}
 		settings.nativeSurfaces		= &nativeSurfaces;
 	}
 	mapReport_t materialReport;
@@ -10600,7 +10606,12 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 							  entities.Equal( *spawnFlags, "64" ) && entities.Find( i, "script_targetname" ) &&
 							  !entities.Find( i, "health" ) && !entities.Find( i, "usescript" ) &&
 							  !entities.Find( i, "target" );
-		const bool placed	= animated || displaySaber || cinematicProp || entities.Equal( *type, "misc_model_static" );
+		// Academy misc_model_breakable_init leaves unflagged, healthless scenery non-solid.
+		// Exclude interactive props and anything with extra scripted or damage state.
+		const bool inert = entities.Equal( *type, "misc_model_breakable" ) && SimplePlacedModel( entities, i ) &&
+						   ( !spawnFlags || entities.Equal( *spawnFlags, "0" ) );
+		const bool placed =
+			inert || animated || displaySaber || cinematicProp || entities.Equal( *type, "misc_model_static" );
 		const bool tag	  = entities.Equal( *type, "ref_tag" );
 		const bool exit	  = entities.Equal( *type, "target_level_change" );
 		const int  goal	  = NavGoalSize( entities, *type );
@@ -11513,7 +11524,7 @@ static bool RegisterBakedPlacement( idList<bakedPlacement_t> &placements, bakedP
 
 static bool ExportBakedModels( const bspView_t &bsp, const bspModel_t &model, const char *base, assetSet_t &assets,
 							   uint64_t held, uint64_t &work, uint64_t &output, idList<idStr> &owned, idStr &entities,
-							   const idList<idStr> &names, const char *stem ) {
+							   const idList<idStr> &names, const char *stem, idList<int> &bakedSurfaces ) {
 	geometrySettings_t	  settings;
 	idList<surfaceMesh_t> world;
 	for ( int i = model.firstSurface; i < model.firstSurface + model.surfaceCount; ++i ) {
@@ -11659,6 +11670,57 @@ static bool ExportBakedModels( const bspView_t &bsp, const bspModel_t &model, co
 			}
 		}
 	}
+	const int fitted = placements.Num( );
+	if ( outputNamespace.academy ) {
+		// The BSP compiler can change triangulation or merge unrelated instances.
+		// Never overlay a fitted part, even if it owns only part of a draw surface.
+		idList<int> covered;
+		covered.AssureSize( world.Num( ), 0 );
+		for ( int i = 0; i < fitted; ++i ) {
+			const bakedPlacement_t &fit = placements[ i ];
+			if ( !fit.ambiguous ) {
+				for ( int j = 0; j < fit.parts.Num( ); ++j ) {
+					const bakedRun_t &run = fit.parts[ j ];
+					covered[ run.mesh ] += run.count;
+				}
+			}
+		}
+		for ( int i = 0; i < world.Num( ); ++i ) {
+			const surfaceMesh_t &mesh = world[ i ];
+			if ( covered[ i ] == mesh.indices.Num( ) ) {
+				bakedSurfaces.Append( mesh.sourceSurface );
+				continue;
+			}
+			if ( idStr::Icmpn( mesh.shader.name, "models/", 7 ) ) {
+				continue;
+			}
+			if ( covered[ i ] ) {
+				common->Warning( "jkxQ3Convert: partial model surface %d (%s), %d of %d indices fitted",
+								 mesh.sourceSurface, mesh.shader.name, covered[ i ], mesh.indices.Num( ) );
+				continue;
+			}
+			held += sizeof( bakedPlacement_t ) + sizeof( bakedRun_t );
+			if ( held >= settings.limits.memoryLimit || uint64_t( mesh.indices.Num( ) ) > work ) {
+				return false;
+			}
+			work -= mesh.indices.Num( );
+			idBounds bounds;
+			bounds.Clear( );
+			for ( int j = 0; j < mesh.indices.Num( ); ++j ) {
+				bounds.AddPoint( CornerPosition( mesh, j ) );
+			}
+			bakedPlacement_t fit;
+			fit.expanded = true;
+			fit.source	 = "models/compiled/surface.md3";
+			fit.axis.Identity( );
+			fit.scale.Set( 1, 1, 1 );
+			fit.origin			 = bounds.GetCenter( );
+			const bakedRun_t run = { i, 0, mesh.indices.Num( ) };
+			fit.parts.Append( run );
+			placements.Append( fit );
+			bakedSurfaces.Append( mesh.sourceSurface );
+		}
+	}
 	int emitted = 0;
 	for ( int i = 0; i < placements.Num( ); ++i ) {
 		bakedPlacement_t &fit = placements[ i ];
@@ -11669,6 +11731,11 @@ static bool ExportBakedModels( const bspView_t &bsp, const bspModel_t &model, co
 			 !ExportExpandedModel( fit, world, names, stem, held + assets.MemoryBytes( ) + files.Allocated( ), work,
 								   output, owned ) ) {
 			return false;
+		}
+		if ( i >= fitted ) {
+			const surfaceMesh_t &mesh = world[ fit.parts[ 0 ].mesh ];
+			common->Printf( "jkxQ3Convert: unmatched model surface %d (%s), preserved %d triangles in %s\n",
+							mesh.sourceSurface, mesh.shader.name, mesh.indices.Num( ) / 3, fit.native.c_str( ) );
 		}
 		for ( int j = 0; !fit.expanded && j < i; ++j ) {
 			if ( !placements[ j ].expanded && !placements[ j ].native.IsEmpty( ) &&
@@ -11698,7 +11765,9 @@ static bool ExportBakedModels( const bspView_t &bsp, const bspModel_t &model, co
 		}
 		++emitted;
 	}
-	common->Printf( "jkxQ3Convert: recovered %d baked MD3 placements\n", emitted );
+	const int preserved = placements.Num( ) - fitted;
+	common->Printf( "jkxQ3Convert: recovered %d baked MD3 placements and %d unmatched model surfaces\n",
+					emitted - preserved, preserved );
 	return true;
 }
 
@@ -12345,6 +12414,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	uint64_t nameStorage = 0;
 	uint64_t keyStorage	 = 0;
 	idStr	 bakedEntities;
+	idList<int> bakedSurfaces;
 	arena_t	 arena;
 	{
 		assetSet_t assets;
@@ -12608,7 +12678,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			success =
 				ExportBakedModels( bsp, model, retailBase, assets,
 								   baseHeld + exportTableBudget + nameStorage + keyStorage + library.MemoryBytes( ),
-								   remainingWork, remainingOutput, owned, bakedEntities, names, stem );
+								   remainingWork, remainingOutput, owned, bakedEntities, names, stem, bakedSurfaces );
 		}
 		if ( success && emitRunners && sourceBsp != NULL ) {
 			success = ExportJK2SceneCaptions( assets, sourceBsp, stem, campaign.sounds, owned );
@@ -13268,7 +13338,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 								 ( emitRunners || outputNamespace.academy ) ? &campaign : NULL,
 								 projectorProc != NULL ? &projectorAreas : NULL, projectorMapCRC, inlineWorld,
 								 bakeOnlyPoints, triangleTrace, skipProvisionalRamps, brushWorld, &bakedEntities,
-								 isArena ? &arena : NULL, terrainBlends.Ptr( ), hasSceneSky );
+								 isArena ? &arena : NULL, terrainBlends.Ptr( ), hasSceneSky, &bakedSurfaces );
 		}
 	}
 	if ( !success ) {
