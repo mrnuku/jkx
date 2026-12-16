@@ -219,3 +219,7 @@ FFA2 five-minute run on cabe35382 with a connected, stationary player, no impair
 ### Academy population decisions
 
 Academy's active G_CheckMinimumPlayers in g_bot.c:607–649 precedes a commented team-specific implementation. It counts all connected clients, takes at most one action every ten seconds outside intermission, and searches spectator slots first. G_RemoveRandomBot walks in ascending order and skips followers. Outcast uses its own mode branches, and neither campaign supplies client slots. [CheckMinPlayers](../../src/game/bots/Bot.cpp "rvBotManager::CheckMinPlayers") keeps Outcast on its existing SDK schedule and applies the Academy policy through [BotPopulation.h](../../src/game/jkx/jk3mp/ai/BotPopulation.h). Native managed-match admission and private slot reservations remain. Q4 creates the bot immediately, without a separate pending spawn queue. The native combat policy fixture checks initial and recurring deadlines, intermission, first eligible slot and spectator exclusions. Siege suppression still depends on a ruleset selector.
+
+### Academy flag destinations
+
+Q4's [BotObjectiveFindFlag](../../src/game/bots/BotObjective.cpp "BotObjectiveFindFlag") exposes the authoritative live flag and permanent base separately to route callers. This extraction changes linkage only. Hidden bases remain reachable while a flag is carried. Both MP ai_main.c versions call CTFTakesPriority before general pursuit in GetIdealDestination. Both distinguish current and original flag points. Neither campaign has team flag bots.
