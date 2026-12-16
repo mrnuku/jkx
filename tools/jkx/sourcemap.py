@@ -1,5 +1,6 @@
 """Generate the four-variant dashboard from the source index and reviewed outcomes."""
 import argparse
+import sys
 from collections import Counter, defaultdict
 from fractions import Fraction
 from functools import cache
@@ -477,7 +478,7 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
             lines.append(f"| {area.title()} | " + " | ".join(str(counts[k]) for k in columns) + " |")
     lines.extend(["", *ownership.summary(list(ownership.inventory(register)))])
     lines.extend(["", "## Source reconciliation", "",
-                  "Schema 2 tracks three independent reviews per variant. Counts below are pending records, "
+                  "Schema 3 tracks three independent reviews per variant. Counts below are pending records, "
                   "including exclusions. Existing implementation scores and historical gameplay observations "
                   "remain separate. A pending review neither grants nor removes credit.", "",
                   "| Variant | Structure | Call tree | Behavior | Any pending | Of which excluded |",
@@ -573,18 +574,23 @@ def publish(path, text, write):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
-    for name in ("write", "check", "audit", "migrate", "check-blocks"):
+    for name in ("write", "check", "audit", "migrate", "check-blocks", "generate-candidates"):
         mode.add_argument("--" + name, action="store_true")
     args = parser.parse_args()
     text = REGISTER.read_text(encoding="utf8")
     register = json.loads(blocks.migrate(text) if args.migrate else text, object_pairs_hook=unique)
     index, records, artifacts, cited, pairs = source_index(json.loads(mp.INDEX.read_text(encoding="utf8")))
     if args.migrate:
-        blocks.seed(__import__("sys").modules[__name__], register, index)
+        blocks.seed(sys.modules[__name__], register, index)
         evaluate(register, index, records)
         if json.loads(text)["schema"] == 2:
             REGISTER.write_bytes(blocks.migrate(text).encode())
         blocks.save_links(REGISTER, register)
+        return
+    if args.generate_candidates:
+        from sourcemap_candidates import generate
+        candidates = generate(sys.modules[__name__], register, index)
+        print(candidates["summary"], candidates["pairs"])
         return
     if args.check_blocks:
         result = blocks.inspect_targets(register, index)
