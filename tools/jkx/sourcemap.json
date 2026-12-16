@@ -3043,9 +3043,664 @@
         "undying": "Preserve one health point under ordinary lethal damage",
         "callback": "Verify threshold callbacks during linked fights"
       },
+      "blockMap": [
+        {
+          "id": "mission.actor-stats.sp.1",
+          "mode": "sp",
+          "label": "Accept authored aggression in the range one through five",
+          "relationship": "common",
+          "jk2": [
+            {
+              "symbol": "game/Q3_Interface.cpp:Q3_SetAggression"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/Q3_Interface.cpp:Q3_SetAggression"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor",
+              "descriptor": {
+                "file": "src/game/jkx/ai/NPC.cpp",
+                "function": "jkxNPC::Event_SetActor",
+                "usr": "c:@S@jkxNPC@F@Event_SetActor#*1C#f#",
+                "kind": "If",
+                "context": [
+                  "CXXMethod",
+                  "Compound",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else"
+                ],
+                "line": 2811,
+                "column": 9,
+                "endLine": 2815,
+                "endColumn": 3,
+                "provisional": false,
+                "fingerprint": "49d305c7e6243c519ea31fea0bdf38e2091f66594cb12839e4ba037e18c97062",
+                "structure": "c9570aef35fc6259089b72acafc87d0e2fe6653fbecb360d7eb2f7495235264e",
+                "before": "92fb886f79b18e7e9cd617f68dffed301251c8c508c913bcee5c0b6b100eb0c9",
+                "after": "ec82be7f3342d6cd9ce608ef63d9628ae3eb3b806a492864ea2e90d22f5f4e16",
+                "guards": [
+                  "a87dac1152855081289a9d4c21d2f1cb8acb09fc524c4a729a15fed46474c6d2",
+                  "977c155ed62ff94336fddaafca4b3dd0667543e71ff510da0ab9263e3ec673b3",
+                  "94e921124565b92ed67f878713818b48829aed14aa4079dcb0aed51213cbb453",
+                  "c181e4f765bc44afe791549c1592d33d27a0b01a2633e66ecf646791e15fba72",
+                  "0280e233a6eadff132ac99bea28deaa086d6f405e1f4f5cc34f4e7f19e1c1526",
+                  "6f5170b0290f13f454fd2bb381acb64556884cad38700177309caa94631e4b57",
+                  "794776c891d94a7a1c6d900493a329e58e302e957bc15d78e0137beccc4d0bcd",
+                  "14f8ba756cb20b87f9954f837b9343eedbcfd8b9326c5c46c186ca93574f98ed",
+                  "5afd8dbf7ca42fd7583e61538fb588fbcaf3f805d7c8f0d1eecf3377fd2cce59",
+                  "15241b077e028b661bec35a0ccbfc53e226aa250cbcc493773d1f46e70c7cefa",
+                  "636096ab366a90d6062d29191b5efd3dcfb82e887823e7678336e69ebb43ca85",
+                  "625111c77bc6e019b7cdfa216e8d2d3db36f76857557862ad81d089e26c89e22",
+                  "d17a5284a7aa70e515f03ded0322ae65ade0f85dca91ff06451403152943d85e",
+                  "a9a986124a2c9932d2e6daf65e767805b6e25fd86732b61613614d9cc0f99018",
+                  "c3fadf02994655a0105ccc499eab7f551ff0a115a8fd633ead2f4eb277fe9869",
+                  "19b8060e7f5433828daae45188bf31ff0f07e0906baed14cf97ec4f8a8919125",
+                  "f28faf15389ab62dc48c3019d838414eaa9a7270c2167ad0fde85624888d4cc1",
+                  "a41b44fb942f15507d6b4d033a99797d7cdd234d660642dd897f080846336d76",
+                  "e80d8c1b5759f02c5b9fd40d57cdfa0d2a7f933505cdf298d567e911bd24ef01",
+                  "a34f652d622acb74a72a79526bbffb6994af0b7b0861dffc3374c0cfe4d0387d",
+                  "f7b5d2370bda3e01bef42927eee5849680efaa42d2a970cbbe7d300b864da2c0"
+                ],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "field",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "value",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "value",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ScriptAggression",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "value",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "value",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/sp/script/ActorPolicy.h:ScriptAggression",
+              "descriptor": {
+                "file": "src/game/jkx/sp/script/ActorPolicy.h",
+                "function": "jkx::ScriptAggression",
+                "usr": "c:@N@jkx@F@ScriptAggression#I#",
+                "kind": "Function",
+                "context": [],
+                "line": 5,
+                "column": 1,
+                "endLine": 7,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "3331ecdc0034e5b9a83c25ea7a47e40d1afeeb21ca9669712493783725a8342e",
+                "structure": "05ead7ed2615c8d83d95de52cd86b96a6ad50d1fb93429708c8892837cabb94c",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "value",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "value",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "mission.actor-stats.sp.2",
+          "mode": "sp",
+          "label": "Toggle undying and guard the lethal threshold",
+          "relationship": "common",
+          "jk2": [
+            {
+              "symbol": "game/Q3_Interface.cpp:Q3_SetUndying"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/Q3_Interface.cpp:Q3_SetUndying"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor",
+              "descriptor": {
+                "file": "src/game/jkx/ai/NPC.cpp",
+                "function": "jkxNPC::Event_SetActor",
+                "usr": "c:@S@jkxNPC@F@Event_SetActor#*1C#f#",
+                "kind": "If",
+                "context": [
+                  "CXXMethod",
+                  "Compound",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Compound",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else"
+                ],
+                "line": 2947,
+                "column": 10,
+                "endLine": 2949,
+                "endColumn": 4,
+                "provisional": false,
+                "fingerprint": "622080b7487ee8db78cd9220bf99a968b703b4ea9731808285ab5133a7789421",
+                "structure": "5c0693aa52ae384ee223e6729f5ab07f88340e82c283aa54e9a9f8c87574b348",
+                "before": "287cbaa4c59b9ea1621c496c1b4b02afc7357088477f943308a6ee2b0e9d928b",
+                "after": "851cc5fe5be60742fad200bebf6fa9e6c47c1530ae48de049be49833729db835",
+                "guards": [
+                  "a87dac1152855081289a9d4c21d2f1cb8acb09fc524c4a729a15fed46474c6d2",
+                  "977c155ed62ff94336fddaafca4b3dd0667543e71ff510da0ab9263e3ec673b3",
+                  "94e921124565b92ed67f878713818b48829aed14aa4079dcb0aed51213cbb453",
+                  "c181e4f765bc44afe791549c1592d33d27a0b01a2633e66ecf646791e15fba72",
+                  "0280e233a6eadff132ac99bea28deaa086d6f405e1f4f5cc34f4e7f19e1c1526",
+                  "6f5170b0290f13f454fd2bb381acb64556884cad38700177309caa94631e4b57",
+                  "794776c891d94a7a1c6d900493a329e58e302e957bc15d78e0137beccc4d0bcd",
+                  "14f8ba756cb20b87f9954f837b9343eedbcfd8b9326c5c46c186ca93574f98ed",
+                  "5afd8dbf7ca42fd7583e61538fb588fbcaf3f805d7c8f0d1eecf3377fd2cce59",
+                  "15241b077e028b661bec35a0ccbfc53e226aa250cbcc493773d1f46e70c7cefa",
+                  "636096ab366a90d6062d29191b5efd3dcfb82e887823e7678336e69ebb43ca85",
+                  "625111c77bc6e019b7cdfa216e8d2d3db36f76857557862ad81d089e26c89e22",
+                  "d17a5284a7aa70e515f03ded0322ae65ade0f85dca91ff06451403152943d85e",
+                  "a9a986124a2c9932d2e6daf65e767805b6e25fd86732b61613614d9cc0f99018",
+                  "c3fadf02994655a0105ccc499eab7f551ff0a115a8fd633ead2f4eb277fe9869",
+                  "19b8060e7f5433828daae45188bf31ff0f07e0906baed14cf97ec4f8a8919125",
+                  "f28faf15389ab62dc48c3019d838414eaa9a7270c2167ad0fde85624888d4cc1",
+                  "a41b44fb942f15507d6b4d033a99797d7cdd234d660642dd897f080846336d76",
+                  "e80d8c1b5759f02c5b9fd40d57cdfa0d2a7f933505cdf298d567e911bd24ef01",
+                  "a34f652d622acb74a72a79526bbffb6994af0b7b0861dffc3374c0cfe4d0387d",
+                  "f7b5d2370bda3e01bef42927eee5849680efaa42d2a970cbbe7d300b864da2c0",
+                  "7fb5e4ce146b229b636c75cba4023a0c1160fe0ac11844aa9f3a20600e773375",
+                  "14d9b48dbb377485c9655cd486d277bbe3e634a560871108e8cf4997d2555a4f",
+                  "c869f0d841078a16515f7a22ecf39c547934e7e7bef8b5c1d645aeaaf2d8aa48",
+                  "d0400d6134cb0ab4a3a7af10b28e8a378645390e5b5f1ad69213e1b7495fbacc",
+                  "3fd693064a53f55cce8c3cd028aabd4bd98a5fffe383828e20b958a257429186",
+                  "c717b87614cc170c2226bbfb91f93d935a8d2196ab280c1e83b6f8fc81f7e350",
+                  "395da533c46d0225ecdd58059a2f403e84c1f10315f4e1c30a7a777d45502caa",
+                  "2aaa470cb0b570b3deaa7f973bc82e8f6952b40f798f3c7e415ceb8e4372ca4e",
+                  "bb76a4933edd3b5251c49e53143ca7ae9cb742974b33e84d6063a9ea4d78fcbb",
+                  "90bfb925804e7ef81e269f1a28d718c1a9d0ee15811195bc5764ea6cb605853e",
+                  "12e287f2ef12dabcf046626b965eee9baec2e7e2586bdb955677745d7903c6b7",
+                  "d4953210d5bc2206d0f484682f671c3ad8773c29a2de1717f15fa6c9aef2a15a",
+                  "0f24f7d88af6aedbb9a96fafc42c355d720c895ea4b05e01374d896c9be53360",
+                  "0980a2f988b99fd52d9d88520955d7ecbbe7cef09ca909592091e1b5bf5ec683",
+                  "75d702aae4bf1a09c00658252f1a9c59e2e6848623bc2056375347ee11f72edc",
+                  "936850e2b6fcc62e3a7717e4d12740a14ee2bf56a33ed9351062e5b66605f1ca",
+                  "1ea875e286eb0455eec83745399e3f8276991aea31bb719a17896a27071ed711",
+                  "04823a04b67e9ac47db13316bce0cf99cdb4984cd05412728b3bc3302d5c5f30",
+                  "9e49e33f477db3723c3dca040a20fef9043adc426e79f389a4a68d0b67eb6918",
+                  "ca7dd509a8a2bfd4965da8122dd3b5c7c017e38c65465b9dac01d97b395af00a",
+                  "c4a3e6b742d0b757cc6b799edea40b603c3b6896676fb68db59331793da744b9",
+                  "3e36b9486c6f6eb3cda1d7d20115e26b909129173a0fc930ace57be75171c5e3",
+                  "0bf3e27bf0772510dcda6f7761673a6302432585ae53b2ac3fbd48d0b17236fb",
+                  "a5a83554597fbfb3b8badd7f2c56d0178f79ebcd248e26b87aefa54b7c21215a",
+                  "a8f5d470cbd5e253d31d78473477985c87a9566723014e8d0bce05e4986bcb4f",
+                  "464d92e5a4d23d43fbe44ebeeea3869ca1ff51ccc4cda04eb2c19cec9a06a159",
+                  "058a32fdb034e097c1a75cee2da5daf2d3cfbc76b1a465731deae5cb1a71a0d3"
+                ],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "field",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetBool",
+                    "usr": "c:@S@idDict@F@SetBool#*1C#b#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "enabled",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/sp/script/PlayerEvents.inl:idPlayer::Event_SetActor",
+              "descriptor": {
+                "file": "src/game/jkx/sp/script/PlayerEvents.inl",
+                "function": "idPlayer::Event_SetActor",
+                "usr": "c:@S@idPlayer@F@Event_SetActor#*1C#f#",
+                "kind": "If",
+                "context": [
+                  "CXXMethod",
+                  "Compound",
+                  "If",
+                  "Compound"
+                ],
+                "line": 30,
+                "column": 3,
+                "endLine": 34,
+                "endColumn": 4,
+                "provisional": false,
+                "fingerprint": "0a885c92423050af230efadcf5a0ee6899d588ba183c01a6a518f40515c15043",
+                "structure": "37f562878c9a2d395d40bbf1feeb369ba2e921c54ce0194673bcf5983b938620",
+                "before": "cd2a3a3c3cea716e71377450e0e11c14a76abe0c54382cf6246aa2bd32db8fbc",
+                "after": "895fbf8f7ee73b9b97c3438ca27e85238556d92bb479433aa55313a10f470a60",
+                "guards": [
+                  "e142ebb7505e177a5f71f0a6364b0a008300e55c6f26119ef9f05ce9060ec976"
+                ],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "field",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetBool",
+                    "usr": "c:@S@idDict@F@SetBool#*1C#b#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "value",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ReturnInt",
+                    "usr": "c:@S@idThread"
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/sp/script/ActorPolicy.h:ScriptSurvives",
+              "descriptor": {
+                "file": "src/game/jkx/sp/script/ActorPolicy.h",
+                "function": "jkx::ScriptSurvives",
+                "usr": "c:@N@jkx@F@ScriptSurvives#I#I#b#b#",
+                "kind": "Function",
+                "context": [],
+                "line": 10,
+                "column": 1,
+                "endLine": 12,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "6320e64f76315734dd989ea4ff1499fff337f43c6e672d4a515384ebf8ef0d4a",
+                "structure": "05ead7ed2615c8d83d95de52cd86b96a6ad50d1fb93429708c8892837cabb94c",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "before",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "after",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "undying",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bypass",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/Actor.cpp:CheckScriptDeath",
+              "descriptor": {
+                "file": "src/game/Actor.cpp",
+                "function": "CheckScriptDeath",
+                "usr": "c:Actor.cpp@F@CheckScriptDeath#&$@S@idActor#I#b#",
+                "kind": "Function",
+                "context": [],
+                "line": 3173,
+                "column": 1,
+                "endLine": 3187,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "795d8aa11ba0dbabb3b1a784d27cdfd9e3642a937a151319979198d7d82871ca",
+                "structure": "16122bc72babc062b19fca54de56176cad6c3522edfbf2f68083aba8c63ce416",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "CampaignTitle",
+                    "usr": "c:@S@idGameLocal@F@CampaignTitle#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TITLE_UNSET",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@jkxNPC"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ScriptSurvives",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "before",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bypass",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idStr",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsEmpty",
+                    "usr": "c:@S@idStr@F@IsEmpty#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "callback",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "FindTargetScript",
+                    "usr": "c:@F@FindTargetScript#*1C#&1$@S@idEntity#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator const char *",
+                    "usr": "c:@F@FindTargetScript#*1C#&1$@S@idEntity#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "callback",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "function",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "RunTargetScript",
+                    "usr": "c:@F@RunTargetScript#*1$@S@function_t#*$@S@idEntity#*1C#&1S3_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "function",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator const char *",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "callback",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "mixed",
+              "notes": "Two NPC setter branches share one dispatcher. Player undying and the post-damage check are distinct targets.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-actor-setter-review",
+              "bindings": {
+                "game/Q3_Interface.cpp:Q3_SetAggression": [
+                  "src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor",
+                  "src/game/jkx/sp/script/ActorPolicy.h:ScriptAggression"
+                ],
+                "game/Q3_Interface.cpp:Q3_SetUndying": [
+                  "src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor",
+                  "src/game/jkx/sp/script/PlayerEvents.inl:idPlayer::Event_SetActor",
+                  "src/game/jkx/sp/script/ActorPolicy.h:ScriptSurvives",
+                  "src/game/Actor.cpp:CheckScriptDeath"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Native script events write actor state. Jedi decisions read aggression and post-damage handling checks undying before death.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-actor-setter-review"
+            },
+            "behavior": {
+              "result": "matched",
+              "notes": "Authored integer aggression outside 1 through 5 is ignored. Ordinary lethal damage leaves one health for a living protected actor. Linked callback timing has no new playback evidence.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-actor-setter-review"
+            }
+          },
           "source": [
             "game/Q3_Interface.cpp:Q3_SetAggression",
             "game/Q3_Interface.cpp:Q3_SetUndying"
@@ -3071,7 +3726,35 @@
           "reference": "jkx-mission-source-inventory.md"
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "mixed",
+              "notes": "Two NPC setter branches share one dispatcher. Player undying and the post-damage check are distinct targets.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-actor-setter-review",
+              "bindings": {
+                "game/Q3_Interface.cpp:Q3_SetAggression": [
+                  "src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor",
+                  "src/game/jkx/sp/script/ActorPolicy.h:ScriptAggression"
+                ],
+                "game/Q3_Interface.cpp:Q3_SetUndying": [
+                  "src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor",
+                  "src/game/jkx/sp/script/PlayerEvents.inl:idPlayer::Event_SetActor",
+                  "src/game/jkx/sp/script/ActorPolicy.h:ScriptSurvives",
+                  "src/game/Actor.cpp:CheckScriptDeath"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Native script events write actor state. Jedi decisions read aggression and post-damage handling checks undying before death.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-actor-setter-review"
+            },
+            "behavior": {
+              "result": "matched",
+              "notes": "Authored integer aggression outside 1 through 5 is ignored. Ordinary lethal damage leaves one health for a living protected actor. Linked callback timing has no new playback evidence.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-actor-setter-review"
+            }
+          },
           "source": [
             "game/Q3_Interface.cpp:Q3_SetAggression",
             "game/Q3_Interface.cpp:Q3_SetUndying"
@@ -3280,9 +3963,444 @@
         "push": "Set native knockback policy across scripted jumps",
         "live": "Check actual launch and landing after script relocation"
       },
+      "blockMap": [
+        {
+          "id": "mission.scripted-movement.sp.1",
+          "mode": "sp",
+          "label": "Suppress predicted falls only",
+          "relationship": "common",
+          "jk2": [
+            {
+              "symbol": "game/Q3_Interface.cpp:Q3_SetNoFallToDeath"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/Q3_Interface.cpp:Q3_SetNoFallToDeath"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor",
+              "descriptor": {
+                "file": "src/game/jkx/ai/NPC.cpp",
+                "function": "jkxNPC::Event_SetActor",
+                "usr": "c:@S@jkxNPC@F@Event_SetActor#*1C#f#",
+                "kind": "If",
+                "context": [
+                  "CXXMethod",
+                  "Compound",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Compound",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else"
+                ],
+                "line": 2939,
+                "column": 10,
+                "endLine": 2941,
+                "endColumn": 4,
+                "provisional": false,
+                "fingerprint": "03eb78a206f786ee51ccb000387f01c9518340c2c40599925c8a02cc23c0148b",
+                "structure": "5c0693aa52ae384ee223e6729f5ab07f88340e82c283aa54e9a9f8c87574b348",
+                "before": "b74e92cda2d9d33dad683fa1ddef4a252121e734996f3ced8e4abdc511d3f023",
+                "after": "0a8c2df41a13a3a5abfcbe7282b6e8ef1d2fa792b8fb72fcd939ed9cf6541ffe",
+                "guards": [
+                  "a87dac1152855081289a9d4c21d2f1cb8acb09fc524c4a729a15fed46474c6d2",
+                  "977c155ed62ff94336fddaafca4b3dd0667543e71ff510da0ab9263e3ec673b3",
+                  "94e921124565b92ed67f878713818b48829aed14aa4079dcb0aed51213cbb453",
+                  "c181e4f765bc44afe791549c1592d33d27a0b01a2633e66ecf646791e15fba72",
+                  "0280e233a6eadff132ac99bea28deaa086d6f405e1f4f5cc34f4e7f19e1c1526",
+                  "6f5170b0290f13f454fd2bb381acb64556884cad38700177309caa94631e4b57",
+                  "794776c891d94a7a1c6d900493a329e58e302e957bc15d78e0137beccc4d0bcd",
+                  "14f8ba756cb20b87f9954f837b9343eedbcfd8b9326c5c46c186ca93574f98ed",
+                  "5afd8dbf7ca42fd7583e61538fb588fbcaf3f805d7c8f0d1eecf3377fd2cce59",
+                  "15241b077e028b661bec35a0ccbfc53e226aa250cbcc493773d1f46e70c7cefa",
+                  "636096ab366a90d6062d29191b5efd3dcfb82e887823e7678336e69ebb43ca85",
+                  "625111c77bc6e019b7cdfa216e8d2d3db36f76857557862ad81d089e26c89e22",
+                  "d17a5284a7aa70e515f03ded0322ae65ade0f85dca91ff06451403152943d85e",
+                  "a9a986124a2c9932d2e6daf65e767805b6e25fd86732b61613614d9cc0f99018",
+                  "c3fadf02994655a0105ccc499eab7f551ff0a115a8fd633ead2f4eb277fe9869",
+                  "19b8060e7f5433828daae45188bf31ff0f07e0906baed14cf97ec4f8a8919125",
+                  "f28faf15389ab62dc48c3019d838414eaa9a7270c2167ad0fde85624888d4cc1",
+                  "a41b44fb942f15507d6b4d033a99797d7cdd234d660642dd897f080846336d76",
+                  "e80d8c1b5759f02c5b9fd40d57cdfa0d2a7f933505cdf298d567e911bd24ef01",
+                  "a34f652d622acb74a72a79526bbffb6994af0b7b0861dffc3374c0cfe4d0387d",
+                  "f7b5d2370bda3e01bef42927eee5849680efaa42d2a970cbbe7d300b864da2c0",
+                  "7fb5e4ce146b229b636c75cba4023a0c1160fe0ac11844aa9f3a20600e773375",
+                  "14d9b48dbb377485c9655cd486d277bbe3e634a560871108e8cf4997d2555a4f",
+                  "c869f0d841078a16515f7a22ecf39c547934e7e7bef8b5c1d645aeaaf2d8aa48",
+                  "d0400d6134cb0ab4a3a7af10b28e8a378645390e5b5f1ad69213e1b7495fbacc",
+                  "3fd693064a53f55cce8c3cd028aabd4bd98a5fffe383828e20b958a257429186",
+                  "c717b87614cc170c2226bbfb91f93d935a8d2196ab280c1e83b6f8fc81f7e350",
+                  "395da533c46d0225ecdd58059a2f403e84c1f10315f4e1c30a7a777d45502caa",
+                  "2aaa470cb0b570b3deaa7f973bc82e8f6952b40f798f3c7e415ceb8e4372ca4e",
+                  "bb76a4933edd3b5251c49e53143ca7ae9cb742974b33e84d6063a9ea4d78fcbb",
+                  "90bfb925804e7ef81e269f1a28d718c1a9d0ee15811195bc5764ea6cb605853e",
+                  "12e287f2ef12dabcf046626b965eee9baec2e7e2586bdb955677745d7903c6b7",
+                  "d4953210d5bc2206d0f484682f671c3ad8773c29a2de1717f15fa6c9aef2a15a",
+                  "0f24f7d88af6aedbb9a96fafc42c355d720c895ea4b05e01374d896c9be53360",
+                  "0980a2f988b99fd52d9d88520955d7ecbbe7cef09ca909592091e1b5bf5ec683",
+                  "75d702aae4bf1a09c00658252f1a9c59e2e6848623bc2056375347ee11f72edc",
+                  "936850e2b6fcc62e3a7717e4d12740a14ee2bf56a33ed9351062e5b66605f1ca",
+                  "1ea875e286eb0455eec83745399e3f8276991aea31bb719a17896a27071ed711",
+                  "04823a04b67e9ac47db13316bce0cf99cdb4984cd05412728b3bc3302d5c5f30",
+                  "9e49e33f477db3723c3dca040a20fef9043adc426e79f389a4a68d0b67eb6918",
+                  "ca7dd509a8a2bfd4965da8122dd3b5c7c017e38c65465b9dac01d97b395af00a",
+                  "c4a3e6b742d0b757cc6b799edea40b603c3b6896676fb68db59331793da744b9",
+                  "3e36b9486c6f6eb3cda1d7d20115e26b909129173a0fc930ace57be75171c5e3",
+                  "0bf3e27bf0772510dcda6f7761673a6302432585ae53b2ac3fbd48d0b17236fb",
+                  "a5a83554597fbfb3b8badd7f2c56d0178f79ebcd248e26b87aefa54b7c21215a",
+                  "a8f5d470cbd5e253d31d78473477985c87a9566723014e8d0bce05e4986bcb4f"
+                ],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "field",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetBool",
+                    "usr": "c:@S@idDict@F@SetBool#*1C#b#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "enabled",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "mission.scripted-movement.sp.2",
+          "mode": "sp",
+          "label": "Change knockback policy across jump ownership",
+          "relationship": "common",
+          "jk2": [
+            {
+              "symbol": "game/Q3_Interface.cpp:Q3_SetNoKnockback"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/Q3_Interface.cpp:Q3_SetNoKnockback"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor",
+              "descriptor": {
+                "file": "src/game/jkx/ai/NPC.cpp",
+                "function": "jkxNPC::Event_SetActor",
+                "usr": "c:@S@jkxNPC@F@Event_SetActor#*1C#f#",
+                "kind": "If",
+                "context": [
+                  "CXXMethod",
+                  "Compound",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Compound",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else"
+                ],
+                "line": 2941,
+                "column": 10,
+                "endLine": 2947,
+                "endColumn": 4,
+                "provisional": false,
+                "fingerprint": "cf7be3226986287fd8481b868663276938ff67f0e0cf396e6ad8c95f7b874e37",
+                "structure": "ea9c1c788716f72fcd80fe431ba7b44e74018cda3f192c85b2ee7ad7725d5733",
+                "before": "a4296bd8bb08a4001f440175ff2ea230ce8aea542ae2046b442731089bf46012",
+                "after": "f2418cdc4bd57b8de31d4d6d74631f250eff662eaa515c2f26b8b666823e8ee9",
+                "guards": [
+                  "a87dac1152855081289a9d4c21d2f1cb8acb09fc524c4a729a15fed46474c6d2",
+                  "977c155ed62ff94336fddaafca4b3dd0667543e71ff510da0ab9263e3ec673b3",
+                  "94e921124565b92ed67f878713818b48829aed14aa4079dcb0aed51213cbb453",
+                  "c181e4f765bc44afe791549c1592d33d27a0b01a2633e66ecf646791e15fba72",
+                  "0280e233a6eadff132ac99bea28deaa086d6f405e1f4f5cc34f4e7f19e1c1526",
+                  "6f5170b0290f13f454fd2bb381acb64556884cad38700177309caa94631e4b57",
+                  "794776c891d94a7a1c6d900493a329e58e302e957bc15d78e0137beccc4d0bcd",
+                  "14f8ba756cb20b87f9954f837b9343eedbcfd8b9326c5c46c186ca93574f98ed",
+                  "5afd8dbf7ca42fd7583e61538fb588fbcaf3f805d7c8f0d1eecf3377fd2cce59",
+                  "15241b077e028b661bec35a0ccbfc53e226aa250cbcc493773d1f46e70c7cefa",
+                  "636096ab366a90d6062d29191b5efd3dcfb82e887823e7678336e69ebb43ca85",
+                  "625111c77bc6e019b7cdfa216e8d2d3db36f76857557862ad81d089e26c89e22",
+                  "d17a5284a7aa70e515f03ded0322ae65ade0f85dca91ff06451403152943d85e",
+                  "a9a986124a2c9932d2e6daf65e767805b6e25fd86732b61613614d9cc0f99018",
+                  "c3fadf02994655a0105ccc499eab7f551ff0a115a8fd633ead2f4eb277fe9869",
+                  "19b8060e7f5433828daae45188bf31ff0f07e0906baed14cf97ec4f8a8919125",
+                  "f28faf15389ab62dc48c3019d838414eaa9a7270c2167ad0fde85624888d4cc1",
+                  "a41b44fb942f15507d6b4d033a99797d7cdd234d660642dd897f080846336d76",
+                  "e80d8c1b5759f02c5b9fd40d57cdfa0d2a7f933505cdf298d567e911bd24ef01",
+                  "a34f652d622acb74a72a79526bbffb6994af0b7b0861dffc3374c0cfe4d0387d",
+                  "f7b5d2370bda3e01bef42927eee5849680efaa42d2a970cbbe7d300b864da2c0",
+                  "7fb5e4ce146b229b636c75cba4023a0c1160fe0ac11844aa9f3a20600e773375",
+                  "14d9b48dbb377485c9655cd486d277bbe3e634a560871108e8cf4997d2555a4f",
+                  "c869f0d841078a16515f7a22ecf39c547934e7e7bef8b5c1d645aeaaf2d8aa48",
+                  "d0400d6134cb0ab4a3a7af10b28e8a378645390e5b5f1ad69213e1b7495fbacc",
+                  "3fd693064a53f55cce8c3cd028aabd4bd98a5fffe383828e20b958a257429186",
+                  "c717b87614cc170c2226bbfb91f93d935a8d2196ab280c1e83b6f8fc81f7e350",
+                  "395da533c46d0225ecdd58059a2f403e84c1f10315f4e1c30a7a777d45502caa",
+                  "2aaa470cb0b570b3deaa7f973bc82e8f6952b40f798f3c7e415ceb8e4372ca4e",
+                  "bb76a4933edd3b5251c49e53143ca7ae9cb742974b33e84d6063a9ea4d78fcbb",
+                  "90bfb925804e7ef81e269f1a28d718c1a9d0ee15811195bc5764ea6cb605853e",
+                  "12e287f2ef12dabcf046626b965eee9baec2e7e2586bdb955677745d7903c6b7",
+                  "d4953210d5bc2206d0f484682f671c3ad8773c29a2de1717f15fa6c9aef2a15a",
+                  "0f24f7d88af6aedbb9a96fafc42c355d720c895ea4b05e01374d896c9be53360",
+                  "0980a2f988b99fd52d9d88520955d7ecbbe7cef09ca909592091e1b5bf5ec683",
+                  "75d702aae4bf1a09c00658252f1a9c59e2e6848623bc2056375347ee11f72edc",
+                  "936850e2b6fcc62e3a7717e4d12740a14ee2bf56a33ed9351062e5b66605f1ca",
+                  "1ea875e286eb0455eec83745399e3f8276991aea31bb719a17896a27071ed711",
+                  "04823a04b67e9ac47db13316bce0cf99cdb4984cd05412728b3bc3302d5c5f30",
+                  "9e49e33f477db3723c3dca040a20fef9043adc426e79f389a4a68d0b67eb6918",
+                  "ca7dd509a8a2bfd4965da8122dd3b5c7c017e38c65465b9dac01d97b395af00a",
+                  "c4a3e6b742d0b757cc6b799edea40b603c3b6896676fb68db59331793da744b9",
+                  "3e36b9486c6f6eb3cda1d7d20115e26b909129173a0fc930ace57be75171c5e3",
+                  "0bf3e27bf0772510dcda6f7761673a6302432585ae53b2ac3fbd48d0b17236fb",
+                  "a5a83554597fbfb3b8badd7f2c56d0178f79ebcd248e26b87aefa54b7c21215a",
+                  "a8f5d470cbd5e253d31d78473477985c87a9566723014e8d0bce05e4986bcb4f",
+                  "464d92e5a4d23d43fbe44ebeeea3869ca1ff51ccc4cda04eb2c19cec9a06a159"
+                ],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "field",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FindKey",
+                    "usr": "c:@S@idDict@F@FindKey#*1C#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetBool",
+                    "usr": "c:@S@idDict@F@SetBool#*1C#b#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "enabled",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "noknockback",
+                    "usr": "c:@S@idEntity@S@entityFlags_s@FI@noknockback"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fl",
+                    "usr": "c:@S@idEntity@FI@fl"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "enabled",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/sp/script/PlayerEvents.inl:idPlayer::Event_SetActor",
+              "descriptor": {
+                "file": "src/game/jkx/sp/script/PlayerEvents.inl",
+                "function": "idPlayer::Event_SetActor",
+                "usr": "c:@S@idPlayer@F@Event_SetActor#*1C#f#",
+                "kind": "If",
+                "context": [
+                  "CXXMethod",
+                  "Compound",
+                  "If",
+                  "Compound"
+                ],
+                "line": 25,
+                "column": 3,
+                "endLine": 29,
+                "endColumn": 4,
+                "provisional": false,
+                "fingerprint": "26d02abcfa274518474fe69e83ccf0cb2f8b5e9c68ff63f428290a6d27637d22",
+                "structure": "37f562878c9a2d395d40bbf1feeb369ba2e921c54ce0194673bcf5983b938620",
+                "before": "93193cdc4631335f2e44905abc5815826a0ee48fff984d10ff6d209903391d38",
+                "after": "63741b436f1b60fd1d470ef082ab8b6f49327d9d02cc5d2a34197066a347be7d",
+                "guards": [
+                  "e142ebb7505e177a5f71f0a6364b0a008300e55c6f26119ef9f05ce9060ec976"
+                ],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "field",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "noknockback",
+                    "usr": "c:@S@idEntity@S@entityFlags_s@FI@noknockback"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fl",
+                    "usr": "c:@S@idEntity@FI@fl"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "value",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ReturnInt",
+                    "usr": "c:@S@idThread"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "mixed",
+              "notes": "NPC setters share a dispatch function. The player also has a dedicated knockback branch.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-actor-setter-review",
+              "bindings": {
+                "game/Q3_Interface.cpp:Q3_SetNoFallToDeath": [
+                  "src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor"
+                ],
+                "game/Q3_Interface.cpp:Q3_SetNoKnockback": [
+                  "src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor",
+                  "src/game/jkx/sp/script/PlayerEvents.inl:idPlayer::Event_SetActor"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Fall anticipation consults the NPC flag. Knockback uses the actor flag or the saved post-jump value.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-actor-setter-review"
+            },
+            "behavior": {
+              "result": "matched",
+              "notes": "The setters independently control anticipation and knockback. No blanket immunity to impact damage or direct impulses is implied.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-actor-setter-review"
+            }
+          },
           "source": [
             "game/Q3_Interface.cpp:Q3_SetNoFallToDeath",
             "game/Q3_Interface.cpp:Q3_SetNoKnockback"
@@ -3308,7 +4426,32 @@
           "reference": "jkx-mission-source-inventory.md"
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "mixed",
+              "notes": "NPC setters share a dispatch function. The player also has a dedicated knockback branch.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-actor-setter-review",
+              "bindings": {
+                "game/Q3_Interface.cpp:Q3_SetNoFallToDeath": [
+                  "src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor"
+                ],
+                "game/Q3_Interface.cpp:Q3_SetNoKnockback": [
+                  "src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor",
+                  "src/game/jkx/sp/script/PlayerEvents.inl:idPlayer::Event_SetActor"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Fall anticipation consults the NPC flag. Knockback uses the actor flag or the saved post-jump value.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-actor-setter-review"
+            },
+            "behavior": {
+              "result": "matched",
+              "notes": "The setters independently control anticipation and knockback. No blanket immunity to impact damage or direct impulses is implied.",
+              "evidence": "jkx-mission-source-inventory.md#shared-sp-actor-setter-review"
+            }
+          },
           "source": [
             "game/Q3_Interface.cpp:Q3_SetNoFallToDeath",
             "game/Q3_Interface.cpp:Q3_SetNoKnockback"
