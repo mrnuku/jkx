@@ -16722,7 +16722,7 @@
           ],
           "reviewed": ["game/ai_main.c:BotAISetupClient", "game/ai_util.c:BotUtilizePersonality", "game/g_bot.c:G_AddBot", "game/g_bot.c:G_LoadBots"],
           "classification": "specialized",
-          "owner": "src/game/jkx/jk2mp/ai/BotPersonality.cpp:jkxBotPersonality::Select",
+          "owner": "src/game/jkx/mp/ai/Bot.cpp:jkxBot::SelectProfile",
           "status": {
             "decision": "partial"
           },

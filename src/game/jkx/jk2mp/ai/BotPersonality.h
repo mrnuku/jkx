@@ -1,12 +1,8 @@
 #pragma once
 
-class rvBot;
-
 class jkxBotPersonality {
 public:
-	static const idDict *Find( const char *name );
 	static void ApplyForceRanks( idPlayer &player );
-	static const char *Select( const char *name, const rvBot *bots );
 	static jkxBotPersonality &ForClient( int slot );
 	static void Reset( int slot );
 	static bool PassLovedOneCheck( int slot, int other );
