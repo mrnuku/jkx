@@ -40,6 +40,13 @@ entityDef secret {
 	"secret" "1"
 }
 
+entityDef siege_target {
+	"editor_mins" "-4 -4 -4"
+	"editor_maxs" "4 4 4"
+	"editor_color" "1 0.65 0.2"
+	"spawnclass" "jkxSiegeTarget"
+}
+
 entityDef relay {
 	"editor_mins" "-4 -4 -4"
 	"editor_maxs" "4 4 4"
