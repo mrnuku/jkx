@@ -470,6 +470,19 @@ static bool WriteCampaignTrigger( const bspView_t &bsp, const mapScriptRunner_t 
 	out.Text( "\"\n\"delay\" \"" );
 	out.Scalar( trigger.delay );
 	out.Text( "\"\n" );
+	if ( settings.multiplayerArena && trigger.relayTarget[ 0 ] ) {
+		for ( int i = 0; i < settings.scriptRunnerCount; i++ ) {
+			const mapScriptRunner_t &mover = settings.scriptRunners[ i ];
+			if ( !( mover.slidingDoor || mover.platform ) || idStr::Icmp( mover.targetName, trigger.relayTarget ) ) {
+				continue;
+			}
+			out.Text( "\"target" );
+			out.Integer( mover.sourceEntity );
+			out.Text( mover.platform ? "\" \"q3_plat_" : "\" \"q3_door_" );
+			out.Integer( mover.sourceEntity );
+			out.Text( "\"\n" );
+		}
+	}
 	if ( trigger.triggerExitTarget[ 0 ] != '\0' ) {
 		out.Text( "\"exit_target\" \"" );
 		out.Text( trigger.triggerExitTarget );
@@ -3071,7 +3084,9 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				spawn = "{\n\"classname\" \"toggle_floor\"\n\"aas_walkable\" \"1\"\n\"toggle_actor_clip\" "
 						"\"1\"\n\"name\" \"q3_usable_";
 			}
-			if ( runner.slidingDoor ) {
+			if ( runner.platform ) {
+				spawn = "{\n\"classname\" \"func_plat\"\n\"name\" \"q3_plat_";
+			} else if ( runner.slidingDoor ) {
 				spawn = "{\n\"classname\" \"func_door\"\n\"name\" \"q3_door_";
 			} else if ( runner.scriptedMover ) {
 				spawn = "{\n\"classname\" \"func_mover\"\n\"name\" \"q3_mover_";
@@ -3100,7 +3115,8 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 			if ( placedBrushMover ) {
 				out.Text( runner.placedModel );
 			} else if ( editable ) {
-				out.Text( runner.slidingDoor	 ? "q3_door_"
+				out.Text( runner.platform		 ? "q3_plat_"
+						  : runner.slidingDoor	 ? "q3_door_"
 						  : runner.scriptedMover ? "q3_mover_"
 						  : runner.breakable	 ? "q3_breakable_"
 												 : "q3_usable_" );
@@ -3132,7 +3148,20 @@ bool WriteCollisionMap( const bspView_t &bsp, int modelIndex, idFile &file, cons
 				out.VectorKey( "maxs", maximum );
 				out.Text( thinProxy ? "\"breakable_thin\" \"1" : "\"forcefield\" \"1" );
 			}
-			if ( runner.scriptedMover ) {
+			if ( settings.multiplayerArena && ( runner.slidingDoor || runner.platform ) && runner.delay > 0 ) {
+				out.Text( "\"\n\"openWait\" \"" );
+				out.Scalar( runner.delay );
+			}
+			if ( runner.platform ) {
+				out.Text( "\"\n\"height\" \"" );
+				out.Scalar( runner.platformHeight );
+				out.Text( "\"\n\"speed\" \"" );
+				out.Scalar( runner.doorSpeed );
+				out.Text( "\"\n\"damage\" \"" );
+				out.Scalar( runner.doorDamage );
+				out.Text( "\"\n\"accel_time\" \"0\"\n\"decel_time\" \"0\"\n\"wait\" \"1\"\n\"no_touch\" \"" );
+				out.Text( runner.targetName[ 0 ] ? "1" : "0" );
+			} else if ( runner.scriptedMover ) {
 				out.Text( runner.collisionOnlyMover ? "\"\n\"cinematic\" \"1\"\n" : "\"\n" );
 				out.VectorKey( "origin", runner.origin );
 				if ( runner.inactive ) {

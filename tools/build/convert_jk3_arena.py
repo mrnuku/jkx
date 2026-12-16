@@ -53,6 +53,39 @@ def model_cubes(game, installed, keys):
                 yield f"{base}_{axis}.tga"
 
 
+def validate_lifts(source, text):
+    """Match CTF1 movers and native target links against the converter's entity inventory."""
+    movers = {}
+    links = 0
+    fields = {entity["id"]: dict(entity["pairs"]) for entity in source["entities"]}
+    for index, row in fields.items():
+        kind = row.get("classname")
+        if kind not in ("func_door", "func_plat"):
+            continue
+        name = f"q3_{kind[5:]}_{index}"
+        marker = f'"classname" "{kind}"\n"name" "{name}"\n"model" "{name}"'
+        if text.count(marker) != 1:
+            raise ValueError(f"Missing or duplicate lift {name}")
+        block = text.split(marker)[1].split("\n{", 1)[0]
+        attrs = dict(re.findall(r'^"([^"]+)" "([^"]*)"', block, re.M))
+        flags = int(row.get("spawnflags", 0))
+        if (int(attrs.get("crusher", 0)) != bool(flags & 4)
+                or int(attrs.get("start_open", 0)) != bool(flags & 1)
+                or float(attrs["speed"]) != float(row["speed"])):
+            raise ValueError(f"Lift settings mismatch on {name}")
+        if row.get("targetname"):
+            movers.setdefault(row["targetname"].lower(), []).append((index, name))
+    for index, row in fields.items():
+        if row.get("classname") != "trigger_multiple":
+            continue
+        for target, name in movers.get(row.get("target", "").lower(), ()):
+            marker = f'"name" "q3_trigger_{index}"'
+            if text.count(marker) != 1 or f'"target{target}" "{name}"' not in text.split(marker)[1].split("\n{", 1)[0]:
+                raise ValueError(f"Trigger {index} does not activate {name}")
+            links += 1
+    print(f"Validated {sum(map(len, movers.values()))} named movers and {links} trigger connections")
+
+
 def validate_starts(maps, stem):
     source = json.loads((maps / f"{stem}.entities.json").read_text(encoding="utf-8"))
     roles = {"info_player_deathmatch", "info_player_duel", "info_player_duel1", "info_player_duel2"}
@@ -68,6 +101,8 @@ def validate_starts(maps, stem):
     for team, role in re.findall(r'"classname" "info_player_team"\n"team" "(\w+)"\n"arena_start" "(\w+)"', text):
         if teams.get(role) != team:
             raise ValueError(f"{stem}: {role} assigned to {team}")
+    if stem == "ctf1":
+        validate_lifts(source, text)
     if stem.startswith("ctf"):
         for side, kind in (("red", "marine"), ("blue", "strogg")):
             key = f"team_CTF_{side}flag"
@@ -178,7 +213,7 @@ def refresh(args):
             parked.append((path, target))
         for step in ("scene", "compile", "grid"):
             subprocess.run([sys.executable, __file__, "--q4", str(args.q4), "--academy", str(args.academy),
-                            "--map", stem, step], check=True)
+                            "--map", stem, "--timeout", str(args.timeout), step], check=True)
         for key in previous:
             if key.startswith("textures/jkx/") or key.startswith(("maps/", "env/", "lights/")):
                 continue

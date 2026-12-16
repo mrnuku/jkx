@@ -10519,7 +10519,7 @@ static const char *AcademyCinematicCast( const entityView_t &entities, const ent
 	return NULL;
 }
 
-static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const char *scene,
+static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const char *scene, bool multiplayer,
 								campaignRunners_t &campaign, uint64_t &work ) {
 	entityView_t	 entities;
 	entitySettings_t limits;
@@ -10578,7 +10578,8 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 		const bool breakable  = entities.Equal( *type, "func_breakable" );
 		const bool hurt		  = entities.Equal( *type, "trigger_hurt" );
 		const bool door			= entities.Equal( *type, "func_door" );
-		const bool brush		= usable || mover || trigger || breakable || hurt || door;
+		const bool platform		= multiplayer && entities.Equal( *type, "func_plat" );
+		const bool brush		= usable || mover || trigger || breakable || hurt || door || platform;
 		if ( !cast && !counter && !howler && !trooper && !fx && !brush && !activate && !checkpoint && !rosh &&
 			 !placed && !tag && !exit && !goal && !entities.Equal( *type, "target_scriptrunner" ) ) {
 			continue;
@@ -10647,7 +10648,40 @@ static bool ReadAcademyScenery( const bspView_t &bsp, assetSet_t &assets, const 
 			if ( !found ) {
 				flags = 0;
 			}
-			if ( door ) {
+			if ( platform ) {
+				if ( flags || !entities.Scalar( i, "height", runner.platformHeight, found ) ) {
+					return false;
+				}
+				if ( !found ) {
+					float lip;
+					if ( !entities.Scalar( i, "lip", lip, found ) ) {
+						return false;
+					}
+					runner.platformHeight = model.maximum[ 2 ] - model.minimum[ 2 ] - ( found ? lip : 8 );
+				}
+				if ( !entities.Scalar( i, "speed", runner.doorSpeed, found ) ) {
+					return false;
+				}
+				runner.doorSpeed = found ? runner.doorSpeed : 200;
+				if ( !entities.Scalar( i, "dmg", runner.doorDamage, found ) ) {
+					return false;
+				}
+				runner.doorDamage = found ? runner.doorDamage : 2;
+				if ( !entities.Scalar( i, "delay", runner.delay, found ) ) {
+					return false;
+				}
+				runner.delay	   = found ? runner.delay * 0.001f : 0;
+				runner.platform	   = true;
+				runner.usableModel = modelIndex;
+			} else if ( door ) {
+				if ( multiplayer && ( flags == 1 || flags == 4 || flags == 5 ) ) {
+					runner.doorStartOpen = ( int( flags ) & 1 ) != 0;
+					runner.doorCrusher	 = ( int( flags ) & 4 ) != 0;
+					flags				 = 0;
+				}
+				if ( multiplayer && !entities.Scalar( i, "delay", runner.delay, found ) ) {
+					return false;
+				}
 				runner.doorToggle = flags == 8;
 				if ( ( flags != 0 && !runner.doorToggle ) || runner.scriptTargetName[ 0 ] || runner.relayTarget[ 0 ] ||
 					 entities.Find( i, "team" ) || entities.Find( i, "angles" ) ) {
@@ -12143,7 +12177,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				return;
 			}
 		} else if ( outputNamespace.academy && modelIndex == 0 && !refreshMap &&
-					!ReadAcademyScenery( bsp, assets, stem, campaign, remainingWork ) ) {
+					!ReadAcademyScenery( bsp, assets, stem, !arena.longName.IsEmpty( ), campaign, remainingWork ) ) {
 			common->Warning( "jkxQ3Convert: Academy scene preparation failed" );
 			return;
 		}
