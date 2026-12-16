@@ -4946,7 +4946,7 @@
           "fixture": "tools/tests/jkx_mp_prediction.py",
           "reference": "jkx-weapon-source-inventory.md#academy-multiplayer-punches",
           "status": {"sequence": "partial", "contact": "partial"},
-          "notes": "FFA2 checked two-client torso alternation and cadence. Ordinary on-foot attacks only. Heavy Siege classes, broken arms and private duel filters remain open."
+          "notes": "FFA2 checked two-client torso alternation and cadence. Academy Pit checked both hits and zero armor loss at initial hull overlap. Ordinary on-foot attacks only. Heavy Siege classes, broken arms and private duel filters remain open."
         }
       }
     },
