@@ -1627,6 +1627,9 @@ private:
 				Require(pathIds.insert(shape.id).second,paths[i]["id"],p+"/id","Duplicate path ID within vector node");
 				result.paths.push_back(std::move(shape));
 			}
+			if (!result.paths.empty()) {
+				result.sharedPaths = std::make_shared<const std::vector<VectorPath>>(result.paths);
+			}
 		} else Require(!value.isMember("paths") && !value.isMember("symbol"),value,path,"Paths and symbols require a vector node");
 		if (value.isMember("mask")) {
 			const auto& mask = value["mask"]; const auto p = path+"/mask";
@@ -1640,6 +1643,9 @@ private:
 				auto shape = ReadPath(mask["paths"][i],at,true);
 				Require(ids.insert(shape.id).second,mask["paths"][i]["id"],at+"/id","Duplicate path ID within mask");
 				result.mask->push_back(std::move(shape));
+			}
+			if (!result.mask->empty()) {
+				result.sharedMask = std::make_shared<const std::vector<VectorPath>>(*result.mask);
 			}
 		}
 		if (value.isMember("properties")) {
@@ -2108,7 +2114,7 @@ void MarkupNode(const Node& node, std::string& output) {
 	if (const auto css = NodeBackdropFilterCss(node); !css.empty()) { output += "backdrop-filter:"; output += css; output += ';'; }
 	for (const auto& [name,value] : node.properties) if (name != "text") {
 		if (name == "opacity") { if (value.data[0] < 1) { output += "filter:opacity("; output += value.Css(); output += ");"; } }
-		else if (name == "backdrop-blur" || name == "backdrop-saturate" || name == "backdrop-streak" || BackdropFaultIndex(name) >= 0 || BackdropDeathIndex(name) >= 0) continue; // Folded into backdrop-filter.
+		else if (name == "backdrop-blur" || name == "backdrop-saturate" || name == "backdrop-streak" || BackdropFaultIndex(name) >= 0 || BackdropDeathIndex(name) >= 0 || BackdropWakeIndex(name) >= 0) continue; // Folded into backdrop-filter.
 		else if (name == "image") { if (!HasImageCoordinates(node)) { output += "decorator:"; output += ImageDecorator(node,value.text); output += ';'; } }
 		else if (name == "image-offset-x" || name == "image-offset-y" || name == "image-scale-x" || name == "image-scale-y") continue;
 		else if (name == "image-fit" || name == "image-align-x" || name == "image-align-y" || name == "image-blend") continue; // Folded into the decorator.

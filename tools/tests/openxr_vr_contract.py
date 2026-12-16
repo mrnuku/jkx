@@ -27,6 +27,9 @@ Pins what keeps VR safe to ship without a headset in CI:
   input, and every action name the runtime shows is localised;
 - both game modules draw the aim marker into each eye between its 3D pass and
   its fade;
+- every view, a headset's eyes, a stereoscopic display's eyes and the window,
+  hands the underwater state over before its 3D pass and washes the world it
+  drew under the HUD;
 - a stereo frame shares view-independent work between the eyes and keeps
   eye-dependent work per eye (VR-04): the second eye emits the first eye's
   world-GUI quads, a remote camera renders once per frame, and mirror,
@@ -59,6 +62,15 @@ def read(relative: str) -> str:
 def require(text: str, token: str, label: str) -> None:
     if token not in text:
         raise AssertionError(f"{label}: missing {token!r}")
+
+
+def require_order(text: str, tokens: tuple[str, ...], label: str) -> None:
+    at = 0
+    for token in tokens:
+        found = text.find(token, at)
+        if found < 0:
+            raise AssertionError(f"{label}: missing {token!r}, or out of order")
+        at = found + len(token)
 
 
 def check_build() -> None:
@@ -103,6 +115,8 @@ def check_abi() -> None:
     if slots.index("RendererDeviceEvent") > slots.index("TakeFrameInputClocks"):
         raise AssertionError("frame timing services must append after the device lifetime service")
     vr_start = slots.index("RecordFrameInputToSwap") + 1
+    if slots[vr_start + 3:] != ["ResolveInteractiveScreenshotTarget", "NotifyScreenshotSaved", "GenerateEvents"]:
+        raise AssertionError(f"Unexpected renderer service order {slots[vr_start + 3:]}")
     if slots[vr_start:vr_start + 3] != ["CreateVulkanInstanceForVR", "GetVulkanPhysicalDeviceForVR", "CreateVulkanDeviceForVR"]:
         raise AssertionError("the Vulkan VR services must retain their order")
 
@@ -405,7 +419,7 @@ def check_engine() -> None:
     # not saved, and the body yaw a load resets returns with the first VR usercmd
     require(player, "\tvrVehicleSeatPending = true;\n\tvrRoomScaleStepTime = -1;",
             "a restored seat waits to face the vehicle's eye")
-    require(player, "if ( stereo && vrVehicleSeatPending && !UsesJediMovementBounds() && ( usercmd.buttons & BUTTON_VRAIM ) != 0 ) {\n\t\tFaceVRVehicleSeat( vehicle, position, frame );",
+    require(player, "if ( stereo && vrVehicleSeatPending && !UsesJediMovementBounds( ) && ( usercmd.buttons & BUTTON_VRAIM ) != 0 ) {\n\t\tFaceVRVehicleSeat( vehicle, position, frame );",
             "the restored seat faces the vehicle's eye once VR drives the usercmd")
     # room scale moves the tracking space a whole step at once; the eye drawn a
     # tic behind the body carries the rest of the step (one game module, both modes)
@@ -464,7 +478,7 @@ def check_engine() -> None:
     require(read("src/framework/UsercmdGen.cpp"), "cmd.buttons |= BUTTON_VRAIM;", "a tracked aim marks its usercmds")
     for module in ("src/game/Player.cpp",):
         player = read(module)
-        guard = "!UsesJediMovementBounds() && " if module == "src/game/Player.cpp" else ""
+        guard = "!UsesJediMovementBounds( ) && " if module == "src/game/Player.cpp" else ""
         require(player, "if ( " + guard + "( usercmd.buttons & BUTTON_VRAIM ) != 0 ) {\n\t\tdelta.pitch = 0.0f;",
                 f"{module} keeps no pitch offset on a tracked aim")
         require(player, "if ( !vrAim && !centerView.IsDone( gameLocal.time ) ) {",
@@ -483,9 +497,9 @@ def check_engine() -> None:
             "the hand-held view model is drawn at vr_weaponScale")
     require(read("src/game/Player.cpp"), "barrel, grip * GetVRWeaponScale(), origin, axis );",
             "the scaled gun still meets the hand at its grip")
-    for call in ("VRBody_AimViewArm( arm, ( elbow - origin ) * toModel, vrArmJoints );\n\t\t\tShortenVRViewForearm( arm, scale, vrArmJoints );",
-                 "VRBody_AimViewArm( arm, ( elbow - origin ) * toModel, vrArmJoints );\n\t\t\tShortenVRViewForearm( arm, scale, vrArmJoints );\n\t\t}\n\t\t// The free hand's index fingertip as drawn"):
-        require(read("src/game/Weapon.cpp"), call, "each scaled forearm is pressed back to the length its elbow was solved for")
+    for call in ("VRBody_FoldViewArm( arm, ( elbow - origin ) * toModel, vrArmJoints );",
+                 "if ( owner->SolveVRViewArm( offHand, wristWorld, forwardWorld, upWorld, elbow ) ) {\n\t\t\tVRBody_FoldViewArm( arm, ( elbow - origin ) * toModel, vrArmJoints );\n\t\t}"):
+        require(read("src/game/Weapon.cpp"), call, "each view arm's forearm and shoulder joints fold cleanly behind the wrist for the body's full arm")
     # the menu pointer is a controller: its motion and clicks keep controller prompts
     key_input = read("src/framework/KeyInput.cpp")
     require(key_input, "key_lastInputFamily = VR_HasInputFocus() ? KEY_INPUT_FAMILY_CONTROLLER : KEY_INPUT_FAMILY_DESKTOP;",
@@ -546,6 +560,26 @@ def check_engine() -> None:
         # a zoom magnifies each eye by the weapon's own ratio; the dot alone marks it
         require(read(module), "const float zoomScale = player->VRZoomScale();",
                 f"{module} magnifies the eyes for a weapon's zoom")
+    # every view hands the underwater state over before its 3D pass, which latches it, and washes the
+    # world it drew under the HUD: a headset's eyes, a stereoscopic display's eyes and the window
+    view = read("src/game/PlayerView.cpp")
+    render = view[view.index("void idPlayerView::RenderPlayerView( idUserInterface *hud, bool menuPaused ) {"):]
+    render = render[:render.index("\n}\n")]
+    require(render, "\t\tLiquidOverlay( eyeLiquidContents, false );\n\t\tVRView( hud, view, vrFrame, vrTrackingYaw );",
+            "a headset's eyes draw after the underwater state is handed over")
+    require_order(render[render.index("\tif ( g_skipViewEffects.GetBool() ) {"):],
+                  ("LiquidOverlay( eyeLiquidContents, false );",
+                   "if ( player->GetInfluenceMaterial() || player->GetInfluenceEntity() ) {",
+                   "DrawPausedScene( hud, view, menuPaused );", "LiquidWash();", "DrawRetainedViewEffects();",
+                   "SingleView( hud, view, RF_GUI_ONLY );", "ScreenFade();"),
+                  "the window's view hands the underwater state to its 3D pass and washes the world under the "
+                  "retained view effects and the HUD")
+    stereo = view[view.index("bool idPlayerView::StereoView("):]
+    require_order(stereo[:stereo.index("\n}\n")],
+                  ("LiquidOverlay( eyeLiquidContents, false );", "for ( int eye = 0; eye < 2; eye++ ) {",
+                   "SingleView( hud, &eyeView, RF_NO_GUI | RF_PRIMARY_VIEW );", "LiquidWash();",
+                   "renderSystem->SetVRRenderTarget( -1 );"),
+                  "a stereoscopic display hands the underwater state over before its eyes and washes each eye")
 
     openxr = read("src/sys/openxr/OpenXRSystem.cpp")
     for banned in ("SendInput", "keybd_event", "mouse_event", "XTest"):
@@ -659,8 +693,9 @@ def check_body() -> None:
     require(openxr, "frame.twoHanded = twoHanded;", "the frame says when both hands hold the gun")
     require(read("src/framework/VRSystem.h"), '#include "VRBody.h"', "both game modules see the body solver")
     body = read("src/framework/VRBody.h")
-    for function in ("float VRBody_PoseTrunk", "idVec3 VRBody_Elbow", "void VRBody_PoseUpperArm", "void VRBody_PoseHand",
-                     "void VRBody_FoldArm", "void VRBody_AimViewArm"):
+    for function in ("float VRBody_PoseTrunk", "idVec3 VRBody_Elbow", "idVec3 VRBody_ArmElbow",
+                     "void VRBody_PoseUpperArm", "void VRBody_PoseHand", "void VRBody_FoldHand",
+                     "void VRBody_FoldArm", "void VRBody_AimViewArm", "void VRBody_FoldViewArm"):
         require(body, f"ID_INLINE {function}(", "the shared body solver")
     math = read("src/framework/VRMathCore.h")
     native = read("tools/tests/native/VRMathCoreTest.cpp")

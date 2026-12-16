@@ -423,6 +423,10 @@ const int MODERN_GL_MATERIAL_TEXTURE_METALLIC = 4;
 const int MODERN_GL_MATERIAL_TEXTURE_ROUGHNESS = 5;
 const int MODERN_GL_MATERIAL_TEXTURE_AO = 6;
 const int MODERN_GL_MATERIAL_TEXTURE_COUNT = 7;
+// The baked light grid's irradiance, visibility and probe atlases
+// (ModernLightGridGLSL.h reads them from units 7-9).
+const int MODERN_GL_BAKED_GRID_TEXTURE_UNIT = 7;
+const int MODERN_GL_BAKED_GRID_TEXTURE_COUNT = 3;
 // uTextureIndices is a uvec4.  Separate PBR maps deliberately use direct
 // samplers rather than extending that legacy table ABI.
 const int MODERN_GL_MATERIAL_TEXTURE_TABLE_COUNT = 4;
@@ -508,7 +512,9 @@ struct modernClassicPrimitive_t {
 	bool polygonOffset;
 	float polygonOffsetUnits;
 };
-static idList<modernClassicPrimitive_t> rg_modernClassicPrimitives;
+// Grown in large steps: an element is about 800 bytes and the cap is 16384,
+// and each growth copies the whole list.
+static idList<modernClassicPrimitive_t> rg_modernClassicPrimitives( 1024 );
 // REN-02 step 4: the corridor's primitives grouped by light, in ARB2's order
 // (local receivers, then global, then translucent), so a stencil-shadowed light
 // can draw its volumes between them exactly as the classic light loop does.
@@ -687,6 +693,10 @@ struct modernGLSubmitUniformMemo_t {
 	bool	materialFlagsValid;
 	bool	materialEnhancementValid;
 	bool	bakedGridValid;
+	bool	mvpValid;
+	bool	mvValid;
+	bool	projValid;
+	GLint	projMatrixLocation;
 	const LightGrid *bakedGrid;
 	float	debugColor[4];
 	float	localParams[4];
@@ -694,6 +704,9 @@ struct modernGLSubmitUniformMemo_t {
 	float	materialFlags[4];
 	float	materialEnhancement[4];
 	float	bakedGridParams[7][4];
+	float	mvp[16];
+	float	mv[16];
+	float	proj[16];
 };
 static modernGLSubmitUniformMemo_t rg_modernGLSubmitUniformMemo;
 // Programs whose uClassicStage is not identity (REN-02). Uniforms persist per
@@ -1619,11 +1632,15 @@ static GLuint R_ModernGLExecutor_CompileVisibleCompositeProgram( void ) {
 		"		}\n"
 		"	}\n"
 		// Stay within the scene target's FP16 range, including additive overlays.
+		// When tone mapping and HDR debug views are off (uParams.w > 0.5), clamp
+		// the finished preview scene to display [0, 1] before downstream post
+		// passes read _currentRender (matching Vulkan's FMT_RGBA8 preview handoff).
 		// Do not multiply an unused source by zero: infinity * zero is NaN.
 		"	vec3 color = vec3(0.0);\n"
 		"	if (uParams.x > 0.0) color += texture(uDeferredTexture, vTexCoord).rgb * uParams.x;\n"
 		"	if (uParams.y > 0.0) color += texture(uForwardTexture, vTexCoord).rgb * uParams.y;\n"
-		"	color = mix(clamp(color, vec3(0.0), vec3(65504.0)), vec3(0.0), isnan(color));\n"
+		"	vec3 maxColor = vec3(uParams.w > 0.5 ? 1.0 : 65504.0);\n"
+		"	color = mix(clamp(color, vec3(0.0), maxColor), vec3(0.0), isnan(color));\n"
 		"	out_Color = vec4( color, 1.0 );\n"
 		"}\n";
 
@@ -2180,11 +2197,14 @@ static bool R_ModernGLExecutor_DrawPacketUsesLegacySidecarView( const drawPacket
 }
 
 static bool R_ModernGLExecutor_DrawPacketUsesLegacyFeedbackSurface( const drawPacket_t &draw ) {
-	if ( R_ModernGLExecutor_DrawPacketUsesLegacySidecarView( draw ) ) {
+	if ( R_ModernGLExecutor_ViewDefUsesLegacySidecar( draw.viewDef ) ) {
 		return true;
 	}
 	if ( draw.passCategory != RENDER_PASS_AMBIENT ) {
 		return false;
+	}
+	if ( R_ModernGLExecutor_DrawPacketUsesLegacySidecarView( draw ) ) {
+		return true;
 	}
 
 	const idMaterial *material = draw.materialRecord != NULL ? draw.materialRecord->material : NULL;
@@ -2260,6 +2280,18 @@ static void R_ModernGLExecutor_RecordPacketFallbackBlockers( const idScenePacket
 		const int viewIndex = stats.modernVisibleOwnershipBlocker[0] == '\0'
 			? R_ModernGLExecutor_ViewIndexForViewDef( packetFrame, draw.viewDef )
 			: -1;
+		// Mirror/remote-camera subview surfaces in a root view blend a classic
+		// subview target into the main frame and must decline linear HDR whole-view
+		// ownership (matching Vulkan's ambient-stage decline on non-static textures).
+		if ( R_ModernGLExecutor_PBRLinearSceneRequested()
+				&& draw.viewDef != NULL
+				&& !R_ModernGLExecutor_ViewDefUsesLegacySidecar( draw.viewDef )
+				&& ( draw.packetCategory == SCENE_PACKET_CATEGORY_SUBVIEW
+					|| draw.packetCategory == SCENE_PACKET_CATEGORY_REMOTE_CAMERA ) ) {
+			stats.modernVisibleMaterialFallbackDraws++;
+			R_ModernGLExecutor_SetOwnershipBlocker( stats, "draw", viewIndex, draw.passCategory, i, "subview", "subview-linear-scene" );
+			continue;
+		}
 		const bool legacyFeedbackSurface = R_ModernGLExecutor_DrawPacketUsesLegacyFeedbackSurface( draw )
 			|| ( draw.passCategory == RENDER_PASS_AMBIENT
 				&& R_ModernGLExecutor_IsClassicAmbientHandoffSurface( draw.viewDef, draw.legacyDrawSurf ) );
@@ -2384,22 +2416,38 @@ static bool R_ModernGLExecutor_LightingParityProven( int domain ) {
 	return ( R_ModernGLExecutor_LightingParityContract() & domain ) != 0;
 }
 
+static bool R_ModernGLExecutor_ScissorContractSatisfied( void ) {
+	// R_ReadTiledPixels temporarily clears r_useScissor for legacy direct-to-window
+	// tiles whose glScissor calls omit RB_TileOffsetX/Y. ModernGL renders into its
+	// own full-capture FBO with capture-space scissors, so only a caller-disabled
+	// r_useScissor breaks the scissor contract.
+	return r_useScissor.GetBool() || tr.tiledCaptureScissorSuppressed;
+}
+
 static bool R_ModernGLExecutor_MaterialLightingProven( const idScenePacketFrame &packetFrame ) {
 	// Authored PBR has its own tested BRDF, not the classic interaction model.
 	// Qualify every participating receiver before bypassing classic parity;
 	// admitting one PBR material must never approve unrelated stock shading.
 	idStr::Copynz( rg_modernMaterialProofRefusal, "none", sizeof( rg_modernMaterialProofRefusal ) );
-	if ( !r_rendererModernQuality.GetBool() || !r_useScissor.GetBool() ) {
+	if ( !r_rendererModernQuality.GetBool() || !R_ModernGLExecutor_ScissorContractSatisfied() ) {
 		idStr::Copynz( rg_modernMaterialProofRefusal, "quality-or-scissor", sizeof( rg_modernMaterialProofRefusal ) );
 		return false;
 	}
 	// Disabling scissors changes the classic projector contract: its remaining
 	// per-interaction triangle culling is not represented by cluster bounds.
-	// Retain native ownership for this diagnostic/tiled-capture mode.
+	// Retain native ownership for explicit r_useScissor 0 diagnostic mode.
 	bool haveSurface = false;
 	bool haveClassicDiffuse = false;
 	for ( int i = 0; i < packetFrame.NumDrawPackets(); ++i ) {
 		const drawPacket_t &draw = packetFrame.DrawPacket( i );
+		if ( R_ModernGLExecutor_PBRLinearSceneRequested()
+				&& draw.viewDef != NULL
+				&& !R_ModernGLExecutor_ViewDefUsesLegacySidecar( draw.viewDef )
+				&& ( draw.packetCategory == SCENE_PACKET_CATEGORY_SUBVIEW
+					|| draw.packetCategory == SCENE_PACKET_CATEGORY_REMOTE_CAMERA ) ) {
+			idStr::Copynz( rg_modernMaterialProofRefusal, "subview-linear-scene", sizeof( rg_modernMaterialProofRefusal ) );
+			return false;
+		}
 		if ( ( draw.passCategory != RENDER_PASS_AMBIENT && draw.passCategory != RENDER_PASS_ARB2_INTERACTION )
 				|| R_ModernGLExecutor_DrawPacketUsesLegacySidecarView( draw )
 				|| draw.viewDef == NULL || draw.viewDef->viewEntitys == NULL ) {
@@ -3882,8 +3930,9 @@ static bool R_ModernGLExecutor_CommandMaterialColor( const modernGLSubmitCommand
 static void R_ModernGLExecutor_PBREmissiveColorForCommand( const modernGLSubmitCommand_t &command, float color[3] );
 static void R_ModernGLExecutor_MaterialFlagsForCommand( const modernGLSubmitCommand_t &command, float flags[4] );
 static void R_ModernGLExecutor_MaterialEnhancementForCommand( const modernGLSubmitCommand_t &command, float enhancement[4] );
-static void R_ModernGLExecutor_BindTextureGroup( GLuint first, GLsizei count, const GLuint *textures, modernGLExecutorStats_t &stats, bool imageSampling = false );
+static void R_ModernGLExecutor_BindTextureGroup( GLuint first, GLsizei count, const GLuint *textures, modernGLExecutorStats_t &stats, bool imageSampling = false, const GLenum *targets = NULL );
 static bool R_ModernGLExecutor_CommandUsesShadowTextures( const modernGLSubmitCommand_t &command );
+static GLuint R_ModernGLExecutor_ShadowSlotPlaceholderTexture( GLenum target );
 static bool R_ModernGLExecutor_BindModernShadowTextures( GLuint program, modernGLExecutorStats_t &stats );
 static bool R_ModernGLExecutor_SceneMSAAPair( const modernGLExecutorStats_t &stats,
 	const renderGraphResourceHandle_t *&color, const renderGraphResourceHandle_t *&depth );
@@ -5126,6 +5175,9 @@ static bool R_ModernGLExecutor_BindMaterialTextureTable( modernGLExecutorStats_t
 		return false;
 	}
 	GLuint textures[MATERIAL_RESOURCE_TABLE_TEXTURE_ARRAY_CAPACITY];
+	// The table admits only plain 2D images (R_MaterialResourceTable_TextureArrayTableImage),
+	// so the cache can record each unit's 2D binding.
+	GLenum targets[MATERIAL_RESOURCE_TABLE_TEXTURE_ARRAY_CAPACITY];
 	const int clampedCount = Min( textureCount, MATERIAL_RESOURCE_TABLE_TEXTURE_ARRAY_CAPACITY );
 	for ( int i = 0; i < MATERIAL_RESOURCE_TABLE_TEXTURE_ARRAY_CAPACITY; ++i ) {
 		// The GLSL sampler array remains active at its declared size even
@@ -5133,8 +5185,9 @@ static bool R_ModernGLExecutor_BindMaterialTextureTable( modernGLExecutorStats_t
 		// a comparison-enabled depth image in an unused tail slot, which is
 		// invalid for sampler2D. Give every table slot a valid material image.
 		textures[i] = static_cast<GLuint>( textureTable[i < clampedCount ? i : 0] );
+		targets[i] = GL_TEXTURE_2D;
 	}
-	R_ModernGLExecutor_BindTextureGroup( 0, MATERIAL_RESOURCE_TABLE_TEXTURE_ARRAY_CAPACITY, textures, stats, true );
+	R_ModernGLExecutor_BindTextureGroup( 0, MATERIAL_RESOURCE_TABLE_TEXTURE_ARRAY_CAPACITY, textures, stats, true, targets );
 	return true;
 }
 
@@ -5303,8 +5356,11 @@ static bool R_ModernGLExecutor_CommandUsesShadowTextures( const modernGLSubmitCo
 		|| command.shaderKind == MODERN_GL_SHADER_FOG_BLEND;
 }
 
+// bakedGridBindsUnits: the caller binds the baked grid's atlases next
+// (R_ModernGLExecutor_BindBakedGrid), so their units need no placeholder.
 static void R_ModernGLExecutor_BindMaterialTextures( const modernGLSubmitCommand_t &command,
-		modernGLExecutorStats_t &stats, bool forceClassicTextureObjectSampling = false ) {
+		modernGLExecutorStats_t &stats, bool forceClassicTextureObjectSampling = false,
+		bool bakedGridBindsUnits = false ) {
 	GLuint textureIndices[MODERN_GL_MATERIAL_TEXTURE_TABLE_COUNT];
 	const materialResourceTableRecord_t *materialRecord = R_ModernGLExecutor_MaterialRecordForCommand( command );
 	if ( forceClassicTextureObjectSampling ) {
@@ -5392,11 +5448,30 @@ static void R_ModernGLExecutor_BindMaterialTextures( const modernGLSubmitCommand
 	}
 	// Material images own authored wrap/filter/mip/anisotropy state. A sampler
 	// left by a table or post pass must not replace it with linear/clamp.
+	if ( command.textureTableModeLocation >= 0 ) {
+		// uMaterialTextures[] remains active at its full declared capacity even
+		// when uTextureTableMode == 0; give tail slots a valid 2D image so a
+		// prior pass cannot leave an incompatible or comparison-enabled texture.
+		const GLuint fallback2D = R_ModernGLExecutor_ShadowSlotPlaceholderTexture( GL_TEXTURE_2D );
+		if ( fallback2D != 0 ) {
+			for ( int unit = MODERN_GL_MATERIAL_TEXTURE_AO + 1; unit < MATERIAL_RESOURCE_TABLE_TEXTURE_ARRAY_CAPACITY; ++unit ) {
+				if ( bakedGridBindsUnits && unit >= MODERN_GL_BAKED_GRID_TEXTURE_UNIT
+						&& unit < MODERN_GL_BAKED_GRID_TEXTURE_UNIT + MODERN_GL_BAKED_GRID_TEXTURE_COUNT ) {
+					continue;
+				}
+				R_GLStateCache().BindTexture( unit, GL_TEXTURE_2D, fallback2D );
+				if ( glBindSampler != NULL ) {
+					R_GLStateCache().BindSampler( unit, 0 );
+				}
+			}
+		}
+	}
 	if ( glBindSampler != NULL ) {
 		for ( int unit = MODERN_GL_MATERIAL_TEXTURE_MAIN; unit <= MODERN_GL_MATERIAL_TEXTURE_AO; ++unit ) {
 			R_GLStateCache().BindSampler( unit, 0 );
 		}
 	}
+	R_GLStateCache().BindTexture( MODERN_GL_MATERIAL_TEXTURE_ROUGHNESS, GL_TEXTURE_CUBE_MAP, 0 );
 	R_GLStateCache().ActiveTextureUnit( 0 );
 }
 
@@ -5434,9 +5509,15 @@ void RB_LightGridBakedParams( const LightGrid &grid, const float origin[3], floa
 	params[6][3] = idMath::ClampFloat( 0.0f, 16.0f, r_lightGridMaxContribution.GetFloat() );
 }
 
-static void R_ModernGLExecutor_BindBakedGrid( const modernGLSubmitCommand_t &command ) {
+// True when R_ModernGLExecutor_BindBakedGrid puts the grid's atlases on their
+// units for this command; grid is R_ModernGLExecutor_CommandBakedGrid's answer.
+static bool R_ModernGLExecutor_BakedGridImagesReady( const modernGLSubmitCommand_t &command, const LightGrid *grid ) {
+	return command.bakedGridLocation >= 0 && grid != NULL && command.viewDef != NULL
+		&& grid->irradianceImage != NULL && grid->visibilityImage != NULL && grid->probeImage != NULL;
+}
+
+static void R_ModernGLExecutor_BindBakedGrid( const modernGLSubmitCommand_t &command, const LightGrid *grid ) {
 	if ( command.bakedGridLocation < 0 ) { return; }
-	const LightGrid *grid = R_ModernGLExecutor_CommandBakedGrid( command );
 	if ( grid == NULL ) {
 		if ( rg_modernGLSubmitUniformMemo.valid && rg_modernGLSubmitUniformMemo.bakedGridValid
 				&& rg_modernGLSubmitUniformMemo.bakedGrid == NULL ) {
@@ -5451,15 +5532,15 @@ static void R_ModernGLExecutor_BindBakedGrid( const modernGLSubmitCommand_t &com
 		}
 		return;
 	}
-	if ( command.viewDef == NULL || grid->irradianceImage == NULL || grid->visibilityImage == NULL || grid->probeImage == NULL ) {
+	if ( !R_ModernGLExecutor_BakedGridImagesReady( command, grid ) ) {
 		return;
 	}
 	float params[7][4] = {};
 	RB_LightGridBakedParams( *grid, command.viewDef->renderView.vieworg.ToFloatPtr(), params );
-	idImage *images[] = { grid->irradianceImage, grid->visibilityImage, grid->probeImage };
-	for ( int i = 0; i < 3; ++i ) {
-		R_GLStateCache().BindTexture( 7 + i, GL_TEXTURE_2D, images[i]->GetDeviceHandle() );
-		if ( glBindSampler != NULL ) { R_GLStateCache().BindSampler( 7 + i, 0 ); }
+	idImage *images[MODERN_GL_BAKED_GRID_TEXTURE_COUNT] = { grid->irradianceImage, grid->visibilityImage, grid->probeImage };
+	for ( int i = 0; i < MODERN_GL_BAKED_GRID_TEXTURE_COUNT; ++i ) {
+		R_GLStateCache().BindTexture( MODERN_GL_BAKED_GRID_TEXTURE_UNIT + i, GL_TEXTURE_2D, images[i]->GetDeviceHandle() );
+		if ( glBindSampler != NULL ) { R_GLStateCache().BindSampler( MODERN_GL_BAKED_GRID_TEXTURE_UNIT + i, 0 ); }
 	}
 	R_GLStateCache().ActiveTextureUnit( 0 );
 	if ( rg_modernGLSubmitUniformMemo.valid && rg_modernGLSubmitUniformMemo.bakedGridValid
@@ -5589,7 +5670,31 @@ static bool R_ModernGLExecutor_SubmitCommand( const modernGLSubmitCommand_t &com
 		rg_modernGLSubmitUniformMemo.materialFlagsValid = false;
 		rg_modernGLSubmitUniformMemo.materialEnhancementValid = false;
 		rg_modernGLSubmitUniformMemo.bakedGridValid = false;
+		rg_modernGLSubmitUniformMemo.mvpValid = false;
+		rg_modernGLSubmitUniformMemo.mvValid = false;
+		rg_modernGLSubmitUniformMemo.projValid = false;
 		rg_modernGLSubmitUniformMemo.bakedGrid = NULL;
+		GLint projLoc = -1;
+		if ( glGetUniformLocation != NULL ) {
+			if ( rg_modernClassicStageLocCacheGen != tr.glContextGeneration ) {
+				rg_modernClassicStageLocCache.Clear();
+				rg_modernProjMatrixLocCache.Clear();
+				rg_modernClassicStageLocCacheGen = tr.glContextGeneration;
+			}
+			projLoc = -2;
+			for ( int i = 0; i < rg_modernProjMatrixLocCache.Num(); ++i ) {
+				if ( rg_modernProjMatrixLocCache[i].program == command.program ) {
+					projLoc = rg_modernProjMatrixLocCache[i].location;
+					break;
+				}
+			}
+			if ( projLoc == -2 ) {
+				projLoc = glGetUniformLocation( command.program, "uProjectionMatrix" );
+				modernClassicStageLocEntry_t entry = { command.program, projLoc };
+				rg_modernProjMatrixLocCache.Append( entry );
+			}
+		}
+		rg_modernGLSubmitUniformMemo.projMatrixLocation = projLoc;
 	}
 	if ( !rg_modernGLSubmitUniformMemo.drawRecordZeroed ) {
 		if ( command.drawRecordModeLocation >= 0 && glUniform1ui != NULL ) {
@@ -5604,31 +5709,25 @@ static bool R_ModernGLExecutor_SubmitCommand( const modernGLSubmitCommand_t &com
 	if ( R_ModernGLExecutor_CommandUsesClusteredLighting( command ) ) {
 		R_ModernGLExecutor_BindClusterUniformBlocks( command.program );
 	}
-	glUniformMatrix4fv( command.modelViewProjectionLocation, 1, GL_FALSE, command.modelViewProjectionMatrix );
-	if ( command.modelViewMatrixLocation >= 0 ) {
-		glUniformMatrix4fv( command.modelViewMatrixLocation, 1, GL_FALSE, command.modelViewMatrix );
+	if ( !rg_modernGLSubmitUniformMemo.mvpValid
+			|| memcmp( rg_modernGLSubmitUniformMemo.mvp, command.modelViewProjectionMatrix, sizeof( rg_modernGLSubmitUniformMemo.mvp ) ) != 0 ) {
+		glUniformMatrix4fv( command.modelViewProjectionLocation, 1, GL_FALSE, command.modelViewProjectionMatrix );
+		memcpy( rg_modernGLSubmitUniformMemo.mvp, command.modelViewProjectionMatrix, sizeof( rg_modernGLSubmitUniformMemo.mvp ) );
+		rg_modernGLSubmitUniformMemo.mvpValid = true;
 	}
-	if ( glGetUniformLocation != NULL ) {
-		if ( rg_modernClassicStageLocCacheGen != tr.glContextGeneration ) {
-			rg_modernClassicStageLocCache.Clear();
-			rg_modernProjMatrixLocCache.Clear();
-			rg_modernClassicStageLocCacheGen = tr.glContextGeneration;
-		}
-		GLint projLoc = -2;
-		for ( int i = 0; i < rg_modernProjMatrixLocCache.Num(); ++i ) {
-			if ( rg_modernProjMatrixLocCache[i].program == command.program ) {
-				projLoc = rg_modernProjMatrixLocCache[i].location;
-				break;
-			}
-		}
-		if ( projLoc == -2 ) {
-			projLoc = glGetUniformLocation( command.program, "uProjectionMatrix" );
-			modernClassicStageLocEntry_t entry = { command.program, projLoc };
-			rg_modernProjMatrixLocCache.Append( entry );
-		}
-		if ( projLoc >= 0 ) {
-			glUniformMatrix4fv( projLoc, 1, GL_FALSE, command.projectionMatrix );
-		}
+	if ( command.modelViewMatrixLocation >= 0
+			&& ( !rg_modernGLSubmitUniformMemo.mvValid
+				|| memcmp( rg_modernGLSubmitUniformMemo.mv, command.modelViewMatrix, sizeof( rg_modernGLSubmitUniformMemo.mv ) ) != 0 ) ) {
+		glUniformMatrix4fv( command.modelViewMatrixLocation, 1, GL_FALSE, command.modelViewMatrix );
+		memcpy( rg_modernGLSubmitUniformMemo.mv, command.modelViewMatrix, sizeof( rg_modernGLSubmitUniformMemo.mv ) );
+		rg_modernGLSubmitUniformMemo.mvValid = true;
+	}
+	if ( rg_modernGLSubmitUniformMemo.projMatrixLocation >= 0
+			&& ( !rg_modernGLSubmitUniformMemo.projValid
+				|| memcmp( rg_modernGLSubmitUniformMemo.proj, command.projectionMatrix, sizeof( rg_modernGLSubmitUniformMemo.proj ) ) != 0 ) ) {
+		glUniformMatrix4fv( rg_modernGLSubmitUniformMemo.projMatrixLocation, 1, GL_FALSE, command.projectionMatrix );
+		memcpy( rg_modernGLSubmitUniformMemo.proj, command.projectionMatrix, sizeof( rg_modernGLSubmitUniformMemo.proj ) );
+		rg_modernGLSubmitUniformMemo.projValid = true;
 	}
 	modernClassicStage_t classicStage;
 	const bool hasClassicStage = R_ModernGLExecutor_CommandClassicStage( command, classicStage );
@@ -5638,8 +5737,10 @@ static bool R_ModernGLExecutor_SubmitCommand( const modernGLSubmitCommand_t &com
 	R_ModernGLExecutor_SetMaterialFlags( command );
 	R_ModernGLExecutor_SetMaterialEnhancement( command );
 	R_ModernGLExecutor_SetClassicStage( command, &classicStage, hasClassicStage );
+	const LightGrid *bakedGrid = R_ModernGLExecutor_CommandBakedGrid( command );
 	R_ModernGLExecutor_BindMaterialTextures(
-		command, stats, clusteredDecalSurface != NULL );
+		command, stats, clusteredDecalSurface != NULL,
+		R_ModernGLExecutor_BakedGridImagesReady( command, bakedGrid ) );
 	if ( R_ModernGLExecutor_CommandUsesShadowTextures( command ) ) {
 		R_ModernGLExecutor_BindModernShadowTextures( command.program, stats );
 	}
@@ -5652,7 +5753,7 @@ static bool R_ModernGLExecutor_SubmitCommand( const modernGLSubmitCommand_t &com
 			if ( glBindSampler != NULL ) { R_GLStateCache().BindSampler( 4, 0 ); }
 		}
 	}
-	R_ModernGLExecutor_BindBakedGrid( command );
+	R_ModernGLExecutor_BindBakedGrid( command, bakedGrid );
 	R_ModernGLExecutor_ApplyCommandDepthRange( command );
 	R_ModernGLExecutor_ApplyCommandCullState( command );
 	R_ModernGLExecutor_SetSubmitScissor(
@@ -7159,12 +7260,15 @@ static bool R_ModernGLExecutor_BindModernShadowTextures( GLuint program, modernG
 	return samplerReady;
 }
 
-static void R_ModernGLExecutor_BindTextureGroup( GLuint first, GLsizei count, const GLuint *textures, modernGLExecutorStats_t &stats, bool imageSampling ) {
+// targets, where the caller knows every texture's target, let the state cache
+// record each unit's binding on that target; without them the per-unit path
+// assumes GL_TEXTURE_2D.
+static void R_ModernGLExecutor_BindTextureGroup( GLuint first, GLsizei count, const GLuint *textures, modernGLExecutorStats_t &stats, bool imageSampling, const GLenum *targets ) {
 	if ( count <= 0 || textures == NULL ) {
 		return;
 	}
 	if ( stats.tierUsesMultiBind && glBindTextures != NULL ) {
-		if ( R_GLStateCache().BindTextures( first, count, textures ) ) {
+		if ( R_GLStateCache().BindTextures( first, count, textures, targets ) ) {
 			stats.lowOverheadTextureMultiBindBatches++;
 		}
 		if ( glBindSamplers != NULL ) {
@@ -7181,7 +7285,8 @@ static void R_ModernGLExecutor_BindTextureGroup( GLuint first, GLsizei count, co
 	}
 
 	for ( GLsizei i = 0; i < count; ++i ) {
-		if ( R_GLStateCache().BindTexture( static_cast<int>( first + i ), GL_TEXTURE_2D, textures[i] ) ) {
+		const GLenum target = targets != NULL && targets[i] != 0 ? targets[i] : GL_TEXTURE_2D;
+		if ( R_GLStateCache().BindTexture( static_cast<int>( first + i ), target, textures[i] ) ) {
 			stats.lowOverheadClassicTextureBinds++;
 		}
 		if ( glBindSampler != NULL ) {
@@ -7355,11 +7460,7 @@ static void R_ModernGLExecutor_SubmitDeferredResolve( modernGLExecutorStats_t &s
 				rg_modernGLDeferredSamplerLocations[i] = glGetUniformLocation != NULL
 					? glGetUniformLocation( program->program, rg_modernGLDeferredTextureUniforms[i] )
 					: -1;
-			}
-		}
-		if ( glUniform1i != NULL ) {
-			for ( int i = 0; i < MODERN_GL_DEFERRED_TEXTURE_COUNT; ++i ) {
-				if ( rg_modernGLDeferredSamplerLocations[i] >= 0 ) {
+				if ( glUniform1i != NULL && rg_modernGLDeferredSamplerLocations[i] >= 0 ) {
 					glUniform1i( rg_modernGLDeferredSamplerLocations[i], i );
 				}
 			}
@@ -7787,7 +7888,7 @@ static void R_ModernGLExecutor_PrepareClassicLighting( const idScenePacketFrame 
 		: !r_rendererModernQuality.GetBool() ? "modern-quality-off"
 		: stats.pipelineGBufferCommands != 0 ? "gbuffer-pipeline"
 		: r_multiSamples.GetInteger() > 1 ? "msaa"
-		: !r_useScissor.GetBool() ? "no-scissor"
+		: !R_ModernGLExecutor_ScissorContractSatisfied() ? "no-scissor"
 		: ( r_enhancedMaterials.GetBool() || r_celShading.GetBool() || r_celShadingWorld.GetBool() ) ? "enhanced-or-cel"
 		: ( rg_modernClassicProgram == 0 || r_testARBProgram.GetBool() ) ? "program" : NULL;
 	if ( precondition != NULL ) { R_ModernGLExecutor_ClassicDecline( precondition ); return; }
@@ -8208,6 +8309,12 @@ static void R_ModernGLExecutor_PrepareClassicLighting( const idScenePacketFrame 
 						R_ModernGLExecutor_ClassicDecline( "translucent-linear-scene", surface->material->GetName() );
 						rg_modernClassicCollectValid = false; streamOk = false; break;
 					}
+					// With PBR in the view the translucent receivers are drawn into
+					// scene colour without the stencil test, as on the derived path.
+					if ( rg_modernClassicHasPBR && segment.stencilShadowed && r_stencilTranslucentShadows.GetBool() ) {
+						R_ModernGLExecutor_ClassicDecline( "translucent-pbr-stencil", surface->material->GetName() );
+						rg_modernClassicCollectValid = false; streamOk = false; break;
+					}
 					if ( !R_MaterialResourceTable_ClassicTranslucentLitMaterial( surface->material ) ) {
 						R_ModernGLExecutor_ClassicDecline( "translucent-material", surface->material->GetName() );
 						rg_modernClassicCollectValid = false; streamOk = false; break;
@@ -8553,6 +8660,12 @@ static void R_ModernGLExecutor_SubmitClassicLighting( modernGLExecutorStats_t &s
 				R_ModernGLExecutor_FullRestoreForLegacyHandoff( stats, "classic shadow-mapped light", true );
 				RB_SetDefaultGLState();
 				backEnd.glState.faceCulling = -1;
+				RB_ARB2_BeginModernClassicShadowMappedBatch(
+					rg_modernClassicView,
+					rg_modernClassicFramebuffer,
+					rg_modernClassicWidth,
+					rg_modernClassicHeight,
+					rg_modernClassicHasPBR );
 				while ( lightIndex < rg_modernClassicLights.Num()
 						&& rg_modernClassicLights[lightIndex].shadowMapped
 						&& i >= rg_modernClassicLights[lightIndex].firstPrimitive ) {
@@ -8573,6 +8686,7 @@ static void R_ModernGLExecutor_SubmitClassicLighting( modernGLExecutorStats_t &s
 					firstShadowMappedLight = false;
 					++lightIndex;
 				}
+				RB_ARB2_EndModernClassicShadowMappedBatch();
 				R_GLStateCache_InvalidateAll( "classic shadow-mapped lights complete" );
 				R_ModernGLExecutor_InvalidateSubmitStateMemos();
 				R_ModernGLExecutor_ResetVertexInputCache();
@@ -8671,6 +8785,12 @@ static void R_ModernGLExecutor_SubmitClassicTranslucentIntoSceneColor( const ren
 			R_ModernGLExecutor_FullRestoreForLegacyHandoff( stats, "classic shadow-mapped translucent", true );
 			RB_SetDefaultGLState();
 			backEnd.glState.faceCulling = -1;
+			RB_ARB2_BeginModernClassicShadowMappedBatch(
+				rg_modernClassicView,
+				sceneColor.framebuffer,
+				sceneColor.width,
+				sceneColor.height,
+				true );
 			enteredShadowTranslucentHandoff = true;
 		}
 		if ( !RB_ARB2_DrawModernClassicShadowMappedLight(
@@ -8689,6 +8809,7 @@ static void R_ModernGLExecutor_SubmitClassicTranslucentIntoSceneColor( const ren
 		}
 	}
 	if ( enteredShadowTranslucentHandoff ) {
+		RB_ARB2_EndModernClassicShadowMappedBatch();
 		R_GLStateCache_InvalidateAll( "classic shadow-mapped translucent complete" );
 		R_ModernGLExecutor_InvalidateSubmitStateMemos();
 		R_ModernGLExecutor_ResetVertexInputCache();
@@ -11611,7 +11732,8 @@ static void R_ModernGLExecutor_DrawVisibleCompositeQuad(
 	GLuint depthTexture,
 	float firstWeight,
 	float secondWeight,
-	bool preserveDepthHoles ) {
+	bool preserveDepthHoles,
+	bool clampDisplayRange = false ) {
 	R_GLStateCache().UseProgram( rg_modernGLExecutorVisibleCompositeProgram );
 	GLuint compositeTextures[3] = { firstTexture, secondTexture, preserveDepthHoles ? depthTexture : 0 };
 	R_ModernGLExecutor_BindTextureGroup( 0, preserveDepthHoles ? 3 : 2, compositeTextures, stats );
@@ -11625,7 +11747,8 @@ static void R_ModernGLExecutor_DrawVisibleCompositeQuad(
 		glUniform1i( rg_modernGLExecutorVisibleCompositeDepthLocation, 2 );
 	}
 	if ( rg_modernGLExecutorVisibleCompositeParamsLocation >= 0 ) {
-		glUniform4f( rg_modernGLExecutorVisibleCompositeParamsLocation, firstWeight, secondWeight, preserveDepthHoles ? 1.0f : 0.0f, 0.0f );
+		glUniform4f( rg_modernGLExecutorVisibleCompositeParamsLocation, firstWeight, secondWeight,
+			preserveDepthHoles ? 1.0f : 0.0f, clampDisplayRange ? 1.0f : 0.0f );
 	}
 	glDrawArrays( GL_TRIANGLE_STRIP, 0, 4 );
 }
@@ -11753,6 +11876,7 @@ static void R_ModernGLExecutor_CopyHybridToTarget(
 	R_GLStateCache().SetCullFaceEnabled( false );
 	R_GLStateCache().SetColorMask( GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE );
 
+	const bool clampDisplayRange = !r_hdrToneMap.GetBool() && r_hdrDebugView.GetInteger() == 0;
 	R_ModernGLExecutor_DrawVisibleCompositeQuad(
 		stats,
 		hybridSceneColor.texture,
@@ -11760,7 +11884,8 @@ static void R_ModernGLExecutor_CopyHybridToTarget(
 		preserveExistingFarDepth ? sceneDepth->texture : 0,
 		1.0f,
 		0.0f,
-		preserveExistingFarDepth );
+		preserveExistingFarDepth,
+		clampDisplayRange );
 	stats.modernVisibleCompositeCopies++;
 }
 

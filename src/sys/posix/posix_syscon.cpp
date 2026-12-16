@@ -353,6 +353,13 @@ public:
 		if ( !Posix_SplashVideoReady() ) {
 			return;
 		}
+		if ( window == NULL && context == NULL ) {
+			// nothing was current: leave nothing current, not a support renderer's context
+			if ( SDL_GL_GetCurrentContext() != NULL ) {
+				(void)SDL_GL_MakeCurrent( NULL, NULL );
+			}
+			return;
+		}
 		if ( window == NULL || context == NULL ) {
 			return;
 		}
@@ -577,22 +584,18 @@ static void Posix_SplashRenderFallback( void ) {
 	(void)SDL_RenderDebugText( s_splashWindow.renderer, 176.0f, 194.0f, "initializing..." );
 }
 
-// While long work runs before the first frame (a cold driver shader cache can
-// take minutes), a segment of the loading text's orange sweeps through the
-// bitmap's bottom frame, rising into its three tabs, once the work has run for
-// half a second. The frame's shape is in sys_splash_frame.h.
-static const Uint64 POSIX_SPLASH_ACTIVITY_DELAY_MSEC = 500;
+// While startup runs before the first game frame, a segment of the loading
+// text's orange sweeps through the bitmap's bottom frame, rising into its
+// three tabs. The frame's shape is in sys_splash_frame.h.
 static const Uint64 POSIX_SPLASH_ACTIVITY_PERIOD_MSEC = 1600;
-static const Uint64 POSIX_SPLASH_ACTIVITY_INTERVAL_MSEC = 66;
+static const Uint64 POSIX_SPLASH_ACTIVITY_INTERVAL_MSEC = 33;
 
 static void Posix_SplashRenderActivity( void ) {
+	const Uint64 now = SDL_GetTicks();
 	if ( s_splashWindow.activityStart == 0 ) {
-		return;
+		s_splashWindow.activityStart = now != 0 ? now : 1;
 	}
-	const Uint64 elapsed = SDL_GetTicks() - s_splashWindow.activityStart;
-	if ( elapsed < POSIX_SPLASH_ACTIVITY_DELAY_MSEC ) {
-		return;
-	}
+	const Uint64 elapsed = now - s_splashWindow.activityStart;
 	const float width = s_splashWindow.textureWidth > 0.0f ? s_splashWindow.textureWidth : POSIX_SPLASH_WIDTH;
 	const float height = s_splashWindow.textureHeight > 0.0f ? s_splashWindow.textureHeight : POSIX_SPLASH_HEIGHT;
 	const float scaleX = width / SYS_SPLASH_FRAME_REF_WIDTH;
@@ -2000,6 +2003,13 @@ void Posix_ConsoleFatalErrorWait( void ) {
 		Sys_Printf( "fatal error raised off the main thread; skipping the fatal error window\n" );
 		return;
 	}
+#if defined( __APPLE__ ) && defined( TARGET_OS_IPHONE ) && TARGET_OS_IPHONE
+	// The iOS and visionOS engine thread holds the main-thread identity, but
+	// SDL creates and pumps windows only on the UIKit thread. The message has
+	// already gone to stdout, the engine log and the fatal breadcrumb.
+	Sys_Printf( "UIKit host; skipping the fatal error window\n" );
+	return;
+#endif
 
 	// The window below waits for a human to close it, and the loop has no other
 	// exit. Under an automation harness there is no human, so a fatal error
@@ -2157,9 +2167,7 @@ void Sys_UpdateSplash( void ) {
 		return;
 	}
 	s_splashWindow.activityLast = now != 0 ? now : 1;
-	if ( now - s_splashWindow.activityStart >= POSIX_SPLASH_ACTIVITY_DELAY_MSEC ) {
-		Posix_SplashRender();
-	}
+	Posix_SplashRender();
 #endif
 }
 

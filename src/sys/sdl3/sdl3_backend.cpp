@@ -71,6 +71,9 @@ along with Doom 3 Source Code.  If not, see <http://www.gnu.org/licenses/>.
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <mutex>
+#include <string>
+#include "../FolderPolicy.h"
 
 #if defined(__ANDROID__)
 #include <jni.h>
@@ -1286,10 +1289,17 @@ static void SDL3_QueueRetainedCancel(int time) {
 	retainedUIInput_t event; event.kind = retainedUIInput_t::CANCEL;
 	RetainedUI_QueueInput(event,time);
 }
+static bool SDL3_IsLoadingOrInitScreen(void) {
+	return Session_IsLoadingOrInitScreen();
+}
+
 static bool SDL3_ShouldRouteMenuMouse(void) {
 	// Disabled input and hidden batch-render windows must never synchronize or
 	// warp the host cursor when a GUI becomes active.
 	if (!s_sdlWindow || !win32.in_mouse.GetBool() || (SDL_GetWindowFlags(s_sdlWindow) & SDL_WINDOW_HIDDEN)) {
+		return false;
+	}
+	if (SDL3_IsLoadingOrInitScreen()) {
 		return false;
 	}
 	return ( session != NULL && session->IsGUIActive() ) || ( console != NULL && console->Active() );
@@ -1322,6 +1332,25 @@ static bool SDL3_OwnsSystemPointer(void) {
 	}
 	const SDL_WindowFlags flags = SDL_GetWindowFlags(s_sdlWindow);
 	return (flags & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED)) == 0;
+}
+
+static bool s_sdlLoadingContinueClickthrough = false;
+
+static void SDL3_UpdateLoadingContinueClickthrough(void) {
+#ifndef ID_DEDICATED
+	const bool wantClickthrough = openQ4_AcceptingLoadingContinueInput();
+	if (wantClickthrough == s_sdlLoadingContinueClickthrough) {
+		return;
+	}
+	s_sdlLoadingContinueClickthrough = wantClickthrough;
+	if (wantClickthrough) {
+		// Mouse grab is disabled during level loads; allow a click that refocuses
+		// the game window on "press any key to continue" to dismiss the gate in one click.
+		(void)SDL_SetHintWithPriority(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH, "1", SDL_HINT_NORMAL);
+	} else {
+		(void)SDL_ResetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH);
+	}
+#endif
 }
 
 static void SDL3_SetMouseHintDefaults(void) {
@@ -1391,12 +1420,28 @@ static void SDL3_InvalidateMenuMouseRouting(void) {
 	s_menuMouseRouteActive = false;
 }
 
+static bool SDL3_ShouldHideCursorForLoadingOrInit(void) {
+	if (!s_sdlWindow || !SDL3_IsLoadingOrInitScreen()) {
+		return false;
+	}
+	const SDL_WindowFlags flags = SDL_GetWindowFlags(s_sdlWindow);
+	if ((flags & (SDL_WINDOW_HIDDEN | SDL_WINDOW_MINIMIZED)) != 0) {
+		return false;
+	}
+	return win32.activeApp && (win32.cdsFullscreen || s_menuMouseInsideWindow);
+}
+
 static void SDL3_UpdateCursorVisibility(void) {
 	if (!s_sdlWindow) {
 		return;
 	}
 
 	if (SDL3_IsMouseCaptured()) {
+		(void)SDL_HideCursor();
+		return;
+	}
+
+	if (SDL3_ShouldHideCursorForLoadingOrInit()) {
 		(void)SDL_HideCursor();
 		return;
 	}
@@ -3676,26 +3721,41 @@ static void SDL3_HandleFingerEvent(const SDL_TouchFingerEvent &event, int eventT
 }
 
 static bool s_sdlKeyboardGrabbed = false;
+// Enabling the grab can fail for the window's whole life (native Wayland
+// without the keyboard shortcuts inhibitor). Try once per capture instead of
+// every frame; the latch clears when the grab is no longer wanted.
+static bool s_sdlKeyboardGrabFailed = false;
 
 static void SDL3_UpdateKeyboardGrab(void) {
 #ifndef ID_DEDICATED
 	if (!s_sdlWindow) {
 		s_sdlKeyboardGrabbed = false;
+		s_sdlKeyboardGrabFailed = false;
 		return;
 	}
 	const bool shouldGrabKeyboard = in_grabKeyboard.GetBool() &&
 		win32.activeApp &&
 		!s_sdlFocusInputReleased &&
 		SDL3_IsMouseCaptured();
+	if (!shouldGrabKeyboard) {
+		s_sdlKeyboardGrabFailed = false;
+	} else if (s_sdlKeyboardGrabFailed) {
+		return;
+	}
 	if (shouldGrabKeyboard == s_sdlKeyboardGrabbed) {
 		return;
 	}
 	if (SDL_SetWindowKeyboardGrab(s_sdlWindow, shouldGrabKeyboard)) {
 		s_sdlKeyboardGrabbed = shouldGrabKeyboard;
 	} else {
-		common->DPrintf("SDL3: failed to %s keyboard grab: %s\n",
-			shouldGrabKeyboard ? "enable" : "disable", SDL_GetError());
+		static bool s_sdlKeyboardGrabFailureReported = false;
+		if (!s_sdlKeyboardGrabFailureReported) {
+			s_sdlKeyboardGrabFailureReported = true;
+			common->Printf("SDL3: failed to %s keyboard grab: %s\n",
+				shouldGrabKeyboard ? "enable" : "disable", SDL_GetError());
+		}
 		s_sdlKeyboardGrabbed = SDL_GetWindowKeyboardGrab(s_sdlWindow);
+		s_sdlKeyboardGrabFailed = shouldGrabKeyboard;
 	}
 #endif
 }
@@ -5059,6 +5119,37 @@ static int SDL3_MapKeycode(SDL_Keycode keycode) {
 	}
 }
 
+// The engine key the active layout gives a scancode by its character, or 0.
+// layoutKeycode is SDL_GetKeyFromScancode(scancode, SDL_KMOD_NONE, false).
+static int SDL3_MapLayoutKey(SDL_Scancode scancode, SDL_Keycode layoutKeycode) {
+	const int translatedKey = SDL3_MapKeycode(layoutKeycode);
+	// On ISO layouts (such as UK QWERTY) the extra key next to Left Shift or
+	// Enter can produce '\\', colliding with SDL_SCANCODE_BACKSLASH. Keep
+	// those physical ISO keys independently bindable via K_SC_*.
+	if (translatedKey == '\\') {
+		if (scancode == SDL_SCANCODE_NONUSBACKSLASH) {
+			return K_SC_NONUSBACKSLASH;
+		}
+		if (scancode == SDL_SCANCODE_NONUSHASH) {
+			return K_SC_NONUSHASH;
+		}
+	}
+	return translatedKey;
+}
+
+// Whether a key of the active layout already gives this engine key by its
+// character. The scan covers every key that has a K_SC_* slot, which includes
+// all the US character keys and the ISO and international extras.
+static bool SDL3_LayoutTypesKey(int key) {
+	for (int i = 0; i < K_NUM_SCANCODES; ++i) {
+		const SDL_Scancode other = s_sdlExtendedScancodeMap[i];
+		if (SDL3_MapLayoutKey(other, SDL_GetKeyFromScancode(other, SDL_KMOD_NONE, false)) == key) {
+			return true;
+		}
+	}
+	return false;
+}
+
 static int SDL3_MapScancode(SDL_Scancode scancode) {
 	// Console toggling owns the physical backtick position. Keep its key
 	// identity separate from layout text (Hungarian puts '0' here).
@@ -5066,20 +5157,19 @@ static int SDL3_MapScancode(SDL_Scancode scancode) {
 		return '`';
 	}
 	const SDL_Keycode translatedKeycode = SDL_GetKeyFromScancode(scancode, SDL_KMOD_NONE, false);
-	const int translatedKey = SDL3_MapKeycode(translatedKeycode);
+	const int translatedKey = SDL3_MapLayoutKey(scancode, translatedKeycode);
 	if (translatedKey != 0) {
-		// On ISO layouts (such as UK QWERTY) the extra key next to Left Shift or
-		// Enter can produce '\\', colliding with SDL_SCANCODE_BACKSLASH. Keep
-		// those physical ISO keys independently bindable via K_SC_*.
-		if (translatedKey == '\\') {
-			if (scancode == SDL_SCANCODE_NONUSBACKSLASH) {
-				return K_SC_NONUSBACKSLASH;
-			}
-			if (scancode == SDL_SCANCODE_NONUSHASH) {
-				return K_SC_NONUSHASH;
-			}
-		}
 		return translatedKey;
+	}
+
+	// A character key whose layout character has no engine key (Cyrillic and
+	// Greek letters, u-umlaut, e-acute, the section sign) stays the US key at its
+	// position, so the stock binds keep working. It takes its K_SC_* slot only
+	// when another key of the layout already types that key: sharp s beside the
+	// German '-' key, Turkish dotless i beside the 'i' key.
+	const int physicalKey = SDL3_MapPhysicalScancode(scancode);
+	if (physicalKey > K_SPACE && physicalKey < K_BACKSPACE && !SDL3_LayoutTypesKey(physicalKey)) {
+		return physicalKey;
 	}
 
 	const int extendedKey = SDL3_MapExtendedScancode(scancode);
@@ -5087,7 +5177,7 @@ static int SDL3_MapScancode(SDL_Scancode scancode) {
 		return extendedKey;
 	}
 
-	return SDL3_MapPhysicalScancode(scancode);
+	return physicalKey;
 }
 
 static int SDL3_MapControlChar(int key, bool down, SDL_Keymod modState) {
@@ -6811,6 +6901,7 @@ static bool SDL3_ApplyScreenParms(glimpParms_t parms) {
 	}
 	s_screenParmTransitionActive = false;
 	SDL3_RefreshWindowPlacement();
+	SDL3_UpdateCursorVisibility();
 	SDL3_PrintWaylandWindowState(parms.fullScreen ? "fullscreen change" : "windowed change");
 
 	return true;
@@ -6850,6 +6941,7 @@ static void SDL3_DestroyGameWindow(void) {
 		(void)SDL_SetWindowKeyboardGrab(s_sdlWindow, false);
 	}
 	s_sdlKeyboardGrabbed = false;
+	s_sdlKeyboardGrabFailed = false;
 	Sys_KeepSplashAboveWindow(NULL);
 	SDL_DestroyWindow(s_sdlWindow);
 	s_sdlWindow = NULL;
@@ -6947,6 +7039,18 @@ static void SDL3_HandleDisplayEvent(const SDL_DisplayEvent &event) {
 	SDL3_UpdateTextInputState();
 }
 
+// SDL sets the window's fullscreen flag as it queues each fullscreen event, so
+// an event handled here can be stale: the engine's own fullscreen to fullscreen
+// apply may queue LEAVE then ENTER, both handled after its transition guard is
+// released. Only a window that is windowed now leaves engine fullscreen.
+static void SDL3_HandleFullscreenWindowEvent(bool entered) {
+	if (!entered && !s_screenParmTransitionActive &&
+		(s_sdlWindow == NULL || (SDL_GetWindowFlags(s_sdlWindow) & SDL_WINDOW_FULLSCREEN) == 0)) {
+		win32.cdsFullscreen = false;
+	}
+	SDL3_SetFullscreenState(entered || win32.cdsFullscreen);
+}
+
 static void SDL3_HandleWindowEvent(const SDL_WindowEvent &event, int eventTime) {
 	switch (event.type) {
 		case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
@@ -7002,10 +7106,7 @@ static void SDL3_HandleWindowEvent(const SDL_WindowEvent &event, int eventTime) 
 			// Window menu, Wayland WM) never pass through the engine's
 			// screen-parm path; keep derived state consistent with the actual
 			// window so placement persistence and cursor routing behave.
-			if (event.type == SDL_EVENT_WINDOW_LEAVE_FULLSCREEN && !s_screenParmTransitionActive) {
-				win32.cdsFullscreen = false;
-			}
-			SDL3_SetFullscreenState( (event.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN) || win32.cdsFullscreen );
+			SDL3_HandleFullscreenWindowEvent(event.type == SDL_EVENT_WINDOW_ENTER_FULLSCREEN);
 			SDL3_RefreshWindowPlacement();
 			SDL3_InvalidateMenuMouseRouting();
 			SDL3_UpdateCursorVisibility();
@@ -7171,6 +7272,38 @@ void Sys_SDL_KeepWindowResponsive(void) {
 	pumping = false;
 }
 
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+// iOS and visionOS: only SDL's main thread, the UIKit thread, may pump SDL.
+// Startup runs there, and SDL_PollEvent pumps as on other hosts. The engine
+// thread takes what the UIKit thread pumps: Apple_SignalFrameTick pumps before
+// each frame tick, and a later tick can pump while a frame is still draining.
+// An engine thread cycle therefore takes only the events queued when it began,
+// as SDL's poll sentinel ends a cycle, so a controller axis event pumped
+// meanwhile reaches the next cycle and its sample (HF-09).
+struct sdl3AppleEventCycle_t {
+	bool	pumps;		// on SDL's main thread
+	int		remaining;	// events still to take of those queued when it began
+};
+
+static sdl3AppleEventCycle_t SDL3_BeginAppleEventCycle(void) {
+	sdl3AppleEventCycle_t cycle;
+	cycle.pumps = SDL_IsMainThread();
+	cycle.remaining = cycle.pumps ? 0 : SDL_PeepEvents(NULL, 0, SDL_PEEKEVENT, SDL_EVENT_FIRST, SDL_EVENT_LAST);
+	return cycle;
+}
+
+static bool SDL3_NextAppleEvent(sdl3AppleEventCycle_t &cycle, SDL_Event *event) {
+	if (cycle.pumps) {
+		return SDL_PollEvent(event);
+	}
+	if (cycle.remaining <= 0 || SDL_PeepEvents(event, 1, SDL_GETEVENT, SDL_EVENT_FIRST, SDL_EVENT_LAST) != 1) {
+		return false;
+	}
+	--cycle.remaining;
+	return true;
+}
+#endif
+
 bool Sys_SDL_PumpEvents(void) {
     if (NativeInput_OwnsPump()) return true; // Before housekeeping and both legacy Poll loops.
 #if defined(OPENQ4_SDL3_POSIX_HOST)
@@ -7190,7 +7323,13 @@ bool Sys_SDL_PumpEvents(void) {
 		}
 
 		SDL_Event event;
-		while (SDL_PollEvent(&event)) {
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+		sdl3AppleEventCycle_t appleCycle = SDL3_BeginAppleEventCycle();
+		while (SDL3_NextAppleEvent(appleCycle, &event))
+#else
+		while (SDL_PollEvent(&event))
+#endif
+		{
 			if (Posix_ConsoleProcessEvent(&event)) {
 				continue;
 			}
@@ -7318,14 +7457,22 @@ bool Sys_SDL_PumpEvents(void) {
 		in_joystickUpAxisNegative.ClearModified();
 	}
 
+	SDL3_UpdateLoadingContinueClickthrough();
 	bool sawResizeEvent = false;
 	int		  capturedMouseX	= 0;
 	int		  capturedMouseY	= 0;
 	int		  capturedMouseTime = 0;
-	// The first SDL_PollEvent below pumps the devices for this cycle (HF-09).
+	// The first SDL_PollEvent below pumps the devices for this cycle (HF-09);
+	// for the iOS and visionOS engine thread the UIKit thread has pumped them.
 	++s_sdlPollCycle;
 	SDL_Event event;
-	while (SDL_PollEvent(&event)) {
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+	sdl3AppleEventCycle_t appleCycle = SDL3_BeginAppleEventCycle();
+	while (SDL3_NextAppleEvent(appleCycle, &event))
+#else
+	while (SDL_PollEvent(&event))
+#endif
+	{
 		const int eventTime = SDL3_EventMilliseconds(event.common.timestamp);
 		// A blocked game frame (for example, saving) can leave hundreds of
 		// relative motions waiting. Keep their sum and the ordering of buttons,
@@ -7508,7 +7655,13 @@ bool Sys_SDL_PumpEvents(void) {
 			case SDL_EVENT_MOUSE_MOTION:
 			{
 				// One run of reports at a time, however fast the mouse polls (HF-09).
-				(void)SDL3_JoinMouseMotionRun(event.motion);
+				const int motionReports = SDL3_JoinMouseMotionRun(event.motion);
+#if defined(__APPLE__) && TARGET_OS_IPHONE
+				// the reports joined into this one were taken from the cycle too
+				appleCycle.remaining -= motionReports - 1;
+#else
+				(void)motionReports;
+#endif
 				// While the VR weapon hand is actively pointing at a menu screen, ignore
 				// stray desktop OS mouse motion so the two pointers never fight each other.
 				if (VR_HasInputFocus() && s_vrPointerActive && SDL3_ShouldRouteMenuMouse() && !SDL3_IsMouseCaptured() &&
@@ -8096,6 +8249,7 @@ void IN_Frame(void) {
 	win32.mouseGrabbed = SDL3_IsMouseCaptured();
 
 	bool shouldGrab = true;
+	const bool loadingOrInitScreen = SDL3_IsLoadingOrInitScreen();
 	const bool routeMenuMouse = SDL3_ShouldRouteMenuMouse();
 	const bool consoleActive = console != NULL && console->Active();
 	idUserInterface *activeMenuGui = routeMenuMouse ? SDL3_GetActiveMenuGui() : NULL;
@@ -8124,7 +8278,7 @@ void IN_Frame(void) {
 		// that is hidden or minimized and therefore has no pointer to confine.
 		shouldGrab = false;
 	}
-	if (routeMenuMouse) {
+	if (loadingOrInitScreen || routeMenuMouse || openQ4_IsAnyToolActive()) {
 		shouldGrab = false;
 	}
 	if (!win32.activeApp) {
@@ -8164,6 +8318,7 @@ void IN_Frame(void) {
 	SDL3_UpdateCursorVisibility();
 	SDL3_UpdateKeyboardGrab();
 	SDL3_UpdateTextInputState();
+	SDL3_UpdateLoadingContinueClickthrough();
 }
 
 void Sys_GrabMouseCursor(bool grabIt) {
@@ -8181,6 +8336,7 @@ void Sys_GrabMouseCursor(bool grabIt) {
 		// normal fullscreen gameplay captured, but focus/background transitions
 		// use this API specifically to hand the pointer back to the compositor.
 		IN_DeactivateMouse();
+		SDL3_UpdateCursorVisibility();
 		return;
 	}
 	if (wasMouseReleased != win32.mouseReleased) {
@@ -8258,6 +8414,7 @@ void Sys_ShutdownInput(void) {
 
 void Sys_ClearInputEvents(void) {
 	SDL3_ClearInputQueues();
+	SDL3_UpdateLoadingContinueClickthrough();
 }
 
 // All checked methods acquire SDL storage first, then observe the disposition
@@ -9060,6 +9217,11 @@ static void SDL3_ApplyFramebufferDesc(const renderFramebufferDesc_t *desc) {
 	if (desc->multiSamples > 1) {
 		(void)SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, 1);
 		(void)SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, desc->multiSamples);
+#if defined(_WIN32)
+		// Prevent WGL from dropping an unsupported hardware MSAA count onto a
+		// software GDI Generic pixel format before the MSAA fallback loop runs.
+		(void)SDL_GL_SetAttribute(SDL_GL_ACCELERATED_VISUAL, 1);
+#endif
 	}
 	if (desc->glESProfile) {
 		// An ES context is always an explicit version request: there is no
@@ -9276,6 +9438,7 @@ static void SDL3_WindowServices_NotifyWindowReady(void) {
 	win32.activeApp = true;
 	s_sdlFocusInputReleased = false;
 	win32.wglErrors = 0;
+	SDL3_UpdateCursorVisibility();
 }
 
 static void SDL3_WindowServices_BeginWindowTeardown(void) {
@@ -9870,6 +10033,7 @@ static bool SDL3_WindowServices_ApplyScreenParmsStrict(const renderWindowRequest
 	}
 	if (error && errorSize > 0) error[0] = '\0';
 	*outState = actual;
+	SDL3_UpdateCursorVisibility();
 	return true;
 }
 
@@ -9923,6 +10087,101 @@ static const renderWindowServices_t s_sdl3WindowServices = {
 
 const renderWindowServices_t *Sys_GetRenderWindowServices(void) {
 	return &s_sdl3WindowServices;
+}
+
+#if !defined( ID_DEDICATED ) && !defined( __ANDROID__ ) && !( defined( __APPLE__ ) && TARGET_OS_IPHONE )
+namespace {
+
+struct sdl3BrowseDirState_t {
+	std::mutex mutex;
+	bool inFlight = false;
+	bool hasResult = false;
+	bool cancelled = false;
+	int requestTag = 0;
+	std::string selectedPath;
+};
+
+sdl3BrowseDirState_t g_sdl3BrowseDirState;
+
+void SDLCALL SDL3_BrowseDirectoryCallback( void *userdata, const char *const *filelist, int filter ) {
+	(void)filter;
+	const int tag = static_cast<int>( reinterpret_cast<intptr_t>( userdata ) );
+	std::lock_guard<std::mutex> lock( g_sdl3BrowseDirState.mutex );
+	g_sdl3BrowseDirState.inFlight = false;
+	g_sdl3BrowseDirState.hasResult = true;
+	g_sdl3BrowseDirState.requestTag = tag;
+	if ( filelist != NULL && filelist[0] != NULL && filelist[0][0] != '\0' ) {
+		g_sdl3BrowseDirState.selectedPath = filelist[0];
+		g_sdl3BrowseDirState.cancelled = false;
+	} else {
+		g_sdl3BrowseDirState.selectedPath.clear();
+		g_sdl3BrowseDirState.cancelled = true;
+	}
+}
+
+} // namespace
+#endif
+
+bool Sys_CanBrowseDirectory( void ) {
+#if defined( ID_DEDICATED ) || defined( __ANDROID__ ) || ( defined( __APPLE__ ) && TARGET_OS_IPHONE )
+	return false;
+#else
+	return Sys_CanOpenFileManager() && s_sdlWindow != NULL;
+#endif
+}
+
+bool Sys_BrowseDirectory( const char *initialPath, int requestTag ) {
+#if defined( ID_DEDICATED ) || defined( __ANDROID__ ) || ( defined( __APPLE__ ) && TARGET_OS_IPHONE )
+	(void)initialPath;
+	(void)requestTag;
+	return false;
+#else
+	if ( !Sys_CanBrowseDirectory() ) {
+		return false;
+	}
+	{
+		std::lock_guard<std::mutex> lock( g_sdl3BrowseDirState.mutex );
+		if ( g_sdl3BrowseDirState.inFlight ) {
+			return false;
+		}
+		g_sdl3BrowseDirState.inFlight = true;
+		g_sdl3BrowseDirState.hasResult = false;
+		g_sdl3BrowseDirState.cancelled = false;
+		g_sdl3BrowseDirState.requestTag = requestTag;
+		g_sdl3BrowseDirState.selectedPath.clear();
+	}
+	const char *defaultLocation = NULL;
+	if ( initialPath != NULL && initialPath[0] != '\0' && openq4::folder_policy::IsSafeAbsoluteOSPath( initialPath ) ) {
+		defaultLocation = initialPath;
+	}
+	SDL_ShowOpenFolderDialog(
+		SDL3_BrowseDirectoryCallback,
+		reinterpret_cast<void *>( static_cast<intptr_t>( requestTag ) ),
+		s_sdlWindow,
+		defaultLocation,
+		false );
+	return true;
+#endif
+}
+
+bool Sys_PollBrowseDirectoryResult( int &outRequestTag, idStr &outSelectedPath, bool &outCancelled ) {
+#if defined( ID_DEDICATED ) || defined( __ANDROID__ ) || ( defined( __APPLE__ ) && TARGET_OS_IPHONE )
+	outRequestTag = 0;
+	outSelectedPath.Clear();
+	outCancelled = false;
+	return false;
+#else
+	std::lock_guard<std::mutex> lock( g_sdl3BrowseDirState.mutex );
+	if ( !g_sdl3BrowseDirState.hasResult ) {
+		return false;
+	}
+	outRequestTag = g_sdl3BrowseDirState.requestTag;
+	outSelectedPath = g_sdl3BrowseDirState.selectedPath.c_str();
+	outCancelled = g_sdl3BrowseDirState.cancelled;
+	g_sdl3BrowseDirState.hasResult = false;
+	g_sdl3BrowseDirState.selectedPath.clear();
+	return true;
+#endif
 }
 
 /*

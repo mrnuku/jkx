@@ -125,8 +125,14 @@
 // 40 - renderWindowServices_t gains QueryDisplayHDRState at its end: the HDR
 //      state, SDR white level and headroom of the window's display, for HDR
 //      display output (VK-08).
-// 41: JKX event pump, light-grid filter and HUD statistics.
-#define RENDER_API_VERSION			41
+// 41 - idCommon appends GetParallelWorkerCount and RunParallelFor so renderer
+//      modules can share the engine-owned idJobSystem worker pool (CORE-08).
+// 42 - renderModuleServices_t appends ResolveInteractiveScreenshotTarget and
+//      NotifyScreenshotSaved so interactive screenshots route through
+//      UserStorage (OS Pictures / portable mode / custom fs_screenshotPath) and
+//      trigger clipboard copy, shutter cue and capture notices.
+// 43: JKX event pump, light-grid filter and HUD statistics.
+#define RENDER_API_VERSION			43
 #define RENDER_API_ENTRY_POINT		"GetRenderAPI"
 
 class idSys;
@@ -213,7 +219,18 @@ typedef struct renderModuleServices_s {
 	bool			( *GetVulkanPhysicalDeviceForVR )( void *instance, void **outPhysicalDevice );
 	bool			( *CreateVulkanDeviceForVR )( void *getInstanceProcAddr, void *physicalDevice, const void *createInfo,
 												  void **outDevice, int *outResult );
-	// --- version 35: main-thread only; queues input without executing commands ---
+
+	// --- version 42: UserStorage interactive screenshot routing and capture
+	// notifications (clipboard copy, shutter cue, menu/HUD toast) ---
+	bool			( *ResolveInteractiveScreenshotTarget )( const char *extension,
+															 char *outTargetPath, int outTargetPathSize,
+															 char *outOSPath, int outOSPathSize,
+															 char *outDisplayName, int outDisplayNameSize,
+															 bool *outIsOSPath );
+	void			( *NotifyScreenshotSaved )( const char *osPath, const char *displayName,
+												const unsigned char *rgbBottomUp, int width, int height,
+												const unsigned char *pngData, int pngBytes );
+	// --- version 43: main-thread only; queues input without executing commands ---
 	void ( *GenerateEvents )( void );
 } renderModuleServices_t;
 

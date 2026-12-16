@@ -96,6 +96,7 @@ idCVar				idAsyncNetwork::master1( "net_master1", "", CVAR_SYSTEM | CVAR_ARCHIVE
 idCVar				idAsyncNetwork::master2( "net_master2", "", CVAR_SYSTEM | CVAR_ARCHIVE, "2nd master server address" );
 idCVar				idAsyncNetwork::master3( "net_master3", "", CVAR_SYSTEM | CVAR_ARCHIVE, "3rd master server address" );
 idCVar				idAsyncNetwork::master4( "net_master4", "", CVAR_SYSTEM | CVAR_ARCHIVE, "4th master server address" );
+idCVar				idAsyncNetwork::masterCustom( "net_masterCustom", OPENQ4_MASTER_HOST ":" IDNET_MASTER_PORT, CVAR_SYSTEM | CVAR_ARCHIVE, "community master server address, asked for the server list and sent heartbeats like net_master1-4 (empty to disable)" );
 idCVar				idAsyncNetwork::LANServer( "net_LANServer", "0", CVAR_SYSTEM | CVAR_BOOL | CVAR_NOCHEAT, "config LAN games only - affects clients and servers" );
 idCVar				idAsyncNetwork::serverReloadEngine( "net_serverReloadEngine", "0", CVAR_SYSTEM | CVAR_INTEGER | CVAR_NOCHEAT, "perform a full reload on next map restart (including flushing referenced pak files) - decreased if > 0" );
 idCVar				idAsyncNetwork::serverAllowServerMod( "net_serverAllowServerMod", "0", CVAR_SYSTEM | CVAR_ARCHIVE | CVAR_BOOL | CVAR_NOCHEAT, "allow server-side mods" );
@@ -197,6 +198,7 @@ void idAsyncNetwork::Init( void ) {
 	masters[2].var = &master2;
 	masters[3].var = &master3;
 	masters[4].var = &master4;
+	masters[5].var = &masterCustom;
 
 #ifndef	ID_DEMO_BUILD
 	cmdSystem->AddCommand( "spawnServer", SpawnServer_f, CMD_FL_SYSTEM, "spawns a server", idCmdSystem::ArgCompletion_MapName );
@@ -328,13 +330,13 @@ idAsyncNetwork::RunFrame
 ==================
 */
 void idAsyncNetwork::RunFrame( void ) {
-	if ( console->Active() ) {
+	const bool consoleActive = console->Active();
+	if ( consoleActive || Session_IsLoadingOrInitScreen() ) {
 		Sys_GrabMouseCursor( false );
-		usercmdGen->InhibitUsercmd( INHIBIT_ASYNC, true );
 	} else {
 		Sys_GrabMouseCursor( true );
-		usercmdGen->InhibitUsercmd( INHIBIT_ASYNC, false );
 	}
+	usercmdGen->InhibitUsercmd( INHIBIT_ASYNC, consoleActive );
 
 	// Phase 2 decouples presentation from the 60 Hz net game frames in foreground play.
 	// Dedicated-style paths can keep blocking until the next game frame because they are not
@@ -547,8 +549,76 @@ void idAsyncNetwork::SetCheatsEnabled( bool enabled ) {
 idAsyncNetwork::AbandonDeferredDedicatedSpawn
 ==================
 */
+// Server settings snapshot preserved across SpawnServer_f engine/module reloads
+// (e.g., switching baseoq4 <-> q4xbase for si_hordeAwakening, or game_sp -> game_mp)
+// so Create Server choices like si_hordeStartWave and si_hordeWaves survive
+// config replay under the new game directory or module.
+static bool netServerReloadCVarsPending = false;
+static idDict netServerReloadCVars;
+
+static void Net_CaptureServerReloadCVars( bool preservePure ) {
+	netServerReloadCVars.Clear();
+	const idDict *serverInfo = cvarSystem->MoveCVarsToDict( CVAR_SERVERINFO );
+	if ( serverInfo != NULL ) {
+		for ( int i = 0; i < serverInfo->GetNumKeyVals(); ++i ) {
+			const idKeyValue *kv = serverInfo->GetKeyVal( i );
+			const char *key = kv->GetKey().c_str();
+			const idCVar *cv = cvarSystem->Find( key );
+		const int flags = cv != NULL ? cv->GetFlags() : 0;
+			if ( ( flags & ( CVAR_ROM | CVAR_INIT | CVAR_SYSTEM ) ) != 0 ) {
+				continue;
+			}
+			if ( !preservePure && !idStr::Icmp( key, "si_pure" ) ) {
+				continue;
+			}
+			netServerReloadCVars.Set( key, kv->GetValue().c_str() );
+		}
+	}
+	static const char *const extraHostCVars[] = {
+		"si_map", "si_gameType", "si_hordeWaves", "si_hordeStartWave",
+		"si_hordeDifficulty", "si_hordeLives", "si_hordeAwakening",
+		"bot_minPlayers", "bot_skill", "g_matchProfile", "g_mapRotation",
+		"g_mapQueue", "g_mapCycle", "g_allowVoting", "g_votePercent",
+		"g_voteLimit", "g_spectatorChat", "g_casterAccess", "g_hitFeedback",
+		"g_inactivity", "g_pauseOnDisconnect", "g_reconnectRestore",
+		"g_teamLock", "g_identity", "g_ranking", "g_matchLog",
+		"g_password", "net_serverRemoteConsolePassword",
+		"net_serverAdminPassword", "g_refPassword",
+	};
+	for ( int i = 0; i < static_cast<int>( sizeof( extraHostCVars ) / sizeof( extraHostCVars[0] ) ); ++i ) {
+		const char *key = extraHostCVars[ i ];
+		const idCVar *cv = cvarSystem->Find( key );
+		const int flags = cv != NULL ? cv->GetFlags() : 0;
+		if ( flags == 0 || ( flags & ( CVAR_ROM | CVAR_INIT ) ) != 0 ) {
+			continue;
+		}
+		netServerReloadCVars.Set( key, cvarSystem->GetCVarString( key ) );
+	}
+	netServerReloadCVarsPending = true;
+}
+
+static void Net_RestoreServerReloadCVars( void ) {
+	if ( !netServerReloadCVarsPending ) {
+		return;
+	}
+	netServerReloadCVarsPending = false;
+	for ( int i = 0; i < netServerReloadCVars.GetNumKeyVals(); ++i ) {
+		const idKeyValue *kv = netServerReloadCVars.GetKeyVal( i );
+		const char *key = kv->GetKey().c_str();
+		const idCVar *cv = cvarSystem->Find( key );
+		const int flags = cv != NULL ? cv->GetFlags() : 0;
+		if ( ( flags & ( CVAR_ROM | CVAR_INIT ) ) != 0 ) {
+			continue;
+		}
+		cvarSystem->SetCVarString( key, kv->GetValue().c_str() );
+	}
+	netServerReloadCVars.Clear();
+}
+
 void idAsyncNetwork::AbandonDeferredDedicatedSpawn( void ) {
 	dedicatedSpawnDeferred = false;
+	netServerReloadCVarsPending = false;
+	netServerReloadCVars.Clear();
 }
 
 /*
@@ -645,6 +715,7 @@ void idAsyncNetwork::SpawnServer_f( const idCmdArgs &args ) {
 
     // a server never follows anyone's Awakening but its own
     net_serverAwakening.SetBool( false );
+    Net_RestoreServerReloadCVars();
     if ( netHordeAwakeningReload ) {
         netHordeAwakeningReload = false;
         cvarSystem->SetCVarBool( "si_hordeAwakening", true );
@@ -656,6 +727,7 @@ void idAsyncNetwork::SpawnServer_f( const idCmdArgs &args ) {
         if ( !idStr::Icmp( cvarSystem->GetCVarString( "si_gameType" ), "singleplayer" ) )
             cvarSystem->SetCVarString( "si_gameType", "DM" );
         cvarSystem->SetCVarString( "com_nextGameModule", "game_mp" );
+        Net_CaptureServerReloadCVars( !idStr::Icmp( cvarSystem->GetCVarString( "com_activeGameModule" ), "game_mp" ) );
         if ( holdDedicatedAcrossReload ) {
             dedicatedSpawnDeferred = true;
             serverDedicated.SetInteger( 0 );
@@ -685,6 +757,7 @@ void idAsyncNetwork::SpawnServer_f( const idCmdArgs &args ) {
 	const char *activeModule = cvarSystem->GetCVarString( "com_activeGameModule" );
 	if ( idStr::Icmp( activeModule, "game_mp" ) != 0 ) {
 		cvarSystem->SetCVarString( "com_nextGameModule", "game_mp" );
+		Net_CaptureServerReloadCVars( false );
 		idCmdArgs reloadArgs;
 		reloadArgs.AppendArg( "spawnServer" );
 		if ( args.Argc() > 1 ) {

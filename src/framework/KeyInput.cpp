@@ -537,10 +537,13 @@ int idKeyInput::StringToKeyNum( const char *str ) {
 				nibble = c - 'a' + 10;
 			} else if ( c >= 'A' && c <= 'F' ) {
 				nibble = c - 'A' + 10;
+			} else {
+				return -1;
 			}
 			value = ( value << 4 ) | nibble;
 		}
-		return value;
+		// three digits reach 0xfff, past the last key
+		return ( value < MAX_KEYS ) ? value : -1;
 	}
 
 	// scan for a text match
@@ -1203,7 +1206,7 @@ void Key_Bind_f( const idCmdArgs &args ) {
 		return;
 	}
 	b = idKeyInput::StringToKeyNum( args.Argv(1) );
-	if ( b == -1 ) {
+	if ( b < 0 || b >= MAX_KEYS ) {
 		common->Printf( "\"%s\" isn't a valid key\n", args.Argv(1) );
 		return;
 	}
@@ -1242,7 +1245,14 @@ void Key_BindUnBindTwo_f( const idCmdArgs &args ) {
 		common->Printf( "bindunbindtwo <keynum> [command]\n" );
 		return;
 	}
-	int key = atoi( args.Argv( 1 ) );
+	// a key name typed in place of the number resolves as bind does; an invalid
+	// key must not reach UnbindBinding, which clears the command's other keys
+	const char *keyArg = args.Argv( 1 );
+	const int key = idStr::IsNumeric( keyArg ) ? atoi( keyArg ) : idKeyInput::StringToKeyNum( keyArg );
+	if ( key <= 0 || key >= MAX_KEYS ) {
+		common->Printf( "\"%s\" isn't a valid key\n", keyArg );
+		return;
+	}
 	idStr bind = args.Argv( 2 );
 	if ( idKeyInput::NumBinds( bind ) >= 2 && !idKeyInput::KeyIsBoundTo( key, bind ) ) {
 		idKeyInput::UnbindBinding( bind );
@@ -1260,19 +1270,27 @@ Writes lines containing "bind key value"
 ============
 */
 void idKeyInput::WriteBindings( idFile *f ) {
+	WriteBindingsFiltered( f, NULL, NULL );
+}
+
+void idKeyInput::WriteBindingsFiltered( idFile *f, const char *( *overrideFn )( int keyNum, const char *liveBinding, void *userData ), void *userData ) {
 	int		i;
 
 	f->Printf( "unbindall\n" );
 
 	for ( i = 0; i < MAX_KEYS; i++ ) {
-		if ( keys[i].binding.Length() ) {
+		const char *binding = keys[i].binding.c_str();
+		if ( overrideFn != NULL ) {
+			binding = overrideFn( i, binding, userData );
+		}
+		if ( binding != NULL && binding[0] != '\0' ) {
 			const char *name = KeyNumToString( i, false );
 
 			// handle the escape character nicely
 			if ( !strcmp( name, "\\" ) ) {
-				f->Printf( "bind \"\\\" \"%s\"\n", keys[i].binding.c_str() );
+				f->Printf( "bind \"\\\" \"%s\"\n", binding );
 			} else {
-				f->Printf( "bind \"%s\" \"%s\"\n", KeyNumToString( i, false ), keys[i].binding.c_str() );
+				f->Printf( "bind \"%s\" \"%s\"\n", KeyNumToString( i, false ), binding );
 			}
 		}
 	}
@@ -1679,6 +1697,46 @@ void idKeyInput::ClearStates( void ) {
 	usercmdGen->Clear();
 }
 
+static void (*s_bindCmdCompletionCallback)( const char *s ) = NULL;
+static const char *s_bindCmdCompletionPrefix = NULL;
+
+static void Key_BindCmdCompletionForward( const char *name ) {
+	if ( s_bindCmdCompletionCallback == NULL || s_bindCmdCompletionPrefix == NULL || name == NULL ) {
+		return;
+	}
+	s_bindCmdCompletionCallback( va( "%s %s", s_bindCmdCompletionPrefix, name ) );
+}
+
+static void Key_ArgCompletion_Bind( const idCmdArgs &args, void(*callback)( const char *s ) ) {
+	if ( callback == NULL || args.Argc() < 1 ) {
+		return;
+	}
+	if ( args.Argc() <= 2 ) {
+		// bindunbindtwo takes a key number; a name such as "1" would read as keynum 1
+		if ( idStr::Icmp( args.Argv( 0 ), "bindunbindtwo" ) != 0 ) {
+			idKeyInput::ArgCompletion_KeyName( args, callback );
+		}
+		return;
+	}
+	if ( args.Argc() == 3 ) {
+		idStr prefix = args.Argv( 0 );
+		prefix += " ";
+		prefix += args.Argv( 1 );
+
+		void (*const prevCallback)( const char *s ) = s_bindCmdCompletionCallback;
+		const char *const prevPrefix = s_bindCmdCompletionPrefix;
+		s_bindCmdCompletionCallback = callback;
+		s_bindCmdCompletionPrefix = prefix.c_str();
+		cmdSystem->CommandCompletion( Key_BindCmdCompletionForward );
+		cvarSystem->CommandCompletion( Key_BindCmdCompletionForward );
+		s_bindCmdCompletionCallback = prevCallback;
+		s_bindCmdCompletionPrefix = prevPrefix;
+	}
+}
+
+static const char *key_controllerLayoutArgs[] = { "classic", "bumperjumper", "onehandedleft", "onehandedright", NULL };
+static const char *key_testPromptDeviceArgs[] = { "controller", "desktop", NULL };
+
 /*
 ===================
 idKeyInput::Init
@@ -1690,15 +1748,15 @@ void idKeyInput::Init( void ) {
 	keys = new idKey[MAX_KEYS];
 
 	// register our functions
-	cmdSystem->AddCommand( "bind", Key_Bind_f, CMD_FL_SYSTEM, "binds a command to a key", idKeyInput::ArgCompletion_KeyName );
-	cmdSystem->AddCommand( "bindunbindtwo", Key_BindUnBindTwo_f, CMD_FL_SYSTEM, "binds a key but unbinds it first if there are more than two binds" );
+	cmdSystem->AddCommand( "bind", Key_Bind_f, CMD_FL_SYSTEM, "binds a command to a key", Key_ArgCompletion_Bind );
+	cmdSystem->AddCommand( "bindunbindtwo", Key_BindUnBindTwo_f, CMD_FL_SYSTEM, "binds a key but unbinds it first if there are more than two binds", Key_ArgCompletion_Bind );
 	cmdSystem->AddCommand( "unbind", Key_Unbind_f, CMD_FL_SYSTEM, "unbinds any command from a key", idKeyInput::ArgCompletion_KeyName );
 	cmdSystem->AddCommand( "unbindall", Key_Unbindall_f, CMD_FL_SYSTEM, "unbinds any commands from all keys" );
-	cmdSystem->AddCommand( "controllerLayout", Key_ControllerLayout_f, CMD_FL_SYSTEM, "rebinds the controller's buttons to a layout: classic, bumperjumper, onehandedleft or onehandedright" );
+	cmdSystem->AddCommand( "controllerLayout", Key_ControllerLayout_f, CMD_FL_SYSTEM, "rebinds the controller's buttons to a layout: classic, bumperjumper, onehandedleft or onehandedright", idCmdSystem::ArgCompletion_String<key_controllerLayoutArgs> );
 	cmdSystem->AddCommand( "resetController", Key_ResetController_f, CMD_FL_SYSTEM, "restores the controller's shipped bindings and settings; keyboard and mouse are left alone" );
 	cmdSystem->AddCommand( "resetKeyboardMouse", Key_ResetKeyboardMouse_f, CMD_FL_SYSTEM, "restores the keyboard's and mouse's shipped bindings and the mouse settings; the controller is left alone" );
 	cmdSystem->AddCommand( "listBinds", Key_ListBinds_f, CMD_FL_SYSTEM, "lists key bindings" );
-	cmdSystem->AddCommand( "testPromptDevice", Key_TestPromptDevice_f, CMD_FL_SYSTEM | CMD_FL_CHEAT, "sets the device prompts name until the next input: controller or desktop" );
+	cmdSystem->AddCommand( "testPromptDevice", Key_TestPromptDevice_f, CMD_FL_SYSTEM | CMD_FL_CHEAT, "sets the device prompts name until the next input: controller or desktop", idCmdSystem::ArgCompletion_String<key_testPromptDeviceArgs> );
 }
 
 /*
