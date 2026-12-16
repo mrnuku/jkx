@@ -1,4 +1,4 @@
-"""Run named or automatically populated FFA bot slots against the staged Imperial Labs trail."""
+"""Run named or automatically populated bots on staged Raven and Academy trails."""
 import argparse
 import filecmp
 import json
@@ -388,7 +388,9 @@ def main():
     parser.add_argument("--bots", type=int, choices=(2, 4), default=2)
     parser.add_argument("--seconds", type=int, default=25)
     parser.add_argument("--academy", action="store_true", help="Check Academy bot profiles on FFA2")
-    parser.add_argument("--team", action="store_true", help="Check Team FFA target selection on Academy FFA2")
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--ctf", action="store_true", help="Check flag assignments on Academy CTF1")
+    modes.add_argument("--team", action="store_true", help="Check Team FFA target selection on Academy FFA2")
     parser.add_argument("--observe", action="store_true")
     parser.add_argument("--gait", action="store_true", help="Release bot input twice to check gait recovery")
     parser.add_argument("--route-fixture", choices=("stand", "crouch", "blocked", "jump", "hazard", "shield"))
@@ -404,15 +406,17 @@ def main():
     if args.names and (len(args.names) != args.bots or not all(re.fullmatch(name_pattern, n) for n in args.names)):
         parser.error("Provide one roster name per bot")
     arena = "jk3/ffa2" if args.academy else "jk2/ffa_raven"
+    if args.ctf:
+        arena = "jk3/ctf1"
     args.hud_arena = arena.split("/")[1]
     args.hud = "ffa"
     args.lock = args.deploy = args.packs = args.empty = args.charge_guard = args.kick = False
     options = dict(net_port=28990, net_serverDedicated=1, si_pure=0, si_maxPlayers=args.bots + 2, si_timeLimit=0, si_fragLimit=999, si_warmup=0,
                    bot_enable=1, bot_minPlayers=0 if args.names else args.bots, bot_chat=1, bot_debug=1, g_mapRotation=0, g_mapQueue=0, g_mapPick=0)
-    if args.team:
+    if args.team or args.ctf:
         if not args.academy or args.bots != 4:
-            parser.error("--team requires --academy --bots 4")
-        options.update(si_gameType="Team DM", si_teamDamage=0, g_forceBasedTeams=1)
+            parser.error("Team modes require --academy --bots 4")
+        options.update(si_gameType="CTF" if args.ctf else "Team DM", si_teamDamage=0, g_forceBasedTeams=1)
     commands = ["+spawnServer", arena]
     if args.gait:
         if args.names or args.route_fixture or args.seconds < 16:
@@ -484,18 +488,28 @@ def main():
         if args.academy:
             remote = capture.read_text(errors="replace") if client else None
             check_academy_profiles(counts["bots"], args.bots, text, remote)
-            assert "JK3MP bot trail: 1707 waypoints" in text
+            waypoints = 177 if args.ctf else 1707
+            assert f"JK3MP bot trail: {waypoints} waypoints" in text
             if remote is not None:
                 assert "ERROR:" not in remote and "disconnected from server" not in remote
-                check_item_poses(remote)
-                # FFA2's large shield on entity 18 has retail yaw -1, a reserved Q4 pitch value.
-                shield = re.findall(r"JKX_ITEM_POSE id=18 item=item_shield_lrg_instant .*?yaw=(-?[\d.]+)", remote)
-                assert shield and all(abs(float(yaw) % 360 - 359) < 0.1 for yaw in shield), shield
+                if args.ctf:
+                    check_pickup_joints(remote)
+                else:
+                    check_item_poses(remote)
+                    # FFA2's large shield on entity 18 has retail yaw -1, a reserved Q4 pitch value.
+                    shield = re.findall(r"JKX_ITEM_POSE id=18 item=item_shield_lrg_instant .*?yaw=(-?[\d.]+)", remote)
+                    assert shield and all(abs(float(yaw) % 360 - 359) < 0.1 for yaw in shield), shield
             assert "Invalid bot shortcut" not in text
             commands = re.findall(r"JKX_BOT_COMMAND slot=(\d+) frame=(\d+)", text)
             assert len(set(commands)) == len(commands)
             assert {int(slot) for slot, frame in commands} == set(range(args.bots))
-            if args.team:
+            if args.ctf:
+                assignments = re.findall(r"JKX_BOT_FLAG slot=(\d+) team=([01]) role=(\d+) wp=(-?\d+)", text)
+                bases = {(team, role) for slot, team, role, wp in assignments if 0 <= int(wp) < waypoints}
+                if not all((team, role) in bases for team in "01" for role in "12"):
+                    raise RuntimeError(f"Missing attack or defense flag routes: {assignments[:12]}")
+                counts["flag_orders"] = len(assignments)
+            if args.team or args.ctf:
                 counts["enemy_selections"] = check_team_targets(text, args.bots)
             counts["command_samples"] = len(commands)
             counts["destinations"] = len(re.findall(r"JK3MP bot \d+ trail ", text))

@@ -237,6 +237,18 @@ static_assert( jkx::BotWeaponCanLead( 3 ) == 0 );
 #include "src/game/jkx/jk3mp/PowerDuel.h"
 #include "src/game/jkx/jk3mp/Flag.h"
 #include "src/game/jkx/jk3mp/ai/BotPopulation.h"
+#include "src/game/jkx/mp/ai/BotFlag.h"
+
+static_assert( jkx::CommanderBotCTFAI( 0, false, false ) == jkx::ctfState_t::attacker );
+static_assert( jkx::CommanderBotCTFAI( 1, false, false ) == jkx::ctfState_t::defender );
+static_assert( jkx::CommanderBotCTFAI( 0, false, true ) == jkx::ctfState_t::attacker );
+static_assert( jkx::CommanderBotCTFAI( 2, false, true ) == jkx::ctfState_t::retrieval );
+static_assert( jkx::CommanderBotCTFAI( 0, true, true ) == jkx::ctfState_t::retrieval );
+static_assert( jkx::CommanderBotCTFAI( 2, true, true ) == jkx::ctfState_t::attacker );
+static_assert( jkx::CommanderBotCTFAI( 3, true, false ) == jkx::ctfState_t::guardCarrier );
+static_assert( jkx::FlagCarrierOrder( 1, 1, true ) == jkx::ctfState_t::retrieval );
+static_assert( jkx::FlagCarrierOrder( 2, 0, true ) == jkx::ctfState_t::retrieval );
+static_assert( jkx::FlagCarrierOrder( 2, 1, true ) == jkx::ctfState_t::getFlagHome );
 
 static_assert( !jkx::CheckMinimumPlayersJK3( 9999, 0, false ) );
 static_assert( jkx::CheckMinimumPlayersJK3( 10000, 0, false ) );
