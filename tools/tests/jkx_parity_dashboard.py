@@ -17,6 +17,7 @@ class DashboardTest(unittest.TestCase):
             "id": "player.jump", "area": "player", "weight": 3,
             "outcomes": {"a": "Jump", "b": "Flip"},
             "variants": {v: {
+                "reconciliation": dict.fromkeys(parity.AXES, "pending"),
                 "classification": "native", "source": ["jump:Check", "jump:Move"],
                 "reviewed": ["jump:Check"], "owner": "src/player:Jump",
                 "status": {"a": "implemented", "b": "partial"}, "notes": "Check release.",
@@ -24,7 +25,7 @@ class DashboardTest(unittest.TestCase):
             } for v in parity.ROOTS}
         }
         self.row = self.parent["variants"]["jk2sp"]
-        self.data = {"schema": 1, "baseline": "abc1234", "retail": dict.fromkeys(parity.ROOTS, "abc1234"),
+        self.data = {"schema": 2, "baseline": "abc1234", "retail": dict.fromkeys(parity.ROOTS, "abc1234"),
                      "responsibilities": [self.parent], "approvedScope": {}, "previous": {}}
         self.records = {v: {(root + "jump", 1, name): ("player", "U") for name in ("Check", "Move")}
                         for v, root in parity.ROOTS.items()}
@@ -51,6 +52,36 @@ class DashboardTest(unittest.TestCase):
         self.evaluate(audit)
         self.data["approvedScope"]["jk2sp"] = audit["jk2sp"]["scope"]
 
+    def test_independent_reviews_do_not_change_scores_or_scope(self):
+        before, after = {}, {}
+        scores = self.evaluate(before)[2]
+        review = self.row["reconciliation"]
+        review["structure"] = {
+            "result": "merged", "notes": "One owner combines both decisions.",
+            "evidence": "jkx-player-source-inventory.md#outcast-single-player-reconciliation",
+            "bindings": {name: ["src/player:Jump"] for name in self.row["source"]},
+        }
+        self.assertEqual(self.evaluate(after)[2], scores)
+        self.assertEqual(before["jk2sp"]["scope"], after["jk2sp"]["scope"])
+        self.assertEqual(after["jk2sp"]["reconciliation"]["player.jump"],
+                         {"structure": "merged", "callTree": "pending", "behavior": "pending"})
+        self.assertEqual(before["jk3sp"], after["jk3sp"])
+        review["structure"]["result"] = "direct"
+        with self.assertRaisesRegex(ValueError, "shape"):
+            self.evaluate()
+        del review["structure"]["bindings"]["jump:Check"]
+        with self.assertRaisesRegex(ValueError, "Incomplete"):
+            self.evaluate()
+
+    def test_require_every_axis_and_evidence(self):
+        for value in (None, {}, {"structure": "pending"}, dict.fromkeys(parity.AXES, "done"),
+                      dict.fromkeys(parity.AXES, {"result": "excluded"})):
+            with patch.dict(self.row, {"reconciliation": value}), self.assertRaises(ValueError):
+                self.evaluate()
+        self.row["reconciliation"]["behavior"] = {"result": "matched", "notes": "Reviewed"}
+        with self.assertRaisesRegex(ValueError, "evidence"):
+            self.evaluate()
+
     def test_academy_mp_audit_uses_only_multiplayer_outcomes(self):
         self.parent["variants"]["jk3mp"]["status"] = {"a": "open", "b": "missing"}
         audit = self.report().split("## Academy MP outcome audit")[1].split("## Decision ownership")[0]
@@ -64,7 +95,8 @@ class DashboardTest(unittest.TestCase):
         self.assertIn("| Player | 1 | 1 | 0 | 0 | 0 | 1 | 0 |", audit)
         row.update(revision=self.data["baseline"], gameplay={"a": "passed"})
         self.assertIn("| Total | 1 | 1 | 0 | 0 | 0 | 0 | 1 |", self.report())
-        self.parent["variants"]["jk3sp"] = {"excluded": "No Academy jump", "reference": "jkx-sp-parity.md"}
+        self.parent["variants"]["jk3sp"] = {"excluded": "No Academy jump", "reference": "jkx-sp-parity.md",
+                                            "reconciliation": dict.fromkeys(parity.AXES, "pending")}
         self.assertIn("| Total | 0 | 0 | 0 | 0 | 0 | 0 | 0 |", self.report())
 
     def test_forecast_does_not_change_coverage(self):
@@ -109,7 +141,8 @@ class DashboardTest(unittest.TestCase):
     def test_inventory_and_dashboard_keep_plans_separate(self):
         self.row.update(decisionOwner={"a": "Q4", "b": "JKX"})
         variants = self.parent["variants"]
-        variants["jk2mp"] = {"excluded": "No jump", "reference": self.row["reference"]}
+        variants["jk2mp"] = {"excluded": "No jump", "reference": self.row["reference"],
+                             "reconciliation": dict.fromkeys(parity.AXES, "pending")}
         variants["jk3mp"].update(status={"a": "missing", "b": "open"},
                                  ownershipPlan={"owner": "JKX", "confidence": "Expected", "basis": "Jump input"})
         items = list(parity.ownership.inventory(self.data))

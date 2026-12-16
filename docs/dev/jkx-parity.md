@@ -156,6 +156,23 @@ One plan per applicable responsibility. Confirmed requires a matching observed p
 | JK3SP | 0 | 4 | 25 | 0 | 0 | 1 | 300 |
 | JK3MP | 0 | 0 | 0 | 0 | 1 | 2 | 358 |
 
+## Source reconciliation
+
+Schema 2 tracks three independent reviews per variant. Counts below are pending records, including exclusions. Existing implementation scores and historical gameplay observations remain separate. A pending review neither grants nor removes credit.
+
+| Variant | Structure | Call tree | Behavior | Any pending | Of which excluded |
+|---|---:|---:|---:|---:|---:|
+| JK2SP | 420 | 420 | 420 | 420 | 136 |
+| JK2MP | 420 | 420 | 420 | 420 | 189 |
+| JK3SP | 420 | 420 | 420 | 420 | 90 |
+| JK3MP | 420 | 420 | 420 | 420 | 59 |
+
+Use `python tools/jkx/parity.py --audit` for the queue keyed by variant and responsibility. Each axis starts as `pending`. Replace only reviewed axes with an object containing `result`, `notes` and an `evidence` report heading (file.md#anchor). For excluded rows confirm the exclusion with result `excluded`. Reopen a review by resetting that axis to `pending`.
+
+- **Structure** adds `bindings` mapping every source symbol to an array of resolved JKX or SDK symbols. Use direct, split, merged, mixed, native or missing. An empty array records a missing path.
+- **Call tree** records matched, adapted, different or missing. Compare ordered calls, title dispatch, early returns and state changes against the release and clean OpenJK.
+- **Behavior** records matched, partial, different or missing. Account for each outcome and distinguish source conclusions from live evidence. Update the existing outcome fields separately.
+
 ## Responsibility evidence
 
 420 responsibilities across 15 subsystems. Recorded revisions identify the report containing the observation. Open entries require comparison even if the variants share a function name.
