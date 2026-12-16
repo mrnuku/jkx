@@ -57,3 +57,7 @@ Both MP g_combat.c CheckArmor implementations absorb the full ordinary hit up to
 
 The separate jk3/pit_mp_contact fixture uses the existing prediction arena geometry with Academy title and FFA starting gear. Earlier FFA2 trials left the archived dark configuration on client two. The fixture explicitly selects the retail default for both participants to isolate medium cuts. With latency 100, a 60-point hit at 24288 ms spent 25 armor and 35 health. The second at 25424 ms spent 60 health. The target matched the server at 109, 74 and 14 health. Neither client applied damage locally. The FFA spawn bonus decays independently before combat.
 The sustained idle test at latency 100 observed eight consecutive server contacts 352 ms apart. Each spent one shield and zero health, replacing the previous one-point health leak. The 16 ms tick puts the next eligible contact just beyond the 350 ms deadline.
+
+### Academy Power Duel partners
+
+Academy's OnSameTeam compares duel roles before ordinary team rules. The two seated partners share the [Q4 team-damage gate](../../src/game/Player.cpp "idPlayer::CalcDamagePoints") including armor protection when friendly fire is off. Neither the lone duelist nor queued observers join that pair. Native tests check both partner orders and reject the opponent. Direct partner damage and other consumers such as Force targeting remain unqualified.

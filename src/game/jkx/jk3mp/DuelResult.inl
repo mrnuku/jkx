@@ -55,7 +55,33 @@ static void DuelResetWinsLosses( ) {
 
 void rvDuelGameState::AdjustTournamentScoresJK3( ) {
 	// A live disconnect can already have awarded the deciding win.
-	if ( PowerDuel( ) || jkx::DuelLimitHit( ) ) {
+	if ( PowerDuel( ) ) {
+		if ( !PowerDuelOver( ) ) {
+			return;
+		}
+		const bool loneWon = !eliminated[ 0 ];
+		for ( int i = 0; i < 3; i++ ) {
+			const int slot	 = contenders[ i ];
+			idPlayer *player = slot >= 0 ? gameLocal.GetClientByNum( slot ) : NULL;
+			if ( !player || !player->IsType( jkxMultiplayerPlayer::Type ) ) {
+				continue;
+			}
+			const bool			  won	  = ( i == 0 ) == loneWon;
+			jkxMultiplayerPlayer *duelist = static_cast<jkxMultiplayerPlayer *>( player );
+			if ( won && !eliminated[ i ] && !player->spectating && player->health > 0 ) {
+				gameLocal.mpGame.AddPlayerWin( player, 1 );
+			} else if ( !won && eliminated[ i ] ) {
+				duelist->duelLosses = Min( duelist->duelLosses + 1, MP_PLAYER_MAXWINS );
+			}
+			if ( cvarSystem->GetCVarBool( "d_predictionLog" ) ) {
+				gameLocal.Printf( "JKX_POWER_RESULT slot=%d loneWon=%d eliminated=%d wins=%d losses=%d\n", slot,
+								  int( loneWon ), int( eliminated[ i ] ), gameLocal.mpGame.GetWins( slot ),
+								  duelist->duelLosses );
+			}
+		}
+		return;
+	}
+	if ( jkx::DuelLimitHit( ) ) {
 		return;
 	}
 	const mpMatchTransitionReason_t reason = gameLocal.mpGame.GetMatchSession( ).GetLastTransition( ).reason;

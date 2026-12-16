@@ -71,19 +71,26 @@
             "game/g_main.c:G_PowerDuelCount",
             "game/g_main.c:AddPowerDuelPlayers",
             "game/g_client.c:ClientSpawn",
-            "game/g_main.c:RemovePowerDuelLosers"
+            "game/g_main.c:RemovePowerDuelLosers",
+            "game/g_combat.c:player_die",
+            "game/g_combat.c:G_AddPowerDuelScore",
+            "game/g_combat.c:G_AddPowerDuelLoserScore",
+            "game/g_team.c:OnSameTeam"
           ],
           "classification": "exclusive",
           "decisionOwner": "Q4+JKX",
           "owner": "src/game/mp/Duel.cpp:rvDuelGameState::AddPowerDuelPlayers",
           "boundary": {"intent": "intentional", "reason": "Q4 owns spectator eligibility and arrival order. JKX assigns roles, gates all three seats and sets role-specific spawn health."},
-          "notes": "Four duel8 clients agreed on the three seats, health and queued observer. Explicit role changes and round turnover remain open.",
+          "notes": "Four duel8 clients agreed on the three seats, health and queued observer. The death hook holds eliminated players out of play and review awards living winners. Explicit role changes, disconnects and time-limit turnover need further work.",
           "status": {
             "roles": "partial",
-            "rotation": "open",
+            "rotation": "partial",
             "health": "implemented"
           },
           "fixture": "tools/tests/jkx_mp_prediction.py",
+          "revision": "5498cc014",
+          "gameplay": {"health": "recorded"},
+          "evidence": "jkx-modes-source-inventory.md#power-duel-admission-and-health",
           "reference": "jkx-modes-source-inventory.md#power-duel-admission-and-health"
         }
       }
