@@ -503,17 +503,40 @@ static int FlagPoint( idPlayer *self, int team, bool dropped ) {
 	}
 	const idVec3   origin = flag->GetPhysics( )->GetOrigin( );
 	const idBounds bounds( idVec3( -15, -15, -5 ), idVec3( 15, 15, 5 ) );
-	float		   best	 = idMath::INFINITY;
-	int			   point = -1;
-	for ( int i = 0; i < trail.Num( ); i++ ) {
-		const float distance = ( origin - trail[ i ].origin ).LengthSqr( );
-		if ( distance < best &&
-			 TraceWaypoint( flag, origin, trail[ i ].origin, &bounds ) == jkx::waypointSight_t::clear ) {
-			best  = distance;
-			point = i;
+	// The trail can start at the opposite base. Test the closest candidate first
+	// and keep the original trail order as the tie-break for coincident points.
+	float rejected = -1;
+	int	  previous = -1;
+	for ( int attempt = 0; attempt < trail.Num( ); attempt++ ) {
+		float best	= idMath::INFINITY;
+		int	  point = -1;
+		for ( int i = 0; i < trail.Num( ); i++ ) {
+			const float distance = ( origin - trail[ i ].origin ).LengthSqr( );
+			if ( distance < best && ( distance > rejected || ( distance == rejected && i > previous ) ) ) {
+				best  = distance;
+				point = i;
+			}
+		}
+		if ( point < 0 ) {
+			break;
+		}
+		rejected		   = best;
+		previous		   = point;
+		const idVec3 delta = trail[ point ].origin - origin;
+		const int segments = Max( 1, idMath::Ftoi( idMath::Ceil( delta.Length( ) / ( CM_MAX_TRACE_DIST - 1.0f ) ) ) );
+		idVec3	  start	   = origin;
+		for ( int i = 1; i <= segments; i++ ) {
+			const idVec3 end = i == segments ? trail[ point ].origin : origin + delta * ( float( i ) / segments );
+			if ( TraceWaypoint( flag, start, end, &bounds ) != jkx::waypointSight_t::clear ) {
+				break;
+			}
+			if ( i == segments ) {
+				return point;
+			}
+			start = end;
 		}
 	}
-	return point;
+	return -1;
 }
 
 static jkx::ctfState_t FlagOrder( idPlayer *self, int carrier, int thief ) {
