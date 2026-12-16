@@ -504,6 +504,8 @@ def main():
             assert len(set(commands)) == len(commands)
             assert {int(slot) for slot, frame in commands} == set(range(args.bots))
             if args.ctf:
+                if "huge translation for bounds trace" in text:
+                    raise RuntimeError("CTF flag route exceeded Q4's sweep length")
                 assignments = re.findall(r"JKX_BOT_FLAG slot=(\d+) team=([01]) role=(\d+) wp=(-?\d+)", text)
                 bases = {(team, role) for slot, team, role, wp in assignments if 0 <= int(wp) < waypoints}
                 if not all((team, role) in bases for team in "01" for role in "12"):
