@@ -16169,7 +16169,7 @@
         "jk3mp": {
           "source": ["game/ai_main.c:SaberCombatHandling"],
           "classification": "specialized",
-          "notes": "Academy Duel and Power Duel bots request saber attacks, throws and Force via player commands. Stance tactics and defense remain incomplete.",
+          "notes": "Academy Duel and Power Duel bots request saber attacks, throws and Force via player commands. Style cycling, staff throw restrictions and timed guards are source-backed. Special retreats, lock inputs and live timing remain open.",
           "status": {"rule": "partial"},
           "reviewed": ["game/ai_main.c:SaberCombatHandling"],
           "decisionOwner": "JKX",
