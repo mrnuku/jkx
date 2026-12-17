@@ -71,8 +71,106 @@ struct spriteCell_t {
 	int	  count = 0;
 };
 
-static bool ExportSprites( assetSet_t &assets, const shaderLibrary_t &library, const char *path, idDict &images,
-						   idStr &materials ) {
+// Expanded BSP surfaces keep their original surface index even when no MD3
+// matches. Only associate static, unbound pieces with an upright trunk.
+struct windPiece_t {
+	idStr	 model;
+	idVec3	 origin;
+	idBounds bounds;
+	bool	 trunk;
+};
+
+static bool ClassifyWindPieces( const bspView_t &bsp, const bspModel_t &world, const idStr &stem, const idMapFile &map,
+								idDict &profiles ) {
+	idDict placements;
+	for ( int i = 1; i < map.GetNumEntities( ); ++i ) {
+		const idDict &args	= map.GetEntity( i )->epairs;
+		const char	 *model = args.GetString( "model" );
+		if ( idStr::Icmpn( model, "models/jk3/compiled/", 20 ) ) {
+			continue;
+		}
+		const bool eligible = !placements.FindKey( model ) &&
+							  !idStr::Icmp( args.GetString( "classname" ), "func_static" ) && !args.FindKey( "bind" ) &&
+							  args.GetMatrix( "rotation", "1 0 0 0 1 0 0 0 1" ) == mat3_identity;
+		placements.SetInt( model, eligible ? i : -1 );
+	}
+	idList<windPiece_t> pieces;
+	for ( int i = world.firstSurface; i < world.firstSurface + world.surfaceCount; ++i ) {
+		const idStr model = va( "models/jk3/compiled/surface_%s_%d.lwo", stem.c_str( ), i );
+		const int	index = placements.GetInt( model, "-1" );
+		if ( index < 0 ) {
+			continue;
+		}
+		bspSurface_t surface;
+		bspShader_t	 shader;
+		if ( !bsp.ReadSurface( i, surface ) || !bsp.ReadShader( surface.shader, shader ) ) {
+			return false;
+		}
+		const idStr name = shader.name;
+		if ( !name.Icmp( "models/map_objects/yavin/fern3b" ) || !name.Icmp( "models/map_objects/yavin/fern3" ) ||
+			 !name.Icmp( "models/map_objects/yavin/plant" ) ) {
+			profiles.Set( model, "fern" );
+			continue;
+		}
+		if ( !name.Icmp( "models/map_objects/yavin/grass_b" ) ) {
+			profiles.Set( model, "grass" );
+			continue;
+		}
+		const bool trunk = !name.Icmp( "models/map_objects/yavin/tree09" );
+		if ( !trunk && name.Icmp( "models/map_objects/yavin/tree09a" ) &&
+			 name.Icmp( "models/map_objects/yavin/tree09b" ) && name.Icmp( "models/map_objects/yavin/tree09d" ) &&
+			 name.Icmp( "models/map_objects/yavin/vines" ) ) {
+			continue;
+		}
+		windPiece_t &piece = pieces.Alloc( );
+		piece.model		   = model;
+		piece.trunk		   = trunk;
+		piece.origin	   = map.GetEntity( index )->epairs.GetVector( "origin" );
+		piece.bounds.Clear( );
+		for ( int j = 0; j < surface.indexCount; ++j ) {
+			int			corner;
+			bspVertex_t vertex;
+			if ( !bsp.ReadIndex( surface.firstIndex + j, corner ) ||
+				 !bsp.ReadVertex( surface.firstVertex + corner, vertex ) ) {
+				return false;
+			}
+			piece.bounds.AddPoint( idVec3( vertex.xyz[ 0 ], vertex.xyz[ 1 ], vertex.xyz[ 2 ] ) );
+		}
+	}
+	for ( int i = 0; i < pieces.Num( ); ++i ) {
+		const windPiece_t &trunk = pieces[ i ];
+		const idVec3	   size	 = trunk.bounds[ 1 ] - trunk.bounds[ 0 ];
+		if ( !trunk.trunk || size.z <= Max( size.x, size.y ) ) {
+			continue;
+		}
+		idBounds	tree = trunk.bounds;
+		idList<int> group;
+		for ( int j = 0; j < pieces.Num( ); ++j ) {
+			const windPiece_t &part = pieces[ j ];
+			if ( !trunk.bounds.IntersectsBounds( part.bounds ) || profiles.FindKey( part.model ) ) {
+				continue;
+			}
+			group.Append( j );
+			tree.AddBounds( part.bounds );
+		}
+		if ( group.Num( ) < 2 ) {
+			continue;
+		}
+		idVec3 root = trunk.bounds.GetCenter( );
+		root.z		= tree[ 0 ].z;
+		for ( int j = 0; j < group.Num( ); ++j ) {
+			const windPiece_t &part	  = pieces[ group[ j ] ];
+			const idVec3	   offset = root - part.origin;
+			profiles.Set( part.model, va( "treePart ( %.6f %.6f %.6f %.6f )", offset.x, offset.y, offset.z,
+										  tree[ 1 ].z - root.z ) );
+		}
+		common->Printf( "Vegetation: %s shared root for %d surfaces\n", trunk.model.c_str( ), group.Num( ) );
+	}
+	return true;
+}
+
+static bool ExportSprites( assetSet_t &assets, const shaderLibrary_t &library, const idMapFile &map, const char *path,
+						   idDict &images, idStr &materials, idDict &profiles ) {
 	idStr stem;
 	idStr( path ).ExtractFileBase( stem );
 	idList<byte> bytes;
@@ -80,6 +178,9 @@ static bool ExportSprites( assetSet_t &assets, const shaderLibrary_t &library, c
 	bspModel_t	 world;
 	if ( !Source( assets, "maps/" + stem + ".bsp", bytes ) || !bsp.Open( bytes.Ptr( ), bytes.Num( ) - 1 ) ||
 		 !bsp.ReadModel( 0, world ) ) {
+		return false;
+	}
+	if ( !ClassifyWindPieces( bsp, world, stem, map, profiles ) ) {
 		return false;
 	}
 	idRandom random( 1977 );
