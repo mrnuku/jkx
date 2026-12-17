@@ -1455,8 +1455,11 @@ def report_jedi_decisions(trace, opponent="tavion"):
             intervening = trace[jump.end():jump.end() + pose.start()]
             for binding in re.finditer(
                     rf"^SABER_BIND actor={actor} .*?clip=(\w+) both=([01]) .*?start={stamp} |"
-                    rf"^JEDI_RESIST_POSE t={stamp} actor={actor} both=([01])$", intervening, re.M):
-                successor = binding[1] or "BOTH_RESISTPUSH"
+                    rf"^JEDI_RESIST_POSE t={stamp} actor={actor} both=([01])$|"
+                    rf"^DUEL_HILT_GUIDE t={stamp} actor={actor} torso=(BOTH_SABERPULL)$", intervening, re.M):
+                # Raven PM_WeaponLightsaber can guide a flying hilt after takeoff.
+                # Only a logged torso write on this tick can supersede the flip.
+                successor = binding[1] or binding[4] or "BOTH_RESISTPUSH"
                 full_body = binding[2] or binding[3]
                 expected_torso = successor
                 if full_body == "1":
@@ -3223,6 +3226,8 @@ def main():
         if args.separate_after_trade:
             # Keep the ordinary encounter untouched until both have lost health. The trace
             # verifier separately requires actual saber hits in both directions.
+            # Luke's post-spawn skill adjustment raises his health on the next tick.
+            native.append("wait 2")
             native.append(
                 'script "float t = $tavion.getHealth(); float l = $luke.getHealth(); '
                 'while ($tavion.getHealth() >= t || $luke.getHealth() >= l) { sys.waitFrame(); } '
