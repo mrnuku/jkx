@@ -116,6 +116,7 @@ struct materialStage_t {
 	bool			clamp				  = false;
 	bool			glow				  = false;
 	bool			vertexColor			  = false;
+	bool			sourceVertexLighting  = false;
 	bool			inverseVertexColor	  = false;
 	bool			depthEqual			  = false;
 	bool			depthWrite			  = false;
