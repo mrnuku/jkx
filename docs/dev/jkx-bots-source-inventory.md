@@ -295,3 +295,45 @@ Academy FFA reaches the shared MP bot command and route owners. A jk2mp source p
 | Life and personality | BotResetState, PassLovedOneCheck and BotDeathNotify separate tactical state from relationships. | OnSpawn resets commands and routing. Duel bypasses the loved-opponent filter. [BotDoChat](../../src/game/jkx/jk2mp/ai/BotPersonality.cpp "jkxBotPersonality::BotDoChat") checks probability and substitutes names but lacks the retail language gate. Reused slots and chained revenge remain open. |
 
 The historical FFA2 run on cabe35382 demonstrates a respawn and a chat line. It cannot establish the selection probability, every waypoint decision or Siege behavior.
+
+### Bots join
+
+**JK2MP** Q4 manager checks public capacity and minimum population before consuming commands. AddBot resolves an explicit name or samples unused profiles. Raven polls every ten seconds and balances team counts separately. Native two-second backoff and slot limits can change join times.
+
+**JK3MP** Manager counts connections including spectators, skips intermission and Siege and prefers spectator removals. Ten-second polling survives. Unlike the Raven release, OpenJK and JKX allow zero humans before first spawn. A joining human can displace an extra bot. Native public slots still limit admission.
+
+Block history shows Academy polling in 93b1bb775 and Siege exclusion in 517e36b5f. SP NPC population does not consult the MP server minimum.
+
+### Bots frame
+
+**JK2MP, JK3MP** Both BotAIStartFrame loops use BOT_THINK_TIME zero, accumulate elapsed time and submit connected commands in a second pass. OpenJK changes the trap interface. Q4 refreshes population and navigation before iterating live command slots. The native server supplies per-frame calls but can return without a command buffer. No equivalent residual scheduler or guarantee of a separate all-client submission pass.
+
+The manager loop predates arena policy (22159d559). Do not attribute its scheduling to StandardBotAI.
+
+### Bots dispatch
+
+**JK2MP, JK3MP** Raven brackets decisions with delta-angle adjustment and converts delayed jumps and respawn buttons in BotUpdateInput. The native slot clears command edges first. Arena profile lookup gates StandardBotAI, friendly fire checks, camping and route selection before native steering. One command owner in Outcast FFA and Academy arena modes. No direct botlib input buffer. OpenJK normalizes projected Academy movement components differently from the release. Native steering does not establish identical command magnitudes.
+
+Block history separates command edges (6cce1ca4d), Academy FFA (efaf91ff9), Duel (e39e22e0b) and shared decision execution (32e5ce342).
+
+### Bots reset
+
+**JK2MP, JK3MP** Raven preserves slot settings, entry time and navigation handles on map reset, then frees client state on shutdown. Q4 disconnect tears down the bot. Init clears personality references on reuse. OnSpawn resets commands and route. Death can retain dialogue and revenge while a new occupant clears them. A respawn is a different boundary from BotResetState on map load. Rejoin continuity remains unproven.
+
+Shutdown includes inherited navigation cleanup (b42821814). The command reset came later in 6cce1ca4d.
+
+### Bots roster
+
+**JK2MP, JK3MP** Raven loads the bot list then binds a personality at client setup. Native import resolves the list and personality before play. AddBot selects a valid profile and the spawn path publishes userinfo. Unused-profile sampling and exact names share an owner. Academy requires a player definition and exports paired hilts, colors and Force choices. Authored data alone cannot verify skill curves or remote skin coverage.
+
+Import history separates personality parsing (f589e822e), Academy team skins (243c23fb7) and loadout publication (bb1855eaf).
+
+### Bots chat
+
+**JK2MP, JK3MP** Imported chat groups feed death notifications. BotDoChat checks pending speech, chance and group availability before substitution. UpdateChat sends through the server only if combat has not resumed. Raven delays by 45 ms per character plus 1300–1500 ms. Both retail language checks (sp_language and se_language) and the response greeting chain are absent. Event delivery is only a comparison point for BotReplyGreetings.
+
+### Bots attachment
+
+**JK2MP, JK3MP** Enemy scans consult the personality before retaining opponents. A death can switch the revenge target or raise hatred to the profile threshold. Slot reuse clears stale references. Both retail games discount weak FFA bonds. Academy bypasses attachments for duel opponents. The fixed level-two test lacks the team-sensitive relationship branch. OpenJK changes the Academy mode lookup while keeping the duel exclusion.
+
+The file remains under jk2mp but the Duel exception arrived with e39e22e0b. The decision is shared with a mode-specific exception.

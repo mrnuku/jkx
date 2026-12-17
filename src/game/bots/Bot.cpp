@@ -12591,6 +12591,8 @@ void rvBotManager::CheckMinPlayers( void ) {
 	}
 
 	if ( academy ) {
+		// Raven's G_CheckMinimumPlayers counted a human before the first spawn to avoid adding
+		// a bot just to kick it again. Follow OpenJK here and count actual connections.
 		players = connected;
 	}
 
