@@ -902,3 +902,91 @@ JKX 3a745d83e retained the attacker. 245cb45cc restored projectile feedback.
 ### Npc specialist-saber-droid
 
 **JK3SP** The class branch enters NPC_BSSD_Default and turns the saber on from shutdown before attack. No BOTH_TURNON, timed mechanical strike or medium ready recovery at weaponTime zero. Jedi decisions are independent.
+
+### Npc probe-height
+
+**JK2SP** ThinkNPC calls ProbeCombatHeight during pursuit. The Outcast correction leaves the inclusive eight-unit band alone, clamps error at sixteen and averages it with vertical speed.
+
+**JK3SP, JK3MP** The Imperial probe behavior set requests combat altitude correction. JKX Spawn rejects this variant. The Outcast correction leaves the inclusive eight-unit band alone, clamps error at sixteen and averages it with vertical speed. No Academy probe executes that rule.
+
+799a5af2e traces the caller. ProbeFlight.h supplies the arithmetic. Academy MP OpenJK rewrites NPC access through NPCS and the trap interface.
+
+### Npc probe-strafe
+
+**JK2SP** Visible target and expired deadline spend the pursuit turn on a random side. The clearance fraction must exceed 0.9. A blocked side still consumes the attempt.
+
+**JK3SP, JK3MP** The Imperial probe behavior set requests lateral clearance. JKX Spawn rejects this variant. The clearance fraction must exceed 0.9. A blocked side still consumes the attempt. No Academy probe executes that rule.
+
+7866cb679 uses TracePoint. Earlier evidence for rejection does not establish a full hull sweep.
+
+### Npc probe-fire
+
+**JK2SP** ThinkNPC delegates launch to FireBlaster and the native projectile. Outcast resolves the gun joint, offsets chest aim independently by 0–10 on X and Y and selects a hard bolt on skill two. Invalid attachment cancels fire.
+
+**JK3SP, JK3MP** The Imperial probe behavior set requests chest-directed blaster fire. JKX Spawn rejects this variant. Outcast resolves the gun joint, offsets chest aim independently by 0–10 on X and Y and selects a hard bolt on skill two. Invalid attachment cancels fire. No Academy probe executes that rule.
+
+### Npc probe-drop
+
+**JK2SP** Pain passes damage flags and a downward trace to ProbeDrops. Primary DEMP forces a fall. Alternate or health below 30 requires full floor clearance.
+
+**JK3SP, JK3MP** The Imperial probe behavior set requests electrical fall. JKX Spawn rejects this variant. Primary DEMP forces a fall. Alternate or health below 30 requires full floor clearance. No Academy probe executes that rule.
+
+### Npc probe-hunt
+
+**JK2SP** Hunt asks PathToGoal for the next step only after losing sight. Beyond 128 horizontal units a missing route aborts acceleration. A valid step records path yaw.
+
+**JK3SP, JK3MP** The Imperial probe behavior set requests unseen pursuit. JKX Spawn rejects this variant. Beyond 128 horizontal units a missing route aborts acceleration. A valid step records path yaw. No Academy probe executes that rule.
+
+OpenJK Academy SP discards the unused normalization result. The source comment claiming visible-only navigation contradicts the actual branch.
+
+### Npc interrogator
+
+**JK2SP** OnEnemyChange precedes pursuit. ThinkNPC gates the close strike on range, height, shot trace and deadline. The next attempt waits 500–3000 ms. Independent moving parts remain missing.
+
+**JK3SP** Interrogator_Hunt and Interrogator_Melee separate approach from contact. The JKX Outcast-only spawn guard prevents both attack and moving-part feedback.
+
+**JK3MP** d71d53e leaves the Interrogator call commented. OpenJK restores the class route. Missing relative to OpenJK. JKX refuses the MP spawn.
+
+7e4bfa8b4 connects pursuit and the close trace. OpenJK Academy drops an unused distance assignment.
+
+### Npc interrogator-death
+
+**JK2SP** OnDeath calls native AI death, hides and schedules removal. Removal waits at least one second and allows the sound to finish. The walking fall is absent.
+
+**JK3SP** Interrogator_die owns the terminal movement and feedback. No Academy Interrogator death route.
+
+**JK3MP** d71d53e leaves the Interrogator call commented. OpenJK restores the class route. Missing relative to OpenJK. JKX refuses the MP spawn.
+
+### Npc flying-sentry
+
+**JK2SP** Sight starts a 250 ms opening. Fire succeeds seven times or loss of sight ends the burst. Damage checks actual health loss before DEMP interruption. Exposure lasts 500–2000 ms and shield recovery 2000–3500 ms. This review covers the phase loop only.
+
+**JK3SP, JK3MP** Sentry_AttackDecision evaluates sight and advance before ranged attack. NPC_Sentry_Pain handles disruption. JKX rejects Academy flying sentries at spawn. Deployable fire does not fill the gap.
+
+7e4bfa8b4 separates fire from shield state.
+
+### Npc galak
+
+**JK2SP** Spawn initializes armor. AdjustHealthByDamage consumes the shield-breaking strike and Think requires clearance before recharge. The depletion hit cannot spill into health. Generator damage can prevent a new shield. Campaign attack sequencing remains blocked.
+
+**JK3MP** The d71d53e dispatcher asserts on GALAKMECH. OpenJK calls NPC_BSGM_Default. Missing relative to OpenJK. An Outcast shield implementation does not supply an Academy MP encounter.
+
+1ec7b49d0 introduced the thrown-saber shield boundary. The attack comparison maps only the recharge decision.
+
+### Npc portable-target
+
+**JK2SP, JK3SP** Cmd_UseSentry_f checks inventory and Place before consuming a charge. Think schedules Track at 100 ms after deployment. FindEnemy selects the closest visible damageable actor in PVS within radius, excluding the deployer. Actor filtering limits equivalence to retail entity scans.
+
+**JK2MP, JK3MP** UseSentry requests PlaceMP on the server. ThinkMP validates owner, instance and team before retaining or reacquiring. The server turns and fires through the deployer. PVS and visibility gate acquisition. This does not establish every Academy team or non-actor target filter.
+
+b9e055805 retained title on placement. 8222b613e split MP control and 87ca3c616 updated teardown feedback.
+
+### Npc specialist-seeker-ai
+
+**JK2SP** NPC_BSSeeker_Default switches between attack and owner follow. No Outcast SP seeker controller. The MP holdable cannot supply the SP NPC.
+
+**JK3SP** Use deploys the personal seeker. Think drops invisible enemies, scans every 500 ms and pursues or orbits the player. Within 80 units near the owner it circles at radius 56. A blocked approach requests an AAS step. This covers the personal device only.
+
+**JK3MP** NPC_BSSeeker_Default also serves airborne Fett and follows the owner on fallback. No Academy MP NPC support cycle. The player holdable is a different decision.
+
+95aef4d58 traces the Academy specialist implementation. The original MP player-zero exception requires separate review against OpenJK before porting.
