@@ -83,6 +83,8 @@ void rvDuelGameState::ChangeDuelTeam( idPlayer *player, jkx::duelTeam_t requeste
 		}
 	}
 	duelTeam[ slot ]		   = requested;
+	// OpenJK enables the five-second debounce left inactive in Raven Cmd_DuelTeam_f.
+	// Only a completed role change starts the clock. A rejected request must not extend it.
 	switchDuelTeamTime[ slot ] = gameLocal.time + 5000;
 	gameLocal.mpGame.SetPlayerWin( player, 0 );
 	static_cast<jkxMultiplayerPlayer *>( player )->duelLosses = 0;
