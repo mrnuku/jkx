@@ -109,6 +109,8 @@ static void ExtendForceJump( idPlayer &player, idPhysics_Player &physics, int ra
 		if ( ( height <= JK2_JUMP_HEIGHTS[ 0 ] || energy > 0 ) && height < cap ) {
 			if ( height > JK2_JUMP_HEIGHTS[ 0 ] && gameLocal.isNewFrame ) {
 				if ( !args.GetBool( "jump_played_cue" ) ) {
+					// Raven PM_CheckJump chooses the flip after clearing ordinary jump height.
+					// Read direction here so a player can steer after takeoff.
 					SelectRisingPose( player, rank, velocity, angles );
 					jkxCampaign::RecordPower( player, "jump" );
 					jkx::PlayForceCue( player, "snd_jump" );

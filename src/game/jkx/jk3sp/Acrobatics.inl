@@ -30,6 +30,8 @@ static void AdjustAngleForWallRunUp( idPlayer &player, idPhysics_Player &physics
 		LaunchJK3( player, physics, "BOTH_FORCEWALLRUNFLIP_END", push - forward * 150, 0 );
 		return;
 	}
+	// Raven PM_AdjustAngleForWallRunUp treats lost wall contact as a possible crest.
+	// Use the alternate flip only if the probe finds a floor the player can stand on.
 	if ( wall.fraction > 0.5f ) {
 		const idVec3  top	= wall.endpos + idVec3( 0, 0, 28 );
 		const trace_t ledge = JumpTrace( player, physics.GetBounds( ), top, idVec3( 0, 0, -64 ), MASK_PLAYERSOLID );
