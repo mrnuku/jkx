@@ -279,3 +279,43 @@ network.snapshot.mp.1 maps field reconstruction, including the dormant Academy h
 **JK3MP** Academy SetTeam can suppress ClientBegin with g_preventTeamBegin. OpenJK additionally preserves PERS_SPAWN_COUNT across the ClientBegin reset. JKX separates team bookkeeping from the actual SpawnToPoint reset. The life counter advances on spawn. Academy CTF also resets initial spawn selection on a team change. Compare delayed team activation and immediate rejoin for a single reset and rejection of old clash events.
 
 network.rejoin.mp.1 covers team bookkeeping. The second block includes two ways to start a life. ServerClientBegin creates the slot and announces the spawn ID. ServerSpectate(false) uses SpawnFromSpawnSpot even when the flag did not change.
+
+### Network solids
+
+**JK2MP** Outcast uses the next snapshot unless teleporting, splits item and trigger lists from solids, then traces the world and nearby entities. Q4 uses linked clip models, pass-entity filtering and masked contents queries. The inherited collision route supplies blocking and point contents without rebuilding the Raven array. Check a moving brush crossing a water volume and keep touch prediction separate.
+
+**JK3MP** Academy also inserts a local player box because the server omits that client entity and filters owner and vehicle exclusions in entity clipping. OpenJK removes console-specific branches while preserving the owner checks. Q4 queries linked shapes. Q4 provides the on-foot collision route. No matching prediction of a mounted owner is established. Compare crouched hull and owned projectile exclusions with world and brush contents.
+
+The four network.solids MP blocks follow the candidate filter, entity sweep, world sweep and contents query respectively. SlideMove passes the player as the excluded entity. SetWaterLevel probes multiple heights. The Academy fixed-size self box is a snapshot workaround and should not replace a linked Q4 hull.
+
+### Network remote-pose
+
+**JK2MP, JK3MP** CG_InterpolatePlayerState handles demo or follow playback and local prediction bypass. It can take fresh angles, rejects interpolation over teleports and wraps the bob counter. Q4 dispatches followed clients down the local branch and predicts other clients within its remote budget. The remote movement branch does not implement the Raven follow interpolator. Compare demo follow, spectator handoff and a teleport between snapshots for stale angles or position blending.
+
+network.remote-pose.mp.1 maps a dispatch comparison. The earlier Outcast implementation credit concerns native smoothing only. Academy also takes the grabAngles path for E-Web use. OpenJK retains that decision while removing Xbox split-screen handling. Do not equate NonLocalClientPredictionThink with the local no-prediction branch.
+
+### Network command-events
+
+**JK2MP, JK3MP** Both Raven wrappers enqueue a predictable event, supplying zero or the caller parameter. JKX records new local impulses by life, frame and sequence. Native entity events deliver server results with action-specific payloads. A sentry explosion resolves a spawn ID and point. A clash rejects old lives and non-increasing times. Neither payload implements the full predictable event ring. Check parameterized fall or roll events separately from a replayed clash.
+
+network.command-events.mp.1 compares the delivery boundary, not a one-to-one encoding. Academy PM_AddEventWithParm carries the landing delta. OpenJK retains both wrapper semantics. ClientReceiveEvent delegates unknown IDs to idPlayer.
+
+### Network command-rng
+
+**JK2MP, JK3MP** PM_irand_timesync advances cmd.serverTime through Q_random. The shared bounce path starts idRandom from cmd.gameTime, advances only while the requested quadrant equals the start and scales the low sixteen seed bits. The client and authority use AttackBounce, but a fresh local seed does not demonstrate the same draw history across chain and attack decisions. Compare a repeated quadrant after a prior chain draw in one command.
+
+network.command-rng.mp.1 covers the bounce choice in ResolveContacts and its speculative counterpart. The release helper and OpenJK scale a half-open range for these non-negative quadrant draws. A common helper does not establish common callers or chain limits.
+
+### Network command-phases
+
+**JK2MP** Outcast PmoveSingle samples water and duck state before the ground trace, drops timers and repeats ground and water checks after movement before weapons and footsteps. JKX brackets native physics with BeginMove and EndMove. The JKX gates cover disabled input, saber restrictions and sustained powers. EndMove checks launch or walkable support after movement. Check one command combining release, landing and weapon input. The bracket does not establish all event ordering.
+
+**JK3MP** Academy adds mounted weapon gates before weapon execution. OpenJK also clears simultaneous attack and holdable buttons at command entry. JKX runs rejection, saber restrictions and active powers before native physics, then launch and support checks. Raven d71d53e lacks the added OpenJK attack and item cancellation. JKX impulses have a separate path. Compare simultaneous primary or alternate fire and item use before adopting that change. Mounted gates depend on vehicle replay.
+
+network.command-phases.mp.1 maps the shared [Move](../../src/game/Player.cpp "idPlayer::Move") hooks. The two functions are called on opposite sides of RunPhysics. Returning early from BeginMove does not by itself cancel native physics.
+
+### Network integrate
+
+**JK2MP, JK3MP** Raven Pmove rejects backwards time, limits backlog to one second and slices commands at pmove_msec or at most 66 ms. It restores upmove to 20 for a held jump between slices. Q4 advances the buffered simulation frames and integrates the native timestep. This is a native scheduling replacement. Compare jump hold and falling-to-death input across a long stalled command. A matching displacement alone cannot establish equal substep or event counts.
+
+network.integrate.mp.1 maps the physics consumer. Raven explicitly splits long commands to limit frame-rate dependence. OpenJK retains the Academy loop. The async frame cursor in network.command-replay owns replay cadence in Q4.
