@@ -694,3 +694,65 @@ N13. 7358ae987 changes the follower path. No inference about weapon spread from 
 ### Npc alert-pool
 
 **JK3MP** Codemp checks client zero health and prefers sound over equal sight severity. G_GetLightLevel returns 255 instead of querying SP lighting. JKX campaign alert producers reject multiplayer. The MP player bot noise cache has no equivalent sight queue or severity tie break.
+
+## Infantry and squad decisions
+
+These entries cover ordinary infantry after specialist arbitration. Academy SP can yield the frame to a specialist before [UpdateInfantryCombat](../../src/game/jkx/ai/Squad.cpp "jkxNPC::UpdateInfantryCombat"). JK2MP uses player bots. Academy MP has server NPC routines in codemp, but JKX arena conversion publishes arena entities and items without the corresponding infantry population and group dispatcher. Campaign alert producers and [UpdateCombatPoint](../../src/game/ai/AI_Move.cpp "idAI::UpdateCombatPoint") also reject MP. A callable helper or an MP bot shooting at a player gives no evidence that MP infantry can use these decisions.
+
+### Npc stealth
+
+**JK2SP, JK3SP** Patrol scans eligible opponents. Very close targets and an active blade can bypass the ordinary cone. Otherwise rating uses distance, view angles, lighting, concealment, speed, turning and crouch. A cautious result can start a look deadline without selecting an enemy. The partial detection branch runs in both titles. The common scorer has fixed thresholds and lacks the lower swamp trooper realization threshold. Lighting samples come from Q4.
+
+**JK3MP** Codemp also grades visibility before enemy selection, but its server light query returns full intensity. No MP stealth listener was found for this infantry path. The combat bot visibility scan is independent.
+
+N10. a3b53316f introduced the rating under the Outcast name. 3bb0030ce connects alert and squad choices to the shared campaign. Credit is limited to the partial notice outcome.
+
+### Npc investigate
+
+**JK2SP, JK3SP** Sleeping infantry listen for sound. A discovery can acquire the player immediately. Patrol can instead route a suspicious event through InvestigateEvent and Investigate. A repeated event raises the count by two rather than one, capped at four. A reachable goal above minor severity can trigger walking. Danger uses 500–2500 ms, otherwise each count adds five seconds of walking or one of watching. Native destination tests and script wakeups prevent assuming identical reactions.
+
+**JK3MP** Codemp checks a discovery against client zero before the sleep shuffle and separates patrol from investigation. No MP squad alert consumer reaches those transitions in JKX.
+
+N11. 70b210826 changes Academy memory and sense filters. OpenJK retains the distinction between an alert owner and an investigation position.
+
+### Npc fire-lane
+
+**JK2SP, JK3SP** The attack state requests a ranged action separately from sight. A clear muzzle updates the group timestamp. A blocked one can make a squadmate duck, the shooter stand or the position expire. As in ST_CheckFireState, a moving soldier or one retreating, transitioning or scouting cannot supply stationary cover. JKX also checks recent clear-shot ownership and rejects allied obstruction. Q4 traces and action cooldowns decide execution.
+
+**JK3MP** The codemp infantry attack calls ST_ResolveBlockedShot and ST_CheckFireState after commander decisions. The MP arena bot friendly-fire trace cannot order an infantry squadmate to duck.
+
+N12. 35d755a59 introduces the duck request. db44a174f aligns the firing and squad names. The maximum of stick and roamTime is an absolute deadline.
+
+### Npc group
+
+**JK2SP, JK3SP** Raven acquires members by enemy and team and recomputes commander rank and squad counts. CombatSquad refreshes once per frame. Refresh drops invalid spawn identities and revalidates eligible members against the target or its PVS on a 500–2500 ms deadline. Strictly higher rank replaces the commander. Group membership does not set an unalerted member’s enemy. Raven also considers merging groups in AI_RefreshGroup. JKX joins available matching groups on acquisition without that full merge pass.
+
+**JK3MP** Codemp validates confusion, group flags and membership and keeps squad counts independently of player teams. JKX has no active MP infantry group manager equivalent.
+
+N15. db44a174f touches both acquisition and refresh. 0ff0d321d adds Academy exclusions including Boba Fett. Implementation credit covers live membership and command selection only.
+
+### Npc scout
+
+**JK2SP** Outcast ST_Commander starts scouting strictly after ten seconds without group sight. The separate five-second clear-shot gate affects maneuver assignment. JKX tests these deadlines independently. At exact equality the scout condition is false. A hit response can still take priority.
+
+**JK3SP** Academy ST_Commander uses seven seconds despite the ten-second source comment. The shared helper compares last sight strictly and the Outcast clear-shot gate is skipped. The seven-second threshold alone does not force motion. The member must be eligible and a hit response can take priority.
+
+**JK3MP** Codemp retains ten seconds and the five-second clear-shot check. OpenJK preserves those thresholds. Passing the Academy title alone to the shared SP helper would select the wrong MP delay. No server NPC commander calls it here.
+
+N15. See 3bb0030ce for the title parameter and 914cc800c for stopping a scout. The match covers only the delay, independently of the 180-second loss branch.
+
+### Npc reserve
+
+**JK2SP, JK3SP** The commander assigns intent before selecting a point. Officer status, group morale, hit response and cover flags feed the point search. Q4 checks route and occupancy before storing cp_occupant as a spawn identity. Occupied points are excluded. Native route costs and the local 512-unit candidate bound can select a different point. Rejected movement cannot be treated as a successful reservation.
+
+**JK3MP** Codemp combines ST_GetCPFlags with NPC_FindCombatPoint and a separate occupied-bit reservation. The native JKX combat-point updater explicitly declines multiplayer.
+
+N16. 35d755a59 introduced the flag policy. 1e712b729 shares the search with default infantry. The SDK file contains JKX reservation policy even though path execution is native.
+
+### Npc transfer
+
+**JK2SP, JK3SP** ST_TransferMoveGoal preserves pending script moves. JKX checks donor eligibility before looking for a living same-squad blocker with the same opponent. A recipient must start the move before the reservation is reassigned. Transfer carries squad state and six absolute deadlines. The donor stops for one to three seconds. The non-point fallback requires a position move, whereas Raven also transfers an entity goal. OpenJK makes the Academy temporary-goal flag conversion explicit.
+
+**JK3MP** The MP function checks an ICARUS movement task and transfers timers and squad state to another NPC. No MP squad goal owner runs the handoff. A player bot changing waypoints does not transfer a reservation.
+
+N16. 1e712b729 shares the maneuver and 914cc800c touches recipient eligibility. The ordinary reservation path is mapped independently.

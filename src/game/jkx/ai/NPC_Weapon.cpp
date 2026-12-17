@@ -1330,6 +1330,8 @@ bool jkxNPC::InfantryShotAvailable( idActor &target ) {
 		const jk2::blockedShot_t request = jk2::ResolveBlockedShot(
 			spawnArgs.GetInt( "duck" ) > now, spawnArgs.GetInt( "stand" ) > now, buddy,
 			buddy && blocker->spawnArgs.GetInt( "duck" ) > now, buddy && blocker->spawnArgs.GetInt( "stand" ) > now );
+		// Raven's ST_ResolveBlockedShot keeps the blocker low only while the shooter
+		// intends to stay here. Both timers are absolute deadlines.
 		if ( request == jk2::blockedShot_t::DUCK_SQUADMATE ) {
 			blocker->spawnArgs.SetInt( "duck", until );
 		} else if ( request == jk2::blockedShot_t::STAND ) {
