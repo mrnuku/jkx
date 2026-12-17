@@ -26,8 +26,9 @@ class SourceMapTest(unittest.TestCase):
 
     def test_explicit_renamed_pair_and_split_target(self):
         index = sm.sourcemap.DefinitionIndex()
-        item = {"id": "test.step", "variants": {}, "blockMap": []}
-        link = {"id": "test.step.1", "mode": "sp", "label": "Step", "relationship": "common", "jkx": []}
+        item = {"id": "test.step", "area": "test", "variants": {}, "blockMap": []}
+        link = {"id": "test.step.1", "mode": "sp", "label": "Step", "relationship": "common", "jkx": [],
+                "subsystem": "test", "responsibility": "step"}
         rows = []
         for title, name in (("jk2", "walk"), ("jk3", "move"), ("jkx", "check"), ("jkx", "apply")):
             target = title == "jkx"
