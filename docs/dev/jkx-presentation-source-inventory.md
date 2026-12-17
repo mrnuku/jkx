@@ -381,3 +381,53 @@ Mapped blocks `presentation.warmup.mp.1`.
 ### Presentation siege
 
 **JK3MP** Academy draws separate team timer and death timer menu items. Native DrawMatch only reads generic game and respawn clocks. No Siege team timer selection or reinforcement deadline binding. The general respawn number cannot establish either.
+
+### Presentation pickup-pose
+
+Mapped blocks `presentation.pickup-pose.mp.1`.
+
+**JK2MP, JK3MP** Raven CG_Item submits the pickup model. JKX binds the converted pose at spawn and when simple-item changes rebuild the render entity. Static models need no joints. A mismatched pose is fatal and the animator supplies the joint buffer on success. This maps pose validity only, independent of bob and spin.
+
+JKX 9dc3a2a03 locates the model repair in ArenaPickup despite its Outcast directory.
+
+### Presentation mp-holdables
+
+Mapped blocks `presentation.mp-holdables.mp.1`, `presentation.mp-holdables.mp.2`, `presentation.mp-holdables.mp.3`, `presentation.mp-holdables.mp.4`.
+
+**JK2MP** Outcast MP inventory commands cycle three slots and the local DrawPlayer paints owned icons. The timed roster and localized label cover a subset of retail holdables.
+
+**JK3MP** The MP command checks living non-spectator ownership, cycles eligible tags, then queues use or sets itemEndTime. DrawSelection reads the same table. Tags 3, 5 and 6 are independent of SP indices. Other selectable Raven items and per-item restrictions remain open.
+
+Academy d71d53e codemp/cgame/cg_draw.c defines CG_DrawInvenSelect at 2416 and calls it at 9907. JKX b6440fce6 pairs its draw branch with the tag table.
+
+### Presentation inventory
+
+Mapped blocks `presentation.inventory.mp.1`, `presentation.inventory.mp.2`.
+
+**JK2MP** DrawPlayer returns for a remote view before comparing item expiry against now and Force expiry. The selected item gets a larger icon and label. The three-slot offset uses fixed indices even when another slot is empty.
+
+**JK3MP** DrawHUDJK3 calls DrawSelection. An item deadline tied for latest beats Force and weapon selection. Only owned supported tags enter the icon list, so this cannot display the complete retail set.
+
+### Presentation active-powers
+
+Mapped blocks `presentation.active-powers.mp.1`.
+
+**JK2MP** Outcast evaluates viewed state before the local selector guard. Four icons stack upward for Speed, Trick, Grip and Lightning. This differs from iterating retail active bits.
+
+**JK3MP** CG_DrawActivePowers filters zoom and spectators and adds Rage recovery. DrawHUDJK3 reads known powers and energy only. No Academy active power strip or Rage recovery indicator.
+
+### Presentation rocket-lock
+
+Mapped blocks `presentation.rocket-lock.mp.1`.
+
+**JK2MP** The equipped rocket launcher supplies positive lock time to DrawPlayer. One to eight ticks grow at screen center instead of tracking projected target bounds.
+
+**JK3MP** Raven passes lock index and time from the snapshot. Academy bypasses Outcast DrawPlayer. No matching target lock sequence on the Academy Classic path.
+
+### Presentation low-ammo
+
+Mapped blocks `presentation.low-ammo.mp.1`.
+
+**JK2MP** Outcast DrawPlayer checks ReserveKey and zero total rounds. Both Raven CG_DrawAmmoWarning bodies are compiled out. The localized empty alert is additional JKX feedback. Historical partial status covers the mod feature only.
+
+Academy has no standalone warning obligation under the same disabled body. Neither title should infer retail low-ammo thresholds from this function.

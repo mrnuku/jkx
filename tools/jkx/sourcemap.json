@@ -12386,12 +12386,49 @@
       },
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "No multiplayer simple-item rebuild during campaign play.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-pickup-pose"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this SP route. No multiplayer simple-item rebuild during campaign play.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-pickup-pose"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "No multiplayer simple-item rebuild during campaign play.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-pickup-pose"
+            }
+          },
           "excluded": "No multiplayer simple-item rebuild during campaign play.",
           "reference": "jkx-presentation-source-inventory.md#multiplayer-pickup-poses"
         },
         "jk2mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "Rebuild loose weapon joints. RestoreItemPose",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-pickup-pose",
+              "bindings": {
+                "cgame/cg_ents.c:CG_Item": [
+                  "src/game/jkx/jk2mp/ArenaPickup.cpp:jkxArenaPickup::RestoreItemPose"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Raven CG_Item submits the pickup model. JKX binds the converted pose at spawn and when simple-item changes rebuild the render entity.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-pickup-pose"
+            },
+            "behavior": {
+              "result": "matched",
+              "notes": "Static models need no joints. A mismatched pose is fatal and the animator supplies the joint buffer on success. This maps pose validity only, independent of bob and spin.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-pickup-pose"
+            }
+          },
           "source": [
             "cgame/cg_ents.c:CG_Item"
           ],
@@ -12409,12 +12446,49 @@
           "fixture": "tools/tests/jkx_mp_prediction.py"
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "No multiplayer simple-item rebuild during campaign play.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-pickup-pose"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this SP route. No multiplayer simple-item rebuild during campaign play.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-pickup-pose"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "No multiplayer simple-item rebuild during campaign play.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-pickup-pose"
+            }
+          },
           "excluded": "No multiplayer simple-item rebuild during campaign play.",
           "reference": "jkx-presentation-source-inventory.md#multiplayer-pickup-poses"
         },
         "jk3mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "Rebuild loose weapon joints. RestoreItemPose",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-pickup-pose",
+              "bindings": {
+                "cgame/cg_ents.c:CG_Item": [
+                  "src/game/jkx/jk2mp/ArenaPickup.cpp:jkxArenaPickup::RestoreItemPose"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Raven CG_Item submits the pickup model. JKX binds the converted pose at spawn and when simple-item changes rebuild the render entity.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-pickup-pose"
+            },
+            "behavior": {
+              "result": "matched",
+              "notes": "Static models need no joints. A mismatched pose is fatal and the animator supplies the joint buffer on success. This maps pose validity only, independent of bob and spin.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-pickup-pose"
+            }
+          },
           "source": [
             "cgame/cg_ents.c:CG_Item"
           ],
@@ -12429,12 +12503,218 @@
             "pose": "implemented"
           },
           "revision": "689cbb15a",
-          "gameplay": {"pose": "recorded"},
+          "gameplay": {
+            "pose": "recorded"
+          },
           "evidence": "jkx-presentation-source-inventory.md#multiplayer-pickup-poses",
           "reference": "jkx-presentation-source-inventory.md#multiplayer-pickup-poses",
           "fixture": "tools/tests/jkx_mp_prediction.py"
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "presentation",
+          "responsibility": "pickup-pose",
+          "id": "presentation.pickup-pose.mp.1",
+          "mode": "mp",
+          "label": "Rebuild loose weapon joints",
+          "relationship": "native",
+          "jk2": [
+            {
+              "symbol": "cgame/cg_ents.c:CG_Item"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "cgame/cg_ents.c:CG_Item"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/jk2mp/ArenaPickup.cpp:jkxArenaPickup::RestoreItemPose",
+              "descriptor": {
+                "file": "src/game/jkx/jk2mp/ArenaPickup.cpp",
+                "function": "jkxArenaPickup::RestoreItemPose",
+                "usr": "c:@S@jkxArenaPickup@F@RestoreItemPose#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 20,
+                "column": 1,
+                "endLine": 32,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "a95dca3f794f78f96c222109b1d55ea637c8f068585dcc2208f60e219f9d788c",
+                "structure": "5a290b3bc621065f6faeb595afdcef4937ce51d169b402917f818cc8c178e4ec",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "hModel",
+                    "usr": "c:@S@renderEntity_s@FI@hModel"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "renderEntity",
+                    "usr": "c:@S@idEntity@FI@renderEntity"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "NumJoints",
+                    "usr": "c:@S@idRenderModel@F@NumJoints#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "hModel",
+                    "usr": "c:@S@renderEntity_s@FI@hModel"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "renderEntity",
+                    "usr": "c:@S@idEntity@FI@renderEntity"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "model",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ModelHandle",
+                    "usr": "c:@S@idAnimator@F@ModelHandle#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "pose",
+                    "usr": "c:@S@jkxArenaPickup@FI@pose"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "hModel",
+                    "usr": "c:@S@renderEntity_s@FI@hModel"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "renderEntity",
+                    "usr": "c:@S@idEntity@FI@renderEntity"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetModel",
+                    "usr": "c:@S@idAnimator@F@SetModel#*1C#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "pose",
+                    "usr": "c:@S@jkxArenaPickup@FI@pose"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "binding",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "hModel",
+                    "usr": "c:@S@renderEntity_s@FI@hModel"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "renderEntity",
+                    "usr": "c:@S@idEntity@FI@renderEntity"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Error",
+                    "usr": "c:@S@idGameLocal@F@Error#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "binding",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "model",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetJoints",
+                    "usr": "c:@S@idAnimator@F@GetJoints#*I#**$@S@idJointMat#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "pose",
+                    "usr": "c:@S@jkxArenaPickup@FI@pose"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "numJoints",
+                    "usr": "c:@S@renderEntity_s@FI@numJoints"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "renderEntity",
+                    "usr": "c:@S@idEntity@FI@renderEntity"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "joints",
+                    "usr": "c:@S@renderEntity_s@FI@joints"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "renderEntity",
+                    "usr": "c:@S@idEntity@FI@renderEntity"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "presentation.siege",
@@ -101871,42 +102151,1147 @@
       }
     },
     {
-      "id": "presentation.mp-holdables", "weight": 1, "area": "presentation",
-      "outcomes": {"media": "Resolve MP holdable selector icons", "cycle": "Select carried MP holdables in both directions", "use": "Route selected item use to its multiplayer command"},
+      "id": "presentation.mp-holdables",
+      "weight": 1,
+      "area": "presentation",
+      "outcomes": {
+        "media": "Resolve MP holdable selector icons",
+        "cycle": "Select carried MP holdables in both directions",
+        "use": "Route selected item use to its multiplayer command"
+      },
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "CG_DrawInventorySelect reads campaign inventory, outside the multiplayer bitset.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-mp-holdables"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this SP route. CG_DrawInventorySelect reads campaign inventory, outside the multiplayer bitset.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-mp-holdables"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "CG_DrawInventorySelect reads campaign inventory, outside the multiplayer bitset.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-mp-holdables"
+            }
+          },
           "excluded": "CG_DrawInventorySelect reads campaign inventory, outside the multiplayer bitset.",
           "reference": "jkx-presentation-source-inventory.md#multiplayer-holdable-selection"
         },
         "jk2mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "source": ["game/bg_misc.c:BG_CycleInven", "cgame/cg_draw.c:CG_DrawInvenSelect"],
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "Carried item cycle and selection. InventoryCommand / DrawPlayer",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-mp-holdables",
+              "bindings": {
+                "game/bg_misc.c:BG_CycleInven": [
+                  "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::InventoryCommand"
+                ],
+                "cgame/cg_draw.c:CG_DrawInvenSelect": [
+                  "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawPlayer"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Outcast MP inventory commands cycle three slots and the local DrawPlayer paints owned icons.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-mp-holdables"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "The timed roster and localized label cover a subset of retail holdables.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-mp-holdables"
+            }
+          },
+          "source": [
+            "game/bg_misc.c:BG_CycleInven",
+            "cgame/cg_draw.c:CG_DrawInvenSelect"
+          ],
           "classification": "specialized",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::InventoryCommand",
           "reference": "jkx-presentation-source-inventory.md#multiplayer-holdable-selection",
           "notes": "The Classic selector handles three of the available items.",
-          "status": {"media": "partial", "cycle": "partial", "use": "partial"}
+          "status": {
+            "media": "partial",
+            "cycle": "partial",
+            "use": "partial"
+          },
+          "reviewed": [
+            "game/bg_misc.c:BG_CycleInven",
+            "cgame/cg_draw.c:CG_DrawInvenSelect"
+          ]
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "CG_DrawInventorySelect uses campaign item counts and the datapad.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-mp-holdables"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this SP route. CG_DrawInventorySelect uses campaign item counts and the datapad.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-mp-holdables"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "CG_DrawInventorySelect uses campaign item counts and the datapad.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-mp-holdables"
+            }
+          },
           "excluded": "CG_DrawInventorySelect uses campaign item counts and the datapad.",
           "reference": "jkx-presentation-source-inventory.md#multiplayer-holdable-selection"
         },
         "jk3mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "source": ["game/bg_misc.c:BG_CycleInven", "cgame/cg_draw.c:CG_DrawInvenSelect"],
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "Carried item cycle and selection. CycleInvenJK3MP / DrawSelection",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-mp-holdables",
+              "bindings": {
+                "game/bg_misc.c:BG_CycleInven": [
+                  "src/game/jkx/jk3mp/hud/Inventory.inl:CycleInvenJK3MP"
+                ],
+                "cgame/cg_draw.c:CG_DrawInvenSelect": [
+                  "src/game/jkx/hud/ClassicHudJK3.cpp:DrawSelection"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "The MP command checks living non-spectator ownership, cycles eligible tags, then queues use or sets itemEndTime. DrawSelection reads the same table.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-mp-holdables"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "Tags 3, 5 and 6 are independent of SP indices. Other selectable Raven items and per-item restrictions remain open.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-mp-holdables"
+            }
+          },
+          "source": [
+            "game/bg_misc.c:BG_CycleInven",
+            "cgame/cg_draw.c:CG_DrawInvenSelect"
+          ],
           "classification": "specialized",
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/jk3mp/hud/Inventory.inl:CycleInvenJK3MP",
           "fixture": "tools/tests/jkx_mp_prediction.py",
-          "reviewed": ["game/bg_misc.c:BG_CycleInven", "cgame/cg_draw.c:CG_DrawInvenSelect"],
+          "reviewed": [
+            "game/bg_misc.c:BG_CycleInven",
+            "cgame/cg_draw.c:CG_DrawInvenSelect"
+          ],
           "reference": "jkx-presentation-source-inventory.md#multiplayer-holdable-selection",
           "notes": "All eleven icons imported. Three replicated holdables have MP tags, selection and impulses. Other item state and pickup priority remain open.",
-          "status": {"media": "implemented", "cycle": "partial", "use": "partial"}
+          "status": {
+            "media": "implemented",
+            "cycle": "partial",
+            "use": "partial"
+          }
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "presentation",
+          "responsibility": "mp-holdables",
+          "id": "presentation.mp-holdables.mp.1",
+          "mode": "mp",
+          "label": "Carried item cycle and selection in InventoryCommand",
+          "relationship": "specialized",
+          "jk2": [
+            {
+              "symbol": "game/bg_misc.c:BG_CycleInven"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::InventoryCommand",
+              "descriptor": {
+                "file": "src/game/jkx/jk2mp/hud/ClassicHud.cpp",
+                "function": "jkxClassicMatchHud::InventoryCommand",
+                "usr": "c:@S@jkxClassicMatchHud@F@InventoryCommand#&$@S@idPlayer#*1C#S",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 24,
+                "column": 1,
+                "endLine": 45,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "971a4690bcac6c4572f60ea3eaf662c060b4912388a5054a8a4e54dc97849284",
+                "structure": "4704848c64c32f95a6ffe4deb84dbf05834b2c007dd5d132c67dfec19714f0a5",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "view",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@jkxMultiplayerPlayer"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "view",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spectating",
+                    "usr": "c:@S@idPlayer@FI@spectating"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "view",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "jkxHudState",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "view",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "item",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "classicSelector",
+                    "usr": "c:@S@idPlayer@FI@classicSelector"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "view",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "command",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "HasHoldable",
+                    "usr": "c:ClassicHud.cpp@F@HasHoldable#&1$@S@jkxHudState#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "item",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "useBactaImpulse",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "useBinocularsImpulse",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "useSentryImpulse",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "BufferCommandText",
+                    "usr": "c:@S@idCmdSystem@F@BufferCommandText#$@EA@cmdExecution_t#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cmdSystem",
+                    "usr": "c:@cmdSystem"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "CMD_EXEC_APPEND",
+                    "usr": "c:@EA@cmdExecution_t@CMD_EXEC_APPEND"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "impulses",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "item",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "command",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "item",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "item",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "step",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "HasHoldable",
+                    "usr": "c:ClassicHud.cpp@F@HasHoldable#&1$@S@jkxHudState#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "item",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "itemEndTime",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "classicSelector",
+                    "usr": "c:@S@idPlayer@FI@classicSelector"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "view",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "CLASSIC_SELECTOR_HOLD_TIME",
+                    "usr": "c:ClassicHud.h@CLASSIC_SELECTOR_HOLD_TIME"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "subsystem": "presentation",
+          "responsibility": "mp-holdables",
+          "id": "presentation.mp-holdables.mp.2",
+          "mode": "mp",
+          "label": "Carried item cycle and selection in DrawPlayer",
+          "relationship": "specialized",
+          "jk2": [
+            {
+              "symbol": "cgame/cg_draw.c:CG_DrawInvenSelect"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawPlayer",
+              "descriptor": {
+                "file": "src/game/jkx/jk2mp/hud/ClassicHud.cpp",
+                "function": "jkxClassicMatchHud::DrawPlayer",
+                "usr": "c:@S@jkxClassicMatchHud@F@DrawPlayer#&$@S@idPlayer#S",
+                "kind": "If",
+                "context": [
+                  "CXXMethod",
+                  "Compound"
+                ],
+                "line": 89,
+                "column": 2,
+                "endLine": 106,
+                "endColumn": 3,
+                "provisional": false,
+                "fingerprint": "3851490bd058348dde54a6ce8e9db269161103c301fc25e82bb734a20e1e7876",
+                "structure": "012075f8a1e84cb991a5846f85d2bc182b8e9f7b958be9efb26bbd7bdf944c7f",
+                "before": "8c45d0a06c8026d204089e478855587b2d853ddd59d9436d090d8ddebdf2dc0f",
+                "after": "79f7dd2b136f787da35ba83971b75c62d0eb1f66260bcb343443594441a91501",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "itemEndTime",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "classicSelector",
+                    "usr": "c:@S@idPlayer@FI@classicSelector"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "view",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "itemEndTime",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "classicSelector",
+                    "usr": "c:@S@idPlayer@FI@classicSelector"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "view",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forceEndTime",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "classicSelector",
+                    "usr": "c:@S@idPlayer@FI@classicSelector"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "view",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "HasHoldable",
+                    "usr": "c:ClassicHud.cpp@F@HasHoldable#&1$@S@jkxHudState#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "item",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "classicSelector",
+                    "usr": "c:@S@idPlayer@FI@classicSelector"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "view",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "item",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "classicSelector",
+                    "usr": "c:@S@idPlayer@FI@classicSelector"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "view",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "HasHoldable",
+                    "usr": "c:ClassicHud.cpp@F@HasHoldable#&1$@S@jkxHudState#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "item",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "offset",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ClassicPic",
+                    "usr": "c:@S@jkxClassicHud"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "offset",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "size",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "size",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "size",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "size",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Text",
+                    "usr": "c:@S@jkxClassicMatchHud@F@Text#*1C#f#f#f#&1$@S@idVec4#f#b#S"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetLocalizedString",
+                    "usr": "c:@S@idCommon@F@GetLocalizedString#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "common",
+                    "usr": "c:@common"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "item",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "item",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "scale",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "colorWhite",
+                    "usr": "c:@colorWhite"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "subsystem": "presentation",
+          "responsibility": "mp-holdables",
+          "id": "presentation.mp-holdables.mp.3",
+          "mode": "mp",
+          "label": "Carried item cycle and selection in CycleInvenJK3MP",
+          "relationship": "specialized",
+          "jk3": [
+            {
+              "symbol": "game/bg_misc.c:BG_CycleInven"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/jk3mp/hud/Inventory.inl:CycleInvenJK3MP",
+              "descriptor": {
+                "file": "src/game/jkx/jk3mp/hud/Inventory.inl",
+                "function": "CycleInvenJK3MP",
+                "usr": "c:Inventory.inl@F@CycleInvenJK3MP#&$@S@idPlayer#*1C#",
+                "kind": "Function",
+                "context": [],
+                "line": 15,
+                "column": 1,
+                "endLine": 50,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "4002b164a66879a0b957a6d203c68d429a8ca0afed0dc8af21bb3c9c439ef804",
+                "structure": "87a22a0736ffc8e824d72f84e8cae0031cff55bccd9d494f15d7d76c596fcea8",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spectating",
+                    "usr": "c:@S@idPlayer@FI@spectating"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "command",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "command",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "item",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "classicSelector",
+                    "usr": "c:@S@idPlayer@FI@classicSelector"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "previous",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "previous",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "count",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "count",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "tag",
+                    "usr": "c:@S@academyHoldable_t@FI@tag"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "academyHoldables",
+                    "usr": "c:Inventory.inl@academyHoldables"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "selected",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "index",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "count",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "use",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "selected",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "index",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "index",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "step",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "count",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "count",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "academyHoldables",
+                    "usr": "c:Inventory.inl@academyHoldables"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "index",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "item",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "use",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "selected",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "tag",
+                    "usr": "c:@S@academyHoldable_t@FI@tag"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "item",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "selected",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "selected",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "tag",
+                    "usr": "c:@S@academyHoldable_t@FI@tag"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "item",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "use",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "BufferCommandText",
+                    "usr": "c:@S@idCmdSystem@F@BufferCommandText#$@EA@cmdExecution_t#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cmdSystem",
+                    "usr": "c:@cmdSystem"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "CMD_EXEC_INSERT",
+                    "usr": "c:@EA@cmdExecution_t@CMD_EXEC_INSERT"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "impulse",
+                    "usr": "c:@S@academyHoldable_t@FI@impulse"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "item",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "itemEndTime",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "classicSelector",
+                    "usr": "c:@S@idPlayer@FI@classicSelector"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "use",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "selected",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "subsystem": "presentation",
+          "responsibility": "mp-holdables",
+          "id": "presentation.mp-holdables.mp.4",
+          "mode": "mp",
+          "label": "Carried item cycle and selection in DrawSelection",
+          "relationship": "specialized",
+          "jk3": [
+            {
+              "symbol": "cgame/cg_draw.c:CG_DrawInvenSelect"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/hud/ClassicHudJK3.cpp:DrawSelection",
+              "descriptor": {
+                "file": "src/game/jkx/hud/ClassicHudJK3.cpp",
+                "function": "DrawSelection",
+                "usr": "c:ClassicHudJK3.cpp@F@DrawSelection#&$@S@idPlayer#&1$@S@idDict#I#I#",
+                "kind": "If",
+                "context": [
+                  "Function",
+                  "Compound"
+                ],
+                "line": 203,
+                "column": 2,
+                "endLine": 215,
+                "endColumn": 3,
+                "provisional": false,
+                "fingerprint": "60ec4fc1e856b2bf3caab922949cde30f40c11f3d6e1b556166a5f78eca11747",
+                "structure": "4825c2cbb1fcac51d30d24fb84694d74ee79360933f3928adb89e1c0a40ae2f8",
+                "before": "5fdd258d0f4cd1d1c67ede2569ba1e472bc1cd541aa78036ad357a031884497e",
+                "after": "9c2d47835159a7e0668226ad6c0d699780a69820704c04781b7bf6fdcf94272c",
+                "guards": [
+                  "dd04aab2cab5c45ec240d074c8013aa47b523aa2070c6f161c5cd32fb3291585"
+                ],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "mpItems",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "jkxHudState",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "academyHoldables",
+                    "usr": "c:Inventory.inl@academyHoldables"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "owned",
+                    "usr": "c:@S@academyHoldable_t@FI@owned"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "item",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "item",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "classicSelector",
+                    "usr": "c:@S@idPlayer@FI@classicSelector"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "tag",
+                    "usr": "c:@S@academyHoldable_t@FI@tag"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "item",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "center",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Num",
+                    "usr": "c:@ST>2#T#NI@idStaticList@F@Num#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "icons",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "label",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "label",
+                    "usr": "c:@S@academyHoldable_t@FI@label"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "item",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Append",
+                    "usr": "c:@ST>2#T#NI@idStaticList@F@Append#&1t0.0#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "icons",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idStr",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "icon",
+                    "usr": "c:@S@academyHoldable_t@FI@icon"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "item",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "presentation.dials",
@@ -621812,39 +623197,541 @@
       ]
     },
     {
-      "id": "presentation.inventory", "weight": 1, "area": "presentation",
-      "outcomes": {"rule": "Show selection of a multiplayer holdable"},
+      "id": "presentation.inventory",
+      "weight": 1,
+      "area": "presentation",
+      "outcomes": {
+        "rule": "Show selection of a multiplayer holdable"
+      },
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "This outcome belongs to multiplayer sessions.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-inventory"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this SP route. This outcome belongs to multiplayer sessions.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-inventory"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "This outcome belongs to multiplayer sessions.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-inventory"
+            }
+          },
           "excluded": "This outcome belongs to multiplayer sessions.",
           "reference": "jkx-presentation-source-inventory.md"
         },
         "jk2mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "Held item carousel. DrawPlayer",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-inventory",
+              "bindings": {
+                "cgame/cg_draw.c:CG_DrawInvenSelect": [
+                  "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawPlayer"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "DrawPlayer returns for a remote view before comparing item expiry against now and Force expiry.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-inventory"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "The selected item gets a larger icon and label. The three-slot offset uses fixed indices even when another slot is empty.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-inventory"
+            }
+          },
           "decisionOwner": "JKX",
-          "source": ["cgame/cg_draw.c:CG_DrawInvenSelect"],
+          "source": [
+            "cgame/cg_draw.c:CG_DrawInvenSelect"
+          ],
           "classification": "specialized",
           "notes": "Available player and held item state only. Retail timing unverified.",
-          "status": {"rule": "partial"},
+          "status": {
+            "rule": "partial"
+          },
           "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
-          "reviewed": ["cgame/cg_draw.c:CG_DrawInvenSelect"],
+          "reviewed": [
+            "cgame/cg_draw.c:CG_DrawInvenSelect"
+          ],
           "owner": "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawPlayer"
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "This outcome belongs to multiplayer sessions.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-inventory"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this SP route. This outcome belongs to multiplayer sessions.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-inventory"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "This outcome belongs to multiplayer sessions.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-inventory"
+            }
+          },
           "excluded": "This outcome belongs to multiplayer sessions.",
           "reference": "jkx-presentation-source-inventory.md"
         },
         "jk3mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "source": ["cgame/cg_draw.c:CG_DrawInvenSelect"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-presentation-source-inventory.md"
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "Held item carousel. DrawSelection",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-inventory",
+              "bindings": {
+                "cgame/cg_draw.c:CG_DrawInvenSelect": [
+                  "src/game/jkx/hud/ClassicHudJK3.cpp:DrawSelection"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "DrawHUDJK3 calls DrawSelection. An item deadline tied for latest beats Force and weapon selection.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-inventory"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "Only owned supported tags enter the icon list, so this cannot display the complete retail set.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-inventory"
+            }
+          },
+          "source": [
+            "cgame/cg_draw.c:CG_DrawInvenSelect"
+          ],
+          "classification": "specialized",
+          "notes": "Only owned supported tags enter the icon list, so this cannot display the complete retail set.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-presentation-source-inventory.md#presentation-inventory",
+          "owner": "src/game/jkx/hud/ClassicHudJK3.cpp:DrawSelection",
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "cgame/cg_draw.c:CG_DrawInvenSelect"
+          ]
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "presentation",
+          "responsibility": "inventory",
+          "id": "presentation.inventory.mp.1",
+          "mode": "mp",
+          "label": "Held item carousel in DrawPlayer",
+          "relationship": "specialized",
+          "jk2": [
+            {
+              "symbol": "cgame/cg_draw.c:CG_DrawInvenSelect"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawPlayer",
+              "descriptor": {
+                "file": "src/game/jkx/jk2mp/hud/ClassicHud.cpp",
+                "function": "jkxClassicMatchHud::DrawPlayer",
+                "usr": "c:@S@jkxClassicMatchHud@F@DrawPlayer#&$@S@idPlayer#S",
+                "kind": "If",
+                "context": [
+                  "CXXMethod",
+                  "Compound"
+                ],
+                "line": 89,
+                "column": 2,
+                "endLine": 106,
+                "endColumn": 3,
+                "provisional": false,
+                "fingerprint": "3851490bd058348dde54a6ce8e9db269161103c301fc25e82bb734a20e1e7876",
+                "structure": "012075f8a1e84cb991a5846f85d2bc182b8e9f7b958be9efb26bbd7bdf944c7f",
+                "before": "8c45d0a06c8026d204089e478855587b2d853ddd59d9436d090d8ddebdf2dc0f",
+                "after": "79f7dd2b136f787da35ba83971b75c62d0eb1f66260bcb343443594441a91501",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "itemEndTime",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "classicSelector",
+                    "usr": "c:@S@idPlayer@FI@classicSelector"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "view",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "itemEndTime",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "classicSelector",
+                    "usr": "c:@S@idPlayer@FI@classicSelector"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "view",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forceEndTime",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "classicSelector",
+                    "usr": "c:@S@idPlayer@FI@classicSelector"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "view",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "HasHoldable",
+                    "usr": "c:ClassicHud.cpp@F@HasHoldable#&1$@S@jkxHudState#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "item",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "classicSelector",
+                    "usr": "c:@S@idPlayer@FI@classicSelector"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "view",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "item",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "classicSelector",
+                    "usr": "c:@S@idPlayer@FI@classicSelector"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "view",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "HasHoldable",
+                    "usr": "c:ClassicHud.cpp@F@HasHoldable#&1$@S@jkxHudState#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "item",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "offset",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ClassicPic",
+                    "usr": "c:@S@jkxClassicHud"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "offset",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "size",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "size",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "size",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "size",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Text",
+                    "usr": "c:@S@jkxClassicMatchHud@F@Text#*1C#f#f#f#&1$@S@idVec4#f#b#S"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetLocalizedString",
+                    "usr": "c:@S@idCommon@F@GetLocalizedString#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "common",
+                    "usr": "c:@common"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "item",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "item",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "scale",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "colorWhite",
+                    "usr": "c:@colorWhite"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "subsystem": "presentation",
+          "responsibility": "inventory",
+          "id": "presentation.inventory.mp.2",
+          "mode": "mp",
+          "label": "Held item carousel in DrawSelection",
+          "relationship": "specialized",
+          "jk3": [
+            {
+              "symbol": "cgame/cg_draw.c:CG_DrawInvenSelect"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/hud/ClassicHudJK3.cpp:DrawSelection",
+              "descriptor": {
+                "file": "src/game/jkx/hud/ClassicHudJK3.cpp",
+                "function": "DrawSelection",
+                "usr": "c:ClassicHudJK3.cpp@F@DrawSelection#&$@S@idPlayer#&1$@S@idDict#I#I#",
+                "kind": "If",
+                "context": [
+                  "Function",
+                  "Compound"
+                ],
+                "line": 203,
+                "column": 2,
+                "endLine": 215,
+                "endColumn": 3,
+                "provisional": false,
+                "fingerprint": "60ec4fc1e856b2bf3caab922949cde30f40c11f3d6e1b556166a5f78eca11747",
+                "structure": "4825c2cbb1fcac51d30d24fb84694d74ee79360933f3928adb89e1c0a40ae2f8",
+                "before": "5fdd258d0f4cd1d1c67ede2569ba1e472bc1cd541aa78036ad357a031884497e",
+                "after": "9c2d47835159a7e0668226ad6c0d699780a69820704c04781b7bf6fdcf94272c",
+                "guards": [
+                  "dd04aab2cab5c45ec240d074c8013aa47b523aa2070c6f161c5cd32fb3291585"
+                ],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "mpItems",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "jkxHudState",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "academyHoldables",
+                    "usr": "c:Inventory.inl@academyHoldables"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "state",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "owned",
+                    "usr": "c:@S@academyHoldable_t@FI@owned"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "item",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "item",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "classicSelector",
+                    "usr": "c:@S@idPlayer@FI@classicSelector"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "tag",
+                    "usr": "c:@S@academyHoldable_t@FI@tag"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "item",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "center",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Num",
+                    "usr": "c:@ST>2#T#NI@idStaticList@F@Num#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "icons",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "label",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "label",
+                    "usr": "c:@S@academyHoldable_t@FI@label"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "item",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Append",
+                    "usr": "c:@ST>2#T#NI@idStaticList@F@Append#&1t0.0#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "icons",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idStr",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "icon",
+                    "usr": "c:@S@academyHoldable_t@FI@icon"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "item",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "presentation.match-summary",
@@ -624059,74 +625946,556 @@
       ]
     },
     {
-      "id": "presentation.active-powers", "weight": 1, "area": "presentation",
-      "outcomes": {"rule": "Display powers currently active on the viewed player"},
+      "id": "presentation.active-powers",
+      "weight": 1,
+      "area": "presentation",
+      "outcomes": {
+        "rule": "Display powers currently active on the viewed player"
+      },
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "This outcome belongs to multiplayer sessions.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-active-powers"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this SP route. This outcome belongs to multiplayer sessions.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-active-powers"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "This outcome belongs to multiplayer sessions.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-active-powers"
+            }
+          },
           "excluded": "This outcome belongs to multiplayer sessions.",
           "reference": "jkx-presentation-source-inventory.md"
         },
         "jk2mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "Active power strip. DrawPlayer",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-active-powers",
+              "bindings": {
+                "cgame/cg_draw.c:CG_DrawActivePowers": [
+                  "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawPlayer"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Outcast evaluates viewed state before the local selector guard.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-active-powers"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "Four icons stack upward for Speed, Trick, Grip and Lightning. This differs from iterating retail active bits.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-active-powers"
+            }
+          },
           "decisionOwner": "JKX",
-          "source": ["cgame/cg_draw.c:CG_DrawActivePowers"],
+          "source": [
+            "cgame/cg_draw.c:CG_DrawActivePowers"
+          ],
           "classification": "specialized",
           "notes": "Available player and held item state only. Retail timing unverified.",
-          "status": {"rule": "partial"},
+          "status": {
+            "rule": "partial"
+          },
           "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
-          "reviewed": ["cgame/cg_draw.c:CG_DrawActivePowers"],
+          "reviewed": [
+            "cgame/cg_draw.c:CG_DrawActivePowers"
+          ],
           "owner": "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawPlayer"
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "This outcome belongs to multiplayer sessions.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-active-powers"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this SP route. This outcome belongs to multiplayer sessions.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-active-powers"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "This outcome belongs to multiplayer sessions.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-active-powers"
+            }
+          },
           "excluded": "This outcome belongs to multiplayer sessions.",
           "reference": "jkx-presentation-source-inventory.md"
         },
         "jk3mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "source": ["cgame/cg_draw.c:CG_DrawActivePowers"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-presentation-source-inventory.md"
+          "reconciliation": {
+            "structure": {
+              "result": "missing",
+              "notes": "Active power strip. No executable counterpart in this variant.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-active-powers",
+              "bindings": {
+                "cgame/cg_draw.c:CG_DrawActivePowers": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "CG_DrawActivePowers filters zoom and spectators and adds Rage recovery. DrawHUDJK3 reads known powers and energy only.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-active-powers"
+            },
+            "behavior": {
+              "result": "missing",
+              "notes": "No Academy active power strip or Rage recovery indicator.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-active-powers"
+            }
+          },
+          "source": [
+            "cgame/cg_draw.c:CG_DrawActivePowers"
+          ],
+          "classification": "specialized",
+          "notes": "No Academy active power strip or Rage recovery indicator.",
+          "status": {
+            "rule": "missing"
+          },
+          "reference": "jkx-presentation-source-inventory.md#presentation-active-powers",
+          "reviewed": [
+            "cgame/cg_draw.c:CG_DrawActivePowers"
+          ]
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "presentation",
+          "responsibility": "active-powers",
+          "id": "presentation.active-powers.mp.1",
+          "mode": "mp",
+          "label": "Active power strip",
+          "relationship": "specialized",
+          "jk2": [
+            {
+              "symbol": "cgame/cg_draw.c:CG_DrawActivePowers"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawPlayer",
+              "descriptor": {
+                "file": "src/game/jkx/jk2mp/hud/ClassicHud.cpp",
+                "function": "jkxClassicMatchHud::DrawPlayer",
+                "usr": "c:@S@jkxClassicMatchHud@F@DrawPlayer#&$@S@idPlayer#S",
+                "kind": "For",
+                "context": [
+                  "CXXMethod",
+                  "Compound"
+                ],
+                "line": 79,
+                "column": 2,
+                "endLine": 85,
+                "endColumn": 3,
+                "provisional": false,
+                "fingerprint": "84d11a6dfccea16c30d1de0e5b4a9b931095858a6e590f0d7f35a2b67db25f59",
+                "structure": "f9ea9d868114b016456384411edeac56bac2c7832f3bc5d7688c11ca21c3c6cd",
+                "before": "7474e25a059a3ffc60bfe1da6eb1cff599890e9023c39412ce6043f8e3fd667b",
+                "after": "605183bbd98c323ee4408c014f403b9010ac5c948cf08fd34ac919a33c2e6212",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "active",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetColor",
+                    "usr": "c:@S@idRenderSystem@F@SetColor#&1$@S@idVec4#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "renderSystem",
+                    "usr": "c:@renderSystem"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "colorWhite",
+                    "usr": "c:@colorWhite"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ClassicPic",
+                    "usr": "c:@S@jkxClassicHud"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "y",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "icons",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "y",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
-      "id": "presentation.rocket-lock", "weight": 1, "area": "presentation",
-      "outcomes": {"rule": "Show the rocket acquisition sequence"},
+      "id": "presentation.rocket-lock",
+      "weight": 1,
+      "area": "presentation",
+      "outcomes": {
+        "rule": "Show the rocket acquisition sequence"
+      },
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "This outcome belongs to multiplayer sessions.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-rocket-lock"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this SP route. This outcome belongs to multiplayer sessions.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-rocket-lock"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "This outcome belongs to multiplayer sessions.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-rocket-lock"
+            }
+          },
           "excluded": "This outcome belongs to multiplayer sessions.",
           "reference": "jkx-presentation-source-inventory.md"
         },
         "jk2mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "Rocket lock acquisition. DrawPlayer",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-rocket-lock",
+              "bindings": {
+                "cgame/cg_draw.c:CG_DrawRocketLocking": [
+                  "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawPlayer"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "The equipped rocket launcher supplies positive lock time to DrawPlayer.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-rocket-lock"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "One to eight ticks grow at screen center instead of tracking projected target bounds.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-rocket-lock"
+            }
+          },
           "decisionOwner": "JKX",
-          "source": ["cgame/cg_draw.c:CG_DrawRocketLocking"],
+          "source": [
+            "cgame/cg_draw.c:CG_DrawRocketLocking"
+          ],
           "classification": "specialized",
           "notes": "Available player and held item state only. Retail timing unverified.",
-          "status": {"rule": "partial"},
+          "status": {
+            "rule": "partial"
+          },
           "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
-          "reviewed": ["cgame/cg_draw.c:CG_DrawRocketLocking"],
+          "reviewed": [
+            "cgame/cg_draw.c:CG_DrawRocketLocking"
+          ],
           "owner": "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawPlayer"
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "This outcome belongs to multiplayer sessions.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-rocket-lock"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this SP route. This outcome belongs to multiplayer sessions.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-rocket-lock"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "This outcome belongs to multiplayer sessions.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-rocket-lock"
+            }
+          },
           "excluded": "This outcome belongs to multiplayer sessions.",
           "reference": "jkx-presentation-source-inventory.md"
         },
         "jk3mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "source": ["cgame/cg_draw.c:CG_DrawRocketLocking"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-presentation-source-inventory.md"
+          "reconciliation": {
+            "structure": {
+              "result": "missing",
+              "notes": "Rocket lock acquisition. No executable counterpart in this variant.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-rocket-lock",
+              "bindings": {
+                "cgame/cg_draw.c:CG_DrawRocketLocking": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Raven passes lock index and time from the snapshot. Academy bypasses Outcast DrawPlayer.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-rocket-lock"
+            },
+            "behavior": {
+              "result": "missing",
+              "notes": "No matching target lock sequence on the Academy Classic path.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-rocket-lock"
+            }
+          },
+          "source": [
+            "cgame/cg_draw.c:CG_DrawRocketLocking"
+          ],
+          "classification": "specialized",
+          "notes": "No matching target lock sequence on the Academy Classic path.",
+          "status": {
+            "rule": "missing"
+          },
+          "reference": "jkx-presentation-source-inventory.md#presentation-rocket-lock",
+          "reviewed": [
+            "cgame/cg_draw.c:CG_DrawRocketLocking"
+          ]
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "presentation",
+          "responsibility": "rocket-lock",
+          "id": "presentation.rocket-lock.mp.1",
+          "mode": "mp",
+          "label": "Rocket lock acquisition",
+          "relationship": "specialized",
+          "jk2": [
+            {
+              "symbol": "cgame/cg_draw.c:CG_DrawRocketLocking"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawPlayer",
+              "descriptor": {
+                "file": "src/game/jkx/jk2mp/hud/ClassicHud.cpp",
+                "function": "jkxClassicMatchHud::DrawPlayer",
+                "usr": "c:@S@jkxClassicMatchHud@F@DrawPlayer#&$@S@idPlayer#S",
+                "kind": "If",
+                "context": [
+                  "CXXMethod",
+                  "Compound"
+                ],
+                "line": 55,
+                "column": 2,
+                "endLine": 67,
+                "endColumn": 3,
+                "provisional": false,
+                "fingerprint": "19964473a27cdcab06078c697f12abf71edaa55714a0d73e7c11377a6513198d",
+                "structure": "060879d4475f0a64ab02b87137c9a99148d21a251d6a2a9a34ebc62c963091bb",
+                "before": "719eb5576383a683884d2a8c3654487c3a88a0131b42df8236089802d8f61be0",
+                "after": "dc56fdc1eeb52fc728c026ab12ec340dc6968f9659de62b6b545e26e8791ea16",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "weapon",
+                    "usr": "c:@S@idPlayer@FI@weapon"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "view",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "weapon",
+                    "usr": "c:@S@idPlayer@FI@weapon"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "view",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@jkxWeaponRocket"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "LockTime",
+                    "usr": "c:@S@jkxWeaponRocket@F@LockTime#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "weapon",
+                    "usr": "c:@S@idPlayer@FI@weapon"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "view",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "time",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ClampInt",
+                    "usr": "c:@S@idMath"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "time",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "feedback",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetColor4",
+                    "usr": "c:@S@idRenderSystem@F@SetColor4#f#f#f#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "renderSystem",
+                    "usr": "c:@renderSystem"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "count",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "PI",
+                    "usr": "c:@S@idMath"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "DrawStretchPic",
+                    "usr": "c:@S@idRenderSystem@F@DrawStretchPic#f#f#f#f#f#f#f#f#*1$@S@idMaterial#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "renderSystem",
+                    "usr": "c:@renderSystem"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Cos",
+                    "usr": "c:@S@idMath"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "angle",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Sin",
+                    "usr": "c:@S@idMath"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "angle",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FindMaterial",
+                    "usr": "c:@S@idDeclManager@F@FindMaterial#*1C#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "declManager",
+                    "usr": "c:@declManager"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetColor",
+                    "usr": "c:@S@idRenderSystem@F@SetColor#&1$@S@idVec4#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "renderSystem",
+                    "usr": "c:@renderSystem"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "colorWhite",
+                    "usr": "c:@colorWhite"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "presentation.spectate",
@@ -624690,39 +627059,222 @@
       ]
     },
     {
-      "id": "presentation.low-ammo", "weight": 1, "area": "presentation",
-      "outcomes": {"rule": "Warn the viewed player about ammunition depletion"},
+      "id": "presentation.low-ammo",
+      "weight": 1,
+      "area": "presentation",
+      "outcomes": {
+        "rule": "Warn the viewed player about ammunition depletion"
+      },
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "This outcome belongs to multiplayer sessions.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-low-ammo"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this SP route. This outcome belongs to multiplayer sessions.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-low-ammo"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "This outcome belongs to multiplayer sessions.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-low-ammo"
+            }
+          },
           "excluded": "This outcome belongs to multiplayer sessions.",
           "reference": "jkx-presentation-source-inventory.md"
         },
         "jk2mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "Additional empty reserve alert. DrawPlayer",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-low-ammo",
+              "bindings": {
+                "cgame/cg_draw.c:CG_DrawAmmoWarning": [
+                  "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawPlayer"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Outcast DrawPlayer checks ReserveKey and zero total rounds. Both Raven CG_DrawAmmoWarning bodies are compiled out.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-low-ammo"
+            },
+            "behavior": {
+              "result": "different",
+              "notes": "The localized empty alert is additional JKX feedback. Historical partial status covers the mod feature only.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-low-ammo"
+            }
+          },
           "decisionOwner": "JKX",
-          "source": ["cgame/cg_draw.c:CG_DrawAmmoWarning"],
+          "source": [
+            "cgame/cg_draw.c:CG_DrawAmmoWarning"
+          ],
           "classification": "specialized",
           "notes": "Available player and held item state only. Retail timing unverified.",
-          "status": {"rule": "partial"},
+          "status": {
+            "rule": "partial"
+          },
           "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
-          "reviewed": ["cgame/cg_draw.c:CG_DrawAmmoWarning"],
+          "reviewed": [
+            "cgame/cg_draw.c:CG_DrawAmmoWarning"
+          ],
           "owner": "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawPlayer"
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "This outcome belongs to multiplayer sessions.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-low-ammo"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this SP route. This outcome belongs to multiplayer sessions.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-low-ammo"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "This outcome belongs to multiplayer sessions.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-low-ammo"
+            }
+          },
           "excluded": "This outcome belongs to multiplayer sessions.",
           "reference": "jkx-presentation-source-inventory.md"
         },
         "jk3mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "source": ["cgame/cg_draw.c:CG_DrawAmmoWarning"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-presentation-source-inventory.md"
+          "excluded": "cgame/cg_draw.c:CG_DrawAmmoWarning. The entire warning body is disabled by #if 0. Keep live ammunition meter feedback under dials.",
+          "reference": "jkx-presentation-source-inventory.md#presentation-low-ammo",
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "cgame/cg_draw.c:CG_DrawAmmoWarning. The entire warning body is disabled by #if 0. Keep live ammunition meter feedback under dials.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-low-ammo"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this MP route. cgame/cg_draw.c:CG_DrawAmmoWarning. The entire warning body is disabled by #if 0. Keep live ammunition meter feedback under dials.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-low-ammo"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "cgame/cg_draw.c:CG_DrawAmmoWarning. The entire warning body is disabled by #if 0. Keep live ammunition meter feedback under dials.",
+              "evidence": "jkx-presentation-source-inventory.md#presentation-low-ammo"
+            }
+          }
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "presentation",
+          "responsibility": "low-ammo",
+          "id": "presentation.low-ammo.mp.1",
+          "mode": "mp",
+          "label": "Additional empty reserve alert",
+          "relationship": "specialized",
+          "jk2": [
+            {
+              "symbol": "cgame/cg_draw.c:CG_DrawAmmoWarning"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/jk2mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawPlayer",
+              "descriptor": {
+                "file": "src/game/jkx/jk2mp/hud/ClassicHud.cpp",
+                "function": "jkxClassicMatchHud::DrawPlayer",
+                "usr": "c:@S@jkxClassicMatchHud@F@DrawPlayer#&$@S@idPlayer#S",
+                "kind": "If",
+                "context": [
+                  "CXXMethod",
+                  "Compound"
+                ],
+                "line": 74,
+                "column": 2,
+                "endLine": 76,
+                "endColumn": 3,
+                "provisional": false,
+                "fingerprint": "d54dae5dd44279a7695d509842029fd254c8608e0d778930f8f6b810e5b6229d",
+                "structure": "0b6753c7ad9dc22e70e9946ce0d0eab09ccd686fbb06d8b0d76464c5a680a1fe",
+                "before": "a4952d41b45b1f75f4bdb566d710775e474f6e9c8440696a112cddc0bbc66df4",
+                "after": "b7231ee6cf91527a323b358262b4451e7f3ab428aee7a53b94e7d25954ba60e6",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "weapon",
+                    "usr": "c:@S@idPlayer@FI@weapon"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "view",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ReserveKey",
+                    "usr": "c:@S@rvWeapon@F@ReserveKey#&I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "weapon",
+                    "usr": "c:@S@idPlayer@FI@weapon"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "view",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "maxAmmo",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "TotalAmmoCount",
+                    "usr": "c:@S@rvWeapon@F@TotalAmmoCount#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "weapon",
+                    "usr": "c:@S@idPlayer@FI@weapon"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "view",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Text",
+                    "usr": "c:@S@jkxClassicMatchHud@F@Text#*1C#f#f#f#&1$@S@idVec4#f#b#S"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetLocalizedString",
+                    "usr": "c:@S@idCommon@F@GetLocalizedString#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "common",
+                    "usr": "c:@common"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "colorRed",
+                    "usr": "c:@colorRed"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "presentation.warmup",
