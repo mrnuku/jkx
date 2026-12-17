@@ -2046,6 +2046,8 @@ void jkxMultiplayerPlayer::ForceTeamPower( bool heal ) {
 		}
 	}
 	gameLocal.pvs.FreeCurrentPVS( pvs );
+	// Raven ForceTeamHeal defers the drain until at least one teammate
+	// can benefit. Collect the whole group first because its size sets the award.
 	const int amount = jkx::TeamPowerAmount( recipients.Num( ) );
 	if ( !amount ) {
 		return;
