@@ -124,13 +124,17 @@ def owner(path):
     return "systems"
 
 
+def inner_declarator(node):
+    # Tree-sitter leaves the nested declarator unnamed for C++ references.
+    if node.type in ("reference_declarator", "parenthesized_declarator") and node.named_child_count == 1:
+        return node.named_child(0)
+    return node.child_by_field_name("declarator")
+
+
 def symbol(node):
     while node and node.type not in ("identifier", "field_identifier", "qualified_identifier",
                                       "destructor_name", "operator_name", "type_identifier"):
-        if node.type == "parenthesized_declarator" and node.named_child_count == 1:
-            node = node.named_child(0)
-        else:
-            node = node.child_by_field_name("declarator") or node.child_by_field_name("name")
+        node = inner_declarator(node) or node.child_by_field_name("name")
     return node.text.decode(errors="replace") if node else ""
 
 
@@ -142,7 +146,7 @@ def declaration_kind(declarator, kind):
             if inner and inner.type != "parenthesized_declarator":
                 return "prototype"
             break
-        declarator = declarator.child_by_field_name("declarator")
+        declarator = inner_declarator(declarator)
     return kind
 
 
