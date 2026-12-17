@@ -137,3 +137,19 @@ SX01 separates flat map fields from grouped consumers. G_ParseSpawnVars in game/
 CGenericParser2::Parse (845/843) feeds group parsing from pooled source text. OpenJK changes file ownership. Both original client/snd_music.cpp readers (422/467) request named groups. [ReadScoreGroup](../../src/tools/q3converter/Q3Convert.cpp "ReadScoreGroup") enters named sections and skips unrelated braced sections. Both MP ai_util.c GetValueGroup paths feed personality and chat parsing. [BotPersonality](../../src/tools/q3converter/Q3Convert.cpp "BotPersonality") limits the accepted section grammar. Academy MP bg_saga.c BG_SiegeGetValueGroup at 193 additionally handles nested Siege metadata. [ReadSiege](../../src/tools/q3converter/Q3Arena.cpp "ReadSiege") resolves teams and objectives. Exercise unknown sibling groups, truncated braces and repeated names independently for each reader.
 
 G_Alloc at game/g_mem 20/16/20/17 is allocation context only. SP uses tagged engine memory, MP uses a level pool with 32-byte rounding. OpenJK Academy MP rejects nonpositive requests. No parser equivalence follows from an allocator. Other generic-parser consumers such as FxScheduler require their own comparisons.
+
+## Systems consolidation checks
+
+The comments at GetPersistentPlayerInfo, RegisterEntity, jkxScriptRunner::Restore and jkxFloorStation::Event_Use paraphrase the Raven sources mapped under [travel](#systems-travel), [lifetime](#systems-lifetime), [save](#systems-save) and [station shutdown](#systems-station-stop). The generation check and restored event queue describe the native Q4 adaptation. No gameplay statements changed.
+
+Fresh clangd results flagged five mappings for call-tree and behavior review. The previous revision already calls Max when clamping firstFreeIndex and the presentation clock input, and uses Num and indexed access when registering script threads for saving. The new dependency lists expose those existing template calls. The statement hashes and execution order did not change. The register keeps the previous descriptors and individual review decisions.
+
+Before the comment edits, the staged module matched the linked JKX DLL (SHA-256 `4878F34D33F48C9D172431D8CCE38A92057E2A637A2FE26AE62CEFA6946347D3`). Isolated muted Vulkan sessions exercised the four frame paths.
+
+- The title switch fixture visited Kejim Post, Yavin1b, an Academy save and reload, Pit and Pit2 in one process. Pit and Pit2 reported 0 and 100 armor respectively. Explicit map switches leave end-of-level objective filtering and suspended ICARUS work unqualified.
+- Outcast Pit MP prediction agreed with the server on Speed energy (25), remaining E-11 ammo (294) and both saber strike windows.
+- Academy FFA2 used a 17-point spawn pool and rendered 16 pickup types. Client and server agreed on jump frame 1091 and apex 206.61. An earlier invocation duplicated display options and exceeded the startup command limit. The successful run used the harness settings once.
+
+After rebuilding with the recovered comments, the staged and linked modules both hashed to `CD24CA720354F8E1670A202166C9BADB47D45F656626CDEF648988EBF62E63D4`. All three fixtures passed again. The SP switch repeated the armor difference. Pit MP agreed on both strike windows, energy and ammunition after 1,479 client replays. The FFA2 client and server both reported frame 778 and apex 86.96. Compare peers within each run because the spawn selection varied.
+
+The combat policy fixture checked the strict packet deadline and terminal delay. Native BSP and Raven text fixtures also passed. These are recorded frame smoke checks. They do not prove exact callback ordering, slot reuse under pressure or physical station behavior.

@@ -68,10 +68,10 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 
 | Variant | Budget | Implemented | Partial | Missing | Blocked | Open | Recorded | Verified | Failed | Stale |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 367 | 281.33 | 50.5 | 0 | 1.5 | 33.67 | 55 | 0 | 0 | 0 |
-| JK2MP | 296 | 123 | 85 | 18.33 | 0 | 69.67 | 56.5 | 0 | 0 | 0 |
-| JK3SP | 423 | 217.74 | 68.42 | 3 | 1 | 132.83 | 42.93 | 0 | 0 | 0 |
-| JK3MP | 468 | 65.67 | 74.33 | 15 | 0 | 313 | 38.83 | 0 | 0 | 0 |
+| JK2SP | 367 | 281.33 | 50.5 | 0 | 1.5 | 33.67 | 56 | 0 | 0 | 0 |
+| JK2MP | 296 | 123 | 85 | 18.33 | 0 | 69.67 | 57.5 | 0 | 0 | 0 |
+| JK3SP | 423 | 217.74 | 68.42 | 3 | 1 | 132.83 | 43.93 | 0 | 0 | 0 |
+| JK3MP | 468 | 65.67 | 74.33 | 15 | 0 | 313 | 39.83 | 0 | 0 | 0 |
 
 ## Academy SP outcome audit
 
@@ -83,7 +83,7 @@ These are unweighted counts of individual JK3SP outcomes. Open means the compari
 | Combat | 2 | 1 | 0 | 0 | 4 | 0 | 0 |
 | World | 9 | 1 | 0 | 0 | 20 | 4 | 0 |
 | Presentation | 9 | 2 | 0 | 1 | 8 | 2 | 0 |
-| Systems | 5 | 2 | 1 | 0 | 1 | 1 | 0 |
+| Systems | 5 | 2 | 1 | 0 | 1 | 2 | 0 |
 | Npc | 31 | 7 | 0 | 0 | 38 | 0 | 0 |
 | Jedi | 19 | 8 | 0 | 0 | 14 | 0 | 0 |
 | Saber | 29 | 11 | 2 | 0 | 21 | 3 | 0 |
@@ -91,7 +91,7 @@ These are unweighted counts of individual JK3SP outcomes. Open means the compari
 | Force | 13 | 15 | 0 | 0 | 0 | 5 | 0 |
 | Mission | 57 | 6 | 0 | 0 | 21 | 14 | 0 |
 | Vehicle | 6 | 2 | 0 | 0 | 0 | 1 | 0 |
-| Total | 238 | 71 | 3 | 1 | 139 | 45 | 0 |
+| Total | 238 | 71 | 3 | 1 | 139 | 46 | 0 |
 
 ## Academy MP outcome audit
 
@@ -103,7 +103,7 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 | Combat | 1 | 0 | 0 | 0 | 6 | 1 | 0 |
 | World | 3 | 2 | 0 | 0 | 15 | 3 | 0 |
 | Presentation | 3 | 12 | 0 | 0 | 20 | 1 | 0 |
-| Systems | 3 | 1 | 1 | 0 | 0 | 0 | 0 |
+| Systems | 3 | 1 | 1 | 0 | 0 | 1 | 0 |
 | Npc | 0 | 0 | 0 | 0 | 68 | 0 | 0 |
 | Jedi | 0 | 0 | 0 | 0 | 41 | 0 | 0 |
 | Saber | 4 | 6 | 3 | 0 | 61 | 2 | 0 |
@@ -114,7 +114,7 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 | Modes | 8 | 10 | 0 | 0 | 8 | 5 | 0 |
 | Bots | 6 | 23 | 0 | 0 | 0 | 3 | 0 |
 | Vehicle | 0 | 0 | 4 | 0 | 0 | 0 | 0 |
-| Total | 68 | 77 | 10 | 0 | 320 | 24 | 0 |
+| Total | 68 | 77 | 10 | 0 | 320 | 25 | 0 |
 
 ## Decision ownership
 
@@ -162,7 +162,7 @@ One plan per applicable responsibility. Confirmed requires a matching observed p
 
 2,530 indexed symbols Â· 50,102 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-128 unchanged | 24 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+110 unchanged | 42 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 

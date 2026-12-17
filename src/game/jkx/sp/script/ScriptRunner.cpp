@@ -37,6 +37,8 @@ void jkxScriptRunner::Save( idSaveGame *savefile ) const {
 void jkxScriptRunner::Restore( idRestoreGame *savefile ) {
 	savefile->ReadInt( count );
 	savefile->ReadInt( nextUseTime );
+	// Raven's ReadGEntities loads timers before resuming ICARUS. Here the restored
+	// event already carries the deadline and activator. Posting it again would run the use twice.
 	savefile->ReadBool( pending );
 	savefile->ReadInt( useScriptSelection );
 }

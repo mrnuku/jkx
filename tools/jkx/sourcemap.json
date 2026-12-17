@@ -14141,7 +14141,12 @@
           "reviewed": [
             "game/g_main.cpp:G_RunFrame",
             "game/g_main.cpp:G_RunThink"
-          ]
+          ],
+          "gameplay": {
+            "tick": "recorded"
+          },
+          "revision": "82bdd4dc9",
+          "evidence": "jkx-systems-source-inventory.md#systems-consolidation-checks"
         },
         "jk2mp": {
           "reconciliation": {
@@ -14184,7 +14189,12 @@
           "reviewed": [
             "game/g_main.c:G_RunFrame",
             "game/g_main.c:G_RunThink"
-          ]
+          ],
+          "gameplay": {
+            "tick": "recorded"
+          },
+          "revision": "82bdd4dc9",
+          "evidence": "jkx-systems-source-inventory.md#systems-consolidation-checks"
         },
         "jk3sp": {
           "reconciliation": {
@@ -14232,7 +14242,12 @@
             "owner": "Q4",
             "confidence": "Confirmed",
             "basis": "A surviving non-NPC can update ICARUS by ID. Raven also tests connection state. OpenJK removed that guard. Q4 runs native Think before servicing events."
-          }
+          },
+          "gameplay": {
+            "tick": "recorded"
+          },
+          "revision": "82bdd4dc9",
+          "evidence": "jkx-systems-source-inventory.md#systems-consolidation-checks"
         },
         "jk3mp": {
           "reconciliation": {
@@ -14280,7 +14295,12 @@
             "owner": "Q4",
             "confidence": "Confirmed",
             "basis": "Surviving entities can maintain ICARUS after the due test. OpenJK preserves NPC globals around that call. Q4 runs native Think before servicing events."
-          }
+          },
+          "gameplay": {
+            "tick": "recorded"
+          },
+          "revision": "82bdd4dc9",
+          "evidence": "jkx-systems-source-inventory.md#systems-consolidation-checks"
         }
       },
       "blockMap": [
@@ -14973,21 +14993,10 @@
             {
               "symbol": "src/game/script/Script_Program.cpp:idProgram::Save",
               "descriptor": {
-                "file": "src/game/script/Script_Program.cpp",
-                "function": "idProgram::Save",
-                "usr": "c:@S@idProgram@F@Save#*$@S@idSaveGame#1",
-                "kind": "CXXMethod",
-                "context": [],
-                "line": 2488,
-                "column": 1,
-                "endLine": 2534,
-                "endColumn": 2,
-                "provisional": false,
-                "fingerprint": "e1d4f915f22929b7bf4d8780601f6e0279d7013e3b0ae0c0a6bb00584f4c16bb",
-                "structure": "b62fff3060b4cd1cd47d4374e0b8c291f1c6001cfa392b01a43107697a069cf5",
-                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
                 "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-                "guards": [],
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "column": 1,
+                "context": [],
                 "dependencies": [
                   {
                     "kind": "Member",
@@ -15479,30 +15488,30 @@
                     "name": "checksum",
                     "usr": ""
                   }
-                ]
+                ],
+                "endColumn": 2,
+                "endLine": 2534,
+                "file": "src/game/script/Script_Program.cpp",
+                "fingerprint": "e1d4f915f22929b7bf4d8780601f6e0279d7013e3b0ae0c0a6bb00584f4c16bb",
+                "function": "idProgram::Save",
+                "guards": [],
+                "kind": "CXXMethod",
+                "line": 2488,
+                "provisional": false,
+                "structure": "b62fff3060b4cd1cd47d4374e0b8c291f1c6001cfa392b01a43107697a069cf5",
+                "usr": "c:@S@idProgram@F@Save#*$@S@idSaveGame#1"
               }
             },
             {
               "symbol": "src/game/Game_local.cpp:idGameLocal::SaveGame",
               "descriptor": {
-                "file": "src/game/Game_local.cpp",
-                "function": "idGameLocal::SaveGame",
-                "usr": "c:@S@idGameLocal@F@SaveGame#*$@S@idFile#$@EA@saveType_t#",
-                "kind": "If",
+                "after": "25977bde8d79eca944fab98339763c95a12ab2d5577de980d7b1e4249852e010",
+                "before": "102ee829c33cdfde6e1d0d2d6610d430a887d1fd2ab5ff8823a4a5a2d9b44609",
+                "column": 2,
                 "context": [
                   "CXXMethod",
                   "Compound"
                 ],
-                "line": 1431,
-                "column": 2,
-                "endLine": 1439,
-                "endColumn": 3,
-                "provisional": false,
-                "fingerprint": "cbb975039e64790470c0c9bad9aea85e9d62f23f28f3396e0f27b1f63b088641",
-                "structure": "39bec77eb794e7612592a726f09f0a4229fc2be2c14df72468325fd5d80559c2",
-                "before": "102ee829c33cdfde6e1d0d2d6610d430a887d1fd2ab5ff8823a4a5a2d9b44609",
-                "after": "25977bde8d79eca944fab98339763c95a12ab2d5577de980d7b1e4249852e010",
-                "guards": [],
                 "dependencies": [
                   {
                     "kind": "DeclRef",
@@ -15589,30 +15598,30 @@
                     "name": "savegame",
                     "usr": ""
                   }
-                ]
+                ],
+                "endColumn": 3,
+                "endLine": 1439,
+                "file": "src/game/Game_local.cpp",
+                "fingerprint": "cbb975039e64790470c0c9bad9aea85e9d62f23f28f3396e0f27b1f63b088641",
+                "function": "idGameLocal::SaveGame",
+                "guards": [],
+                "kind": "If",
+                "line": 1431,
+                "provisional": false,
+                "structure": "39bec77eb794e7612592a726f09f0a4229fc2be2c14df72468325fd5d80559c2",
+                "usr": "c:@S@idGameLocal@F@SaveGame#*$@S@idFile#$@EA@saveType_t#"
               }
             },
             {
               "symbol": "src/game/Game_local.cpp:idGameLocal::SaveGame",
               "descriptor": {
-                "file": "src/game/Game_local.cpp",
-                "function": "idGameLocal::SaveGame",
-                "usr": "c:@S@idGameLocal@F@SaveGame#*$@S@idFile#$@EA@saveType_t#",
-                "kind": "For",
+                "after": "b64aec394cca9915d48bfb766f6b99537880284ffaef46fdd5dc84c683710388",
+                "before": "ba1328d68f4519ae1037645245be8c4de446c7cca215f89a2877f1b99bef032c",
+                "column": 2,
                 "context": [
                   "CXXMethod",
                   "Compound"
                 ],
-                "line": 1442,
-                "column": 2,
-                "endLine": 1453,
-                "endColumn": 3,
-                "provisional": false,
-                "fingerprint": "fef65e17ac64fbe9cbde91269ec504a8e74105a5620ea3638715a65ffd9da0b4",
-                "structure": "2337581fcde51af9ab9dd85cec4d2aa796e579932cd4e954bc6160398f5dc9b8",
-                "before": "ba1328d68f4519ae1037645245be8c4de446c7cca215f89a2877f1b99bef032c",
-                "after": "b64aec394cca9915d48bfb766f6b99537880284ffaef46fdd5dc84c683710388",
-                "guards": [],
                 "dependencies": [
                   {
                     "kind": "DeclRef",
@@ -15719,30 +15728,30 @@
                     "name": "link",
                     "usr": ""
                   }
-                ]
+                ],
+                "endColumn": 3,
+                "endLine": 1453,
+                "file": "src/game/Game_local.cpp",
+                "fingerprint": "fef65e17ac64fbe9cbde91269ec504a8e74105a5620ea3638715a65ffd9da0b4",
+                "function": "idGameLocal::SaveGame",
+                "guards": [],
+                "kind": "For",
+                "line": 1442,
+                "provisional": false,
+                "structure": "2337581fcde51af9ab9dd85cec4d2aa796e579932cd4e954bc6160398f5dc9b8",
+                "usr": "c:@S@idGameLocal@F@SaveGame#*$@S@idFile#$@EA@saveType_t#"
               }
             },
             {
               "symbol": "src/game/Game_local.cpp:idGameLocal::SaveGame",
               "descriptor": {
-                "file": "src/game/Game_local.cpp",
-                "function": "idGameLocal::SaveGame",
-                "usr": "c:@S@idGameLocal@F@SaveGame#*$@S@idFile#$@EA@saveType_t#",
-                "kind": "For",
+                "after": "024ce0cbbb7cb8f0584469dbdd079197525bd869bd32dea4ad250d1d898c0e1a",
+                "before": "0bdcd42ba9e29bb9483ce62c956ec6518faf45fbc54ea0fd47452910de4d64e8",
+                "column": 2,
                 "context": [
                   "CXXMethod",
                   "Compound"
                 ],
-                "line": 1458,
-                "column": 2,
-                "endLine": 1460,
-                "endColumn": 3,
-                "provisional": false,
-                "fingerprint": "8daf41b9338237084b141db29b2e3ad03277f83254b4e61facc12a84c8026577",
-                "structure": "4ac2520b34c25173e7eac2613d18acfa8b52bc43ecfd659053680752566a71b2",
-                "before": "0bdcd42ba9e29bb9483ce62c956ec6518faf45fbc54ea0fd47452910de4d64e8",
-                "after": "024ce0cbbb7cb8f0584469dbdd079197525bd869bd32dea4ad250d1d898c0e1a",
-                "guards": [],
                 "dependencies": [
                   {
                     "kind": "DeclRef",
@@ -15753,6 +15762,11 @@
                     "kind": "DeclRef",
                     "name": "i",
                     "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Num",
+                    "usr": "c:@ST>1#T@idList@F@Num#1"
                   },
                   {
                     "kind": "DeclRef",
@@ -15776,11 +15790,866 @@
                   },
                   {
                     "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@ST>1#T@idList@F@operator[]#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "threads",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
                     "name": "i",
                     "usr": ""
                   }
-                ]
+                ],
+                "endColumn": 3,
+                "endLine": 1460,
+                "file": "src/game/Game_local.cpp",
+                "fingerprint": "8daf41b9338237084b141db29b2e3ad03277f83254b4e61facc12a84c8026577",
+                "function": "idGameLocal::SaveGame",
+                "guards": [],
+                "kind": "For",
+                "line": 1458,
+                "provisional": false,
+                "structure": "4ac2520b34c25173e7eac2613d18acfa8b52bc43ecfd659053680752566a71b2",
+                "usr": "c:@S@idGameLocal@F@SaveGame#*$@S@idFile#$@EA@saveType_t#"
               }
+            }
+          ],
+          "history": [
+            {
+              "notes": "SaveGame already uses threads.Num() and threads[i] to register script objects in order before serialization. Fresh clangd resolved existing template references. The only source edits are comments. Call order and behavior are unchanged.",
+              "evidence": "jkx-systems-source-inventory.md#systems-consolidation-checks",
+              "impacts": [
+                {
+                  "axes": [
+                    "behavior",
+                    "callTree"
+                  ],
+                  "chain": [
+                    "systems.save.sp.1"
+                  ],
+                  "id": "systems.save",
+                  "runtime": true,
+                  "variant": "jk2sp"
+                },
+                {
+                  "axes": [
+                    "behavior",
+                    "callTree"
+                  ],
+                  "chain": [
+                    "systems.save.sp.1"
+                  ],
+                  "id": "systems.save",
+                  "runtime": true,
+                  "variant": "jk3sp"
+                }
+              ],
+              "previous": [
+                {
+                  "file": "src/game/script/Script_Program.cpp",
+                  "function": "idProgram::Save",
+                  "usr": "c:@S@idProgram@F@Save#*$@S@idSaveGame#1",
+                  "kind": "CXXMethod",
+                  "context": [],
+                  "line": 2488,
+                  "column": 1,
+                  "endLine": 2534,
+                  "endColumn": 2,
+                  "provisional": false,
+                  "fingerprint": "e1d4f915f22929b7bf4d8780601f6e0279d7013e3b0ae0c0a6bb00584f4c16bb",
+                  "structure": "b62fff3060b4cd1cd47d4374e0b8c291f1c6001cfa392b01a43107697a069cf5",
+                  "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "guards": [],
+                  "dependencies": [
+                    {
+                      "kind": "Member",
+                      "name": "top_files",
+                      "usr": "c:@S@idProgram@FI@top_files"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "WriteInt",
+                      "usr": "c:@S@idSaveGame@F@WriteInt#I#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "savefile",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Num",
+                      "usr": "c:@ST>1#T@idList@F@Num#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "fileList",
+                      "usr": "c:@S@idProgram@FI@fileList"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "currentFileNum",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "currentFileNum",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Num",
+                      "usr": "c:@ST>1#T@idList@F@Num#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "fileList",
+                      "usr": "c:@S@idProgram@FI@fileList"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "WriteString",
+                      "usr": "c:@S@idSaveGame@F@WriteString#*1C#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "savefile",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "operator const char *",
+                      "usr": "c:@S@idProgram@FI@fileList"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator[]",
+                      "usr": "c:@ST>1#T@idList@F@operator[]#I#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "fileList",
+                      "usr": "c:@S@idProgram@FI@fileList"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "currentFileNum",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "currentFileNum",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "WriteString",
+                      "usr": "c:@S@idSaveGame@F@WriteString#*1C#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "savefile",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "operator const char *",
+                      "usr": "c:@S@idSaveGame@F@WriteString#*1C#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "filename",
+                      "usr": "c:@S@idProgram@FI@filename"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "WriteInt",
+                      "usr": "c:@S@idSaveGame@F@WriteInt#I#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "savefile",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "filenum",
+                      "usr": "c:@S@idProgram@FI@filenum"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "i",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "i",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Num",
+                      "usr": "c:@ST>2#T#NI@idStaticList@F@Num#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "variableDefaults",
+                      "usr": "c:@S@idProgram@FI@variableDefaults"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "i",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "variables",
+                      "usr": "c:@S@idProgram@FI@variables"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "i",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator[]",
+                      "usr": "c:@ST>2#T#NI@idStaticList@F@operator[]#I#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "variableDefaults",
+                      "usr": "c:@S@idProgram@FI@variableDefaults"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "i",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "WriteInt",
+                      "usr": "c:@S@idSaveGame@F@WriteInt#I#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "savefile",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "i",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "WriteByte",
+                      "usr": "c:@S@idSaveGame@F@WriteByte#c#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "savefile",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "variables",
+                      "usr": "c:@S@idProgram@FI@variables"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "i",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "WriteInt",
+                      "usr": "c:@S@idSaveGame@F@WriteInt#I#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "savefile",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "WriteInt",
+                      "usr": "c:@S@idSaveGame@F@WriteInt#I#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "savefile",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "numVariables",
+                      "usr": "c:@S@idProgram@FI@numVariables"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "i",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Num",
+                      "usr": "c:@ST>2#T#NI@idStaticList@F@Num#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "variableDefaults",
+                      "usr": "c:@S@idProgram@FI@variableDefaults"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "i",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "numVariables",
+                      "usr": "c:@S@idProgram@FI@numVariables"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "i",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "WriteByte",
+                      "usr": "c:@S@idSaveGame@F@WriteByte#c#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "savefile",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "variables",
+                      "usr": "c:@S@idProgram@FI@variables"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "i",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "WriteInt",
+                      "usr": "c:@S@idSaveGame@F@WriteInt#I#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "savefile",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "top_functions",
+                      "usr": "c:@S@idProgram@FI@top_functions"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "WriteInt",
+                      "usr": "c:@S@idSaveGame@F@WriteInt#I#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "savefile",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "top_statements",
+                      "usr": "c:@S@idProgram@FI@top_statements"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "WriteInt",
+                      "usr": "c:@S@idSaveGame@F@WriteInt#I#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "savefile",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "top_types",
+                      "usr": "c:@S@idProgram@FI@top_types"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "WriteInt",
+                      "usr": "c:@S@idSaveGame@F@WriteInt#I#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "savefile",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "top_defs",
+                      "usr": "c:@S@idProgram@FI@top_defs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "WriteInt",
+                      "usr": "c:@S@idSaveGame@F@WriteInt#I#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "savefile",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "top_files",
+                      "usr": "c:@S@idProgram@FI@top_files"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetCVarInteger",
+                      "usr": "c:@S@idCVarSystem@F@GetCVarInteger#*1C#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "cvarSystem",
+                      "usr": "c:@cvarSystem"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "saveChecksumValid",
+                      "usr": "c:@S@idProgram@FI@saveChecksumValid"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetSaveChecksum",
+                      "usr": "c:@S@idProgram@F@GetSaveChecksum#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "verifyChecksum",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetClockTicks",
+                      "usr": "c:@S@idSys@F@GetClockTicks#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "sys",
+                      "usr": "c:@S@idLib"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "CalculateChecksum",
+                      "usr": "c:@S@idProgram@F@CalculateChecksum#b#b#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetClockTicks",
+                      "usr": "c:@S@idSys@F@GetClockTicks#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "sys",
+                      "usr": "c:@S@idLib"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "start",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "ClockTicksPerSecond",
+                      "usr": "c:@S@idSys@F@ClockTicksPerSecond#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "sys",
+                      "usr": "c:@S@idLib"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Printf",
+                      "usr": "c:@S@idCommon@F@Printf#*1C.#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "common",
+                      "usr": "c:@common"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "cacheHit",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "checksum",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "reference",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "elapsed",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Num",
+                      "usr": "c:@ST>2#T#NI@idStaticList@F@Num#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "statements",
+                      "usr": "c:@S@idProgram@FI@statements"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "checksum",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "reference",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Error",
+                      "usr": "c:@S@idGameLocal@F@Error#*1C.#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "WriteInt",
+                      "usr": "c:@S@idSaveGame@F@WriteInt#I#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "savefile",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "checksum",
+                      "usr": ""
+                    }
+                  ]
+                },
+                {
+                  "file": "src/game/Game_local.cpp",
+                  "function": "idGameLocal::SaveGame",
+                  "usr": "c:@S@idGameLocal@F@SaveGame#*$@S@idFile#$@EA@saveType_t#",
+                  "kind": "If",
+                  "context": [
+                    "CXXMethod",
+                    "Compound"
+                  ],
+                  "line": 1431,
+                  "column": 2,
+                  "endLine": 1439,
+                  "endColumn": 3,
+                  "provisional": false,
+                  "fingerprint": "cbb975039e64790470c0c9bad9aea85e9d62f23f28f3396e0f27b1f63b088641",
+                  "structure": "39bec77eb794e7612592a726f09f0a4229fc2be2c14df72468325fd5d80559c2",
+                  "before": "102ee829c33cdfde6e1d0d2d6610d430a887d1fd2ab5ff8823a4a5a2d9b44609",
+                  "after": "25977bde8d79eca944fab98339763c95a12ab2d5577de980d7b1e4249852e010",
+                  "guards": [],
+                  "dependencies": [
+                    {
+                      "kind": "DeclRef",
+                      "name": "Icmp",
+                      "usr": "c:@S@idStr"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetCVarString",
+                      "usr": "c:@S@idCVarSystem@F@GetCVarString#*1C#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "cvarSystem",
+                      "usr": "c:@cvarSystem"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetLocalPlayer",
+                      "usr": "c:@S@idGameLocal@F@GetLocalPlayer#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "StorePlayerStyle",
+                      "usr": "c:@S@jkxWeaponSaber"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetLocalPlayer",
+                      "usr": "c:@S@idGameLocal@F@GetLocalPlayer#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "WriteInt",
+                      "usr": "c:@S@idSaveGame@F@WriteInt#I#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "savegame",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "SAVE_LAYOUT",
+                      "usr": "c:Game_local.cpp@SAVE_LAYOUT"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "WriteInt",
+                      "usr": "c:@S@idSaveGame@F@WriteInt#I#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "savegame",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "gameTitle",
+                      "usr": "c:@S@idGameLocal@FI@gameTitle"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "SaveAlertEvents",
+                      "usr": "c:@N@jkx"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "savegame",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "SaveSquads",
+                      "usr": "c:@N@jk2"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "savegame",
+                      "usr": ""
+                    }
+                  ]
+                },
+                {
+                  "file": "src/game/Game_local.cpp",
+                  "function": "idGameLocal::SaveGame",
+                  "usr": "c:@S@idGameLocal@F@SaveGame#*$@S@idFile#$@EA@saveType_t#",
+                  "kind": "For",
+                  "context": [
+                    "CXXMethod",
+                    "Compound"
+                  ],
+                  "line": 1442,
+                  "column": 2,
+                  "endLine": 1453,
+                  "endColumn": 3,
+                  "provisional": false,
+                  "fingerprint": "fef65e17ac64fbe9cbde91269ec504a8e74105a5620ea3638715a65ffd9da0b4",
+                  "structure": "2337581fcde51af9ab9dd85cec4d2aa796e579932cd4e954bc6160398f5dc9b8",
+                  "before": "ba1328d68f4519ae1037645245be8c4de446c7cca215f89a2877f1b99bef032c",
+                  "after": "b64aec394cca9915d48bfb766f6b99537880284ffaef46fdd5dc84c683710388",
+                  "guards": [],
+                  "dependencies": [
+                    {
+                      "kind": "DeclRef",
+                      "name": "i",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "i",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "i",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "ent",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "entities",
+                      "usr": "c:@S@idGameLocal@FI@entities"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "i",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "ent",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetTeamMaster",
+                      "usr": "c:@S@idEntity@F@GetTeamMaster#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "ent",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetTeamMaster",
+                      "usr": "c:@S@idEntity@F@GetTeamMaster#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "ent",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "ent",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "link",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "ent",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "link",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "link",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetNextTeamEntity",
+                      "usr": "c:@S@idEntity@F@GetNextTeamEntity#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "link",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "AddObject",
+                      "usr": "c:@S@idSaveGame@F@AddObject#*1$@S@idClass#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "savegame",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "link",
+                      "usr": ""
+                    }
+                  ]
+                },
+                {
+                  "file": "src/game/Game_local.cpp",
+                  "function": "idGameLocal::SaveGame",
+                  "usr": "c:@S@idGameLocal@F@SaveGame#*$@S@idFile#$@EA@saveType_t#",
+                  "kind": "For",
+                  "context": [
+                    "CXXMethod",
+                    "Compound"
+                  ],
+                  "line": 1458,
+                  "column": 2,
+                  "endLine": 1460,
+                  "endColumn": 3,
+                  "provisional": false,
+                  "fingerprint": "8daf41b9338237084b141db29b2e3ad03277f83254b4e61facc12a84c8026577",
+                  "structure": "4ac2520b34c25173e7eac2613d18acfa8b52bc43ecfd659053680752566a71b2",
+                  "before": "0bdcd42ba9e29bb9483ce62c956ec6518faf45fbc54ea0fd47452910de4d64e8",
+                  "after": "024ce0cbbb7cb8f0584469dbdd079197525bd869bd32dea4ad250d1d898c0e1a",
+                  "guards": [],
+                  "dependencies": [
+                    {
+                      "kind": "DeclRef",
+                      "name": "i",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "i",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "threads",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "i",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "AddObject",
+                      "usr": "c:@S@idSaveGame@F@AddObject#*1$@S@idClass#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "savegame",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "i",
+                      "usr": ""
+                    }
+                  ]
+                }
+              ]
             }
           ]
         },
@@ -43894,21 +44763,10 @@
             {
               "symbol": "src/game/Game_local.cpp:idGameLocal::RegisterEntity",
               "descriptor": {
-                "file": "src/game/Game_local.cpp",
-                "function": "idGameLocal::RegisterEntity",
-                "usr": "c:@S@idGameLocal@F@RegisterEntity#*$@S@idEntity#",
-                "kind": "CXXMethod",
-                "context": [],
-                "line": 7714,
-                "column": 1,
-                "endLine": 7759,
-                "endColumn": 2,
-                "provisional": false,
-                "fingerprint": "b021b3f60d6f33d41b607cfb4da414c032533301664fdec6fcbf6921a351e845",
-                "structure": "bee22c98e0d654a1d7866623afdc336498f7e73e8c523bcc1c667a121825d5d1",
-                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
                 "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-                "guards": [],
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "column": 1,
+                "context": [],
                 "dependencies": [
                   {
                     "kind": "Member",
@@ -43924,6 +44782,11 @@
                     "kind": "Member",
                     "name": "firstFreeIndex",
                     "usr": "c:@S@idGameLocal@FI@firstFreeIndex"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Max",
+                    "usr": "c:@FT@>1#TMax#t0.0#S0_#S0_#"
                   },
                   {
                     "kind": "Member",
@@ -44120,8 +44983,282 @@
                     "name": "time",
                     "usr": "c:@S@idGameLocal@FI@time"
                   }
-                ]
+                ],
+                "endColumn": 2,
+                "endLine": 7763,
+                "file": "src/game/Game_local.cpp",
+                "fingerprint": "b021b3f60d6f33d41b607cfb4da414c032533301664fdec6fcbf6921a351e845",
+                "function": "idGameLocal::RegisterEntity",
+                "guards": [],
+                "kind": "CXXMethod",
+                "line": 7716,
+                "provisional": false,
+                "structure": "bee22c98e0d654a1d7866623afdc336498f7e73e8c523bcc1c667a121825d5d1",
+                "usr": "c:@S@idGameLocal@F@RegisterEntity#*$@S@idEntity#"
               }
+            }
+          ],
+          "history": [
+            {
+              "notes": "RegisterEntity already clamps firstFreeIndex against minSpawnIndex with Max before searching slots. Fresh clangd resolved existing template references. The only source edits are comments. Call order and behavior are unchanged.",
+              "evidence": "jkx-systems-source-inventory.md#systems-consolidation-checks",
+              "impacts": [
+                {
+                  "axes": [
+                    "behavior",
+                    "callTree"
+                  ],
+                  "chain": [
+                    "systems.lifetime.sp.1"
+                  ],
+                  "id": "systems.lifetime",
+                  "runtime": true,
+                  "variant": "jk2sp"
+                },
+                {
+                  "axes": [
+                    "behavior",
+                    "callTree"
+                  ],
+                  "chain": [
+                    "systems.lifetime.sp.1"
+                  ],
+                  "id": "systems.lifetime",
+                  "runtime": true,
+                  "variant": "jk3sp"
+                }
+              ],
+              "previous": [
+                {
+                  "file": "src/game/Game_local.cpp",
+                  "function": "idGameLocal::RegisterEntity",
+                  "usr": "c:@S@idGameLocal@F@RegisterEntity#*$@S@idEntity#",
+                  "kind": "CXXMethod",
+                  "context": [],
+                  "line": 7714,
+                  "column": 1,
+                  "endLine": 7759,
+                  "endColumn": 2,
+                  "provisional": false,
+                  "fingerprint": "b021b3f60d6f33d41b607cfb4da414c032533301664fdec6fcbf6921a351e845",
+                  "structure": "bee22c98e0d654a1d7866623afdc336498f7e73e8c523bcc1c667a121825d5d1",
+                  "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "guards": [],
+                  "dependencies": [
+                    {
+                      "kind": "Member",
+                      "name": "spawnCount",
+                      "usr": "c:@S@idGameLocal@FI@spawnCount"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnCount",
+                      "usr": "c:@S@idGameLocal@FI@spawnCount"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "firstFreeIndex",
+                      "usr": "c:@S@idGameLocal@FI@firstFreeIndex"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "minSpawnIndex",
+                      "usr": "c:@S@idGameLocal@FI@minSpawnIndex"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "firstFreeIndex",
+                      "usr": "c:@S@idGameLocal@FI@firstFreeIndex"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInt",
+                      "usr": "c:@S@idDict@F@GetInt#*1C#S0_#&I#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idGameLocal@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "spawn_entnum",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "entities",
+                      "usr": "c:@S@idGameLocal@FI@entities"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "firstFreeIndex",
+                      "usr": "c:@S@idGameLocal@FI@firstFreeIndex"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "firstFreeIndex",
+                      "usr": "c:@S@idGameLocal@FI@firstFreeIndex"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "firstFreeIndex",
+                      "usr": "c:@S@idGameLocal@FI@firstFreeIndex"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "firstFreeIndex",
+                      "usr": "c:@S@idGameLocal@FI@firstFreeIndex"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Error",
+                      "usr": "c:@S@idGameLocal@F@Error#*1C.#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "spawn_entnum",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "firstFreeIndex",
+                      "usr": "c:@S@idGameLocal@FI@firstFreeIndex"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "spawn_entnum",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "spawn_entnum",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Error",
+                      "usr": "c:@S@idGameLocal@F@Error#*1C.#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "spawn_entnum",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "entities",
+                      "usr": "c:@S@idGameLocal@FI@entities"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "spawn_entnum",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "ent",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnIds",
+                      "usr": "c:@S@idGameLocal@FI@spawnIds"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "spawn_entnum",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnCount",
+                      "usr": "c:@S@idGameLocal@FI@spawnCount"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "entityNumber",
+                      "usr": "c:@S@idEntity@FI@entityNumber"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "ent",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "spawn_entnum",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "AddToEnd",
+                      "usr": "c:@ST>1#T@idLinkList@F@AddToEnd#&>@ST>1#T@idLinkList1t0.0#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnNode",
+                      "usr": "c:@S@idEntity@FI@spawnNode"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "ent",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnedEntities",
+                      "usr": "c:@S@idGameLocal@FI@spawnedEntities"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "TransferKeyValues",
+                      "usr": "c:@S@idDict@F@TransferKeyValues#&$@S@idDict#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "ent",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idGameLocal@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "spawn_entnum",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "num_entities",
+                      "usr": "c:@S@idGameLocal@FI@num_entities"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "num_entities",
+                      "usr": "c:@S@idGameLocal@FI@num_entities"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "entityRegisterTime",
+                      "usr": "c:@S@idGameLocal@FI@entityRegisterTime"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "time",
+                      "usr": "c:@S@idGameLocal@FI@time"
+                    }
+                  ]
+                }
+              ]
             }
           ]
         },
@@ -44418,21 +45555,10 @@
             {
               "symbol": "src/game/Game_local.cpp:idGameLocal::RegisterEntity",
               "descriptor": {
-                "file": "src/game/Game_local.cpp",
-                "function": "idGameLocal::RegisterEntity",
-                "usr": "c:@S@idGameLocal@F@RegisterEntity#*$@S@idEntity#",
-                "kind": "CXXMethod",
-                "context": [],
-                "line": 7714,
-                "column": 1,
-                "endLine": 7759,
-                "endColumn": 2,
-                "provisional": false,
-                "fingerprint": "b021b3f60d6f33d41b607cfb4da414c032533301664fdec6fcbf6921a351e845",
-                "structure": "bee22c98e0d654a1d7866623afdc336498f7e73e8c523bcc1c667a121825d5d1",
-                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
                 "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-                "guards": [],
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "column": 1,
+                "context": [],
                 "dependencies": [
                   {
                     "kind": "Member",
@@ -44448,6 +45574,11 @@
                     "kind": "Member",
                     "name": "firstFreeIndex",
                     "usr": "c:@S@idGameLocal@FI@firstFreeIndex"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Max",
+                    "usr": "c:@FT@>1#TMax#t0.0#S0_#S0_#"
                   },
                   {
                     "kind": "Member",
@@ -44644,8 +45775,282 @@
                     "name": "time",
                     "usr": "c:@S@idGameLocal@FI@time"
                   }
-                ]
+                ],
+                "endColumn": 2,
+                "endLine": 7763,
+                "file": "src/game/Game_local.cpp",
+                "fingerprint": "b021b3f60d6f33d41b607cfb4da414c032533301664fdec6fcbf6921a351e845",
+                "function": "idGameLocal::RegisterEntity",
+                "guards": [],
+                "kind": "CXXMethod",
+                "line": 7716,
+                "provisional": false,
+                "structure": "bee22c98e0d654a1d7866623afdc336498f7e73e8c523bcc1c667a121825d5d1",
+                "usr": "c:@S@idGameLocal@F@RegisterEntity#*$@S@idEntity#"
               }
+            }
+          ],
+          "history": [
+            {
+              "notes": "RegisterEntity already clamps firstFreeIndex against minSpawnIndex with Max before searching slots. Fresh clangd resolved existing template references. The only source edits are comments. Call order and behavior are unchanged.",
+              "evidence": "jkx-systems-source-inventory.md#systems-consolidation-checks",
+              "impacts": [
+                {
+                  "axes": [
+                    "behavior",
+                    "callTree"
+                  ],
+                  "chain": [
+                    "systems.lifetime.mp.1"
+                  ],
+                  "id": "systems.lifetime",
+                  "runtime": true,
+                  "variant": "jk2mp"
+                },
+                {
+                  "axes": [
+                    "behavior",
+                    "callTree"
+                  ],
+                  "chain": [
+                    "systems.lifetime.mp.1"
+                  ],
+                  "id": "systems.lifetime",
+                  "runtime": true,
+                  "variant": "jk3mp"
+                }
+              ],
+              "previous": [
+                {
+                  "file": "src/game/Game_local.cpp",
+                  "function": "idGameLocal::RegisterEntity",
+                  "usr": "c:@S@idGameLocal@F@RegisterEntity#*$@S@idEntity#",
+                  "kind": "CXXMethod",
+                  "context": [],
+                  "line": 7714,
+                  "column": 1,
+                  "endLine": 7759,
+                  "endColumn": 2,
+                  "provisional": false,
+                  "fingerprint": "b021b3f60d6f33d41b607cfb4da414c032533301664fdec6fcbf6921a351e845",
+                  "structure": "bee22c98e0d654a1d7866623afdc336498f7e73e8c523bcc1c667a121825d5d1",
+                  "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "guards": [],
+                  "dependencies": [
+                    {
+                      "kind": "Member",
+                      "name": "spawnCount",
+                      "usr": "c:@S@idGameLocal@FI@spawnCount"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnCount",
+                      "usr": "c:@S@idGameLocal@FI@spawnCount"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "firstFreeIndex",
+                      "usr": "c:@S@idGameLocal@FI@firstFreeIndex"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "minSpawnIndex",
+                      "usr": "c:@S@idGameLocal@FI@minSpawnIndex"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "firstFreeIndex",
+                      "usr": "c:@S@idGameLocal@FI@firstFreeIndex"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInt",
+                      "usr": "c:@S@idDict@F@GetInt#*1C#S0_#&I#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idGameLocal@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "spawn_entnum",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "entities",
+                      "usr": "c:@S@idGameLocal@FI@entities"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "firstFreeIndex",
+                      "usr": "c:@S@idGameLocal@FI@firstFreeIndex"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "firstFreeIndex",
+                      "usr": "c:@S@idGameLocal@FI@firstFreeIndex"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "firstFreeIndex",
+                      "usr": "c:@S@idGameLocal@FI@firstFreeIndex"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "firstFreeIndex",
+                      "usr": "c:@S@idGameLocal@FI@firstFreeIndex"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Error",
+                      "usr": "c:@S@idGameLocal@F@Error#*1C.#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "spawn_entnum",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "firstFreeIndex",
+                      "usr": "c:@S@idGameLocal@FI@firstFreeIndex"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "spawn_entnum",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "spawn_entnum",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Error",
+                      "usr": "c:@S@idGameLocal@F@Error#*1C.#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "spawn_entnum",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "entities",
+                      "usr": "c:@S@idGameLocal@FI@entities"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "spawn_entnum",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "ent",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnIds",
+                      "usr": "c:@S@idGameLocal@FI@spawnIds"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "spawn_entnum",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnCount",
+                      "usr": "c:@S@idGameLocal@FI@spawnCount"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "entityNumber",
+                      "usr": "c:@S@idEntity@FI@entityNumber"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "ent",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "spawn_entnum",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "AddToEnd",
+                      "usr": "c:@ST>1#T@idLinkList@F@AddToEnd#&>@ST>1#T@idLinkList1t0.0#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnNode",
+                      "usr": "c:@S@idEntity@FI@spawnNode"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "ent",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnedEntities",
+                      "usr": "c:@S@idGameLocal@FI@spawnedEntities"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "TransferKeyValues",
+                      "usr": "c:@S@idDict@F@TransferKeyValues#&$@S@idDict#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "ent",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idGameLocal@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "spawn_entnum",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "num_entities",
+                      "usr": "c:@S@idGameLocal@FI@num_entities"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "num_entities",
+                      "usr": "c:@S@idGameLocal@FI@num_entities"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "entityRegisterTime",
+                      "usr": "c:@S@idGameLocal@FI@entityRegisterTime"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "time",
+                      "usr": "c:@S@idGameLocal@FI@time"
+                    }
+                  ]
+                }
+              ]
             }
           ]
         },
@@ -67556,21 +68961,10 @@
             {
               "symbol": "src/game/Game_local.cpp:idGameLocal::GetPresentationTimeMsec",
               "descriptor": {
-                "file": "src/game/Game_local.cpp",
-                "function": "idGameLocal::GetPresentationTimeMsec",
-                "usr": "c:@S@idGameLocal@F@GetPresentationTimeMsec#1",
-                "kind": "CXXMethod",
-                "context": [],
-                "line": 11211,
-                "column": 1,
-                "endLine": 11217,
-                "endColumn": 2,
-                "provisional": false,
-                "fingerprint": "d785d4485032ceec04ede7b18c8597e2ca08494432157dc73ac239be7658e1e4",
-                "structure": "77611b28cb91ec474d659515b174ffc7db60d179c096a88453786fb64a223219",
-                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
                 "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-                "guards": [],
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "column": 1,
+                "context": [],
                 "dependencies": [
                   {
                     "kind": "Member",
@@ -67628,6 +69022,11 @@
                     "usr": "c:@S@idGameLocal@FI@time"
                   },
                   {
+                    "kind": "DeclRef",
+                    "name": "Max",
+                    "usr": "c:@FT@>1#TMax#t0.0#S0_#S0_#"
+                  },
+                  {
                     "kind": "Member",
                     "name": "GetMSec",
                     "usr": "c:@S@idGameLocal@F@GetMSec#1"
@@ -67637,8 +69036,137 @@
                     "name": "GetPresentationTicFraction",
                     "usr": "c:@S@idGameLocal@F@GetPresentationTicFraction#1"
                   }
-                ]
+                ],
+                "endColumn": 2,
+                "endLine": 11221,
+                "file": "src/game/Game_local.cpp",
+                "fingerprint": "d785d4485032ceec04ede7b18c8597e2ca08494432157dc73ac239be7658e1e4",
+                "function": "idGameLocal::GetPresentationTimeMsec",
+                "guards": [],
+                "kind": "CXXMethod",
+                "line": 11215,
+                "provisional": false,
+                "structure": "77611b28cb91ec474d659515b174ffc7db60d179c096a88453786fb64a223219",
+                "usr": "c:@S@idGameLocal@F@GetPresentationTimeMsec#1"
               }
+            }
+          ],
+          "history": [
+            {
+              "notes": "GetPresentationTimeMsec already clamps GetMSec to zero with Max before sampling MaterialTime. Fresh clangd resolved existing template references. The only source edits are comments. Call order and behavior are unchanged.",
+              "evidence": "jkx-systems-source-inventory.md#systems-consolidation-checks",
+              "impacts": [
+                {
+                  "axes": [
+                    "behavior",
+                    "callTree"
+                  ],
+                  "chain": [
+                    "systems.client-frame.sp.2"
+                  ],
+                  "id": "systems.client-frame",
+                  "runtime": true,
+                  "variant": "jk2sp"
+                },
+                {
+                  "axes": [
+                    "behavior",
+                    "callTree"
+                  ],
+                  "chain": [
+                    "systems.client-frame.sp.2"
+                  ],
+                  "id": "systems.client-frame",
+                  "runtime": true,
+                  "variant": "jk3sp"
+                }
+              ],
+              "previous": [
+                {
+                  "file": "src/game/Game_local.cpp",
+                  "function": "idGameLocal::GetPresentationTimeMsec",
+                  "usr": "c:@S@idGameLocal@F@GetPresentationTimeMsec#1",
+                  "kind": "CXXMethod",
+                  "context": [],
+                  "line": 11211,
+                  "column": 1,
+                  "endLine": 11217,
+                  "endColumn": 2,
+                  "provisional": false,
+                  "fingerprint": "d785d4485032ceec04ede7b18c8597e2ca08494432157dc73ac239be7658e1e4",
+                  "structure": "77611b28cb91ec474d659515b174ffc7db60d179c096a88453786fb64a223219",
+                  "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "guards": [],
+                  "dependencies": [
+                    {
+                      "kind": "Member",
+                      "name": "isMultiplayer",
+                      "usr": "c:@S@idGameLocal@FI@isMultiplayer"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetBool",
+                      "usr": "c:@S@idCVar@F@GetBool#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "g_stopTime",
+                      "usr": "c:@g_stopTime"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "presentationMenuPaused",
+                      "usr": "c:@S@idGameLocal@FI@presentationMenuPaused"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetDemoState",
+                      "usr": "c:@S@idGameLocal@F@GetDemoState#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "DEMO_PLAYING",
+                      "usr": "c:@E@demoState_t@DEMO_PLAYING"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "IsTimeDemo",
+                      "usr": "c:@S@idGameLocal@F@IsTimeDemo#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "time",
+                      "usr": "c:@S@idGameLocal@FI@time"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "MaterialTime",
+                      "usr": "c:@N@openq4@S@PresentationClock@F@MaterialTime#I#I#f#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "presentationClock",
+                      "usr": "c:@S@idGameLocal@FI@presentationClock"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "time",
+                      "usr": "c:@S@idGameLocal@FI@time"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetMSec",
+                      "usr": "c:@S@idGameLocal@F@GetMSec#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetPresentationTicFraction",
+                      "usr": "c:@S@idGameLocal@F@GetPresentationTicFraction#1"
+                    }
+                  ]
+                }
+              ]
             }
           ]
         },
@@ -68006,21 +69534,10 @@
             {
               "symbol": "src/game/Game_local.cpp:idGameLocal::GetPresentationTimeMsec",
               "descriptor": {
-                "file": "src/game/Game_local.cpp",
-                "function": "idGameLocal::GetPresentationTimeMsec",
-                "usr": "c:@S@idGameLocal@F@GetPresentationTimeMsec#1",
-                "kind": "CXXMethod",
-                "context": [],
-                "line": 11211,
-                "column": 1,
-                "endLine": 11217,
-                "endColumn": 2,
-                "provisional": false,
-                "fingerprint": "d785d4485032ceec04ede7b18c8597e2ca08494432157dc73ac239be7658e1e4",
-                "structure": "77611b28cb91ec474d659515b174ffc7db60d179c096a88453786fb64a223219",
-                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
                 "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-                "guards": [],
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "column": 1,
+                "context": [],
                 "dependencies": [
                   {
                     "kind": "Member",
@@ -68078,6 +69595,11 @@
                     "usr": "c:@S@idGameLocal@FI@time"
                   },
                   {
+                    "kind": "DeclRef",
+                    "name": "Max",
+                    "usr": "c:@FT@>1#TMax#t0.0#S0_#S0_#"
+                  },
+                  {
                     "kind": "Member",
                     "name": "GetMSec",
                     "usr": "c:@S@idGameLocal@F@GetMSec#1"
@@ -68087,8 +69609,137 @@
                     "name": "GetPresentationTicFraction",
                     "usr": "c:@S@idGameLocal@F@GetPresentationTicFraction#1"
                   }
-                ]
+                ],
+                "endColumn": 2,
+                "endLine": 11221,
+                "file": "src/game/Game_local.cpp",
+                "fingerprint": "d785d4485032ceec04ede7b18c8597e2ca08494432157dc73ac239be7658e1e4",
+                "function": "idGameLocal::GetPresentationTimeMsec",
+                "guards": [],
+                "kind": "CXXMethod",
+                "line": 11215,
+                "provisional": false,
+                "structure": "77611b28cb91ec474d659515b174ffc7db60d179c096a88453786fb64a223219",
+                "usr": "c:@S@idGameLocal@F@GetPresentationTimeMsec#1"
               }
+            }
+          ],
+          "history": [
+            {
+              "notes": "GetPresentationTimeMsec already clamps GetMSec to zero with Max before sampling MaterialTime. Fresh clangd resolved existing template references. The only source edits are comments. Call order and behavior are unchanged.",
+              "evidence": "jkx-systems-source-inventory.md#systems-consolidation-checks",
+              "impacts": [
+                {
+                  "axes": [
+                    "behavior",
+                    "callTree"
+                  ],
+                  "chain": [
+                    "systems.client-frame.mp.2"
+                  ],
+                  "id": "systems.client-frame",
+                  "runtime": true,
+                  "variant": "jk2mp"
+                },
+                {
+                  "axes": [
+                    "behavior",
+                    "callTree"
+                  ],
+                  "chain": [
+                    "systems.client-frame.mp.2"
+                  ],
+                  "id": "systems.client-frame",
+                  "runtime": true,
+                  "variant": "jk3mp"
+                }
+              ],
+              "previous": [
+                {
+                  "file": "src/game/Game_local.cpp",
+                  "function": "idGameLocal::GetPresentationTimeMsec",
+                  "usr": "c:@S@idGameLocal@F@GetPresentationTimeMsec#1",
+                  "kind": "CXXMethod",
+                  "context": [],
+                  "line": 11211,
+                  "column": 1,
+                  "endLine": 11217,
+                  "endColumn": 2,
+                  "provisional": false,
+                  "fingerprint": "d785d4485032ceec04ede7b18c8597e2ca08494432157dc73ac239be7658e1e4",
+                  "structure": "77611b28cb91ec474d659515b174ffc7db60d179c096a88453786fb64a223219",
+                  "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "guards": [],
+                  "dependencies": [
+                    {
+                      "kind": "Member",
+                      "name": "isMultiplayer",
+                      "usr": "c:@S@idGameLocal@FI@isMultiplayer"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetBool",
+                      "usr": "c:@S@idCVar@F@GetBool#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "g_stopTime",
+                      "usr": "c:@g_stopTime"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "presentationMenuPaused",
+                      "usr": "c:@S@idGameLocal@FI@presentationMenuPaused"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetDemoState",
+                      "usr": "c:@S@idGameLocal@F@GetDemoState#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "DEMO_PLAYING",
+                      "usr": "c:@E@demoState_t@DEMO_PLAYING"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "IsTimeDemo",
+                      "usr": "c:@S@idGameLocal@F@IsTimeDemo#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "time",
+                      "usr": "c:@S@idGameLocal@FI@time"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "MaterialTime",
+                      "usr": "c:@N@openq4@S@PresentationClock@F@MaterialTime#I#I#f#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "presentationClock",
+                      "usr": "c:@S@idGameLocal@FI@presentationClock"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "time",
+                      "usr": "c:@S@idGameLocal@FI@time"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetMSec",
+                      "usr": "c:@S@idGameLocal@F@GetMSec#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetPresentationTicFraction",
+                      "usr": "c:@S@idGameLocal@F@GetPresentationTicFraction#1"
+                    }
+                  ]
+                }
+              ]
             }
           ]
         },
