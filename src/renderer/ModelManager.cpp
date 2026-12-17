@@ -34,6 +34,7 @@ If you have questions concerning this license or the applicable additional terms
 #include "AssetResidency.h"
 #include <algorithm>
 #include <typeinfo>
+#include "Model_wind.inl"
 
 
 class idRenderModelManagerLocal : public idRenderModelManager {
@@ -66,6 +67,7 @@ public:
 	int						EvictRetainedLruModels( const char *reason );
 
 private:
+	idDict					windProfiles;
 	idList<idRenderModel*>	models;
 	idHashIndex				hash;
 	idHashIndex				ptrHash;
@@ -369,6 +371,24 @@ idRenderModelManagerLocal::Init
 =================
 */
 void idRenderModelManagerLocal::Init() {
+	cmdSystem->AddCommand( "windReport", WindReport, CMD_FL_RENDERER, "Print CPU vegetation counters" );
+	cmdSystem->AddCommand( "windSelfTest", WindSelfTest, CMD_FL_RENDERER, "Verify vegetation displacement" );
+	if ( fileSystem->ReadFile( "models/vegetation.wind", NULL ) > 0 ) {
+		idLexer lexer( LEXFL_NOSTRINGCONCAT | LEXFL_NOSTRINGESCAPECHARS | LEXFL_NOERRORS );
+		if ( lexer.LoadFile( "models/vegetation.wind" ) ) {
+			idToken path;
+			idToken profile;
+			while ( lexer.ReadToken( &path ) ) {
+				if ( !lexer.ReadToken( &profile ) || !path.CheckExtension( ".lwo" ) ||
+					 ( profile != "tree" && profile != "fern" && profile != "grass" ) ) {
+					common->Warning( "Invalid vegetation profile for %s", path.c_str( ) );
+					windProfiles.Clear( );
+					break;
+				}
+				windProfiles.Set( path, profile );
+			}
+		}
+	}
 	cmdSystem->AddCommand( "listModels", ListModels_f, CMD_FL_RENDERER, "lists all models" );
 	cmdSystem->AddCommand( "printModel", PrintModel_f, CMD_FL_RENDERER, "prints model info", idCmdSystem::ArgCompletion_ModelName );
 	cmdSystem->AddCommand( "reloadModels", ReloadModels_f, CMD_FL_RENDERER|CMD_FL_CHEAT, "reloads models" );
@@ -416,6 +436,9 @@ idRenderModelManagerLocal::Shutdown
 =================
 */
 void idRenderModelManagerLocal::Shutdown() {
+	windProfiles.Clear( );
+	cmdSystem->RemoveCommand( "windReport" );
+	cmdSystem->RemoveCommand( "windSelfTest" );
 	models.DeleteContents( true );
 	hash.Free();
 	ptrHash.Free();
@@ -496,10 +519,11 @@ idRenderModel *idRenderModelManagerLocal::GetModel( const char *modelName, bool 
 
 	canonical.ExtractFileExtension( extension );
 
-	if ( extension.Icmp( "ase" ) == 0
-		|| extension.Icmp( "lwo" ) == 0
-		|| extension.Icmp( "flt" ) == 0
-		|| extension.Icmp( MD5_MESH_EXT ) == 0 ) {
+	// Wind needs the source topology. Leave ordinary prebuilt and converted
+	// MD5R models on their original path.
+	const idKeyValue *wind = windProfiles.FindKey( canonical );
+	if ( !wind && ( extension.Icmp( "ase" ) == 0 || extension.Icmp( "lwo" ) == 0 || extension.Icmp( "flt" ) == 0 ||
+					extension.Icmp( MD5_MESH_EXT ) == 0 ) ) {
 		R_ModelManager_BuildMD5RName( md5rName, canonical, extension );
 
 		const int md5rKey = hash.GenerateKey( md5rName, false );
@@ -522,10 +546,14 @@ idRenderModel *idRenderModelManagerLocal::GetModel( const char *modelName, bool 
 		R_ModelManager_FindLoadablePrebuiltMD5R( md5rName, loadableMD5RName );
 	}
 
-	if ( loadableMD5RName.Length() != 0 ) {
+	if ( wind ) {
+		model = new idRenderModelWind( wind->GetValue( ) );
+		model->InitFromFile( modelName );
+	} else if ( loadableMD5RName.Length( ) != 0 ) {
 		model = new rvRenderModelMD5R;
 		model->InitFromFile( loadableMD5RName.c_str() );
-	} else if ( ( extension.Icmp( "ase" ) == 0 ) || ( extension.Icmp( "lwo" ) == 0 ) || ( extension.Icmp( "flt" ) == 0 ) ) {
+	} else if ( ( extension.Icmp( "ase" ) == 0 ) || ( extension.Icmp( "lwo" ) == 0 ) ||
+				( extension.Icmp( "flt" ) == 0 ) ) {
 		idRenderModelStatic *staticModel = new idRenderModelStatic;
 		staticModel->InitFromFile( modelName );
 		model = R_ModelManager_MaybeConvertStaticToMD5R( staticModel );

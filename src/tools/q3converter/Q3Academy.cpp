@@ -1951,8 +1951,82 @@ bool ExportLegacyWalker( assetSet_t &assets ) {
 	return WalkerTags( assets, "jk2", out ) && WriteText( "def/jk2_walker.def", out );
 }
 
+// A scaled or BSP-recovered instance can have a different file name than its
+// source MD3. Resolve the final model after scene publication, without editing it.
+static bool ExportVegetation( assetSet_t &assets ) {
+	const char *scenes[] = { "maps/jk3/yavin1.map", "maps/jk3/yavin1b.map" };
+	const char *trees[]	 = { "tree02_b", "tree06_b", "tree08_b", "tree09_b", "tree10_b", "tree_sidehill_b" };
+	idDict		profiles;
+	idDict		excluded;
+	for ( const char *path : scenes ) {
+		if ( fileSystem->ReadFile( path, NULL ) < 0 ) {
+			continue;
+		}
+		idMapFile map;
+		if ( !map.Parse( path, true, false, false ) ) {
+			return false;
+		}
+		int count = 0;
+		for ( int i = 1; i < map.GetNumEntities( ); ++i ) {
+			const idDict &args	 = map.GetEntity( i )->epairs;
+			const idStr	  model	 = args.GetString( "model" );
+			const char	 *prefix = "models/jk3/map_objects/yavin/";
+			if ( model.Icmpn( prefix, idStr::Length( prefix ) ) || !idStr::CheckExtension( model, ".lwo" ) ) {
+				continue;
+			}
+			if ( idStr::Icmp( args.GetString( "classname" ), "func_static" ) || args.FindKey( "bind" ) ) {
+				excluded.SetBool( model, true );
+				continue;
+			}
+			idStr source = args.GetString( "source_model" );
+			if ( source.IsEmpty( ) ) {
+				source = "models/map_objects/yavin/" + model.Mid( idStr::Length( prefix ), model.Length( ) );
+				source.SetFileExtension( "md3" );
+			}
+			idStr stem;
+			source.ExtractFileBase( stem );
+			const char *profile = NULL;
+			for ( const char *tree : trees ) {
+				if ( !stem.Icmp( tree ) ) {
+					profile = "tree";
+				}
+			}
+			if ( stem == "grass_b" || stem == "grass_tall_b" ) {
+				profile = "grass";
+			} else if ( stem == "fern3_b" ) {
+				profile = "fern";
+			}
+			if ( !profile ) {
+				if ( stem.Find( "rock" ) != 0 ) {
+					common->Printf( "Vegetation: static %s\n", source.c_str( ) );
+				}
+				continue;
+			}
+			assetReference_t ref;
+			if ( !assets.Find( source, ref ) || model.Find( ".." ) >= 0 || model.Find( "\"" ) >= 0 ||
+				 idStr::Cmp( profiles.GetString( model, profile ), profile ) ) {
+				return false;
+			}
+			profiles.Set( model, profile );
+			++count;
+		}
+		common->Printf( "Vegetation: %s %d candidates\n", path, count );
+	}
+	idStr out;
+	for ( int i = 0; i < profiles.GetNumKeyVals( ); ++i ) {
+		const idKeyValue *entry = profiles.GetKeyVal( i );
+		if ( !excluded.FindKey( entry->GetKey( ) ) ) {
+			out += va( "\"%s\" %s\n", entry->GetKey( ).c_str( ), entry->GetValue( ).c_str( ) );
+		}
+	}
+	return !out.IsEmpty( ) && WriteText( "models/vegetation.wind", out );
+}
+
 bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 	const idStr task = args.Argv( 3 );
+	if ( task == "vegetation" ) {
+		return ExportVegetation( assets );
+	}
 	if ( task == "vehicle-hud" ) {
 		return VehicleHUD( assets );
 	}
