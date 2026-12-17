@@ -499,3 +499,73 @@ Raven code/game/Q3_Interface.cpp, Outcast Q3_PlaySound lines 984–1092 and Acad
 At 19d36bdfa, WriteIcarusBody adds a blocking wait to direct Outcast speech (Kejim Post cue 106 before the loop stop). Event_StartSoundShader starts both games’ speech during fast forward. Native Q4 shaders, playback duration in seconds, localized character substitution and caption rendering remain separate from this timing comparison.
 
 **2026-12-17 · Correction.** Direct voice playback now advances both sequences. Converted SP speech at timescale > 1 returns zero before submission. The explicit task path remains duration-based. Unlike Raven task IDs, a later interruption cannot shorten an already scheduled wait. That depends on a cancellable script task handle. The muted Vulkan opening fixture observed all nine Kejim cues and Academy transport starts at 2016, 10272 and 26112 ms. Kejim cue 2 returned 2.142 seconds at both speeds before the fix and 2.142/0 at 1×/2× afterward. Yavin cue 22 returned 2.403/0. Regeneration removed the implicit wait around cue 106. The 50-second check ends before that cue. Staged and linked JKX SHA-256 matched 0620C6932D694D13AD76D77B62B86B58661074B5CF74C0B2F2ED69DF9AE95926.
+
+## Mission dispatch consolidation
+
+Source review only. The block IDs below identify the decisions to revisit. Historical map observations retain their original scope. The four references use Raven Outcast 85f5846 and Academy d71d53e with OpenJK 260c59c2 as a separate comparison for both SP games and Academy MP.
+
+### Mission runner
+
+Mapped blocks `mission.runner.sp.1`, `mission.runner.sp.2`, `mission.runner.sp.3`.
+
+**JK2SP, JK3SP** Raven stores the activator across delay. JKX Event_Use rejects pending, exhausted, inactive and cooling runners before posting one event. Event_Run selects the owner and RunTargetScript pushes it onto a native thread. Raven decrements a finite count before validating the activator. JKX decrements after lookup and ownership checks. Remove the activator during the last delayed use and compare whether another use remains.
+
+**JK3MP** Academy MP scriptrunner_run can initialize an ICARUS owner and execute its behavior. JKX Event_Use rejects multiplayer. A delayed MP callback cannot start through the campaign runner. Check a one-use runner with an activating client.
+
+JKX 6521766f1 selected the campaign boundary. OpenJK retains the SP count ordering and updates MP interface calls. Outcast MP has no corresponding campaign runner.
+
+### Mission relay
+
+Mapped blocks `mission.relay.sp.1`, `mission.relay.mp.1`.
+
+**JK2SP, JK3SP** Activation rejects reentry and inactive relays. Delay replaces the pending event. An intermediate counter uses target2 and the final one runs the callback and primary target with the activator. Raven can rearm a counter with bounceCount. JKX retires the counter at zero. Compare two complete cycles and the last activator after a delayed repeat.
+
+**JK2MP** Outcast MP tests team flags before choosing a random target or forwarding all uses. The campaign relay refuses MP. Direct mover targets do not provide this relay. Check red and blue activators against one random relay.
+
+**JK3MP** Academy MP also checks inactivity and script ownership. JKX SiegeTarget decrements the server counter and forwards target2 before the last use. Siege conversion rejects relay flags and use scripts. Verify the supported counter chain separately from team-filtered or random relays.
+
+JKX 84e62163a names the SP dispatch. 09d498f34 adds the Siege path. OpenJK retains the intermediate target ordering.
+
+### Mission trigger
+
+Mapped blocks `mission.trigger.sp.1`, `mission.trigger.sp.2`, `mission.trigger.mp.1`, `mission.trigger.mp.2`.
+
+**JK2SP, JK3SP** The actor and use gates precede exit timer renewal. A delayed activation owns the pending action. TriggerAction dispatches the campaign script before named targets. Both SP releases treat failed use conditions as leaving. JKX checks requirement and facing after the pending exit branch. Compare releasing Use with turning away inside a volume.
+
+**JK2MP** Touch_Multi accepts a client before multi_trigger. Q4 filters touch class, spectators and native timing before ActivateTargets. Verify repeating and delayed touches on imported doors. No SP script dispatch follows.
+
+**JK3MP** Academy MP also checks inactive state, alliedTeam and use conditions. The Q4 path forwards ordinary compiled targets. The JKX use-button branch is SP-only. Compare an enemy client and an idle teammate touching a use-gated trigger.
+
+JKX dc505dc90 isolates campaign conditions. Native touch timing still governs MP. Q3Map writes mover references for arena triggers. Do not infer the full Academy trigger vocabulary from native touch delivery.
+
+### Mission spawn
+
+Mapped blocks `mission.spawn.sp.1`, `mission.spawn.sp.2`.
+
+**JK2SP** Outcast NPC_Spawn_Go performs placement. JKX populates aliases and parameters before spawning the native actor and dispatches the script on that actor. The one-shot spawner retires its alias after successful creation. Compare failed placement followed by retry.
+
+**JK3SP** Academy NPC_Spawn_Go delegates to NPC_Spawn_Do. NPC_Begin activates BSET_SPAWN. JKX separates cinematic aliases from combat actor identity before starting the callback. Check an elevated cinematic spawn alongside a combat patrol and compare which actor receives the first command.
+
+**JK3MP** Academy MP reaches G_ActivateBehavior after NPC creation and interprets behavior names before scripts. The JKX cinematic spawner refuses multiplayer. A Siege hazard alone does not provide generic MP spawn scripts. Verify a named NPC with a spawn behavior.
+
+JKX 70b6cb437 changed raised-floor placement before the move in 23a03b78d. OpenJK changes the Academy MP NPC_Spawn_Do signature. The original SP and MP wrappers do not own behavior dispatch.
+
+### Mission change-level
+
+Mapped blocks `mission.change-level.sp.1`, `mission.change-level.sp.2`.
+
+**JK2SP** Raven calls G_ChangeMap after use behavior and controls the mission screen. JKX post_exit binds idTarget_EndLevel and checks survival and queued guilt death before the compiled destination. Original Outcast G_ChangeMap rejects death. JKX also prevents a queued retaliation death from being escaped. Compare a pending retaliation, a normal destination and the explicit Artus boundary.
+
+**JK3SP** Academy also rejects killPlayerTimer. A plus prefix enters the menu before file validation. Ordinary exits record progression and queue a session command. JKX requires a portable same-directory map and proc. Compare an unavailable destination with a menu exit and a retail disconnect request.
+
+**JK3MP** Academy MP runs use behavior and sends an immediate map command. JKX compiled campaign exits reject MP. Native match rotation does not implement this entity. Check a targeted MP level change independently of intermission.
+
+The old idTarget_SessionCommand candidate only copies command. Q3Map emits post_exit and script_runner.def binds idTarget_EndLevel. JKX 87d98ca30 introduced retaliation gating and 65087a933 split Academy menu exits. OpenJK changed the MP trap interface.
+
+### Mission selection
+
+Mapped blocks `mission.selection.sp.1`, `mission.selection.sp.2`.
+
+**JK3SP** Raven G_ChangeMap dispatches a plus-prefixed menu. JKX Open snapshots proposed story and tier state. HandleInput edits pending choices. Confirm checks the living player and destination before granting equipment. Try Back after allocation, then confirm an absent map. A failed destination must not consume the choice or change the loadout. Keep summary statistics separate from navigation credit.
+
+OpenJK removes the original oldest-sound flush before the menu. Q4 owns sound resources. JKX 65087a933 introduced transactional selection and 2f656ea6c added the tier and alignment pages. Outcast has linear exits. Neither MP mode enters this campaign menu.
