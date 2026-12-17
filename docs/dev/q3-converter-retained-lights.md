@@ -161,7 +161,9 @@ The renderer computes weights once from the complete rest model using
 the height and radius approach in X-Ray's xrMU geometry exporter.
 Each instance samples a shared world-space wave in simulation time.
 The renderer staggers 32 ms pose updates by entity number. Color, depth
-and shadow passes share that snapshot. Collision queries use the rest mesh.
+and shadow passes share that snapshot. For high-frame-rate captures, set
+`r_windFullRate 1` to sample each new view time without the 32 ms interval.
+This increases CPU and upload work. Collision queries use the rest mesh.
 Registered LWOs need their source topology. Other models retain MD5R lookup.
 Use `r_wind` (default 1), `r_windStrength` (1), `r_windSpeed` (1) and
 `r_windPeriod` (10 seconds). Zero strength selects static geometry.
