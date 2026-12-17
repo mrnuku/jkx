@@ -607,6 +607,8 @@ void jkxNPC::AssignManeuver( jk2::squad_t &group ) {
 		 gameLocal.time < spawnArgs.GetInt( "flee" ) ) {
 		return;
 	}
+	// Raven's ST_TransferMoveGoal leaves a pending script task with its original actor.
+	// Keep this after CanAcceptSquadGoal so the squad can only hand off autonomous moves.
 	if ( TransferMoveGoal( group ) ) {
 		return;
 	}
@@ -658,6 +660,8 @@ void jkxNPC::AssignManeuver( jk2::squad_t &group ) {
 			return;
 		}
 	}
+	// Raven's Academy ST_Commander starts scouting after seven seconds even though
+	// its comment still says ten. Outcast uses ten and also tracks clear shots.
 	if ( !hitFlags && jkx::SquadEnemyContact( gameLocal.time, group.lastSeenEnemyTime,
 											  GetGameTitle( ) == jkx::GAME_JK3 ) == jkx::enemyContact_t::SCOUT ) {
 		ReleaseCombatPoint( );
