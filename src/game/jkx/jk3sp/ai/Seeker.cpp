@@ -40,6 +40,8 @@ void jkxSeeker::Use( idPlayer &player ) {
 		drone->owner	 = &player;
 		drone->SetInstance( player.GetInstance( ) );
 		drone->StartSound( "snd_hiss", SND_CHANNEL_BODY, 0, false, NULL );
+		// Raven's Cmd_UseSeeker_f spends the item and starts the one-second
+		// lockout only after finding room for the drone.
 		player.spawnArgs.SetInt( "seeker_count", inventory - 1 );
 		player.spawnArgs.SetInt( "seeker_until", gameLocal.time + 1000 );
 		if ( developer.GetBool( ) ) {

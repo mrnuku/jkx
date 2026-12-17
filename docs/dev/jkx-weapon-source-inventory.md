@@ -643,3 +643,51 @@ Mapped blocks `weapon.detpack.sp.1`, `weapon.detpack.sp.2`, `weapon.detpack.sp.3
 **JK3MP** Raven charge_stick can overwrite a pending detonation when the pack lands. OpenJK preserves the pending callback. JKX native Stick binds without replacing the queued remote event. Prime a falling pack, land before 100 ms and count terminal events. Separately check the ten-pack limit with cheats off and on.
 
 W18. Raven SP charge_stick 2050/2799, MP 2185/2607. OpenJK credits Sil for preserving a primed charge on landing. JKX 53e84cda1 dispatches the request and e5ec60178 owns the server deadline. No fresh landing or suicide run is claimed.
+
+### Weapon medpac
+
+Mapped blocks `weapon.medpac.mp.1`, `weapon.medpac.mp.2`, `weapon.medpac.mp.3`.
+
+**JK2MP, JK3MP** The impulse reaches UseMedPack. MedPackHeal excludes empty stock, dead and full players before clamping to maximum. Prediction spends the item on acceptance. Only the server adds health and starts sound. At 10 of 100 health Outcast restores 90 and Academy restores 25. Reject a second use at full health without spending inventory. Academy large medpacs fall outside this outcome.
+
+Raven MP g_items.c constants at 31/42. Academy delegates to MedPackGive. JKX 64f56bcdb keeps the two amounts in one helper.
+
+### Weapon binoculars
+
+Mapped blocks `weapon.binoculars.mp.1`, `weapon.binoculars.mp.2`.
+
+**JK2MP, JK3MP** ItemUse_Binoculars rejects a change in progress. JKX also checks charging and the attack deadline. ScopeZoom clears stale use during a switch before updating disruptor zoom. Try activation before and after the saber is ready. Outcast blocks saber use. Academy comments out that veto but keeps the ready requirement. Verify a switch cannot reactivate the old view.
+
+Raven MP 439/472 and JKX 819742df6. The native FOV interpolation consumes the state independently of the item check.
+
+### Weapon sentry
+
+Mapped blocks `weapon.sentry.mp.1`.
+
+**JK2MP, JK3MP** The sentry impulse checks carried and deployed state before clearance. PlaceMP creates pas_mp only on the server and records owner, instance and team. Consumption follows acceptance. Compare a successful use, a second attempt before deletion and a failed spawn. A predicting client cannot create another sentry.
+
+Raven MP ItemUse_Sentry 982/1014. JKX 8222b613e and 87ca3c616 separate acceptance and placement. These outcomes exclude turret targeting.
+
+### Weapon usability
+
+Mapped blocks `weapon.usability.mp.1`.
+
+**JK2MP, JK3MP** PM_ItemUsable checks the deployed flag before testing the approach. JKX traces a 16 by 16 by 24 hull in yaw space to 16 units beyond the 64-unit placement point. Block only the last 16 units and confirm inventory survives. The sentry check does not supply every other holdable restriction or the retail failure events.
+
+Raven MP 3034/6025. Academy G_ItemUsable repeats the server check. JKX 8222b613e delegates collision to Q4.
+
+### Weapon seeker
+
+Mapped blocks `weapon.seeker.mp.1`.
+
+**JK2MP, JK3MP** Server deployment starts a 30-second owner timer and a 1500 ms first-shot delay. The drone retains a visible eligible opponent, checks line of fire and launches owner-attributed shots on a 400 to 700 ms interval. Compare an occluded opponent and the final five seconds. JKX stops firing there. The retail genericEnemyIndex countdown and warning cadence are separate from targeting.
+
+Raven MP w_force.c 4002/4709. OpenJK Academy clears EF_SEEKERDRONE with a mask instead of subtraction. JKX 5c635126c uses entity lifetime. Despite its jk2mp path the player impulse reaches this owner in both modes.
+
+### Weapon seeker-sp
+
+Mapped blocks `weapon.seeker-sp.sp.1`.
+
+**JK3SP** Cmd_UseSeeker_f delegates spawn clearance before consuming inventory. JKX tries four offsets with the native seeker hull and retains ownership on the spawned Academy actor. Block all offsets and check stock remains. After successful deployment compare the one-second reuse deadline and restored drone state independently from MP ownership.
+
+Academy SP g_cmds.cpp 875. JKX c17f6d932 owns use and 49bea8c3e adds persistence. Save and Restore are native continuation dependencies.
