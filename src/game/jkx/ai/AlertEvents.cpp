@@ -74,8 +74,9 @@ void AddAlertEvent( idEntity &owner, const idVec3 &position, float radius, alert
 	if ( alerts.Num( ) == alerts.Max( ) ) {
 		alerts.RemoveIndex( 0 );
 	}
-	const alertEvent_t event = { position,		radius,			level,	 type,	  gameLocal.GetSpawnId( &owner ),
-								 nextAlertId++, gameLocal.time, needLOS, addLight };
+	const int		   id	 = AlertID( gameLocal.gameTitle, type, nextAlertId++ );
+	const alertEvent_t event = { position, radius,		   level,	type,	 gameLocal.GetSpawnId( &owner ),
+								 id,	   gameLocal.time, needLOS, addLight };
 	alerts.Append( event );
 	if ( !idStr::Cmp( ai_debugActions.GetString( ), "*" ) ) {
 		gameLocal.Printf( "NPC_ALERT t=%d owner=%s id=%d type=%d level=%d radius=%g origin=%s\n", gameLocal.time,
@@ -118,7 +119,8 @@ struct listener_t {
 	}
 };
 
-const alertEvent_t *CheckAlertEvents( const idActor &actor, int lastId, alertLevel_t minimum, bool requireOwner ) {
+const alertEvent_t *CheckAlertEvents( idActor &actor, int ignoreAlert, alertLevel_t minimum, bool requireOwner,
+									  alertSense_t sense ) {
 	RemoveExpired( );
 	const idPlayer *player = gameLocal.GetLocalPlayer( );
 	if ( !alerts.Num( ) || !player || player->health <= 0 ) {
@@ -128,14 +130,14 @@ const alertEvent_t *CheckAlertEvents( const idActor &actor, int lastId, alertLev
 	const listener_t listener = { actor, actor.spawnArgs.GetFloat( "earRange", "1024" ), visrange,
 								  actor.spawnArgs.GetFloat( "fov", "180" ) * 0.5f,
 								  actor.spawnArgs.GetFloat( "vfov", "120" ) * 0.5f };
-	int				 skipIndex = -1;
-	for ( int i = 0; lastId >= 0 && i < alerts.Num( ); ++i ) {
-		if ( alerts[ i ].id == lastId ) {
-			skipIndex = i;
-			break;
-		}
+	const alertQuery_t query	= { GameVariant( actor.GetGameTitle( ), gameLocal.isMultiplayer ), sense,
+									actor.spawnArgs.GetInt( "lastAlertID", "-1" ), gameLocal.GetSpawnId( &actor ) };
+	const int best = BestAlertEvent( listener, alerts, alerts.Num( ), ignoreAlert, minimum, requireOwner, query );
+	if ( best >= 0 && query.variant == gameVariant_t::JK3SP ) {
+		// G_RememberAlertEvent consumes the alert even if the caller later
+		// decides its owner is friendly or the stimulus is too weak to pursue.
+		actor.spawnArgs.SetInt( "lastAlertID", alerts[ best ].id );
 	}
-	const int best = BestAlertEvent( listener, alerts, alerts.Num( ), skipIndex, minimum, requireOwner );
 	return best >= 0 ? &alerts[ best ] : NULL;
 }
 

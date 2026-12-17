@@ -1157,8 +1157,7 @@ stateResult_t jkxNPC::State_WaitOrder( const stateParms_t &parms ) {
 	} else if ( !idStr::Icmp( spawnArgs.GetString( "behavior" ), "bs_sleep" ) &&
 				gameLocal.time >= spawnArgs.GetInt( "sleepCheckTime" ) ) {
 		spawnArgs.SetInt( "sleepCheckTime", gameLocal.time + 100 );
-		// Retail G_CheckAlertEvents queries both senses even for NPC_BSSleep.
-		if ( jkx::CheckAlertEvents( *this ) ) {
+		if ( jkx::CheckAlertEvents( *this, -1, jkx::alertLevel_t::MINOR, false, jkx::alertSense_t::SIGHT ) ) {
 			ActivateBehaviorSlot( "awakescript" );
 		}
 	}
