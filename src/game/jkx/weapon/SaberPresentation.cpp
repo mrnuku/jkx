@@ -442,6 +442,8 @@ void jkxSaberPresentation::PresentScorch( idActor &actor, const trace_t &solid, 
 		float		halfWidth;
 	};
 
+	// Raven's CG_CreateSaberMarks lays down the burn first and backdates the glow
+	// so it fades sooner. Here each layer's decalInfo controls its lifetime.
 	static const scorchLayer_t layers[] = { { "jkx/saber/scorch", 1.30f }, { "jkx/saber/scorch_heat", 4.55f } };
 	for ( const scorchLayer_t &layer : layers ) {
 		const idVec3   side = across * layer.halfWidth;

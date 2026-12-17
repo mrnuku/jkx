@@ -3131,3 +3131,67 @@ JKX e79f71eaa sets initial orientation and 2fb910183 retains caught orientation.
 **JK3MP** Academy DownedSaberThink waits for the knock deadline and attack before reactivation. JKX flight has no corresponding downed state. Neither a normal catch nor steering is a recall.
 
 Outcast MP saberBackToOwner has no downed recall. OpenJK removed the optional immersion event from Academy SP WP_SaberPull.
+
+### Saber liquid
+
+**JK2SP** Raven samples the muzzle bolt for water or slime. JKX clears attack and alternate input at the held socket, retracts the player blade and gates Jedi requests using heldSaberInWater. Compare camera takeover with a missing socket and immersion during retraction.
+
+**JK3SP** Raven samples the muzzle bolt for water or slime. JKX uses the held socket for player input and Jedi requests. OpenJK adds a saber-indexed SFL_ON_IN_WATER exception to Academy CG_CheckSaberInWater. The shared JKX point check has no equivalent early return.
+
+The exception is specific to Academy. Compare 85f5846 and d71d53e with 260c59c2. Neither MP WP_SaberPositionUpdate candidate produces the SP socket flag. JKX PresentBlade itself has no SP gate, so suppression in MP needs independent review.
+
+### Saber clash
+
+**JK2SP, JK3SP** The SP impact sets the flash point. JKX tests forward depth and a solid trace before drawing in the active viewport. A 150 ms flash backdated by 50 ms has 100 ms of visible life. The shorter JKX counter preserves that window. Compare occluded and off-screen contacts separately.
+
+**JK2MP, JK3MP** CG_EntityEvent starts the MP flash. JKX sends an instance event and uses real client time on receipt before DrawBladeClash. The 50 ms offset also applies in MP. Check successive accepted events in one presentation tick independently of recoil playback.
+
+Producer evidence comes from 85f5846 wp_saber.cpp line 1397 and cg_event.c line 1472, and d71d53e wp_saber.cpp line 1998 and cg_event.c lines 2384 and 2431. JKX 1fde7d760 established the camera flare, 6ad6929fb added replication and 9dd984508 addressed receipt timing.
+
+### Saber damage-fx
+
+**JK2MP, JK3MP** CheckSaberDamage generates hit events. JKX consumes accepted samples and chooses flesh or mechanical effects before the positive damage check. The Academy SP extra-blade suppression does not apply to MP. Check remote impacts separately from clash messages.
+
+The previously reviewed campaign mappings retain their original evidence. PresentContact skips actors. The accepted swept sample supplies the actor effect.
+
+### Saber mount
+
+**JK2SP, JK3SP** The weapon resolves its world model and hand binding. Changing the primary definition stops the old hum and replaces the blade socket. Additional blades resolve separately. Q4 uses animated joints instead of a Ghoul2 weapon index. Verify missing sockets and offhand replacement independently of the primary mount.
+
+**JK2MP, JK3MP** The player equipment path supplies the hilt identity. UpdateHandMount consumes that identity and PresentAdditionalBlades handles secondary geometry. ClientSpawn and saber configuration are upstream inputs. This mapping credits attachment only, leaving loadout legality and replication separate.
+
+JKX 53e2ec8de ties the equipped definition to model selection. 8649e198c also guards mounted ownership.
+
+### Saber hum
+
+**JK2SP** The player and Jedi supply a held model. UpdateHeldSaberHum starts a loop on BODY3 and clears the marker on stop. Verify dropping, swapping and a failed sound lookup without duplicating a channel.
+
+**JK3SP** Despite its name, CG_StopWeaponSounds adds the primary loop if the second saber remains lit during a throw. JKX player Think requires held flight for the loop. Compare offhand-only flight with both blades off.
+
+**JK2MP** CG_Player selects a listener-relative sound position. CG_DoSaber draws the blade. JKX attaches the loop to the weapon model. Compare a local hand with a followed client.
+
+**JK3MP** CG_Player tests blade length per hilt and avoids a duplicate loop when both sounds match. JKX player Think supplies one held loop. Two different active hilt sounds cannot be established by this path.
+
+The original MP CG_DoSaber candidates supply visual context only. Sound ownership is in CG_Player at 85f5846 cg_players.c line 5151 and d71d53e line 9963. Academy SP uses cg_players.cpp line 5438. JKX b7a44998d introduced secondary presentation.
+
+### Saber blade
+
+**JK2SP, JK3SP** The weapon derives extension and socket orientation before the shared presentation clips against posed models. The render path can disable extras independently. Native gradient geometry, halo and light replace retail drawing. Verify clipping across a second model and partial extension without inferring contact damage.
+
+**JK2MP, JK3MP** Player presentation submits a primary blade and additional configured blades to the same renderer. Check staff extension and secondary lights on remote owners. Prediction and damage authority remain separate.
+
+JKX b7a44998d added Academy offhand and staff geometry. c8145321c connected Academy MP contacts.
+
+### Saber scorch
+
+**JK2SP, JK3SP, JK2MP, JK3MP** Consecutive compatible surface hits form a segment in receiver space. Native decals project the burn before the heat layer. Raven backdates the glow. JKX materials use separate decalInfo lifetimes of ten and six seconds. Compare seams and moving receivers separately from the order of the layers.
+
+The projected mark path predates the camera flare change in 1fde7d760. OpenJK Academy MP uses cg_marks in place of cg_addMarks. JKX honors g_decals and SURF_NOIMPACT.
+
+### Saber first-person
+
+**JK2SP, JK3SP** The local first-person view copies the animated hand model, permits the local view ID and applies the weapon depth hack. Cinematic, private camera, vehicle and spectator views clear it. Check the guiding hand separately when the saber leaves the hand. A replicated world model is not a local overlay.
+
+**JK2MP, JK3MP** The retail view weapon path excludes spectators and intermission. JKX reuses the local animated hand and excludes spectators and remote owners. The generic MP CG_AddViewWeapon path does not prove a dedicated saber overlay. Check follow and intermission camera changes separately.
+
+JKX 8649e198c added the mounted exclusion. The overlay changes visibility without changing the combat socket.
