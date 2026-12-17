@@ -16422,12 +16422,894 @@
     {
       "id": "mission.voice", "weight": 2, "area": "mission",
       "outcomes": {"dispatch": "Schedule actor dialogue without extending an unrelated animation wait", "audio": "Match retail voice attenuation and mix"},
+      "blockMap": [
+        {
+          "id": "mission.voice.sp.1",
+          "mode": "sp",
+          "label": "Issue sound and continue the sequence",
+          "relationship": "common",
+          "jk2": [
+            {
+              "symbol": "icarus/TaskManager.cpp:CTaskManager::Go"
+            },
+            {
+              "symbol": "icarus/TaskManager.cpp:CTaskManager::Sound"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "icarus/TaskManager.cpp:CTaskManager::Go"
+            },
+            {
+              "symbol": "icarus/TaskManager.cpp:CTaskManager::Sound"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/tools/q3converter/Q3Icarus.cpp:WriteIcarusBody",
+              "descriptor": {
+                "file": "src/tools/q3converter/Q3Icarus.cpp",
+                "function": "q3converter::(anonymous namespace)::WriteIcarusBody",
+                "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@WriteIcarusBody#&1$@N@q3converter@S@icarusView_t#*1C#*$@S@idFile#&$@N@q3converter@S@icarusTranslation_t#*Fb(#S2_#I#$@N@q3converter@E@icarusSoundMode_t#&{n128C#*v)#S12_#*1$@N@q3converter@aN@S@scriptBlock_t#I#I#I#b#b#*1$@S@idList>#$@N@q3converter@aN@S@runBinding_t#b#b#",
+                "kind": "Compound",
+                "context": [
+                  "Function",
+                  "Compound",
+                  "While",
+                  "Compound",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "If"
+                ],
+                "line": 3252,
+                "column": 48,
+                "endLine": 3292,
+                "endColumn": 4,
+                "provisional": false,
+                "fingerprint": "8142bbfc4ff1808758412d8930a22f899541db063ca5d89ae12a6dcb71b4628e",
+                "structure": "40b8ac5612bc88b5adb227c88874a3e845f4daf8ddaac27a6319e4110a3441c4",
+                "before": "604d0e8737c1c81b1d5f3f32528f7346bec14e77c9d860b431357b591beec63e",
+                "after": "dad5d1524eceee201e80e7d24db80c21ce1ff506942b7a87484f0ff0d124c9b0",
+                "guards": [
+                  "41c92f3f8ad6eecc1bb223ef32a6ed6d5ed7e7dc3f1bd9bc7b7735524dd231fe",
+                  "1d6e2827b541465cfee823f71d419fdd2afe4d3c7307be65aced8bc6a92ff92f",
+                  "f0fef00dffcf28fe77743a1c0bdf569746d7c442df689d540a9d32f911de19ac",
+                  "15e7b1d2b58da055de3c39f35ccd36246648e32ab30376923560fdbc9296016f",
+                  "23718e05093769069399d249f1fbd795b1a44305a6f110f1093d01cb07f49c33",
+                  "a2f7d501ec9c5b62ea14a09b3a4f0a62a5b1c07bd329c35fd63028e62490333c",
+                  "00321a49978018e17980d5f08007a024a3f856ea59264c0777a138d799c75fb1",
+                  "1e66ebc9e0150f7ff044953a8be1364420f7e2d71d7009e200175d81684697f3",
+                  "e30beca0ce2fe7e4307bef74e0f5299a78e7457bd899902fcb8ca0181f27491c",
+                  "2041e0057f2c471457cda4d3e10e7a3bac4993fc59b27dc1dd00bddb19c7855a"
+                ],
+                "dependencies": [
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "icarusMember_t",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "icarusMember_t",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "memberCount",
+                    "usr": "c:@N@q3converter@S@icarusInstruction_t@FI@memberCount"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "instruction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ReadMember",
+                    "usr": "c:@N@q3converter@S@icarusView_t@F@ReadMember#&1$@N@q3converter@S@icarusInstruction_t#I#&$@N@q3converter@S@icarusMember_t#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "script",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "instruction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "channel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ReadMember",
+                    "usr": "c:@N@q3converter@S@icarusView_t@F@ReadMember#&1$@N@q3converter@S@icarusInstruction_t#I#&$@N@q3converter@S@icarusMember_t#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "script",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "instruction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "sample",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Text",
+                    "usr": "c:@N@q3converter@S@icarusMember_t@F@Text#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "channel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Text",
+                    "usr": "c:@N@q3converter@S@icarusMember_t@F@Text#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "sample",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "IsVoiceChannel",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@IsVoiceChannel#*1C#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Text",
+                    "usr": "c:@N@q3converter@S@icarusMember_t@F@Text#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "channel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AsciiEqual",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@AsciiEqual#*1C#S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Text",
+                    "usr": "c:@N@q3converter@S@icarusMember_t@F@Text#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "channel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "announcer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ICARUS_SOUND_GLOBAL",
+                    "usr": "c:@N@q3converter@E@icarusSoundMode_t@ICARUS_SOUND_GLOBAL"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "VoiceSoundMode",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@VoiceSoundMode#*1C#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Text",
+                    "usr": "c:@N@q3converter@S@icarusMember_t@F@Text#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "channel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AcademySource",
+                    "usr": "c:@N@q3converter@S@icarusView_t@F@AcademySource#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "script",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "taskBody",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "voice",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AsciiEqual",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@AsciiEqual#*1C#S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Text",
+                    "usr": "c:@N@q3converter@S@icarusMember_t@F@Text#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "sample",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ScriptWrite",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@ScriptWrite#*$@S@idFile#*1C#&$@N@q3converter@S@icarusTranslation_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "file",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "result",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "instructions",
+                    "usr": "c:@N@q3converter@S@icarusTranslation_t@FI@instructions"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "result",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "sound",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "voice",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "announcer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AsciiEqual",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@AsciiEqual#*1C#S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Text",
+                    "usr": "c:@N@q3converter@S@icarusMember_t@F@Text#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "channel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "sound",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Text",
+                    "usr": "c:@N@q3converter@S@icarusMember_t@F@Text#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "sample",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "offset",
+                    "usr": "c:@N@q3converter@S@icarusInstruction_t@FI@offset"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "instruction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mode",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "path",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "context",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ScriptText",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@ScriptText#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "path",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "path",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "voice",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "snPrintf",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "line",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "line",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "offset",
+                    "usr": "c:@N@q3converter@S@icarusInstruction_t@FI@offset"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "instruction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "taskBody",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "voice",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "taskBody",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "snPrintf",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "line",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "line",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "path",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "path",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "voice",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AcademySource",
+                    "usr": "c:@N@q3converter@S@icarusView_t@F@AcademySource#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "script",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "snPrintf",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "line",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "line",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "path",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "voice",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "snPrintf",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "line",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "line",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "path",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "snPrintf",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "line",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "line",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "path",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/tools/q3converter/Q3Icarus.cpp:IsVoiceChannel",
+              "descriptor": {
+                "file": "src/tools/q3converter/Q3Icarus.cpp",
+                "function": "q3converter::(anonymous namespace)::IsVoiceChannel",
+                "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@IsVoiceChannel#*1C#",
+                "kind": "Function",
+                "context": [],
+                "line": 2490,
+                "column": 1,
+                "endLine": 2493,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "2a0c215dc3857155d3e8127d5bb4290f5a1bbc51f616a67b5bb895ba84af5e2e",
+                "structure": "05ead7ed2615c8d83d95de52cd86b96a6ad50d1fb93429708c8892837cabb94c",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "channel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AsciiEqual",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@AsciiEqual#*1C#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "channel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "VoiceSoundMode",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@VoiceSoundMode#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "channel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ICARUS_SOUND_DEFAULT",
+                    "usr": "c:@N@q3converter@E@icarusSoundMode_t@ICARUS_SOUND_DEFAULT"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "mission.voice.sp.2",
+          "mode": "sp",
+          "label": "Choose voice channel and complete fast-forwarded speech",
+          "relationship": "common",
+          "jk2": [
+            {
+              "symbol": "game/Q3_Interface.cpp:Q3_PlaySound"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/Q3_Interface.cpp:CQuake3GameInterface::PlayIcarusSound"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/tools/q3converter/Q3Icarus.cpp:VoiceSoundMode",
+              "descriptor": {
+                "file": "src/tools/q3converter/Q3Icarus.cpp",
+                "function": "q3converter::(anonymous namespace)::VoiceSoundMode",
+                "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@VoiceSoundMode#*1C#",
+                "kind": "Function",
+                "context": [],
+                "line": 2480,
+                "column": 1,
+                "endLine": 2488,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "3335c6c67b6f96cecff72a06aee7c18c6a7d7660dcc20c3b2e9c364393a3caf1",
+                "structure": "7acb741708d7b1bfb3454efd7681e3cbd4713f40c3e72b1ea6042cbba14402fa",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "channel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AsciiEqual",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@AsciiEqual#*1C#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "channel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ICARUS_SOUND_ATTENUATED",
+                    "usr": "c:@N@q3converter@E@icarusSoundMode_t@ICARUS_SOUND_ATTENUATED"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "channel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AsciiEqual",
+                    "usr": "c:Q3Icarus.cpp@N@q3converter@aN@F@AsciiEqual#*1C#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "channel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ICARUS_SOUND_GLOBAL",
+                    "usr": "c:@N@q3converter@E@icarusSoundMode_t@ICARUS_SOUND_GLOBAL"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ICARUS_SOUND_DEFAULT",
+                    "usr": "c:@N@q3converter@E@icarusSoundMode_t@ICARUS_SOUND_DEFAULT"
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/Entity.cpp:idEntity::Event_StartSoundShader",
+              "descriptor": {
+                "file": "src/game/Entity.cpp",
+                "function": "idEntity::Event_StartSoundShader",
+                "usr": "c:@S@idEntity@F@Event_StartSoundShader#*1C#I#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 6326,
+                "column": 1,
+                "endLine": 6350,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "0bec6774a7418583287089aca0feeb6fdbcf27b6d22d2ea69445b39f3ee46a0e",
+                "structure": "8330e9e267d1d9f03c3d812229d7d2cf48df7912fcf0501f9923247aa3accdac",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "soundName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "CharacterSound",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "soundName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FindSound",
+                    "usr": "c:@S@idDeclManager@F@FindSound#*1C#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "declManager",
+                    "usr": "c:@declManager"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "soundName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "channel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SND_CHANNEL_VOICE",
+                    "usr": "c:@EA@gameSoundChannel_t@SND_CHANNEL_VOICE"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "shader",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "world",
+                    "usr": "c:@S@idGameLocal@FI@world"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "CampaignTitle",
+                    "usr": "c:@S@idGameLocal@F@CampaignTitle#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TITLE_UNSET",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "IcmpnPath",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "soundName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "IcmpnPath",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "soundName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "channel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "StartSoundShader",
+                    "usr": "c:@S@idEntity@F@StartSoundShader#*1$@S@idSoundShader#I#I#b#*I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "shader",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "soundChannel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "convertedVoice",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SSF_IS_VO",
+                    "usr": "c:sound.h@SSF_IS_VO"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SSF_NO_OCCLUSION",
+                    "usr": "c:sound.h@SSF_NO_OCCLUSION"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "length",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "convertedVoice",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "length",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsImplicit",
+                    "usr": "c:@S@idDecl@F@IsImplicit#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "shader",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "EmitterForIndex",
+                    "usr": "c:@S@idSoundSystem@F@EmitterForIndex#I#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "soundSystem",
+                    "usr": "c:@soundSystem"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "referenceSoundHandle",
+                    "usr": "c:@S@refSound_t@FI@referenceSoundHandle"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "refSound",
+                    "usr": "c:@S@idEntity@FI@refSound"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "emitter",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "minDistance",
+                    "usr": "c:@SA@soundShaderParms_t@FI@minDistance"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "voiceRange",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "maxDistance",
+                    "usr": "c:@SA@soundShaderParms_t@FI@maxDistance"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "voiceRange",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ModifySound",
+                    "usr": "c:@S@idSoundEmitter@F@ModifySound#I#*1$@SA@soundShaderParms_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "emitter",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "soundChannel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "voiceRange",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ReturnFloat",
+                    "usr": "c:@S@idThread"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {"structure": {"result": "mixed", "notes": "Task dispatch and channel recognition move to translation. The entity event returns the native playback duration.", "evidence": "jkx-mission-source-inventory.md#sp-voice-completion", "bindings": {"icarus/TaskManager.cpp:CTaskManager::Go": ["src/tools/q3converter/Q3Icarus.cpp:WriteIcarusBody", "src/tools/q3converter/Q3Icarus.cpp:IsVoiceChannel"], "icarus/TaskManager.cpp:CTaskManager::Sound": ["src/tools/q3converter/Q3Icarus.cpp:WriteIcarusBody", "src/tools/q3converter/Q3Icarus.cpp:IsVoiceChannel"], "game/Q3_Interface.cpp:Q3_PlaySound": ["src/tools/q3converter/Q3Icarus.cpp:VoiceSoundMode", "src/game/Entity.cpp:idEntity::Event_StartSoundShader"]}}, "callTree": {"result": "adapted", "notes": "Both sequencers pump the next instruction after SOUND. JKX emits native script calls and uses returned seconds for voice deadlines.", "evidence": "jkx-mission-source-inventory.md#sp-voice-completion"}, "behavior": {"result": "different", "notes": "Direct Outcast voices add an implicit wait. Both titles lack accelerated voice completion. Explicit shader attenuation and audible mix require separate evidence.", "evidence": "jkx-mission-source-inventory.md#sp-voice-completion"}},
           "decisionOwner": "Q4+JKX",
           "boundary": {"intent": "intentional", "reason": "JKX sets voice flags and implicit attenuation. Q4 applies explicit shader ranges."},
-          "source": ["icarus/TaskManager.cpp:CTaskManager::Sound", "game/Q3_Interface.cpp:Q3_PlaySound"],
+          "source": ["icarus/TaskManager.cpp:CTaskManager::Go", "icarus/TaskManager.cpp:CTaskManager::Sound", "game/Q3_Interface.cpp:Q3_PlaySound"],
           "classification": "common",
           "notes": "Kejim emitted nine cues and showed Jan and Kyle facial motion. Audio was muted.",
           "status": {"dispatch": "implemented", "audio": "open"},
@@ -16445,11 +17327,11 @@
           "reference": "jkx-mission-source-inventory.md"
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {"structure": {"result": "mixed", "notes": "Task dispatch and channel recognition move to translation. The entity event returns the native playback duration.", "evidence": "jkx-mission-source-inventory.md#sp-voice-completion", "bindings": {"icarus/TaskManager.cpp:CTaskManager::Go": ["src/tools/q3converter/Q3Icarus.cpp:WriteIcarusBody", "src/tools/q3converter/Q3Icarus.cpp:IsVoiceChannel"], "icarus/TaskManager.cpp:CTaskManager::Sound": ["src/tools/q3converter/Q3Icarus.cpp:WriteIcarusBody", "src/tools/q3converter/Q3Icarus.cpp:IsVoiceChannel"], "game/Q3_Interface.cpp:CQuake3GameInterface::PlayIcarusSound": ["src/tools/q3converter/Q3Icarus.cpp:VoiceSoundMode", "src/game/Entity.cpp:idEntity::Event_StartSoundShader"]}}, "callTree": {"result": "adapted", "notes": "Both sequencers pump the next instruction after SOUND. JKX emits native script calls and uses returned seconds for voice deadlines.", "evidence": "jkx-mission-source-inventory.md#sp-voice-completion"}, "behavior": {"result": "different", "notes": "Direct Outcast voices add an implicit wait. Both titles lack accelerated voice completion. Explicit shader attenuation and audible mix require separate evidence.", "evidence": "jkx-mission-source-inventory.md#sp-voice-completion"}},
           "decisionOwner": "Q4+JKX",
           "boundary": {"intent": "intentional", "reason": "JKX sets voice flags and implicit attenuation. Q4 applies explicit shader ranges."},
           "ownershipPlan": {"owner": "Q4+JKX", "confidence": "Confirmed", "basis": "JKX sets voice flags and implicit attenuation. Q4 applies explicit shader ranges."},
-          "source": ["icarus/TaskManager.cpp:CTaskManager::Sound"],
+          "source": ["icarus/TaskManager.cpp:CTaskManager::Go", "icarus/TaskManager.cpp:CTaskManager::Sound", "game/Q3_Interface.cpp:CQuake3GameInterface::PlayIcarusSound"],
           "classification": "common",
           "notes": "Both language runs resolved the 19 opening lines. The former 51-second animation delay was absent.",
           "status": {"dispatch": "implemented", "audio": "open"},
