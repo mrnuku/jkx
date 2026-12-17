@@ -160,7 +160,7 @@ One plan per applicable responsibility. Confirmed requires a matching observed p
 
 935 explicit mappings Â· 807 whole function Â· 128 partial function Â· 88 common Â· 443 specialized.
 
-2,549 indexed symbols Â· 51,291 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+2,548 indexed symbols Â· 51,288 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
 1381 unchanged | 170 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
@@ -169,7 +169,7 @@ One plan per applicable responsibility. Confirmed requires a matching observed p
 | Variant | Explicit | Owner candidate | Ambiguous | Unmapped | Excluded |
 |---|---:|---:|---:|---:|---:|
 | jk2mp | 191 | 0 | 0 | 28 | 201 |
-| jk2sp | 272 | 1 | 0 | 11 | 136 |
+| jk2sp | 272 | 0 | 0 | 12 | 136 |
 | jk3mp | 211 | 0 | 0 | 134 | 75 |
 | jk3sp | 294 | 0 | 0 | 36 | 90 |
 

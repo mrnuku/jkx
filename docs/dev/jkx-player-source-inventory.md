@@ -375,6 +375,10 @@ The [campaign motion review](#shared-sp-acceleration-and-motion) covers the extr
 
 ### Player flight
 
+The Outcast release at `85f5846` selects `PM_FlyMove` for `FLY_NORMAL` and again for airborne movement with nonpositive gravity (code/game/bg_pmove.cpp lines 8845 and 8885). OpenJK retains both calls at 8860 and 8900. Raven explains why ordinary jumping and friction cannot represent the first case. Compare jump admission and horizontal deceleration in each condition separately from spectator movement.
+
+JKX block history (`git log -L`) traces [FlyMove](../../src/game/physics/Physics_Player.cpp "idPhysics_Player::FlyMove") to `c54fdfc3e`. LLVM 23.1.7 finds only the declaration and definition. The separate AI method cannot establish player ownership. Retire this owner suggestion and retain the missing SP classification.
+
 **JK2SP, JK3SP** SP can select PM_FlyMove. The native player has a FlyMove definition but no active caller for this route. Noclip bypasses collision and cannot establish controlled powered flight. Check the actual movement type before adding a caller.
 
 **JK2MP, JK3MP** MP spectator input reaches Raven PM_FlyMove and Q4 SpectatorMove. Native FlyMove has only a declaration and definition. Free spectator steering exists. It does not imply powered flight for a living player.
