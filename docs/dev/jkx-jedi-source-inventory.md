@@ -631,3 +631,89 @@ Mapped blocks `jedi.timers.sp.1`, `jedi.timers.sp.2`.
 **JK3MP** Academy MP 4015 gains the Cultist Destroyer +5 early return in OpenJK. Keep this delta separate from the original Academy SP branch. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
 
 SP 3194/4909. JKX e4998693f supplies the weapon range, 7df69b1fc consumes events. Spawn aafb2c142 sets firstThinkTime and style but has no wholesale Jedi_ClearTimers equivalent.
+
+### Jedi prediction
+
+Mapped blocks `jedi.prediction.sp.1`.
+
+**JK2SP, JK3SP** Combat projects the opponent by 300 ms. JKX uses velocity in world units per second and adjusts non-actor elevation using the two hull bottoms. For an actor, subtract blade reach, 1.5 times the hull radius and 16. Repeat near zero with a non-actor and an Academy Destroyer. The reach estimate alone does not establish Academy striking-range flags.
+
+**JK3MP** NPC_AI_Jedi.c 3711 also receives 300 ms. Check playerState velocity and MP blade length independently. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+Raven SP 2924/4488, unchanged in OpenJK. JKX 04549bc70 projects motion and 3fca9b02a handles the Destroyer exception. Raven flags the omitted hand offset and multiple blade lengths as a FIXME.
+
+### Jedi clear-path
+
+Mapped blocks `jedi.clear-path.sp.1`.
+
+**JK2SP, JK3SP** Before hunting, sweep a step-raised hull toward the projected destination. Reject initial solids and allow contact with the actual opponent. Sample support at body-width intervals with 18 units uphill or 64 otherwise. Probe a gap shorter than a stride at the endpoint separately because Raven assumes the target is supported.
+
+**JK3MP** Academy MP 1020 also separates the direct trace from the floor test. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+SP 342/790. OpenJK expands trace arguments. JKX 78cf7d852 uses native bounds and a separate overlap query.
+
+### Jedi step
+
+Mapped blocks `jedi.step.sp.1`.
+
+**JK2SP, JK3SP** StrafeDestination converts signed commands to a world endpoint at half scale. ProbeGroundMove tests lateral travel with monster clip, then support without it. Below 60 percent travel accept only a goal or opponent hit. Otherwise compare lower goals and a drop beyond four steps. The move order is issued later.
+
+**JK3MP** Academy MP 1079 also separates obstacle and drop rejection with command reset controlled by the caller. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+SP 400/848. JKX 97db62f22 moved the ground test under jkxNPC. OpenJK trace edits do not resolve native differences at sloped landings.
+
+### Jedi strafe
+
+Mapped blocks `jedi.strafe.sp.1`.
+
+**JK2SP, JK3SP** Pressing a lock win against a hurting enemy or either live strafe timer vetoes selection. Draw duration and side before probing, then try the opposite side on obstruction. If both sides fail, issue no new order. On success write the selected side and noStrafe extension plus walking only when requested. Check duration and random stream separately for evasive and walking calls.
+
+**JK3MP** Academy MP 1876 preserves the lock-win veto and opposite-side retry. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+Raven 1061/1964. JKX 3a900a4de keeps the request separate from navigation. The source and OpenJK one-side retry are distinct from an unconditional lateral command.
+
+### Jedi direction
+
+Mapped blocks `jedi.direction.sp.1`, `jedi.direction.sp.2`.
+
+**JK2SP, JK3SP** After facing and evasion, TimersApply filters the turn angle and ApplyStrafe updates moveleft, moveright and movecenter. Recheck the resulting step before MoveTo. Block a previously valid strafe. Clear both lateral orders and cancel only a matching opponent and deadline. Verify an unrelated script goal survives. Forward and backward debounce remain a separate comparison.
+
+**JK3MP** Academy MP 3824/3955 modifies user commands before final movement validation. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+SP 3009/4670 and 3140/4849. JKX f7ec2cda2 orders timer application, a95264686 owns cancellation. OpenJK preserves the SP timer application bodies.
+
+### Jedi facing
+
+Mapped blocks `jedi.facing.sp.1`.
+
+**JK2SP** Combat rechecks strong Grip and noturn before turning. RearAttackWatchPoint reflects the opposing eye point for the three backward leg clips when the saber is held. Check entry and exit during a backward stab and in-flight saber. Native yaw and animated aim have separate owners.
+
+**JK3SP** Academy also selects lateral kick orientations in Jedi_FaceEnemy. The shared rear-attack check covers three backward clips. Check BOTH_A7_KICK_R and BOTH_A7_KICK_L against a side target. The ordinary face request can turn toward the target instead of aligning the kick. Check Boba lead in the pilot path separately.
+
+**JK3MP** Academy MP 3747 has its own view-angle and command handling. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+Raven SP 2957/4580. OpenJK retains the side kick tests. JKX a4746a059 introduced the rear-attack watch point.
+
+### Jedi hunt
+
+Mapped blocks `jedi.hunt.sp.1`, `jedi.hunt.sp.2`, `jedi.hunt.sp.3`, `jedi.hunt.sp.4`, `jedi.hunt.sp.5`, `jedi.hunt.sp.6`, `jedi.hunt.sp.7`.
+
+**JK2SP** Outcast tests a visible or recently seen jump before macro navigation. Hunt pairs a blocked destination with its original goal before MoveToEnemy replaces the order. Admitted routes or a deliberate hold end the tick. A failed jump may fall through to ordinary combat. Check a falling hunter with an expired chase deadline for a second launch.
+
+**JK3SP** Academy SP Jedi_Combat leaves the direct and blocked NPC_TryJump calls commented out. JKX Hunt can call TryJumpChase in both places. Across a low obstruction a visible Academy enemy can provoke an extra launch and an early return. Compare a grounded Jedi facing that enemy with an otherwise identical Outcast actor. Preserve unrelated follower jumps.
+
+**JK3MP** Academy MP retains live Jedi_TryJump calls for both opponent and temporary goal. Do not infer the SP branch from codemp. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+Raven Hunt 572/1012 and MP 1253. OpenJK keeps the Academy SP exclusions. JKX e9df7390f, 4e99eeb16 and 940509315 separate route selection, chase admission and hull validation. The extra call originates in Combat and Hunt, not in the native jump integrator.
+
+### Jedi combat-order
+
+Mapped blocks `jedi.combat-order.sp.1`, `jedi.combat-order.sp.2`, `jedi.combat-order.sp.3`.
+
+**JK2SP** ThinkNPC dispatches Combat. An ongoing chase can request an attack, successful pursuit returns HOLD and a failed hunt reaches timers and distance before sight refresh. Keep grounded lastKnownPosition separate from enemyLastSeenTime. Verify blocked falling, a newly started Grip and an existing distance attack against the controller.
+
+**JK3SP** Academy wraps pursuit, timers and distance in the allyJediDelay gate. JKX checks that deadline at attack arbitration after those phases. With a live delay and expired roamTime, JKX may change aggression or issue pursuit even though the ordinary attack is held. Compare goal and timers before testing the final request.
+
+**JK3MP** Academy MP routes NPC_BehaviorSet_Jedi into its NPC default and attack chain, separate from player prediction. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+M111. JKX f7ed76bd2 and 5918f2aba separate combat and retargeting. The active Academy gate is present in Raven and OpenJK. A late attack veto cannot undo an issued goal.
