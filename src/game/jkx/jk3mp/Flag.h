@@ -9,7 +9,8 @@ constexpr int ctfDangerProtectBonus	 = 5;
 constexpr int ctfFlagDefenseBonus	 = 10;
 constexpr int ctfCarrierProtectBonus = 2;
 
-// Team_TouchOurFlag excludes the scorer from both assists.
+// OpenJK Team_TouchOurFlag skips the scorer and checks both assist windows.
+// Raven excluded the scorer only from the team bonus and preferred a return over a carrier kill.
 constexpr int CaptureBonusJK3MP( bool capturer, int now, int returned, int fraggedCarrier ) {
 	if ( capturer ) {
 		return 100;

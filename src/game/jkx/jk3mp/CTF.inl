@@ -8,6 +8,9 @@ static idPlayerStart *SelectRandomTeamSpawnPoint( idPlayer *player, const idList
 	if ( siege ) {
 		role = SiegeSpawnRole( player->team );
 	}
+	// Raven SelectRandomTeamSpawnPoint filters disabled Siege starts because several
+	// sets can coexist. Remember the first matching point before filtering for the
+	// exhausted-pool fallback, even when no point in the group is enabled.
 	idPlayerStart *first = NULL;
 	idStaticList<idPlayerStart *, 32> available;
 	for ( int i = 0; i < starts.Num( ) && available.Num( ) < 32; ++i ) {
