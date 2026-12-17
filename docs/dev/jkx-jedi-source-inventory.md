@@ -857,3 +857,69 @@ Mapped blocks `jedi.dodge.sp.1`.
 **JK3MP** Academy MP g_weapon.c 542/745/3038 calls w_force.c 5681. The similarly named NPC_AI_Jedi.c stub is not the active definition. Compare grounded Sight and the separate mode-two rules. No MP player admission before the hit was found.
 
 SP 1151/2058. OpenJK retains the NPC skill exclusion. JKX 6438c2a8f resolves surface and joint location. Keep player Force eligibility separate from NPC motion.
+
+### Jedi ambush-watch
+
+Mapped blocks `jedi.ambush-watch.sp.1`, `jedi.ambush-watch.sp.2`.
+
+**JK2SP, JK3SP** Event_PostSpawn records the original move type for flag 16 only after a cling starts. The waiting tick reclaims both channels. A visible crosshair target bypasses the normal range checks. Otherwise require PVS and a player below within 512 vertical and 384 horizontal units. Beyond 64 compare the cloaked 30 degree view with 45 uncloaked, including a blocked sight line.
+
+**JK3MP** Academy MP 5413/5509 has independent client selection and noclip state. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+SP 4557/6124 and 4635/6206. OpenJK retains both SP tests. JKX ebad55ba2 and 63e156b96 replace noclip with suspended native movement.
+
+### Jedi ambush-drop
+
+Mapped blocks `jedi.ambush-drop.sp.1`.
+
+**JK2SP, JK3SP** An assigned opponent bypasses another awareness roll. ReleaseCeilingHold restores movement, then ThinkNPC requests BOTH_CEILING_DROP, ignition, decloak, anger and slow fall. Pain can release only a remaining cling channel. Check a preassigned enemy against a new danger alert, then pain with one channel already replaced. Academy exempts Boba and rocket troopers from saber activation. Verify those classes at their own dispatch.
+
+**JK3MP** Academy MP 5495 clears the hold and starts the drop using server animation state. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+SP 4624/6191, JKX 1065d211f. The drop is a caller sequence rather than a side effect of restoring physics.
+
+### Jedi patrol
+
+Mapped blocks `jedi.patrol.sp.1`, `jedi.patrol.sp.2`.
+
+**JK2SP** An eligible PVS opponent within 220 units or an approaching lit throw inside 200 can bypass distant watching. The ceiling path separately checks danger after player detection fails. Compare the first 3000–5000 ms watch deadline with repeat investigation. Preserve Raven’s unusual same-team danger owner filter. Verify whether SetEnemy accepts that owner.
+
+**JK3SP** Academy also admits NPCAI_NO_JEDI_DELAY with clear sight inside 1024 horizontal units and sets aggression to 20. JKX uses the ordinary staged watch sequence. A flagged opponent can wait or enter combat at aggression three instead. Check a distant visible player with and without the flag. Authored flag import must be verified before live qualification.
+
+**JK3MP** Academy MP 5523/5394 selects clients and danger events in its own patrol loop. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+SP 4649/6220 and 4537/6104. OpenJK keeps the SP danger ownership condition. JKX 78cf7d852 rates the opponent before resetting pressure. Shared alert storage does not decide the ambush.
+
+### Jedi hilt-pursuit
+
+Mapped blocks `jedi.hilt-pursuit.sp.1`.
+
+**JK2SP** A settled saber can become a goal during follow or combat. The follower exception covers Shadow Trooper, Luke, Tavion and Desann. The actual return still rejects the broken-parry move. Check selection and physical recall independently during pain and a live parry timer. The JKX resolver consumes the blocked event earlier than Raven.
+
+**JK3SP** Academy exempts Shadow Trooper, Alora and boss-flagged actors after the broken-parry check. JKX uses the Outcast slap list plus Shadow Trooper while following. An injured Alora or other boss can decline a grounded hilt. Compare Alora, ordinary Luke and an unnamed boss with identical pain deadlines and no broken parry.
+
+**JK3MP** Academy MP 5678 has a separate pickup test in the follower path. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+Raven SP 4803/6383. OpenJK retains the changed class list. JKX 7fef6f9db controls selection, 2cbf28ba5 the slap predicate and 7d05a5d0b the eventual pull.
+
+### Jedi follow
+
+Mapped blocks `jedi.follow.sp.1`.
+
+**JK2SP** A follower checks sight, fresh alerts and the leader’s opponent before rating a new enemy. A jump toward a guide or settled hilt remains a separate movement decision. Check alert identity and the 500–1000 ms response delay. Compare an already jumping follower with an obstructed route.
+
+**JK3SP** Academy follows ordinary movement with a one-in-four self-heal attempt while hurt, unengaged, trained and not healing. No corresponding FollowHealDebouncer was found in the JKX companion loop. Check an injured idle follower. Success delays another attempt by 12–18 seconds and failure by 1–2 seconds. Ordinary combat Heal cannot substitute for this branch.
+
+**JK3MP** Academy MP 5706 has a distinct server follower path and grounded saber checks. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+SP 4830/6411. OpenJK retains the Academy follow-heal branch. JKX 3bb0030ce and 9406e94c9 separate perception and guide traversal.
+
+### Jedi pain
+
+Mapped blocks `jedi.pain.sp.1`, `jedi.pain.sp.2`.
+
+**JK2SP, JK3SP** Pain gates protected actions before ReactToPainSource uses the attacker’s saber, resets parry timing and rolls style and aggression independently. Other weapons increase pressure. Grip release and animation admission follow. Compare zero damage, a gripped actor, a protected pose and a ceiling interruption. Check Academy Absorb and Protect decisions separately from the visible flinch.
+
+**JK3MP** Academy MP 5306/207 writes the NPC defense deadline and selects pain on server state. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+Raven SP 4456/5968 and 200/205. OpenJK retains the Academy Force response branches. JKX 522ec2546 gates entry and 1e5fe885a handles title-specific class recognition.
