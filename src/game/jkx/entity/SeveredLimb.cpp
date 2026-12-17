@@ -282,6 +282,8 @@ void jkxSeveredLimb::Detach( idActor &actor, const pose_t &frame, jkx::hitLoc_t 
 	idStr stem = pose.ModelHandle( )->Name( );
 	stem.StripFileExtension( );
 	const idStr	   limbPath	 = stem + part->piece + ".md5mesh";
+	// Raven CG_Limb hides the old surface and its children on first draw. Resolve
+	// both replacement meshes before changing the body so a missing limb leaves it intact.
 	const idStr	   bodyPath	 = stem + part->body + ".md5mesh";
 	idRenderModel *limbModel = renderModelManager->CheckModel( limbPath );
 	idRenderModel *bodyModel = renderModelManager->CheckModel( bodyPath );
