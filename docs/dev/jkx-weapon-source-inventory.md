@@ -749,3 +749,81 @@ Mapped blocks `weapon.depletion.sp.1`, `weapon.depletion.mp.1`.
 **JK2MP, JK3MP** The multiplayer search starts at detpack. Safe switching omits explosives. JKX checks reserve minima and makes a separate Academy melee attempt before baton. Confirm the highest admitted affordable weapon wins, then repeat with a remote and zero reserve. Academy upper-slot coverage remains partial.
 
 W21. Raven SP 2465/2572 and MP 1506/1850. JKX ac18a329b and 5d31eb15b own the search and remote exception. Former candidate cgame/cg_playerstate CG_CheckAmmo (SP 20, MP 17) does not select replacements. Its SP low-ammo warning follows a disabled aggregate estimate. The MP warning body is compiled out. Keep WX04 as a separate presentation comparison.
+
+### Weapon npc-fire
+
+Mapped blocks `weapon.npc-fire.sp.1`, `weapon.npc-fire.sp.2`, `weapon.npc-fire.mp.1`.
+
+**JK2SP, JK3SP** WeaponThink requests fire and FireWeapon dispatches it. Attack resolves the attack dictionary before AttackRanged obtains the profile. UpdateFollowerAim maintains currentAim for companions. A companion can accumulate accuracy independently of the weapon profile. Compare non-follower aim changes separately. Academy also rejects pose contacts at ranged dispatch.
+
+**JK2MP** Outcast MP bots issue player commands through the weapon idle gate. FireWeapon is a shared player path here. No independent SP aim accumulator follows the bot trigger. Compare attacks by the same equipped human and bot.
+
+**JK3MP** Academy MP includes NPC_combat.c alongside the player FireWeapon path. No matching autonomous MP NPC aim and fire controller was established. Player bot input cannot demonstrate the NPC WeaponThink path. Check an armed Siege NPC independently.
+
+W03. JKX 7358ae987 owns companion aim, 95d93b942 the attack dispatch. Raven NPC_combat WeaponThink starts at SP 986/1197 and Academy MP 1035. OpenJK edits to those bodies do not establish equivalence with a player command.
+
+### Weapon muzzle
+
+Mapped blocks `weapon.muzzle.sp.1`, `weapon.muzzle.sp.2`, `weapon.muzzle.mp.1`, `weapon.muzzle.mp.2`.
+
+**JK2SP, JK3SP** NPC attachment lookup resolves a world transform. TraceSetStart checks the segment from shooter center at muzzle Z for selected bolts. An intermediate obstruction clips the origin. Initial overlap retains the requested point. Audit per-weapon hulls against the fixed five-unit native extent.
+
+**JK2MP, JK3MP** CalcMuzzlePoint becomes a barrel joint or view offset. Selected projectile launches repeat clearance before integration. Raven passes shot bounds and preserves startsolid or allsolid. Compare view offsets and non-bolt consumers separately.
+
+W04. JKX 6521766f1, f419fe56a and 799a5af2e separate attachment, barrel and clip decisions. OpenJK SP trace signature changes retain the early solid rejection.
+
+### Weapon jawa
+
+Mapped blocks `weapon.jawa.sp.1`.
+
+**JK3SP** FireWeapon forces the Jawa pistol down the primary path. AttackRanged normalizes alternate before profile lookup. Both buttons must select the Jawa primary without accumulating a charged shot.
+
+Raven Academy FireWeapon WP_JAWA, retained in OpenJK. JKX f9408c8f3 and 95d93b942.
+
+### Weapon tusken-rifle
+
+Mapped blocks `weapon.tusken-rifle.sp.1`.
+
+**JK3SP** Primary routes to melee in Attack. Only alternate reaches the rifle shot. The ranged gate excludes melee and animation requests. Raven WP_FireTuskenRifle checks Sight 2 before spread. Compare that exception independently of the trigger split.
+
+Academy g_weapon.cpp 3954, subsequently split in OpenJK. JKX f9408c8f3 defines the request and 95d93b942 consumes it.
+
+### Weapon tusken-staff
+
+Mapped blocks `weapon.tusken-staff.sp.1`, `weapon.tusken-staff.sp.2`.
+
+**JK3SP** StaffTrace filters animation progress before sampling the posed shaft. StaffKnockdown owns the victim response. Keep the third strike and lunge windows separate from ordinary swings. Check repeat hits on the same victim and immune targets.
+
+Academy G_TuskenAttackAnimDamage 457 and Noghri_StickTrace 2195. JKX 0c5485b48 resolves contact, e67bfe263 owns recovery.
+
+### Weapon scepter
+
+Mapped blocks `weapon.scepter.sp.1`.
+
+**JK3SP** The direct weapon request aims along the forward axis and dispatches a hitscan. The boss beam and slam have separate owners. Raven always emits the shot but suppresses impact on SURF_NOIMPACT. Compare flesh, wall and sky independently of boss phases.
+
+Academy g_weapon.cpp 4798 uses the disruptor shot event and extra knockback. JKX 95d93b942 selects direction. Check event equivalence separately from the OpenJK weapon split.
+
+### Weapon noghri
+
+Mapped blocks `weapon.noghri.sp.1`.
+
+**JK3SP** An impact starts 100 ms cloud events. The skill roll gates radius damage through 2500 ms. Effects continue until removal after 3000 ms. The owner supplies the alert and damage attribution. Compare owner loss during the tail and posed stick contact separately under weapon.tusken-staff.
+
+Raven NoghriGasCloudThink 472. OpenJK whitespace edits retain the random damage draw. JKX 95aef4d58 schedules native events.
+
+### Weapon concussion-sp
+
+Mapped blocks `weapon.concussion-sp.sp.1`.
+
+**JK3SP** Raven FireWeapon selects WP_FireConcussion or WP_FireConcussionAlt. OpenJK wraps this in WP_Concussion. ProcessTrigger applies recoil only on a changed deadline. HitScan advances through eligible targets. Alternate recoil pushes back 200 units per second and locks movement for 100 ms crouched or 250 standing. Compare hit caps, damageable cover and the primary blast separately.
+
+Raven d71d53e code/game/g_weapon.cpp 2501 and 2724 predate the wrapper. JKX e4f2461e4 owns the trigger. The native penetration branch at Game_local.cpp 13247 also limits MP hits.
+
+### Weapon academy-mp-punch
+
+Mapped blocks `weapon.academy-mp-punch.mp.1`.
+
+**JK3MP** State_Idle enters FireMeleeJK3MP for either trigger. Torso requests precede the client return. The server tests initial overlap before the short sweep. A timely second punch changes 10 damage to 12 with armor bypass. Siege heavy melee doubling is absent here.
+
+Raven WP_FireMelee 3322. OpenJK updates the trace interface. JKX 39664b0c2 owns prediction and 0a64288cf adds the initial overlap check. The included .inl supplied no stable resolver block, so the tracked block is its compiled caller. See [prior contact evidence](#academy-multiplayer-punches).
