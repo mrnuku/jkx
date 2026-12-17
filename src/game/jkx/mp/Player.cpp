@@ -1151,6 +1151,9 @@ bool jkxMultiplayerPlayer::BlockThrownSaber( const idVec3 &point ) {
 
 void jkxMultiplayerPlayer::CheckThrownSaberDamage( int touched, float distance ) {
 	jkx::saberFlight_t &flight = predicted.flight;
+	// Raven's saberCheckRadiusDamage uses proximity for the thrown saber.
+	// Academy has no server Ghoul2 instance for it. Keep this check independent
+	// of the spinning hilt shown by the client.
 	const float			radius = flight.returning && distance <= 512.0f ? 30.0f : 50.0f;
 	for ( int i = 0; i < gameLocal.numClients; i++ ) {
 		idPlayer *target = gameLocal.GetClientByNum( i );
