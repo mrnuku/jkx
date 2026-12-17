@@ -34779,13 +34779,1117 @@
     {
       "id": "npc.cinematic", "weight": 1, "area": "npc",
       "outcomes": {"rule": "Give cinematic orders priority over ordinary AI"},
+      "blockMap": [
+        {
+          "id": "npc.cinematic.sp.1",
+          "mode": "sp",
+          "label": "Request fire and let watch facing override travel",
+          "relationship": "common",
+          "jk2": [
+            {
+              "symbol": "game/NPC_behavior.cpp:NPC_BSCinematic"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/NPC_behavior.cpp:NPC_BSCinematic"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/ai/NPC.cpp:jkxNPC::CinematicOwnsBehavior",
+              "descriptor": {
+                "file": "src/game/jkx/ai/NPC.cpp",
+                "function": "jkxNPC::CinematicOwnsBehavior",
+                "usr": "c:@S@jkxNPC@F@CinematicOwnsBehavior#1",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 1492,
+                "column": 1,
+                "endLine": 1495,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "531890a83fe27d165773915fb540a51f183bc8f036b9b5c09eda5cd0e0fdb66b",
+                "structure": "05ead7ed2615c8d83d95de52cd86b96a6ad50d1fb93429708c8892837cabb94c",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "inCinematic",
+                    "usr": "c:@S@idGameLocal@FI@inCinematic"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "CinematicOrder",
+                    "usr": "c:@S@jkxNPC@F@CinematicOrder#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "cinematic",
+                    "usr": "c:@S@idEntity@FI@cinematic"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/ai/NPC.cpp:jkxNPC::DirectionalTurnToward",
+              "descriptor": {
+                "file": "src/game/jkx/ai/NPC.cpp",
+                "function": "jkxNPC::DirectionalTurnToward",
+                "usr": "c:@S@jkxNPC@F@DirectionalTurnToward#&1$@S@idVec3#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 291,
+                "column": 1,
+                "endLine": 318,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "58adaae62244be1df5c696e145dc483a2253ad56338826912eae53d26abd6c54",
+                "structure": "37facdb351cd4a1860693f048271e88c8978a0a51a16963b1ba4f82dd3713cd8",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "tacticalCurrent",
+                    "usr": "c:@S@rvAICombat_s@FI@tacticalCurrent"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "combat",
+                    "usr": "c:@S@idAI@FI@combat"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AITACTICAL_MOVE_FOLLOW",
+                    "usr": "c:@EA@aiTactical_t@AITACTICAL_MOVE_FOLLOW"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "moveCommand",
+                    "usr": "c:@S@idMoveState@FI@moveCommand"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "move",
+                    "usr": "c:@S@idAI@FI@move"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MOVE_OUT_OF_RANGE",
+                    "usr": "c:@EA@aiMoveCommand_t@MOVE_OUT_OF_RANGE"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator idActor *",
+                    "usr": "c:@EA@aiMoveCommand_t@MOVE_OUT_OF_RANGE"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "leader",
+                    "usr": "c:@S@idAI@FI@leader"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator idEntity *",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "goalEntity",
+                    "usr": "c:@S@idMoveState@FI@goalEntity"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "move",
+                    "usr": "c:@S@idAI@FI@move"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator idActor *",
+                    "usr": "c:@S@idMoveState@FI@goalEntity"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "leader",
+                    "usr": "c:@S@idAI@FI@leader"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "scripted",
+                    "usr": "c:@S@idAI@S@aiFlags_s@FI@scripted"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "aifl",
+                    "usr": "c:@S@idAI@FI@aifl"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "idealDirection",
+                    "usr": "c:@S@idMoveState@FI@idealDirection"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "move",
+                    "usr": "c:@S@idAI@FI@move"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MOVEDIR_BACKWARD",
+                    "usr": "c:@EA@aiMoveDir_t@MOVEDIR_BACKWARD"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "TurnToward",
+                    "usr": "c:@S@idAI@F@TurnToward#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetOrigin",
+                    "usr": "c:@S@idPhysics@F@GetOrigin#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator->",
+                    "usr": "c:@ST>1#T@idEntityPtr@F@operator->#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "leader",
+                    "usr": "c:@S@idAI@FI@leader"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "scripted",
+                    "usr": "c:@S@idAI@S@aiFlags_s@FI@scripted"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "aifl",
+                    "usr": "c:@S@idAI@FI@aifl"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ToYaw",
+                    "usr": "c:@S@idVec3@F@ToYaw#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator-",
+                    "usr": "c:@S@idVec3@F@operator-#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "position",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetOrigin",
+                    "usr": "c:@S@idPhysics_Actor@F@GetOrigin#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "physicsObj",
+                    "usr": "c:@S@idAI@FI@physicsObj"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "idealDirection",
+                    "usr": "c:@S@idMoveState@FI@idealDirection"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "move",
+                    "usr": "c:@S@idAI@FI@move"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MOVEDIR_FORWARD",
+                    "usr": "c:@EA@aiMoveDir_t@MOVEDIR_FORWARD"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "TurnToward",
+                    "usr": "c:@S@idAI@F@TurnToward#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "pathYaw",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "CinematicOrder",
+                    "usr": "c:@S@jkxNPC@F@CinematicOrder#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetWatchPoint",
+                    "usr": "c:@S@jkxNPC@F@GetWatchPoint#&$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "watch",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "DirectionalTurnToward",
+                    "usr": "c:@S@idAI@F@DirectionalTurnToward#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "position",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator-",
+                    "usr": "c:@S@idVec3@F@operator-#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "position",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetOrigin",
+                    "usr": "c:@S@idPhysics_Actor@F@GetOrigin#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "physicsObj",
+                    "usr": "c:@S@idAI@FI@physicsObj"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ToYaw",
+                    "usr": "c:@S@idVec3@F@ToYaw#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator-",
+                    "usr": "c:@S@idVec3@F@operator-#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "watch",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetEyePosition",
+                    "usr": "c:@S@idActor@F@GetEyePosition#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AngleNormalize180",
+                    "usr": "c:@S@idMath"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "facing",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ToYaw",
+                    "usr": "c:@S@idVec3@F@ToYaw#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "travel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Fabs",
+                    "usr": "c:@S@idMath"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "difference",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "idealDirection",
+                    "usr": "c:@S@idMoveState@FI@idealDirection"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "move",
+                    "usr": "c:@S@idAI@FI@move"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MOVEDIR_FORWARD",
+                    "usr": "c:@EA@aiMoveDir_t@MOVEDIR_FORWARD"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Fabs",
+                    "usr": "c:@S@idMath"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "difference",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "idealDirection",
+                    "usr": "c:@S@idMoveState@FI@idealDirection"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "move",
+                    "usr": "c:@S@idAI@FI@move"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MOVEDIR_BACKWARD",
+                    "usr": "c:@EA@aiMoveDir_t@MOVEDIR_BACKWARD"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "idealDirection",
+                    "usr": "c:@S@idMoveState@FI@idealDirection"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "move",
+                    "usr": "c:@S@idAI@FI@move"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "difference",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MOVEDIR_LEFT",
+                    "usr": "c:@EA@aiMoveDir_t@MOVEDIR_LEFT"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MOVEDIR_RIGHT",
+                    "usr": "c:@EA@aiMoveDir_t@MOVEDIR_RIGHT"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "TurnToward",
+                    "usr": "c:@S@idAI@F@TurnToward#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "facing",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::UpdateCinematicFire",
+              "descriptor": {
+                "file": "src/game/jkx/ai/NPC_Weapon.cpp",
+                "function": "jkxNPC::UpdateCinematicFire",
+                "usr": "c:@S@jkxNPC@F@UpdateCinematicFire#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 1525,
+                "column": 1,
+                "endLine": 1529,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "b50832c2bdb1b1b4c32ca40da1f1039241da1534e000c05f78b18f55002d2d8b",
+                "structure": "c9570aef35fc6259089b72acafc87d0e2fe6653fbecb360d7eb2f7495235264e",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "action",
+                    "usr": "c:@S@idAI@S@aiFlags_s@FI@action"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "aifl",
+                    "usr": "c:@S@idAI@FI@aifl"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PerformAction",
+                    "usr": "c:@S@jkxNPC@F@PerformAction#*$@S@rvAIAction# #*$@S@rvAIActionTimer#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "actionRangedAttack",
+                    "usr": "c:@S@idAI@FI@actionRangedAttack"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "actionTimerRangedAttack",
+                    "usr": "c:@S@idAI@FI@actionTimerRangedAttack"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "npc.cinematic.sp.2",
+          "mode": "sp",
+          "label": "Consume script flags in native movement and weapon owners",
+          "relationship": "common",
+          "jk2": [
+            {
+              "symbol": "game/NPC.cpp:NPC_ApplyScriptFlags"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/NPC.cpp:NPC_ApplyScriptFlags"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor",
+              "descriptor": {
+                "file": "src/game/jkx/ai/NPC.cpp",
+                "function": "jkxNPC::Event_SetActor",
+                "usr": "c:@S@jkxNPC@F@Event_SetActor#*1C#f#",
+                "kind": "If",
+                "context": [
+                  "CXXMethod",
+                  "Compound",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Else",
+                  "Compound"
+                ],
+                "line": 2865,
+                "column": 3,
+                "endLine": 2870,
+                "endColumn": 4,
+                "provisional": false,
+                "fingerprint": "b3a81373f752cfafecca21cc86da729d02675192dbb908077dd03442bdf5c004",
+                "structure": "c9570aef35fc6259089b72acafc87d0e2fe6653fbecb360d7eb2f7495235264e",
+                "before": "b384c7645598c5d9e6980c10f389b4f891c59c1fa4f8196082b7154d78910ba0",
+                "after": "f042e21ca20c11d808596bfd1a6ac2dce53b1a3856acee417aa33d53fb4ad8e0",
+                "guards": [
+                  "a87dac1152855081289a9d4c21d2f1cb8acb09fc524c4a729a15fed46474c6d2",
+                  "977c155ed62ff94336fddaafca4b3dd0667543e71ff510da0ab9263e3ec673b3",
+                  "94e921124565b92ed67f878713818b48829aed14aa4079dcb0aed51213cbb453",
+                  "c181e4f765bc44afe791549c1592d33d27a0b01a2633e66ecf646791e15fba72",
+                  "0280e233a6eadff132ac99bea28deaa086d6f405e1f4f5cc34f4e7f19e1c1526",
+                  "6f5170b0290f13f454fd2bb381acb64556884cad38700177309caa94631e4b57",
+                  "794776c891d94a7a1c6d900493a329e58e302e957bc15d78e0137beccc4d0bcd",
+                  "14f8ba756cb20b87f9954f837b9343eedbcfd8b9326c5c46c186ca93574f98ed",
+                  "5afd8dbf7ca42fd7583e61538fb588fbcaf3f805d7c8f0d1eecf3377fd2cce59",
+                  "15241b077e028b661bec35a0ccbfc53e226aa250cbcc493773d1f46e70c7cefa",
+                  "636096ab366a90d6062d29191b5efd3dcfb82e887823e7678336e69ebb43ca85",
+                  "625111c77bc6e019b7cdfa216e8d2d3db36f76857557862ad81d089e26c89e22",
+                  "d17a5284a7aa70e515f03ded0322ae65ade0f85dca91ff06451403152943d85e",
+                  "a9a986124a2c9932d2e6daf65e767805b6e25fd86732b61613614d9cc0f99018",
+                  "c3fadf02994655a0105ccc499eab7f551ff0a115a8fd633ead2f4eb277fe9869",
+                  "19b8060e7f5433828daae45188bf31ff0f07e0906baed14cf97ec4f8a8919125",
+                  "f28faf15389ab62dc48c3019d838414eaa9a7270c2167ad0fde85624888d4cc1",
+                  "a41b44fb942f15507d6b4d033a99797d7cdd234d660642dd897f080846336d76",
+                  "e80d8c1b5759f02c5b9fd40d57cdfa0d2a7f933505cdf298d567e911bd24ef01",
+                  "a34f652d622acb74a72a79526bbffb6994af0b7b0861dffc3374c0cfe4d0387d",
+                  "f7b5d2370bda3e01bef42927eee5849680efaa42d2a970cbbe7d300b864da2c0",
+                  "7fb5e4ce146b229b636c75cba4023a0c1160fe0ac11844aa9f3a20600e773375",
+                  "14d9b48dbb377485c9655cd486d277bbe3e634a560871108e8cf4997d2555a4f",
+                  "c869f0d841078a16515f7a22ecf39c547934e7e7bef8b5c1d645aeaaf2d8aa48",
+                  "d0400d6134cb0ab4a3a7af10b28e8a378645390e5b5f1ad69213e1b7495fbacc",
+                  "3fd693064a53f55cce8c3cd028aabd4bd98a5fffe383828e20b958a257429186"
+                ],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "field",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "noWalk",
+                    "usr": "c:@S@idMoveState@S@movementFlags_s@FI@noWalk"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fl",
+                    "usr": "c:@S@idMoveState@FI@fl"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "move",
+                    "usr": "c:@S@idAI@FI@move"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "enabled",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "enabled",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "noRun",
+                    "usr": "c:@S@idMoveState@S@movementFlags_s@FI@noRun"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fl",
+                    "usr": "c:@S@idMoveState@FI@fl"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "move",
+                    "usr": "c:@S@idAI@FI@move"
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::UsesAlternateFire",
+              "descriptor": {
+                "file": "src/game/jkx/ai/NPC_Weapon.cpp",
+                "function": "jkxNPC::UsesAlternateFire",
+                "usr": "c:@S@jkxNPC@F@UsesAlternateFire#*1C#1",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 135,
+                "column": 1,
+                "endLine": 163,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "d60eea7898ad1bb839234b964760096da472b48124ab4e86c0057408961553ea",
+                "structure": "8b9d0b7652ac089ea11ee5ab5ab5c4f946c080bf0f14a565f6bba82aa4ba2af8",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "IsInVehicle",
+                    "usr": "c:@S@idActor@F@IsInVehicle#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FindKey",
+                    "usr": "c:@S@idDict@F@FindKey#*1C#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "attackName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FindKey",
+                    "usr": "c:@S@idDict@F@FindKey#*1C#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator idEntity *",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ent",
+                    "usr": "c:@S@rvAIEnemy_s@FI@ent"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "enemy",
+                    "usr": "c:@S@idAI@FI@enemy"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AcademyBehavior",
+                    "usr": "c:@S@jkxNPC@F@AcademyBehavior#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "scripted",
+                    "usr": "c:@S@idAI@S@aiFlags_s@FI@scripted"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "aifl",
+                    "usr": "c:@S@idAI@FI@aifl"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@jkxStormtrooper"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "FromAttack",
+                    "usr": "c:@S@jkxWeaponFire"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "attackName",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator->",
+                    "usr": "c:@ST>1#T@idEntityPtr@F@operator->#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ent",
+                    "usr": "c:@S@rvAIEnemy_s@FI@ent"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "enemy",
+                    "usr": "c:@S@idAI@FI@enemy"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator-",
+                    "usr": "c:@S@idVec3@F@operator-#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetOrigin",
+                    "usr": "c:@S@idPhysics@F@GetOrigin#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetOrigin",
+                    "usr": "c:@S@idPhysics_Actor@F@GetOrigin#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "physicsObj",
+                    "usr": "c:@S@idAI@FI@physicsObj"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "weapon",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "WP_NOGHRI_STICK",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "NoghriMelee",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "LengthSqr",
+                    "usr": "c:@S@idVec3@F@LengthSqr#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "delta",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "weapon",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "WP_TUSKEN_STAFF",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "weapon",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "WP_TUSKEN_RIFLE",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "x",
+                    "usr": "c:@S@idVec3@FI@x"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@S@idBounds@F@operator[]#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBounds",
+                    "usr": "c:@S@idPhysics_Actor@F@GetBounds#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "physicsObj",
+                    "usr": "c:@S@idAI@FI@physicsObj"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "x",
+                    "usr": "c:@S@idVec3@FI@x"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@S@idBounds@F@operator[]#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBounds",
+                    "usr": "c:@S@idPhysics@F@GetBounds#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TuskenAttack",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "weapon",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "WP_TUSKEN_RIFLE",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Length",
+                    "usr": "c:@S@idVec3@F@Length#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "delta",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "boundsMin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "lastVisibleTime",
+                    "usr": "c:@S@rvAIEnemy_s@FI@lastVisibleTime"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "enemy",
+                    "usr": "c:@S@idAI@FI@enemy"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "request",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Alternate",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "request",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Sniper",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FindKey",
+                    "usr": "c:@S@idDict@F@FindKey#*1C#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "attackName",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "npc.cinematic.sp.3",
+          "mode": "sp",
+          "label": "Academy shot without attack animation",
+          "relationship": "specialized",
+          "jk3": [
+            {
+              "symbol": "game/Q3_Interface.cpp:Q3_SetFireWeaponNoAnim"
+            },
+            {
+              "symbol": "game/NPC_combat.cpp:NPC_AttackDebounceForWeapon"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::UpdateCinematicFire",
+              "descriptor": {
+                "file": "src/game/jkx/ai/NPC_Weapon.cpp",
+                "function": "jkxNPC::UpdateCinematicFire",
+                "usr": "c:@S@jkxNPC@F@UpdateCinematicFire#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 1525,
+                "column": 1,
+                "endLine": 1529,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "b50832c2bdb1b1b4c32ca40da1f1039241da1534e000c05f78b18f55002d2d8b",
+                "structure": "c9570aef35fc6259089b72acafc87d0e2fe6653fbecb360d7eb2f7495235264e",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "action",
+                    "usr": "c:@S@idAI@S@aiFlags_s@FI@action"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "aifl",
+                    "usr": "c:@S@idAI@FI@aifl"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PerformAction",
+                    "usr": "c:@S@jkxNPC@F@PerformAction#*$@S@rvAIAction# #*$@S@rvAIActionTimer#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "actionRangedAttack",
+                    "usr": "c:@S@idAI@FI@actionRangedAttack"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "actionTimerRangedAttack",
+                    "usr": "c:@S@idAI@FI@actionTimerRangedAttack"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "source": [
-            "game/NPC_behavior.cpp:NPC_BSCinematic",
-            "game/NPC.cpp:NPC_ApplyScriptFlags"
-          ],
+          "reconciliation": {"structure": {"result": "split", "notes": "Cinematic state, path facing, script setters and weapon requests reside in separate native callbacks.", "evidence": "jkx-npc-source-inventory.md#sp-cinematic-orders", "bindings": {"game/NPC_behavior.cpp:NPC_BSCinematic": ["src/game/jkx/ai/NPC.cpp:jkxNPC::CinematicOwnsBehavior", "src/game/jkx/ai/NPC.cpp:jkxNPC::DirectionalTurnToward", "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::UpdateCinematicFire"], "game/NPC.cpp:NPC_ApplyScriptFlags": ["src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor", "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::UsesAlternateFire"]}}, "callTree": {"result": "adapted", "notes": "Wait-order and nav-goal updates both reach UpdateCinematicFire. Scripted travel keeps the route direction while facing the watch target.", "evidence": "jkx-npc-source-inventory.md#sp-cinematic-orders"}, "behavior": {"result": "partial", "notes": "Animated fire and route facing are present. The SDK has no equivalent generic lean command or safe removal target chain here.", "evidence": "jkx-npc-source-inventory.md#sp-cinematic-orders"}},
+          "source": ["game/NPC_behavior.cpp:NPC_BSCinematic", "game/NPC.cpp:NPC_ApplyScriptFlags"],
           "classification": "common",
           "notes": "CinematicOwnsBehavior suppresses ordinary decisions while cinematic fire and motion remain separately available.",
           "status": {
@@ -34805,11 +35909,8 @@
           "reference": "jkx-npc-source-inventory.md"
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "source": [
-            "game/NPC_behavior.cpp:NPC_BSCinematic",
-            "game/NPC.cpp:NPC_ApplyScriptFlags"
-          ],
+          "reconciliation": {"structure": {"result": "mixed", "notes": "Cinematic state, path facing, script setters and weapon requests reside in separate native callbacks.", "evidence": "jkx-npc-source-inventory.md#sp-cinematic-orders", "bindings": {"game/NPC_behavior.cpp:NPC_BSCinematic": ["src/game/jkx/ai/NPC.cpp:jkxNPC::CinematicOwnsBehavior", "src/game/jkx/ai/NPC.cpp:jkxNPC::DirectionalTurnToward", "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::UpdateCinematicFire"], "game/NPC.cpp:NPC_ApplyScriptFlags": ["src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor", "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::UsesAlternateFire"], "game/Q3_Interface.cpp:Q3_SetFireWeaponNoAnim": ["src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::UpdateCinematicFire"], "game/NPC_combat.cpp:NPC_AttackDebounceForWeapon": ["src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::UpdateCinematicFire"]}}, "callTree": {"result": "adapted", "notes": "Wait-order and nav-goal updates both reach UpdateCinematicFire. Scripted travel keeps the route direction while facing the watch target.", "evidence": "jkx-npc-source-inventory.md#sp-cinematic-orders"}, "behavior": {"result": "partial", "notes": "The Academy timer-driven no-animation fire branch is absent. Shared script flags do not cover every usercmd override.", "evidence": "jkx-npc-source-inventory.md#sp-cinematic-orders"}},
+          "source": ["game/NPC_behavior.cpp:NPC_BSCinematic", "game/NPC.cpp:NPC_ApplyScriptFlags", "game/Q3_Interface.cpp:Q3_SetFireWeaponNoAnim", "game/NPC_combat.cpp:NPC_AttackDebounceForWeapon"],
           "classification": "common",
           "notes": "Cinematic ownership gates ordinary NPC behavior.",
           "status": {
