@@ -178,6 +178,8 @@ void jkxImperialProbe::Chatter( bool engaged ) {
 
 void jkxImperialProbe::Hunt( idActor &target, bool visible, idVec3 &velocity, int skill ) {
 	const idVec3 origin = physicsObj.GetOrigin( );
+	// Raven's ImperialProbe_Hunt spends this turn on the strafe attempt, even if
+	// the side trace fails. With no sight, follow the navigator instead.
 	if ( visible && gameLocal.time > spawnArgs.GetInt( "probe_strafe_at" ) ) {
 		const idVec3 side = viewAxis[ 1 ] * ( gameLocal.random.RandomInt( 2 ) ? 1.0f : -1.0f );
 		trace_t		 clearance;
