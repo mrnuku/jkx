@@ -172,7 +172,8 @@ def implementation_maps(register, index, rows, code):
         for link in item.get("blockMap", []):
             sides = {title: [endpoint(spec, title + link["mode"]) for spec in link[title]]
                      for title in ("jk2", "jk3") if title in link}
-            mapped = dict(id=item["id"], label=link["label"], relationship=link["relationship"],
+            mapped = dict(id=item["id"], subsystem=link["subsystem"], responsibility=link["responsibility"],
+                          label=link["label"], relationship=link["relationship"],
                           blockId=link["id"], ranges=sides,
                           block=any("first" in spec or spec.get("descriptor", {}).get("context") for t in [*sides, "jkx"] for spec in link[t]),
                           **{t: spans[0] for t, spans in sides.items()}, jkx=[endpoint(spec) for spec in link["jkx"]])
@@ -191,7 +192,8 @@ def implementation_maps(register, index, rows, code):
                 v = f["variant"]
                 record = by_id[key]["variants"][v]
                 source = f["sourceSymbols"][key]
-                entry = candidates.setdefault(key, dict(id=key, label="Responsibility owner", relationship="candidate",
+                entry = candidates.setdefault(key, dict(**sourcemap.blocks.names(by_id[key]), id=key,
+                                                        label="Responsibility owner", relationship="candidate",
                                                         jkx=[], block=False, targetSources={}))
                 entry[v[:3]] = endpoint({"symbol": source}, v)
                 structure = record["reconciliation"]["structure"]

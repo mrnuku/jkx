@@ -229,7 +229,8 @@ def check(register, index):
     except (ImportError, RuntimeError, OSError, ValueError, TimeoutError) as error:
         results = {link["id"]: [dict(status="unavailable", error=str(error)) for _ in link["jkx"]]
                    for _, link in mappings(register)}
-    report = dict(results=results, affected=impacts(register, results))
+    identities = {link["id"]: dict(**names(parent), label=link["label"]) for parent, link in mappings(register)}
+    report = dict(results=results, affected=impacts(register, results), identities=identities)
     report["reverse"] = reverse(effective(register, report))
     write_local("blocks.json", report)
     return report
