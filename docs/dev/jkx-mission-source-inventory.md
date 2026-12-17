@@ -487,3 +487,11 @@ The Yavin checkpoints above exercised a subset of [campaign runners](../../src/g
 Source review. M12 uses the live campaign to select the objective table. [SetObjective](../../src/game/jkx/sp/script/Objectives.inl "idPlayer::SetObjective") rejects unknown objective IDs and the Academy-only silent action in Outcast. Signal publishes into the world entity dictionary. idEntity::Save and Restore write and read spawnArgs, preserving an unconsumed signal independently of a waiting thread. This does not qualify every outstanding ICARUS task.
 
 CGCam_Shake stores bounded intensity and duration. Event_CameraShake passes milliseconds into StartCameraShake and SingleView applies the elapsed-time check through ApplyCameraShake. No new camera capture or save round trip.
+
+### SP voice completion
+
+Raven Jedi-Outcast@85f5846 and Jedi-Academy@d71d53e, code/icarus/TaskManager.cpp lines 761–819 and 1194–1210. Both Go loops advance the sequencer even when Sound leaves a pending task ID. The channel precedes the sample in the script and the game callback takes them in reverse order. A task join can wait for speech. A standalone command does not.
+
+Raven code/game/Q3_Interface.cpp, Outcast Q3_PlaySound lines 984–1092 and Academy PlaySound lines 7834–7941, return immediate success for voice above timescale 1 without starting audio. Normal speech records TID_CHAN_VOICE. OpenJK@260c59c2 renames the Academy callback PlayIcarusSound and updates string handling in both games without changing either scheduling decision.
+
+At 19d36bdfa, WriteIcarusBody adds a blocking wait to direct Outcast speech (Kejim Post cue 106 before the loop stop). Event_StartSoundShader starts both games’ speech during fast forward. Native Q4 shaders, playback duration in seconds, localized character substitution and caption rendering remain separate from this timing comparison.
