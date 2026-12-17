@@ -81,7 +81,8 @@ def generate(sm, register, index):
                 path, line, _ = sm.resolve(index, symbol)
                 locations[symbol] = dict(file=path, line=line)
                 wanted[path].add(line)
-            rows.append(dict(id=parent["id"], variant=v, sources=sources, owner=owner, explicit=explicit,
+            # Locations are shared across decisions. Only the candidate row has a semantic parent.
+            rows.append(dict(**blocks.names(parent), id=parent["id"], variant=v, sources=sources, owner=owner, explicit=explicit,
                              excluded="excluded" in record))
     syntax = {path: scan(path, lines) for path, lines in sorted(wanted.items())}
     for location in locations.values():
