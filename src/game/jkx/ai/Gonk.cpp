@@ -80,6 +80,8 @@ void jkxGonk::TransferCharge( idPlayer &player ) {
 		gameLocal.Warning( "JKX: invalid equipment charge on Gonk '%s'", GetName( ) );
 		return;
 	}
+	// Raven's NPC_Use leaves surplus charge on the Gonk so the player can come back
+	// after spending more battery power.
 	const int amount = Min( reserve, GONK_BATTERY_CAPACITY - charge );
 	if ( amount == 0 ) {
 		return;
