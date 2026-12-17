@@ -534,6 +534,7 @@ void jkxNPC::UpdateJumpOrder( ) {
 	}
 	switch ( phase ) {
 		case FACING:
+			// Raven's NPC_BSJump only waits on yaw. A raised goal changes pitch but must not delay the crouch.
 			if ( idMath::AngleNormalize180( move.current_yaw - move.ideal_yaw ) < 0.01f ) {
 				JumpClip( "BOTH_CROUCH1", false );
 				spawnArgs.SetInt( "jumpPhase", CROUCHING );
@@ -1327,6 +1328,8 @@ void jkxNPC::UpdateWaypointOrder( ) {
 	if ( current < 0 ) {
 		return;
 	}
+	// Raven's BS_SEARCH checks the branches immediately around home. Return there after
+	// each excursion so a search cannot drift across the map like BS_WANDER.
 	const int next = search && current != home ? home : SearchNeighbor( current );
 	spawnArgs.SetInt( "searchGoal", next >= 0 ? next : goal );
 	spawnArgs.Delete( "searchUntil" );

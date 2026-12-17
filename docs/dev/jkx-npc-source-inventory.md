@@ -592,3 +592,105 @@ NPC.cpp NPC_ApplyScriptFlags (Outcast 920–972, Academy 1020–1093) applies co
 At 10840f769 the isolated Yavin1b probe rejected SET_FIRE_WEAPON_NO_ANIM and fired zero shots. The Academy translator now admits the flag and the receiving Academy cinematic NPC fires independently of the animated action. Raven's NPC_combat.cpp ChangeWeapon supplies burst spacing, NPC_AttackDebounceForWeapon adds inclusive ±100 ms jitter and TIMER_Done compares strictly after expiry. The saved actor dictionary holds the deadline. The ranged table covers the standard blasters, Bryar, bowcaster, disruptor, Tusken rifle, repeater, DEMP2, flechette, rocket, concussion, thermal and Noghri. The separate dual-pistol and saboteur spacing requires the corresponding equipped NPC profiles. Saber, bot laser and mounted weapons are outside this ranged adapter.
 
 With staged and linked SHA-256 A5B983F5CFE564892E70140EE30C1E70C8D4A9A634BCE89DA8B73A65A281168F, the native combat policy checks passed. Vulkan 720p, muted, isolated Yavin1b jkx_yavin_companion.py --direct-fire issued three primary Bryar shots at 10976, 11984 and 12960 ms with idle torso samples and none after clearing the flag. This fixture skips the opening so the companion order runs independently of camera ownership. Kejim --cinematic-order moved 172.2 units while watching Kyle and fired five times en route and twelve at the mark. The Academy fixture calls the runtime setter directly. It does not qualify every converted script or weapon.
+
+## Scripted NPC dispatch across the four releases
+
+The SP comparisons below follow Raven's NPC_ExecuteBState into NPC_RunBehavior and the selected behavior set. JK2MP player bots have no corresponding NPC order channel. JK3MP retains a separate server NPC dispatcher in codemp. In JKX, [Event_SetActor](../../src/game/jkx/ai/NPC.cpp "jkxNPC::Event_SetActor") rejects multiplayer before SET_BEHAVIOR_STATE, and [FindNavGoal](../../src/game/jkx/ai/NPC.cpp "jkxNPC::FindNavGoal") rejects multiplayer goal lookup. No corresponding MP order producer was found. Missing here refers to the connected route, even when individual classes could execute part of a request.
+
+This source pass retains prior runtime findings. Block history distinguishes the SP order handler from later per-actor changes. OpenJK codemp moves many global NPC accesses into NPCS and replaces trap calls. Those edits do not supply a JKX server dispatch path.
+
+### Npc orders
+
+**JK2SP, JK3SP** Raven picks a behavior set per tick and suppresses allied attacks on prisoners. JKX stores the authored order separately, lets State_WaitOrder yield to combat and checks ProtectedOpponent again on attack. Changing order releases owned movement or cinematic state. Surrender time and forced march prevent allied shots. An SDK action is not the lifetime of the requested order. Spawnclass and think overrides replace portions of retail dispatch.
+
+**JK3MP** Academy MP NPC_ExecuteBState reaches the default behavior set independently of player bot AI. No JKX MP behavior-state command path or corresponding forced-march protection sequence.
+
+N02. e96d536f1 adds Academy cinematic ownership to SetBehaviorOrder. 7358ae987 separates follower protection from attack execution.
+
+### Npc leader
+
+**JK2SP** Outcast follows a 96-unit default with half-distance backup and proportional gait thresholds. ThinkNPC resolves leader loss and opponent updates before native movement. Alert, spacing and weapon decisions are split between follower logic and SDK movement. Native visibility and path rejection can change pursuit.
+
+**JK3SP** Academy checks jumping, leader validity and full-body attacks before enemy updates. The SP steering routine defaults to 110 and backs off inside 65 for a grounded leader. JKX blocks follower updates during incompatible actions and uses ground contacts, projected gait and AAS. OpenJK retains the 65-unit branch. Direct steering and navigation failure order are not identical.
+
+**JK3MP** Academy MP uses the older 96-unit proportional routine and stores the last alert ID. No server NPC escort dispatcher connects these choices to an MP actor. The SP Academy steering policy would differ.
+
+N03. 06242b0d2 selects spacing by actor. 8ac43df1b splits opponent handling and 2a8386f89 revises leader loss.
+
+### Npc advance
+
+**JK2SP, JK3SP** The wait state keeps capture intent while the ranged routine tests range, center, head, allied obstruction and near-miss tolerance before the aggression draw. JKX requests a native ranged action with its own cooldown. OpenJK revises trace signatures and random helpers. An accepted request is distinct from a shot at an animation event.
+
+**JK3MP** BS_ADVANCE_FIGHT remains a codemp default order with independent capture and firing logic. The SP capture request is unavailable through MP scripted orders.
+
+N04. See 95d93b942 for the boundary between advance fire and the separate cinematic fire owner.
+
+### Npc jump-order
+
+**JK2SP, JK3SP** Raven faces on signed yaw error, crouches, launches and waits for landing. JKX retains the goal spawn ID when replacing a scripted move and reports completion only for the matching landed goal. OpenJK guards the horizontal apex calculation for a vertical jump. Native gravity and ground contacts determine JKX flight. The landing clip must finish before the completed ID is published.
+
+**JK3MP** The MP default set calls NPC_BSJump and tracks the movement task through landing. No MP mission task supplies or consumes the JKX jump IDs.
+
+N05. 3b9fbc31d connects landing to task completion. The pitch comment concerns facing eligibility alone.
+
+### Npc noclip-order
+
+**JK2SP, JK3SP** Both titles turn toward the goal and floor the three direction projections scaled by 127. JKX saves the previous move type, then enters custom movement until release. Movement uses the native frame interval and scripted speed. Release restores the prior move type and clears velocity. This is separate from changing the player collision mode.
+
+**JK3MP** The codemp order also produces forward, lateral and vertical command components. No MP goal assignment enters this custom movement path.
+
+155212fb8 introduced native order ownership before the later naming changes in 3209416b6.
+
+### Npc remove-order
+
+**JK2SP, JK3SP** Raven tests the player origin even during camera shots. Spawn and order four schedule the check. A visible actor is checked again after 100 ms. Outside the PVS, activate target3 before hiding, disabling collision and posting removal. Both SP releases free on the next FRAMETIME despite a longer delay in the comment. JKX preserves the visibility test, tolerates target deletion and uses a delayed event so sleeping actors still leave.
+
+**JK3MP** Raven MP tests client zero. OpenJK flags that limitation but retains the index. No equivalent MP removal order. A dedicated server cannot use the local SP player as the visibility authority.
+
+N05. b19abd113 introduced the shared event. Academy implementation credit covers the wait condition only. No Academy live result was added.
+
+### Npc search
+
+**JK2SP** SearchStart stores the home and first-arrival flag. UpdateWaypointOrder visits a branch, waits and returns home. Acquiring an enemy ends ordinary search in hunt-and-kill. Native movement follows authored neighbors. Debounce and goal state live on the actor rather than in a temporary game entity.
+
+**JK3SP** Academy can gate acquisition on look_for_enemies and return to default combat. JKX selects valid AAS reachabilities around the home area and preserves the pending home script. Reachability and a 100 ms decision interval can change which branch is visited and when the investigation finishes.
+
+**JK3MP** MP starts the search at a home waypoint with a temporary goal and investigation timer. No MP order or corresponding search resumption route.
+
+N06. 2a9a85838 adds temporary squad search. 46c7bffe7 moves Academy choices to AAS.
+
+### Npc wander
+
+**JK2SP** Outcast waits at the reached waypoint and chooses another authored neighbor without returning to a search home. JKX keeps hold deadlines and random edge choice separate from SDK movement. Availability of imported links constrains the walk.
+
+**JK3SP** Academy evaluates path activity before choosing travel or idle. UpdateWaypointOrder hands off to UpdateWanderJK3 and SearchNeighbor filters accessible AAS neighbors. Travel and guard poses have separate deadlines. Reachability replaces the retail graph, so identical draws need not choose identical edges.
+
+**JK3MP** Codemp uses the older waypoint and investigation pause loop. The SP wander dispatcher does not run as an MP authored order.
+
+N06. b2173c666 owns authored edge selection and 46c7bffe7 adds Academy navigation. The block links cover the caller and neighbor selection. The included Navigation.inl body has no standalone resolver block.
+
+### Npc goal-test
+
+**JK2SP** Raven distinguishes explicit radius from hull overlap. The JKX status event checks the actual goal after a native destination has been selected. Positive radius uses squared distance. Otherwise a translated actor hull tests the marker. Merely reaching a nearby AAS area cannot complete the task.
+
+**JK3SP** Academy NAV_HitNavGoal can ignore up to 24 vertical units for grounded actors. The live JKX radius path uses the STEER arrival rule at waist height or a target inside the actor bounds. The strict radius test is distinct from the inclusive helper used for candidate positions. Flying and grounded tolerance cannot be inferred from that helper alone.
+
+**JK3MP** MP retains the radius flag and grounded height tolerance before NPC_ReachedGoal clears movement and completes the task. FindNavGoal rejects MP, so there is no corresponding MP goal status result.
+
+N07. 4d4b1a630 shared marker handling and fd272e0e0 stops obsolete travel on immediate arrival. MCG explains in NAV_HitNavGoal that shrinking markers beside walls can make angled actor traces fail.
+
+### Npc aim
+
+**JK2SP, JK3SP** Raven initializes aimDebounce without applying a change. Later expiries clamp currentAim between minus thirty and the authored cap and schedule another skill-dependent delay. The follower path preserves this distinction and tracks separate aim errors. It does not by itself establish the debounce for every weapon or behavior set.
+
+**JK3MP** NPC_AimAdjust uses the same first-call delay and bounded updates in codemp. Player bot accuracy parameters do not implement server NPC aim adjustment.
+
+N13. 7358ae987 changes the follower path. No inference about weapon spread from this timer.
+
+### Npc cinematic
+
+**JK3MP** NPC_RunBehavior can select NPC_BSCinematic before combat. Watch target facing overrides movement angles and script flags modify the command. No matching multiplayer NPC camera and command path was found. Campaign camera ownership does not transfer to clients.
+
+### Npc alert-pool
+
+**JK3MP** Codemp checks client zero health and prefers sound over equal sight severity. G_GetLightLevel returns 255 instead of querying SP lighting. JKX campaign alert producers reject multiplayer. The MP player bot noise cache has no equivalent sight queue or severity tie break.
