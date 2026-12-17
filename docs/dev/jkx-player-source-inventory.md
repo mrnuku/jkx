@@ -291,3 +291,100 @@ Both [TryRoll call sites](../../src/game/Player.cpp "idPlayer::Move") require ca
 Source review. CheckDuck runs before native movement and checks headroom before restoring height. UpdateViewAngles consumes command angles and applies native pitch limits. Outcast PM_CorrectAllSolid clears walking and ground contact. [CorrectAllSolid](../../src/game/physics/Physics_Player.cpp "idPhysics_Player::CorrectAllSolid") can synthesize an upward ground trace. Neither guarantees escape from solid geometry. FlyMove has no identified active player caller.
 
 PX04 has a JKX-owned dormant guard in native physics. Unlike upstream 9453fe45b, SetPushed clears accumulated push velocity when evaluation will be skipped. Wall facing uses the traced normal with opposite 90-degree offsets. Saber look selection holds the previous enemy during a backstab, and knockdown recovery checks standing clearance before pose selection. No new movement run.
+
+## Four-way player movement consolidation
+
+Source review against Jedi-Outcast 85f5846 and Jedi-Academy d71d53e. Compare OpenJK 260c59c2 for both campaigns and Academy MP. Outcast MP has no corresponding OpenJK tree. The register keeps the exact source functions and resolver descriptors. An implemented outcome can still have a narrower scope than the corresponding retail function. No new gameplay credit follows from these source reviews.
+
+Raven's pmove uses command axes, velocity in world units per second and frame duration in seconds. [MovePlayer](../../src/game/physics/Physics_Player.cpp "idPhysics_Player::MovePlayer") retains Q4 gravity, contact lists and hulls. Its movementTime counts down in milliseconds. Review traces at fixed input and frametime before changing rules. The comments beside the native decisions paraphrase the pinned Raven rationale.
+
+
+### Player command-scale
+
+**JK2SP, JK3SP** PM_CmdScale includes upmove. WalkMove drops that axis on ground while WaterMove explicitly requests it. A ground diagonal with jump held can differ from SP even when the planar input matches.
+
+**JK2MP, JK3MP** MP fixes umove at zero. Q4 CmdScale includes the vertical command in air and when swimming. Compare air strafing with and without jump held. Horizontal speed can change solely from the extra axis.
+
+### Player acceleration
+
+**JK2SP, JK3SP** PM_Accelerate and Accelerate subtract projected velocity from wishspeed before capping the frame impulse. At ordinary settings this preserves lateral momentum. Compare a perpendicular turn with the acceleration override disabled.
+
+**JK2MP** Outcast MP selects the projected-speed branch. The native player uses it for both walking and air control. The impulse is limited by addspeed, leaving perpendicular velocity intact.
+
+**JK3MP** Academy MP takes a separate vector-difference branch for normal unmounted Siege clients. Native Accelerate always takes the projected-speed branch. Siege can retain strafe momentum that retail removes. Compare identical lateral turns in FFA and Siege. OpenJK retains that split.
+
+### Player friction
+
+**JK2SP, JK3SP, JK2MP, JK3MP** PM_Friction and native Friction test walking, slick support, knockback and immersion before scaling velocity. Raven permits sinking at very low speed. Q4 clears the whole velocity below one unit per second. Check slow drift at the surface and during knockback.
+
+### Player walk-move
+
+**JK2MP, JK3MP** The multiplayer command path enters WalkMove on walkable support after deep water and timed moves. Jump can divert into AirMove. Ground friction, wish velocity and clipping are present. Native crouch limits and slick transitions need separate checks. The SP acceleration override is not the MP policy.
+
+The existing [campaign motion review](#shared-sp-acceleration-and-motion) retains the SP bindings and evidence.
+
+### Player air-move
+
+**JK2MP, JK3MP** MP falls through to AirMove without support. It selects Pm_AirAccelerate and enables stepping in SlideMove. Campaign AirWishSpeed and GroundSlideOkay do not run on this branch. Check a wall glancing jump against the respective MP air cap.
+
+The [campaign motion review](#shared-sp-acceleration-and-motion) covers the extra SP ground-plane guard.
+
+### Player slide
+
+**JK2SP, JK3SP** Raven collects touch entities and clips velocity against successive planes inside PM_SlideMove. Q4 folds the planes into SlideMove and dispatches native contacts. The crease and blocking-plane decisions are analogous. Raven touch ordering and side-impact callbacks are not proven by a successful slide.
+
+**JK2MP, JK3MP** Raven predicts plane clipping and collects touches. Q4 SlideMove applies the MP walkable-plane rules and suppresses campaign object pushing. Test the first and second plane at a corner separately from server touch delivery.
+
+### Player step
+
+**JK2SP, JK3SP** PM_StepSlideMove retries the blocked move at a raised origin. Q4 performs its raised trace and descent inside SlideMove. Compare support and retained speed at a riser and a ledge. Special NPC step heights do not follow from player stepping.
+
+**JK2MP, JK3MP** Both MP movement callers share native SlideMove. AirMove permits a step attempt and walking requests a descent. Compare an ascending jump against a narrow stair. Native collision acceptance and retail step events are separate decisions.
+
+### Player move-timers
+
+**JK2SP, JK3SP, JK2MP, JK3MP** PM_DropTimers decrements pm_time and pose timers. MovePlayer calls DropTimers before ordinary movement and before returning from spectator or noclip. The movement counter clears all timed flags at equality. Animation timers belong to separate channels. Check a knockback deadline during an active pose.
+
+### Player duck
+
+**JK2SP, JK3SP** PM_CheckDuck uses a crouched hull and can tuck the feet in air. Native CheckDuck tests the full standing hull at the lowered origin before untucking. Raven warns about the feet nearing ground while headroom appears free. Compare a low ceiling just before landing.
+
+**JK2MP, JK3MP** MP checks the hull before movement. Q4 changes the top on crouch and sweeps before standing. UsesJediMovementBounds excludes MP from the campaign tuck. Check an airborne crouch under a lip and recovery after clearing it. A native crouch does not establish a roll.
+
+### Player support
+
+**JK2SP, JK3SP** PM_GroundTrace delegates loss of support to PM_GroundTraceMissed. Q4 CheckGround sets groundPlane and walking before and after the move. Steep planes can clip velocity without authorizing walking. Verify pose changes on short drops independently of contact.
+
+**JK2MP, JK3MP** The shared predicted physics samples support around movement. A missed trace feeds AirMove instead of a separate PM_GroundTraceMissed handler. Check upward departures and steep slopes across replay. Landing events are covered separately.
+
+### Player unstick
+
+**JK2SP, JK3SP** SP PM_CorrectAllSolid clears support and leaves jitter as a FIXME. CheckGround can substitute an upward world contact when the original fraction is one. An embedded player can appear supported where Raven reports air. Inspect groundPlane and walking on the first frame.
+
+**JK2MP, JK3MP** MP PM_CorrectAllSolid searches a 3 by 3 by 3 neighborhood and retries the downward trace at the original position. Native CorrectAllSolid does neither. A nearby clear sample can yield different support. Check a shallow overlap and a fully enclosed hull.
+
+### Player water-exit
+
+**JK2SP, JK3SP** SP checks forward or upward intent before testing a waist-deep ledge. WaterMove can call CheckWaterJump without either input. A drifting swimmer may climb unintentionally. Compare zero input with forward input at the same lip.
+
+**JK2MP, JK3MP** MP also permits automatic ledge probes. Q4 scales them to a feet-based hull and cancels the timed state on descent. WaterJumpMove intentionally integrates gravity once. Compare apex and the first frame of returned control.
+
+### Player swim
+
+**JK2SP, JK3SP, JK2MP, JK3MP** Native movement samples water around simulation and enters WaterMove above foot depth. It checks a ledge before swimming. Vertical control remains available while walking on the pool floor. Check idle sinking and surfacing separately.
+
+### Player flight
+
+**JK2SP, JK3SP** SP can select PM_FlyMove. The native player has a FlyMove definition but no active caller for this route. Noclip bypasses collision and cannot establish controlled powered flight. Check the actual movement type before adding a caller.
+
+**JK2MP, JK3MP** MP spectator input reaches Raven PM_FlyMove and Q4 SpectatorMove. Native FlyMove has only a declaration and definition. Free spectator steering exists. It does not imply powered flight for a living player.
+
+Use the active [spectator path](../../src/game/physics/Physics_Player.cpp "idPhysics_Player::SpectatorMove") for observer comparisons.
+
+### Player dead
+
+**JK2SP, JK3SP, JK2MP, JK3MP** PM_DeadMove and native DeadMove require walking and subtract 20 from speed, normalizing only a positive remainder. The drag decision matches. Q4 selects a separate dead branch so the subsequent ground integration cannot be assumed identical.
+
+### Player noclip
+
+**JK2SP, JK3SP, JK2MP, JK3MP** The noclip branch bypasses ordinary collision, applies drag and accelerates directly along view-relative input. Check the native stop threshold and vertical speed before equating free camera motion with the retail curve.
