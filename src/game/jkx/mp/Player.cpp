@@ -370,6 +370,8 @@ void jkxMultiplayerPlayer::SpawnToPoint( const idVec3 &origin, const idAngles &a
 	gripSqueezed			  = false;
 	// The session retains its committed stance across lives, never a pending input.
 	const int saberLevel	  = predicted.life ? predicted.style.saberAnimLevel : 0;
+	// Raven ClientSpawn increments the spawn count so a client can distinguish a new
+	// life in the same slot. Keep that identity across the reset of command state.
 	const int nextLife		  = predicted.life + 1;
 	predicted				  = jkx::predictionState_t( );
 	predicted.life			  = nextLife;
@@ -648,6 +650,8 @@ void jkxMultiplayerPlayer::ReadFromSnapshot( const idBitMsgDelta &msg ) {
 		pendingTraces.Clear( );
 		replayTime = -1;
 	}
+	// Raven CG_PredictPlayerState skips commands already covered by the snapshot.
+	// Apply the same cutoff to blade samples or a confirmed hit can recoil twice.
 	while ( pendingTraces.Num( ) && pendingTraces[ 0 ].time <= snapshotTime ) {
 		pendingTraces.RemoveIndex( 0 );
 	}
