@@ -675,6 +675,8 @@ float jkxJedi::EnemyDistance( const idEntity &target, idVec3 *direction ) const 
 
 // Outcast's Jedi_Aggression bounds for friendly Jedi and ordinary dark Jedi.
 void jkxJedi::Aggression( int change ) {
+	// Raven Jedi_Aggression gives allies a lower ceiling. The original FIXME
+	// about using initial stats concerns these limits, not the current rating.
 	const bool friendly = team == TEAM_MARINE;
 	if ( AcademyBehavior( ) ) {
 		spawnArgs.SetInt( "aggression", jkx::JediAggressionJK3( spawnArgs.GetInt( "aggression", "3" ) + change,
@@ -1496,6 +1498,8 @@ void jkxJedi::RateNewEnemy( const idEntity *target ) {
 			( target->GetPhysics( )->GetOrigin( ) - GetPhysics( )->GetOrigin( ) ).LengthSqr( ) < Square( 256.0f );
 		weaponAggression = nearEnemy ? 8 : 2;
 		if ( !nearEnemy ) {
+			// Raven NPC_Jedi_RateNewEnemy hangs back against a distant blaster.
+			// Only that branch reverses the health contribution.
 			healthAggression = 8.0f - healthAggression;
 		}
 	}
@@ -2544,6 +2548,8 @@ bool jkxJedi::SaberBlockAt( const idVec3 &incoming, const idVec3 &motion, float 
 	const jkx::saberMoveName_t moveName		= saberMoves.Current( );
 	const bool				   spin			= saberMoves.FullBody( moveName, saberAnimLevel );
 	const bool				   broken		= jkx::SaberInBrokenParry( moveName );
+	// Raven Jedi_SaberBlockGo chooses a quadrant relative to the eyes.
+	// It does not split that choice again by front and back.
 	const idVec3 diff	   = incoming - GetEyePosition( );
 	const float	 height	   = diff.z;
 	const float	 side	   = diff * -viewAxis[ 1 ];
@@ -5010,6 +5016,8 @@ bool jkxJedi::ClearPathToSpot( const idEntity &target, const idVec3 &dest ) {
 	const idVec3 start = GetPhysics( )->GetOrigin( );
 	idBounds	 hull  = GetPhysics( )->GetBounds( );
 	const float	 step  = 18.0f;
+	// Raven Jedi_ClearPathToSpot lifts the hull over steps, then checks
+	// support at body-width intervals. The destination itself is assumed safe.
 	hull[ 0 ].z += step;
 	const int mask = GetPhysics( )->GetClipMask( );
 	trace_t trace;
@@ -5713,6 +5721,8 @@ void jkxJedi::BattleTaunt( const idEntity &opponent ) {
 	const bool	training =
 		team == TEAM_MARINE && opponent.IsType( jkxJedi::Type ) &&
 		idStr::Icmp( opponent.spawnArgs.GetString( "npc_class", opponent.GetEntityDefName( ) ), "jedi" ) == 0;
+	// Raven Jedi_BattleTaunt treats allied Jedi practice as a lesson.
+	// Only the trainer gets a line during that exchange.
 	const bool trainer = Rank( ) == jk2::RANK_COMMANDER &&
 						 idStr::Icmp( spawnArgs.GetString( "npc_class", GetEntityDefName( ) ), "jedi" ) == 0;
 	const int  event =

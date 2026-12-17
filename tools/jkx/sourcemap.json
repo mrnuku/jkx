@@ -174945,27 +174945,115 @@
       }
     },
     {
-      "id": "jedi.timers", "weight": 1, "area": "jedi",
-      "outcomes": {"decision": "Update roam, strafe and saber events before distance arbitration"},
+      "id": "jedi.timers",
+      "weight": 1,
+      "area": "jedi",
+      "outcomes": {
+        "decision": "Update roam, strafe and saber events before distance arbitration"
+      },
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "mixed",
+              "notes": "Initialization and combat pressure. CombatTimersUpdate / JediRoamAggression / ConsumeSaberEvents / Spawn",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-timers",
+              "bindings": {
+                "game/AI_Jedi.cpp:Jedi_CombatTimersUpdate": [
+                  "src/game/jkx/ai/Jedi.cpp:jkxJedi::CombatTimersUpdate",
+                  "src/game/jkx/ai/JediTactics.h:JediRoamAggression",
+                  "src/game/jkx/ai/Jedi.cpp:jkxJedi::ConsumeSaberEvents"
+                ],
+                "game/AI_Jedi.cpp:Jedi_ClearTimers": [
+                  "src/game/jkx/ai/Jedi.cpp:jkxJedi::Spawn"
+                ],
+                "game/NPC_spawn.cpp:NPC_SetMiscDefaultData": [
+                  "src/game/jkx/ai/Jedi.cpp:jkxJedi::Spawn"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "NPC_SetMiscDefaultData calls Jedi_ClearTimers. JKX missing timer keys read zero. CombatTimersUpdate renews roamTime, considers a strafe or noStrafe and then consumes blade events before distance.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-timers"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "Check a fresh actor against one with authored timers. An absent key and an explicit reset need not agree. Verify one random draw on strafe admission.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-timers"
+            }
+          },
           "decisionOwner": "JKX",
-          "source": ["game/AI_Jedi.cpp:Jedi_CombatTimersUpdate", "game/AI_Jedi.cpp:Jedi_ClearTimers", "game/NPC_spawn.cpp:NPC_SetMiscDefaultData"],
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_CombatTimersUpdate",
+            "game/AI_Jedi.cpp:Jedi_ClearTimers",
+            "game/NPC_spawn.cpp:NPC_SetMiscDefaultData"
+          ],
           "classification": "specialized",
           "notes": "M098 consolidates the timer phase.",
-          "status": {"decision": "implemented"},
+          "status": {
+            "decision": "implemented"
+          },
           "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::CombatTimersUpdate",
-          "reference": "jkx-jedi-source-inventory.md",
-          "reviewed": ["game/AI_Jedi.cpp:Jedi_CombatTimersUpdate"]
+          "reference": "jkx-jedi-source-inventory.md#jedi-timers",
+          "reviewed": [
+            "game/AI_Jedi.cpp:Jedi_CombatTimersUpdate",
+            "game/AI_Jedi.cpp:Jedi_ClearTimers",
+            "game/NPC_spawn.cpp:NPC_SetMiscDefaultData"
+          ]
         },
         "jk2mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "Outcast MP bots do not use campaign NPC behavior dispatch.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-timers"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this MP route. Outcast MP bots do not use campaign NPC behavior dispatch.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-timers"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "Outcast MP bots do not use campaign NPC behavior dispatch.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-timers"
+            }
+          },
           "excluded": "Outcast MP bots do not use campaign NPC behavior dispatch.",
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "mixed",
+              "notes": "Initialization and combat pressure. CombatTimersUpdate / JediRoamAggression / ConsumeSaberEvents / Spawn",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-timers",
+              "bindings": {
+                "game/AI_Jedi.cpp:Jedi_CombatTimersUpdate": [
+                  "src/game/jkx/ai/Jedi.cpp:jkxJedi::CombatTimersUpdate",
+                  "src/game/jkx/ai/JediTactics.h:JediRoamAggression",
+                  "src/game/jkx/ai/Jedi.cpp:jkxJedi::ConsumeSaberEvents"
+                ],
+                "game/AI_Jedi.cpp:Jedi_ClearTimers": [
+                  "src/game/jkx/ai/Jedi.cpp:jkxJedi::Spawn"
+                ],
+                "game/NPC_spawn.cpp:NPC_SetMiscDefaultData": [
+                  "src/game/jkx/ai/Jedi.cpp:jkxJedi::Spawn"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "The regular pressure helper stops at WP_ROCKET_LAUNCHER. Academy also lists WP_BLASTER_PISTOL and WP_CONCUSSION. Destroyer dispatch occurs earlier in ThinkNPC.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-timers"
+            },
+            "behavior": {
+              "result": "different",
+              "notes": "With an expired enemy attack deadline inside 256 units the two additional guns can lose both aggression increments. Compare the same input against a blaster before strafe and event consumption.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-timers"
+            }
+          },
           "source": [
             "game/AI_Jedi.cpp:Jedi_CombatTimersUpdate",
             "game/AI_Jedi.cpp:Jedi_ClearTimers",
@@ -174978,17 +175066,2335 @@
           },
           "reference": "jkx-jedi-source-inventory.md#academy-duel-outcomes",
           "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::CombatTimersUpdate",
-          "decisionOwner": "JKX"
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "game/AI_Jedi.cpp:Jedi_CombatTimersUpdate",
+            "game/AI_Jedi.cpp:Jedi_ClearTimers",
+            "game/NPC_spawn.cpp:NPC_SetMiscDefaultData"
+          ]
         },
         "jk3mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "source": ["game/NPC_AI_Jedi.c:Jedi_CombatTimersUpdate", "game/NPC_AI_Jedi.c:Jedi_ClearTimers", "game/NPC_spawn.c:NPC_SetMiscDefaultData"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"decision": "open"},
-          "reference": "jkx-jedi-source-inventory.md"
+          "reconciliation": {
+            "structure": {
+              "result": "missing",
+              "notes": "Initialization and combat pressure. No executable counterpart in this variant.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-timers",
+              "bindings": {
+                "game/NPC_AI_Jedi.c:Jedi_CombatTimersUpdate": [],
+                "game/NPC_AI_Jedi.c:Jedi_ClearTimers": [],
+                "game/NPC_spawn.c:NPC_SetMiscDefaultData": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Academy MP 4015 gains the Cultist Destroyer +5 early return in OpenJK. Keep this delta separate from the original Academy SP branch.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-timers"
+            },
+            "behavior": {
+              "result": "missing",
+              "notes": "No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-timers"
+            }
+          },
+          "source": [
+            "game/NPC_AI_Jedi.c:Jedi_CombatTimersUpdate",
+            "game/NPC_AI_Jedi.c:Jedi_ClearTimers",
+            "game/NPC_spawn.c:NPC_SetMiscDefaultData"
+          ],
+          "classification": "specialized",
+          "notes": "No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.",
+          "status": {
+            "decision": "missing"
+          },
+          "reference": "jkx-jedi-source-inventory.md#jedi-timers",
+          "reviewed": [
+            "game/NPC_AI_Jedi.c:Jedi_CombatTimersUpdate",
+            "game/NPC_AI_Jedi.c:Jedi_ClearTimers",
+            "game/NPC_spawn.c:NPC_SetMiscDefaultData"
+          ]
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "jedi",
+          "responsibility": "timers",
+          "id": "jedi.timers.sp.1",
+          "mode": "sp",
+          "label": "Initialization and combat pressure in CombatTimersUpdate",
+          "relationship": "specialized",
+          "jk2": [
+            {
+              "symbol": "game/AI_Jedi.cpp:Jedi_CombatTimersUpdate"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/AI_Jedi.cpp:Jedi_CombatTimersUpdate"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/ai/Jedi.cpp:jkxJedi::CombatTimersUpdate",
+              "descriptor": {
+                "file": "src/game/jkx/ai/Jedi.cpp",
+                "function": "jkxJedi::CombatTimersUpdate",
+                "usr": "c:@S@jkxJedi@F@CombatTimersUpdate#&$@S@idEntity#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 5994,
+                "column": 1,
+                "endLine": 6023,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "fad481d7c245f3c3cd50a2bb56a4e29a5028fdcfc6433542906422a16ca5270b",
+                "structure": "f128c8fcbd126389682c5b41e6ac69a284b38674944f7ba735920e1957108c54",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "JediTimerActive",
+                    "usr": "c:@N@jk2"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JediRandomInt",
+                    "usr": "c:Jedi.cpp@F@JediRandomInt#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Equipped",
+                    "usr": "c:@S@jkxWeaponFire"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "opponent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "EnemyDistance",
+                    "usr": "c:@S@jkxJedi@F@EnemyDistance#&1$@S@idEntity#*$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "opponent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "opponent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JediRoamAggression",
+                    "usr": "c:@N@jk2"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "weapon",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "opponent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "reach",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "attackUntil",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "delta",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Aggression",
+                    "usr": "c:@S@jkxJedi@F@Aggression#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "delta",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "DebugActions",
+                    "usr": "c:@S@idAI@F@DebugActions#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "opponent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "weapon",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "reach",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "attackUntil",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "delta",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JediTimerActive",
+                    "usr": "c:@N@jk2"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JediTimerActive",
+                    "usr": "c:@N@jk2"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JediTimerActive",
+                    "usr": "c:@N@jk2"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JediRandomInt",
+                    "usr": "c:Jedi.cpp@F@JediRandomInt#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "RequestStrafe",
+                    "usr": "c:@S@jkxJedi@F@RequestStrafe#&$@S@idEntity#I#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "opponent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JediRandomInt",
+                    "usr": "c:Jedi.cpp@F@JediRandomInt#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ConsumeSaberEvents",
+                    "usr": "c:@S@jkxJedi@F@ConsumeSaberEvents#"
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/ai/JediTactics.h:JediRoamAggression",
+              "descriptor": {
+                "file": "src/game/jkx/ai/JediTactics.h",
+                "function": "jk2::JediRoamAggression",
+                "usr": "c:@N@jk2@F@JediRoamAggression#$@N@jkx@E@weapon_t#b#I#I#I#",
+                "kind": "Function",
+                "context": [],
+                "line": 88,
+                "column": 1,
+                "endLine": 96,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "83f0cbb5661a8e42ad84b4dba25e196d6ce25d56502a1a2101816bc55c72b659",
+                "structure": "7acb741708d7b1bfb3454efd7681e3cbd4713f40c3e72b1ea6042cbba14402fa",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "weapon",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "WP_SABER",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "saberActive",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "weapon",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "WP_BRYAR_PISTOL",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "weapon",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "WP_ROCKET_LAUNCHER",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "attackUntil",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "reach",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ConsumeSaberEvents",
+              "descriptor": {
+                "file": "src/game/jkx/ai/Jedi.cpp",
+                "function": "jkxJedi::ConsumeSaberEvents",
+                "usr": "c:@S@jkxJedi@F@ConsumeSaberEvents#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 2283,
+                "column": 1,
+                "endLine": 2351,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "5d97929b256354d0ee9d1eb8ecc57fa30437729de316734ca9ef07b5415744cb",
+                "structure": "652ea624367b111a41fec10f1abe12ebdfa7c64c8a5e27bf89b20869696b027b",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "flags",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "flags",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SEF_PARRIED",
+                    "usr": "c:@N@jk2"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "InKnockaway",
+                    "usr": "c:@S@jkxSaberMoveController"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetEnemy",
+                    "usr": "c:@S@idAI@F@GetEnemy#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "knockaway",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Aggression",
+                    "usr": "c:@S@jkxJedi@F@Aggression#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JediRandomInt",
+                    "usr": "c:Jedi.cpp@F@JediRandomInt#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Aggression",
+                    "usr": "c:@S@jkxJedi@F@Aggression#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "knockaway",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JediRandomInt",
+                    "usr": "c:Jedi.cpp@F@JediRandomInt#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AdjustSaberAnimLevel",
+                    "usr": "c:@S@jkxJedi@F@AdjustSaberAnimLevel#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "flags",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SEF_HITENEMY",
+                    "usr": "c:@N@jk2"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Committed",
+                    "usr": "c:@S@jkxSaberMoveController@F@Committed#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "saberMoves",
+                    "usr": "c:@S@jkxJedi@FI@saberMoves"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "pending",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SEF_HITENEMY",
+                    "usr": "c:@N@jk2"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JediRandomInt",
+                    "usr": "c:Jedi.cpp@F@JediRandomInt#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Aggression",
+                    "usr": "c:@S@jkxJedi@F@Aggression#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idStr",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JediHitGloat",
+                    "usr": "c:@N@jk2"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JediRandomInt",
+                    "usr": "c:Jedi.cpp@F@JediRandomInt#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "world",
+                    "usr": "c:@S@idGameLocal@FI@world"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c_str",
+                    "usr": "c:@S@idStr@F@c_str#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "teamKey",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPainDebounceTime",
+                    "usr": "c:@S@idActor@F@GetPainDebounceTime#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "event",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PlayNumberedVoice",
+                    "usr": "c:@S@jkxNPC@F@PlayNumberedVoice#*1C#I#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "event",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "world",
+                    "usr": "c:@S@idGameLocal@FI@world"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c_str",
+                    "usr": "c:@S@idStr@F@c_str#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "teamKey",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "DebugActions",
+                    "usr": "c:@S@idAI@F@DebugActions#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "event",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "sound",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JediRandomInt",
+                    "usr": "c:Jedi.cpp@F@JediRandomInt#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AdjustSaberAnimLevel",
+                    "usr": "c:@S@jkxJedi@F@AdjustSaberAnimLevel#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "flags",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SEF_BLOCKED",
+                    "usr": "c:@N@jk2"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Current",
+                    "usr": "c:@S@jkxSaberMoveController@F@Current#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "saberMoves",
+                    "usr": "c:@S@jkxJedi@FI@saberMoves"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SaberInBrokenParry",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "move",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "broken",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Aggression",
+                    "usr": "c:@S@jkxJedi@F@Aggression#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SaberInFlight",
+                    "usr": "c:@S@jkxJedi@F@SaberInFlight#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JediRandomInt",
+                    "usr": "c:Jedi.cpp@F@JediRandomInt#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Aggression",
+                    "usr": "c:@S@jkxJedi@F@Aggression#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "broken",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JediRandomInt",
+                    "usr": "c:Jedi.cpp@F@JediRandomInt#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AdjustSaberAnimLevel",
+                    "usr": "c:@S@jkxJedi@F@AdjustSaberAnimLevel#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "flags",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SEF_DEFLECTED",
+                    "usr": "c:@N@jk2"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JediRandomInt",
+                    "usr": "c:Jedi.cpp@F@JediRandomInt#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AdjustSaberAnimLevel",
+                    "usr": "c:@S@jkxJedi@F@AdjustSaberAnimLevel#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "flags",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SEF_HITOBJECT",
+                    "usr": "c:@N@jk2"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JediRandomInt",
+                    "usr": "c:Jedi.cpp@F@JediRandomInt#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AdjustSaberAnimLevel",
+                    "usr": "c:@S@jkxJedi@F@AdjustSaberAnimLevel#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "DebugActions",
+                    "usr": "c:@S@idAI@F@DebugActions#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "pending",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "flags",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "flags",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "pending",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "pending",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "pending",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "subsystem": "jedi",
+          "responsibility": "timers",
+          "id": "jedi.timers.sp.2",
+          "mode": "sp",
+          "label": "Initialization and combat pressure in Spawn",
+          "relationship": "specialized",
+          "jk2": [
+            {
+              "symbol": "game/AI_Jedi.cpp:Jedi_ClearTimers"
+            },
+            {
+              "symbol": "game/NPC_spawn.cpp:NPC_SetMiscDefaultData"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/AI_Jedi.cpp:Jedi_ClearTimers"
+            },
+            {
+              "symbol": "game/NPC_spawn.cpp:NPC_SetMiscDefaultData"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/ai/Jedi.cpp:jkxJedi::Spawn",
+              "descriptor": {
+                "file": "src/game/jkx/ai/Jedi.cpp",
+                "function": "jkxJedi::Spawn",
+                "usr": "c:@S@jkxJedi@F@Spawn#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 202,
+                "column": 1,
+                "endLine": 307,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "02b7d34c01b39a2bca642d58035ebabb512e60026ce7eef4d01ed303def9d22f",
+                "structure": "83db75970e81cb54e34846b55c3cd6e8647ffe115a327d69defd201618412d29",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JediRandomInt",
+                    "usr": "c:Jedi.cpp@F@JediRandomInt#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "firstThink",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "DebugActions",
+                    "usr": "c:@S@idAI@F@DebugActions#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "firstThink",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "aware",
+                    "usr": "c:@S@rvAICombat_s@S@combatFlags_s@FI@aware"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fl",
+                    "usr": "c:@S@rvAICombat_s@FI@fl"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "combat",
+                    "usr": "c:@S@idAI@FI@combat"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetEntityDefName",
+                    "usr": "c:@S@idEntity@F@GetEntityDefName#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FixedSaberStyle",
+                    "usr": "c:@S@jkxJedi@F@FixedSaberStyle#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "saberAnimLevel",
+                    "usr": "c:@S@jkxJedi@FI@saberAnimLevel"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JediOpeningStyle",
+                    "usr": "c:@N@jk2"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JediRandomInt",
+                    "usr": "c:Jedi.cpp@F@JediRandomInt#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "fixedStyle",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TEAM_STROGG",
+                    "usr": "c:@EA@team_t@TEAM_STROGG"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Rank",
+                    "usr": "c:@S@jkxJedi@F@Rank#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsShadowtrooper",
+                    "usr": "c:@S@jkxJedi@F@IsShadowtrooper#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "kyleClass",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetCVarInteger",
+                    "usr": "c:@S@idCVarSystem@F@GetCVarInteger#*1C#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cvarSystem",
+                    "usr": "c:@cvarSystem"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "saberAnimLevel",
+                    "usr": "c:@S@jkxJedi@FI@saberAnimLevel"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "DebugActions",
+                    "usr": "c:@S@idAI@F@DebugActions#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "saberAnimLevel",
+                    "usr": "c:@S@jkxJedi@FI@saberAnimLevel"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "allowDirectional",
+                    "usr": "c:@S@idMoveState@S@movementFlags_s@FI@allowDirectional"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fl",
+                    "usr": "c:@S@idMoveState@FI@fl"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "move",
+                    "usr": "c:@S@idAI@FI@move"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AcademyBehavior",
+                    "usr": "c:@S@jkxNPC@F@AcademyBehavior#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetBool",
+                    "usr": "c:@S@idDict@F@SetBool#*1C#b#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idDict",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Set",
+                    "usr": "c:@S@idDict@F@Set#*1C#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "args",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Set",
+                    "usr": "c:@S@idDict@F@Set#*1C#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "args",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GameTitleName",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetGameTitle",
+                    "usr": "c:@S@idEntity@F@GetGameTitle#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetFloat",
+                    "usr": "c:@S@idDict@F@SetFloat#*1C#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "args",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Set",
+                    "usr": "c:@S@idDict@F@Set#*1C#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "args",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetEntityDefName",
+                    "usr": "c:@S@idEntity@F@GetEntityDefName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GameVariant",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetGameTitle",
+                    "usr": "c:@S@idEntity@F@GetGameTitle#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "isMultiplayer",
+                    "usr": "c:@S@idGameLocal@FI@isMultiplayer"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JK3SP",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idStr",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "academy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@S@idStr@F@operator=#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "academyHilt",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+=",
+                    "usr": "c:@S@idStr@F@operator+=#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "academyHilt",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hiltDef",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator const char *",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "academyHilt",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "kyleClass",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hiltDef",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "npcClass",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hiltDef",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "npcClass",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hiltDef",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FindEntityDefDict",
+                    "usr": "c:@S@idGameLocal@F@FindEntityDefDict#*1C#b#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hiltDef",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "definition",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Error",
+                    "usr": "c:@S@idGameLocal@F@Error#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hiltDef",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "academy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "definition",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetBool",
+                    "usr": "c:@S@idDict@F@SetBool#*1C#b#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "definition",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "definition",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "definition",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetFloat",
+                    "usr": "c:@S@idDict@F@SetFloat#*1C#f#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetFloat",
+                    "usr": "c:@S@idDict@F@GetFloat#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "definition",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FindKey",
+                    "usr": "c:@S@idDict@F@FindKey#*1C#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "definition",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Set",
+                    "usr": "c:@S@idDict@F@Set#*1C#S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "definition",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Set",
+                    "usr": "c:@S@idDict@F@Set#*1C#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "args",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "definition",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "academy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Set",
+                    "usr": "c:@S@idDict@F@Set#*1C#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "args",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hiltDef",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SpawnEntityDef",
+                    "usr": "c:@S@idGameLocal@F@SpawnEntityDef#&1$@S@idDict#**$@S@idEntity#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "args",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "entity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "entity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@ST>1#T@idEntityPtr@F@operator=#*t0.0#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "hilt",
+                    "usr": "c:@S@jkxJedi@FI@hilt"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "entity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "BindToJoint",
+                    "usr": "c:@S@idEntity@F@BindToJoint#*$@S@idEntity#*1C#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "entity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetOrigin",
+                    "usr": "c:@S@idPhysics@F@SetOrigin#&1$@S@idVec3#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "entity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetVector",
+                    "usr": "c:@S@idDict@F@GetVector#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idMat3",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetMatrix",
+                    "usr": "c:@S@idDict@F@GetMatrix#*1C#S0_#&$@S@idMat3#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "handAxis",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetAxis",
+                    "usr": "c:@S@idPhysics@F@SetAxis#&1$@S@idMat3#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "entity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "handAxis",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetContents",
+                    "usr": "c:@S@idPhysics@F@SetContents#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "entity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "DebugActions",
+                    "usr": "c:@S@idAI@F@DebugActions#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ModelHandle",
+                    "usr": "c:@S@idAnimator@F@ModelHandle#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetAnimator",
+                    "usr": "c:@S@idAnimatedEntity@F@GetAnimator#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetEntity",
+                    "usr": "c:@ST>1#T@idEntityPtr@F@GetEntity#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "hilt",
+                    "usr": "c:@S@jkxJedi@FI@hilt"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "hiltDef",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "model",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Name",
+                    "usr": "c:@S@idRenderModel@F@Name#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "model",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "academy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ClampInt",
+                    "usr": "c:@S@idMath"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInteger",
+                    "usr": "c:@S@idCVar@F@GetInteger#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "g_skill",
+                    "usr": "c:@g_skill"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "academy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FindKey",
+                    "usr": "c:@S@idDict@F@FindKey#*1C#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "scepter",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idStr",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+",
+                    "usr": "c:@F@operator+#&1$@S@idStr#*1C#"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idStr",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FindEntityDefDict",
+                    "usr": "c:@S@idGameLocal@F@FindEntityDefDict#*1C#b#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator const char *",
+                    "usr": "c:@S@idGameLocal@F@FindEntityDefDict#*1C#b#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "secondDef",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "second",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetJointHandle",
+                    "usr": "c:@S@idAnimator@F@GetJointHandle#*1C#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "animator",
+                    "usr": "c:@S@idAnimatedEntity@FI@animator"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "INVALID_JOINT",
+                    "usr": "c:@E@jointHandle_t@INVALID_JOINT"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Warning",
+                    "usr": "c:@S@idGameLocal@F@Warning#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c_str",
+                    "usr": "c:@S@idStr@F@c_str#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "secondDef",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Set",
+                    "usr": "c:@S@idDict@F@Set#*1C#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "args",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "second",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "scepter",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Set",
+                    "usr": "c:@S@idDict@F@Set#*1C#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "args",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator const char *",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "secondDef",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SpawnEntityDef",
+                    "usr": "c:@S@idGameLocal@F@SpawnEntityDef#&1$@S@idDict#**$@S@idEntity#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "args",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "left",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "left",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "BindToJoint",
+                    "usr": "c:@S@idEntity@F@BindToJoint#*$@S@idEntity#*1C#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "left",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetOrigin",
+                    "usr": "c:@S@idPhysics@F@SetOrigin#&1$@S@idVec3#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "left",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "vec3_origin",
+                    "usr": "c:@vec3_origin"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetAxis",
+                    "usr": "c:@S@idPhysics@F@SetAxis#&1$@S@idMat3#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "left",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "mat3_identity",
+                    "usr": "c:@mat3_identity"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetContents",
+                    "usr": "c:@S@idPhysics@F@SetContents#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "left",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetSpawnId",
+                    "usr": "c:@S@idGameLocal@F@GetSpawnId#*1$@S@idEntity#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "left",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "scepter",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "jedi.distance", "weight": 1, "area": "jedi",
@@ -389888,68 +392294,642 @@
       ]
     },
     {
-      "id": "jedi.aggression", "weight": 1, "area": "jedi",
-      "outcomes": {"decision": "Clamp aggression within actor-specific bounds"},
+      "id": "jedi.aggression",
+      "weight": 1,
+      "area": "jedi",
+      "outcomes": {
+        "decision": "Clamp aggression within actor-specific bounds"
+      },
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "Team and class limits. Aggression",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-aggression",
+              "bindings": {
+                "game/AI_Jedi.cpp:Jedi_Aggression": [
+                  "src/game/jkx/ai/Jedi.cpp:jkxJedi::Aggression"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Add the signed change before clamping. JK2 reads definition limits with team defaults. JK3 dispatches by team and Desann class.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-aggression"
+            },
+            "behavior": {
+              "result": "matched",
+              "notes": "Check allies at 1–7, enemies at 3–10 and hostile Desann at 5–20. Ally status takes precedence in Academy. Outcast conversion supplies the hostile Desann limits.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-aggression"
+            }
+          },
           "decisionOwner": "JKX",
-          "source": ["game/AI_Jedi.cpp:Jedi_Aggression"],
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_Aggression"
+          ],
           "classification": "specialized",
           "notes": "M084 Adjust mutable aggression within the actorÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢s allowed range.",
-          "status": {"decision": "implemented"},
+          "status": {
+            "decision": "implemented"
+          },
           "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::Aggression",
-          "reference": "jkx-jedi-source-inventory.md",
-          "reviewed": ["game/AI_Jedi.cpp:Jedi_Aggression"]
+          "reference": "jkx-jedi-source-inventory.md#jedi-aggression",
+          "reviewed": [
+            "game/AI_Jedi.cpp:Jedi_Aggression"
+          ]
         },
         "jk2mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "Outcast MP bots do not use campaign NPC behavior dispatch.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-aggression"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this MP route. Outcast MP bots do not use campaign NPC behavior dispatch.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-aggression"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "Outcast MP bots do not use campaign NPC behavior dispatch.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-aggression"
+            }
+          },
           "excluded": "Outcast MP bots do not use campaign NPC behavior dispatch.",
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "source": ["game/AI_Jedi.cpp:Jedi_Aggression"],
+          "reconciliation": {
+            "structure": {
+              "result": "split",
+              "notes": "Team and class limits. Aggression / JediAggressionJK3",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-aggression",
+              "bindings": {
+                "game/AI_Jedi.cpp:Jedi_Aggression": [
+                  "src/game/jkx/ai/Jedi.cpp:jkxJedi::Aggression",
+                  "src/game/jkx/jk3sp/ai/JediTactics.h:JediAggressionJK3"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Add the signed change before clamping. JK2 reads definition limits with team defaults. JK3 dispatches by team and Desann class.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-aggression"
+            },
+            "behavior": {
+              "result": "matched",
+              "notes": "Check allies at 1–7, enemies at 3–10 and hostile Desann at 5–20. Ally status takes precedence in Academy. Outcast conversion supplies the hostile Desann limits.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-aggression"
+            }
+          },
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_Aggression"
+          ],
           "classification": "parameterized",
           "notes": "Friendly limits take precedence over the Desann class. Native fixture checks all six bounds.",
-          "status": {"decision": "implemented"},
+          "status": {
+            "decision": "implemented"
+          },
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::Aggression",
-          "reviewed": ["game/AI_Jedi.cpp:Jedi_Aggression"],
-          "reference": "jkx-jedi-source-inventory.md"
+          "reviewed": [
+            "game/AI_Jedi.cpp:Jedi_Aggression"
+          ],
+          "reference": "jkx-jedi-source-inventory.md#jedi-aggression"
         },
         "jk3mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "source": ["game/NPC_AI_Jedi.c:Jedi_Aggression"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"decision": "open"},
-          "reference": "jkx-jedi-source-inventory.md"
+          "reconciliation": {
+            "structure": {
+              "result": "missing",
+              "notes": "Team and class limits. No executable counterpart in this variant.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-aggression",
+              "bindings": {
+                "game/NPC_AI_Jedi.c:Jedi_Aggression": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "NPC_AI_Jedi.c 863 uses NPCTEAM_PLAYER and the same bounds.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-aggression"
+            },
+            "behavior": {
+              "result": "missing",
+              "notes": "No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-aggression"
+            }
+          },
+          "source": [
+            "game/NPC_AI_Jedi.c:Jedi_Aggression"
+          ],
+          "classification": "common",
+          "notes": "No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.",
+          "status": {
+            "decision": "missing"
+          },
+          "reference": "jkx-jedi-source-inventory.md#jedi-aggression",
+          "reviewed": [
+            "game/NPC_AI_Jedi.c:Jedi_Aggression"
+          ]
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "jedi",
+          "responsibility": "aggression",
+          "id": "jedi.aggression.sp.1",
+          "mode": "sp",
+          "label": "Team and class limits in Aggression",
+          "relationship": "specialized",
+          "jk2": [
+            {
+              "symbol": "game/AI_Jedi.cpp:Jedi_Aggression"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/ai/Jedi.cpp:jkxJedi::Aggression",
+              "descriptor": {
+                "file": "src/game/jkx/ai/Jedi.cpp",
+                "function": "jkxJedi::Aggression",
+                "usr": "c:@S@jkxJedi@F@Aggression#I#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 677,
+                "column": 1,
+                "endLine": 690,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "89d8cf6fe354fa14f31787b7afd21a78c1840e779409f65928f634a172dafbdc",
+                "structure": "b96c4b7e14fd92750cd920e6c0f5819a3ca752c17914714fa5453618c0065fea",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TEAM_MARINE",
+                    "usr": "c:@EA@team_t@TEAM_MARINE"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AcademyBehavior",
+                    "usr": "c:@S@jkxNPC@F@AcademyBehavior#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JediAggressionJK3",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "change",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "friendly",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ForceClass",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "friendly",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "friendly",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ClampInt",
+                    "usr": "c:@S@idMath"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "lowerThreshold",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "upperThreshold",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "change",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "subsystem": "jedi",
+          "responsibility": "aggression",
+          "id": "jedi.aggression.sp.2",
+          "mode": "sp",
+          "label": "Team and class limits in Aggression and JediAggressionJK3",
+          "relationship": "specialized",
+          "jk3": [
+            {
+              "symbol": "game/AI_Jedi.cpp:Jedi_Aggression"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/ai/Jedi.cpp:jkxJedi::Aggression",
+              "descriptor": {
+                "file": "src/game/jkx/ai/Jedi.cpp",
+                "function": "jkxJedi::Aggression",
+                "usr": "c:@S@jkxJedi@F@Aggression#I#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 677,
+                "column": 1,
+                "endLine": 690,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "89d8cf6fe354fa14f31787b7afd21a78c1840e779409f65928f634a172dafbdc",
+                "structure": "b96c4b7e14fd92750cd920e6c0f5819a3ca752c17914714fa5453618c0065fea",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TEAM_MARINE",
+                    "usr": "c:@EA@team_t@TEAM_MARINE"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AcademyBehavior",
+                    "usr": "c:@S@jkxNPC@F@AcademyBehavior#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JediAggressionJK3",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "change",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "friendly",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ForceClass",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "friendly",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "friendly",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ClampInt",
+                    "usr": "c:@S@idMath"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "lowerThreshold",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "upperThreshold",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "change",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/jk3sp/ai/JediTactics.h:JediAggressionJK3",
+              "descriptor": {
+                "file": "src/game/jkx/jk3sp/ai/JediTactics.h",
+                "function": "jkx::JediAggressionJK3",
+                "usr": "c:@N@jkx@F@JediAggressionJK3#I#b#b#",
+                "kind": "Function",
+                "context": [],
+                "line": 72,
+                "column": 1,
+                "endLine": 76,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "a55ba41cd29342774e5923ebe35241484bff6b0fcfa76ea2b81440fbda78c8c9",
+                "structure": "367dcfe155fe1ca1ab561c5864b5cdacfce52836240e003942d7ba75d57b420a",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "friendly",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "desann",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "friendly",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "desann",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "aggression",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "lower",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "lower",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "aggression",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "upper",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "upper",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "aggression",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
-      "id": "jedi.erosion", "weight": 1, "area": "jedi",
-      "outcomes": {"decision": "Lower aggression while roaming"},
+      "id": "jedi.erosion",
+      "weight": 1,
+      "area": "jedi",
+      "outcomes": {
+        "decision": "Lower aggression while roaming"
+      },
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "split",
+              "notes": "Idle and post-kill decay. ThinkNPC / UpdateGloat",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-erosion",
+              "bindings": {
+                "game/AI_Jedi.cpp:Jedi_AggressionErosion": [
+                  "src/game/jkx/ai/Jedi.cpp:jkxJedi::ThinkNPC",
+                  "src/game/jkx/ai/Jedi.cpp:jkxJedi::UpdateGloat"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Patrol and following lower aggression by one when roamTime expires without an enemy. Gloating with a blade lowers it by three. Renewal draws 2000–5000 ms.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-erosion"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "The separate idleBlade decision stops maintaining ignition below four, or six for Desann. Compare patrol disabled, watching, victory and scripted saber control at the boundary. JK2 switches the blade and sound directly while Academy calls WP_DeactivateSaber.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-erosion"
+            }
+          },
           "decisionOwner": "JKX",
-          "source": ["game/AI_Jedi.cpp:Jedi_AggressionErosion"],
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_AggressionErosion"
+          ],
           "classification": "specialized",
           "notes": "M085 Roaming and post-kill behavior can each lower aggression.",
-          "status": {"decision": "implemented"},
-          "owner": "src/game/jkx/ai/JediTactics.h:JediRoamAggression",
-          "reference": "jkx-jedi-source-inventory.md",
-          "reviewed": ["game/AI_Jedi.cpp:Jedi_AggressionErosion"]
+          "status": {
+            "decision": "implemented"
+          },
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ThinkNPC",
+          "reference": "jkx-jedi-source-inventory.md#jedi-erosion",
+          "reviewed": [
+            "game/AI_Jedi.cpp:Jedi_AggressionErosion"
+          ]
         },
         "jk2mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "Outcast MP bots do not use campaign NPC behavior dispatch.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-erosion"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this MP route. Outcast MP bots do not use campaign NPC behavior dispatch.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-erosion"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "Outcast MP bots do not use campaign NPC behavior dispatch.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-erosion"
+            }
+          },
           "excluded": "Outcast MP bots do not use campaign NPC behavior dispatch.",
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "split",
+              "notes": "Idle and post-kill decay. ThinkNPC / UpdateGloat",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-erosion",
+              "bindings": {
+                "game/AI_Jedi.cpp:Jedi_AggressionErosion": [
+                  "src/game/jkx/ai/Jedi.cpp:jkxJedi::ThinkNPC",
+                  "src/game/jkx/ai/Jedi.cpp:jkxJedi::UpdateGloat"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Patrol and following lower aggression by one when roamTime expires without an enemy. Gloating with a blade lowers it by three. Renewal draws 2000–5000 ms.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-erosion"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "The separate idleBlade decision stops maintaining ignition below four, or six for Desann. Compare patrol disabled, watching, victory and scripted saber control at the boundary. JK2 switches the blade and sound directly while Academy calls WP_DeactivateSaber.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-erosion"
+            }
+          },
           "source": [
             "game/AI_Jedi.cpp:Jedi_AggressionErosion"
           ],
@@ -389966,93 +392946,1699 @@
           "reference": "jkx-jedi-source-inventory.md#academy-duel-outcomes"
         },
         "jk3mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "source": ["game/NPC_AI_Jedi.c:Jedi_AggressionErosion"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"decision": "open"},
-          "reference": "jkx-jedi-source-inventory.md"
+          "reconciliation": {
+            "structure": {
+              "result": "missing",
+              "notes": "Idle and post-kill decay. No executable counterpart in this variant.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-erosion",
+              "bindings": {
+                "game/NPC_AI_Jedi.c:Jedi_AggressionErosion": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Academy MP 900 also deactivates at low aggression. OpenJK changes the NPC context access.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-erosion"
+            },
+            "behavior": {
+              "result": "missing",
+              "notes": "No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-erosion"
+            }
+          },
+          "source": [
+            "game/NPC_AI_Jedi.c:Jedi_AggressionErosion"
+          ],
+          "classification": "common",
+          "notes": "No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.",
+          "status": {
+            "decision": "missing"
+          },
+          "reference": "jkx-jedi-source-inventory.md#jedi-erosion",
+          "reviewed": [
+            "game/NPC_AI_Jedi.c:Jedi_AggressionErosion"
+          ]
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "jedi",
+          "responsibility": "erosion",
+          "id": "jedi.erosion.sp.1",
+          "mode": "sp",
+          "label": "Idle and post-kill decay",
+          "relationship": "common",
+          "jk2": [
+            {
+              "symbol": "game/AI_Jedi.cpp:Jedi_AggressionErosion"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/AI_Jedi.cpp:Jedi_AggressionErosion"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ThinkNPC",
+              "descriptor": {
+                "file": "src/game/jkx/ai/Jedi.cpp",
+                "function": "jkxJedi::ThinkNPC",
+                "usr": "c:@S@jkxJedi@F@ThinkNPC#",
+                "kind": "If",
+                "context": [
+                  "CXXMethod",
+                  "Compound"
+                ],
+                "line": 6554,
+                "column": 2,
+                "endLine": 6558,
+                "endColumn": 3,
+                "provisional": false,
+                "fingerprint": "c56539587ca97beea8468fa8065b353cf092ede8163d59dbd2f55462368ef3f3",
+                "structure": "0b6753c7ad9dc22e70e9946ce0d0eab09ccd686fbb06d8b0d76464c5a680a1fe",
+                "before": "d04908ed298e75c5c0f35e5e7adc79498554496383fb51ff2a39cd5bb55cbe99",
+                "after": "af80ff81a2e36845973e98bbb542c9158bee52ed2c96c8598c58f9f1adc533e2",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "behaviorDue",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "idlePatrolSearchDisabled",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gloating",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "scripted",
+                    "usr": "c:@S@idAI@S@aiFlags_s@FI@scripted"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "aifl",
+                    "usr": "c:@S@idAI@FI@aifl"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "enemy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "watching",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JediTimerActive",
+                    "usr": "c:@N@jk2"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JediRandomInt",
+                    "usr": "c:Jedi.cpp@F@JediRandomInt#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Aggression",
+                    "usr": "c:@S@jkxJedi@F@Aggression#I#"
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/ai/Jedi.cpp:jkxJedi::UpdateGloat",
+              "descriptor": {
+                "file": "src/game/jkx/ai/Jedi.cpp",
+                "function": "jkxJedi::UpdateGloat",
+                "usr": "c:@S@jkxJedi@F@UpdateGloat#b#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 1431,
+                "column": 1,
+                "endLine": 1478,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "13d2f38d881a3570bdc3aada867d513adad61ab13041fdc07ba10a494ab1c94d",
+                "structure": "9db28f5b3c37babfdcc5cac7bc19b03ccf27eef2b75086347a1cc5ed339fe8a1",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#&I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "identity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idEntityPtr",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetSpawnId",
+                    "usr": "c:@ST>1#T@idEntityPtr@F@SetSpawnId#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "reference",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "identity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetEntity",
+                    "usr": "c:@ST>1#T@idEntityPtr@F@GetEntity#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "reference",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SaberInFlight",
+                    "usr": "c:@S@jkxJedi@F@SaberInFlight#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "victim",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "victim",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetEnemy",
+                    "usr": "c:@S@idAI@F@GetEnemy#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "scripted",
+                    "usr": "c:@S@idAI@S@aiFlags_s@FI@scripted"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "aifl",
+                    "usr": "c:@S@idAI@FI@aifl"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "armed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JediTimerActive",
+                    "usr": "c:@N@jk2"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "scripted",
+                    "usr": "c:@S@idAI@S@aiFlags_s@FI@scripted"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "aifl",
+                    "usr": "c:@S@idAI@FI@aifl"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "moveCommand",
+                    "usr": "c:@S@idMoveState@FI@moveCommand"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "move",
+                    "usr": "c:@S@idAI@FI@move"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MOVE_TO_ENTITY",
+                    "usr": "c:@EA@aiMoveCommand_t@MOVE_TO_ENTITY"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetEntity",
+                    "usr": "c:@ST>1#T@idEntityPtr@F@GetEntity#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "goalEntity",
+                    "usr": "c:@S@idMoveState@FI@goalEntity"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "move",
+                    "usr": "c:@S@idAI@FI@move"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "victim",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "StopMove",
+                    "usr": "c:@S@idAI@F@StopMove#$@EA@moveStatus_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MOVE_STATUS_DONE",
+                    "usr": "c:@EA@moveStatus_t@MOVE_STATUS_DONE"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Delete",
+                    "usr": "c:@S@idDict@F@Delete#*1C#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "decide",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JediTimerActive",
+                    "usr": "c:@N@jk2"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "armed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JediTimerActive",
+                    "usr": "c:@N@jk2"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JediRandomInt",
+                    "usr": "c:Jedi.cpp@F@JediRandomInt#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Aggression",
+                    "usr": "c:@S@jkxJedi@F@Aggression#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator-",
+                    "usr": "c:@S@idVec3@F@operator-#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetOrigin",
+                    "usr": "c:@S@idPhysics@F@GetOrigin#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "victim",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetEyePosition",
+                    "usr": "c:@S@idActor@F@GetEyePosition#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "x",
+                    "usr": "c:@S@idVec3@FI@x"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "offset",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "x",
+                    "usr": "c:@S@idVec3@FI@x"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "offset",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "y",
+                    "usr": "c:@S@idVec3@FI@y"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "offset",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "y",
+                    "usr": "c:@S@idVec3@FI@y"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "offset",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Square",
+                    "usr": "c:@FT@>1#TSquare#t0.0#S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "MoveToEntity",
+                    "usr": "c:@S@idAI@F@MoveToEntity#*$@S@idEntity#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "victim",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "moveCommand",
+                    "usr": "c:@S@idMoveState@FI@moveCommand"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "move",
+                    "usr": "c:@S@idAI@FI@move"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MOVE_TO_ENTITY",
+                    "usr": "c:@EA@aiMoveCommand_t@MOVE_TO_ENTITY"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetEntity",
+                    "usr": "c:@ST>1#T@idEntityPtr@F@GetEntity#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "goalEntity",
+                    "usr": "c:@S@idMoveState@FI@goalEntity"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "move",
+                    "usr": "c:@S@idAI@FI@move"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "victim",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "StopMove",
+                    "usr": "c:@S@idAI@F@StopMove#$@EA@moveStatus_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MOVE_STATUS_DONE",
+                    "usr": "c:@EA@moveStatus_t@MOVE_STATUS_DONE"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FaceChaseGoal",
+                    "usr": "c:@S@jkxJedi@F@FaceChaseGoal#&1$@S@idEntity#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "victim",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ReconsiderEnemy",
+                    "usr": "c:@S@jkxJedi@F@ReconsiderEnemy#&$@S@idEntity#$@N@jk2@E@jediAttack_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "victim",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "HOLD",
+                    "usr": "c:@N@jk2"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "DebugActions",
+                    "usr": "c:@S@idAI@F@DebugActions#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "victim",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetEntity",
+                    "usr": "c:@ST>1#T@idEntityPtr@F@GetEntity#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "goalEntity",
+                    "usr": "c:@S@idMoveState@FI@goalEntity"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "move",
+                    "usr": "c:@S@idAI@FI@move"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator->",
+                    "usr": "c:@ST>1#T@idEntityPtr@F@operator->#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "goalEntity",
+                    "usr": "c:@S@idMoveState@FI@goalEntity"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "move",
+                    "usr": "c:@S@idAI@FI@move"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetEnemy",
+                    "usr": "c:@S@idAI@F@GetEnemy#1"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
-      "id": "jedi.enemy-rating", "weight": 1, "area": "jedi",
-      "outcomes": {"decision": "Rate a new enemy before ordinary pressure decisions"},
+      "id": "jedi.enemy-rating",
+      "weight": 1,
+      "area": "jedi",
+      "outcomes": {
+        "decision": "Rate a new enemy before ordinary pressure decisions"
+      },
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "First enemy rating. RateNewEnemy",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-enemy-rating",
+              "bindings": {
+                "game/AI_Jedi.cpp:NPC_Jedi_RateNewEnemy": [
+                  "src/game/jkx/ai/Jedi.cpp:jkxJedi::RateNewEnemy"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "On a changed spawn identity, average current aggression with own health scaled against 200 and enemy weapon pressure, round up, clamp and defer chatter for 4000–7000 ms.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-enemy-rating"
+            },
+            "behavior": {
+              "result": "matched",
+              "notes": "At 256 units the blaster contribution falls from eight to two and the health term reverses. Repeat with a saber and verify the same target cannot reroll the deadline.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-enemy-rating"
+            }
+          },
           "decisionOwner": "JKX",
-          "source": ["game/AI_Jedi.cpp:NPC_Jedi_RateNewEnemy"],
+          "source": [
+            "game/AI_Jedi.cpp:NPC_Jedi_RateNewEnemy"
+          ],
           "classification": "specialized",
           "notes": "M086 Rate a newly acquired opponent before ordinary combat.",
-          "status": {"decision": "implemented"},
+          "status": {
+            "decision": "implemented"
+          },
           "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::RateNewEnemy",
-          "reference": "jkx-jedi-source-inventory.md",
-          "reviewed": ["game/AI_Jedi.cpp:NPC_Jedi_RateNewEnemy"]
+          "reference": "jkx-jedi-source-inventory.md#jedi-enemy-rating",
+          "reviewed": [
+            "game/AI_Jedi.cpp:NPC_Jedi_RateNewEnemy"
+          ]
         },
         "jk2mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "Outcast MP bots do not use campaign NPC behavior dispatch.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-enemy-rating"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this MP route. Outcast MP bots do not use campaign NPC behavior dispatch.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-enemy-rating"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "Outcast MP bots do not use campaign NPC behavior dispatch.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-enemy-rating"
+            }
+          },
           "excluded": "Outcast MP bots do not use campaign NPC behavior dispatch.",
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "source": ["game/AI_Jedi.cpp:NPC_Jedi_RateNewEnemy"],
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "First enemy rating. RateNewEnemy",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-enemy-rating",
+              "bindings": {
+                "game/AI_Jedi.cpp:NPC_Jedi_RateNewEnemy": [
+                  "src/game/jkx/ai/Jedi.cpp:jkxJedi::RateNewEnemy"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "On a changed spawn identity, average current aggression with own health scaled against 200 and enemy weapon pressure, round up, clamp and defer chatter for 4000–7000 ms.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-enemy-rating"
+            },
+            "behavior": {
+              "result": "matched",
+              "notes": "At 256 units the blaster contribution falls from eight to two and the health term reverses. Repeat with a saber and verify the same target cannot reroll the deadline.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-enemy-rating"
+            }
+          },
+          "source": [
+            "game/AI_Jedi.cpp:NPC_Jedi_RateNewEnemy"
+          ],
           "classification": "common",
           "notes": "Once per opponent identity, combine health, weapon and current aggression, then schedule chatter.",
-          "status": {"decision": "implemented"},
+          "status": {
+            "decision": "implemented"
+          },
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::RateNewEnemy",
-          "reviewed": ["game/AI_Jedi.cpp:NPC_Jedi_RateNewEnemy"],
-          "reference": "jkx-jedi-source-inventory.md"
+          "reviewed": [
+            "game/AI_Jedi.cpp:NPC_Jedi_RateNewEnemy"
+          ],
+          "reference": "jkx-jedi-source-inventory.md#jedi-enemy-rating"
         },
         "jk3mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "source": ["game/NPC_AI_Jedi.c:NPC_Jedi_RateNewEnemy"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"decision": "open"},
-          "reference": "jkx-jedi-source-inventory.md"
+          "reconciliation": {
+            "structure": {
+              "result": "missing",
+              "notes": "First enemy rating. No executable counterpart in this variant.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-enemy-rating",
+              "bindings": {
+                "game/NPC_AI_Jedi.c:NPC_Jedi_RateNewEnemy": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Academy MP 914 reads currentOrigin through the server entity and rates the same three terms.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-enemy-rating"
+            },
+            "behavior": {
+              "result": "missing",
+              "notes": "No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-enemy-rating"
+            }
+          },
+          "source": [
+            "game/NPC_AI_Jedi.c:NPC_Jedi_RateNewEnemy"
+          ],
+          "classification": "common",
+          "notes": "No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.",
+          "status": {
+            "decision": "missing"
+          },
+          "reference": "jkx-jedi-source-inventory.md#jedi-enemy-rating",
+          "reviewed": [
+            "game/NPC_AI_Jedi.c:NPC_Jedi_RateNewEnemy"
+          ]
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "jedi",
+          "responsibility": "enemy-rating",
+          "id": "jedi.enemy-rating.sp.1",
+          "mode": "sp",
+          "label": "First enemy rating",
+          "relationship": "common",
+          "jk2": [
+            {
+              "symbol": "game/AI_Jedi.cpp:NPC_Jedi_RateNewEnemy"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/AI_Jedi.cpp:NPC_Jedi_RateNewEnemy"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/ai/Jedi.cpp:jkxJedi::RateNewEnemy",
+              "descriptor": {
+                "file": "src/game/jkx/ai/Jedi.cpp",
+                "function": "jkxJedi::RateNewEnemy",
+                "usr": "c:@S@jkxJedi@F@RateNewEnemy#*1$@S@idEntity#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 1480,
+                "column": 1,
+                "endLine": 1510,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "aa91d88a20a698ca0a15e914958cf6afac87b91c80b4e7589414b0167e0f18a4",
+                "structure": "7d7cca1a4f579a96f416ed873b63a1ab5ab10c06c072c4b0505c10eee7a00db5",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetSpawnId",
+                    "usr": "c:@S@idGameLocal@F@GetSpawnId#*1$@S@idEntity#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "identity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "identity",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Equipped",
+                    "usr": "c:@S@jkxWeaponFire"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "healthFraction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "weapon",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "WP_SABER",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "healthAggression",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "healthFraction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "weaponAggression",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "weapon",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "WP_BLASTER",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "LengthSqr",
+                    "usr": "c:@S@idVec3@F@LengthSqr#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator-",
+                    "usr": "c:@S@idVec3@F@operator-#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetOrigin",
+                    "usr": "c:@S@idPhysics@F@GetOrigin#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetOrigin",
+                    "usr": "c:@S@idPhysics@F@GetOrigin#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Square",
+                    "usr": "c:@FT@>1#TSquare#t0.0#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "weaponAggression",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "nearEnemy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "nearEnemy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "healthAggression",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "healthAggression",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Aggression",
+                    "usr": "c:@S@jkxJedi@F@Aggression#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Ceil",
+                    "usr": "c:@S@idMath"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "healthAggression",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "weaponAggression",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "currentAggression",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "currentAggression",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JediRandomInt",
+                    "usr": "c:Jedi.cpp@F@JediRandomInt#I#"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
-      "id": "jedi.taunt", "weight": 1, "area": "jedi",
-      "outcomes": {"decision": "Suppress chatter while team speech is on cooldown"},
+      "id": "jedi.taunt",
+      "weight": 1,
+      "area": "jedi",
+      "outcomes": {
+        "decision": "Suppress chatter while team speech is on cooldown"
+      },
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "Training speech and team debounce. BattleTaunt",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-taunt",
+              "bindings": {
+                "game/AI_Jedi.cpp:Jedi_BattleTaunt": [
+                  "src/game/jkx/ai/Jedi.cpp:jkxJedi::BattleTaunt"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "CombatIdle requests a line after the chatter gate. The one-in-four draw precedes strict actor and team speech deadlines.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-taunt"
+            },
+            "behavior": {
+              "result": "matched",
+              "notes": "Only the trainer can taunt during allied practice. A successful line blocks both speakers for 6000 ms and renews chatter for 5000–10000 ms. Compare equality at the deadlines.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-taunt"
+            }
+          },
           "decisionOwner": "JKX",
-          "source": ["game/AI_Jedi.cpp:Jedi_BattleTaunt"],
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_BattleTaunt"
+          ],
           "classification": "specialized",
           "notes": "M087 Chatter and team speech deadlines can suppress a taunt.",
-          "status": {"decision": "implemented"},
+          "status": {
+            "decision": "implemented"
+          },
           "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::BattleTaunt",
-          "reference": "jkx-jedi-source-inventory.md",
-          "reviewed": ["game/AI_Jedi.cpp:Jedi_BattleTaunt"]
+          "reference": "jkx-jedi-source-inventory.md#jedi-taunt",
+          "reviewed": [
+            "game/AI_Jedi.cpp:Jedi_BattleTaunt"
+          ]
         },
         "jk2mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "Outcast MP bots do not use campaign NPC behavior dispatch.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-taunt"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this MP route. Outcast MP bots do not use campaign NPC behavior dispatch.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-taunt"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "Outcast MP bots do not use campaign NPC behavior dispatch.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-taunt"
+            }
+          },
           "excluded": "Outcast MP bots do not use campaign NPC behavior dispatch.",
           "reference": "jkx-jedi-source-inventory.md"
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "source": ["game/AI_Jedi.cpp:Jedi_BattleTaunt"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"decision": "open"},
-          "reference": "jkx-jedi-source-inventory.md"
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "Training speech and team debounce. BattleTaunt",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-taunt",
+              "bindings": {
+                "game/AI_Jedi.cpp:Jedi_BattleTaunt": [
+                  "src/game/jkx/ai/Jedi.cpp:jkxJedi::BattleTaunt"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Academy reaches the same team gate through CombatIdle. Raven additionally rejects Rancor, Wampa and Sand Creature targets and extends Rosh chatter.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-taunt"
+            },
+            "behavior": {
+              "result": "different",
+              "notes": "JKX can request speech against those creatures and renews Rosh at 5000–10000 instead of 8000–20000 ms. Check an admitted draw with each creature and Rosh separately.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-taunt"
+            }
+          },
+          "source": [
+            "game/AI_Jedi.cpp:Jedi_BattleTaunt"
+          ],
+          "classification": "specialized",
+          "notes": "JKX can request speech against those creatures and renews Rosh at 5000–10000 instead of 8000–20000 ms. Check an admitted draw with each creature and Rosh separately.",
+          "status": {
+            "decision": "partial"
+          },
+          "reference": "jkx-jedi-source-inventory.md#jedi-taunt",
+          "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::BattleTaunt",
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "game/AI_Jedi.cpp:Jedi_BattleTaunt"
+          ]
         },
         "jk3mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "source": ["game/NPC_AI_Jedi.c:Jedi_BattleTaunt"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"decision": "open"},
-          "reference": "jkx-jedi-source-inventory.md"
+          "reconciliation": {
+            "structure": {
+              "result": "missing",
+              "notes": "Training speech and team debounce. No executable counterpart in this variant.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-taunt",
+              "bindings": {
+                "game/NPC_AI_Jedi.c:Jedi_BattleTaunt": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Academy MP 980 retains the ordinary training branch and 5000–10000 ms interval.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-taunt"
+            },
+            "behavior": {
+              "result": "missing",
+              "notes": "No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.",
+              "evidence": "jkx-jedi-source-inventory.md#jedi-taunt"
+            }
+          },
+          "source": [
+            "game/NPC_AI_Jedi.c:Jedi_BattleTaunt"
+          ],
+          "classification": "specialized",
+          "notes": "No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.",
+          "status": {
+            "decision": "missing"
+          },
+          "reference": "jkx-jedi-source-inventory.md#jedi-taunt",
+          "reviewed": [
+            "game/NPC_AI_Jedi.c:Jedi_BattleTaunt"
+          ]
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "jedi",
+          "responsibility": "taunt",
+          "id": "jedi.taunt.sp.1",
+          "mode": "sp",
+          "label": "Training speech and team debounce",
+          "relationship": "specialized",
+          "jk2": [
+            {
+              "symbol": "game/AI_Jedi.cpp:Jedi_BattleTaunt"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/AI_Jedi.cpp:Jedi_BattleTaunt"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/ai/Jedi.cpp:jkxJedi::BattleTaunt",
+              "descriptor": {
+                "file": "src/game/jkx/ai/Jedi.cpp",
+                "function": "jkxJedi::BattleTaunt",
+                "usr": "c:@S@jkxJedi@F@BattleTaunt#&1$@S@idEntity#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 5718,
+                "column": 1,
+                "endLine": 5743,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "2244e62eb8e19175476ec79dfba08337a18edbf7ff70c2aa1c3206771bd77548",
+                "structure": "67f4892ac06d97aebd710aa68e6104cabeb57ebc8ef5829dd623aee61d199b1b",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idStr",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "va",
+                    "usr": "c:@F@va#*1C.#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TEAM_MARINE",
+                    "usr": "c:@EA@team_t@TEAM_MARINE"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "opponent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@jkxJedi"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "opponent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetEntityDefName",
+                    "usr": "c:@S@idEntity@F@GetEntityDefName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "opponent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Rank",
+                    "usr": "c:@S@jkxJedi@F@Rank#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "RANK_COMMANDER",
+                    "usr": "c:@N@jk2"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetEntityDefName",
+                    "usr": "c:@S@idEntity@F@GetEntityDefName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JediTauntEvent",
+                    "usr": "c:@N@jk2"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JediRandomInt",
+                    "usr": "c:Jedi.cpp@F@JediRandomInt#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "world",
+                    "usr": "c:@S@idGameLocal@FI@world"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c_str",
+                    "usr": "c:@S@idStr@F@c_str#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "teamKey",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "training",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "trainer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "event",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PlayNumberedVoice",
+                    "usr": "c:@S@jkxNPC@F@PlayNumberedVoice#*1C#I#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "event",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "world",
+                    "usr": "c:@S@idGameLocal@FI@world"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c_str",
+                    "usr": "c:@S@idStr@F@c_str#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "teamKey",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JediRandomInt",
+                    "usr": "c:Jedi.cpp@F@JediRandomInt#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "chatter",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "DebugActions",
+                    "usr": "c:@S@idAI@F@DebugActions#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "event",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "chatter",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "length",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "jedi.clear-path", "weight": 1, "area": "jedi",
