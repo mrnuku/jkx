@@ -129,6 +129,8 @@ void jkxClassicMatchHud::DrawMatch( idPlayer &view, idUserInterface &hud ) {
 				  SCREEN_HEIGHT - 100 * scale, 103, gold );
 		}
 	}
+	// Raven CG_DrawLagometer keeps the disconnect warning active even when
+	// the graph is off. In the Academy release this was its only job.
 	if ( hud.GetStateBool( "IsLagged" ) ) {
 		Text( common->GetLocalizedString( "#str_981196" ), 320, 116, 430, colorRed, 1.3f );
 	}

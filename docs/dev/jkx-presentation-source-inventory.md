@@ -321,3 +321,63 @@ Jedi-Outcast@85f5846 and Jedi-Academy@d71d53e code/cgame/FX_BryarPistol.cpp 19�
 The SP correction follows the same fallback in FX_BlasterProjectileThink (original Outcast 16–51 and Academy 16–58, unchanged in OpenJK). Q4 sets the forward axis at launch and reflection. [BoltFlightDirection](../../src/game/jkx/weapon/BoltFlight.h "BoltFlightDirection") uses it when linear velocity vanishes, then uses world up. The Academy EF_USE_ANGLEDELTA override is separate from the ordinary trajectory path. Multiplayer replay is unchanged.
 
 SaberSweepTest exercised all three direction cases. Staged and linked DLL SHA-256 CE99CFC46FEBE6F5FDBEBEE4BB61A5905AC74B2D58D505B149CE2191D2E1EA04 passed 48 player and NPC cases in shared_weapon_runtime on Pit plus the three Yavin1b cinematic Bryar shots. Both used Vulkan, muted isolated 720p. Live fire verifies weapon regression only. No stationary or reflected frame was visually qualified.
+
+## Classic match overlay source review
+
+Raven Outcast 85f5846 and Academy d71d53e supply the original calls. OpenJK 260c59c2 supplies the later Academy comparison. JKX block history (git log -L) traces the separate vote, flag, spectator and connection checks to 362895d1a. The Academy ranking branch has later changes in 827730f22. Player.cpp passes the viewed player, MultiplayerGame.cpp publishes the GUI fields and submits score rows separately. Source review only throughout this appendix.
+
+### Presentation match-summary
+
+Mapped blocks `presentation.match-summary.mp.1`.
+
+**JK2MP** DrawMatch reads oq4_clock before team rows or the two ranked names and local gap. Q4 owns clock and standings. The local gap is suppressed for spectators and tie text depends on the native flags.
+
+**JK3MP** DrawMatch switches from team scores to one opponent or leader only for active living viewers outside Power Duel. Raven omitted the two-place FFA list and skipped the Siege mini-board. JKX still runs its general team branch.
+
+### Presentation match-board
+
+Mapped blocks `presentation.match-board.mp.1`.
+
+**JK2MP, JK3MP** The native scoreboard supplies ordered rows and a review flag instead of intermission re-entering the cgame scoreboard. Up to 15 rows show local tint, spectator substitution, score, ping and minutes. Review replaces the title without tournament awards.
+
+### Presentation disconnect
+
+Mapped blocks `presentation.disconnect.mp.1`.
+
+**JK2MP, JK3MP** Player HUD reads IsLagged even with the statistics switch off. The engine supplies the stall verdict instead of comparing oldest buffered commands to snapshot time and blinking a network icon.
+
+### Presentation lagometer
+
+Mapped blocks `presentation.lagometer.mp.1`.
+
+**JK2MP** The optional readout follows the independent interruption check. Ping and loss replace Raven’s frame and snapshot sample histories.
+
+**JK3MP** The release CG_DrawLagometer at cg_draw.c line 5059 only invokes CG_DrawDisconnect. OpenJK reinstates sample drawing. JKX reads Q4 ping and loss on demand. Graph absence applies to the later implementation. The release had no graph here. JKX adds numerical statistics.
+
+### Presentation spectate
+
+Mapped blocks `presentation.spectate.mp.1`.
+
+**JK2MP, JK3MP** Local spectator state selects the follow name and three input hints before the respawn alternative. The viewed actor supplies combat data independently. Native follow state replaces Raven’s snapshot flags and mode prompts.
+
+### Presentation flags
+
+Mapped blocks `presentation.flags.mp.1`.
+
+**JK2MP, JK3MP** Inside team scores each flag consumes its indexed native state and optional carrier name. Carrier, dropped and home are localized text. Raven’s perspective-dependent flag icons and Academy CTY art are outside this path.
+
+### Presentation vote
+
+Mapped blocks `presentation.vote.mp.1`.
+
+**JK2MP, JK3MP** Positive remaining time and a nonempty caller gate jkx_vote and both bound keys with counts. The native producer owns vote text and timing. This block does not calculate Raven’s clamped seconds or play a vote-change sound.
+
+### Presentation warmup
+
+Mapped blocks `presentation.warmup.mp.1`.
+
+**JK2MP, JK3MP** Warmup status and readiness precede countdown clock and sudden death in one exclusive chain. Q4 supplies the phase and clock. Raven’s opponent-specific warmup and countdown sounds have no direct owner in this draw call.
+
+### Presentation siege
+
+**JK3MP** Academy draws separate team timer and death timer menu items. Native DrawMatch only reads generic game and respawn clocks. No Siege team timer selection or reinforcement deadline binding. The general respawn number cannot establish either.
