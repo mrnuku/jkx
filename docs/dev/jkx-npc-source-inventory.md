@@ -1050,3 +1050,67 @@ ec66b71a4 traces blocked pursuit. 5346e3a25 distinguishes a visible target from 
 **JK3SP** Boba_Update precedes surrender, flight and ground selection in Raven. BobaUpdate runs before rocket and formation decisions in JKX. Below one tenth health a routed escape can arm bobaFlee. Active flame requires the torso state. The original airborne Seeker fallback is not a separate JKX NPC controller.
 
 a9399f8d4 links flame to posed attachments. e67bfe263 covers knockdown handling. OpenJK supplies explicit trace arguments while retaining the source update order.
+
+### Npc specialist-howler
+
+**JK2SP, JK3MP** NPC_BSHowler_Default selects combat, patrol or idle. No matching JKX controller in this variant. The richer Academy SP sonic and escape branches are gated.
+
+**JK3SP** State_Howler yields to scripts and cinematics. Pain and attack deadlines precede enemy acquisition. Expired flee tests visibility before returning to combat. Sight makes the Howler berserk. Otherwise it rests for 3–10 seconds. Visible grounded attacks use 54 units for downed targets and 128 otherwise. Timer-only retreat can differ when Raven aborts a failed escape early.
+
+16129531f introduced autonomous attacks. 19d36bdfa restored the sonic response. These commits do not establish attack timing in the simpler Outcast or Academy MP default.
+
+### Npc specialist-mine-monster
+
+**JK2SP, JK3SP, JK3MP** The class switch routes to MineMonster_Combat with an enemy and patrol or idle otherwise. No JKX ambush, strike or recovery state. Squad and Drain class exclusions do not drive an actor.
+
+### Npc specialist-wampa
+
+**JK3SP** NPC_BSWampa_Default checks grab and drop state before resuming pursuit. No JKX carry attachment or interrupted release. A Force immunity check cannot restore victim collision.
+
+Academy MP game/NPC_AI_Wampa.c NPC_BSWampa_Default enters independent melee combat in d71d53e and OpenJK. Neither supplies the SP Wampa_TryGrab and Wampa_CheckDropVictim sequence. The exclusion covers that sequence alone.
+
+### Npc specialist-rancor
+
+**JK3SP** NPC_BSRancor_Default checks animation damage, breath and victim release before normal combat. No JKX grab, eating transition or victim restoration. Reactions to the class name are separate.
+
+**JK3MP** Rancor_Crush and drop checks precede ordinary Rancor combat. No MP controller to retain a held victim or release it when interrupted.
+
+### Npc specialist-mutant
+
+**JK3SP** SPF_RANCOR_MUTANT permits reacquiring the player after losing other targets. The SP owner also processes fire breath. No JKX mutant attack and fallback path. The ordinary Rancor mapping cannot establish variant immunity.
+
+Academy MP game/NPC_AI_Rancor.c NPC_BSRancor_Default lacks the mutant selection in d71d53e and OpenJK. Its base creature remains independently in scope.
+
+### Npc specialist-sand-creature
+
+**JK3SP** NPC_BSSandCreature_Default checks breach timing, contents and pain before chasing, hunting or sleeping. No JKX vibration tracking, emergence or captive release. Naming the class in threat selection does not provide these operations.
+
+### Npc specialist-kothos
+
+**JK3SP** ThinkNPC enters UpdateTwinsJK3 before ordinary blade work. Rosh waits at one health with a living partner. A ready twin requires a clear trace within 256 units. Pulses restore 1 + twice skill through 4 + three times skill, capped at maximum. The hundredth pulse resets the count and waits 5–10 seconds. Protection of the healer skips easy. OpenJK retains the original roll despite the imprecise range comment.
+
+522ec2546 introduced both the Jedi early return and Kothos.inl. The descriptor covers the call in ThinkNPC. Review the included UpdateTwinsJK3 body separately on edits.
+
+### Npc specialist-kothos-power
+
+Both d71d53e and OpenJK 260c59c2 comment out the chargeMeUp branch calling Kothos_PowerRosh in Jedi_InSpecialMove. An unused definition provides no passive supply obligation. No other variant dispatches twin support.
+
+### Npc specialist-kothos-retreat
+
+**JK3SP** KothosOrder prioritizes healing then tests danger within 128 + 64 per skill level. A distant or occluded partner prompts regrouping. JKX moves 128 units away on the horizontal plane. Raven evades, avoids collisions with the leader and returns failure after over one second blocked. The JKX retreat lacks this explicit failure return.
+
+522ec2546 introduced both the Jedi early return and Kothos.inl. The descriptor covers the call in ThinkNPC. Review the included UpdateTwinsJK3 body separately on edits.
+
+#### Source discrepancies and proposed checks
+
+These checks remain unrun in the compilation-only pass. Rows without a target use the responsibility ID until a counterpart exists.
+
+| Block or responsibility | Variant | Condition and expected observation |
+|---|---|---|
+| `npc.specialist-kothos-retreat.sp.1` | JK3SP | Block the route away from a nearby attacker with healing unavailable. Compare the return at 1000 and 1001 ms. The current unconditional success can keep support in control after Raven would relinquish retreat. Check leader avoidance separately. |
+| `npc.specialist-howler.sp.1` | JK3SP | Reject escape with the flee timer still running. Raven can end flight early. JKX raises aggression but waits, potentially delaying the attack. Repeat with and without sight and compare the first berserk or standing decision. |
+| `npc.specialist-bounty.sp.1` | JK3SP | During jet flight lose sight, then reacquire. Compare the selected owner and first turn with Raven’s aerial fallback before reusing personal seeker steering. |
+| `npc.specialist-noghri.sp.1` | JK3SP | Expire charm during a stick attack inside 48 units. Check allegiance after infantry dispatch independently of melee contact. |
+| `npc.interrogator-death.sp.1` | JK2SP | Destroy a hovering actor with space below it. Compare the last visible pose and fall with immediate hiding while sound completes. |
+| `npc.droid-pain.sp.1`, `npc.specialist-astromech` | Both SP | Requires an actual R5. Compare ordinary hits around 30 health with electrical damage and check head visibility before patrol resumes. Mouse steering cannot exercise the branch. |
+| `npc.specialist-wampa`, `npc.specialist-rancor` | JK3SP | Requires creature controllers and attachment joints. Interrupt a live grab, then check victim collision, parent and freedom of movement before the next attack. |

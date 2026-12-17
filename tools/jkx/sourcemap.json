@@ -37797,24 +37797,84 @@
       },
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "missing",
+              "notes": "Howler combat. No executable counterpart in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-howler",
+              "bindings": {
+                "game/AI_Howler.cpp:NPC_BSHowler_Default": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "NPC_BSHowler_Default selects combat, patrol or idle.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-howler"
+            },
+            "behavior": {
+              "result": "missing",
+              "notes": "No matching JKX controller in this variant. The richer Academy SP sonic and escape branches are gated.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-howler"
+            }
+          },
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "source": [
             "game/AI_Howler.cpp:NPC_BSHowler_Default"
           ],
-          "classification": "unresolved",
+          "classification": "specialized",
           "status": {
-            "decision": "open"
+            "decision": "missing"
           },
-          "notes": "Choose sonic attack and melee by range. Entry point indexed, execution requires independent evidence."
+          "notes": "No matching JKX controller in this variant. The richer Academy SP sonic and escape branches are gated.",
+          "reviewed": [
+            "game/AI_Howler.cpp:NPC_BSHowler_Default"
+          ]
         },
         "jk2mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "Outcast bot dispatch has no campaign NPC controller.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-howler"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this MP route. Outcast bot dispatch has no campaign NPC controller.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-howler"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "Outcast bot dispatch has no campaign NPC controller.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-howler"
+            }
+          },
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "excluded": "Outcast bot dispatch has no campaign NPC controller."
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "split",
+              "notes": "Howler combat. State_Howler / Attack",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-howler",
+              "bindings": {
+                "game/AI_Howler.cpp:NPC_BSHowler_Default": [
+                  "src/game/jkx/jk3sp/ai/Howler.cpp:jkxHowler::State_Howler",
+                  "src/game/jkx/jk3sp/ai/Howler.cpp:jkxHowler::Attack"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "State_Howler yields to scripts and cinematics. Pain and attack deadlines precede enemy acquisition. Expired flee tests visibility before returning to combat.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-howler"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "Sight makes the Howler berserk. Otherwise it rests for 3–10 seconds. Visible grounded attacks use 54 units for downed targets and 128 otherwise. Timer-only retreat can differ when Raven aborts a failed escape early.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-howler"
+            }
+          },
           "reference": "jkx-npc-source-inventory.md#academy-howler-combat",
           "source": [
             "game/AI_Howler.cpp:NPC_BSHowler_Default"
@@ -37824,21 +37884,1472 @@
           "status": {
             "decision": "partial"
           },
-          "notes": "JKX controls pursuit, tongue, lunge, howl and pain. Native AAS, animator, sound, effects and articulated physics execute requests. Yavin1b exercised sonic start and hold, sound and effect activation and the death targets. Patrol, blocked approaches and interruption coverage remain partial."
+          "notes": "JKX controls pursuit, tongue, lunge, howl and pain. Native AAS, animator, sound, effects and articulated physics execute requests. Yavin1b exercised sonic start and hold, sound and effect activation and the death targets. Patrol, blocked approaches and interruption coverage remain partial.",
+          "reviewed": [
+            "game/AI_Howler.cpp:NPC_BSHowler_Default"
+          ]
         },
         "jk3mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "missing",
+              "notes": "Howler combat. No executable counterpart in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-howler",
+              "bindings": {
+                "game/NPC_AI_Howler.c:NPC_BSHowler_Default": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "NPC_BSHowler_Default selects combat, patrol or idle.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-howler"
+            },
+            "behavior": {
+              "result": "missing",
+              "notes": "No matching JKX controller in this variant. The richer Academy SP sonic and escape branches are gated.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-howler"
+            }
+          },
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "source": [
             "game/NPC_AI_Howler.c:NPC_BSHowler_Default"
           ],
-          "classification": "unresolved",
+          "classification": "specialized",
           "status": {
-            "decision": "open"
+            "decision": "missing"
           },
-          "notes": "Choose sonic attack and melee by range. Entry point indexed, execution requires independent evidence."
+          "notes": "No matching JKX controller in this variant. The richer Academy SP sonic and escape branches are gated.",
+          "reviewed": [
+            "game/NPC_AI_Howler.c:NPC_BSHowler_Default"
+          ]
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "npc",
+          "responsibility": "specialist-howler",
+          "id": "npc.specialist-howler.sp.1",
+          "mode": "sp",
+          "label": "Howler combat",
+          "relationship": "specialized",
+          "jk3": [
+            {
+              "symbol": "game/AI_Howler.cpp:NPC_BSHowler_Default"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/jk3sp/ai/Howler.cpp:jkxHowler::State_Howler",
+              "descriptor": {
+                "file": "src/game/jkx/jk3sp/ai/Howler.cpp",
+                "function": "jkxHowler::State_Howler",
+                "usr": "c:@S@jkxHowler@F@State_Howler#&1$@S@stateParms_t#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 260,
+                "column": 1,
+                "endLine": 344,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "a416a8457cc5cc919d94e70ffdbacda1aef9e167083719ebda9693452af11f75",
+                "structure": "32b9adfe92310548ab5f8e0ca2effa2f9962bd7d49acfb71e0fc80bfb77b1469",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "AcademyBehavior",
+                    "usr": "c:@S@jkxNPC@F@AcademyBehavior#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "scripted",
+                    "usr": "c:@S@idAI@S@aiFlags_s@FI@scripted"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "aifl",
+                    "usr": "c:@S@idAI@FI@aifl"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "CinematicOwnsBehavior",
+                    "usr": "c:@S@jkxNPC@F@CinematicOwnsBehavior#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "State_DefaultCombat",
+                    "usr": "c:@S@jkxNPC@F@State_DefaultCombat#&1$@S@stateParms_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "parms",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsFrozenSolid",
+                    "usr": "c:@S@idAI@F@IsFrozenSolid#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SRESULT_WAIT",
+                    "usr": "c:@E@stateResult_t@SRESULT_WAIT"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "allowAnimMove",
+                    "usr": "c:@S@idMoveState@S@movementFlags_s@FI@allowAnimMove"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fl",
+                    "usr": "c:@S@idMoveState@FI@fl"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "move",
+                    "usr": "c:@S@idAI@FI@move"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SRESULT_WAIT",
+                    "usr": "c:@E@stateResult_t@SRESULT_WAIT"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SpeakHowler",
+                    "usr": "c:@S@jkxHowler@F@SpeakHowler#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Attack",
+                    "usr": "c:@S@jkxHowler@F@Attack#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SRESULT_WAIT",
+                    "usr": "c:@E@stateResult_t@SRESULT_WAIT"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator idEntity *",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ent",
+                    "usr": "c:@S@rvAIEnemy_s@FI@ent"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "enemy",
+                    "usr": "c:@S@idAI@FI@enemy"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator->",
+                    "usr": "c:@ST>1#T@idEntityPtr@F@operator->#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ent",
+                    "usr": "c:@S@rvAIEnemy_s@FI@ent"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "enemy",
+                    "usr": "c:@S@idAI@FI@enemy"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ClearEnemy",
+                    "usr": "c:@S@idAI@F@ClearEnemy#b#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator idEntity *",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ent",
+                    "usr": "c:@S@rvAIEnemy_s@FI@ent"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "enemy",
+                    "usr": "c:@S@idAI@FI@enemy"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "CheckForEnemy",
+                    "usr": "c:@S@jkxNPC@F@CheckForEnemy#b#b#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator idEntity *",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ent",
+                    "usr": "c:@S@rvAIEnemy_s@FI@ent"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "enemy",
+                    "usr": "c:@S@idAI@FI@enemy"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Gait",
+                    "usr": "c:@S@jkxHowler@F@Gait#*1C#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "moving",
+                    "usr": "c:@S@idMoveState@S@movementFlags_s@FI@moving"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fl",
+                    "usr": "c:@S@idMoveState@FI@fl"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "move",
+                    "usr": "c:@S@idAI@FI@move"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SRESULT_WAIT",
+                    "usr": "c:@E@stateResult_t@SRESULT_WAIT"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator-",
+                    "usr": "c:@S@idVec3@F@operator-#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetOrigin",
+                    "usr": "c:@S@idPhysics@F@GetOrigin#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator->",
+                    "usr": "c:@ST>1#T@idEntityPtr@F@operator->#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ent",
+                    "usr": "c:@S@rvAIEnemy_s@FI@ent"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "enemy",
+                    "usr": "c:@S@idAI@FI@enemy"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetOrigin",
+                    "usr": "c:@S@idPhysics_Actor@F@GetOrigin#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "physicsObj",
+                    "usr": "c:@S@idAI@FI@physicsObj"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Length",
+                    "usr": "c:@S@idVec2@F@Length#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ToVec2",
+                    "usr": "c:@S@idVec3@F@ToVec2#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "offset",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "CanSee",
+                    "usr": "c:@S@idActor@F@CanSee#*1$@S@idEntity#b#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator idEntity *",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ent",
+                    "usr": "c:@S@rvAIEnemy_s@FI@ent"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "enemy",
+                    "usr": "c:@S@idAI@FI@enemy"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Max",
+                    "usr": "c:@FT@>1#TMax#t0.0#S0_#S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "distance",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "moveCommand",
+                    "usr": "c:@S@idMoveState@FI@moveCommand"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "move",
+                    "usr": "c:@S@idAI@FI@move"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MOVE_OUT_OF_RANGE",
+                    "usr": "c:@EA@aiMoveCommand_t@MOVE_OUT_OF_RANGE"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "MoveOutOfRange",
+                    "usr": "c:@S@idAI@F@MoveOutOfRange#*$@S@idEntity#f#f#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator idEntity *",
+                    "usr": "c:@S@idAI@F@MoveOutOfRange#*$@S@idEntity#f#f#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ent",
+                    "usr": "c:@S@rvAIEnemy_s@FI@ent"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "enemy",
+                    "usr": "c:@S@idAI@FI@enemy"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Gait",
+                    "usr": "c:@S@jkxHowler@F@Gait#*1C#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "moving",
+                    "usr": "c:@S@idMoveState@S@movementFlags_s@FI@moving"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fl",
+                    "usr": "c:@S@idMoveState@FI@fl"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "move",
+                    "usr": "c:@S@idAI@FI@move"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SRESULT_WAIT",
+                    "usr": "c:@E@stateResult_t@SRESULT_WAIT"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetBool",
+                    "usr": "c:@S@idDict@F@SetBool#*1C#b#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "visible",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "visible",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Draw",
+                    "usr": "c:Howler.cpp@aN@F@Draw#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "StopMove",
+                    "usr": "c:@S@idAI@F@StopMove#$@EA@moveStatus_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MOVE_STATUS_DONE",
+                    "usr": "c:@EA@moveStatus_t@MOVE_STATUS_DONE"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Delete",
+                    "usr": "c:@S@idDict@F@Delete#*1C#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Draw",
+                    "usr": "c:Howler.cpp@aN@F@Draw#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetBool",
+                    "usr": "c:@S@idDict@F@SetBool#*1C#b#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "OnGround",
+                    "usr": "c:@S@idPhysics_Monster@F@OnGround#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "physicsObj",
+                    "usr": "c:@S@idAI@FI@physicsObj"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AnimNum",
+                    "usr": "c:@S@idAnimBlend@F@AnimNum#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "CurrentAnim",
+                    "usr": "c:@S@idAnimator@F@CurrentAnim#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "animator",
+                    "usr": "c:@S@idAnimatedEntity@FI@animator"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ANIMCHANNEL_ALL",
+                    "usr": "c:Anim.h@ANIMCHANNEL_ALL"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetAnim",
+                    "usr": "c:@S@idAnimator@F@GetAnim#*1C#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "animator",
+                    "usr": "c:@S@idAnimatedEntity@FI@animator"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "TryDamage",
+                    "usr": "c:@S@jkxHowler@F@TryDamage#b#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SRESULT_WAIT",
+                    "usr": "c:@E@stateResult_t@SRESULT_WAIT"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "visible",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "distance",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "EnemyDown",
+                    "usr": "c:@S@jkxHowler@F@EnemyDown#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "TurnToward",
+                    "usr": "c:@S@idAI@F@TurnToward#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetOrigin",
+                    "usr": "c:@S@idPhysics@F@GetOrigin#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator->",
+                    "usr": "c:@ST>1#T@idEntityPtr@F@operator->#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ent",
+                    "usr": "c:@S@rvAIEnemy_s@FI@ent"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "enemy",
+                    "usr": "c:@S@idAI@FI@enemy"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Attack",
+                    "usr": "c:@S@jkxHowler@F@Attack#f#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "distance",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Gait",
+                    "usr": "c:@S@jkxHowler@F@Gait#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SRESULT_WAIT",
+                    "usr": "c:@E@stateResult_t@SRESULT_WAIT"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Draw",
+                    "usr": "c:Howler.cpp@aN@F@Draw#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Draw",
+                    "usr": "c:Howler.cpp@aN@F@Draw#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Draw",
+                    "usr": "c:Howler.cpp@aN@F@Draw#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "blocked",
+                    "usr": "c:@S@idMoveState@S@movementFlags_s@FI@blocked"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fl",
+                    "usr": "c:@S@idMoveState@FI@fl"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "move",
+                    "usr": "c:@S@idAI@FI@move"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "visible",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Draw",
+                    "usr": "c:Howler.cpp@aN@F@Draw#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "MoveToEnemy",
+                    "usr": "c:@S@idAI@F@MoveToEnemy#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "TryJump",
+                    "usr": "c:@S@jkxHowler@F@TryJump#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "offset",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SRESULT_WAIT",
+                    "usr": "c:@E@stateResult_t@SRESULT_WAIT"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Gait",
+                    "usr": "c:@S@jkxHowler@F@Gait#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SRESULT_WAIT",
+                    "usr": "c:@E@stateResult_t@SRESULT_WAIT"
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/jk3sp/ai/Howler.cpp:jkxHowler::Attack",
+              "descriptor": {
+                "file": "src/game/jkx/jk3sp/ai/Howler.cpp",
+                "function": "jkxHowler::Attack",
+                "usr": "c:@S@jkxHowler@F@Attack#f#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 162,
+                "column": 1,
+                "endLine": 206,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "df2e963b382a845c5232856cbf2864844cc3eddf0278244aaeb4c041f78dffca",
+                "structure": "a1681fc57cfb5bb50bae9660a345b630895bf23433746556205dc9f1cd943b51",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "StopMove",
+                    "usr": "c:@S@idAI@F@StopMove#$@EA@moveStatus_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MOVE_STATUS_DONE",
+                    "usr": "c:@EA@moveStatus_t@MOVE_STATUS_DONE"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "distance",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "EnemyDown",
+                    "usr": "c:@S@jkxHowler@F@EnemyDown#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Draw",
+                    "usr": "c:Howler.cpp@aN@F@Draw#I#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "distance",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Draw",
+                    "usr": "c:Howler.cpp@aN@F@Draw#I#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "attack",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "attack",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetAnim",
+                    "usr": "c:@S@idAnimator@F@GetAnim#*1C#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "animator",
+                    "usr": "c:@S@idAnimatedEntity@FI@animator"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "clip",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "anim",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Warning",
+                    "usr": "c:@S@idGameLocal@F@Warning#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "clip",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PlayAnim",
+                    "usr": "c:@S@idAnimator@F@PlayAnim#I#I#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "animator",
+                    "usr": "c:@S@idAnimatedEntity@FI@animator"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ANIMCHANNEL_ALL",
+                    "usr": "c:Anim.h@ANIMCHANNEL_ALL"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "anim",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "attack",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetLinearVelocity",
+                    "usr": "c:@S@idPhysics_Monster@F@SetLinearVelocity#&1$@S@idVec3#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "physicsObj",
+                    "usr": "c:@S@idAI@FI@physicsObj"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+",
+                    "usr": "c:@S@idVec3@F@operator+#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@S@idVec3@F@operator*#f#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@S@idMat3@F@operator[]#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "viewAxis",
+                    "usr": "c:@S@idActor@FI@viewAxis"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "distance",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AnimLength",
+                    "usr": "c:@S@idAnimator@F@AnimLength#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "animator",
+                    "usr": "c:@S@idAnimatedEntity@FI@animator"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "anim",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "attack",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "end",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "end",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Draw",
+                    "usr": "c:Howler.cpp@aN@F@Draw#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetBool",
+                    "usr": "c:@S@idDict@F@SetBool#*1C#b#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "end",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "DebugActions",
+                    "usr": "c:@S@idAI@F@DebugActions#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "clip",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "distance",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "end",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "left",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Gait",
+                    "usr": "c:@S@jkxHowler@F@Gait#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "attack",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "elapsed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "left",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "TryDamage",
+                    "usr": "c:@S@jkxHowler@F@TryDamage#b#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "damage",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "attack",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "elapsed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "left",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "TryDamage",
+                    "usr": "c:@S@jkxHowler@F@TryDamage#b#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "damage",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "attack",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "elapsed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "left",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Howl",
+                    "usr": "c:@S@jkxHowler@F@Howl#"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "npc.specialist-mine-monster",
@@ -37849,45 +39360,127 @@
       },
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "missing",
+              "notes": "Mine Monster dispatch. No executable counterpart in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-mine-monster",
+              "bindings": {
+                "game/AI_MineMonster.cpp:NPC_BSMineMonster_Default": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The class switch routes to MineMonster_Combat with an enemy and patrol or idle otherwise.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-mine-monster"
+            },
+            "behavior": {
+              "result": "missing",
+              "notes": "No JKX ambush, strike or recovery state. Squad and Drain class exclusions do not drive an actor.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-mine-monster"
+            }
+          },
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "source": [
             "game/AI_MineMonster.cpp:NPC_BSMineMonster_Default"
           ],
-          "classification": "unresolved",
+          "classification": "specialized",
           "status": {
-            "decision": "open"
+            "decision": "missing"
           },
-          "notes": "Ambush and recover after striking. Entry point indexed, execution requires independent evidence."
+          "notes": "No JKX ambush, strike or recovery state. Squad and Drain class exclusions do not drive an actor.",
+          "reviewed": [
+            "game/AI_MineMonster.cpp:NPC_BSMineMonster_Default"
+          ]
         },
         "jk2mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "Outcast bot dispatch has no campaign NPC controller.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-mine-monster"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this MP route. Outcast bot dispatch has no campaign NPC controller.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-mine-monster"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "Outcast bot dispatch has no campaign NPC controller.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-mine-monster"
+            }
+          },
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "excluded": "Outcast bot dispatch has no campaign NPC controller."
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "missing",
+              "notes": "Mine Monster dispatch. No executable counterpart in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-mine-monster",
+              "bindings": {
+                "game/AI_MineMonster.cpp:NPC_BSMineMonster_Default": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The class switch routes to MineMonster_Combat with an enemy and patrol or idle otherwise.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-mine-monster"
+            },
+            "behavior": {
+              "result": "missing",
+              "notes": "No JKX ambush, strike or recovery state. Squad and Drain class exclusions do not drive an actor.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-mine-monster"
+            }
+          },
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "source": [
             "game/AI_MineMonster.cpp:NPC_BSMineMonster_Default"
           ],
-          "classification": "unresolved",
+          "classification": "specialized",
           "status": {
-            "decision": "open"
+            "decision": "missing"
           },
-          "notes": "Ambush and recover after striking. Entry point indexed, execution requires independent evidence."
+          "notes": "No JKX ambush, strike or recovery state. Squad and Drain class exclusions do not drive an actor.",
+          "reviewed": [
+            "game/AI_MineMonster.cpp:NPC_BSMineMonster_Default"
+          ]
         },
         "jk3mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "missing",
+              "notes": "Mine Monster dispatch. No executable counterpart in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-mine-monster",
+              "bindings": {
+                "game/NPC_AI_MineMonster.c:NPC_BSMineMonster_Default": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "The class switch routes to MineMonster_Combat with an enemy and patrol or idle otherwise.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-mine-monster"
+            },
+            "behavior": {
+              "result": "missing",
+              "notes": "No JKX ambush, strike or recovery state. Squad and Drain class exclusions do not drive an actor.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-mine-monster"
+            }
+          },
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "source": [
             "game/NPC_AI_MineMonster.c:NPC_BSMineMonster_Default"
           ],
-          "classification": "unresolved",
+          "classification": "specialized",
           "status": {
-            "decision": "open"
+            "decision": "missing"
           },
-          "notes": "Ambush and recover after striking. Entry point indexed, execution requires independent evidence."
+          "notes": "No JKX ambush, strike or recovery state. Squad and Drain class exclusions do not drive an actor.",
+          "reviewed": [
+            "game/NPC_AI_MineMonster.c:NPC_BSMineMonster_Default"
+          ]
         }
       }
     },
@@ -37900,38 +39493,101 @@
       },
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "No corresponding specialist entry in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-wampa"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this SP route. No corresponding specialist entry in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-wampa"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "No corresponding specialist entry in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-wampa"
+            }
+          },
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "excluded": "No corresponding specialist entry in this variant."
         },
         "jk2mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "Outcast bot dispatch has no campaign NPC controller.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-wampa"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this MP route. Outcast bot dispatch has no campaign NPC controller.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-wampa"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "Outcast bot dispatch has no campaign NPC controller.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-wampa"
+            }
+          },
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "excluded": "Outcast bot dispatch has no campaign NPC controller."
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "missing",
+              "notes": "Wampa victim ownership. No executable counterpart in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-wampa",
+              "bindings": {
+                "game/AI_Wampa.cpp:NPC_BSWampa_Default": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "NPC_BSWampa_Default checks grab and drop state before resuming pursuit.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-wampa"
+            },
+            "behavior": {
+              "result": "missing",
+              "notes": "No JKX carry attachment or interrupted release. A Force immunity check cannot restore victim collision.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-wampa"
+            }
+          },
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "source": [
             "game/AI_Wampa.cpp:NPC_BSWampa_Default"
           ],
-          "classification": "unresolved",
+          "classification": "specialized",
           "status": {
-            "decision": "open"
+            "decision": "missing"
           },
-          "notes": "Capture, carry and release eligible victims. Entry point indexed, execution requires independent evidence."
+          "notes": "No JKX carry attachment or interrupted release. A Force immunity check cannot restore victim collision.",
+          "reviewed": [
+            "game/AI_Wampa.cpp:NPC_BSWampa_Default"
+          ]
         },
         "jk3mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
-          "source": [
-            "game/NPC_AI_Wampa.c:NPC_BSWampa_Default"
-          ],
-          "classification": "unresolved",
-          "status": {
-            "decision": "open"
-          },
-          "notes": "Capture, carry and release eligible victims. Entry point indexed, execution requires independent evidence."
+          "reference": "jkx-npc-source-inventory.md#npc-specialist-wampa",
+          "excluded": "Academy MP dispatches the Wampa but omits the SP victim capture, carry and release chain.",
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "Academy MP dispatches the Wampa but omits the SP victim capture, carry and release chain.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-wampa"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this MP route. Academy MP dispatches the Wampa but omits the SP victim capture, carry and release chain.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-wampa"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "Academy MP dispatches the Wampa but omits the SP victim capture, carry and release chain.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-wampa"
+            }
+          }
         }
       }
     },
@@ -37944,38 +39600,114 @@
       },
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "No corresponding specialist entry in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-rancor"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this SP route. No corresponding specialist entry in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-rancor"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "No corresponding specialist entry in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-rancor"
+            }
+          },
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "excluded": "No corresponding specialist entry in this variant."
         },
         "jk2mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "Outcast bot dispatch has no campaign NPC controller.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-rancor"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this MP route. Outcast bot dispatch has no campaign NPC controller.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-rancor"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "Outcast bot dispatch has no campaign NPC controller.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-rancor"
+            }
+          },
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "excluded": "Outcast bot dispatch has no campaign NPC controller."
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "missing",
+              "notes": "Rancor victim lifecycle. No executable counterpart in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-rancor",
+              "bindings": {
+                "game/AI_Rancor.cpp:NPC_BSRancor_Default": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "NPC_BSRancor_Default checks animation damage, breath and victim release before normal combat.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-rancor"
+            },
+            "behavior": {
+              "result": "missing",
+              "notes": "No JKX grab, eating transition or victim restoration. Reactions to the class name are separate.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-rancor"
+            }
+          },
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "source": [
             "game/AI_Rancor.cpp:NPC_BSRancor_Default"
           ],
-          "classification": "unresolved",
+          "classification": "specialized",
           "status": {
-            "decision": "open"
+            "decision": "missing"
           },
-          "notes": "Grab, eat and restore held actors on interruption. Entry point indexed, execution requires independent evidence."
+          "notes": "No JKX grab, eating transition or victim restoration. Reactions to the class name are separate.",
+          "reviewed": [
+            "game/AI_Rancor.cpp:NPC_BSRancor_Default"
+          ]
         },
         "jk3mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "missing",
+              "notes": "Rancor victim lifecycle. No executable counterpart in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-rancor",
+              "bindings": {
+                "game/NPC_AI_Rancor.c:NPC_BSRancor_Default": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Rancor_Crush and drop checks precede ordinary Rancor combat.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-rancor"
+            },
+            "behavior": {
+              "result": "missing",
+              "notes": "No MP controller to retain a held victim or release it when interrupted.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-rancor"
+            }
+          },
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "source": [
             "game/NPC_AI_Rancor.c:NPC_BSRancor_Default"
           ],
-          "classification": "unresolved",
+          "classification": "specialized",
           "status": {
-            "decision": "open"
+            "decision": "missing"
           },
-          "notes": "Grab, eat and restore held actors on interruption. Entry point indexed, execution requires independent evidence."
+          "notes": "No MP controller to retain a held victim or release it when interrupted.",
+          "reviewed": [
+            "game/NPC_AI_Rancor.c:NPC_BSRancor_Default"
+          ]
         }
       }
     },
@@ -37988,38 +39720,101 @@
       },
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "No corresponding specialist entry in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-mutant"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this SP route. No corresponding specialist entry in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-mutant"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "No corresponding specialist entry in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-mutant"
+            }
+          },
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "excluded": "No corresponding specialist entry in this variant."
         },
         "jk2mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "Outcast bot dispatch has no campaign NPC controller.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-mutant"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this MP route. Outcast bot dispatch has no campaign NPC controller.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-mutant"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "Outcast bot dispatch has no campaign NPC controller.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-mutant"
+            }
+          },
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "excluded": "Outcast bot dispatch has no campaign NPC controller."
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "missing",
+              "notes": "Mutant fallback. No executable counterpart in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-mutant",
+              "bindings": {
+                "game/AI_Rancor.cpp:NPC_BSRancor_Default": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "SPF_RANCOR_MUTANT permits reacquiring the player after losing other targets. The SP owner also processes fire breath.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-mutant"
+            },
+            "behavior": {
+              "result": "missing",
+              "notes": "No JKX mutant attack and fallback path. The ordinary Rancor mapping cannot establish variant immunity.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-mutant"
+            }
+          },
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "source": [
             "game/AI_Rancor.cpp:NPC_BSRancor_Default"
           ],
-          "classification": "unresolved",
+          "classification": "specialized",
           "status": {
-            "decision": "open"
+            "decision": "missing"
           },
-          "notes": "Apply mutant attack and immunity exceptions. Entry point indexed, execution requires independent evidence."
+          "notes": "No JKX mutant attack and fallback path. The ordinary Rancor mapping cannot establish variant immunity.",
+          "reviewed": [
+            "game/AI_Rancor.cpp:NPC_BSRancor_Default"
+          ]
         },
         "jk3mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
-          "source": [
-            "game/NPC_AI_Rancor.c:NPC_BSRancor_Default"
-          ],
-          "classification": "unresolved",
-          "status": {
-            "decision": "open"
-          },
-          "notes": "Apply mutant attack and immunity exceptions. Entry point indexed, execution requires independent evidence."
+          "reference": "jkx-npc-source-inventory.md#npc-specialist-mutant",
+          "excluded": "The Academy MP Rancor controller has no SP mutant flag or breath branch.",
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "The Academy MP Rancor controller has no SP mutant flag or breath branch.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-mutant"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this MP route. The Academy MP Rancor controller has no SP mutant flag or breath branch.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-mutant"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "The Academy MP Rancor controller has no SP mutant flag or breath branch.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-mutant"
+            }
+          }
         }
       }
     },
@@ -38032,29 +39827,99 @@
       },
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "No corresponding specialist entry in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-sand-creature"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this SP route. No corresponding specialist entry in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-sand-creature"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "No corresponding specialist entry in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-sand-creature"
+            }
+          },
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "excluded": "No corresponding specialist entry in this variant."
         },
         "jk2mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "Outcast bot dispatch has no campaign NPC controller.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-sand-creature"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this MP route. Outcast bot dispatch has no campaign NPC controller.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-sand-creature"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "Outcast bot dispatch has no campaign NPC controller.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-sand-creature"
+            }
+          },
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "excluded": "Outcast bot dispatch has no campaign NPC controller."
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "missing",
+              "notes": "Underground pursuit. No executable counterpart in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-sand-creature",
+              "bindings": {
+                "game/AI_SandCreature.cpp:NPC_BSSandCreature_Default": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "NPC_BSSandCreature_Default checks breach timing, contents and pain before chasing, hunting or sleeping.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-sand-creature"
+            },
+            "behavior": {
+              "result": "missing",
+              "notes": "No JKX vibration tracking, emergence or captive release. Naming the class in threat selection does not provide these operations.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-sand-creature"
+            }
+          },
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "source": [
             "game/AI_SandCreature.cpp:NPC_BSSandCreature_Default"
           ],
-          "classification": "unresolved",
+          "classification": "specialized",
           "status": {
-            "decision": "open"
+            "decision": "missing"
           },
-          "notes": "Find vibration sources, surface and capture. Entry point indexed, execution requires independent evidence."
+          "notes": "No JKX vibration tracking, emergence or captive release. Naming the class in threat selection does not provide these operations.",
+          "reviewed": [
+            "game/AI_SandCreature.cpp:NPC_BSSandCreature_Default"
+          ]
         },
         "jk3mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "No corresponding specialist entry in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-sand-creature"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this MP route. No corresponding specialist entry in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-sand-creature"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "No corresponding specialist entry in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-sand-creature"
+            }
+          },
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "excluded": "No corresponding specialist entry in this variant."
         }
@@ -38069,17 +39934,70 @@
       },
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "No corresponding specialist entry in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this SP route. No corresponding specialist entry in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "No corresponding specialist entry in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos"
+            }
+          },
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "excluded": "No corresponding specialist entry in this variant."
         },
         "jk2mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "Outcast bot dispatch has no campaign NPC controller.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this MP route. Outcast bot dispatch has no campaign NPC controller.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "Outcast bot dispatch has no campaign NPC controller.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos"
+            }
+          },
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "excluded": "Outcast bot dispatch has no campaign NPC controller."
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "Twin healing. ThinkNPC",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos",
+              "bindings": {
+                "game/AI_Jedi.cpp:Kothos_HealRosh": [
+                  "src/game/jkx/ai/Jedi.cpp:jkxJedi::ThinkNPC"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "ThinkNPC enters UpdateTwinsJK3 before ordinary blade work. Rosh waits at one health with a living partner. A ready twin requires a clear trace within 256 units.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "Pulses restore 1 + twice skill through 4 + three times skill, capped at maximum. The hundredth pulse resets the count and waits 5–10 seconds. Protection of the healer skips easy. OpenJK retains the original roll despite the imprecise range comment.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos"
+            }
+          },
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ThinkNPC",
           "reviewed": [
@@ -38096,11 +40014,109 @@
           "notes": "Heal pulses, exhaustion and protection. Yavin1b medium, both partners healed 1 to 60 in ten pulses. Beam presentation and special interruptions remain open."
         },
         "jk3mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "No corresponding specialist entry in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this MP route. No corresponding specialist entry in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "No corresponding specialist entry in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos"
+            }
+          },
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "excluded": "No corresponding specialist entry in this variant."
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "npc",
+          "responsibility": "specialist-kothos",
+          "id": "npc.specialist-kothos.sp.1",
+          "mode": "sp",
+          "label": "Twin healing",
+          "relationship": "specialized",
+          "jk3": [
+            {
+              "symbol": "game/AI_Jedi.cpp:Kothos_HealRosh"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ThinkNPC",
+              "descriptor": {
+                "file": "src/game/jkx/ai/Jedi.cpp",
+                "function": "jkxJedi::ThinkNPC",
+                "usr": "c:@S@jkxJedi@F@ThinkNPC#",
+                "kind": "If",
+                "context": [
+                  "CXXMethod",
+                  "Compound"
+                ],
+                "line": 6372,
+                "column": 2,
+                "endLine": 6376,
+                "endColumn": 3,
+                "provisional": false,
+                "fingerprint": "ae178a66edb5ca1f2090790911e040b51d7fc329bfb87c7a4fef0f1036253171",
+                "structure": "37f562878c9a2d395d40bbf1feeb369ba2e921c54ce0194673bcf5983b938620",
+                "before": "c48adbb426463887c43756310c0f0bc8d67a7fed3b32f965acc269ea9fae4b9a",
+                "after": "2c9940f42a38a5eaa2d5f752df4524da5a34614dde21e8507cc1c8ce1b4930a6",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "AcademyBehavior",
+                    "usr": "c:@S@jkxNPC@F@AcademyBehavior#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "UpdateTwinsJK3",
+                    "usr": "c:@S@jkxJedi@F@UpdateTwinsJK3#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "behaviorDue",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "UpdateBlade",
+                    "usr": "c:@S@jkxJedi@F@UpdateBlade#"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "npc.specialist-kothos-power",
@@ -38111,22 +40127,86 @@
       },
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "No corresponding specialist entry in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos-power"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this SP route. No corresponding specialist entry in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos-power"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "No corresponding specialist entry in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos-power"
+            }
+          },
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "excluded": "No corresponding specialist entry in this variant."
         },
         "jk2mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "Outcast bot dispatch has no campaign NPC controller.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos-power"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this MP route. Outcast bot dispatch has no campaign NPC controller.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos-power"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "Outcast bot dispatch has no campaign NPC controller.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos-power"
+            }
+          },
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "excluded": "Outcast bot dispatch has no campaign NPC controller."
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "Jedi_InSpecialMove comments out the only Kothos_PowerRosh call. No passive transfer.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos-power"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this SP route. Jedi_InSpecialMove comments out the only Kothos_PowerRosh call. No passive transfer.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos-power"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "Jedi_InSpecialMove comments out the only Kothos_PowerRosh call. No passive transfer.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos-power"
+            }
+          },
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "excluded": "Jedi_InSpecialMove comments out the only Kothos_PowerRosh call. No passive transfer."
         },
         "jk3mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "No corresponding specialist entry in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos-power"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this MP route. No corresponding specialist entry in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos-power"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "No corresponding specialist entry in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos-power"
+            }
+          },
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "excluded": "No corresponding specialist entry in this variant."
         }
@@ -38141,17 +40221,70 @@
       },
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "No corresponding specialist entry in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos-retreat"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this SP route. No corresponding specialist entry in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos-retreat"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "No corresponding specialist entry in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos-retreat"
+            }
+          },
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "excluded": "No corresponding specialist entry in this variant."
         },
         "jk2mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "Outcast bot dispatch has no campaign NPC controller.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos-retreat"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this MP route. Outcast bot dispatch has no campaign NPC controller.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos-retreat"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "Outcast bot dispatch has no campaign NPC controller.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos-retreat"
+            }
+          },
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "excluded": "Outcast bot dispatch has no campaign NPC controller."
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "Twin retreat. ThinkNPC",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos-retreat",
+              "bindings": {
+                "game/AI_Jedi.cpp:Kothos_Retreat": [
+                  "src/game/jkx/ai/Jedi.cpp:jkxJedi::ThinkNPC"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "KothosOrder prioritizes healing then tests danger within 128 + 64 per skill level. A distant or occluded partner prompts regrouping.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos-retreat"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "JKX moves 128 units away on the horizontal plane. Raven evades, avoids collisions with the leader and returns failure after over one second blocked. The JKX retreat lacks this explicit failure return.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos-retreat"
+            }
+          },
           "decisionOwner": "JKX",
           "owner": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ThinkNPC",
           "reviewed": [
@@ -38168,11 +40301,109 @@
           "notes": "Threat distance and regroup selection verified in the native policy fixture. Retreat destination scoring and counter powers remain open."
         },
         "jk3mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "No corresponding specialist entry in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos-retreat"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this MP route. No corresponding specialist entry in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos-retreat"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "No corresponding specialist entry in this variant.",
+              "evidence": "jkx-npc-source-inventory.md#npc-specialist-kothos-retreat"
+            }
+          },
           "reference": "jkx-npc-source-inventory.md#academy-specialist-dispatch",
           "excluded": "No corresponding specialist entry in this variant."
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "npc",
+          "responsibility": "specialist-kothos-retreat",
+          "id": "npc.specialist-kothos-retreat.sp.1",
+          "mode": "sp",
+          "label": "Twin retreat",
+          "relationship": "specialized",
+          "jk3": [
+            {
+              "symbol": "game/AI_Jedi.cpp:Kothos_Retreat"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ThinkNPC",
+              "descriptor": {
+                "file": "src/game/jkx/ai/Jedi.cpp",
+                "function": "jkxJedi::ThinkNPC",
+                "usr": "c:@S@jkxJedi@F@ThinkNPC#",
+                "kind": "If",
+                "context": [
+                  "CXXMethod",
+                  "Compound"
+                ],
+                "line": 6372,
+                "column": 2,
+                "endLine": 6376,
+                "endColumn": 3,
+                "provisional": false,
+                "fingerprint": "ae178a66edb5ca1f2090790911e040b51d7fc329bfb87c7a4fef0f1036253171",
+                "structure": "37f562878c9a2d395d40bbf1feeb369ba2e921c54ce0194673bcf5983b938620",
+                "before": "c48adbb426463887c43756310c0f0bc8d67a7fed3b32f965acc269ea9fae4b9a",
+                "after": "2c9940f42a38a5eaa2d5f752df4524da5a34614dde21e8507cc1c8ce1b4930a6",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "AcademyBehavior",
+                    "usr": "c:@S@jkxNPC@F@AcademyBehavior#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "UpdateTwinsJK3",
+                    "usr": "c:@S@jkxJedi@F@UpdateTwinsJK3#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "behaviorDue",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "UpdateBlade",
+                    "usr": "c:@S@jkxJedi@F@UpdateBlade#"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "player.academy-traversal",
