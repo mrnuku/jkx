@@ -235,3 +235,33 @@ The gate and valley door run supersedes the earlier missing brush 585 observatio
 The [spawn occupancy check](../../src/game/Game_local.cpp "idGameLocal::SpotWouldTelefrag") compensates for the restored player hull on both MP paths. Raven ClientBegin unlinks the entrant. Other players still block the spot.
 
 [PlayerDeath](../../src/game/MultiplayerGame.cpp "idMultiplayerGame::PlayerDeath") updates native match scores for kills and suicides. [Deathmatch](../../src/game/mp/GameState.cpp "rvDMGameState::Run") evaluates frag and time limits and handles ties through Q4 review and sudden death. Raven AddScore and CheckExitRules include mode-specific rules. Partial credit covers the common match path only. Academy Duel rotation and CTF fixtures give no Outcast match evidence.
+
+## Four-way spawn decisions
+
+Source review against Raven 85f5846 and d71d53e, OpenJK 260c59c2 and native Q4 9453fe45b. The rows below concern multiplayer starts. SP map placement and campaign transitions do not participate. Historical runs above have not been repeated. Each heading gives the suffix of the modes responsibility.
+
+### Modes start-occupancy
+
+**JK2MP, JK3MP** Both ClientBegin implementations unlink the joining entity before ClientSpawn. SpotWouldTelefrag rejects any client in the translated bounds. OpenJK retains that decision. Q4 restores a play hull before selection, so JKX discounts a sole overlap with the joining player. The joining body alone does not disqualify a start. A second body still blocks it. Check self alone and self plus another player before the exhausted-pool fallback. This finding covers the joining-player exception, not the contents of every hull.
+
+modes.start-occupancy.mp.1 combines the effect of unlinking and occupancy testing at one native query. PlayersTouchingBounds uses the actual player hull. The separate fallback may still choose a blocked start.
+
+### Modes academy-ffa-starts
+
+**JK3MP** Raven ClientSpawn reserves a first local start then retries disallowed bot or human choices. SelectRandomFurthestSpawnPoint retains 64 free deathmatch starts and samples the far half relative to the old origin. OpenJK raises the cap to 128 and prefers team starts in Team FFA. JKX follows the 128 cap and team preference. It filters eligibility before ranking. On exhaustion it can return the first ordinary spot saved before the restriction check. Compare a restricted first spot, all occupied starts, the initial local spawn and more than 64 free starts.
+
+modes.academy-ffa-starts.mp.1 maps ranking and the second block maps pool construction. Do not attribute the red and blue preference to the original release. The Q4 last-killer reference is bypassed for these Academy arenas.
+
+### Modes duel-start
+
+**JK3MP** ClientSpawn requests the single, lone or double pool. SelectDuelSpawnPoint retries deathmatch when there is no free role start, then takes the first ordinary start on exhaustion. OpenJK retains the retry and expands the sorted pool to 128. JKX uses contender zero for lone and clears the first rejected role start before trying ordinary starts and their alias. Check both roles when role starts are blocked and when ordinary starts are restricted. Equal-distance ordering remains unqualified.
+
+modes.duel-start.mp.1 covers the final sort and distance selection. The second block implements the retry. Native player placement supplies the spawn height independently of the Raven origin offset.
+
+### Modes respawn
+
+**JK2MP** Outcast respawn copies the corpse, unlinks the old body, calls ClientSpawn and emits a teleport event. ClientSpawn advances the life counter and starts with five quarters of maximum health and one quarter armor. JKX resets prediction and uses the same server arena fractions after native spawning. Check held jump and fire through a death, including body and teleport ordering. A clean inventory does not establish those side effects.
+
+**JK3MP** Academy ClientSpawn branches for Siege class values and Duel health with no armor. Ordinary health below or at 100 scales by 1.25, then caps the bonus at 125 up to a base of 125. Higher bases start at their maximum. JKX uses separate Duel health but scales ordinary arena health by five quarters even above a base of 100. At 120 this gives 150 instead of 125 if that base is admitted. Check custom caps and Siege overrides separately from the standard 100 start.
+
+modes.respawn.mp.1 compares life setup. The second Outcast block covers placement and the Academy block includes role-dependent health. Preserve the campaign inventory boundary. See [network rejoin](jkx-network-source-inventory.md#network-rejoin) for spectator exit.
