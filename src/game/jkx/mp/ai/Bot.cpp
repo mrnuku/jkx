@@ -132,6 +132,8 @@ static void UseInventoryItem( jkxMultiplayerPlayer &self, jkxBot &state, bool vi
 	if ( gameLocal.time < state.useTime ) {
 		return;
 	}
+	// Raven's BotUseInventoryItem saves the shield for retreat. The bot should still face
+	// the pursuer as it backs away so the field ends up between them.
 	if ( ( ps.medpac && self.health <= 50 && state.RequestImpulse( cmd, jkx::useBactaImpulse ) ) ||
 		 ( self.HasPortableShield( ) && visible && state.runningToEscapeThreat &&
 		   state.RequestImpulse( cmd, jkx::useShieldImpulse ) ) ||

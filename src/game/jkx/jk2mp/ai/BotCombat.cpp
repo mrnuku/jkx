@@ -49,6 +49,8 @@ jkxMultiplayerPlayer *jkxBotCombat::ScanForEnemies( jkxMultiplayerPlayer &self, 
 		if ( !BotCombatFindVisibleAimPoint( &self, other, point ) ) {
 			continue;
 		}
+		// Raven's ScanForEnemies keeps the current opponent unless a challenger is more than
+		// 128 units closer. Otherwise two nearby targets can trade priority every frame.
 		if ( current ? closest >= distance - 128 : distance < closest && ( !previous || distance < previous - 128 ) ) {
 			best	= candidate;
 			closest = distance;

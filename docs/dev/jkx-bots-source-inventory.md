@@ -389,3 +389,49 @@ History links static item association to 0fb5847c4 and inventory filtering to b6
 **JK3MP** Raven assigns orders to squad members and treats humans as attackers. JKX counts same-instance slots and assigns alternating roles before ordinary pursuit. A carrier can retrieve when nobody else attacks. Moving carrier targets refresh after one to five seconds and static goals after half a second. A missing or directionally unreachable point declines priority. Client ordering cannot reproduce every commander assignment.
 
 08601acf2 introduced Academy flag routing in the shared trail owner. The Outcast exclusion reflects the scope of this Academy outcome, despite the retail precedent.
+
+### Bots perception
+
+**JK2MP, JK3MP** Both scans reject allies and protected friends before choosing a visible candidate. JKX checks instance, spawn identity, active trick state and recent sound before PVS and visible aim point. Retained targets require a challenger more than 128 units closer. Raven checks a tricked noise source for proximity or very recent danger. JKX reduces hearing range but has no corresponding danger-time override. Jedi Master priority is outside the arena implementation.
+
+Team exclusions reached the shared scan in 0698b2397. The file location under jk2mp does not limit this rule to Outcast.
+
+### Bots senses
+
+**JK2MP, JK3MP** Raven tracks events, footsteps and other sounds separately. Q4 refreshes world noise and records loudness per slot. JKX uses a 500 ms window at 256 or 512 units with quarter range under Mind Trick. JKX can remember a target for ten seconds without firing blindly. Native OnDamaged records an attacker on rvBot, but that is not the JKX targetId consumed by the arena scan. No equivalent transfer of Raven lastAttacked rights was found.
+
+The native producer (22159d559) and attacker memory (ebc89d140) are separate from the arena selection decision. The OnDamaged link records that boundary only.
+
+### Bots weapon
+
+**JK2MP, JK3MP** Both Raven implementations rank usable owned weapons, limit thermal preference to an opponent below 700 units and reconsider saber choice either side of 300 units. JKX uses the profile weights and a fixed slot order before requesting an impulse. Strict greater-than scoring keeps the first tie. The ranged fallback checks actual inventory. Retail virtual selection state and native switch deadlines are distinct and unsupported weapons cannot win.
+
+The e39e22e0b Duel change touches shared selection. It does not imply a separate Academy weapon preference table.
+
+### Bots duel
+
+**JK2MP** Raven tests the ground beneath both fighters and the intervening space before defense and strafing. Outcast arena commands arbitrate reaction and Force before close attack or ranged throw. The shared loop requests a strike within 128 or throws between 128 and 800 units. The Academy timed defense branch is inactive for Outcast. This does not reproduce Raven’s Outcast floor-dependent guard cycle.
+
+**JK3MP** Academy probes support under both actors and the midpoint. Stance requests spare dual and staff. Defense toggles after 500–2000 ms on common support. Force can preempt attack and staff cannot initiate a throw. OpenJK groups the timer, kata and spin alternatives under the short-range enemy-saber check. The release allows some outside it. JKX checks a blockable weapon and timed guard instead, so neither expression is fully represented.
+
+Shared command arbitration moved in 32e5ce342. Academy guard and style choices entered in 1a8d7ea07. Force competes at the caller, outside the retail saber routine.
+
+### Bots aim
+
+**JK2MP, JK3MP** Profile accuracy divided by skill gates velocity leading at eight or below. JKX samples pitch and yaw error every 500 ms, then caps turn rate by frame duration and writes angles relative to the player delta. Perfect aim zeroes the spread and revenge reduces it. Raven adds a minimum error when aiming by sound at a tricked opponent. JKX retains ordinary spread there. OpenJK changes the view trap without replacing this policy.
+
+The shared aim path dates to 32e5ce342. Angular intent and native command encoding use different spaces.
+
+### Bots fire
+
+**JK2MP, JK3MP** After reaction and alignment, both titles check alternate cost and range. Held rockets release after five seconds or 750 ms of lock. The shared path encodes charge release through button state. Academy checks the lane before submission. Raven distinguishes held and releasing attacks. JKX implements selected alternates and uses a separate close rocket safety gate. Academy can veto fire across a friend, but explosive splash safety and every retail charge transition remain unproven.
+
+History separates player-rule costs (b0efcf9c9) from Academy firing lanes and charge recognition (ff4632a53). OpenJK retains the secondary selection thresholds.
+
+### Bots equipment
+
+**JK2MP** Raven checks medpac, seeker, sentry and retreat shield. The JKX loop requests a single impulse after the use deadline. The 50-health threshold agrees. A visible retreat checks shield before seeker and sentry in JKX, reversing their priority when several items qualify.
+
+**JK3MP** Academy checks the small medpac at 75 and the large one at 50 before seeker, sentry and shield. JKX requests one supported item through the shared command edge. A single 50-health gate delays small medpac use at 51–75 health. A visible retreat can consume a shield before seeker or sentry. OpenJK retains the two retail thresholds.
+
+32e5ce342 consolidated the command producer. The shared implementation does not imply identical retail inventory policy.
