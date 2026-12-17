@@ -12,8 +12,8 @@ Pending means the responsibility register is incomplete. Only reviewed scope unl
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | JK2SP | 1,607 | 497 | 347 / 3,504 | 552 | 2,952 | Pending | Pending | Pending | — | Pending |
 | JK2MP | 838 | 264 | 328 / 3,382 | 366 | 3,016 | Pending | Pending | Pending | — | Pending |
-| JK3SP | 1,599 | — | 194 / 4,675 | 589 | 4,086 | Pending | Pending | Pending | — | Pending |
-| JK3MP | 1,557 | — | 159 / 6,006 | 617 | 5,389 | Pending | Pending | Pending | — | Pending |
+| JK3SP | 1,599 | — | 197 / 4,675 | 589 | 4,086 | Pending | Pending | Pending | — | Pending |
+| JK3MP | 1,557 | — | 162 / 6,006 | 617 | 5,389 | Pending | Pending | Pending | — | Pending |
 
 ¹ Cross-linked counts distinct Outcast definitions listed with JKX functions in numbered SP rows or MP decision, partial and native mappings. This includes adjacent responsibilities and partial ports. Each definition counts once even when several reports cite it. Academy lacks this structured pairing import. Cited includes name candidates. Assigned counts distinct source definitions attached to registered responsibilities, including unresolved candidates. Reviewed counts semantic dispositions imported from the JK2MP crosswalk plus explicit definition reviews, counted once. Other prose findings await indexing. An unassigned definition may already have working code.
 
@@ -39,7 +39,7 @@ Each cell shows raw citations · reviewed / eligible definitions by primary sour
 | [Network](jkx-network-source-inventory.md) | 11 | 34 · 3/67 · — | 28 · 11/71 · 8/11 | 35 · 3/80 · — | 28 · 6/112 · 4/16 |
 | [Modes](jkx-modes-source-inventory.md) | 17 | 5 · 2/5 · — | 6 · 0/41 · 2/14 | 5 · 2/5 · — | 6 · 1/40 · 7/25 |
 | [Bots](jkx-bots-source-inventory.md) | 23 | 0 · N/A · — | 181 · 73/904 · 9/27 | 0 · N/A · — | 175 · 32/915 · 6/29 |
-| [Vehicle](jkx-vehicle-source-inventory.md) | 8 | 10 · 1/10 · 2/4 | 0 · N/A · — | 21 · 3/95 · 12/16 | 3 · 1/78 · 0/12 |
+| [Vehicle](jkx-vehicle-source-inventory.md) | 8 | 10 · 1/10 · 2/4 | 0 · N/A · — | 21 · 6/95 · 12/16 | 3 · 4/78 · 0/12 |
 
 Vehicles, customization and loadouts require explicit scope review before approval.
 
@@ -158,11 +158,11 @@ One plan per applicable responsibility. Confirmed requires a matching observed p
 
 ## Semantic blocks
 
-177 explicit mappings Â· 135 whole function Â· 42 partial function Â· 44 common Â· 46 specialized.
+181 explicit mappings Â· 138 whole function Â· 43 partial function Â· 44 common Â· 49 specialized.
 
 2,534 indexed symbols Â· 50,204 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-244 unchanged | 43 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+244 unchanged | 47 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 
@@ -171,7 +171,7 @@ One plan per applicable responsibility. Confirmed requires a matching observed p
 | jk2mp | 37 | 131 | 1 | 63 | 188 |
 | jk2sp | 62 | 209 | 2 | 11 | 136 |
 | jk3mp | 38 | 82 | 1 | 242 | 57 |
-| jk3sp | 68 | 165 | 2 | 95 | 90 |
+| jk3sp | 72 | 161 | 2 | 95 | 90 |
 
 Each row counts responsibilities once. An explicit range can cover only part of one decision. Candidates include owner-only suggestions. No candidate changes implementation or review scores.
 
@@ -182,10 +182,10 @@ Schema 4 tracks three independent reviews per variant. Counts below are pending 
 
 | Variant | Structure | Call tree | Behavior | Any pending | Of which excluded |
 |---|---:|---:|---:|---:|---:|
-| JK2SP | 350 | 350 | 350 | 350 | 129 |
-| JK2MP | 370 | 370 | 370 | 370 | 179 |
-| JK3SP | 350 | 350 | 350 | 350 | 88 |
-| JK3MP | 370 | 370 | 370 | 370 | 51 |
+| JK2SP | 346 | 346 | 346 | 346 | 125 |
+| JK2MP | 366 | 366 | 366 | 366 | 175 |
+| JK3SP | 346 | 346 | 346 | 346 | 88 |
+| JK3MP | 366 | 366 | 366 | 366 | 50 |
 
 Use `python tools/jkx/sourcemap.py --audit` for the queue keyed by variant and responsibility. Each axis starts as `pending`. Replace only reviewed axes with an object containing `result`, `notes` and an `evidence` report heading (file.md#anchor). For excluded rows confirm the exclusion with result `excluded`. Reopen a review by resetting that axis to `pending`.
 

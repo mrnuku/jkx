@@ -416,3 +416,31 @@ VH03 distinguishes profile data from a network identity. Neither Outcast variant
 **JK3MP** Raven codemp/game/g_spawn.c at 552 and OpenJK register SP_NPC_Vehicle. The MP spawner defaults to swoop and handles wait and delay. WriteCampaignVehicles returns immediately for MP. No mobile MP seat is created by that path. Check delayed spawn, two simultaneous driver requests and replicated occupancy once the MP spawner is implemented.
 
 The SP_ prefix on SP_NPC_Vehicle means spawn. Excluding the MP registration on the basis of that prefix would hide a missing route.
+
+## Academy motion and pilot review
+
+In d71d53e the SP callbacks are in SpeederNPC.c, AnimalNPC.c and WalkerNPC.c. Follow the function table assignments into ProcessMoveCommands. The separate AnimalNPC.cpp class in that release is not the active table. OpenJK 260c59c2 uses the .cpp files for SP and retains .c under codemp. The movement constants below survive that change. Each SP motion block maps to the shared command consumer, while MP requires its own prediction and authority path.
+
+### Vehicle speeder
+
+**JK3SP** SpeederNPC.c at 278 computes an airborne increment. JKX samples hover support, checks turbo and banked slide before ordinary throttle and applies the yaw-directed request through Q4 physics. Both use 40 percent of normal acceleration in flight. JKX uses zoom for turbo and pilot speed limits can supersede throttle. Compare identical held input on a ramp, in flight and on landing with and without a slide.
+
+**JK3MP** Raven and OpenJK codemp use the reduced flying increment and alternate attack turbo in ProcessMoveCommands. No JKX MP vehicle command replay consumes them. Check server and client speed across loss of hover contact and turbo expiry after seat prediction exists. On-foot command replay cannot cover this.
+
+### Vehicle animal
+
+**JK3SP** G_SetAnimalVehicleFunctions in AnimalNPC.c at 976 installs movement and animation callbacks. JKX dispatches from the occupied seat using VH_ANIMAL, then selects the gait after the speed update. Raven applies the walking cap after turbo expires. JKX caps non-running speed at 27.5 percent outside turbo and requests turbo with zoom. Compare the exact expiry tick, reverse gait and rider release.
+
+**JK3MP** AnimalNPC.c selects turbo from alternate attack and clamps walking after the turbo deadline. JKX has no mounted animal replay. Verify predicted gait and the first clamped speed at turbo expiry after replicated rider control exists.
+
+### Vehicle walker
+
+**JK3SP** G_SetWalkerVehicleFunctions in WalkerNPC.c at 484 installs the walker command callback. RunPrePhysics dispatches occupied configurable walkers after the legacy path. JKX applies grounded motion through native physics. Raven caps walking after acceleration. JKX reduces the maximum passed to VehicleSpeedJK3 to 27.5 percent when run is released. Compare release at maximum forward speed and reversal before assuming equivalent limits.
+
+**JK3MP** WalkerNPC.c also limits walking speed in the MP movement callback. Neither the legacy seat nor SP control feeds MP vehicle prediction. Compare walk and run command replay and rider transfer when configurable MP walkers exist.
+
+### Vehicle pilot
+
+**JK3SP** Pilot_MasterUpdate in AI_GalakMech.cpp handles lost enemies before vehicle search. The Academy Think guard yields the tick only when PilotMasterUpdate accepts control. No suitable ride releases the previous approach and permits ordinary behavior. Raven requests upward input 128 on opponent loss. OpenJK changes that to 127. JKX uses native exit and a separate confused-vehicle response. Check a blocked exit and a stolen ride while an unrelated move order is active.
+
+VH04 maps the early return in [Think](../../src/game/jkx/ai/NPC.cpp "jkxNPC::Think") leading to [PilotMasterUpdate](../../src/game/jkx/jk3sp/vehicle/Pilot.inl "jkxNPC::PilotMasterUpdate"). A campaign pilot decision cannot establish bot behavior in either MP title.
