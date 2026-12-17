@@ -309,6 +309,8 @@ int jkxWeaponSaber::ReactToSaberWound( int damage, int priorDebounce ) {
 		const int		   remaining = Max( 0, torso.GetEndTime( ) - now );
 		const bool		   matches = saberMoves.Committed( ) &&
 									 jkxSaberMoveController::Clip( saberMoves.Current( ), moveStyle ).Icmp( clip ) == 0;
+		// Raven G_CheckForStrongAttackMomentum checks the playing torso first. Pain
+		// can replace the clip while the move still says the attacker is committed.
 		const bool momentum =
 			jk2::CheckForStrongAttackMomentum( saberMoves.Current( ), moveStyle, matches, torso.Length( ), remaining );
 		if ( !momentum && !jkx::SaberInSpecialAttack( clip ) && !jkx::SpinningSaberAnim( gait ) &&

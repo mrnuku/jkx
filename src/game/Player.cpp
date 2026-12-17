@@ -15517,10 +15517,14 @@ void idPlayer::CalcDamagePoints( idEntity *inflictor, idEntity *attacker, const 
 		armorSave = 0;
 	} else if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
 		const bool				  halfAbsorb = !idStr::Icmp( damageDef->GetString( "classname" ), "damage_baton" );
+		// Raven MP CheckArmor distinguishes half absorption from the sniper discount.
+		// The latter spends less armor after clamping without reducing the protection.
 		const jkx::shieldDamage_t split		 = jkx::CheckArmorMP( damage, inventory.armor, halfAbsorb, false );
 		damage								 = split.healthDamage;
 		armorSave							 = split.shieldSpent;
 	} else if ( UsesJediMovementBounds( ) ) {
+		// Raven SP CheckArmor uses half of maximum health as the shield threshold.
+		// Its one-point case spends a shield point but returns zero protection to G_Damage.
 		const jkx::shieldDamage_t split = jkx::SplitShieldDamage( damage, inventory.armor, inventory.maxHealth );
 		damage							= split.healthDamage;
 		armorSave						= split.shieldSpent;
