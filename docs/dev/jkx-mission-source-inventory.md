@@ -789,3 +789,53 @@ Mapped blocks `mission.mover-tags.sp.1`.
 **JK3MP** The Academy MP tag reader supplies ownername and searches occupied slots before trying the generic owner. JKX rejects multiplayer tagged moves and lacks the owner lookup.
 
 JKX 0beec4497 introduced tag moves. Event_MoveToTagParameter resolves the parameter only. The lookup resides in Event_MoveToTag.
+
+### Mission forced-pull
+
+Mapped blocks `mission.forced-pull.sp.1`.
+
+**JK3SP** Q3_SetForcePower sets or clears the bit. Raven and OpenJK call ForceThrow with pull enabled while the forced bit suppresses resistance, then clear it. JKX a3431e188 consumes script_force_pull before ordinary behavior. The cast selects upper body while moving or crouched and starts sound and a deadline. No ForceThrow runs here. Check target displacement independently of the following scripted door USE. A cancelled request should do neither cast nor displacement.
+
+### Mission display-hilt
+
+Mapped blocks `mission.display-hilt.sp.1`.
+
+**JK3SP** Retail has separate weapon, saber and blade setters. JKX 4a211b936 folds exactly WP_SABER, false and blade zero off into one Academy hand attachment inside a nested non-task sequence. The configured hilt may be visible without activating a combat blade. Check the getdown hand transform and reject folding across an intervening instruction. This covers no arbitrary blade mask.
+
+### Mission ignition
+
+Mapped blocks `mission.ignition.sp.1`.
+
+**JK2SP** Raven Outcast requires a held saber. Player and Jedi events dispatch to independent weapon and actor methods. JKX declines unavailable equipment. Compare repeated requests and the underwater ignition veto independently from the authored state.
+
+**JK3SP** Raven Academy switches an owned saber immediately and marks it ready before applying state. JKX b66bbbc98 does so for a living player. The NPC event goes directly to the Jedi setter. A disarmed or unequipped Jedi can reject a request where retail selects the owned weapon. Compare the same command with an inactive inventory saber on each receiver.
+
+### Mission scene-bank
+
+Mapped blocks `mission.scene-bank.sp.1`, `mission.scene-bank.sp.2`.
+
+**JK3SP** Retail G_SetG2PlayerModelInfo binds the selected rig at spawn. JKX 76c652dbe uses the cinematic prefix before native animation resolution and carries voice, color and skin into the selected actor. Compare identical BOTH_CIN names in two scenes with the same configured family. Scene playback evidence does not establish interchangeable animation indices.
+
+### Mission yavin-sequence
+
+Mapped blocks `mission.yavin-sequence.sp.1`, `mission.yavin-sequence.sp.2`.
+
+**JK3SP** NPC_Spawn_Go and target_counter_use split actor startup from subsequent activations. JKX resolves the spawn function before construction and retires the alias after success. Relay decrements once per accepted use and routes intermediate uses to target2. Check the second death activates the cultist once. A repeated event after zero must not restart the encounter. The later Academy welcome ceremony evidence supersedes the earlier missing destination for academy1 only.
+
+JKX 1699487dd separates the cast from companions. c9b107328 connects the outro. The two Event_Activate receivers are the cinematic spawner and relay respectively.
+
+### Mission academy-ceremony
+
+Mapped blocks `mission.academy-ceremony.sp.1`, `mission.academy-ceremony.sp.2`.
+
+**JK3SP** Native SelectSpawnPoint posts activation at zero delay. JKX c9b107328 schedules the Academy cast immediately so aliases exist before the first AFFECT. CeremonyCast converts the student bank. For spawn flag 4 Raven rotates through the three families following Jaden. OpenJK draws from twelve with up to twenty attempts to avoid Jaden. JKX draws one variant without that exclusion. Check repeated student spawns against the selected family.
+
+Start 75 targets t397. Preserve the 2026-12-15 checks under [Academy welcome ceremony](#academy-welcome-ceremony). Neither MP session owns the ceremony.
+
+### Mission alignment
+
+Mapped blocks `mission.alignment.sp.1`, `mission.alignment.sp.2`.
+
+**JK3SP** Q3_SetObjective invokes G_CheckPlayerDarkSide specifically on failure of LIGHTSIDE_OBJ. OpenJK retains that condition and normalizes display booleans. JKX bae84820e exposes status 2 through obj_alignment to converted conditions. Raven sets both team fields to TEAM_FREE and optionally colors every blade red. JKX records status without applying those changes. Check hostile targeting and both hilts on failure, then update an unrelated objective and check no retrigger.
+
+The second block identifies where the allegiance handoff is absent. Silent completion and reading the status are separate outcomes.
