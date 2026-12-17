@@ -388,3 +388,62 @@ Use the active [spectator path](../../src/game/physics/Physics_Player.cpp "idPhy
 ### Player noclip
 
 **JK2SP, JK3SP, JK2MP, JK3MP** The noclip branch bypasses ordinary collision, applies drag and accelerates directly along view-relative input. Check the native stop threshold and vertical speed before equating free camera motion with the retail curve.
+
+## Command and maneuver boundaries
+
+The SP decision uses actor state and a gravity-relative launch height. MP stores jumpHeld, jumpStart and jumpMoveTime for command replay. [Move](../../src/game/Player.cpp "idPlayer::Move") passes a movement copy of usercmd into [BeginMove](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::BeginMove") before physics. EndMove consumes the resulting jump and support flags. Named tests below describe future checks, without changing historical runtime results.
+
+
+### Player commands
+
+**JK2SP, JK3SP** ClientThink_real modifies the outgoing movement command. Think and Move retain the original input and adjust movement for campaign actions. Compare simultaneous attack and movement during Grip and a scripted takeover. Command ordering through every interruption remains open.
+
+**JK2MP, JK3MP** ClientThink_real also has a prediction peer. The native client replays commands and BeginMove filters the movement copy for combat and knockdown. Check a held attack across a rejected move. Player command replay is distinct from authoritative weapon effects.
+
+### Player view-input
+
+**JK2SP, JK3SP** PM_UpdateViewAngles and UpdateViewAngles use command deltas and clamp vertical aim. Special movement can take over facing. Compare pitch and yaw through a forced turn. Q4 owns view limits and camera input and does not reproduce every retail constraint.
+
+**JK2MP, JK3MP** PM_SetPMViewAngle writes the delta consumed by the next command. SetViewAngles and UpdateDeltaViewAngles preserve that separation from normal UpdateViewAngles. Check the first replayed yaw after leaving a wall run. Native angle storage differs from Raven command shorts.
+
+### Player speed-modifiers
+
+**JK2MP** BG_AdjustClientSpeed rebuilds from basespeed so replay cannot compound slowdowns. AdjustSpeed applies ForceSpeedScale to the current walk and crouch speeds. Predicted Grip and Speed have owners. Roll decay is missing. Compare two replays of a held backward roll.
+
+**JK3MP** Academy MP also resets basespeed before class and power changes. AdjustSpeed uses the shared rank and velocity ramp. The retail 1.7 Speed multiplier is not equivalent to this ramp. Compare an ungripped rank-one client before testing Siege class restrictions.
+
+### Player force-jump
+
+**JK2SP** Campaign movement tests ascent against launch height. The normal-height crossing selects the pose using current direction. Check a late diagonal change and release before the cap. A charge check is distinct from retaining the height cap after release.
+
+**JK3SP** Academy adds CheckJumpJK3 to the shared ascent and landing path. Authored saber flags can suppress flips. Check long leap versus a held jump and compare interruption during ascent. The direction must still be sampled after takeoff.
+
+**JK2MP** BeginMove handles a held ascent. EndMove records jumpStart and calls CheckGroundJump after physics reports takeoff. Replay release at the cap and clear levitating on support. The campaign pose selector is not a prediction owner.
+
+**JK3MP** Academy uses the same predicted jump path. OpenJK codemp adds explicit saber checks for no flips, wall runs and wall flips to PM_CheckJump. Compare a restricted second hilt during replay. BeginMove calls JumpForDirection and ForceJumpVelocity from the Outcast MP header. Resolverator returned provisional header locations, so the mapped target stops at the caller. Shared jump state alone does not demonstrate those later restrictions.
+
+### Player academy-traversal
+
+**JK3SP** CheckJumpJK3 resumes wall_direction before considering another takeoff. A long leap consumes its Speed window. Vertical and rebound updates have independent traces. Raven permits a crest exit only over a supporting floor. Compare a clear edge against an unsupported lip and interrupt the catch before another release.
+
+### Player wall-facing
+
+**JK2SP, JK3SP** UpdateAcrobatics separates the close dismount trace from continued lateral contact. It turns relative to the hit normal while the run has more than 500 ms left. Compare both sides on a broken wall. A successful turn cannot prove the authored stop animation or interruption.
+
+**JK2MP, JK3MP** AdjustAngleForWallRun handles a pressed dismount before the final 500 ms guard. Losing the long trace selects a side-specific stop. OpenJK codemp changes stop animation calls. Check the last supported frame, yaw and stop clip independently of gravity.
+
+### Player wall-slowfall
+
+**JK3SP** Academy SP sets PMF_SLOW_MO_FALL for selected acrobatics. UpdateAcrobatics sets slowMoFall and Move temporarily halves gravity. The lateral facing cutoff does not expire this flag. The MP gate is not the SP rule. Check gravity until support or interruption.
+
+**JK2MP, JK3MP** Both MP titles sample PM_DoSlowFall before movement. Move reads DoSlowFall before BeginMove changes the predicted pose. Only left and right wall runs with more than 500 ms remaining qualify. At 500 ms the gate closes.
+
+### Player roll
+
+**JK2SP** Campaign running and landing paths call TryRoll. CanRollTo skips the path check for a selected live enemy. The admission exception does not disable collision. Check doors, glass and an unsupported destination separately.
+
+**JK3SP** Academy also checks equipment restrictions. Its 192-unit preflight uses a crouched hull, then checks the drop unless the combat exception applies. Compare a living target with the same target after death. OpenJK changes trace calls and bound types. The exception still concerns admission.
+
+**JK2MP** The multiplayer caller cannot enter either campaign TryRoll site. Raven checks 64 units against solid contents. The crouch command lacks that roll admission. No SP live-target exemption exists in this branch.
+
+**JK3MP** The campaign gate also excludes Academy MP. Raven clears saberMove on a successful 64-unit trace. OpenJK adds SFL_NO_ROLLS checks on both sabers. A clear route cannot produce that predicted roll. Compare a blocked route and a restricted offhand before sharing any SP rules.
