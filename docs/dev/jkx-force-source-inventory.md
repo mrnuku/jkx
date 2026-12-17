@@ -430,3 +430,79 @@ Mapped blocks `force.team-energy.mp.1`.
 **JK3MP** The server filters teammates by instance, life, capacity, radius and PVS. The accepted count sets the award before any debit. Restore Force up to its cap and set a two-second cooldown. Confirm no charge for zero recipients and check multi-recipient event feedback separately.
 
 5b35a8b29 owns both recipient passes. Raven defers spending until someone can benefit. The original batched recipient event is separate from changing resources.
+
+### Force initial
+
+Mapped blocks `force.initial.sp.1`, `force.initial.mp.1`, `force.initial.mp.2`.
+
+**JK2SP** Spawn arguments carry rank keys. Restore clamps jump and reads energy before setting a new clock-relative regen delay. Script setters can replace ranks. The old FindJK2ForceBinding candidate only finds names. NPC class grants in WP_InitForcePowers require a separate profile comparison.
+
+**JK3SP** Restored spawn keys and Event_SetActor cover common ranks plus ForceRankJK3 names. Authored grants remain distinct from the MP cost table. Compare a restored rank against subsequent scripted reassignment.
+
+**JK2MP** SpawnToPoint applies personality ranks for Outcast arena bots. ForceRank reads authored levels unless a valid test override is active. This does not validate arbitrary human Outcast userinfo using Raven’s point budget.
+
+**JK3MP** SpawnToPoint initializes Academy ranks before SpawnSabersJK3MP and starting inventory. The server legalizes rank and alignment. The general respawn reset is distinct from initial point allocation.
+
+65087a933 owns campaign restoration, cb9f684d8 authored setters and b097fec96 MP reset. A rank lookup is not a grant.
+
+### Force eligibility
+
+Mapped blocks `force.eligibility.sp.1`, `force.eligibility.sp.2`, `force.eligibility.mp.1`, `force.eligibility.mp.2`.
+
+**JK2SP, JK3SP** Common checks reject dead, hidden, spectating or noclip players and camera, GUI and vehicle ownership. Individual powers check rank and cost. No single gate represents every power. Verify an exhausted player can still release an active channel.
+
+**JK2MP, JK3MP** Impulse checks precede individual cost checks. RunHeldPowers handles separate sustained requests and orders Grip before Lightning. The per-victim Raven gate includes duel and suppression checks. A successful local request cannot prove target eligibility.
+
+### Force lifecycle
+
+Mapped blocks `force.lifecycle.sp.1`, `force.lifecycle.sp.2`, `force.lifecycle.mp.1`.
+
+**JK2SP** Held selection derives command bits. Grip validates a target and unwinds on release or lost eligibility. The binding and the actual channel have separate lifetimes. Check interrupted Grip and direct button takeover.
+
+**JK3SP** Start records per-power deadlines. Update stops expired or forbidden powers and ticks Rage. Stop releases power state. This path handles timed Academy powers. Drain and inherited held powers have independent teardown.
+
+**JK2MP, JK3MP** ApplyForceImpulse handles taps while RunHeldPowers checks trick targets and hand ownership, then Grip and Lightning. StopGrip clears the held target. Replay separates command intent from server effects. A transition through knockdown or spectator state needs a channel-specific release check.
+
+### Force dispatch
+
+Mapped blocks `force.dispatch.mp.1`.
+
+**JK2MP** Local edge queues one impulse for a selected tap while sustained bindings synthesize button bits. The seven selectable slots omit Raven’s additional team and alignment choices.
+
+**JK3MP** Academy shares the selected binding loop. Seeing uses a dedicated impulse and team powers bypass it in PerformImpulse. Choosing an Academy-only power through the seven-slot list cannot reproduce the full retail selection. Check selection separately from direct binds.
+
+370124aee identifies the held input loop and 6b9bf9d5b the impulse route.
+
+### Force button
+
+Mapped blocks `force.button.sp.1`.
+
+**JK2SP** The initial down edge latches a selection. Direct Grip or Lightning clears the console latch. Release removes the held choice. Changing selection while held does not retrigger a tap. Verify direct takeover and release.
+
+**JK3SP** Academy extends name lookup after the non-cycling jump slot. Drain uses a console channel and timed powers trigger directly. Direct input overrides the latched binding. Confirm held Drain cancellation separately from tap powers.
+
+8a65869b4 anchors the shared latch and 2d81aaaa9 the extended name lookup.
+
+### Force reserve
+
+Mapped blocks `force.reserve.sp.1`, `force.reserve.sp.2`, `force.reserve.sp.3`, `force.reserve.mp.1`, `force.reserve.mp.2`, `force.reserve.mp.3`.
+
+**JK2SP** Player regeneration gates new frames, life, deadline, time scale and flying saber. Jedi upkeep uses a separate actor update. One unit per eligible step. Compare elapsed deadlines during a held channel and after release.
+
+**JK3SP** Academy additionally blocks active powers, Grip, healing and Lightning. ForcePowerDrain clamps player spending and recovery doubles the step during Rage fatigue. Actor spending cannot be inferred from player drain. Check interrupted casts and recovery at equality.
+
+**JK2MP** BeginMove checks levitation, trick, Speed, saber flight and held powers before granting one pulse. An overdue pulse below capacity adds one or six with Boon and sets now plus interval. Spending remains action-specific.
+
+**JK3MP** BeginMove also tests special saber moves and derives a lone-duelist interval. RegenerateForceJK3MP advances from the old deadline even at capacity. Blocked frames reset the deadline. Compare multiple overdue intervals with Boon and with a special move active.
+
+2d81aaaa9 owns SP regen, 358aeedae Jedi upkeep and 985cfba13 the Academy replay clock. The named spend sites are examples, not exhaustive.
+
+### Force charged-jump
+
+Mapped blocks `force.charged-jump.sp.1`, `force.charged-jump.mp.1`.
+
+**JK2SP, JK3SP** Both SP WP_ForcePowersUpdate paths bypass this routine for the human player. The button accumulator is commented out and AI supplies a requested charge. JumpWithClearance consumes a tactical charge and tests support. Human held ascent belongs to ExtendForceJump. Compare an NPC losing support before launch.
+
+**JK2MP, JK3MP** Both MP sources define METROID_JUMP. The optional automatic charge branch is guarded, but selected Levitation can supply stored charge before release. BeginMove instead tracks held ascent from jumpStart. The linked block is the alternate live path. No stored-charge release velocity is demonstrated. Do not equate it with ordinary jump prediction.
+
+78cf7d852 is AI clearance and f2ca53dbb is player ascent. OpenJK retains the SP split at codeJK2/game/wp_saber.cpp 8351 and code/game/wp_saber.cpp 14275. The MP header yielded a provisional clangd block, so the binding uses the compiled BeginMove caller.
