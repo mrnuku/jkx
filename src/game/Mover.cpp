@@ -1522,6 +1522,8 @@ void idMover::Event_StartRoff( int clip ) {
 	spawnArgs.SetInt( "roff_clip", clip );
 	spawnArgs.SetInt( "roff_active", 1 );
 	spawnArgs.SetInt( "roff_complete", 0 );
+	// Raven's Q3_Play seeds both trajectory bases before playback. Keep the
+	// starting pose fixed so each converted offset is applied only once.
 	spawnArgs.SetVector( "roff_base_origin", GetPhysics( )->GetOrigin( ) );
 	spawnArgs.SetVector( "roff_base_angles", idVec3( angles.pitch, angles.yaw, angles.roll ) );
 	BecomeActive( TH_THINK );
