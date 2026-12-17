@@ -489,3 +489,67 @@ Outcast MP selection passes through the weapon profile, [multiplayer overrides](
 Source comparison. [Weapon_Combat](../../src/game/Player.cpp "idPlayer::Weapon_Combat") calls PutAway, waits for holstering and raises the requested weapon. PM_BeginWeaponChange adds 200 ms to the retail weapon timer. The native holster wait does not establish that delay or every interrupt window.
 
 W13 splits charge selection from [AltRadiusDamage](../../src/game/jkx/weapon/BoltProjectile.cpp "jkxBoltProjectile::AltRadiusDamage"). Both implementations use elapsed milliseconds divided by 1300, cubed and scaled by 200 units. The previous shell radius excludes old hits on 50 ms updates. Native projectile collision includes a JKX saber guard decision before ordinary damage. Redirection and detonation ordering across all projectile types remains partial. W08 reaches world presentation independently of the shooter view, as described in the presentation inventory.
+
+## Four-way firing decisions
+
+Raven SP keeps these decisions in game/g_weapon.cpp at Jedi-Outcast 85f5846 and Academy d71d53e. The wp_* filenames in the register follow OpenJK 260c59c2 after its file split. MP uses game/g_weapon.c. Line pairs below refer to Outcast and Academy respectively. JKX history follows the mapped ranges with git log -L. No gameplay results were added.
+
+### Weapon bolt-launch
+
+Mapped blocks `weapon.bolt-launch.sp.1`, `weapon.bolt-launch.mp.1`.
+
+**JK2SP, JK3SP** CreateMissile assigns the owner, expiry and alternate state before travel. In JKX the caller already owns the projectile and the declaration supplies its fuse. Launch records birth, resolves the shot profile and corrects the muzzle before native flight. Ordinary player E-11 bolts use 2300 speed and zero inherited velocity. Compare spawn and expiry independently from hit damage.
+
+**JK2MP, JK3MP** The client does not execute the server projectile loop. Launch reconstructs charge from the definition on clients and accepts damage power on the server. Check a remote launch separately from a predicted tracer. Academy pistol speed 1600 is not a general MP bolt speed.
+
+W05. Raven SP 259/331, MP 275/291. JKX 0f32588b4 separates charge reconstruction from the simulation input.
+
+### Weapon academy-pistol
+
+Mapped blocks `weapon.academy-pistol.sp.1`.
+
+**JK3SP** Raven SP 775 keeps WP_BLASTER_PISTOL or WP_JAWA on the missile and otherwise uses WP_BRYAR_PISTOL. JKX reads the equipped identity before sharing the Bryar release path. Check the projectile and impact independently of the view model. The shared bolt name cannot prove distinct impact selection. OpenJK reads Bryar primary and alternate damage from weaponData.
+
+### Weapon bryar
+
+Mapped blocks `weapon.bryar.sp.1`, `weapon.bryar.mp.1`, `weapon.bryar.mp.2`.
+
+**JK2SP, JK3SP** Raven multiplies damage by the clamped count and keeps count for rendering. JKX samples held milliseconds before cancelling the charge and limits the level by available ammo. A release must produce one shot. Compare a partial charge with low ammunition and the continuous impact fraction separately from stepped damage.
+
+**JK2MP** Raven puts the count in generic1. JKX selects a numbered alternate definition on the server. Client launch reads bryar_charge. Check charge levels one and five on a remote observer. The Outcast path passes the level as power without the Academy damage override. Retail MP scales alternate damage by 1.5 at level one and 1.7 times count thereafter.
+
+**JK3MP** Raven uses generic1 to expose the charge. JKX 0f32588b4 selects a numbered declaration and rescales server damage against its base. Compare primary 10, minimum alternate 15 and maximum alternate 85 with remote bolt intensity. The historical observer evidence applies to Academy MP only.
+
+W08. Raven SP 476/775, MP 167/234. OpenJK SP reads weaponData damage. The numbered definitions in content/jkx/def/blaster.def carry levels two through five.
+
+### Weapon blaster
+
+Mapped blocks `weapon.blaster.sp.1`, `weapon.blaster.sp.2`, `weapon.blaster.mp.1`, `weapon.blaster.mp.2`.
+
+**JK2SP** Raven selects separate primary and alternate spread. The E-11 leaf passes the mode to Profile and the player launch loop draws pitch and yaw. Compare primary 0.5 and alternate 1.5 degrees independently of NPC aim and projectile damage.
+
+**JK3SP** Raven exempts vehicles and active Sight at rank two or higher from normal spread. JKX shares the player spread selection and Academy cost and delay overrides. Compare the same shot with Sight ranks one and two. The shared player launch branch still draws both offsets at rank two.
+
+**JK2MP, JK3MP** Both Raven MP callers perturb alternate shots only. OpenJK Academy changes the random helper. JKX FireRule overrides price and cadence while retaining SP spread. A primary shot still draws pitch and yaw at 0.5 degrees. Compare repeated shots with a fixed aim and inspect the next random draw.
+
+W09. Raven SP 628/993, MP 375/449. JKX 53e84cda1 supplies the leaf and 689cbb15a the mode overrides. The profile outcome records selection, independently of spread accuracy.
+
+### Weapon bowcaster
+
+Mapped blocks `weapon.bowcaster.sp.1`, `weapon.bowcaster.sp.2`, `weapon.bowcaster.mp.1`, `weapon.bowcaster.mp.2`, `weapon.bowcaster.mp.3`.
+
+**JK2SP, JK3SP** Primary release rounds the charge down to an odd count, limits ammunition and restores oddness. The launch loop supplies a zero NPC spread to the player helper. One bolt keeps yaw despite independent pitch jitter. Three and five straddle aim at five-degree steps. Alternate fire goes straight.
+
+**JK2MP, JK3MP** Both MP releases also center the odd fan. JKX HoldCharge handles MP resource limits before ProcessTrigger delegates the volley to the shared direction helper. Check one, three and five at fixed aim. MP damage per bolt and random speed are separate decisions.
+
+W11. Raven SP 1006/1392, MP 787/939. JKX d916b5160 owns the yaw calculation. OpenJK changes the SP source of damage and random speed without changing the centering rule.
+
+### Weapon baton
+
+Mapped blocks `weapon.baton.sp.1`, `weapon.baton.mp.1`.
+
+**JK2SP, JK3SP** Raven traces a short hull and gives a client 1500 ms of shock. JKX starts at the tag or eye, checks clearance, then sweeps a five-unit hull over 25 units. Glass and grates take a separate damage path. Compare an actor and a breakable at the same reach. Academy OpenJK replaces the SP actor damage constant with weaponData.
+
+**JK2MP, JK3MP** Raven MP offsets the muzzle and uses a six-unit hull. Ordinary clients receive 700 ms of shock. JKX Strike delegates authoritative contact to the SP helper. Check an edge hit and the target deadline. The shared path writes 1500 ms. Academy also distinguishes vehicle targets in retail.
+
+W19. Raven SP 3025/3858, MP 2497/3241. JKX e4998693f retains a shared hit path. An implemented shock request does not verify its visible duration.

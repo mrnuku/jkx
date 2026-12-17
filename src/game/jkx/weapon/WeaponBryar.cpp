@@ -49,6 +49,8 @@ void jkxWeaponBryar::Restore( idRestoreGame *savefile ) {
 void jkxWeaponBryar::FireBryarPistol( bool altFire, int charge, float impactCharge ) {
 	// The projectile carries visual charge separately from its stepped damage.
 	const bool mp = owner->IsType( jkxMultiplayerPlayer::Type );
+	// Raven sends the charge count in generic1 so observers see the stronger
+	// shot. Here the server selects a projectile definition carrying that count.
 	if ( mp && altFire && !gameLocal.isClient ) {
 		const char *base = spawnArgs.GetString( "def_altprojectile" );
 		if ( !idStr::Icmp( base, "bryar_player_projectile_alt" ) ) {
