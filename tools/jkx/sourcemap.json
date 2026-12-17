@@ -10946,22 +10946,94 @@
       },
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
+              "evidence": "jkx-force-source-inventory.md#force-academy-allocation"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this SP route. Academy MP-specific contract. Track other titles and campaign decisions independently.",
+              "evidence": "jkx-force-source-inventory.md#force-academy-allocation"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
+              "evidence": "jkx-force-source-inventory.md#force-academy-allocation"
+            }
+          },
           "excluded": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
           "reference": "jkx-force-source-inventory.md#academy-multiplayer-specialization"
         },
         "jk2mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
+              "evidence": "jkx-force-source-inventory.md#force-academy-allocation"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this MP route. Academy MP-specific contract. Track other titles and campaign decisions independently.",
+              "evidence": "jkx-force-source-inventory.md#force-academy-allocation"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
+              "evidence": "jkx-force-source-inventory.md#force-academy-allocation"
+            }
+          },
           "excluded": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
           "reference": "jkx-force-source-inventory.md#academy-multiplayer-specialization"
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
+              "evidence": "jkx-force-source-inventory.md#force-academy-allocation"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this SP route. Academy MP-specific contract. Track other titles and campaign decisions independently.",
+              "evidence": "jkx-force-source-inventory.md#force-academy-allocation"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
+              "evidence": "jkx-force-source-inventory.md#force-academy-allocation"
+            }
+          },
           "excluded": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
           "reference": "jkx-force-source-inventory.md#academy-multiplayer-specialization"
         },
         "jk3mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "Point budget and side enforcement. LegalizedForcePowers / InitForcePowersJK3",
+              "evidence": "jkx-force-source-inventory.md#force-academy-allocation",
+              "bindings": {
+                "game/bg_misc.c:BG_LegalizedForcePowers": [
+                  "src/game/jkx/mp/ForceLoadout.h:LegalizedForcePowers"
+                ],
+                "game/w_force.c:WP_InitForcePowers": [
+                  "src/game/jkx/jk3mp/ForceLoadout.inl:InitForcePowersJK3"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Academy SpawnToPoint runs the loadout adapter before choosing sabers. The adapter applies server rank, team alignment, free saber and disabled powers before publishing per-power spawn keys.",
+              "evidence": "jkx-force-source-inventory.md#force-academy-allocation"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "The legalizer removes incompatible ranks, reduces overspend, then restores free levels and saber dependencies. Exhaustion order on malformed strings remains unqualified.",
+              "evidence": "jkx-force-source-inventory.md#force-academy-allocation"
+            }
+          },
           "source": [
             "game/bg_misc.c:BG_LegalizedForcePowers",
             "game/w_force.c:WP_InitForcePowers"
@@ -10975,11 +11047,988 @@
             "side": "implemented"
           },
           "revision": "5f0a139b1",
-          "gameplay": {"side": "recorded"},
+          "gameplay": {
+            "side": "recorded"
+          },
           "evidence": "jkx-force-source-inventory.md#team-ffa-alignment",
-          "reference": "jkx-force-source-inventory.md#academy-multiplayer-specialization"
+          "reference": "jkx-force-source-inventory.md#academy-multiplayer-specialization",
+          "reviewed": [
+            "game/bg_misc.c:BG_LegalizedForcePowers",
+            "game/w_force.c:WP_InitForcePowers"
+          ]
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "force",
+          "responsibility": "academy-allocation",
+          "id": "force.academy-allocation.mp.1",
+          "mode": "mp",
+          "label": "Point budget and side enforcement in LegalizedForcePowers",
+          "relationship": "exclusive",
+          "jk3": [
+            {
+              "symbol": "game/bg_misc.c:BG_LegalizedForcePowers"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/mp/ForceLoadout.h:LegalizedForcePowers",
+              "descriptor": {
+                "file": "src/game/jkx/mp/ForceLoadout.h",
+                "function": "jkx::LegalizedForcePowers",
+                "usr": "c:@N@jkx@F@LegalizedForcePowers#*1C#I#b#I#b#I#",
+                "kind": "Function",
+                "context": [],
+                "line": 46,
+                "column": 1,
+                "endLine": 110,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "5f3cadb89d050cc84e5b85fb57c8a75753c8a796ab05c8bb85bedabc2e60c6d0",
+                "structure": "efb23194fd8942f670d5be08e44340e981e3fdb5246c13ae8e7c0d34d00c96bc",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "forceLoadout_t",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "request",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "request",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "length",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "length",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Count",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "length",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "length",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Count",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "request",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "request",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "request",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "side",
+                    "usr": "c:@N@jkx@S@forceLoadout_t@FI@side"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "result",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "teamForce",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "teamForce",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "request",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "forceMasteryPoints",
+                    "usr": "c:ForceLoadout.h@N@jkx@forceMasteryPoints"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "maxRank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "maxRank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "maxRank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Count",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "request",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "forcePowerSide",
+                    "usr": "c:ForceLoadout.h@N@jkx@forcePowerSide"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "forcePowerSide",
+                    "usr": "c:ForceLoadout.h@N@jkx@forcePowerSide"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "side",
+                    "usr": "c:@N@jkx@S@forceLoadout_t@FI@side"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "result",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "disabled",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "teamGame",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TeamHeal",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TeamForce",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "level",
+                    "usr": "c:@N@jkx@S@forceLoadout_t@FI@level"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "result",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "level",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "FreeForceLevel",
+                    "usr": "c:@N@jkx@F@FreeForceLevel#I#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "freeSaber",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "level",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "used",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "forcePowerCost",
+                    "usr": "c:ForceLoadout.h@N@jkx@forcePowerCost"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "level",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "used",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "budget",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cycle",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Count",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cycle",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Count",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "used",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "budget",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "level",
+                    "usr": "c:@N@jkx@S@forceLoadout_t@FI@level"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "result",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "level",
+                    "usr": "c:@N@jkx@S@forceLoadout_t@FI@level"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "result",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cycle",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SaberOffense",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "level",
+                    "usr": "c:@N@jkx@S@forceLoadout_t@FI@level"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "result",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SaberThrow",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "index",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SaberThrow",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "level",
+                    "usr": "c:@N@jkx@S@forceLoadout_t@FI@level"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "result",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SaberDefense",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "freeSaber",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "index",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SaberDefense",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "level",
+                    "usr": "c:@N@jkx@S@forceLoadout_t@FI@level"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "result",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "index",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "FreeForceLevel",
+                    "usr": "c:@N@jkx@F@FreeForceLevel#I#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "index",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "freeSaber",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "used",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "budget",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "used",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "forcePowerCost",
+                    "usr": "c:ForceLoadout.h@N@jkx@forcePowerCost"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "index",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "level",
+                    "usr": "c:@N@jkx@S@forceLoadout_t@FI@level"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "result",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "index",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "level",
+                    "usr": "c:@N@jkx@S@forceLoadout_t@FI@level"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "result",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "index",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Count",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "used",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "budget",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "level",
+                    "usr": "c:@N@jkx@S@forceLoadout_t@FI@level"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "result",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "FreeForceLevel",
+                    "usr": "c:@N@jkx@F@FreeForceLevel#I#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "freeSaber",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "level",
+                    "usr": "c:@N@jkx@S@forceLoadout_t@FI@level"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "result",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "FreeForceLevel",
+                    "usr": "c:@N@jkx@F@FreeForceLevel#I#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "freeSaber",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "disabled",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SaberOffense",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "level",
+                    "usr": "c:@N@jkx@S@forceLoadout_t@FI@level"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "result",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SaberOffense",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "disabled",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SaberDefense",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "level",
+                    "usr": "c:@N@jkx@S@forceLoadout_t@FI@level"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "result",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SaberDefense",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "level",
+                    "usr": "c:@N@jkx@S@forceLoadout_t@FI@level"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "result",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SaberOffense",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "level",
+                    "usr": "c:@N@jkx@S@forceLoadout_t@FI@level"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "result",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SaberDefense",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "level",
+                    "usr": "c:@N@jkx@S@forceLoadout_t@FI@level"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "result",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SaberThrow",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "forceLoadout_t",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "result",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "subsystem": "force",
+          "responsibility": "academy-allocation",
+          "id": "force.academy-allocation.mp.2",
+          "mode": "mp",
+          "label": "Point budget and side enforcement in InitForcePowersJK3",
+          "relationship": "exclusive",
+          "jk3": [
+            {
+              "symbol": "game/w_force.c:WP_InitForcePowers"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/jk3mp/ForceLoadout.inl:InitForcePowersJK3",
+              "descriptor": {
+                "file": "src/game/jkx/jk3mp/ForceLoadout.inl",
+                "function": "InitForcePowersJK3",
+                "usr": "c:ForceLoadout.inl@F@InitForcePowersJK3#&I#",
+                "kind": "Function",
+                "context": [],
+                "line": 29,
+                "column": 1,
+                "endLine": 53,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "261794cfb4f59a89896c8ffea8f1d8e91d7c9370491d7a9d48247f52eb28c92f",
+                "structure": "bffe99f610a804a27f2ae33fe62330cff4fbcc572ef181ef253b096d84aa87ac",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "serverInfo",
+                    "usr": "c:@S@idGameLocal@FI@serverInfo"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsTeamGame",
+                    "usr": "c:@S@idGameLocal@F@IsTeamGame#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "teams",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "server",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "aligned",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TEAM_MARINE",
+                    "usr": "c:@EA@team_t@TEAM_MARINE"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TEAM_STROGG",
+                    "usr": "c:@EA@team_t@TEAM_STROGG"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "defaultForcePowers",
+                    "usr": "c:ForceLoadout.inl@defaultForcePowers"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "server",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MasteryRankJK3MP",
+                    "usr": "c:@F@MasteryRankJK3MP#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "isServer",
+                    "usr": "c:@S@idGameLocal@FI@isServer"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "maxRank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInteger",
+                    "usr": "c:@S@idCVar@F@SetInteger#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "g_maxForceRank",
+                    "usr": "c:ForceLoadout.inl@g_maxForceRank"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "maxRank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idStr",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "forceKeysJK3",
+                    "usr": "c:ForceLoadout.inl@forceKeysJK3"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+=",
+                    "usr": "c:@S@idStr@F@operator+=#C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "levels",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c_str",
+                    "usr": "c:@S@idStr@F@c_str#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "levels",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "bots.academy-ctf",
@@ -70032,7 +71081,29 @@
       },
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "split",
+              "notes": "Health award and payment. ForceHeal / UpdateJK2ForceHeal",
+              "evidence": "jkx-force-source-inventory.md#force-heal",
+              "bindings": {
+                "game/wp_saber.cpp:ForceHeal": [
+                  "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::ForceHeal",
+                  "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::UpdateJK2ForceHeal"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Outcast starts meditation at rank one and extinguishes the saber before the pose. JKX checks recent damage and attack buttons, then queues healing.",
+              "evidence": "jkx-force-source-inventory.md#force-heal"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "Raven heals rank three immediately up to energy, cap and missing health. JKX still pays per pulse every 50 ms at rank three or 200 ms otherwise. Check an interruption after the first pulse.",
+              "evidence": "jkx-force-source-inventory.md#force-heal"
+            }
+          },
           "decisionOwner": "JKX",
           "source": [
             "game/wp_saber.cpp:ForceHeal"
@@ -70044,13 +71115,35 @@
             "limits": "partial"
           },
           "owner": "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::ForceHeal",
-          "reference": "jkx-force-source-inventory.md",
+          "reference": "jkx-force-source-inventory.md#force-heal",
           "reviewed": [
             "game/wp_saber.cpp:ForceHeal"
           ]
         },
         "jk2mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "split",
+              "notes": "Health award and payment. ApplyForceImpulse / ForceHeal",
+              "evidence": "jkx-force-source-inventory.md#force-heal",
+              "bindings": {
+                "game/w_force.c:ForceHeal": [
+                  "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ApplyForceImpulse",
+                  "src/game/jkx/jk2mp/ForcePowers.h:ForceHeal"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Impulse 57 pays on both simulations and only authority adds health.",
+              "evidence": "jkx-force-source-inventory.md#force-heal"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "Ranks give 10, 25 or 50 capped by missing health for 25 energy. Verify independent usable-state restrictions.",
+              "evidence": "jkx-force-source-inventory.md#force-heal"
+            }
+          },
           "decisionOwner": "JKX",
           "source": [
             "game/w_force.c:ForceHeal"
@@ -70073,7 +71166,32 @@
           ]
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "mixed",
+              "notes": "Health award and payment. ForceHeal / UpdateJK2ForceHeal",
+              "evidence": "jkx-force-source-inventory.md#force-heal",
+              "bindings": {
+                "game/wp_saber.cpp:ForceHeal": [
+                  "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::ForceHeal",
+                  "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::UpdateJK2ForceHeal"
+                ],
+                "game/wp_saber.cpp:FP_MaxForceHeal": [
+                  "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::UpdateJK2ForceHeal"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Academy checks weapon time except with no weapon and scales healing by difficulty. JKX checks buttons and recent damage, then uses HealAmountJK3 in the periodic update.",
+              "evidence": "jkx-force-source-inventory.md#force-heal"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "The rank-three instant branch also becomes interruptible pulses. FP_MaxForceHeal has a separate NPC ceiling. Do not generalize the player result.",
+              "evidence": "jkx-force-source-inventory.md#force-heal"
+            }
+          },
           "source": [
             "game/wp_saber.cpp:ForceHeal",
             "game/wp_saber.cpp:FP_MaxForceHeal"
@@ -70099,19 +71217,1233 @@
           "evidence": "jkx-force-source-inventory.md#academy-power-interactions-and-recovery"
         },
         "jk3mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "split",
+              "notes": "Health award and payment. ApplyForceImpulse / ForceHeal",
+              "evidence": "jkx-force-source-inventory.md#force-heal",
+              "bindings": {
+                "game/w_force.c:ForceHeal": [
+                  "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ApplyForceImpulse",
+                  "src/game/jkx/jk2mp/ForcePowers.h:ForceHeal"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "The same impulse still calls the Outcast cost and amount table for Academy.",
+              "evidence": "jkx-force-source-inventory.md#force-heal"
+            },
+            "behavior": {
+              "result": "different",
+              "notes": "Raven and OpenJK give 5, 10 or 25 for 65, 60 or 50 energy. JKX gives 10, 25 or 50 for 25. Check each cost boundary with at least 50 missing health.",
+              "evidence": "jkx-force-source-inventory.md#force-heal"
+            }
+          },
           "source": [
             "game/w_force.c:ForceHeal"
           ],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "classification": "specialized",
+          "notes": "Raven and OpenJK give 5, 10 or 25 for 65, 60 or 50 energy. JKX gives 10, 25 or 50 for 25. Check each cost boundary with at least 50 missing health.",
           "status": {
-            "restore": "open",
-            "limits": "open"
+            "restore": "partial",
+            "limits": "partial"
           },
-          "reference": "jkx-force-source-inventory.md"
+          "reference": "jkx-force-source-inventory.md#force-heal",
+          "owner": "src/game/jkx/jk2mp/ForcePowers.h:ForceHeal",
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "game/w_force.c:ForceHeal"
+          ]
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "force",
+          "responsibility": "heal",
+          "id": "force.heal.sp.1",
+          "mode": "sp",
+          "label": "Health award and payment in ForceHeal",
+          "relationship": "specialized",
+          "jk2": [
+            {
+              "symbol": "game/wp_saber.cpp:ForceHeal"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/wp_saber.cpp:ForceHeal"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::ForceHeal",
+              "descriptor": {
+                "file": "src/game/jkx/gamesys/PlayerForce.inl",
+                "function": "idPlayer::ForceHeal",
+                "usr": "c:@S@idPlayer@F@ForceHeal#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 129,
+                "column": 1,
+                "endLine": 152,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "1f4e404833e3f5e1e4a382603bde560401c43b28c169077135d4b48ffdb28ae8",
+                "structure": "c56b2ef0af50026b56cbb7fef6738aebdd924b39f782cb63c60877a85e690718",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "weapon",
+                    "usr": "c:@S@idPlayer@FI@weapon"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "weapon",
+                    "usr": "c:@S@idPlayer@FI@weapon"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "weapon",
+                    "usr": "c:@S@idPlayer@FI@weapon"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::UpdateJK2ForceHeal",
+              "descriptor": {
+                "file": "src/game/jkx/gamesys/PlayerForce.inl",
+                "function": "idPlayer::UpdateJK2ForceHeal",
+                "usr": "c:@S@idPlayer@F@UpdateJK2ForceHeal#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 179,
+                "column": 1,
+                "endLine": 203,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "07651c3ba5e92252f56f64b290f47896ba9582e58717d915be9fb4f550a8bc90",
+                "structure": "6d7f6f24436e3c8b62129c7ed62a3f0d96948fca5dff0f42ef55096300a574d3",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "buttons",
+                    "usr": "c:@S@usercmd_t@FI@buttons"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "usercmd",
+                    "usr": "c:@S@idPlayer@FI@usercmd"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BUTTON_ATTACK",
+                    "usr": "c:UsercmdGen.h@BUTTON_ATTACK"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BUTTON_ZOOM",
+                    "usr": "c:UsercmdGen.h@BUTTON_ZOOM"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "lastDmgTime",
+                    "usr": "c:@S@idPlayer@FI@lastDmgTime"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "lastDmgTime",
+                    "usr": "c:@S@idPlayer@FI@lastDmgTime"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forwardmove",
+                    "usr": "c:@S@usercmd_t@FI@forwardmove"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "usercmd",
+                    "usr": "c:@S@idPlayer@FI@usercmd"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "rightmove",
+                    "usr": "c:@S@usercmd_t@FI@rightmove"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "usercmd",
+                    "usr": "c:@S@idPlayer@FI@usercmd"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "upmove",
+                    "usr": "c:@S@usercmd_t@FI@upmove"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "usercmd",
+                    "usr": "c:@S@idPlayer@FI@usercmd"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "amount",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "maxHealth",
+                    "usr": "c:@S@idInventory@FI@maxHealth"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "inventory",
+                    "usr": "c:@S@idPlayer@FI@inventory"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "healed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "healed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "subsystem": "force",
+          "responsibility": "heal",
+          "id": "force.heal.sp.2",
+          "mode": "sp",
+          "label": "Health award and payment in UpdateJK2ForceHeal",
+          "relationship": "specialized",
+          "jk3": [
+            {
+              "symbol": "game/wp_saber.cpp:FP_MaxForceHeal"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::UpdateJK2ForceHeal",
+              "descriptor": {
+                "file": "src/game/jkx/gamesys/PlayerForce.inl",
+                "function": "idPlayer::UpdateJK2ForceHeal",
+                "usr": "c:@S@idPlayer@F@UpdateJK2ForceHeal#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 179,
+                "column": 1,
+                "endLine": 203,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "07651c3ba5e92252f56f64b290f47896ba9582e58717d915be9fb4f550a8bc90",
+                "structure": "6d7f6f24436e3c8b62129c7ed62a3f0d96948fca5dff0f42ef55096300a574d3",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "buttons",
+                    "usr": "c:@S@usercmd_t@FI@buttons"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "usercmd",
+                    "usr": "c:@S@idPlayer@FI@usercmd"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BUTTON_ATTACK",
+                    "usr": "c:UsercmdGen.h@BUTTON_ATTACK"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BUTTON_ZOOM",
+                    "usr": "c:UsercmdGen.h@BUTTON_ZOOM"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "lastDmgTime",
+                    "usr": "c:@S@idPlayer@FI@lastDmgTime"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "lastDmgTime",
+                    "usr": "c:@S@idPlayer@FI@lastDmgTime"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forwardmove",
+                    "usr": "c:@S@usercmd_t@FI@forwardmove"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "usercmd",
+                    "usr": "c:@S@idPlayer@FI@usercmd"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "rightmove",
+                    "usr": "c:@S@usercmd_t@FI@rightmove"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "usercmd",
+                    "usr": "c:@S@idPlayer@FI@usercmd"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "upmove",
+                    "usr": "c:@S@usercmd_t@FI@upmove"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "usercmd",
+                    "usr": "c:@S@idPlayer@FI@usercmd"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "amount",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "maxHealth",
+                    "usr": "c:@S@idInventory@FI@maxHealth"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "inventory",
+                    "usr": "c:@S@idPlayer@FI@inventory"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "healed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "remaining",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "healed",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "subsystem": "force",
+          "responsibility": "heal",
+          "id": "force.heal.mp.1",
+          "mode": "mp",
+          "label": "Health award and payment",
+          "relationship": "specialized",
+          "jk2": [
+            {
+              "symbol": "game/w_force.c:ForceHeal"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/w_force.c:ForceHeal"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ApplyForceImpulse",
+              "descriptor": {
+                "file": "src/game/jkx/mp/Player.cpp",
+                "function": "jkxMultiplayerPlayer::ApplyForceImpulse",
+                "usr": "c:@S@jkxMultiplayerPlayer@F@ApplyForceImpulse#I#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 2071,
+                "column": 1,
+                "endLine": 2123,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "d1c5859c76830753345bec8f2ee18596b995aa2f45d8f9198356aa740cb696b9",
+                "structure": "4c45e4fa51038ca3e49c5e20615fffd399e0f196541660503ac2467d4db0940c",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "spectating",
+                    "usr": "c:@S@idPlayer@FI@spectating"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "noclip",
+                    "usr": "c:@S@idPlayer@FI@noclip"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ArenaCampaignLocksPlayers",
+                    "usr": "c:@S@idMultiplayerGame@F@ArenaCampaignLocksPlayers#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "handUntil",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@handUntil"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gripUntil",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@gripUntil"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "lightningUntil",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@lightningUntil"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forcePower",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@forcePower"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "impulse",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "impulse",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ForceRank",
+                    "usr": "c:@S@jkxMultiplayerPlayer@F@ForceRank#*1C#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "pull",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "CanThrow",
+                    "usr": "c:@S@jkxMultiplayerPlayer@F@CanThrow#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ForceThrow",
+                    "usr": "c:@S@jkxMultiplayerPlayer@F@ForceThrow#I#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "pull",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ForceSpeed",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ForceRank",
+                    "usr": "c:@S@jkxMultiplayerPlayer@F@ForceRank#*1C#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "energy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "speedUntil",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@speedUntil"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "speedCancelTime",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@speedCancelTime"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "speedScale",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@speedScale"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ForceHeal",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ForceRank",
+                    "usr": "c:@S@jkxMultiplayerPlayer@F@ForceRank#*1C#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "maxHealth",
+                    "usr": "c:@S@idInventory@FI@maxHealth"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "inventory",
+                    "usr": "c:@S@idPlayer@FI@inventory"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "energy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "amount",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "isClient",
+                    "usr": "c:@S@idGameLocal@FI@isClient"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "amount",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "seeingImpulse",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GameVariant",
+                    "usr": "c:@S@idGameLocal@F@GameVariant#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JK3MP",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ForceSeeingJK3MP",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ForceRank",
+                    "usr": "c:@S@jkxMultiplayerPlayer@F@ForceRank#*1C#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "energy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "seeingUntil",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@seeingUntil"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idCVar@F@GetBool#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "d_predictionLog",
+                    "usr": "c:Player.cpp@d_predictionLog"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "isNewFrame",
+                    "usr": "c:@S@idGameLocal@FI@isNewFrame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "seeingUntil",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@seeingUntil"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "energy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ForceTelepathy",
+                    "usr": "c:@S@jkxMultiplayerPlayer@F@ForceTelepathy#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ForceRank",
+                    "usr": "c:@S@jkxMultiplayerPlayer@F@ForceRank#*1C#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idCVar@F@GetBool#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "d_predictionLog",
+                    "usr": "c:Player.cpp@d_predictionLog"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "life",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@life"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "framenum",
+                    "usr": "c:@S@idGameLocal@FI@framenum"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "isNewFrame",
+                    "usr": "c:@S@idGameLocal@FI@isNewFrame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "impulse",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "energy",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/jk2mp/ForcePowers.h:ForceHeal",
+              "descriptor": {
+                "file": "src/game/jkx/jk2mp/ForcePowers.h",
+                "function": "jkx::ForceHeal",
+                "usr": "c:@N@jkx@F@ForceHeal#I#I#I#&I#",
+                "kind": "Function",
+                "context": [],
+                "line": 32,
+                "column": 1,
+                "endLine": 39,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "0948aa955e8eb9ff97e7d2e47ed18de0caa587eb0808f983ba1191f505476d1c",
+                "structure": "a509f56915d305c291557028f8c01986b45d524aaa7bc27a2e4b9ef210288e7b",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "rank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "health",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "health",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "maximum",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "energy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "energy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "amount",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "maximum",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "health",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "amount",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "maximum",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "health",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "force.speed",
@@ -70177,6 +72509,727 @@
           "variants": [
             "jk3sp"
           ]
+        },
+        {
+          "subsystem": "force",
+          "responsibility": "speed",
+          "id": "force.speed.sp.2",
+          "mode": "sp",
+          "label": "Speed deadline and cancellation",
+          "relationship": "specialized",
+          "jk2": [
+            {
+              "symbol": "game/wp_saber.cpp:ForceSpeed"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/wp_saber.cpp:ForceSpeed"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::ForceSpeed",
+              "descriptor": {
+                "file": "src/game/jkx/gamesys/PlayerForce.inl",
+                "function": "idPlayer::ForceSpeed",
+                "usr": "c:@S@idPlayer@F@ForceSpeed#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 154,
+                "column": 1,
+                "endLine": 177,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "fbe28b1333e81bdc0fc54df3e0d029b55909d62bfbec2946a581705bde772238",
+                "structure": "2a9924a8138a34d3a0548b2a7274a52d93a1d9e98b4b863151bfb85587d03edc",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetGameTitle",
+                    "usr": "c:@S@idEntity@F@GetGameTitle#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAME_JK3",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "isMultiplayer",
+                    "usr": "c:@S@idGameLocal@FI@isMultiplayer"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "FtoiFast",
+                    "usr": "c:@S@idMath"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "subsystem": "force",
+          "responsibility": "speed",
+          "id": "force.speed.mp.1",
+          "mode": "mp",
+          "label": "Speed deadline and cancellation",
+          "relationship": "specialized",
+          "jk2": [
+            {
+              "symbol": "game/w_force.c:ForceSpeed"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/w_force.c:ForceSpeed"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ApplyForceImpulse",
+              "descriptor": {
+                "file": "src/game/jkx/mp/Player.cpp",
+                "function": "jkxMultiplayerPlayer::ApplyForceImpulse",
+                "usr": "c:@S@jkxMultiplayerPlayer@F@ApplyForceImpulse#I#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 2071,
+                "column": 1,
+                "endLine": 2123,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "d1c5859c76830753345bec8f2ee18596b995aa2f45d8f9198356aa740cb696b9",
+                "structure": "4c45e4fa51038ca3e49c5e20615fffd399e0f196541660503ac2467d4db0940c",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "spectating",
+                    "usr": "c:@S@idPlayer@FI@spectating"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "noclip",
+                    "usr": "c:@S@idPlayer@FI@noclip"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ArenaCampaignLocksPlayers",
+                    "usr": "c:@S@idMultiplayerGame@F@ArenaCampaignLocksPlayers#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "handUntil",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@handUntil"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gripUntil",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@gripUntil"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "lightningUntil",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@lightningUntil"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forcePower",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@forcePower"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "impulse",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "impulse",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ForceRank",
+                    "usr": "c:@S@jkxMultiplayerPlayer@F@ForceRank#*1C#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "pull",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "CanThrow",
+                    "usr": "c:@S@jkxMultiplayerPlayer@F@CanThrow#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ForceThrow",
+                    "usr": "c:@S@jkxMultiplayerPlayer@F@ForceThrow#I#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "pull",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ForceSpeed",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ForceRank",
+                    "usr": "c:@S@jkxMultiplayerPlayer@F@ForceRank#*1C#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "energy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "speedUntil",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@speedUntil"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "speedCancelTime",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@speedCancelTime"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "speedScale",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@speedScale"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ForceHeal",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ForceRank",
+                    "usr": "c:@S@jkxMultiplayerPlayer@F@ForceRank#*1C#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "maxHealth",
+                    "usr": "c:@S@idInventory@FI@maxHealth"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "inventory",
+                    "usr": "c:@S@idPlayer@FI@inventory"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "energy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "amount",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "isClient",
+                    "usr": "c:@S@idGameLocal@FI@isClient"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "amount",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "seeingImpulse",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GameVariant",
+                    "usr": "c:@S@idGameLocal@F@GameVariant#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JK3MP",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ForceSeeingJK3MP",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ForceRank",
+                    "usr": "c:@S@jkxMultiplayerPlayer@F@ForceRank#*1C#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "energy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "seeingUntil",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@seeingUntil"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idCVar@F@GetBool#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "d_predictionLog",
+                    "usr": "c:Player.cpp@d_predictionLog"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "isNewFrame",
+                    "usr": "c:@S@idGameLocal@FI@isNewFrame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "seeingUntil",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@seeingUntil"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "energy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ForceTelepathy",
+                    "usr": "c:@S@jkxMultiplayerPlayer@F@ForceTelepathy#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ForceRank",
+                    "usr": "c:@S@jkxMultiplayerPlayer@F@ForceRank#*1C#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idCVar@F@GetBool#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "d_predictionLog",
+                    "usr": "c:Player.cpp@d_predictionLog"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "life",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@life"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "framenum",
+                    "usr": "c:@S@idGameLocal@FI@framenum"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "isNewFrame",
+                    "usr": "c:@S@idGameLocal@FI@isNewFrame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "impulse",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "energy",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/jk2mp/ForcePowers.h:ForceSpeed",
+              "descriptor": {
+                "file": "src/game/jkx/jk2mp/ForcePowers.h",
+                "function": "jkx::ForceSpeed",
+                "usr": "c:@N@jkx@F@ForceSpeed#I#I#&I#S0_#S0_#&f#",
+                "kind": "Function",
+                "context": [],
+                "line": 48,
+                "column": 1,
+                "endLine": 64,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "f425bf17a749dab1d9d08e4fc068c6d175b1799745f668fe233090bd73016029",
+                "structure": "580c9f8de7815bb6180a29fd733f96fc48acd77154f3bb143bf627ebf755ae12",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "SpeedActive",
+                    "usr": "c:@N@jkx@F@SpeedActive#I#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "until",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cancelTime",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "until",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "energy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "energy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cancelTime",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "until",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "now",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "scale",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
         }
       ],
       "weight": 2,
@@ -70188,7 +73241,28 @@
       },
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "Speed deadline and cancellation. ForceSpeed",
+              "evidence": "jkx-force-source-inventory.md#force-speed",
+              "bindings": {
+                "game/wp_saber.cpp:ForceSpeed": [
+                  "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::ForceSpeed"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Outcast checks paired state, rank, expiration and cost before writing the scaled deadline and regen delay.",
+              "evidence": "jkx-force-source-inventory.md#force-speed"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "An active cast cannot restart through this entry.",
+              "evidence": "jkx-force-source-inventory.md#force-speed"
+            }
+          },
           "decisionOwner": "JKX",
           "source": [
             "game/wp_saber.cpp:ForceSpeed"
@@ -70207,7 +73281,29 @@
           ]
         },
         "jk2mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "split",
+              "notes": "Speed deadline and cancellation. ApplyForceImpulse / ForceSpeed",
+              "evidence": "jkx-force-source-inventory.md#force-speed",
+              "bindings": {
+                "game/w_force.c:ForceSpeed": [
+                  "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ApplyForceImpulse",
+                  "src/game/jkx/jk2mp/ForcePowers.h:ForceSpeed"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Impulse 56 shares activation and replay. BeginMove clears expired speed.",
+              "evidence": "jkx-force-source-inventory.md#force-speed"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "Rank duration is 10, 15 or 20 seconds. An active cast may cancel strictly after 1500 ms even with less than 50 energy.",
+              "evidence": "jkx-force-source-inventory.md#force-speed"
+            }
+          },
           "decisionOwner": "JKX",
           "source": [
             "game/w_force.c:ForceSpeed"
@@ -70236,7 +73332,28 @@
           }
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "Speed deadline and cancellation. ForceSpeed",
+              "evidence": "jkx-force-source-inventory.md#force-speed",
+              "bindings": {
+                "game/wp_saber.cpp:ForceSpeed": [
+                  "src/game/jkx/gamesys/PlayerForce.inl:idPlayer::ForceSpeed"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Academy tests cancellation before charging. A new cast records start and a 500 or 1500 ms minimum according to other campaign powers.",
+              "evidence": "jkx-force-source-inventory.md#force-speed"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "Check equality and the first millisecond after deactivation, including a depleted caster.",
+              "evidence": "jkx-force-source-inventory.md#force-speed"
+            }
+          },
           "source": [
             "game/wp_saber.cpp:ForceSpeed"
           ],
@@ -70255,18 +73372,45 @@
           ]
         },
         "jk3mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "split",
+              "notes": "Speed deadline and cancellation. ApplyForceImpulse / ForceSpeed",
+              "evidence": "jkx-force-source-inventory.md#force-speed",
+              "bindings": {
+                "game/w_force.c:ForceSpeed": [
+                  "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ApplyForceImpulse",
+                  "src/game/jkx/jk2mp/ForcePowers.h:ForceSpeed"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Academy uses the same 50-energy activation and strict cancellation deadline.",
+              "evidence": "jkx-force-source-inventory.md#force-speed"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "Durations agree with WP_ForcePowerStart. The Raven Siege objective-item prohibition is absent in this shared helper.",
+              "evidence": "jkx-force-source-inventory.md#force-speed"
+            }
+          },
           "source": [
             "game/w_force.c:ForceSpeed"
           ],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
+          "classification": "specialized",
+          "notes": "Durations agree with WP_ForcePowerStart. The Raven Siege objective-item prohibition is absent in this shared helper.",
           "status": {
-            "duration": "open",
-            "cancel": "open",
-            "expiry": "open"
+            "duration": "partial",
+            "cancel": "partial",
+            "expiry": "partial"
           },
-          "reference": "jkx-force-source-inventory.md"
+          "reference": "jkx-force-source-inventory.md#force-speed",
+          "owner": "src/game/jkx/jk2mp/ForcePowers.h:ForceSpeed",
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "game/w_force.c:ForceSpeed"
+          ]
         }
       }
     },
@@ -296405,30 +299549,112 @@
       ]
     },
     {
-      "id": "force.team-heal", "weight": 1, "area": "force",
-      "outcomes": {"activate": "Restore nearby teammatesÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ health"},
+      "id": "force.team-heal",
+      "weight": 1,
+      "area": "force",
+      "outcomes": {
+        "activate": "Restore nearby teammatesÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ health"
+      },
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "This responsibility concerns multiplayer match rules only.",
+              "evidence": "jkx-force-source-inventory.md#force-team-heal"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this SP route. This responsibility concerns multiplayer match rules only.",
+              "evidence": "jkx-force-source-inventory.md#force-team-heal"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "This responsibility concerns multiplayer match rules only.",
+              "evidence": "jkx-force-source-inventory.md#force-team-heal"
+            }
+          },
           "excluded": "This responsibility concerns multiplayer match rules only.",
           "reference": "jkx-force-source-inventory.md"
         },
         "jk2mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "source": ["game/w_force.c:ForceTeamHeal"],
+          "reconciliation": {
+            "structure": {
+              "result": "missing",
+              "notes": "ForceTeamHeal recipients. No executable counterpart in this variant.",
+              "evidence": "jkx-force-source-inventory.md#force-team-heal",
+              "bindings": {
+                "game/w_force.c:ForceTeamHeal": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Raven dispatches this team power. JKX PerformImpulse admits only Academy for the team pair.",
+              "evidence": "jkx-force-source-inventory.md#force-team-heal"
+            },
+            "behavior": {
+              "result": "missing",
+              "notes": "Outcast teammates receive no health from this path.",
+              "evidence": "jkx-force-source-inventory.md#force-team-heal"
+            }
+          },
+          "source": [
+            "game/w_force.c:ForceTeamHeal"
+          ],
           "classification": "specialized",
           "notes": "No multiplayer team healing action.",
-          "status": {"activate": "missing"},
+          "status": {
+            "activate": "missing"
+          },
           "reference": "jkx-mp-sourcemap.md#gameplay-implications",
-          "reviewed": ["game/w_force.c:ForceTeamHeal"]
+          "reviewed": [
+            "game/w_force.c:ForceTeamHeal"
+          ]
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "This responsibility concerns multiplayer match rules only.",
+              "evidence": "jkx-force-source-inventory.md#force-team-heal"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this SP route. This responsibility concerns multiplayer match rules only.",
+              "evidence": "jkx-force-source-inventory.md#force-team-heal"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "This responsibility concerns multiplayer match rules only.",
+              "evidence": "jkx-force-source-inventory.md#force-team-heal"
+            }
+          },
           "excluded": "This responsibility concerns multiplayer match rules only.",
           "reference": "jkx-force-source-inventory.md"
         },
         "jk3mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "ForceTeamHeal recipients. ForceTeamPower",
+              "evidence": "jkx-force-source-inventory.md#force-team-heal",
+              "bindings": {
+                "game/w_force.c:ForceTeamHeal": [
+                  "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ForceTeamPower"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "The server filters teammates by instance, life, capacity, radius and PVS. The accepted count sets the award before any debit.",
+              "evidence": "jkx-force-source-inventory.md#force-team-heal"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "Restore health up to its cap and set a two-second cooldown. Confirm no charge for zero recipients and check multi-recipient event feedback separately.",
+              "evidence": "jkx-force-source-inventory.md#force-team-heal"
+            }
+          },
           "source": [
             "game/w_force.c:ForceTeamHeal"
           ],
@@ -296445,35 +299671,834 @@
           "fixture": "tools/tests/jkx_mp_prediction.py",
           "gameplay": {
             "activate": "recorded"
-          }
+          },
+          "reviewed": [
+            "game/w_force.c:ForceTeamHeal"
+          ]
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "force",
+          "responsibility": "team-heal",
+          "id": "force.team-heal.mp.1",
+          "mode": "mp",
+          "label": "ForceTeamHeal recipients",
+          "relationship": "specialized",
+          "jk3": [
+            {
+              "symbol": "game/w_force.c:ForceTeamHeal"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ForceTeamPower",
+              "descriptor": {
+                "file": "src/game/jkx/mp/Player.cpp",
+                "function": "jkxMultiplayerPlayer::ForceTeamPower",
+                "usr": "c:@S@jkxMultiplayerPlayer@F@ForceTeamPower#b#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 2020,
+                "column": 1,
+                "endLine": 2069,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "7f7c2886497d0621602b911a3c451da22ae2709ce07825291ac2c7caffb862ab",
+                "structure": "edd2ee415943ef8c36372bdfed746cb9378468c424bff81d10ca227ad506cbea",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "isClient",
+                    "usr": "c:@S@idGameLocal@FI@isClient"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsTeamGame",
+                    "usr": "c:@S@idGameLocal@F@IsTeamGame#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spectating",
+                    "usr": "c:@S@idPlayer@FI@spectating"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "noclip",
+                    "usr": "c:@S@idPlayer@FI@noclip"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ArenaCampaignLocksPlayers",
+                    "usr": "c:@S@idMultiplayerGame@F@ArenaCampaignLocksPlayers#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsInVehicle",
+                    "usr": "c:@S@idActor@F@IsInVehicle#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ForceRank",
+                    "usr": "c:@S@jkxMultiplayerPlayer@F@ForceRank#*1C#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "heal",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "CanUseTeamPower",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forcePower",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@forcePower"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "teamPowerReady",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@teamPowerReady"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetOrigin",
+                    "usr": "c:@S@idPhysics@F@GetOrigin#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TeamPowerRadius",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetupCurrentPVS",
+                    "usr": "c:@S@idPVS@F@SetupCurrentPVS#&1$@S@idVec3#$@EA@pvsType_t#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "pvs",
+                    "usr": "c:@S@idGameLocal@FI@pvs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "origin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idStaticList",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "numClients",
+                    "usr": "c:@S@idGameLocal@FI@numClients"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetClientByNum",
+                    "usr": "c:@S@idGameLocal@F@GetClientByNum#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@jkxMultiplayerPlayer"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInstance",
+                    "usr": "c:@S@idEntity@F@GetInstance#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInstance",
+                    "usr": "c:@S@idEntity@F@GetInstance#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spectating",
+                    "usr": "c:@S@idPlayer@FI@spectating"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "heal",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "maxHealth",
+                    "usr": "c:@S@idInventory@FI@maxHealth"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "inventory",
+                    "usr": "c:@S@idPlayer@FI@inventory"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forcePower",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@forcePower"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetOrigin",
+                    "usr": "c:@S@idPhysics@F@GetOrigin#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "LengthSqr",
+                    "usr": "c:@S@idVec3@F@LengthSqr#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator-",
+                    "usr": "c:@S@idVec3@F@operator-#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "position",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "origin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Square",
+                    "usr": "c:@FT@>1#TSquare#t0.0#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "radius",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "InCurrentPVS",
+                    "usr": "c:@S@idPVS@F@InCurrentPVS#$@S@pvsHandle_s#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "pvs",
+                    "usr": "c:@S@idGameLocal@FI@pvs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "pvsHandle_s",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "pvs",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "position",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Append",
+                    "usr": "c:@ST>2#T#NI@idStaticList@F@Append#&1t0.0#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "recipients",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FreeCurrentPVS",
+                    "usr": "c:@S@idPVS@F@FreeCurrentPVS#$@S@pvsHandle_s#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "pvs",
+                    "usr": "c:@S@idGameLocal@FI@pvs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "pvsHandle_s",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "pvs",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TeamPowerAmount",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Num",
+                    "usr": "c:@ST>2#T#NI@idStaticList@F@Num#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "recipients",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "amount",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forcePower",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@forcePower"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TeamPowerCost",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "teamPowerReady",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@teamPowerReady"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Num",
+                    "usr": "c:@ST>2#T#NI@idStaticList@F@Num#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "recipients",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@ST>2#T#NI@idStaticList@F@operator[]#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "recipients",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "heal",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forcePower",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@forcePower"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "resource",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "resource",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Min",
+                    "usr": "c:@FT@>1#TMin#t0.0#S0_#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "heal",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "maxHealth",
+                    "usr": "c:@S@idInventory@FI@maxHealth"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "inventory",
+                    "usr": "c:@S@idPlayer@FI@inventory"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "before",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "amount",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idCVar@F@GetBool#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "d_predictionLog",
+                    "usr": "c:Player.cpp@d_predictionLog"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "heal",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forcePower",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@forcePower"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "before",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "resource",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Num",
+                    "usr": "c:@ST>2#T#NI@idStaticList@F@Num#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "recipients",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
-      "id": "force.team-energy", "weight": 1, "area": "force",
-      "outcomes": {"activate": "Replenish teammatesÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ Force energy"},
+      "id": "force.team-energy",
+      "weight": 1,
+      "area": "force",
+      "outcomes": {
+        "activate": "Replenish teammatesÃƒÂ¢Ã¢â€šÂ¬Ã¢â€žÂ¢ Force energy"
+      },
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "This responsibility concerns multiplayer match rules only.",
+              "evidence": "jkx-force-source-inventory.md#force-team-energy"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this SP route. This responsibility concerns multiplayer match rules only.",
+              "evidence": "jkx-force-source-inventory.md#force-team-energy"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "This responsibility concerns multiplayer match rules only.",
+              "evidence": "jkx-force-source-inventory.md#force-team-energy"
+            }
+          },
           "excluded": "This responsibility concerns multiplayer match rules only.",
           "reference": "jkx-force-source-inventory.md"
         },
         "jk2mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "source": ["game/w_force.c:ForceTeamForceReplenish"],
+          "reconciliation": {
+            "structure": {
+              "result": "missing",
+              "notes": "ForceTeamForceReplenish recipients. No executable counterpart in this variant.",
+              "evidence": "jkx-force-source-inventory.md#force-team-energy",
+              "bindings": {
+                "game/w_force.c:ForceTeamForceReplenish": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Raven dispatches this team power. JKX PerformImpulse admits only Academy for the team pair.",
+              "evidence": "jkx-force-source-inventory.md#force-team-energy"
+            },
+            "behavior": {
+              "result": "missing",
+              "notes": "Outcast teammates receive no Force from this path.",
+              "evidence": "jkx-force-source-inventory.md#force-team-energy"
+            }
+          },
+          "source": [
+            "game/w_force.c:ForceTeamForceReplenish"
+          ],
           "classification": "specialized",
           "notes": "No multiplayer team energy transfer.",
-          "status": {"activate": "missing"},
+          "status": {
+            "activate": "missing"
+          },
           "reference": "jkx-mp-sourcemap.md#gameplay-implications",
-          "reviewed": ["game/w_force.c:ForceTeamForceReplenish"]
+          "reviewed": [
+            "game/w_force.c:ForceTeamForceReplenish"
+          ]
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "This responsibility concerns multiplayer match rules only.",
+              "evidence": "jkx-force-source-inventory.md#force-team-energy"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Outside this SP route. This responsibility concerns multiplayer match rules only.",
+              "evidence": "jkx-force-source-inventory.md#force-team-energy"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "This responsibility concerns multiplayer match rules only.",
+              "evidence": "jkx-force-source-inventory.md#force-team-energy"
+            }
+          },
           "excluded": "This responsibility concerns multiplayer match rules only.",
           "reference": "jkx-force-source-inventory.md"
         },
         "jk3mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "ForceTeamForceReplenish recipients. ForceTeamPower",
+              "evidence": "jkx-force-source-inventory.md#force-team-energy",
+              "bindings": {
+                "game/w_force.c:ForceTeamForceReplenish": [
+                  "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ForceTeamPower"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "The server filters teammates by instance, life, capacity, radius and PVS. The accepted count sets the award before any debit.",
+              "evidence": "jkx-force-source-inventory.md#force-team-energy"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "Restore Force up to its cap and set a two-second cooldown. Confirm no charge for zero recipients and check multi-recipient event feedback separately.",
+              "evidence": "jkx-force-source-inventory.md#force-team-energy"
+            }
+          },
           "source": [
             "game/w_force.c:ForceTeamForceReplenish"
           ],
@@ -296490,9 +300515,726 @@
           "fixture": "tools/tests/jkx_mp_prediction.py",
           "gameplay": {
             "activate": "recorded"
-          }
+          },
+          "reviewed": [
+            "game/w_force.c:ForceTeamForceReplenish"
+          ]
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "force",
+          "responsibility": "team-energy",
+          "id": "force.team-energy.mp.1",
+          "mode": "mp",
+          "label": "ForceTeamForceReplenish recipients",
+          "relationship": "specialized",
+          "jk3": [
+            {
+              "symbol": "game/w_force.c:ForceTeamForceReplenish"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ForceTeamPower",
+              "descriptor": {
+                "file": "src/game/jkx/mp/Player.cpp",
+                "function": "jkxMultiplayerPlayer::ForceTeamPower",
+                "usr": "c:@S@jkxMultiplayerPlayer@F@ForceTeamPower#b#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 2020,
+                "column": 1,
+                "endLine": 2069,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "7f7c2886497d0621602b911a3c451da22ae2709ce07825291ac2c7caffb862ab",
+                "structure": "edd2ee415943ef8c36372bdfed746cb9378468c424bff81d10ca227ad506cbea",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "isClient",
+                    "usr": "c:@S@idGameLocal@FI@isClient"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsTeamGame",
+                    "usr": "c:@S@idGameLocal@F@IsTeamGame#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spectating",
+                    "usr": "c:@S@idPlayer@FI@spectating"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "noclip",
+                    "usr": "c:@S@idPlayer@FI@noclip"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ArenaCampaignLocksPlayers",
+                    "usr": "c:@S@idMultiplayerGame@F@ArenaCampaignLocksPlayers#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsInVehicle",
+                    "usr": "c:@S@idActor@F@IsInVehicle#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ForceRank",
+                    "usr": "c:@S@jkxMultiplayerPlayer@F@ForceRank#*1C#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "heal",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "CanUseTeamPower",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forcePower",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@forcePower"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "teamPowerReady",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@teamPowerReady"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetOrigin",
+                    "usr": "c:@S@idPhysics@F@GetOrigin#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TeamPowerRadius",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetupCurrentPVS",
+                    "usr": "c:@S@idPVS@F@SetupCurrentPVS#&1$@S@idVec3#$@EA@pvsType_t#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "pvs",
+                    "usr": "c:@S@idGameLocal@FI@pvs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "origin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idStaticList",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "numClients",
+                    "usr": "c:@S@idGameLocal@FI@numClients"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetClientByNum",
+                    "usr": "c:@S@idGameLocal@F@GetClientByNum#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@jkxMultiplayerPlayer"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInstance",
+                    "usr": "c:@S@idEntity@F@GetInstance#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInstance",
+                    "usr": "c:@S@idEntity@F@GetInstance#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spectating",
+                    "usr": "c:@S@idPlayer@FI@spectating"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "other",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "heal",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "maxHealth",
+                    "usr": "c:@S@idInventory@FI@maxHealth"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "inventory",
+                    "usr": "c:@S@idPlayer@FI@inventory"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forcePower",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@forcePower"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetOrigin",
+                    "usr": "c:@S@idPhysics@F@GetOrigin#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "LengthSqr",
+                    "usr": "c:@S@idVec3@F@LengthSqr#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator-",
+                    "usr": "c:@S@idVec3@F@operator-#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "position",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "origin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Square",
+                    "usr": "c:@FT@>1#TSquare#t0.0#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "radius",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "InCurrentPVS",
+                    "usr": "c:@S@idPVS@F@InCurrentPVS#$@S@pvsHandle_s#&1$@S@idVec3#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "pvs",
+                    "usr": "c:@S@idGameLocal@FI@pvs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "pvsHandle_s",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "pvs",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "position",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Append",
+                    "usr": "c:@ST>2#T#NI@idStaticList@F@Append#&1t0.0#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "recipients",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FreeCurrentPVS",
+                    "usr": "c:@S@idPVS@F@FreeCurrentPVS#$@S@pvsHandle_s#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "pvs",
+                    "usr": "c:@S@idGameLocal@FI@pvs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "pvsHandle_s",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "pvs",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TeamPowerAmount",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Num",
+                    "usr": "c:@ST>2#T#NI@idStaticList@F@Num#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "recipients",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "amount",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forcePower",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@forcePower"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TeamPowerCost",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "rank",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "teamPowerReady",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@teamPowerReady"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Num",
+                    "usr": "c:@ST>2#T#NI@idStaticList@F@Num#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "recipients",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@ST>2#T#NI@idStaticList@F@operator[]#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "recipients",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "heal",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forcePower",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@forcePower"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "resource",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "resource",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Min",
+                    "usr": "c:@FT@>1#TMin#t0.0#S0_#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "heal",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "maxHealth",
+                    "usr": "c:@S@idInventory@FI@maxHealth"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "inventory",
+                    "usr": "c:@S@idPlayer@FI@inventory"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "before",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "amount",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idCVar@F@GetBool#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "d_predictionLog",
+                    "usr": "c:Player.cpp@d_predictionLog"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "heal",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forcePower",
+                    "usr": "c:@N@jkx@S@predictionState_t@FI@forcePower"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "predicted",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@predicted"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "before",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "resource",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Num",
+                    "usr": "c:@ST>2#T#NI@idStaticList@F@Num#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "recipients",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "force.seeing", "weight": 1, "area": "force",
