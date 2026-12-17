@@ -56,7 +56,9 @@ struct image_t {
 	const char *source;
 };
 
-const image_t images[] = { { "gfx/effects/fire2", "gfx/effects/fire2.jpg" },
+const image_t images[] = { { "gfx/effects/gcircle", "gfx/effects/gcircle.tga" },
+						   { "gfx/misc/spikeb", "gfx/effects/spikeb.jpg" },
+						   { "gfx/effects/fire2", "gfx/effects/fire2.jpg" },
 						   { "gfx/effects/fire3", "gfx/effects/fire3.jpg" },
 						   { "gfx/effects/fire4", "gfx/effects/fire4.jpg" },
 						   { "gfx/misc/black_smoke2", "gfx/effects/black_smoke2.tga" },
@@ -285,11 +287,11 @@ bool Environment( assetSet_t &assets ) {
 			return false;
 		}
 		materials += "jk3/env/" + material + "\n{\ntranslucent\nnoShadows\ntwoSided\n{\nblend ";
-		materials += leaf.Find( ".tga" ) >= 0 ? "blend" : "add";
+		materials += leaf.Find( ".tga" ) >= 0 && material != "gcircle" ? "blend" : "add";
 		materials += "\nmap " + path + "\nclamp\nvertexColor\n}\n}\n";
 	}
-	const char *effects[] = { "fire_wall",	"waterfall_mist", "waterfall_splash",
-							  "boba/fthrw", "boba/jetsp",	  "rockettrooper/flamenew" };
+	const char *effects[] = { "howler/sonic", "fire_wall",	"waterfall_mist",		 "waterfall_splash",
+							  "boba/fthrw",	  "boba/jetsp", "rockettrooper/flamenew" };
 	for ( const char *name : effects ) {
 		idList<byte> data;
 		idStr		 leaf = name;
@@ -799,6 +801,14 @@ bool Actor( const idStr &role, const idStr &actor, idStr &out, const idStrList *
 		}
 		if ( !BindClip( out, alias, path ) ) {
 			return false;
+		}
+	}
+	if ( !cinematic && library.FindKey( "BOTH_SONICPAIN_START" ) ) {
+		const char *sonic[] = { "BOTH_SONICPAIN_START", "BOTH_SONICPAIN_HOLD" };
+		for ( const char *pose : sonic ) {
+			if ( !BindClip( out, pose, library.GetString( pose ) ) ) {
+				return false;
+			}
 		}
 	}
 	if ( infantry && library.FindKey( "BOTH_MELEE1" ) &&
@@ -1460,6 +1470,93 @@ bool CeremonyCast( assetSet_t &assets, bool plan ) {
 	return WriteText( "def/jk3_academy1_cast.def", out );
 }
 
+// Academy's Howler uses lower-body sound events even on full-body clips.
+static bool HowlerSounds( assetSet_t &assets, bool plan, idStr &output ) {
+	struct group_t {
+		const char *name;
+		int			first;
+		int			last;
+	};
+
+	const group_t groups[] = {
+		{ "howl", 0, 0 },		 { "attack1", 0, 0 },	  { "attack2", 0, 0 },	 { "howler_bodyfall", 0, 0 },
+		{ "swipe", 1, 3 },		 { "howler_step", 1, 4 }, { "pant", 1, 3 },		 { "2ft_land", 1, 3 },
+		{ "idle_hiss", 1, 2 },	 { "howl_talk", 1, 5 },	  { "howl_yell", 1, 5 }, { "misc/death", 1, 3 },
+		{ "misc/pain", 25, 100 } };
+	idStr shaders;
+	for ( const group_t &group : groups ) {
+		idStr key = group.name;
+		key.StripPath( );
+		shaders += "jk3/howler/" + key + "\n{\nminDistance 60\nmaxDistance 1024\n";
+		for ( int i = group.first; i <= group.last; i += group.first == 25 ? 25 : 1 ) {
+			const idStr		 suffix = i ? va( "%d", i ) : "";
+			const idStr		 source = idStr( "sound/chars/howler/" ) + group.name + suffix + ".mp3";
+			const idStr		 name	= "y1b_howler_" + key + suffix;
+			assetReference_t ref;
+			if ( !assets.Find( source, ref ) ) {
+				common->Warning( "Missing Howler sound %s", source.c_str( ) );
+				return false;
+			}
+			if ( plan ) {
+				output += "sound " + source + " " + name + "\n";
+			}
+			shaders += "sound/jk3/" + name + ".wav\n";
+		}
+		shaders += "}\n";
+	}
+	return plan || WriteText( "sound/jk3_howler.sndshd", shaders );
+}
+
+static bool HowlerAnimations( assetSet_t &assets, idStr &out ) {
+	idList<byte> bytes;
+	const char	*path = "models/players/howler/animevents.cfg";
+	if ( !Source( assets, path, bytes ) ) {
+		return false;
+	}
+	idLexer lex( ( const char * )bytes.Ptr( ), bytes.Num( ) - 1, path, lexerFlags );
+	idToken token;
+	idDict	frames;
+	if ( !lex.ExpectTokenString( "LOWEREVENTS" ) || !lex.ExpectTokenString( "{" ) ) {
+		return false;
+	}
+	while ( lex.ReadToken( &token ) && token != "}" ) {
+		const idStr pose = token;
+		if ( !lex.ExpectTokenString( "AEV_SOUND" ) ) {
+			return false;
+		}
+		const int frame = lex.ParseInt( );
+		idStr	  line;
+		lex.ReadRestOfLine( line );
+		idStr key;
+		line.ExtractFileBase( key );
+		key.Replace( "%d", "" );
+		if ( frame < 0 || key.IsEmpty( ) || lex.HadError( ) ) {
+			return false;
+		}
+		// Q4 frame commands are one-based. The walk's closing sample aliases
+		// the first frame and cannot carry a frame command itself.
+		const int	eventFrame = pose == "BOTH_WALK1" && frame == 15 ? 1 : frame + 1;
+		const idStr command	   = va( "frame %d sound_body jk3/howler/%s\n", eventFrame, key.c_str( ) );
+		frames.Set( pose, idStr( frames.GetString( pose ) ) + command );
+	}
+	if ( token != "}" ) {
+		return false;
+	}
+	const char *anims[][ 2 ] = { { "walk", "BOTH_WALK1" },			 { "run", "BOTH_RUN1" },
+								 { "pain", "BOTH_PAIN1" },			 { "death", "BOTH_DEATH1" },
+								 { "melee_attack", "BOTH_ATTACK1" }, { "tongue", "BOTH_ATTACK2" },
+								 { "howl", "BOTH_GESTURE1" },		 { "jump", "BOTH_JUMP1" } };
+	for ( const char *const( &anim )[ 2 ] : anims ) {
+		idStr stem = anim[ 1 ];
+		stem.ToLower( );
+		out += va( "anim %s models/jk3/y1b_howler_%s.md5anim\n", anim[ 0 ], stem.c_str( ) );
+		if ( frames.FindKey( anim[ 1 ] ) ) {
+			out += idStr( "{\n" ) + frames.GetString( anim[ 1 ] ) + "}\n";
+		}
+	}
+	return true;
+}
+
 bool FollowupCast( assetSet_t &assets, bool plan ) {
 	idStrList clips;
 	if ( !Animations( assets, false, clips, true ) ) {
@@ -1488,7 +1585,9 @@ bool FollowupCast( assetSet_t &assets, bool plan ) {
 			   "y1b_trooper_run BOTH_RUN1 200\n";
 		out += "skeletal-skin models/players/howler/model.glm models/players/howler/howler.gla "
 			   "models/players/howler/model_default.skin y1b_howler\n";
-		out += "sound sound/chars/howler/howl.mp3 y1b_howler_howl\n";
+		if ( !HowlerSounds( assets, true, out ) ) {
+			return false;
+		}
 		const char *poses[] = { "BOTH_STAND1",	"BOTH_WALK1",	"BOTH_RUN1",	 "BOTH_PAIN1", "BOTH_DEATH1",
 								"BOTH_ATTACK1", "BOTH_ATTACK2", "BOTH_GESTURE1", "BOTH_JUMP1" };
 		for ( const char *pose : poses ) {
@@ -1543,19 +1642,19 @@ bool FollowupCast( assetSet_t &assets, bool plan ) {
 	// Academy's NPC origin is 24 units above the hull floor (DEFAULT_MINS_2).
 	out += "model y1b_howler_model\n{\nmesh models/jk3/y1b_howler.md5mesh\noffset ( 0 0 24 )\n"
 		   "anim idle models/jk3/y1b_howler_both_stand1.md5anim\n"
-		   "anim ik_pose models/jk3/y1b_howler_both_stand1.md5anim\n"
-		   "anim walk models/jk3/y1b_howler_both_walk1.md5anim\n"
-		   "anim run models/jk3/y1b_howler_both_run1.md5anim\n"
-		   "anim pain models/jk3/y1b_howler_both_pain1.md5anim\n"
-		   "anim death models/jk3/y1b_howler_both_death1.md5anim\n"
-		   "anim melee_attack models/jk3/y1b_howler_both_attack1.md5anim\n"
-		   "anim tongue models/jk3/y1b_howler_both_attack2.md5anim\n"
-		   "anim howl models/jk3/y1b_howler_both_gesture1.md5anim\n"
-		   "anim jump models/jk3/y1b_howler_both_jump1.md5anim\n}\n"
+		   "anim ik_pose models/jk3/y1b_howler_both_stand1.md5anim\n";
+	if ( !HowlerSounds( assets, false, out ) || !HowlerAnimations( assets, out ) ) {
+		return false;
+	}
+	out += "}\n"
 		   "entityDef damage_howler\n{\n\"damage\" \"1\"\n\"knockback\" \"0\"\n\"noDifficultyScale\" \"1\"\n"
 		   "\"noDynamicProtection\" \"1\"\n}\n"
 		   "entityDef academy_howler\n{\n\"spawnclass\" \"jkxHowler\"\n\"title\" \"jk3\"\n"
-		   "\"snd_howl\" \"sound/jk3/y1b_howler_howl.wav\"\n\"aggression\" \"3\"\n\"turn_rate\" \"60\"\n"
+		   "\"snd_howl\" \"jk3/howler/howl\"\n\"snd_death\" \"jk3/howler/death\"\n\"snd_pain\" \"jk3/howler/pain\"\n"
+		   "\"snd_hiss\" \"jk3/howler/idle_hiss\"\n\"snd_talk\" \"jk3/howler/howl_talk\"\n\"snd_yell\" "
+		   "\"jk3/howler/howl_yell\"\n"
+		   "\"fx_sonic\" \"effects/jk3/howler/sonic\"\n\"death_anim\" \"death\"\n\"death_af\" "
+		   "\"jk3_howler\"\n\"death_af_base_joint\" \"model_root\"\n\"aggression\" \"3\"\n\"turn_rate\" \"60\"\n"
 		   "\"model\" \"y1b_howler_model\"\n\"npc_class\" \"howler\"\n\"team\" \"1\"\n"
 		   "\"health\" \"60\"\n\"use_aas\" \"aas32\"\n\"mins\" \"-16 -16 0\"\n\"maxs\" \"16 16 32\"\n"
 		   "\"ik_numLegs\" \"0\"\n\"walk_speed\" \"100\"\n\"run_speed\" \"300\"\n}\n"

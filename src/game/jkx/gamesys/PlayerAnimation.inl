@@ -396,6 +396,10 @@ void idPlayer::UpdateAnimState( ) {
 				spawnArgs.Delete( "saberThrowLegEnd" );
 			}
 		}
+		if ( gameLocal.time < spawnArgs.GetInt( "sonicPainUntil" ) &&
+			 !idStr::Icmpn( animator.CurrentAnim( channel )->AnimFullName( ), "BOTH_SONICPAIN_", 15 ) ) {
+			continue;
+		}
 		if ( gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) &&
 			 ( torsoChannel || spawnArgs.GetInt( "gripRank" ) > 1 ) ) {
 			continue;

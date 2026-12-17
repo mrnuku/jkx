@@ -6,6 +6,8 @@ class jkxHowler : public jkxNPC {
 public:
 	CLASS_PROTOTYPE( jkxHowler );
 	CLASS_STATES_PROTOTYPE( jkxHowler );
+	void Think( ) override;
+	void PlayPainSound( int damage ) override;
 	bool Pain( idEntity *inflictor, idEntity *attacker, int damage, const idVec3 &dir, int location ) override;
 
 private:
@@ -16,6 +18,8 @@ private:
 	bool TryJump( const idVec3 &offset );
 	bool EnemyDown( ) const;
 	void Howl( );
+	void SpeakHowler( );
+	void StopHowl( );
 	bool Bolt( const char *name, idVec3 &origin );
 	void Gait( const char *name );
 };

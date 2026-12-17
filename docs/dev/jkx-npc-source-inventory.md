@@ -346,6 +346,12 @@ Staged Yavin1b, medium, tools/tests/jkx_academy_infantry.py. The stationary targ
 
 ### Academy Howler combat
 
+**2026-12-17 · Death handoff.** The waterfall pair reached frame 27 of the death clip. The native AF inverse transform previously subtracted a model-space offset in world space, shifting joints by up to 31.55 units. With the correction limited to authored reference poses, actors 194 and 195 handed off all 62 joints once each with maximum position errors of 0.000288 and 0.000261 units. The first tree and both deaths advanced the counter from 3 to 0 and released the puzzle.
+
+**2026-12-17 · Sonic attack, sound and death.** Academy's [Howler_Howl](../../references/OpenJK/code/game/AI_Howler.cpp#L262) maps to [Howl](../../src/game/jkx/jk3sp/ai/Howler.cpp "jkxHowler::Howl"). During the gesture the actor starts a tongue-bound sonic effect and voice once. Jaw distance gates the reaction at 128 units (256 for spawn flag 1), with a skill-dependent damage roll inside half that radius. Other Howlers are immune. Compatible victims play the sonic start and hold clips. The native followup cast imports 36 samples and 14 animation sound events. The environment pass supplies the two sonic particle layers and character bindings supply the victim clips.
+
+On staged Vulkan Yavin1b, actor 194 started the effect and a 6243 ms sound. Jaden played BOTH_SONICPAIN_START on both channels and entered BOTH_SONICPAIN_HOLD. The run was muted. Loudness, exact particle motion and all victim interruption cases remain unqualified. The eight-body articulated figure is a JKX addition after Academy's BOTH_DEATH1.
+
 **2026-12-17 · Yavin1b model placement.** The native followup cast now raises the Howler model origin 24 units above the Q4 hull floor to match Academy's `DEFAULT_MINS_2`. Replaying the same waterfall quicksave before and after conversion kept actors 194 and 195 at Z 184.08 and 184.05 during `howl`. Both bodies cleared the rock in first and third person. The companion fixture checks the staged offset. This comparison covers placement during the howl, leaving pursuit and attack timing unchanged.
 
 Academy's [Howler controller](../../references/OpenJK/code/game/AI_Howler.cpp#L591) checks an ongoing attack before considering another movement decision. Outcast's [controller](../../references/OpenJK/codeJK2/game/AI_Howler.cpp#L222) does not own the Academy tongue and sonic sequence. The MP bot and Academy MP NPC paths remain separate.

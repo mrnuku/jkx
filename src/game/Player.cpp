@@ -13496,6 +13496,10 @@ void idPlayer::Move( void ) {
 			moveInput.upmove			= -127;
 		}
 	}
+	if ( campaign && health > 0 && gameLocal.time < spawnArgs.GetInt( "sonicPainUntil" ) ) {
+		usercmd.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
+		moveInput.buttons &= ~( BUTTON_ATTACK | BUTTON_ZOOM );
+	}
 	if ( campaign && health > 0 && !noclip && !spectating && gameLocal.time < spawnArgs.GetInt( "force_grip_until" ) ) {
 		moveInput.forwardmove = 0;
 		moveInput.rightmove	  = 0;
