@@ -2167,22 +2167,137 @@
       },
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "SP missions do not promote spectators to a one-versus-two tournament or rotate losing seats.",
+              "evidence": "jkx-modes-source-inventory.md#modes-power-duel"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "SP missions do not promote spectators to a one-versus-two tournament or rotate losing seats.",
+              "evidence": "jkx-modes-source-inventory.md#modes-power-duel"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "SP missions do not promote spectators to a one-versus-two tournament or rotate losing seats.",
+              "evidence": "jkx-modes-source-inventory.md#modes-power-duel"
+            }
+          },
           "excluded": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
           "reference": "jkx-modes-source-inventory.md#academy-multiplayer-specialization"
         },
         "jk2mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
+              "evidence": "jkx-modes-source-inventory.md#modes-power-duel"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
+              "evidence": "jkx-modes-source-inventory.md#modes-power-duel"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
+              "evidence": "jkx-modes-source-inventory.md#modes-power-duel"
+            }
+          },
           "excluded": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
           "reference": "jkx-modes-source-inventory.md#academy-multiplayer-specialization"
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "SP missions do not promote spectators to a one-versus-two tournament or rotate losing seats.",
+              "evidence": "jkx-modes-source-inventory.md#modes-power-duel"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "SP missions do not promote spectators to a one-versus-two tournament or rotate losing seats.",
+              "evidence": "jkx-modes-source-inventory.md#modes-power-duel"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "SP missions do not promote spectators to a one-versus-two tournament or rotate losing seats.",
+              "evidence": "jkx-modes-source-inventory.md#modes-power-duel"
+            }
+          },
           "excluded": "Academy MP-specific contract. Track other titles and campaign decisions independently.",
           "reference": "jkx-modes-source-inventory.md#academy-multiplayer-specialization"
         },
         "jk3mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "mixed",
+              "notes": "Power Duel seat and elimination ownership. AddPowerDuelPlayers / DuelSpawnHealth / NewState / AdjustTournamentScoresJK3 / Run / ClientDisconnect / PowerDuelOver / PlayerDeath / AllowRespawn / OnSameTeam / PairedDuelists",
+              "evidence": "jkx-modes-source-inventory.md#modes-power-duel",
+              "bindings": {
+                "game/g_session.c:G_InitSessionData": [
+                  "src/game/mp/Duel.cpp:rvDuelGameState::AddPowerDuelPlayers"
+                ],
+                "game/g_main.c:G_PowerDuelCount": [
+                  "src/game/mp/Duel.cpp:rvDuelGameState::AddPowerDuelPlayers"
+                ],
+                "game/g_main.c:AddPowerDuelPlayers": [
+                  "src/game/mp/Duel.cpp:rvDuelGameState::AddPowerDuelPlayers"
+                ],
+                "game/g_client.c:ClientSpawn": [
+                  "src/game/jkx/jk3mp/DuelResult.inl:DuelSpawnHealth"
+                ],
+                "game/g_main.c:RemovePowerDuelLosers": [
+                  "src/game/mp/Duel.cpp:rvDuelGameState::NewState"
+                ],
+                "game/g_main.c:SortRanks": [
+                  "src/game/mp/Duel.cpp:rvDuelGameState::AddPowerDuelPlayers",
+                  "src/game/jkx/jk3mp/DuelResult.inl:rvDuelGameState::AdjustTournamentScoresJK3"
+                ],
+                "game/g_main.c:CheckTournament": [
+                  "src/game/mp/Duel.cpp:rvDuelGameState::Run"
+                ],
+                "game/g_main.c:G_CanResetDuelists": [
+                  "src/game/mp/Duel.cpp:rvDuelGameState::AddPowerDuelPlayers"
+                ],
+                "game/g_main.c:G_ResetDuelists": [
+                  "src/game/mp/Duel.cpp:rvDuelGameState::AddPowerDuelPlayers"
+                ],
+                "game/g_client.c:ClientDisconnect": [
+                  "src/game/mp/Duel.cpp:rvDuelGameState::ClientDisconnect"
+                ],
+                "game/g_main.c:CheckExitRules": [
+                  "src/game/mp/GameState.cpp:rvDMGameState::Run",
+                  "src/game/mp/Duel.h:PowerDuelOver"
+                ],
+                "game/g_combat.c:player_die": [
+                  "src/game/mp/Duel.cpp:rvDuelGameState::PlayerDeath",
+                  "src/game/mp/Duel.cpp:rvDuelGameState::AllowRespawn"
+                ],
+                "game/g_combat.c:G_AddPowerDuelScore": [
+                  "src/game/jkx/jk3mp/DuelResult.inl:rvDuelGameState::AdjustTournamentScoresJK3"
+                ],
+                "game/g_combat.c:G_AddPowerDuelLoserScore": [
+                  "src/game/jkx/jk3mp/DuelResult.inl:rvDuelGameState::AdjustTournamentScoresJK3"
+                ],
+                "game/g_team.c:OnSameTeam": [
+                  "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::OnSameTeam",
+                  "src/game/mp/Duel.h:PairedDuelists"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Raven counts spectators to balance new roles, then counts active seats for admission. One lone and two doubles must be available. A death ends the round on loss of the lone player or both partners. JKX marks seats on death and resolves records at review.",
+              "evidence": "jkx-modes-source-inventory.md#modes-power-duel"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "JKX uses fixed seats and a queue. Living winners and eliminated losers are evaluated later than in player_die. A role change or departure between death and review can change the eligible record. Check both winning sides, a disconnect during elimination and an intact lineup at timeout.",
+              "evidence": "jkx-modes-source-inventory.md#modes-power-duel"
+            }
+          },
           "source": [
             "game/g_session.c:G_InitSessionData",
             "game/g_main.c:G_PowerDuelCount",
@@ -2220,9 +2335,4571 @@
             "roles": "recorded"
           },
           "evidence": "jkx-modes-source-inventory.md#power-duel-admission-and-health",
-          "reference": "jkx-modes-source-inventory.md#power-duel-admission-and-health"
+          "reference": "jkx-modes-source-inventory.md#power-duel-admission-and-health",
+          "reviewed": [
+            "game/g_session.c:G_InitSessionData",
+            "game/g_main.c:G_PowerDuelCount",
+            "game/g_main.c:AddPowerDuelPlayers",
+            "game/g_client.c:ClientSpawn",
+            "game/g_main.c:RemovePowerDuelLosers",
+            "game/g_main.c:SortRanks",
+            "game/g_main.c:CheckTournament",
+            "game/g_main.c:G_CanResetDuelists",
+            "game/g_main.c:G_ResetDuelists",
+            "game/g_client.c:ClientDisconnect",
+            "game/g_main.c:CheckExitRules",
+            "game/g_combat.c:player_die",
+            "game/g_combat.c:G_AddPowerDuelScore",
+            "game/g_combat.c:G_AddPowerDuelLoserScore",
+            "game/g_team.c:OnSameTeam"
+          ]
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "modes",
+          "responsibility": "power-duel",
+          "id": "modes.power-duel.mp.1",
+          "mode": "mp",
+          "label": "Role counts, admission and lineup reset",
+          "relationship": "exclusive",
+          "jk3": [
+            {
+              "symbol": "game/g_session.c:G_InitSessionData"
+            },
+            {
+              "symbol": "game/g_main.c:G_PowerDuelCount"
+            },
+            {
+              "symbol": "game/g_main.c:AddPowerDuelPlayers"
+            },
+            {
+              "symbol": "game/g_main.c:G_CanResetDuelists"
+            },
+            {
+              "symbol": "game/g_main.c:G_ResetDuelists"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/mp/Duel.cpp:rvDuelGameState::AddPowerDuelPlayers",
+              "descriptor": {
+                "file": "src/game/mp/Duel.cpp",
+                "function": "rvDuelGameState::AddPowerDuelPlayers",
+                "usr": "c:@S@rvDuelGameState@F@AddPowerDuelPlayers#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 200,
+                "column": 1,
+                "endLine": 249,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "82e1556b78f47d261c4be41a8677f6da615804efc3c5996a26b0687b1b4e814b",
+                "structure": "1ffb069d2231688cd26b50c24aff84c64aa7713f93dc2ce47b52426160a2c965",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "powerDuelCount_t",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "powerDuelCount_t",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "duelTeam",
+                    "usr": "c:@S@rvDuelGameState@FI@duelTeam"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Add",
+                    "usr": "c:@N@jkx@S@powerDuelCount_t@F@Add#$@N@jkx@E@duelTeam_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "total",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "role",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Add",
+                    "usr": "c:@N@jkx@S@powerDuelCount_t@F@Add#$@N@jkx@E@duelTeam_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "active",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LONE",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "DOUBLE",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Num",
+                    "usr": "c:@ST>1#T@idList@F@Num#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "queue",
+                    "usr": "c:@S@rvDuelGameState@FI@queue"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "duelTeam",
+                    "usr": "c:@S@rvDuelGameState@FI@duelTeam"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@ST>1#T@idList@F@operator[]#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "queue",
+                    "usr": "c:@S@rvDuelGameState@FI@queue"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "role",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "UNASSIGNED",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "role",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "InitialTeam",
+                    "usr": "c:@N@jkx@S@powerDuelCount_t@F@InitialTeam#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "total",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Add",
+                    "usr": "c:@N@jkx@S@powerDuelCount_t@F@Add#$@N@jkx@E@duelTeam_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "total",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "role",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "currentState",
+                    "usr": "c:@S@rvGameState@FI@currentState"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAMEON",
+                    "usr": "c:@EA@mpGameState_t@GAMEON"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "loners",
+                    "usr": "c:@N@jkx@S@powerDuelCount_t@FI@loners"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "active",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "doubles",
+                    "usr": "c:@N@jkx@S@powerDuelCount_t@FI@doubles"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "active",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "currentState",
+                    "usr": "c:@S@rvGameState@FI@currentState"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAMEON",
+                    "usr": "c:@EA@mpGameState_t@GAMEON"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "eliminated",
+                    "usr": "c:@S@rvDuelGameState@FI@eliminated"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "eliminated",
+                    "usr": "c:@S@rvDuelGameState@FI@eliminated"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "eliminated",
+                    "usr": "c:@S@rvDuelGameState@FI@eliminated"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Complete",
+                    "usr": "c:@N@jkx@S@powerDuelCount_t@F@Complete#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "active",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Num",
+                    "usr": "c:@ST>1#T@idList@F@Num#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "queue",
+                    "usr": "c:@S@rvDuelGameState@FI@queue"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "waiting",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "duelTeam",
+                    "usr": "c:@S@rvDuelGameState@FI@duelTeam"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@ST>1#T@idList@F@operator[]#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "queue",
+                    "usr": "c:@S@rvDuelGameState@FI@queue"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "NextPowerDuelPlayer",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "powerDuelCount_t",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "active",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "waiting",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Num",
+                    "usr": "c:@ST>1#T@idList@F@Num#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "queue",
+                    "usr": "c:@S@rvDuelGameState@FI@queue"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "next",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@ST>1#T@idList@F@operator[]#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "queue",
+                    "usr": "c:@S@rvDuelGameState@FI@queue"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "next",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "duelTeam",
+                    "usr": "c:@S@rvDuelGameState@FI@duelTeam"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slot",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "role",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LONE",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "seat",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slot",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "RemoveIndex",
+                    "usr": "c:@ST>1#T@idList@F@RemoveIndex#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "queue",
+                    "usr": "c:@S@rvDuelGameState@FI@queue"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "next",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Add",
+                    "usr": "c:@N@jkx@S@powerDuelCount_t@F@Add#$@N@jkx@E@duelTeam_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "active",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "role",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forceRespawn",
+                    "usr": "c:@S@idPlayer@FI@forceRespawn"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entities",
+                    "usr": "c:@S@idGameLocal@FI@entities"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slot",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "reset",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forceRespawn",
+                    "usr": "c:@S@idPlayer@FI@forceRespawn"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entities",
+                    "usr": "c:@S@idGameLocal@FI@entities"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slot",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "subsystem": "modes",
+          "responsibility": "power-duel",
+          "id": "modes.power-duel.mp.2",
+          "mode": "mp",
+          "label": "Role-dependent spawn health",
+          "relationship": "exclusive",
+          "jk3": [
+            {
+              "symbol": "game/g_client.c:ClientSpawn"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/jk3mp/DuelResult.inl:DuelSpawnHealth",
+              "descriptor": {
+                "file": "src/game/jkx/jk3mp/DuelResult.inl",
+                "function": "jkx::DuelSpawnHealth",
+                "usr": "c:@N@jkx@F@DuelSpawnHealth#I#",
+                "kind": "Function",
+                "context": [],
+                "line": 17,
+                "column": 1,
+                "endLine": 25,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "361777294381213cafe861bbcf540ff1a3dd7c01f2dbe06292a2fbd484f61cf1",
+                "structure": "a509f56915d305c291557028f8c01986b45d524aaa7bc27a2e4b9ef210288e7b",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "PowerDuel",
+                    "usr": "c:@S@rvDuelGameState"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetGameState",
+                    "usr": "c:@S@idMultiplayerGame@F@GetGameState#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "PowerDuelHealth",
+                    "usr": "c:@N@jkx@F@PowerDuelHealth#$@N@jkx@E@duelTeam_t#I#I#I#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetContender",
+                    "usr": "c:@S@rvDuelGameState@F@GetContender#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slot",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LONE",
+                    "usr": "c:@N@jkx@E@duelTeam_t"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "DOUBLE",
+                    "usr": "c:@N@jkx@E@duelTeam_t"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetWins",
+                    "usr": "c:@S@idMultiplayerGame@F@GetWins#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slot",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInteger",
+                    "usr": "c:@S@idCVar@F@GetInteger#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duel_fraglimit",
+                    "usr": "c:DuelResult.inl@N@jkx@duel_fraglimit"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInteger",
+                    "usr": "c:@S@idCVar@F@GetInteger#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "g_powerDuelStartHealth",
+                    "usr": "c:DuelResult.inl@N@jkx@g_powerDuelStartHealth"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInteger",
+                    "usr": "c:@S@idCVar@F@GetInteger#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "g_powerDuelEndHealth",
+                    "usr": "c:DuelResult.inl@N@jkx@g_powerDuelEndHealth"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "subsystem": "modes",
+          "responsibility": "power-duel",
+          "id": "modes.power-duel.mp.3",
+          "mode": "mp",
+          "label": "Vacate defeated seats at round change",
+          "relationship": "exclusive",
+          "jk3": [
+            {
+              "symbol": "game/g_main.c:RemovePowerDuelLosers"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/mp/Duel.cpp:rvDuelGameState::NewState",
+              "descriptor": {
+                "file": "src/game/mp/Duel.cpp",
+                "function": "rvDuelGameState::NewState",
+                "usr": "c:@S@rvDuelGameState@F@NewState#$@EA@mpGameState_t#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 434,
+                "column": 1,
+                "endLine": 461,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "c62580b043e6f2845949079b898b0e1c0af762446dcc4b76a1936a83a271015a",
+                "structure": "8addbebda65b16305f0904bb023cc58574730fef2e0c8360a4f743949ce84bbe",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "NewState",
+                    "usr": "c:@S@rvGameState@F@NewState#$@EA@mpGameState_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "newState",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "isClient",
+                    "usr": "c:@S@idGameLocal@FI@isClient"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "newState",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "NEXTGAME",
+                    "usr": "c:@EA@mpGameState_t@NEXTGAME"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "PowerDuel",
+                    "usr": "c:@S@rvDuelGameState@F@PowerDuel#S"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "eliminated",
+                    "usr": "c:@S@rvDuelGameState@FI@eliminated"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "roundLoser",
+                    "usr": "c:@S@rvDuelGameState@FI@roundLoser"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "roundLoser",
+                    "usr": "c:@S@rvDuelGameState@FI@roundLoser"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "eliminated",
+                    "usr": "c:@S@rvDuelGameState@FI@eliminated"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "newState",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "NEXTGAME",
+                    "usr": "c:@EA@mpGameState_t@NEXTGAME"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "RotateLoser",
+                    "usr": "c:@S@rvDuelGameState@F@RotateLoser#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "newState",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "WARMUP",
+                    "usr": "c:@EA@mpGameState_t@WARMUP"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "roundLoser",
+                    "usr": "c:@S@rvDuelGameState@FI@roundLoser"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forfeitingContender",
+                    "usr": "c:@S@rvDuelGameState@FI@forfeitingContender"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "turnoverCancelled",
+                    "usr": "c:@S@rvDuelGameState@FI@turnoverCancelled"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "subsystem": "modes",
+          "responsibility": "power-duel",
+          "id": "modes.power-duel.mp.4",
+          "mode": "mp",
+          "label": "Lone-first ordering and timeout fallback",
+          "relationship": "exclusive",
+          "jk3": [
+            {
+              "symbol": "game/g_main.c:SortRanks"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/mp/Duel.cpp:rvDuelGameState::AddPowerDuelPlayers",
+              "descriptor": {
+                "file": "src/game/mp/Duel.cpp",
+                "function": "rvDuelGameState::AddPowerDuelPlayers",
+                "usr": "c:@S@rvDuelGameState@F@AddPowerDuelPlayers#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 200,
+                "column": 1,
+                "endLine": 249,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "82e1556b78f47d261c4be41a8677f6da615804efc3c5996a26b0687b1b4e814b",
+                "structure": "1ffb069d2231688cd26b50c24aff84c64aa7713f93dc2ce47b52426160a2c965",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "powerDuelCount_t",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "powerDuelCount_t",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "duelTeam",
+                    "usr": "c:@S@rvDuelGameState@FI@duelTeam"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Add",
+                    "usr": "c:@N@jkx@S@powerDuelCount_t@F@Add#$@N@jkx@E@duelTeam_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "total",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "role",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Add",
+                    "usr": "c:@N@jkx@S@powerDuelCount_t@F@Add#$@N@jkx@E@duelTeam_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "active",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LONE",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "DOUBLE",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Num",
+                    "usr": "c:@ST>1#T@idList@F@Num#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "queue",
+                    "usr": "c:@S@rvDuelGameState@FI@queue"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "duelTeam",
+                    "usr": "c:@S@rvDuelGameState@FI@duelTeam"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@ST>1#T@idList@F@operator[]#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "queue",
+                    "usr": "c:@S@rvDuelGameState@FI@queue"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "role",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "UNASSIGNED",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "role",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "InitialTeam",
+                    "usr": "c:@N@jkx@S@powerDuelCount_t@F@InitialTeam#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "total",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Add",
+                    "usr": "c:@N@jkx@S@powerDuelCount_t@F@Add#$@N@jkx@E@duelTeam_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "total",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "role",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "currentState",
+                    "usr": "c:@S@rvGameState@FI@currentState"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAMEON",
+                    "usr": "c:@EA@mpGameState_t@GAMEON"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "loners",
+                    "usr": "c:@N@jkx@S@powerDuelCount_t@FI@loners"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "active",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "doubles",
+                    "usr": "c:@N@jkx@S@powerDuelCount_t@FI@doubles"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "active",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "currentState",
+                    "usr": "c:@S@rvGameState@FI@currentState"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAMEON",
+                    "usr": "c:@EA@mpGameState_t@GAMEON"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "eliminated",
+                    "usr": "c:@S@rvDuelGameState@FI@eliminated"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "eliminated",
+                    "usr": "c:@S@rvDuelGameState@FI@eliminated"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "eliminated",
+                    "usr": "c:@S@rvDuelGameState@FI@eliminated"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Complete",
+                    "usr": "c:@N@jkx@S@powerDuelCount_t@F@Complete#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "active",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Num",
+                    "usr": "c:@ST>1#T@idList@F@Num#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "queue",
+                    "usr": "c:@S@rvDuelGameState@FI@queue"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "waiting",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "duelTeam",
+                    "usr": "c:@S@rvDuelGameState@FI@duelTeam"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@ST>1#T@idList@F@operator[]#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "queue",
+                    "usr": "c:@S@rvDuelGameState@FI@queue"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "NextPowerDuelPlayer",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "powerDuelCount_t",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "active",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "waiting",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Num",
+                    "usr": "c:@ST>1#T@idList@F@Num#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "queue",
+                    "usr": "c:@S@rvDuelGameState@FI@queue"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "next",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@ST>1#T@idList@F@operator[]#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "queue",
+                    "usr": "c:@S@rvDuelGameState@FI@queue"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "next",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "duelTeam",
+                    "usr": "c:@S@rvDuelGameState@FI@duelTeam"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slot",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "role",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LONE",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "seat",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slot",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "RemoveIndex",
+                    "usr": "c:@ST>1#T@idList@F@RemoveIndex#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "queue",
+                    "usr": "c:@S@rvDuelGameState@FI@queue"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "next",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Add",
+                    "usr": "c:@N@jkx@S@powerDuelCount_t@F@Add#$@N@jkx@E@duelTeam_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "active",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "role",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forceRespawn",
+                    "usr": "c:@S@idPlayer@FI@forceRespawn"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entities",
+                    "usr": "c:@S@idGameLocal@FI@entities"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slot",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "reset",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forceRespawn",
+                    "usr": "c:@S@idPlayer@FI@forceRespawn"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entities",
+                    "usr": "c:@S@idGameLocal@FI@entities"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slot",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/jk3mp/DuelResult.inl:rvDuelGameState::AdjustTournamentScoresJK3",
+              "descriptor": {
+                "file": "src/game/jkx/jk3mp/DuelResult.inl",
+                "function": "rvDuelGameState::AdjustTournamentScoresJK3",
+                "usr": "c:@S@rvDuelGameState@F@AdjustTournamentScoresJK3#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 96,
+                "column": 1,
+                "endLine": 166,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "e66fd3cb76f77df293b4109f01030ae2ee53a10f5ec1f11160a97a99c3cd560c",
+                "structure": "52efd5b74b39e86608e7f584acb8b35863942a8bc6fbb1188a49f339fb850a1d",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "PowerDuel",
+                    "usr": "c:@S@rvDuelGameState@F@PowerDuel#S"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PowerDuelOver",
+                    "usr": "c:@S@rvDuelGameState@F@PowerDuelOver#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "eliminated",
+                    "usr": "c:@S@rvDuelGameState@FI@eliminated"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "eliminated",
+                    "usr": "c:@S@rvDuelGameState@FI@eliminated"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "TimeLimitHit",
+                    "usr": "c:@S@idMultiplayerGame@F@TimeLimitHit#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "roundLoser",
+                    "usr": "c:@S@rvDuelGameState@FI@roundLoser"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "eliminated",
+                    "usr": "c:@S@rvDuelGameState@FI@eliminated"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slot",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetClientByNum",
+                    "usr": "c:@S@idGameLocal@F@GetClientByNum#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slot",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@jkxMultiplayerPlayer"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "loneWon",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "won",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "eliminated",
+                    "usr": "c:@S@rvDuelGameState@FI@eliminated"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spectating",
+                    "usr": "c:@S@idPlayer@FI@spectating"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AddPlayerWin",
+                    "usr": "c:@S@idMultiplayerGame@F@AddPlayerWin#*$@S@idPlayer#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "won",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "eliminated",
+                    "usr": "c:@S@rvDuelGameState@FI@eliminated"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "duelTeam",
+                    "usr": "c:@S@rvDuelGameState@FI@duelTeam"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slot",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LONE",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "DOUBLE",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "duelLosses",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@duelLosses"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duelist",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Min",
+                    "usr": "c:@FT@>1#TMin#t0.0#S0_#S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "duelLosses",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@duelLosses"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duelist",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MP_PLAYER_MAXWINS",
+                    "usr": "c:MultiplayerGame.h@MP_PLAYER_MAXWINS"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetCVarBool",
+                    "usr": "c:@S@idCVarSystem@F@GetCVarBool#*1C#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cvarSystem",
+                    "usr": "c:@cvarSystem"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slot",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "loneWon",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "eliminated",
+                    "usr": "c:@S@rvDuelGameState@FI@eliminated"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetWins",
+                    "usr": "c:@S@idMultiplayerGame@F@GetWins#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slot",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "duelLosses",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@duelLosses"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duelist",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "DuelLimitHit",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "reason",
+                    "usr": "c:@S@mpMatchTransitionView@FI@reason"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetLastTransition",
+                    "usr": "c:@S@mpMatchSession@F@GetLastTransition#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetMatchSession",
+                    "usr": "c:@S@idMultiplayerGame@F@GetMatchSession#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "reason",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MP_MATCH_TRANSITION_LIMIT_REACHED",
+                    "usr": "c:@EA@mpMatchTransitionReason_t@MP_MATCH_TRANSITION_LIMIT_REACHED"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "reason",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MP_MATCH_TRANSITION_FORFEIT",
+                    "usr": "c:@EA@mpMatchTransitionReason_t@MP_MATCH_TRANSITION_FORFEIT"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slot",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entities",
+                    "usr": "c:@S@idGameLocal@FI@entities"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slot",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entities",
+                    "usr": "c:@S@idGameLocal@FI@entities"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slot",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@jkxMultiplayerPlayer"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "players",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entities",
+                    "usr": "c:@S@idGameLocal@FI@entities"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slot",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "reason",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MP_MATCH_TRANSITION_FORFEIT",
+                    "usr": "c:@EA@mpMatchTransitionReason_t@MP_MATCH_TRANSITION_FORFEIT"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forfeitingContender",
+                    "usr": "c:@S@rvDuelGameState@FI@forfeitingContender"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "players",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "armor",
+                    "usr": "c:@S@idInventory@FI@armor"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "inventory",
+                    "usr": "c:@S@idPlayer@FI@inventory"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "players",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "players",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "armor",
+                    "usr": "c:@S@idInventory@FI@armor"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "inventory",
+                    "usr": "c:@S@idPlayer@FI@inventory"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "players",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "roundLoser",
+                    "usr": "c:@S@rvDuelGameState@FI@roundLoser"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "DuelLoserJK3MP",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetScore",
+                    "usr": "c:@S@idMultiplayerGame@F@GetScore#*$@S@idPlayer#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "players",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetScore",
+                    "usr": "c:@S@idMultiplayerGame@F@GetScore#*$@S@idPlayer#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "players",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "first",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "second",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forfeitingContender",
+                    "usr": "c:@S@rvDuelGameState@FI@forfeitingContender"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "roundLoser",
+                    "usr": "c:@S@rvDuelGameState@FI@roundLoser"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "roundLoser",
+                    "usr": "c:@S@rvDuelGameState@FI@roundLoser"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "players",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "seat",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "players",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "seat",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AddPlayerWin",
+                    "usr": "c:@S@idMultiplayerGame@F@AddPlayerWin#*$@S@idPlayer#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "winner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "duelLosses",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@duelLosses"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "loser",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Min",
+                    "usr": "c:@FT@>1#TMin#t0.0#S0_#S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "duelLosses",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@duelLosses"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "loser",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MP_PLAYER_MAXWINS",
+                    "usr": "c:MultiplayerGame.h@MP_PLAYER_MAXWINS"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetCVarBool",
+                    "usr": "c:@S@idCVarSystem@F@GetCVarBool#*1C#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cvarSystem",
+                    "usr": "c:@cvarSystem"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "winner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "roundLoser",
+                    "usr": "c:@S@rvDuelGameState@FI@roundLoser"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetWins",
+                    "usr": "c:@S@idMultiplayerGame@F@GetWins#*$@S@idPlayer#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "winner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "duelLosses",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@duelLosses"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "loser",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "first",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "second",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forfeitingContender",
+                    "usr": "c:@S@rvDuelGameState@FI@forfeitingContender"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "subsystem": "modes",
+          "responsibility": "power-duel",
+          "id": "modes.power-duel.mp.5",
+          "mode": "mp",
+          "label": "Tournament tick ownership",
+          "relationship": "exclusive",
+          "jk3": [
+            {
+              "symbol": "game/g_main.c:CheckTournament"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/mp/Duel.cpp:rvDuelGameState::Run",
+              "descriptor": {
+                "file": "src/game/mp/Duel.cpp",
+                "function": "rvDuelGameState::Run",
+                "usr": "c:@S@rvDuelGameState@F@Run#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 548,
+                "column": 1,
+                "endLine": 603,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "975121590932684c591ce2ed5f6e21b0df14f0ac1a746b05875e26867b0d30bf",
+                "structure": "c26b6b85e69302d906bf0fbe67172c92afd678667c140a7ca288534d653cc37d",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "isClient",
+                    "usr": "c:@S@idGameLocal@FI@isClient"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "UpdateQueue",
+                    "usr": "c:@S@rvDuelGameState@F@UpdateQueue#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "PowerDuel",
+                    "usr": "c:@S@rvDuelGameState@F@PowerDuel#S"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "currentState",
+                    "usr": "c:@S@rvGameState@FI@currentState"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAMEREVIEW",
+                    "usr": "c:@EA@mpGameState_t@GAMEREVIEW"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AddPowerDuelPlayers",
+                    "usr": "c:@S@rvDuelGameState@F@AddPowerDuelPlayers#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "currentState",
+                    "usr": "c:@S@rvGameState@FI@currentState"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "WARMUP",
+                    "usr": "c:@EA@mpGameState_t@WARMUP"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "currentState",
+                    "usr": "c:@S@rvGameState@FI@currentState"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "INACTIVE",
+                    "usr": "c:@EA@mpGameState_t@INACTIVE"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "currentState",
+                    "usr": "c:@S@rvGameState@FI@currentState"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "NEXTGAME",
+                    "usr": "c:@EA@mpGameState_t@NEXTGAME"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PromoteFromQueue",
+                    "usr": "c:@S@rvDuelGameState@F@PromoteFromQueue#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GameVariant",
+                    "usr": "c:@S@idGameLocal@F@GameVariant#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JK3MP",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsManagedMatch",
+                    "usr": "c:@S@idMultiplayerGame@F@IsManagedMatch#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "serverInfo",
+                    "usr": "c:@S@idGameLocal@FI@serverInfo"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PreferHumanContenders",
+                    "usr": "c:@S@rvDuelGameState@F@PreferHumanContenders#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "currentState",
+                    "usr": "c:@S@rvGameState@FI@currentState"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAMEON",
+                    "usr": "c:@EA@mpGameState_t@GAMEON"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GameVariant",
+                    "usr": "c:@S@idGameLocal@F@GameVariant#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JK3MP",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsManagedMatch",
+                    "usr": "c:@S@idMultiplayerGame@F@IsManagedMatch#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PromoteFromQueue",
+                    "usr": "c:@S@rvDuelGameState@F@PromoteFromQueue#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Run",
+                    "usr": "c:@S@rvDMGameState@F@Run#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "isClient",
+                    "usr": "c:@S@idGameLocal@FI@isClient"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "numClients",
+                    "usr": "c:@S@idGameLocal@FI@numClients"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entities",
+                    "usr": "c:@S@idGameLocal@FI@entities"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#&1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GetClassType",
+                    "usr": "c:@S@idPlayer"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "wantSpectate",
+                    "usr": "c:@S@idPlayer@FI@wantSpectate"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "p",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsContender",
+                    "usr": "c:@S@rvDuelGameState@F@IsContender#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "isContender",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spectating",
+                    "usr": "c:@S@idPlayer@FI@spectating"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "p",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ServerSpectate",
+                    "usr": "c:@S@idPlayer@F@ServerSpectate#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "p",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "subsystem": "modes",
+          "responsibility": "power-duel",
+          "id": "modes.power-duel.mp.6",
+          "mode": "mp",
+          "label": "Disconnect and queue cleanup",
+          "relationship": "exclusive",
+          "jk3": [
+            {
+              "symbol": "game/g_client.c:ClientDisconnect"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/mp/Duel.cpp:rvDuelGameState::ClientDisconnect",
+              "descriptor": {
+                "file": "src/game/mp/Duel.cpp",
+                "function": "rvDuelGameState::ClientDisconnect",
+                "usr": "c:@S@rvDuelGameState@F@ClientDisconnect#*$@S@idPlayer#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 468,
+                "column": 1,
+                "endLine": 490,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "42880cc40391245cef00e55734bf23a07ecebadb812a7d66dbea9dcf647729bb",
+                "structure": "a483ffcb9c34a508a7a662504cdf466fb6525b6051e305acc1ecaad87a568a1a",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "ClientDisconnect",
+                    "usr": "c:@S@rvGameState@F@ClientDisconnect#*$@S@idPlayer#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SeatCount",
+                    "usr": "c:@S@rvDuelGameState@F@SeatCount#S"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "eliminated",
+                    "usr": "c:@S@rvDuelGameState@FI@eliminated"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "duelTeam",
+                    "usr": "c:@S@rvDuelGameState@FI@duelTeam"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "UNASSIGNED",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "switchDuelTeamTime",
+                    "usr": "c:@S@rvDuelGameState@FI@switchDuelTeamTime"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetQueuePosition",
+                    "usr": "c:@S@rvDuelGameState@F@GetQueuePosition#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "RemoveIndex",
+                    "usr": "c:@ST>1#T@idList@F@RemoveIndex#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "queue",
+                    "usr": "c:@S@rvDuelGameState@FI@queue"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "subsystem": "modes",
+          "responsibility": "power-duel",
+          "id": "modes.power-duel.mp.7",
+          "mode": "mp",
+          "label": "Elimination and time limit",
+          "relationship": "exclusive",
+          "jk3": [
+            {
+              "symbol": "game/g_main.c:CheckExitRules"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/mp/GameState.cpp:rvDMGameState::Run",
+              "descriptor": {
+                "file": "src/game/mp/GameState.cpp",
+                "function": "rvDMGameState::Run",
+                "usr": "c:@S@rvDMGameState@F@Run#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 1393,
+                "column": 1,
+                "endLine": 1488,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "cad90a4eed56c8e83049a58866711a4fb14f106d12b3efe46d2bd4cd4aac3272",
+                "structure": "c137dbb1ebebd077a8084ebff4320e544f668df11cb71b9cca36d31fc8d5b0c8",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "Run",
+                    "usr": "c:@S@rvGameState@F@Run#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "currentState",
+                    "usr": "c:@S@rvGameState@FI@currentState"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAMEON",
+                    "usr": "c:@EA@mpGameState_t@GAMEON"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "CasualDuelJK3MP",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "PowerDuel",
+                    "usr": "c:@S@rvDuelGameState"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PowerDuelOver",
+                    "usr": "c:@S@rvDuelGameState@F@PowerDuelOver#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "TimeLimitHit",
+                    "usr": "c:@S@idMultiplayerGame@F@TimeLimitHit#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "NewState",
+                    "usr": "c:@S@rvGameState@F@NewState#$@EA@mpGameState_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAMEREVIEW",
+                    "usr": "c:@EA@mpGameState_t@GAMEREVIEW"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "academyDuel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "DuelLimitHit",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "NewState",
+                    "usr": "c:@S@rvGameState@F@NewState#$@EA@mpGameState_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAMEREVIEW",
+                    "usr": "c:@EA@mpGameState_t@GAMEREVIEW"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FragLimitHit",
+                    "usr": "c:@S@idMultiplayerGame@F@FragLimitHit#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ScoreIsTied",
+                    "usr": "c:@S@idMultiplayerGame@F@ScoreIsTied#*I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "leadingScore",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fragLimitTimeout",
+                    "usr": "c:@S@rvGameState@FI@fragLimitTimeout"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "DPrintf",
+                    "usr": "c:@S@idCommon@F@DPrintf#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "common",
+                    "usr": "c:@common"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fragLimitTimeout",
+                    "usr": "c:@S@rvGameState@FI@fragLimitTimeout"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "FRAGLIMIT_DELAY",
+                    "usr": "c:MultiplayerGame.h@FRAGLIMIT_DELAY"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fragLimitTimeout",
+                    "usr": "c:@S@rvGameState@FI@fragLimitTimeout"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "NewState",
+                    "usr": "c:@S@rvGameState@F@NewState#$@EA@mpGameState_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAMEREVIEW",
+                    "usr": "c:@EA@mpGameState_t@GAMEREVIEW"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PrintMessageEvent",
+                    "usr": "c:@S@idMultiplayerGame@F@PrintMessageEvent#I#$@EA@msg_evt_t#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MSG_FRAGLIMIT",
+                    "usr": "c:@EA@msg_evt_t@MSG_FRAGLIMIT"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fragLimitTimeout",
+                    "usr": "c:@S@rvGameState@FI@fragLimitTimeout"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "tiedForFirst",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "serverInfo",
+                    "usr": "c:@S@idGameLocal@FI@serverInfo"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "leadingScore",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "serverInfo",
+                    "usr": "c:@S@idGameLocal@FI@serverInfo"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fragLimitTimeout",
+                    "usr": "c:@S@rvGameState@FI@fragLimitTimeout"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "NewState",
+                    "usr": "c:@S@rvGameState@F@NewState#$@EA@mpGameState_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SUDDENDEATH",
+                    "usr": "c:@EA@mpGameState_t@SUDDENDEATH"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fragLimitTimeout",
+                    "usr": "c:@S@rvGameState@FI@fragLimitTimeout"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "TimeLimitHit",
+                    "usr": "c:@S@idMultiplayerGame@F@TimeLimitHit#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "tiedForFirst",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "academyDuel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fragLimitTimeout",
+                    "usr": "c:@S@rvGameState@FI@fragLimitTimeout"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "StartOvertime",
+                    "usr": "c:@S@rvGameState@F@StartOvertime#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PrintMessageEvent",
+                    "usr": "c:@S@idMultiplayerGame@F@PrintMessageEvent#I#$@EA@msg_evt_t#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MSG_TIMELIMIT",
+                    "usr": "c:@EA@msg_evt_t@MSG_TIMELIMIT"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "NewState",
+                    "usr": "c:@S@rvGameState@F@NewState#$@EA@mpGameState_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SUDDENDEATH",
+                    "usr": "c:@EA@mpGameState_t@SUDDENDEATH"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PrintMessageEvent",
+                    "usr": "c:@S@idMultiplayerGame@F@PrintMessageEvent#I#$@EA@msg_evt_t#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MSG_TIMELIMIT",
+                    "usr": "c:@EA@msg_evt_t@MSG_TIMELIMIT"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "NewState",
+                    "usr": "c:@S@rvGameState@F@NewState#$@EA@mpGameState_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAMEREVIEW",
+                    "usr": "c:@EA@mpGameState_t@GAMEREVIEW"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "tiedForFirst",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "serverInfo",
+                    "usr": "c:@S@idGameLocal@FI@serverInfo"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "leadingScore",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "serverInfo",
+                    "usr": "c:@S@idGameLocal@FI@serverInfo"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fragLimitTimeout",
+                    "usr": "c:@S@rvGameState@FI@fragLimitTimeout"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "FRAGLIMIT_DELAY",
+                    "usr": "c:MultiplayerGame.h@FRAGLIMIT_DELAY"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SUDDENDEATH",
+                    "usr": "c:@EA@mpGameState_t@SUDDENDEATH"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FragLeader",
+                    "usr": "c:@S@idMultiplayerGame@F@FragLeader#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fragLimitTimeout",
+                    "usr": "c:@S@rvGameState@FI@fragLimitTimeout"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "DPrintf",
+                    "usr": "c:@S@idCommon@F@DPrintf#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "common",
+                    "usr": "c:@common"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fragLimitTimeout",
+                    "usr": "c:@S@rvGameState@FI@fragLimitTimeout"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "FRAGLIMIT_DELAY",
+                    "usr": "c:MultiplayerGame.h@FRAGLIMIT_DELAY"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fragLimitTimeout",
+                    "usr": "c:@S@rvGameState@FI@fragLimitTimeout"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "NewState",
+                    "usr": "c:@S@rvGameState@F@NewState#$@EA@mpGameState_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAMEREVIEW",
+                    "usr": "c:@EA@mpGameState_t@GAMEREVIEW"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PrintMessageEvent",
+                    "usr": "c:@S@idMultiplayerGame@F@PrintMessageEvent#I#$@EA@msg_evt_t#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MSG_FRAGLIMIT",
+                    "usr": "c:@EA@msg_evt_t@MSG_FRAGLIMIT"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fragLimitTimeout",
+                    "usr": "c:@S@rvGameState@FI@fragLimitTimeout"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PrintMessageEvent",
+                    "usr": "c:@S@idMultiplayerGame@F@PrintMessageEvent#I#$@EA@msg_evt_t#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MSG_HOLYSHIT",
+                    "usr": "c:@EA@msg_evt_t@MSG_HOLYSHIT"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fragLimitTimeout",
+                    "usr": "c:@S@rvGameState@FI@fragLimitTimeout"
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/mp/Duel.h:PowerDuelOver",
+              "descriptor": {
+                "file": "src/game/mp/Duel.h",
+                "function": "rvDuelGameState::PowerDuelOver",
+                "usr": "c:@S@rvDuelGameState@F@PowerDuelOver#1",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 62,
+                "column": 2,
+                "endLine": 64,
+                "endColumn": 3,
+                "provisional": false,
+                "fingerprint": "06b9011c480de0ab8643002a66d1b8c86173017dea4dd6cb57c025d1beed2948",
+                "structure": "05ead7ed2615c8d83d95de52cd86b96a6ad50d1fb93429708c8892837cabb94c",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "eliminated",
+                    "usr": "c:@S@rvDuelGameState@FI@eliminated"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "eliminated",
+                    "usr": "c:@S@rvDuelGameState@FI@eliminated"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "eliminated",
+                    "usr": "c:@S@rvDuelGameState@FI@eliminated"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "subsystem": "modes",
+          "responsibility": "power-duel",
+          "id": "modes.power-duel.mp.8",
+          "mode": "mp",
+          "label": "Record elimination and hold respawn",
+          "relationship": "exclusive",
+          "jk3": [
+            {
+              "symbol": "game/g_combat.c:player_die"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/mp/Duel.cpp:rvDuelGameState::PlayerDeath",
+              "descriptor": {
+                "file": "src/game/mp/Duel.cpp",
+                "function": "rvDuelGameState::PlayerDeath",
+                "usr": "c:@S@rvDuelGameState@F@PlayerDeath#*$@S@idPlayer#S0_#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 526,
+                "column": 1,
+                "endLine": 538,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "b68208e97d6afda9cb151aeea0564ff746b86b1ac5f8abe7cda2267d5587793f",
+                "structure": "d3041760b6fbf0131c358e214f424c4dbe65e654e71fc30677342030b61b5b25",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "PlayerDeath",
+                    "usr": "c:@S@rvGameState@F@PlayerDeath#*$@S@idPlayer#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "PowerDuel",
+                    "usr": "c:@S@rvDuelGameState@F@PowerDuel#S"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "currentState",
+                    "usr": "c:@S@rvGameState@FI@currentState"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAMEON",
+                    "usr": "c:@EA@mpGameState_t@GAMEON"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PowerDuelOver",
+                    "usr": "c:@S@rvDuelGameState@F@PowerDuelOver#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "eliminated",
+                    "usr": "c:@S@rvDuelGameState@FI@eliminated"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/mp/Duel.cpp:rvDuelGameState::AllowRespawn",
+              "descriptor": {
+                "file": "src/game/mp/Duel.cpp",
+                "function": "rvDuelGameState::AllowRespawn",
+                "usr": "c:@S@rvDuelGameState@F@AllowRespawn#*$@S@idPlayer#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 502,
+                "column": 1,
+                "endLine": 524,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "e17ac8da42661c8b7c37bfa441520827bed826c05ad4f56d59333a1d27446197",
+                "structure": "85b61ee0aaa6c01a9470282b32cfd11751a4c4797ffaf6ac32bd2b346eb974d8",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "PowerDuel",
+                    "usr": "c:@S@rvDuelGameState@F@PowerDuel#S"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AllowRespawn",
+                    "usr": "c:@S@rvGameState@F@AllowRespawn#*$@S@idPlayer#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsContender",
+                    "usr": "c:@S@rvDuelGameState@F@IsContender#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "PowerDuel",
+                    "usr": "c:@S@rvDuelGameState@F@PowerDuel#S"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "currentState",
+                    "usr": "c:@S@rvGameState@FI@currentState"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAMEON",
+                    "usr": "c:@EA@mpGameState_t@GAMEON"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "eliminated",
+                    "usr": "c:@S@rvDuelGameState@FI@eliminated"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AllowRespawn",
+                    "usr": "c:@S@rvGameState@F@AllowRespawn#*$@S@idPlayer#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "subsystem": "modes",
+          "responsibility": "power-duel",
+          "id": "modes.power-duel.mp.9",
+          "mode": "mp",
+          "label": "Living winner and eliminated loser credit",
+          "relationship": "exclusive",
+          "jk3": [
+            {
+              "symbol": "game/g_combat.c:G_AddPowerDuelScore"
+            },
+            {
+              "symbol": "game/g_combat.c:G_AddPowerDuelLoserScore"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/jk3mp/DuelResult.inl:rvDuelGameState::AdjustTournamentScoresJK3",
+              "descriptor": {
+                "file": "src/game/jkx/jk3mp/DuelResult.inl",
+                "function": "rvDuelGameState::AdjustTournamentScoresJK3",
+                "usr": "c:@S@rvDuelGameState@F@AdjustTournamentScoresJK3#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 96,
+                "column": 1,
+                "endLine": 166,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "e66fd3cb76f77df293b4109f01030ae2ee53a10f5ec1f11160a97a99c3cd560c",
+                "structure": "52efd5b74b39e86608e7f584acb8b35863942a8bc6fbb1188a49f339fb850a1d",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "PowerDuel",
+                    "usr": "c:@S@rvDuelGameState@F@PowerDuel#S"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PowerDuelOver",
+                    "usr": "c:@S@rvDuelGameState@F@PowerDuelOver#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "eliminated",
+                    "usr": "c:@S@rvDuelGameState@FI@eliminated"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "eliminated",
+                    "usr": "c:@S@rvDuelGameState@FI@eliminated"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "TimeLimitHit",
+                    "usr": "c:@S@idMultiplayerGame@F@TimeLimitHit#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "roundLoser",
+                    "usr": "c:@S@rvDuelGameState@FI@roundLoser"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "eliminated",
+                    "usr": "c:@S@rvDuelGameState@FI@eliminated"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slot",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetClientByNum",
+                    "usr": "c:@S@idGameLocal@F@GetClientByNum#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slot",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@jkxMultiplayerPlayer"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "loneWon",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "won",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "eliminated",
+                    "usr": "c:@S@rvDuelGameState@FI@eliminated"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spectating",
+                    "usr": "c:@S@idPlayer@FI@spectating"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AddPlayerWin",
+                    "usr": "c:@S@idMultiplayerGame@F@AddPlayerWin#*$@S@idPlayer#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "won",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "eliminated",
+                    "usr": "c:@S@rvDuelGameState@FI@eliminated"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "duelTeam",
+                    "usr": "c:@S@rvDuelGameState@FI@duelTeam"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slot",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LONE",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "DOUBLE",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "duelLosses",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@duelLosses"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duelist",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Min",
+                    "usr": "c:@FT@>1#TMin#t0.0#S0_#S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "duelLosses",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@duelLosses"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duelist",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MP_PLAYER_MAXWINS",
+                    "usr": "c:MultiplayerGame.h@MP_PLAYER_MAXWINS"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetCVarBool",
+                    "usr": "c:@S@idCVarSystem@F@GetCVarBool#*1C#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cvarSystem",
+                    "usr": "c:@cvarSystem"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slot",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "loneWon",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "eliminated",
+                    "usr": "c:@S@rvDuelGameState@FI@eliminated"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetWins",
+                    "usr": "c:@S@idMultiplayerGame@F@GetWins#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slot",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "duelLosses",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@duelLosses"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duelist",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "DuelLimitHit",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "reason",
+                    "usr": "c:@S@mpMatchTransitionView@FI@reason"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetLastTransition",
+                    "usr": "c:@S@mpMatchSession@F@GetLastTransition#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetMatchSession",
+                    "usr": "c:@S@idMultiplayerGame@F@GetMatchSession#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "reason",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MP_MATCH_TRANSITION_LIMIT_REACHED",
+                    "usr": "c:@EA@mpMatchTransitionReason_t@MP_MATCH_TRANSITION_LIMIT_REACHED"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "reason",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MP_MATCH_TRANSITION_FORFEIT",
+                    "usr": "c:@EA@mpMatchTransitionReason_t@MP_MATCH_TRANSITION_FORFEIT"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slot",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entities",
+                    "usr": "c:@S@idGameLocal@FI@entities"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slot",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsType",
+                    "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entities",
+                    "usr": "c:@S@idGameLocal@FI@entities"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slot",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Type",
+                    "usr": "c:@S@jkxMultiplayerPlayer"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "players",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entities",
+                    "usr": "c:@S@idGameLocal@FI@entities"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "slot",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "reason",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MP_MATCH_TRANSITION_FORFEIT",
+                    "usr": "c:@EA@mpMatchTransitionReason_t@MP_MATCH_TRANSITION_FORFEIT"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forfeitingContender",
+                    "usr": "c:@S@rvDuelGameState@FI@forfeitingContender"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "players",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "armor",
+                    "usr": "c:@S@idInventory@FI@armor"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "inventory",
+                    "usr": "c:@S@idPlayer@FI@inventory"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "players",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "players",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "armor",
+                    "usr": "c:@S@idInventory@FI@armor"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "inventory",
+                    "usr": "c:@S@idPlayer@FI@inventory"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "players",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "roundLoser",
+                    "usr": "c:@S@rvDuelGameState@FI@roundLoser"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "DuelLoserJK3MP",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetScore",
+                    "usr": "c:@S@idMultiplayerGame@F@GetScore#*$@S@idPlayer#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "players",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetScore",
+                    "usr": "c:@S@idMultiplayerGame@F@GetScore#*$@S@idPlayer#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "players",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "first",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "second",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forfeitingContender",
+                    "usr": "c:@S@rvDuelGameState@FI@forfeitingContender"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "roundLoser",
+                    "usr": "c:@S@rvDuelGameState@FI@roundLoser"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "roundLoser",
+                    "usr": "c:@S@rvDuelGameState@FI@roundLoser"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "players",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "seat",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "players",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "seat",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AddPlayerWin",
+                    "usr": "c:@S@idMultiplayerGame@F@AddPlayerWin#*$@S@idPlayer#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "winner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "duelLosses",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@duelLosses"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "loser",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Min",
+                    "usr": "c:@FT@>1#TMin#t0.0#S0_#S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "duelLosses",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@duelLosses"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "loser",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MP_PLAYER_MAXWINS",
+                    "usr": "c:MultiplayerGame.h@MP_PLAYER_MAXWINS"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetCVarBool",
+                    "usr": "c:@S@idCVarSystem@F@GetCVarBool#*1C#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "cvarSystem",
+                    "usr": "c:@cvarSystem"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "winner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "roundLoser",
+                    "usr": "c:@S@rvDuelGameState@FI@roundLoser"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetWins",
+                    "usr": "c:@S@idMultiplayerGame@F@GetWins#*$@S@idPlayer#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "winner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "duelLosses",
+                    "usr": "c:@S@jkxMultiplayerPlayer@FI@duelLosses"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "loser",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "first",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "second",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "forfeitingContender",
+                    "usr": "c:@S@rvDuelGameState@FI@forfeitingContender"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "subsystem": "modes",
+          "responsibility": "power-duel",
+          "id": "modes.power-duel.mp.10",
+          "mode": "mp",
+          "label": "Partner identity for targeting and damage",
+          "relationship": "exclusive",
+          "jk3": [
+            {
+              "symbol": "game/g_team.c:OnSameTeam"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::OnSameTeam",
+              "descriptor": {
+                "file": "src/game/jkx/mp/Player.cpp",
+                "function": "jkxMultiplayerPlayer::OnSameTeam",
+                "usr": "c:@S@jkxMultiplayerPlayer@F@OnSameTeam#&1$@S@idPlayer#S0_#S",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 1664,
+                "column": 1,
+                "endLine": 1670,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "e1c5f8a7771c82f4afc8bb2d3fa073a36877ddb98ecfc54a2bddf2d121b8c278",
+                "structure": "0f53138892348f28a3825f85e35555cd892043eab09a927caba3b370908c0c53",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "PowerDuel",
+                    "usr": "c:@S@rvDuelGameState"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetGameState",
+                    "usr": "c:@S@idMultiplayerGame@F@GetGameState#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetGameState",
+                    "usr": "c:@S@idMultiplayerGame@F@GetGameState#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PairedDuelists",
+                    "usr": "c:@S@rvDuelGameState@F@PairedDuelists#I#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "duel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsTeamGame",
+                    "usr": "c:@S@idGameLocal@F@IsTeamGame#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "target",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/mp/Duel.h:PairedDuelists",
+              "descriptor": {
+                "file": "src/game/mp/Duel.h",
+                "function": "rvDuelGameState::PairedDuelists",
+                "usr": "c:@S@rvDuelGameState@F@PairedDuelists#I#I#1",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 66,
+                "column": 2,
+                "endLine": 70,
+                "endColumn": 3,
+                "provisional": false,
+                "fingerprint": "d11d532111b0c90f1edbfc16964668ae49fb7a2a65616875b75d6033b69c649a",
+                "structure": "05ead7ed2615c8d83d95de52cd86b96a6ad50d1fb93429708c8892837cabb94c",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "first",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "second",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "first",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "second",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "first",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "second",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "contenders",
+                    "usr": "c:@S@rvDuelGameState@FI@contenders"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "modes.siege-round",
