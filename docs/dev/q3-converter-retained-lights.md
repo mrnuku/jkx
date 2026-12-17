@@ -137,6 +137,75 @@ coverage use the renderer's alpha-tested shadow maps. Refreshing Yavin1b
 also regenerates the first map's shared model declarations through the
 native converter, checking ownership and retaining identical images.
 
+### Software vegetation wind
+
+After publishing Yavin, `convert_yavin.py --q4 <root> --academy <GameData/base> vegetation`
+can refresh just `models/vegetation.wind`. Restart the renderer after publication.
+The native campaign export matches planted MD3s to their actual LWO names,
+including scaled and recovered instances. The metadata applies per model.
+Bound and moving geometry is excluded. No light grid, collision or AAS changes
+are required. The staged inventory covers 127 trees and 9 grass placements
+on Yavin1 and 165 trees, 52 grass and 4 ferns on Yavin1b. Fallen trunks,
+logs and the separate plant model stay static.
+
+The renderer computes weights once from the complete rest model using
+the height and radius approach in X-Ray's xrMU geometry exporter.
+Each instance samples a shared world-space wave in simulation time.
+The renderer staggers 32 ms pose updates by entity number. Color, depth
+and shadow passes share that snapshot. Collision queries use the rest mesh.
+Registered LWOs need their source topology. Other models retain MD5R lookup.
+Use `r_wind` (default 1), `r_windStrength` (1), `r_windSpeed` (1) and
+`r_windPeriod` (10 seconds). Zero strength selects static geometry.
+
+#### Yavin1b Vulkan qualification, 2026-12-17
+
+Run `tools/tests/jkx_wind.py <Q4-root> inventory`, then `baseline` on
+the original renderer and `paired` on the candidate. Pass the printed labels
+to `report --logs <baseline> <paired>`. Use `motion` separately for captures.
+NPC removal freezes the light sweep, so the benchmark resumes game time.
+Each row pools five 256-frame captures at 1280×720 with 8× MSAA, projected
+cascades, uncapped frame rate and VSync off. FPS is derived from mean CPU
+frame duration. Shadow CPU render and GPU query medians are from separate
+diagnostic frames. Durations are in milliseconds.
+
+| View | Build / wind | FPS | Median | p95 | p99 | Shadow CPU | Shadow GPU |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Overlook | Original | 397 | 2.501 | 2.633 | 2.737 | .718 | .07 |
+| Overlook | Off | 398 | 2.483 | 2.666 | 2.886 | .730 | .07 |
+| Overlook | On | 434 | 2.278 | 2.510 | 2.648 | .424 | .10 |
+| Forest | Original | 357 | 2.774 | 2.957 | 3.135 | .722 | .07 |
+| Forest | Off | 361 | 2.758 | 2.900 | 3.011 | .710 | .08 |
+| Forest | On | 370 | 2.612 | 3.117 | 3.926 | .406 | .15 |
+| Grass | Original | 302 | 3.266 | 3.507 | 3.863 | .741 | .09 |
+| Grass | Off | 304 | 3.233 | 3.590 | 4.013 | .726 | .09 |
+| Grass | On | 284 | 3.460 | 3.952 | 4.264 | .598 | .21 |
+
+The largest median regression was 5.9% versus original and 7.0% versus off.
+The forest p99 rose by 0.791 ms versus original. Vulkan reported shadow
+cache composition with wind enabled and fewer caster draws at the overlook.
+Results are specific to these views and this renderer.
+
+| View | Mean pose updates/frame | Vertices/frame | Vertex payload KiB/frame | CPU µs/frame |
+|---|---:|---:|---:|---:|
+| Overlook | 16.8 | 4,849 | 303 | 46 |
+| Forest | 17.7 | 5,119 | 320 | 49 |
+| Grass | 27.6 | 8,429 | 527 | 86 |
+
+`windReport` counts refreshed snapshots and their vertex bytes before
+backend caching. Physical GPU transfer volume can differ. The control builds
+have no wind deformation work. `windSelfTest` checks anchoring, zero motion,
+opposite displacements and repeatability.
+
+The `reload` run exercised Yavin1 → Yavin1b → Yavin1 with wind enabled
+and no reported reference-bound violations. The `shadows` run held the
+camera and simulation still and switched wind with shadows both on and
+off. At the overlook, 33,563 pixels changed by more than 20 RGB levels
+in at least one channel with shadows enabled while changing by less than
+3 levels in every channel without shadows (excluding the top 55 rows and
+rightmost 160 columns). This distinguishes moving shadow coverage from
+leaf motion. The `paired` run recorded no pose updates at zero strength
+or after pausing.
+
 Append `surface-lights` to an asset-bound world scene command to emit one
 projector per non-sky emitting world surface. The converter uses
 `q3map_surfacelight`, chooses `q3map_lightimage` or the first usable stage

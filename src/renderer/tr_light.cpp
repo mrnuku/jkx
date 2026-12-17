@@ -3247,6 +3247,9 @@ void R_PopShadowOnlyDynamicModel( bool previous ) {
 	r_shadowOnlyDynamicModelRequest = previous;
 }
 
+bool R_IsWindModel( const idRenderModel *model );
+bool R_WindSnapshotCurrent( const idRenderModel *model, const renderEntity_t *ent, const viewDef_t *view );
+
 /*
 ===================
 R_EntityDefDynamicModel
@@ -3279,6 +3282,9 @@ idRenderModel *R_EntityDefDynamicModel( idRenderEntityLocal *def, bool collision
 	// entity this view has not added, handed the model a pointer into a frame
 	// that is gone; animation LOD reads its distance and coverage.
 	model->SetViewEntity( def->viewCount == tr.viewCount ? def->viewEntity : NULL );
+	if ( collisionOnly && R_IsWindModel( model ) ) {
+		return model;
+	}
 
 	if ( model->IsDynamicModel() == DM_STATIC ) {
 		def->dynamicModel = NULL;
@@ -3292,18 +3298,18 @@ idRenderModel *R_EntityDefDynamicModel( idRenderEntityLocal *def, bool collision
 	const bool wantShadowOnly = !collisionOnly && r_shadowOnlyDynamicModelRequest && r_shadowOnlyDynamicModel.GetBool();
 	const bool upgradeFromShadowOnly = !collisionOnly && def->dynamicModel != NULL && def->dynamicModelShadowOnly && !wantShadowOnly;
 	const bool promoteTempCache = !collisionOnly && def->dynamicModel != NULL && def->dynamicModelHasTempCache && def->dynamicModelFrameCount != tr.frameCount;
+	const bool refresh = model->IsDynamicModel( ) == DM_CONTINUOUS && def->dynamicModelFrameCount != tr.frameCount &&
+						 !R_WindSnapshotCurrent( def->dynamicModel, &def->parms, tr.viewDef );
 
 	// A rebuild reuses the cached snapshot's surfaces in place, and a frame on
 	// the render thread may still draw them; a tic-time trace waits for it.
-	if ( callbackUpdate || def->dynamicModel == NULL || upgradeFromShadowOnly || promoteTempCache
-			|| ( collisionOnly && def->dynamicCollisionModel == NULL )
-			|| ( model->IsDynamicModel() == DM_CONTINUOUS && def->dynamicModelFrameCount != tr.frameCount ) ) {
+	if ( callbackUpdate || def->dynamicModel == NULL || upgradeFromShadowOnly || promoteTempCache ||
+		 ( collisionOnly && def->dynamicCollisionModel == NULL ) || refresh ) {
 		R_RenderThread_SyncFrontEnd( "dynamic model" );
 	}
 
 	// continously animating models (particle systems, etc) will have their snapshot updated every single view
-	if ( callbackUpdate || upgradeFromShadowOnly
-			|| ( model->IsDynamicModel() == DM_CONTINUOUS && def->dynamicModelFrameCount != tr.frameCount ) ) {
+	if ( callbackUpdate || upgradeFromShadowOnly || refresh ) {
 		R_ClearEntityDefDynamicModel( def );
 		if ( upgradeFromShadowOnly ) {
 			def->stencilReceiverGeneration = -1;
