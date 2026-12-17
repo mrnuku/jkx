@@ -104,6 +104,9 @@ void jkxFloorStation::Event_Use( idEntity *activator ) {
 			}
 		}
 	}
+	// Raven's shield and ammo converters delay reuse after full or empty feedback to avoid overlapping sounds.
+	// Keep the poll_converter reset outside the packet check. A held use between packets
+	// still postpones the stop, and releasing use may give us no further callbacks.
 	CancelEvents( &EV_FloorStationStop );
 	if ( spawnArgs.GetBool( "station_running" ) ) {
 		PostEventMS( &EV_FloorStationStop, 500 );

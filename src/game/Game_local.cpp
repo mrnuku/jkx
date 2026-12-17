@@ -1710,6 +1710,8 @@ idGameLocal::GetPersistentPlayerInfo
 const idDict &idGameLocal::GetPersistentPlayerInfo( int clientNum ) {
 	idEntity	*ent;
 
+	// Raven's SV_Player_EndOfLevelSave guards against losing the player during travel.
+	// Clear first so an empty slot cannot pass an earlier loadout to the next map.
 	persistentPlayerInfo[ clientNum ].Clear();
 	ent = entities[ clientNum ];
 // RAVEN BEGIN
@@ -7743,6 +7745,8 @@ void idGameLocal::RegisterEntity( idEntity *ent ) {
 	}
 
 	entities[ spawn_entnum ] = ent;
+	// Raven's G_Spawn relaxes its reuse delay during startup and under slot pressure.
+	// Q4 can reuse a slot immediately. Deferred references need this generation too.
 	spawnIds[ spawn_entnum ] = spawnCount++;
 	ent->entityNumber = spawn_entnum;
 	ent->spawnNode.AddToEnd( spawnedEntities );
