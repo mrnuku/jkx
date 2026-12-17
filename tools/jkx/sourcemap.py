@@ -208,7 +208,8 @@ def function_links(parent, index):
         seen.add(link["id"])
         seen.add((mode, label))
         titles = set(link) & {"jk2", "jk3"}
-        require(titles and set(link) - {"history", "variants"} == titles | {"id", "mode", "label", "relationship", "jkx"}
+        required = {"id", "subsystem", "responsibility", "mode", "label", "relationship", "jkx"}
+        require(titles and set(link) - {"history", "variants"} == titles | required
                 and link["relationship"] in CLASSES and isinstance(link["jkx"], list) and link["jkx"],
                 f"Invalid function map {label}")
         require(set(link.get("variants", [t + mode for t in titles])) <= {t + mode for t in titles}
@@ -268,8 +269,9 @@ def reconciliation(row, index, label):
 
 
 def evaluate(register, index, records, audit=None):
+    blocks.validate_names(register)
     decisions = list(ownership.inventory(register))
-    require(register["schema"] == 3 and register["repositories"] == blocks.PINS and set(register["retail"]) == set(ROOTS), "Invalid baseline")
+    require(register["repositories"] == blocks.PINS and set(register["retail"]) == set(ROOTS), "Invalid baseline")
     require(re.fullmatch("[a-f0-9]{7,40}", register["baseline"]), "Invalid revision")
     require(set(register["approvedScope"]) <= ROOTS.keys() and set(register["previous"]) <= ROOTS.keys(),
             "Invalid variant")
@@ -480,7 +482,7 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
             lines.append(f"| {area.title()} | " + " | ".join(str(counts[k]) for k in columns) + " |")
     lines.extend(["", *ownership.summary(list(ownership.inventory(register)))])
     lines.extend(["", *blocks.summary(register), "## Source reconciliation", "",
-                  "Schema 3 tracks three independent reviews per variant. Counts below are pending records, "
+                  "Schema 4 tracks three independent reviews per variant. Counts below are pending records, "
                   "including exclusions. Existing implementation scores and historical gameplay observations "
                   "remain separate. A pending review neither grants nor removes credit.", "",
                   "| Variant | Structure | Call tree | Behavior | Any pending | Of which excluded |",
@@ -516,7 +518,9 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
                   "An owner candidate is a starting point for review. Equal tokens or a shared owner never collapse "
                   "a pair automatically. The source panes use clean OpenJK or Raven JK2MP where available, "
                   "and label unmatched local definitions as working references.", "",
-                  "Add a `blockMap` array to a responsibility. Each entry has a unique `label` within its "
+                  "Add a `blockMap` array to a responsibility. For `saber.chain-link`, set `subsystem` to "
+                  "`saber` and `responsibility` to `chain-link`. These must match the parent area and ID. "
+                  "Keep the block ID stable across renames and moves. Give each decision a unique `label` within its "
                   "`mode` (sp or mp), a `relationship`, stable `id` and arrays of `jk2` and/or `jk3` and `jkx` "
                   "endpoints. Use both titles for common logic. Each endpoint names a registered `symbol`. "
                   "For reference spans use unique trimmed `first` and `last` lines inside the function, inclusive. "
@@ -528,7 +532,7 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
                   "Use clangd-resolverator `1d0454d` or a compatible revision. Run from the workspace root.", "",
                   "- Seed new JKX targets with `symbol` and optional first/last lines and clangd `kind` "
                   "(default If, or Statements for a contiguous selection). Run `--migrate` once. "
-                  "This also upgrades schema 2. Existing descriptors stay pinned. Use `variants` to narrow "
+                  "This also upgrades schemas 2 and 3. Existing descriptors stay pinned. Use `variants` to narrow "
                   "affected reviews when a block shows both source contexts but only one variant executes it.",
                   "- Run `--generate-candidates` to regenerate .tmp/sourcemap/candidates.json. "
                   "The syntax cache keys include source bytes, indexed lines and parser code. "
@@ -607,12 +611,15 @@ def main():
     parser.add_argument("--evidence")
     args = parser.parse_args()
     text = REGISTER.read_text(encoding="utf8")
-    register = json.loads(blocks.migrate(text) if args.migrate else text, object_pairs_hook=unique)
+    if args.migrate:
+        text = blocks.migrate(text)
+    register = json.loads(text, object_pairs_hook=unique)
+    blocks.validate_names(register)
     index, records, artifacts, cited, pairs = source_index(json.loads(mp.INDEX.read_text(encoding="utf8")))
     if args.migrate:
         blocks.seed(sys.modules[__name__], register, index)
         evaluate(register, index, records)
-        blocks.save_links(REGISTER, register, blocks.migrate(text))
+        blocks.save_links(REGISTER, register, text)
         return
     if args.generate_candidates:
         from sourcemap_candidates import generate

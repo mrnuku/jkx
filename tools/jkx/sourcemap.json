@@ -1,5 +1,5 @@
 {
-  "schema": 3,
+  "schema": 4,
   "repositories": {"jk2": "Jedi-Outcast@85f5846", "jk3": "Jedi-Academy@d71d53e", "openjk": "OpenJK@260c59c2", "q4": "openQ4@9453fe45b", "jkx": "jkx@HEAD"},
   "baseline": "b8d3fe851",
   "retail": {"jk2sp":"260c59c2","jk2mp":"85f5846","jk3sp":"260c59c2","jk3mp":"260c59c2"},
@@ -2427,6 +2427,8 @@
       "id": "force.speed",
       "blockMap": [
         {
+          "subsystem": "force",
+          "responsibility": "speed",
           "mode": "sp",
           "label": "Active Speed input and cancellation",
           "relationship": "specialized",
@@ -2967,6 +2969,8 @@
       "outcomes": {"visibility": "Separate visibility from solid collision", "retry": "Delay solidification while occupied"},
       "blockMap": [
         {
+          "subsystem": "mission",
+          "responsibility": "solidity",
           "id": "mission.solidity.sp.1",
           "mode": "sp",
           "label": "Retry occupied solids and clear non-solid contents",
@@ -4124,6 +4128,8 @@
           ]
         },
         {
+          "subsystem": "mission",
+          "responsibility": "solidity",
           "id": "mission.solidity.sp.2",
           "mode": "sp",
           "label": "Hide without implicitly restoring solidity",
@@ -4294,6 +4300,8 @@
           ]
         },
         {
+          "subsystem": "mission",
+          "responsibility": "solidity",
           "id": "mission.solidity.sp.3",
           "mode": "sp",
           "label": "Deferred restoration after a blocked solidification",
@@ -5394,6 +5402,8 @@
       },
       "blockMap": [
         {
+          "subsystem": "mission",
+          "responsibility": "actor-stats",
           "id": "mission.actor-stats.sp.1",
           "mode": "sp",
           "label": "Accept authored aggression in the range one through five",
@@ -5556,6 +5566,8 @@
           ]
         },
         {
+          "subsystem": "mission",
+          "responsibility": "actor-stats",
           "id": "mission.actor-stats.sp.2",
           "mode": "sp",
           "label": "Toggle undying and guard the lethal threshold",
@@ -6714,6 +6726,8 @@
       },
       "blockMap": [
         {
+          "subsystem": "mission",
+          "responsibility": "model-frames",
           "id": "mission.model-frames.sp.1",
           "mode": "sp",
           "label": "Assign frame boundaries and select the current frame",
@@ -7419,6 +7433,8 @@
       },
       "blockMap": [
         {
+          "subsystem": "mission",
+          "responsibility": "scripted-movement",
           "id": "mission.scripted-movement.sp.1",
           "mode": "sp",
           "label": "Suppress predicted falls only",
@@ -7758,6 +7774,8 @@
           ]
         },
         {
+          "subsystem": "mission",
+          "responsibility": "scripted-movement",
           "id": "mission.scripted-movement.sp.2",
           "mode": "sp",
           "label": "Change knockback policy across jump ownership",
@@ -8738,6 +8756,8 @@
       },
       "blockMap": [
         {
+          "subsystem": "mission",
+          "responsibility": "objectives",
           "id": "mission.objectives.sp.1",
           "mode": "sp",
           "label": "Script display and status",
@@ -9572,6 +9592,8 @@
           ]
         },
         {
+          "subsystem": "mission",
+          "responsibility": "objectives",
           "id": "mission.objectives.sp.2",
           "mode": "sp",
           "label": "Player death and pending status",
@@ -9904,6 +9926,8 @@
           ]
         },
         {
+          "subsystem": "mission",
+          "responsibility": "objectives",
           "id": "mission.objectives.sp.3",
           "mode": "sp",
           "label": "Persist objective flags",
@@ -9962,6 +9986,8 @@
           ]
         },
         {
+          "subsystem": "mission",
+          "responsibility": "objectives",
           "id": "mission.objectives.sp.4",
           "mode": "sp",
           "label": "Restore flags and rebuild display",
@@ -10968,6 +10994,8 @@
       "outcomes": {"integrate": "Integrate ground movement and step across obstacles"},
       "blockMap": [
         {
+          "subsystem": "player",
+          "responsibility": "walk-move",
           "id": "player.walk-move.sp.1",
           "mode": "sp",
           "label": "Grounded command integration",
@@ -12075,6 +12103,8 @@
       "outcomes": {"integrate": "Integrate airborne velocity after movement requests"},
       "blockMap": [
         {
+          "subsystem": "player",
+          "responsibility": "air-move",
           "id": "player.air-move.sp.1",
           "mode": "sp",
           "label": "Air command magnitude and integration",
@@ -12767,6 +12797,8 @@
           ]
         },
         {
+          "subsystem": "player",
+          "responsibility": "air-move",
           "id": "player.air-move.sp.2",
           "mode": "sp",
           "label": "Rising acrobatics on steep planes",
@@ -15536,6 +15568,8 @@
       "outcomes": {"range": "Recognize the inclusive transition move range"},
       "blockMap": [
         {
+          "subsystem": "saber",
+          "responsibility": "transition",
           "id": "saber.transition.sp.1",
           "mode": "sp",
           "label": "Classify the transition interval",
@@ -15604,6 +15638,8 @@
           ]
         },
         {
+          "subsystem": "saber",
+          "responsibility": "transition",
           "id": "saber.transition.sp.2",
           "mode": "sp",
           "label": "Include starts and eligible returns",
@@ -16140,6 +16176,8 @@
       "id": "mission.signal", "weight": 2, "area": "mission",
       "blockMap": [
         {
+          "subsystem": "mission",
+          "responsibility": "signal",
           "mode": "sp",
           "label": "Publish a named signal",
           "relationship": "common",
@@ -16214,6 +16252,8 @@
           "id": "mission.signal.sp.1"
         },
         {
+          "subsystem": "mission",
+          "responsibility": "signal",
           "mode": "sp",
           "label": "Consume a pending signal",
           "relationship": "common",
@@ -16407,6 +16447,8 @@
       "outcomes": {"callback": "Dispatch the registered skip callback once", "exit": "Exit the cinematic scope into the playable map"},
       "blockMap": [
         {
+          "subsystem": "mission",
+          "responsibility": "skip",
           "id": "mission.skip.sp.1",
           "mode": "sp",
           "label": "Register or clear a cinematic skip and invoke it once",
@@ -17334,6 +17376,8 @@
       "outcomes": {"dispatch": "Schedule actor dialogue without extending an unrelated animation wait", "audio": "Match retail voice attenuation and mix"},
       "blockMap": [
         {
+          "subsystem": "mission",
+          "responsibility": "voice",
           "id": "mission.voice.sp.1",
           "mode": "sp",
           "label": "Issue sound and continue the sequence",
@@ -18411,6 +18455,8 @@
           ]
         },
         {
+          "subsystem": "mission",
+          "responsibility": "voice",
           "id": "mission.voice.sp.2",
           "mode": "sp",
           "label": "Choose voice channel and complete fast-forwarded speech",
@@ -20260,6 +20306,8 @@
       "outcomes": {"senses": "Rank ordinary sound and sight events independently"},
       "blockMap": [
         {
+          "subsystem": "npc",
+          "responsibility": "alert-pool",
           "id": "npc.alert-pool.sp.1",
           "mode": "sp",
           "label": "Record sound and sight in insertion order",
@@ -20888,6 +20936,8 @@
           ]
         },
         {
+          "subsystem": "npc",
+          "responsibility": "alert-pool",
           "id": "npc.alert-pool.sp.2",
           "mode": "sp",
           "label": "Rank audible and visible events",
@@ -22349,6 +22399,8 @@
           ]
         },
         {
+          "subsystem": "npc",
+          "responsibility": "alert-pool",
           "id": "npc.alert-pool.sp.3",
           "mode": "sp",
           "label": "Remember accepted events at the listener",
@@ -22981,6 +23033,8 @@
           ]
         },
         {
+          "subsystem": "npc",
+          "responsibility": "alert-pool",
           "id": "npc.alert-pool.sp.4",
           "mode": "sp",
           "label": "Sample directed light for visual response",
@@ -25486,6 +25540,8 @@
       },
       "blockMap": [
         {
+          "subsystem": "presentation",
+          "responsibility": "bolt-flight",
           "id": "presentation.bolt-flight.sp.1",
           "mode": "sp",
           "label": "Select a launched projectile for presentation",
@@ -26056,6 +26112,8 @@
           ]
         },
         {
+          "subsystem": "presentation",
+          "responsibility": "bolt-flight",
           "id": "presentation.bolt-flight.sp.2",
           "mode": "sp",
           "label": "Choose owner profile and restart the short tail on reflection",
@@ -29496,6 +29554,8 @@
           ]
         },
         {
+          "subsystem": "presentation",
+          "responsibility": "bolt-flight",
           "id": "presentation.bolt-flight.sp.3",
           "mode": "sp",
           "label": "Accumulate extra charged layers",
@@ -34667,6 +34727,8 @@
       "outcomes": {"predicate": "Recognize the broken parry range"},
       "blockMap": [
         {
+          "subsystem": "saber",
+          "responsibility": "broken-state",
           "id": "saber.broken-state.sp.1",
           "mode": "sp",
           "label": "Recognize broken parries and reflected attacks",
@@ -34824,6 +34886,8 @@
       "outcomes": {"reaction": "Map the defending quadrant to its broken response"},
       "blockMap": [
         {
+          "subsystem": "saber",
+          "responsibility": "broken-response",
           "id": "saber.broken-response.sp.1",
           "mode": "sp",
           "label": "Defender response from the held guard",
@@ -34944,6 +35008,8 @@
           ]
         },
         {
+          "subsystem": "saber",
+          "responsibility": "broken-response",
           "id": "saber.broken-response.sp.2",
           "mode": "sp",
           "label": "Attacker recoil after a knockaway",
@@ -39736,6 +39802,8 @@
       "outcomes": {"rule": "Select a transition before the next cut"},
       "blockMap": [
         {
+          "subsystem": "saber",
+          "responsibility": "chain-link",
           "id": "saber.chain-link.sp.1",
           "mode": "sp",
           "label": "Choose start, transition and return quadrants",
@@ -41588,6 +41656,8 @@
           ]
         },
         {
+          "subsystem": "saber",
+          "responsibility": "chain-link",
           "id": "saber.chain-link.sp.2",
           "mode": "sp",
           "label": "Check style limits and momentum",
@@ -43781,6 +43851,8 @@
           ]
         },
         {
+          "subsystem": "saber",
+          "responsibility": "chain-link",
           "id": "saber.chain-link.sp.3",
           "mode": "sp",
           "label": "Prioritize fatigue, Rage and saber limits",
@@ -43881,6 +43953,8 @@
           ]
         },
         {
+          "subsystem": "saber",
+          "responsibility": "chain-link",
           "id": "saber.chain-link.sp.4",
           "mode": "sp",
           "label": "Scale playback independently of move choice",
@@ -44928,6 +45002,8 @@
           ]
         },
         {
+          "subsystem": "saber",
+          "responsibility": "chain-link",
           "id": "saber.chain-link.sp.5",
           "label": "Reset on ready and flips, count committed attacks",
           "mode": "sp",
@@ -45915,6 +45991,8 @@
           ]
         },
         {
+          "subsystem": "saber",
+          "responsibility": "chain-link",
           "id": "saber.chain-link.sp.6",
           "label": "Count appended specials and apply Academy equipment and fatigue",
           "mode": "sp",
@@ -46247,6 +46325,8 @@
       "outcomes": {"rule": "Distinguish recoil from attack and recovery"},
       "blockMap": [
         {
+          "subsystem": "saber",
+          "responsibility": "phase",
           "id": "saber.phase.sp.1",
           "mode": "sp",
           "label": "Classify attacks, starts, guard, return, recoil and special states",
@@ -46965,6 +47045,8 @@
       "id": "saber.bounce", "weight": 1, "area": "saber",
       "blockMap": [
         {
+          "subsystem": "saber",
+          "responsibility": "bounce",
           "mode": "sp",
           "label": "Directional bounce from the starting quadrant",
           "relationship": "common",
@@ -47153,6 +47235,8 @@
       "outcomes": {"rule": "Present damage at an accepted contact"},
       "blockMap": [
         {
+          "subsystem": "saber",
+          "responsibility": "damage-fx",
           "id": "saber.damage-fx.sp.1",
           "mode": "sp",
           "label": "Accumulate first contact and damage through the body",
@@ -48442,6 +48526,8 @@
           ]
         },
         {
+          "subsystem": "saber",
+          "responsibility": "damage-fx",
           "id": "saber.damage-fx.sp.2",
           "mode": "sp",
           "label": "Emit entity effects independently from world contact",
@@ -52586,6 +52672,8 @@
           ]
         },
         {
+          "subsystem": "saber",
+          "responsibility": "damage-fx",
           "id": "saber.damage-fx.sp.3",
           "mode": "sp",
           "label": "Apply per-hilt secondary blade exclusions",
@@ -56146,6 +56234,8 @@
       "outcomes": {"rule": "Play the cue for resisting a Force throw"},
       "blockMap": [
         {
+          "subsystem": "jedi",
+          "responsibility": "resistance-cue",
           "id": "jedi.resistance-cue.sp.1",
           "mode": "sp",
           "label": "Reserve and play a blocked push reaction",
@@ -56327,6 +56417,8 @@
       "outcomes": {"rule": "Select a voice response to a deflection"},
       "blockMap": [
         {
+          "subsystem": "jedi",
+          "responsibility": "deflect-cue",
           "id": "jedi.deflect-cue.sp.1",
           "mode": "sp",
           "label": "Gate deflection speech and choose one of three numbered samples",
@@ -57248,6 +57340,8 @@
       "outcomes": {"rule": "Give cinematic orders priority over ordinary AI"},
       "blockMap": [
         {
+          "subsystem": "npc",
+          "responsibility": "cinematic",
           "id": "npc.cinematic.sp.1",
           "mode": "sp",
           "label": "Request fire and let watch facing override travel",
@@ -58415,6 +58509,8 @@
           ]
         },
         {
+          "subsystem": "npc",
+          "responsibility": "cinematic",
           "id": "npc.cinematic.sp.2",
           "mode": "sp",
           "label": "Consume script flags in native movement and weapon owners",
@@ -59488,6 +59584,8 @@
           ]
         },
         {
+          "subsystem": "npc",
+          "responsibility": "cinematic",
           "id": "npc.cinematic.sp.3",
           "mode": "sp",
           "label": "Academy shot without attack animation",
