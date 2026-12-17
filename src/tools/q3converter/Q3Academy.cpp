@@ -1972,11 +1972,11 @@ static bool ExportVegetation( assetSet_t &assets ) {
 		if ( fileSystem->ReadFile( path, NULL ) < 0 ) {
 			continue;
 		}
-		if ( !ExportSprites( assets, library, path, images, materials ) ) {
-			return false;
-		}
 		idMapFile map;
 		if ( !map.Parse( path, true, false, false ) ) {
+			return false;
+		}
+		if ( !ExportSprites( assets, library, map, path, images, materials, profiles ) ) {
 			return false;
 		}
 		int count = 0;
@@ -2006,7 +2006,7 @@ static bool ExportVegetation( assetSet_t &assets ) {
 			}
 			if ( stem == "grass_b" || stem == "grass_tall_b" ) {
 				profile = "grass";
-			} else if ( stem == "fern3_b" ) {
+			} else if ( stem == "fern3_b" || stem == "plant_b" ) {
 				profile = "fern";
 			}
 			if ( !profile ) {
