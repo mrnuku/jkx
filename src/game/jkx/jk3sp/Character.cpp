@@ -114,6 +114,8 @@ void InitPlayerFromCvars( idEntity &actor ) {
 	characterSelection_t selection;
 	selection.FromCvars( );
 	if ( gameLocal.CampaignTitle( ) == GAME_JK3 ) {
+		// Raven G_InitPlayerFromCvars distinguishes the client from an NPC playing Jaden.
+		// The stand-in borrows the client's appearance without taking over its userinfo.
 		const idPlayer *player = gameLocal.GetLocalPlayer( );
 		const idDict   &saved  = player && player != &actor && UsesAcademyCharacter( *player )
 									 ? player->spawnArgs
