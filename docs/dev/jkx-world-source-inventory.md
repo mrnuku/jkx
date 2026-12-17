@@ -126,3 +126,55 @@ The retail comparison is [Academy vertical sprites](../../references/OpenJK/code
 For Academy world triangle soups, a complete model fit owns the visible triangles. [Brush export](../../src/tools/q3converter/Q3Map.cpp) keeps the associated hulls as collision. Yavin1b's seven desert rock surfaces previously also textured 596 brush sides. The rebuilt map has zero such sides and retains 11,672 source brush records. Fully unmatched `models/` draws are exported from their actual BSP vertices with per-surface diagnostics. The 31 Yavin1b recoveries include surface 41, the river trunk. A partially covered draw is reported and never overlaid with another complete mesh.
 
 The native environment importer emits authored particle counts per runner pulse and translates fixed-lifetime wave alpha to a Q4 table. Check the installed geometry and mist curve with `python tools/tests/jkx_yavin_scenery.py --followup`. The table check does not measure rendered opacity or establish timing parity for all EFX flags.
+
+### World shield-station
+
+**JK2SP** EV_Activate checks the living local user and StationReady uses a strict deadline. The stop event is renewed even between transfers. Both SP releases pay at most four units of the deficit to 100. JKX additionally respects maxarmor. It reproduces the 100 ms pulse, 1000 ms terminal cooldown and 500 ms loop timeout. Raven also sets infinite battlesuit while armor remains.
+
+**JK3SP** Academy assigns shield_power_converter_use to the floor unit. JKX removes the station before use outside JK2SP. Academy has the same player-only packet and sound policy. The missing route prevents both transfer and feedback.
+
+**JK2MP** Raven validates a client and bounds the transfer by maximum health. The JKX spawn guard rejects multiplayer, so there is no server refill or recharge cycle. Outcast MP pays up to two units and uses a 50 ms sound deadline. The SP cap cannot stand in for it.
+
+**JK3MP** Raven checks Siege class eligibility before the packet. The JKX spawn guard rejects multiplayer, so there is no server refill or recharge cycle. A class with zero armor is refused. Other Siege users receive their class limit, with maximum health outside that route. Unlimited supply can skip the debit. OpenJK reads level.gametype.
+
+**world.shield-station.sp.1** — The extracted entity in 1544a5855 retains the Outcast gate through 6521766f1. Compare 99 armor with a full reserve at the exact deadline and one millisecond later. Check a Siege class with no armor separately.
+
+### World ammo-station
+
+**JK2SP** Use polls the clock and remaining charge before updating native blaster ammo and the two campaign pools. For finite stations the three SP pools share one four-unit packet and clamp separately. A full pool costs no extra. JKX rejects negative initial counts.
+
+**JK3SP** Raven calls ammo_power_converter_use for a player. JKX admits Outcast stations only. The same SP refill is absent in Academy even when a pool has space.
+
+**JK2MP** Raven adds one packet to blaster, power cell and metal bolts before comparing excess. The JKX spawn guard rejects multiplayer, so there is no server refill or recharge cycle. The MP packet limit is two. A shared SP refill would alter reserve consumption.
+
+**JK3MP** Raven traverses AMMO_BLASTER through AMMO_MAX exclusive. The JKX spawn guard rejects multiplayer, so there is no server refill or recharge cycle. Each pool gets ten percent of its maximum, at least one, clamped to capacity. The finite debit uses the last loop amount. OpenJK removes an unused overcharge assignment.
+
+**world.ammo-station.sp.1** — Compare a reserve of three with only one missing bolt. The entire packet is spent. Repeat with all pools full and verify that the stop timeout remains independent of the refill clock.
+
+### World security-key
+
+**JK2SP** Panel activation finds inv_name across the native item list. A failed search leaves the panel usable. Success disables it and removes the item before target activation. This covers a named Kejim key. Raven scans five potentially sparse message slots. The JKX inventory has no equivalent five-slot admission rule.
+
+**JK3SP** The Academy mover also checks and takes a named key. The panel branch introduced for Kejim Base in 80f3f1475 remains gated to GAME_JK2. No Academy panel consumes the requested type or drives the keyed target through this route.
+
+**world.security-key.sp.1–2** — OpenJK makes the bound explicit and checks the first character of each message instead of the address of an inline array. Remove the middle key and try the last, including a different case. An empty slot must never end the search.
+
+### World goodie-key
+
+**JK2SP, JK3SP** Raven pickup and NPC transfer increment an integer. Q4 appends one inventory dictionary per grant. A closed JKX supply door looks up a name and consumes one item. The activation gate now accepts either campaign. Only the Kejim definition was traced through conversion. Stacking across two doors and Academy key production remain unresolved.
+
+**world.goodie-key.sp.1** — dc505dc90 resolves the campaign gate independently of the Q4 grant. Compare two grants followed by two distinct doors. A failed use starts a five-second retry deadline.
+
+### World battery
+
+**JK2SP, JK3SP** Raven delays ordinary spawn until movers exist or waits for targeted use. Pickup_Battery passes the count override or item quantity to Add_Batteries. Native trigger creation and GiveToPlayer split these duties. Both campaigns reject a full battery and discard overflow above 2500 on pickup. The HUD deadline advances three seconds. The 15-unit fallback hull is restricted to named cargo and rack classes. Generic delayed item placement and Academy map coverage remain incomplete.
+
+**world.battery.sp.1–2** — 40fc5c74e introduced the supply transfer. dc505dc90 preserved both campaigns behind CampaignTitle. OpenJK's Academy default count of one for saber pickups does not change batteries. Compare a 1000-unit pickup at 2499 and at 2500, including whether the item survives.
+
+### World racks
+
+**JK2SP** The converter prepares supported Kejim flags and emits independent items instead of scheduling spawn_rack_goods. Three blaster slots and reduced ammo racks with optional health are supported. Energy gives 25 or 35 on hard and the medpac gives 20. Mixed gun types, random offsets and the full set of ammunition flags are absent.
+
+**JK3SP** Academy registers rack contents and delays ammo placement by 100 ms. ReadAcademyScenery has no matching rack dispatch. The available Kejim writer does not populate Academy shelves. Both releases fill empty gun slots from the first selected weapon. OpenJK changes the placement random helper.
+
+**world.racks.sp.1** — 976eb771c added both preparation and emission. Compare a default gun rack with a mixed repeater and rocket rack, then compare energy quantities across difficulty levels. Raven grants ten more blaster rounds on hard while other ammo can scale down.

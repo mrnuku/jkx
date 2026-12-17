@@ -922,6 +922,8 @@ bool idItem::GiveToPlayer( idPlayer *player, bool updateHud ) {
 		if ( charge == maximum ) {
 			return false;
 		}
+		// Raven Pickup_Battery discards any surplus when the item disappears.
+		// Only a reusable source such as a Gonk keeps charge for the next use.
 		player->spawnArgs.SetInt( "battery_charge", charge + Min( battery, maximum - charge ) );
 		player->spawnArgs.SetInt( "battery_charge_until", gameLocal.time + 3000 );
 		return true;
