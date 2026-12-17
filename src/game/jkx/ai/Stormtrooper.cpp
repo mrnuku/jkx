@@ -361,7 +361,8 @@ bool jkxStormtrooper::CheckForEnemy( bool useFov, bool force ) {
 		return false;
 	}
 	const jkx::alertEvent_t *event =
-		jkx::CheckAlertEvents( *this, sleeping ? -1 : spawnArgs.GetInt( "lastAlertID", "-1" ) );
+		jkx::CheckAlertEvents( *this, sleeping ? -1 : spawnArgs.GetInt( "lastAlertID", "-1" ), jkx::alertLevel_t::MINOR,
+							   false, sleeping ? jkx::alertSense_t::SOUND : jkx::alertSense_t::BOTH );
 	if ( event == NULL ) {
 		return false;
 	}
