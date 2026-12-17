@@ -21,7 +21,14 @@ def inventory():
     game = RUNTIME / "jkx"
     profiles = (game / "models/vegetation.wind").read_text().splitlines()
     counts = {}
+    roots = {}
     for row in profiles:
+        if ' treePart ' in row:
+            name, values = row.split(' treePart ')
+            offset = tuple(map(float, values.strip('() ').split()))
+            assert len(offset) == 4 and offset[3] > 0
+            roots[name.strip('"')] = offset
+            row = name + " tree"
         model, kind = re.fullmatch(r'"(models/[^"]+\.lwo)" (tree|fern|grass)', row).groups()
         assert model not in counts and not re.search("rock|trunk|fallen", model)
         data = (game / model).read_bytes()
@@ -36,8 +43,11 @@ def inventory():
             offset += 8 + size + size % 2
         assert points > 0 and offset == len(data)
         counts[model] = (kind, points)
-    assert len(counts) == 13
-    for scene, expected in (("yavin1", 136), ("yavin1b", 221)):
+    assert len(counts) == 37 and len(roots) == 18
+    assert {name for name in counts if '/compiled/' in name} == {
+        f'models/jk3/compiled/surface_yavin1b_{i}.lwo' for i in [43, 44, 77, 78, 79, *range(110, 128)]}
+    pivots = []
+    for scene, expected in (("yavin1", 139), ("yavin1b", 247)):
         text = (game / f"maps/jk3/{scene}.map").read_text()
         instances = Counter()
         vertices = 0
@@ -46,11 +56,15 @@ def inventory():
             model = fields.get("model")
             if model in counts:
                 assert fields["classname"] == "func_static" and "bind" not in fields
+                if model in roots:
+                    origin = tuple(map(float, fields["origin"].split()))
+                    pivots.append(tuple(x + y for x, y in zip(origin, roots[model])) + (roots[model][3],))
                 kind, points = counts[model]
                 instances[kind] += 1
                 vertices += points
         assert instances.total() == expected, instances
         print(scene, instances, vertices, "source points across placements")
+    assert len(pivots) == 18 and all(max(axis) - min(axis) < .002 for axis in zip(*pivots))
 
 
 SPRITES = {"none": (0, 2), "retail": (1, 1), "on": (1, 2), "far": (1, 3), "unshadowed": (1, 2)}
@@ -123,10 +137,14 @@ def run(q4, mode):
     views = VIEWS.copy()
     if mode == "sprites":
         views["bank"] = "2420 -2770 324 14 190 0"
-    if mode == "preview" or mode == "shade":
+    if mode in ("preview", "shade", "pieces"):
         views = {"meadow": "1800 -2900 362 17 45 0", "ground": "-770 -2250 215 18 215 0",
                  "bank": "2420 -2770 324 14 190 0", "slope": "0 -2960 345 25 270 0"}
         commands += ["openq4_testInput 32 impulse 2", "waitMsec 900", "g_showHud 0", "ui_showGun 0", "windSelfTest", "r_checkBounds 1"]
+    if mode == "pieces":
+        views = {"waterfall": "966 -3730 485 -8 167 0", "plant": "940 -3730 595 50 176 0",
+                 "fern": "-730 -590 500 17 90 0", "tree": "-200 -4220 707 -5 -90 0",
+                 "ground": "-770 -2250 215 18 215 0"}
     if mode == "vines":
         commands[4:6] = ["g_stopTime 1", "devmap jk3/yavin1", "wait 15"]
         commands.remove("g_stopTime 0")
@@ -148,7 +166,7 @@ def run(q4, mode):
                              f'screenshot "screenshots/{label}-{view}-{shadows}{sprites}.png"']
             commands += ["r_shadowMapReport 0", "g_stopTime 0"]
             continue
-        if mode in ("preview", "vines"):
+        if mode in ("preview", "vines", "pieces"):
             for value in (0, 1):
                 commands += [f"r_surfaceSprites {value}", "wait 24", "windReport cells",
                              f'screenshot "screenshots/{label}-{view}-{value}.png"']
@@ -249,9 +267,12 @@ def run(q4, mode):
             "+set", "r_swapInterval", "0", "+exec", "configs/" + cfg.name]
     log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4, PROFILE, ROOT / ".tmp/jkx/runtime-cache",
                      label, args, 480, visible=True, render_api="vulkan", cinematics=mode == "vines")
-    if mode in ("sprites", "preview", "vines", "shade", "interact"):
+    if mode in ("pieces", "sprites", "preview", "vines", "shade", "interact"):
         assert '"r_renderApi" is:"vulkan"' in log or mode == "interact"
         assert "Surface sprites: " + ("47" if mode == "vines" else "69") + " cells" in log
+    if mode == "pieces":
+        assert "windSelfTest passed" in log and "Invalid wind root" not in log
+        assert "Invalid vegetation profile" not in log
     if mode == "preview":
         counts = re.findall(r"wind cells=69 active=\d+ drawn=(\d+) .*enabled=1", log)
         assert len(counts) >= 4 and all(int(n) for n in counts), counts
@@ -281,7 +302,7 @@ def run(q4, mode):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("q4", type=Path)
-    parser.add_argument("mode", choices=["stress", "interact", "shade", "sprites", "preview", "vines", "baseline", "paired", "sample", "report", "motion", "inventory", "reload", "shadows"])
+    parser.add_argument("mode", choices=["pieces", "stress", "interact", "shade", "sprites", "preview", "vines", "baseline", "paired", "sample", "report", "motion", "inventory", "reload", "shadows"])
     parser.add_argument("--logs", nargs=2, metavar=("BASELINE", "PAIRED"))
     args = parser.parse_args()
     if args.mode == "inventory":

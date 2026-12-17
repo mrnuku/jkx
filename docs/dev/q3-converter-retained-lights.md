@@ -144,9 +144,18 @@ refreshes the model registry, sprite cells, images and material declarations. Re
 The native campaign export matches planted MD3s to their actual LWO names,
 including scaled and recovered instances. The metadata applies per model.
 Bound and moving geometry is excluded. No light grid, collision or AAS changes
-are required. The staged inventory covers 127 trees and 9 grass placements
-on Yavin1 and 165 trees, 52 grass and 4 ferns on Yavin1b. Fallen trunks,
-logs and the separate plant model stay static.
+are required. Yavin1 has 127 trees, 9 grass placements and 3 broad-leaf plants.
+Yavin1b has 165 intact trees, 52 grass placements, 4 intact ferns and
+3 broad-leaf plants. Five more ferns and one tree in 18 pieces come
+from compiled surfaces whose geometry differs from the original MD3s.
+
+For these unique static pieces the exporter looks up the original BSP
+shader by surface index. It groups overlapping canopy and vine bounds
+around an upright trunk. All pieces share a root, height and sample time.
+The stored root is relative to each piece's placement. Refresh vegetation
+after editing those placements. Fallen logs, detached bark, rocks and
+scripted trees stay static. Run the wind fixture with `inventory` to check
+placements and root agreement and `pieces` to capture the five Yavin1b views.
 
 The renderer computes weights once from the complete rest model using
 the height and radius approach in X-Ray's xrMU geometry exporter.

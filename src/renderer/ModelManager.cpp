@@ -68,6 +68,7 @@ public:
 
 private:
 	idDict					windProfiles;
+	idDict					windRoots;
 	idList<idRenderModel*>	models;
 	idHashIndex				hash;
 	idHashIndex				ptrHash;
@@ -380,10 +381,18 @@ void idRenderModelManagerLocal::Init() {
 			idToken profile;
 			while ( lexer.ReadToken( &path ) ) {
 				if ( !lexer.ReadToken( &profile ) || !path.CheckExtension( ".lwo" ) ||
-					 ( profile != "tree" && profile != "fern" && profile != "grass" ) ) {
+					 ( profile != "treePart" && profile != "tree" && profile != "fern" && profile != "grass" ) ) {
 					common->Warning( "Invalid vegetation profile for %s", path.c_str( ) );
 					windProfiles.Clear( );
 					break;
+				}
+				if ( profile == "treePart" ) {
+					idVec4 root;
+					if ( !lexer.Parse1DMatrix( 4, root.ToFloatPtr( ) ) || root.w <= 0 ) {
+						common->Warning( "Invalid wind root for %s", path.c_str( ) );
+						break;
+					}
+					windRoots.SetVec4( path, root );
 				}
 				windProfiles.Set( path, profile );
 			}
@@ -437,6 +446,7 @@ idRenderModelManagerLocal::Shutdown
 */
 void idRenderModelManagerLocal::Shutdown() {
 	windProfiles.Clear( );
+	windRoots.Clear( );
 	cmdSystem->RemoveCommand( "windReport" );
 	cmdSystem->RemoveCommand( "windSelfTest" );
 	models.DeleteContents( true );
@@ -550,7 +560,7 @@ idRenderModel *idRenderModelManagerLocal::GetModel( const char *modelName, bool 
 		model = new idRenderModelFoliage;
 		model->InitFromFile( modelName );
 	} else if ( wind ) {
-		model = new idRenderModelWind( wind->GetValue( ) );
+		model = new idRenderModelWind( wind->GetValue( ), windRoots.GetVec4( canonical, "0 0 0 0" ) );
 		model->InitFromFile( modelName );
 	} else if ( loadableMD5RName.Length( ) != 0 ) {
 		model = new rvRenderModelMD5R;

@@ -174,12 +174,13 @@ class idRenderModelWindSnapshot final : public idRenderModelStatic {
 public:
 	int sample;
 	int capacity = 0;
+	bool grouped  = false;
 };
 
 // Keep a single pose across the depth, shadow and color passes. Stagger the
 // 32 ms sampling windows so updating one tree never invalidates the forest.
-int WindSample( const renderEntity_t *ent, const viewDef_t *view ) {
-	return ( WindTime( view ) + ( ent->entityNum & 31 ) ) / 32;
+int WindSample( const renderEntity_t *ent, const viewDef_t *view, bool grouped = false ) {
+	return ( WindTime( view ) + ( grouped ? 0 : ent->entityNum & 31 ) ) / 32;
 }
 
 void UpdateWind( const viewDef_t *view ) {
@@ -197,8 +198,8 @@ void UpdateWind( const viewDef_t *view ) {
 
 class idRenderModelWind final : public idRenderModelStatic {
 public:
-	explicit idRenderModelWind( const char *profile ) {
-		const bool tree	 = !idStr::Icmp( profile, "tree" );
+	idRenderModelWind( const char *profile, const idVec4 &root ) : sharedRoot( root ) {
+		const bool tree	 = sharedRoot.w > 0 || !idStr::Icmp( profile, "tree" );
 		const bool grass = !idStr::Icmp( profile, "grass" );
 		amplitude		 = tree ? 0.024f : ( grass ? 0.19f : 0.12f );
 		frequency		 = tree ? 1.5f : ( grass ? 3.8f : 2.7f );
@@ -214,7 +215,7 @@ public:
 	}
 
 	idBounds Bounds( const renderEntity_t *ent ) const override {
-		return bounds.Expand( 5.0f * amplitude * ( bounds[ 1 ].z - bounds[ 0 ].z ) );
+		return bounds.Expand( 5.0f * amplitude * Max( sharedRoot.w, bounds[ 1 ].z - bounds[ 0 ].z ) );
 	}
 
 	idRenderModel *InstantiateDynamicModel( const renderEntity_t *ent, const viewDef_t *view,
@@ -222,6 +223,7 @@ public:
 
 private:
 	void BuildWeights( );
+	idVec4		  sharedRoot;
 	float		  amplitude;
 	float		  frequency;
 	idList<float> weights;
@@ -268,7 +270,11 @@ static void WindSelfTest( const idCmdArgs &args ) {
 void idRenderModelWind::BuildWeights( ) {
 	idVec3 root		   = bounds.GetCenter( );
 	root.z			   = bounds[ 0 ].z;
-	const float height = Max( 0.001f, bounds[ 1 ].z - root.z );
+	// Split BSP pieces use the same tree-space pivot in their respective local coordinates.
+	if ( sharedRoot.w > 0 ) {
+		root = sharedRoot.ToVec3( );
+	}
+	const float height = sharedRoot.w > 0 ? sharedRoot.w : Max( 0.001f, bounds[ 1 ].z - root.z );
 	for ( int i = 0; i < surfaces.Num( ); ++i ) {
 		const srfTriangles_t *tri = surfaces[ i ].geometry;
 		for ( int j = 0; j < tri->numVerts; ++j ) {
@@ -295,7 +301,8 @@ idRenderModel *idRenderModelWind::InstantiateDynamicModel( const renderEntity_t 
 		snapshot = new idRenderModelWindSnapshot;
 		snapshot->InitEmpty( "_wind" );
 	}
-	snapshot->sample = WindSample( ent, view );
+	snapshot->grouped = sharedRoot.w > 0;
+	snapshot->sample  = WindSample( ent, view, snapshot->grouped );
 	const idVec3 wave( 0.003f, 0.0033f, 0.0003f );
 	const idVec3 localWave = wave * ent->axis;
 	const idVec3 localWind = windFrame.direction * ent->axis;
@@ -578,7 +585,7 @@ bool R_FoliageCulled( const idRenderModel *model, const viewDef_t *view, bool co
 
 bool R_WindSnapshotCurrent( const idRenderModel *model, const renderEntity_t *ent, const viewDef_t *view ) {
 	const idRenderModelWindSnapshot *snapshot = dynamic_cast<const idRenderModelWindSnapshot *>( model );
-	return snapshot && snapshot->sample == WindSample( ent, view );
+	return snapshot && snapshot->sample == WindSample( ent, view, snapshot->grouped );
 }
 
 bool R_IsWindModel( const idRenderModel *model ) {
