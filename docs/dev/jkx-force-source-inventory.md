@@ -506,3 +506,73 @@ Mapped blocks `force.charged-jump.sp.1`, `force.charged-jump.mp.1`.
 **JK2MP, JK3MP** Both MP sources define METROID_JUMP. The optional automatic charge branch is guarded, but selected Levitation can supply stored charge before release. BeginMove instead tracks held ascent from jumpStart. The linked block is the alternate live path. No stored-charge release velocity is demonstrated. Do not equate it with ordinary jump prediction.
 
 78cf7d852 is AI clearance and f2ca53dbb is player ascent. OpenJK retains the SP split at codeJK2/game/wp_saber.cpp 8351 and code/game/wp_saber.cpp 14275. The MP header yielded a provisional clangd block, so the binding uses the compiled BeginMove caller.
+
+### Force throw
+
+Mapped blocks `force.throw.sp.1`, `force.throw.sp.2`, `force.throw.mp.1`, `force.throw.mp.2`.
+
+**JK2SP, JK3SP** SP chooses a target before separating loose object, trooper, Jedi and rigid body. Absorb can reduce the effective Jedi request to zero. Native impulse uses the body center and bounded mass. A consumed attempt need not move a target.
+
+**JK2MP, JK3MP** Both MP simulations pay 20 and request a gesture. Authority scans clients, restricting rank one to the aimed player and higher ranks by arc, PVS and trace. A close Pull can toss an equipped weapon. The client loop does not launch loose world items. Compare an enemy holding a weapon with the same item on the floor.
+
+0a452145c selects SP targets, 6df3a4798 handles loose objects. 9f550f5d6 and 7f00cf001 divide MP scan from target mutation. The historical Outcast partial loose credit does not demonstrate a free item push.
+
+### Force counter
+
+Mapped blocks `force.counter.sp.1`, `force.counter.mp.1`.
+
+**JK2SP, JK3SP** Jedi resistance checks facing, active movement and paired ownership before rank and random knockdown decisions. The resistance result can consume the attack even when the actor stays paired. Compare an unrelated caster with the actual lock partner.
+
+**JK2MP** ApplyThrow derives moving defense, then requires CanThrow and ground for a counter gesture. Raven forbids airborne counters. JKX still uses defense rather than the accepted counter for knockdown. Compare grounded and airborne victims at equal distance.
+
+**JK3MP** The same shared calculation lacks the Siege Pull orientation gate. Raven refuses a defender facing more than 60 degrees away. OpenJK reads level.gametype instead of the cvar and retains the angle. A grounded fleeing target may counter in JKX.
+
+5e4f5aa36 and 2ace42277 distinguish SP resistance from the MP moving rank calculation.
+
+### Force trick
+
+Mapped blocks `force.trick.sp.1`, `force.trick.sp.2`, `force.trick.mp.1`, `force.trick.mp.2`.
+
+**JK2SP** Rank four starts a timed remote camera. Its input handler detects a new recast edge, rank loss, deadline, jump or lost subject and clears control. The transition back to normal input belongs to the camera. ClearJK2MindTrick only clears target tags. Compare recast with the original held press.
+
+**JK3SP** Academy also checks Sight and vehicle eligibility before NPC control. A timed remote view shares cancellation with Outcast. Rank three armed targets and vehicle handling differ from rank four possession. Check rank loss with an active camera.
+
+**JK2MP** Rank one uses aim, higher levels use bounds and rank three includes PVS. The update removes stale recipients by spawn identity. Expiration or visible hostile action clears concealment. Verify slot reuse with a different spawn ID.
+
+**JK3MP** Academy rejects a busy saber or flag carrier, chooses a rank radius and tests rank-two angles. Update removes a viewer with active Seeing. The per-viewer mask must clear only the revealing viewer. Compare two observers with different Sight deadlines.
+
+63af3d598 owns onset and release of temporary control. d7b1f6448 is adjacent tag cleanup. 6b9bf9d5b connects MP Seeing to mask removal.
+
+### Force grip
+
+Mapped blocks `force.grip.sp.1`, `force.grip.sp.2`, `force.grip.sp.3`, `force.grip.mp.1`, `force.grip.mp.2`, `force.grip.mp.3`, `force.grip.mp.4`.
+
+**JK2SP, JK3SP** The player checks eligibility and resistance before attaching a target. Rank one ends on a deadline while higher ranks require held input. UpdateGripHold can reject continuation. Check a lost target and a resisted start independently of the cast cue.
+
+**JK2MP, JK3MP** RunHeldPowers prioritizes Grip. The aimed victim must pass teammate and prior-grip filters. Authority rechecks identity, distance, angle and trace before damage. Rank one does not move the victim. Higher ranks lift or steer and squeeze. Release and invalidation stop the grip with cooldown. The Academy MP active Absorb exemption is unresolved without that power.
+
+2c2923497 handles SP attachment and upkeep. MP damage at 7f00cf001 and cleanup at dddb2faed are separate decisions.
+
+### Force lightning
+
+Mapped blocks `force.lightning.sp.1`, `force.lightning.sp.2`, `force.lightning.sp.3`, `force.lightning.mp.1`, `force.lightning.mp.2`, `force.lightning.mp.3`.
+
+**JK2SP, JK3SP** The campaign channel suppresses competing powers, advances its tick and pays before choosing narrow or wide fire. The wide cone tests range, direction, visibility and obstruction, then resolves immunity and defense. Compare two eligible targets and one behind solid cover.
+
+**JK2MP** Held input checks weapon timing and Grip first. Authority traces a ray below rank three or scans the visible fan above it. Damage checks instance and friendly fire. Full defensive power conversion is unavailable.
+
+**JK3MP** The same scan reaches a one or two point damage roll without the Academy melee multiplier. Raven doubles rank-three two-handed Lightning with WP_MELEE and adjusts damage for Absorb. OpenJK also changes a fixed 100 cap to forcePowerMax. Compare melee and saber with identical draws.
+
+6438c2a8f and 0a8d4362e split the SP traces. 5a73b003b and 9f550f5d6 locate their distinct damage owners.
+
+### Force cast-glow
+
+Mapped blocks `force.cast-glow.sp.1`, `force.cast-glow.mp.1`.
+
+**JK2SP, JK3SP** Actor presentation checks push and grip deadlines and validates the victim owner before placing hand or body glow. Hidden actors, cinematics and missing views clear handles. First person excludes the victim body pass on the local actor. Compare release and camera takeover.
+
+**JK2MP** The actor hook also runs in MP but reads campaign keys while MP writes predicted gesture and grip state. No corresponding MP timer bridge was found. Check a remote target during a push.
+
+**JK3MP** The same hook lacks the predicted-state bridge. Raven additionally supports a render-to-texture path. No demonstrated transition from following the hand to a fixed expanding distortion. Compare the first 200 ms against later frames.
+
+358aeedae anchors the SP reader. MP links identify the disconnected input boundary only.
