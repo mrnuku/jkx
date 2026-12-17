@@ -2519,9 +2519,9 @@ Outcast [`PM_WeaponLightsaber`](../../references/OpenJK/codeJK2/game/bg_pmove.cp
 
 M008 covers the Outcast SP launch. The Academy SP equivalent is `PM_SaberJumpForwardAttackMove` in `code/game/bg_panimate.cpp`. The table generated from matching names misses this pairing. See the [four source definitions and JKX owners](jkx-sourcemap.md#saberstrong-leap).
 
-Both campaigns give the ordinary forward leap 200 units per second along view yaw and 180 upward. Both multiplayer selectors use 300 forward and 280 upward. JKX uses `StrongJumpAttack` in SP and the JK2MP branch of `SelectSpecial` for the networked attack. The impaired Outcast MP fixture covers launch and movement. Academy equivalence here is limited to the SP launch values.
+Both campaigns launch the ordinary forward leap at 200 units per second along view yaw and 180 upward. Both multiplayer selectors use 300 forward and 280 upward. JKX uses StrongJumpAttack in SP and the shared network branch of SelectSpecial for MP. The impaired Outcast MP fixture covers launch and movement. Academy MP has the impulse but different admission rules. See [the launch review](#saber-strong-leap).
 
-Academy reads per-hilt `jumpAtkFwdMove` before applying these defaults. Cancellation returns `LS_NONE` in SP and `LS_A_T2B` in MP. The SP selector also chooses the dual attack or one of two staff directions. JKX still needs these decisions. Keep them separate from moving-target damage qualification and from the disabled Academy MP dispatch.
+The per-hilt override is an [OpenJK extension](#saber-leap-override). Default Academy SP dual and staff selection now exists independently of those overrides.
 
 ### Deferred Academy Moves page
 
@@ -2804,3 +2804,106 @@ Trace the held and released D1 bottom requests separately. Phase identity alone 
 **JK3MP** PM_SaberBounceForAttack chooses B1 by start quadrant. JKX uses the same held transition or released return route as Outcast. Academy bottom and bottom-right both select B1_BR in Raven. A direct transition can skip that pose. Check the contact type before applying the difference.
 
 59b8d28ff traces the reroll and fb587ebb5 the speculative path. Compare held and released commands on the same intercepted cut and inspect the first clip. The JK2 predicate is indexed separately from its response.
+
+### Saber lunge
+
+**JK2SP** Crouched forward fast input requires stance or recent stillness. SP launches at 150 along yaw and 50 upward. A rejected bind prevents the impulse.
+
+**JK3SP** SpecialAttackJK3 considers grounded dual and staff spins before the ordinary crouched fast lunge. The ordinary impulse agrees with Raven. Named actor and equipment spin overrides require separate comparisons.
+
+**JK2MP** From ready, crouched fast forward input with no side movement and an expired attack delay requests a lunge. The launch sets 150 horizontal speed and preserves the previous jump reference.
+
+**JK3MP** The same fast input test runs before airborne checks. Academy also considers staff and dual at this point. The shared 150 impulse does not cover the paired alternatives or the Academy Force cost gate.
+
+e721676d0 traces predicted movement and 6aba22d4c the Academy campaign choices. Compare a grounded crouch attack at zero and sufficient energy with each hilt type.
+
+### Saber flip
+
+**JK2SP, JK3SP** SelectSpecial and Jedi requests use the same height adjustment before choosing stab or slash. View yaw contributes 150 forward. Vertical speed scales with target height and elevation, capped at 400. Impulse selection does not prove spinning view control or moving-target damage.
+
+**JK2MP** Jump conversion and rising medium input require a nearby floor and player trace. Command time selects the clip. The 50 forward and relative height launch tracks the Outcast path. Moving contact remains open.
+
+**JK3MP** JKX reuses the target-dependent Outcast request. Academy comments out the opponent trace and relative height adjustment. Raven sets 150 forward and 400 upward even without a target. JKX can reject an empty lane or launch at 50 with variable height.
+
+32162ce16 shares campaign aim and 57a477781 traces target height. The angle comparison ends at the launch handoff. Compare a rising medium attack in an empty lane and facing a lower target, then measure yaw separately from the contact frame.
+
+### Saber strong-leap
+
+**JK2SP** A strong takeoff from an active cut can select StrongJumpAttack. The SP impulse is 200 forward and 180 up. Contact against a moving opponent remains unqualified.
+
+**JK3SP** AdjustAttackJK3 records the paired jump frame. SelectSpecial chooses dual or a staff side before ordinary single launch. The common SP impulse applies to the single attack only. Dual and staff request their own animation. Moving-target damage remains open.
+
+**JK2MP** SaberJumpAttack allows a forward strong takeoff from a basic cut under 500 ms. StartSpecial calls LaunchSaberAttack after binding. The native impulse is 300 forward and 280 up, with height recorded for landing.
+
+**JK3MP** Academy allows a rising strong forward cut above 100 vertical speed with less than 32 clearance and sufficient Force. The JKX ready branch only admits medium. A strong mid-cut jump can still launch at 300 and 280. The inherited request misses the ready path and has no corresponding forward attack drain here.
+
+ed940c299 traces SP launch, 723546bbb the paired frame and 5f6d58bea the MP request. Compare ready versus a 499 ms strike on identical takeoff, then inspect Force and jumpStart. The impulse alone cannot establish contact timing.
+
+### Saber leap-override
+
+**JK3SP** Raven d71d53e enters style selection directly. OpenJK 260c59c2 checks primary then secondary replacements first. No JKX per-hilt replacement or LS_NONE cancellation. This is a gap against OpenJK only.
+
+**JK3MP** Raven d71d53e sets launch velocity directly. OpenJK tests both hilt overrides before default launch. The missing MP cancellation would select LS_A_T2B instead of the SP no-move result.
+
+Use an explicit primary cancellation and a valid secondary replacement, then cancel both. Compare against the OpenJK branches separately from the original release.
+
+### Saber rear
+
+**JK2SP, JK3SP** Backward input consults the current look enemy before a rear trace. Fast stab eligibility depends on facing, distance and crouch. The player path is separate from enemy-directed Jedi choices.
+
+**JK2MP** A backward command from ready sweeps a player hull 128 units behind the wielder. Fast selects stab and other levels select standing or crouched sweep.
+
+**JK3MP** After the Academy backflip opportunity, PM_SaberAttackForMovement excludes staff from the medium-or-higher branch. JKX uses style one for the stab, so staff can receive a sweep instead. Compare a rear client with and without crouch.
+
+fe49d37b6 traces campaign target selection and 8490db280 the independent MP hull.
+
+### Saber rear-facing
+
+**JK2SP, JK3SP** Jedi watch logic checks the actual legs pose and mirrors a live opponent around the eyes. PM_AdjustAnglesForBackAttack also handles player command angles. The watch target covers NPC orientation only. It cannot supply the controlled player backstab yaw adjustment.
+
+eeabcdaeb traces the NPC flight exclusion. Both MP game/bg_saber.c PM_SaberAttackForMovement candidates concern selection. Their bg_pmove.c leg checks restrict movement without this SP enemy alignment. Turn the target during an SP backstab and compare player yaw to NPC gaze.
+
+### Saber mp-ground-distance
+
+**JK2MP, JK3MP** PM_GroundDistance returns a hull distance over 4096 units. SelectSpecial traces 32 along native gravity and rejects full fraction. The strict under-32 test agrees for the forward cuts. It cannot answer the Academy paired move checks up to 40 units.
+
+5f6d58bea bounds the Outcast query. Compare heights 31, 32 and 40 before reusing this test elsewhere.
+
+### Saber special-pose
+
+**JK2SP, JK3SP** Sweep eligibility reads the live torso clip independently of slowed transitions and the current move. The named jump and spin lists can retain an arc when the move changes. Additional Academy clips need individual coverage.
+
+**JK2MP, JK3MP** The MP weapon block sees animation restrictions. JKX SpecialSaberInput examines the move and start and end times instead. Timed movement suppression is not an independent torso predicate. Compare an interrupted cut with a continuing leg pose.
+
+dbc09a3ab traces the named SP clip tests and e721676d0 the separate command restriction.
+
+### Saber stance
+
+**JK2MP** PM_GetSaberStance maps level to animation. UpdateAnimState reads the active network level on supported ground. Fast, medium and strong choose the corresponding torso clips when locomotion yields. Flight and holster precedence remain separate.
+
+**JK3MP** Raven first returns BOTH_STAND1 for a lost or inactive saber. JKX checks equipped weapon, activation and support before level selection. Dual and staff clips exist. This branch does not explicitly test saberEntityNum loss before choosing the torso.
+
+866affc89 traces the animation branch. SaberDrawStyle is a HUD consumer, while SaberStyle supplies the actual torso decision. Compare idle and returning flight with the same queued level.
+
+### Saber style-cycle
+
+**JK2SP, JK3SP** SaberCommand dispatches by actor. Outcast advances a three-value cvar. Academy toggles the second hilt or blade mask and otherwise scans known single styles. The three-style loop alone cannot establish validity for every hilt and learned style pair.
+
+**JK2MP** ApplyImpulseCommand uses offense and busy state. A pending queue commits after recovery. A pending request should not replace the active style during the cut.
+
+**JK3MP** The Academy impulse requires a saber and delegates paired configurations before the ordinary queue. Immediate offhand changes and queued staff changes are distinct. Siege restrictions remain separate.
+
+53e2ec8de traces campaign configuration and d7d1675e4 the paired MP impulse. Request a style while busy and compare the active torso, pending HUD level and committed level after recovery.
+
+#### Held saber discrepancy checks
+
+These are source findings. The checks below have not been played in this pass.
+
+| JKX block | Affected variant | Check at the first differing decision |
+|---|---|---|
+| `saber.chain-limit.mp.1` | Both MP | Hold command time constant and change unrelated simulation draws. Check the first accepted continuation and whether the client and server consume the same draw. |
+| `saber.broken-response.mp.1` | Both MP | Trace a broken upper guard to the actual MP contact bypass before comparing H1 top. A campaign helper match cannot count as a multiplayer response. |
+| `saber.flip.mp.1` | JK3MP | At over 100 upward speed within 32 units of the ground, request the medium cut without an opponent. Raven permits the flip. JKX requires a hit and otherwise loses the launch. |
+| `saber.strong-leap.mp.1` | JK3MP | Repeat with strong from ready and during a cut. Record acceptance and Force debit separately from the launch vector. |
+| `saber.rear.mp.1` | JK3MP | With a client behind the player and no backflip request, compare staff stab versus a sweep. |
+| `saber.strong-leap.sp.1` | JK3SP | Inspect AdjustAttackJK3 manually when the included function changes. Its upmove consumption and jumpAttackFrame write precede the tracked selector. |
