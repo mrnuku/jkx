@@ -2911,6 +2911,8 @@ void jkxNPC::Event_SetActor( const char *field, float value ) {
 			if ( !enabled ) {
 				CancelScriptedShots( );
 			}
+		} else if ( AcademyBehavior( ) && idStr::Icmp( field, "SET_FIRE_WEAPON_NO_ANIM" ) == 0 ) {
+			spawnArgs.SetBool( "fire_weapon_no_anim", enabled );
 		} else if ( idStr::Icmp( field, "SET_FACE_MOVEDIR" ) == 0 ) {
 			spawnArgs.SetBool( "face_move_direction", enabled );
 		} else if ( idStr::Icmp( field, "SET_DONTSHOOT" ) == 0 ) {

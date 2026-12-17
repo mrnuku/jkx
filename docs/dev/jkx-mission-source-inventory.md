@@ -26,6 +26,8 @@ For a staged, self-contained Academy scene, run `python tools/build/convert_yavi
 
 ## Shared SP actor setter review
 
+Rechecked the fall, knockback and undying branches after adding [Academy direct firing](jkx-npc-source-inventory.md#sp-cinematic-orders). Their enclosing setter changed, but the new field matches none of those inputs and leaves their consumers intact.
+
 The 2026-12-16 review compares JK2 `85f5846` and JK3 `d71d53e` with both OpenJK imports and clean `260c59c2`. The four Q3 setters retain their decisions across those revisions. Diagnostic APIs differ between titles. This review concerns campaign actors, with no MP assignment or fresh playback.
 
 - **Actor stats.** The [NPC dispatch](../../src/game/jkx/ai/NPC.cpp "jkxNPC::Event_SetActor") accepts integer aggression 1 through 5 without clamping rejected values. The Jedi controller consumes that value. Undying is independent of invincibility. The NPC and [player paths](../../src/game/jkx/sp/script/PlayerEvents.inl "idPlayer::Event_SetActor") retain the flag across hits. [ScriptSurvives](../../src/game/jkx/sp/script/ActorPolicy.h "ScriptSurvives") requires a previously living actor, a lethal result and no bypass. [CheckScriptDeath](../../src/game/Actor.cpp "CheckScriptDeath") restores one health before running an available death callback. Rosh’s linked intervention occurs earlier. The setter review does not certify that encounter’s callback timing.
