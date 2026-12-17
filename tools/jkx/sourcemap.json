@@ -1574,7 +1574,7 @@
           "status": {
             "decision": "partial"
           },
-          "notes": "JKX controls pursuit, tongue, lunge, howl and pain. Native AAS and animator execute requests. Sonic victim poses and patrol behavior remain under review."
+          "notes": "JKX controls pursuit, tongue, lunge, howl and pain. Native AAS, animator, sound, effects and articulated physics execute requests. Yavin1b exercised sonic start and hold, sound and effect activation and the death targets. Patrol, blocked approaches and interruption coverage remain partial."
         },
         "jk3mp": {
           "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},

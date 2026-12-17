@@ -43,13 +43,69 @@ void jkxHowler::TryDamage( bool tongue, int damage ) {
 	}
 }
 
+void jkxHowler::SpeakHowler( ) {
+	const int now = gameLocal.time;
+	if ( now < spawnArgs.GetInt( "speaking" ) || spawnArgs.GetBool( "howling" ) ) {
+		return;
+	}
+	const bool fleeing = now < spawnArgs.GetInt( "flee" );
+	const bool hiss =
+		enemy.ent ? now < spawnArgs.GetInt( "standing" ) || now < spawnArgs.GetInt( "retreating" ) : !Draw( 0, 3 );
+	const bool talk	 = !enemy.ent || fleeing || now < spawnArgs.GetInt( "walking" );
+	const bool rapid = fleeing || spawnArgs.GetBool( "berserk" );
+	StartSound( hiss ? "snd_hiss" : talk ? "snd_talk" : "snd_yell", SND_CHANNEL_VOICE, 0, false, NULL );
+	const int delay = !enemy.ent ? Draw( 4000, 12000 ) : rapid ? Draw( 1000, 4000 ) : Draw( 3000, 8000 );
+	spawnArgs.SetInt( "speaking", now + delay );
+}
+
+void jkxHowler::StopHowl( ) {
+	if ( spawnArgs.GetInt( "sonicEnd" ) ) {
+		StopEffect( "fx_sonic" );
+		spawnArgs.Delete( "sonicEnd" );
+	}
+	if ( spawnArgs.GetBool( "howling" ) ) {
+		StopSound( SND_CHANNEL_VOICE, false );
+		spawnArgs.SetBool( "howling", false );
+	}
+}
+
+void jkxHowler::Think( ) {
+	const int end = spawnArgs.GetInt( "sonicEnd" );
+	if ( end && gameLocal.time >= end ) {
+		StopEffect( "fx_sonic" );
+		spawnArgs.Delete( "sonicEnd" );
+	}
+	if ( spawnArgs.GetBool( "howling" ) && ( health <= 0 || aifl.scripted || CinematicOwnsBehavior( ) ||
+											 gameLocal.time >= spawnArgs.GetInt( "attackEnd" ) ) ) {
+		// The death state has already replaced the voice channel.
+		if ( health <= 0 ) {
+			spawnArgs.SetBool( "howling", false );
+		}
+		StopHowl( );
+	}
+	jkxNPC::Think( );
+}
+
+void jkxHowler::PlayPainSound( int damage ) {
+	StopHowl( );
+	StartSound( "snd_pain", SND_CHANNEL_VOICE, 0, false, NULL );
+}
+
 void jkxHowler::Howl( ) {
 	idVec3 origin;
 	if ( !Bolt( "Jaw_Bone", origin ) ) {
 		return;
 	}
 	if ( !spawnArgs.GetBool( "howling" ) ) {
-		StartSound( "snd_howl", SND_CHANNEL_VOICE, 0, false, NULL );
+		const jointHandle_t tongue = animator.GetJointHandle( "Tongue01" );
+		const bool			fx	   = tongue != INVALID_JOINT && PlayEffect( "fx_sonic", tongue, true ) != NULL;
+		spawnArgs.SetInt( "sonicEnd", gameLocal.time + 4750 );
+		int		   length = 0;
+		const bool sound  = StartSound( "snd_howl", SND_CHANNEL_VOICE, 0, false, &length );
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "HOWLER_HOWL actor=%s fx=%d sound=%d length=%d\n", GetName( ), int( fx ), int( sound ),
+							  length );
+		}
 		spawnArgs.SetBool( "howling", true );
 	}
 	const float radius = ( spawnArgs.GetInt( "spawnflags" ) & 1 ) ? 256.0f : 128.0f;
@@ -62,8 +118,43 @@ void jkxHowler::Howl( ) {
 			continue;
 		}
 		const float distance = ( target->GetPhysics( )->GetAbsBounds( ).GetCenter( ) - origin ).LengthSqr( );
+		if ( distance > radius * radius ) {
+			continue;
+		}
 		if ( distance < radius * radius * 0.25f && Draw( 0, idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ) ) ) {
 			target->Damage( this, this, vec3_origin, "damage_howler", 1, INVALID_JOINT );
+		}
+		idActor	   &victim = *static_cast<idActor *>( target );
+		idAnimator *body   = victim.GetAnimator( );
+		const char *type   = victim.spawnArgs.GetString( "npc_class" );
+		const int	now	   = gameLocal.time;
+		if ( victim.health <= 0 || !idStr::Icmp( type, "rancor" ) || !idStr::Icmp( type, "atst" ) ||
+			 jk2::InKnockdown( *body->CurrentAnim( ANIMCHANNEL_LEGS ), now ) ) {
+			continue;
+		}
+		const int start = body->GetAnim( "BOTH_SONICPAIN_START" );
+		const int hold	= body->GetAnim( "BOTH_SONICPAIN_HOLD" );
+		if ( !start || !hold ) {
+			continue;
+		}
+		const idAnimBlend *torso   = body->CurrentAnim( ANIMCHANNEL_TORSO );
+		const bool		   ongoing = torso->AnimNum( ) == start || torso->AnimNum( ) == hold;
+		if ( ongoing && now < victim.spawnArgs.GetInt( "sonicPainUntil" ) - 100 ) {
+			continue;
+		}
+		const int clip	= ongoing ? hold : start;
+		const int until = now + body->AnimLength( clip ) + 100;
+		body->PlayAnim( ANIMCHANNEL_TORSO, clip, now, 60 );
+		if ( victim.GetPhysics( )->HasGroundContacts( ) ) {
+			body->PlayAnim( ANIMCHANNEL_LEGS, clip, now, 60 );
+		}
+		victim.spawnArgs.SetInt( "sonicPainUntil", until );
+		if ( victim.IsType( jkxNPC::Type ) ) {
+			victim.spawnArgs.SetInt( "attackDelay", Max( until, victim.spawnArgs.GetInt( "attackDelay" ) ) );
+		}
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "HOWLER_SONIC victim=%s clip=%s until=%d\n", victim.GetName( ),
+							  body->CurrentAnim( ANIMCHANNEL_TORSO )->AnimFullName( ), until );
 		}
 	}
 }
@@ -179,6 +270,7 @@ stateResult_t jkxHowler::State_Howler( const stateParms_t &parms ) {
 		return SRESULT_WAIT;
 	}
 	spawnArgs.SetInt( "howlerThink", now + 100 );
+	SpeakHowler( );
 	if ( now < spawnArgs.GetInt( "attacking" ) ) {
 		Attack( 0 );
 		return SRESULT_WAIT;
@@ -260,10 +352,7 @@ bool jkxHowler::Pain( idEntity *inflictor, idEntity *attacker, int damage, const
 	const int now = gameLocal.time;
 	spawnArgs.SetInt( "aggression", spawnArgs.GetInt( "aggression", "3" ) + damage );
 	spawnArgs.SetInt( "attacking", 0 );
-	if ( spawnArgs.GetBool( "howling" ) ) {
-		StopSound( SND_CHANNEL_VOICE, false );
-		spawnArgs.SetBool( "howling", false );
-	}
+	StopHowl( );
 	StopMove( MOVE_STATUS_DONE );
 	const int pain = animator.GetAnim( "pain" );
 	animator.PlayAnim( ANIMCHANNEL_ALL, pain, now, 0 );

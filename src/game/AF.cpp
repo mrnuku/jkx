@@ -171,7 +171,12 @@ bool idAF::UpdateAnimation( void ) {
 		bodyOrigin = physicsObj.GetOrigin( jointMods[i].bodyId );
 		bodyAxis = physicsObj.GetAxis( jointMods[i].bodyId );
 		axis = jointMods[i].jointBodyAxis.Transpose() * ( bodyAxis * renderAxis.Transpose() );
-		origin = ( bodyOrigin - jointMods[i].jointBodyOrigin * axis - renderOrigin ) * renderAxis.Transpose();
+		if ( HasExactReferencePose( ) ) {
+			// Invert SetupPose in model space. The joint offset turns with the actor.
+			origin = ( bodyOrigin - renderOrigin ) * renderAxis.Transpose( ) - jointMods[ i ].jointBodyOrigin * axis;
+		} else {
+			origin = ( bodyOrigin - jointMods[ i ].jointBodyOrigin * axis - renderOrigin ) * renderAxis.Transpose( );
+		}
 		animator->SetAFPoseJointMod( jointMods[i].jointHandle, jointMods[i].jointMod, axis, origin );
 	}
 	animator->FinishAFPose( modifiedAnim, GetBounds( ).Expand( POSE_BOUNDS_EXPANSION ), gameLocal.time,

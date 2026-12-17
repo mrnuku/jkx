@@ -1,0 +1,131 @@
+// The front and rear limb chains branch directly from model_root.
+// Bodies are fitted in the final BOTH_DEATH1 pose by idAF.
+articulatedFigure jk3_howler {
+settings {
+	friction 0.02, 0.02, 0.8, 0.5
+	totalMass 48
+	contents corpse
+	clipMask solid, body, corpse
+	selfCollision 0
+}
+body "body" {
+	joint "origin"
+	mod both
+	model bone( joint("Spine_01"), joint("Neck_01"), 13 )
+	origin bonecenter("Spine_01","Neck_01")
+	density 1
+	containedjoints "origin model_root Spine_01 Spine_02 Spine_03 Spine_04 L_Hip R_Hip L_Shoulder R_Shoulder"
+}
+body "neck" {
+	joint "Neck_01"
+	mod orientation
+	model bone( joint("Neck_01"), joint("Head_Bone"), 9 )
+	origin bonecenter("Neck_01","Head_Bone")
+	density 1
+	containedjoints "*Neck_01"
+}
+body "left_arm" {
+	joint "L_Upper_Arm"
+	mod orientation
+	model bone( joint("L_Upper_Arm"), joint("L_Hand"), 5 )
+	origin bonecenter("L_Upper_Arm","L_Hand")
+	density 1
+	containedjoints "*L_Upper_Arm"
+}
+body "right_arm" {
+	joint "R_Arm_Upper"
+	mod orientation
+	model bone( joint("R_Arm_Upper"), joint("R_Hand"), 5 )
+	origin bonecenter("R_Arm_Upper","R_Hand")
+	density 1
+	containedjoints "*R_Arm_Upper"
+}
+body "left_leg" {
+	joint "L_Upper_Leg"
+	mod orientation
+	model bone( joint("L_Upper_Leg"), joint("L_Foot"), 6 )
+	origin bonecenter("L_Upper_Leg","L_Foot")
+	density 1
+	containedjoints "*L_Upper_Leg *L_Foot L_Heel"
+}
+body "right_leg" {
+	joint "R_Upper_Leg"
+	mod orientation
+	model bone( joint("R_Upper_Leg"), joint("R_Foot"), 6 )
+	origin bonecenter("R_Upper_Leg","R_Foot")
+	density 1
+	containedjoints "*R_Upper_Leg *R_Foot R_Heel"
+}
+body "tail" {
+	joint "Tail_01"
+	mod orientation
+	model bone( joint("Tail_01"), joint("Tail_05"), 5 )
+	origin bonecenter("Tail_01","Tail_05")
+	density 1
+	containedjoints "Tail_01 Tail_02 Tail_03 Tail_04"
+}
+body "tail_tip" {
+	joint "Tail_05"
+	mod orientation
+	model bone( joint("Tail_05"), joint("Tail_13"), 3 )
+	origin bonecenter("Tail_05","Tail_13")
+	density 1
+	containedjoints "*Tail_05"
+}
+universalJoint "neck_joint" {
+	body1 "neck"
+	body2 "body"
+	anchor joint("Neck_01")
+	shafts bonedir("Neck_01","Head_Bone"), bonedir("Head_Bone","Neck_01")
+	conelimit bonedir("Neck_01","Head_Bone"), 40
+	friction 0.5
+}
+universalJoint "left_shoulder" {
+	body1 "left_arm"
+	body2 "body"
+	anchor joint("L_Upper_Arm")
+	shafts bonedir("L_Upper_Arm","L_Hand"), bonedir("L_Hand","L_Upper_Arm")
+	conelimit bonedir("L_Upper_Arm","L_Hand"), 50
+	friction 0.5
+}
+universalJoint "right_shoulder" {
+	body1 "right_arm"
+	body2 "body"
+	anchor joint("R_Arm_Upper")
+	shafts bonedir("R_Arm_Upper","R_Hand"), bonedir("R_Hand","R_Arm_Upper")
+	conelimit bonedir("R_Arm_Upper","R_Hand"), 50
+	friction 0.5
+}
+universalJoint "left_hip" {
+	body1 "left_leg"
+	body2 "body"
+	anchor joint("L_Upper_Leg")
+	shafts bonedir("L_Upper_Leg","L_Foot"), bonedir("L_Foot","L_Upper_Leg")
+	conelimit bonedir("L_Upper_Leg","L_Foot"), 35
+	friction 0.5
+}
+universalJoint "right_hip" {
+	body1 "right_leg"
+	body2 "body"
+	anchor joint("R_Upper_Leg")
+	shafts bonedir("R_Upper_Leg","R_Foot"), bonedir("R_Foot","R_Upper_Leg")
+	conelimit bonedir("R_Upper_Leg","R_Foot"), 35
+	friction 0.5
+}
+universalJoint "tail_base" {
+	body1 "tail"
+	body2 "body"
+	anchor joint("Tail_01")
+	shafts bonedir("Tail_01","Tail_05"), bonedir("Tail_05","Tail_01")
+	conelimit bonedir("Tail_01","Tail_05"), 40
+	friction 0.5
+}
+universalJoint "tail_end" {
+	body1 "tail_tip"
+	body2 "tail"
+	anchor joint("Tail_05")
+	shafts bonedir("Tail_05","Tail_13"), bonedir("Tail_13","Tail_05")
+	conelimit bonedir("Tail_05","Tail_13"), 50
+	friction 0.5
+}
+}
