@@ -483,3 +483,45 @@ Mapped blocks `presentation.picture.sp.1`, `presentation.picture.sp.2`, `present
 **JK2MP, JK3MP** MP Classic dispatch shares the picture helper and the match text renderer. Widths are bounded by available space. This is primitive reuse only, without an assertion of identical fonts or an active Academy MP CG_DrawStringExt definition.
 
 a1bcf0104 supplies the rectangle helper and 827730f22 the glyph path. Academy MP exposes the string declaration in cg_local.h.
+
+### Presentation bolt-flight
+
+Mapped blocks `presentation.bolt-flight.mp.1`, `presentation.bolt-flight.mp.2`.
+
+**JK2MP, JK3MP** CG_Missile presentation splits into the live entity and a traced preview. Both submit through the same layered Present overload. The preview ages from launch and clears on expiry or rejection. Charge affects layer creation without replaying impacts. Remote charge fidelity remains partial.
+
+SP links remain unchanged. JKX 0f32588b4 governs the preview lifetime, c4dc5fdc2 the common submission and 4a0a30f50 the charged layer read.
+
+### Presentation impact
+
+Mapped blocks `presentation.impact.sp.1`, `presentation.impact.sp.2`, `presentation.impact.mp.1`.
+
+**JK2SP, JK3SP** Hitscan and projectile impacts filter materials, actor hits and attack definitions before projection onto world or static render geometry. The four-unit projection follows the trace normal. Renderer clipping replaces Raven’s fragment limits. The actor branch deliberately skips this wall mark.
+
+**JK2MP, JK3MP** Both MP callers reach WeaponImpactEffect but CampaignTitle returns TITLE_UNSET for network games. The early return selects the native material effect. The JKX cooling scorch projection is unreachable here. Native effect availability does not prove a separate equivalent decal.
+
+588b468d6 locates the dispatch and ce55996c6 the projection. MP links identify the rejection only. Review eligibility separately before changing either title.
+
+### Presentation hit-feedback
+
+Mapped blocks `presentation.hit-feedback.sp.1`, `presentation.hit-feedback.mp.1`.
+
+**JK2SP, JK3SP** ClientDamageEffects projects normalized damage direction into view space and sends a nonzero hit to the local or followed player view. Native kick parameters and impulse suppression differ from Raven’s health-scaled kick and centered damage sentinel.
+
+**JK2MP, JK3MP** Damage or snapshot feedback passes through the local or followed player check before DamageImpulse. Q4 owns delay and kick scaling. Raven’s directional byte decoding and centered fall indication are not reproduced here.
+
+6c5b0782e locates view selection separately from 22159d559 impulse handling.
+
+### Presentation flight-sound
+
+Mapped blocks `presentation.flight-sound.sp.1`, `presentation.flight-sound.mp.1`, `presentation.flight-sound.mp.2`.
+
+**JK2SP** CG_General selects a loop for the flying blade. JKX player and Jedi updates move an independent emitter and restart only when the sample changes. Throw ranks one through three select spin three through one and returning uses the hum.
+
+**JK3SP** The same emitter follows the lit hilt and switches on return. Academy exempts SABER_STAR on return and handles the Sith sword spin specially. The shared rank selector lacks those distinctions.
+
+**JK2MP** Raven sends a loop from throw and return state. JKX samples the replicated hilt on new frames and updates the positional emitter for a lit flight. Spin and return are reconstructed locally. Exact loop continuity across skipped snapshots remains unverified.
+
+**JK3MP** The server selects configured spin or fallback and a return loop, then cgame positions it. JKX derives the phase from replicated flight and moves an emitter on new frames. The rank path lacks the configured outbound spin choice. Remote transition timing remains unverified.
+
+The old Academy MP CG_General candidate shows the hilt. The loop writes are in d71d53e codemp/game/w_saber.c at 6600–6612 and 8254–8258, retained by OpenJK at 7039–7051 and 8690–8694. JKX cc223e284 reconstructs missing legs and aa06de461 updates the sound.
