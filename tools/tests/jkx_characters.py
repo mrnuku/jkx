@@ -13,6 +13,12 @@ FAMILIES = {"tf": (8, 7, 5), "hm": (5, 8, 5), "hf": (3, 7, 5),
 
 def inventory():
     game = RUNTIME / "jkx"
+    shaders = (game / "sound/jk3_steps.sndshd").read_text()
+    for cue in ("stone_step", "stone_run", "water_walk", "water_run", "water_wade_0"):
+        assert f"jk3/steps/{cue}\n" in shaders
+        for variant in range(1, 5):
+            sample = f"sound/jk3/step_{cue}{variant}.wav"
+            assert sample in shaders and (game / sample).stat().st_size > 44, sample
     joints = None
     for family, counts in FAMILIES.items():
         name = f"jedi_{family}"
@@ -22,6 +28,11 @@ def inventory():
             joints = rig
         assert rig == joints and len(joints) == 54, name
         definition = (game / f"def/jk3_character_{name}.def").read_text()
+        # Raven's zero-based AEV_FOOTSTEP offsets become one-based Q4 frame commands.
+        for gait, expected in {"WALK1": [7, 21], "WALK2": [6, 19], "RUN2": [9, 21],
+                               "RUN_DUAL": [9, 21], "RUN_STAFF": [4, 11]}.items():
+            commands = re.search(rf'anim BOTH_{gait} "[^"]+"\s*\{{([^}}]+)\}}', definition)
+            assert commands and list(map(int, re.findall(r"frame (\d+) footstep", commands[1]))) == expected, name
         for role in (name, f"cin_{name}"):
             assert f"model {role}_model\n" in definition
         for clip in re.findall(r'anim \S+ "([^"]+)"', definition):

@@ -1616,6 +1616,7 @@ private:
 	void					AdjustSpeed( void );
 	float					OpenQ4_SwimSpeed( void );		// openQ4: swimming is its own gait
 	void UpdateAnimState( void );
+	void FootStep( ) override;
 	const char *BodyLegClip( void ) const;
 	const char *UpdateUsePose( );
 	const char *UpdateForcePose( );

@@ -594,9 +594,7 @@ void idIK_Walk::Evaluate( void ) {
 
 	const bool terrain = self->spawnArgs.GetBool( "terrain_foot_placement" );
 	if ( terrain && ik_activate ) {
-		const bool previousHeights = oldHeightsValid;
-		ClearJointMods( );
-		oldHeightsValid = previousHeights;
+		ClearPose( );
 	}
 
 	// create frame without joint mods
@@ -633,7 +631,8 @@ void idIK_Walk::Evaluate( void ) {
 	const idPhysics *phys = self->GetPhysics();
 
 	// test whether or not the character standing on the ground
-	bool onGround = phys->HasGroundContacts();
+	// A hull crossing a stair seam may lose support while the foot traces still hit treads.
+	bool onGround = phys->HasGroundContacts( ) || ( terrain && self->spawnArgs.GetBool( "shallow_step" ) );
 
 	// get the floor heights for the feet only when on the ground or debugging IK
 	if ( onGround || ik_debug.GetBool() ) {
@@ -715,7 +714,20 @@ void idIK_Walk::Evaluate( void ) {
 	waistOrigin = modelOrigin + waistOrigin * modelAxis;
 
 	// adjust position of the waist
-	waistOffset = ( smallestShift + waistShift ) * normal;
+	const idVec3 targetOffset = ( smallestShift + waistShift ) * normal;
+	if ( terrain && oldHeightsValid && !gameLocal.isMultiplayer && self->IsType( idPlayer::Type ) && !onPlat ) {
+		// Blend the terrain correction only. The clip supplies the pelvis motion
+		// and each ankle still targets its own tread without a delayed swing.
+		const idVec3 previousOffset = waistOffset;
+		const float	 blend			= idMath::ClampFloat( 0.0f, 1.0f, gameLocal.GetMSec( ) / 100.0f );
+		waistOffset.Lerp( previousOffset, targetOffset, blend );
+		if ( ik_debug.GetBool( ) ) {
+			gameLocal.Printf( "stepPlacement time=%d target=%.2f applied=%.2f support=%d\n", gameLocal.time,
+							  targetOffset * normal, waistOffset * normal, int( phys->HasGroundContacts( ) ) );
+		}
+	} else {
+		waistOffset = targetOffset;
+	}
 
 	// if the waist should be at least a certain distance above the floor
 	if ( minWaistFloorDist > 0.0f && waistOffset * normal < 0.0f ) {
@@ -810,11 +822,15 @@ idIK_Walk::ClearJointMods
 ================
 */
 void idIK_Walk::ClearJointMods( void ) {
-	int i;
-
 	if ( self && self->spawnArgs.GetBool( "terrain_foot_placement" ) ) {
 		oldHeightsValid = false;
 	}
+	ClearPose( );
+}
+
+// Remove last frame's overrides without discarding the support history.
+void idIK_Walk::ClearPose( void ) {
+	int i;
 	if ( !self || !ik_activate ) {
 		return;
 	}
