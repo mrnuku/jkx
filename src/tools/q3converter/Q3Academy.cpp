@@ -1247,6 +1247,76 @@ bool SkinJob( assetSet_t &assets, const idList<assetReference_t> &sources, const
 	return false;
 }
 
+// Academy CG_PlayerFootsteps receives zero-based AEV_FOOTSTEP events from the humanoid library.
+static bool PlayerSteps( assetSet_t &assets, const idStr &model, idStr &output ) {
+	idList<byte> events;
+	idDict		 library;
+	const char	*path = "models/players/_humanoid/animevents.cfg";
+	if ( !Source( assets, path, events ) || !ReadLibrary( model, library ) ) {
+		return false;
+	}
+	idDict		steps;
+	const char *cursor = reinterpret_cast<const char *>( events.Ptr( ) );
+	idStr		line;
+	while ( NextLine( cursor, line ) ) {
+		if ( line.Find( "AEV_FOOTSTEP" ) < 0 ) {
+			continue;
+		}
+		idLexer lex( line.c_str( ), line.Length( ), path, lexerFlags );
+		idToken clip;
+		if ( !lex.ReadToken( &clip ) || ( clip.Find( "BOTH_WALK" ) != 0 && clip.Find( "BOTH_RUN" ) != 0 ) ||
+			 !lex.CheckTokenString( "AEV_FOOTSTEP" ) ) {
+			continue;
+		}
+		const int frame = lex.ParseInt( );
+		if ( lex.HadError( ) || frame < 0 || !library.FindKey( clip ) ) {
+			return false;
+		}
+		steps.Set( clip, idStr( steps.GetString( clip ) ) + va( "frame %d footstep\n", frame + 1 ) );
+	}
+	if ( !steps.FindKey( "BOTH_WALK2" ) || !steps.FindKey( "BOTH_RUN2" ) ) {
+		return false;
+	}
+	idStr bindings;
+	for ( int i = 0; i < steps.GetNumKeyVals( ); ++i ) {
+		const idKeyValue *entry = steps.GetKeyVal( i );
+		const idStr		 &clip	= entry->GetKey( );
+		if ( !BindClip( bindings, clip, library.GetString( clip ) ) ) {
+			return false;
+		}
+		bindings += "{\n" + entry->GetValue( ) + "}\n";
+	}
+	const int mesh	  = output.Find( "mesh " );
+	const int lineEnd = output.Find( "\n", true, mesh );
+	if ( mesh < 0 || lineEnd < 0 ) {
+		return false;
+	}
+	output.Insert( bindings, lineEnd + 1 );
+	return true;
+}
+
+static bool FootstepSounds( assetSet_t &assets ) {
+	idStr		jobs;
+	idStr		shaders;
+	const char *groups[] = { "stone_step", "stone_run", "water_walk", "water_run", "water_wade_0" };
+	for ( const char *group : groups ) {
+		shaders += va( "jk3/steps/%s\n{\nminDistance 40\nmaxDistance 600\n", group );
+		for ( int i = 1; i <= 4; ++i ) {
+			const idStr		 stem	= va( "%s%d", group, i );
+			const idStr		 source = "sound/player/footsteps/" + stem + ".mp3";
+			assetReference_t entry;
+			if ( !assets.Find( source, entry ) ) {
+				common->Warning( "jkxQ3Convert: missing %s", source.c_str( ) );
+				return false;
+			}
+			jobs += "sound " + source + " step_" + stem + "\n";
+			shaders += "sound/jk3/step_" + stem + ".wav\n";
+		}
+		shaders += "}\n";
+	}
+	return WriteText( "sound/jk3_steps.sndshd", shaders ) && WriteText( "jobs/voice.txt", jobs );
+}
+
 static bool Character( assetSet_t &assets, const idStr &model ) {
 	if ( model.Find( "jedi_" ) != 0 || !idGameDirPolicy::IsPortableSegment( model ) ) {
 		return false;
@@ -1266,7 +1336,7 @@ static bool Character( assetSet_t &assets, const idStr &model ) {
 	idStrList clips;
 	idStr	  output;
 	if ( !Animations( assets, false, clips ) || !Actor( model, model, output ) ||
-		 !Actor( "cin_" + model, model, output, &clips ) ) {
+		 !PlayerSteps( assets, model, output ) || !Actor( "cin_" + model, model, output, &clips ) ) {
 		return false;
 	}
 	output += "entityDef appearance_" + model + "\n{\n\"voice\" \"" + voice + "\"\n\"sex\" \"" + sex + "\"\n";
@@ -1912,7 +1982,7 @@ bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 			return false;
 		}
 		if ( task == "jaden" ) {
-			return WriteText( path, definition );
+			return PlayerSteps( assets, task, definition ) && WriteText( path, definition );
 		}
 		if ( !PublishWalkIKDefinition( "q3campaign/" + path, definition ) ) {
 			return false;
@@ -1928,6 +1998,9 @@ bool ExportAcademyCampaign( assetSet_t &assets, const idCmdArgs &args ) {
 	}
 	if ( task == "cast" || task == "students" || task == "cast-plan" || task == "students-plan" ) {
 		return Cast( assets, task.Find( "students" ) == 0, task.Find( "-plan" ) > 0 );
+	}
+	if ( task == "footsteps" ) {
+		return FootstepSounds( assets );
 	}
 	if ( task == "voice" ) {
 		const idStr speaker = args.Argc( ) == 4 ? "rosh" : args.Argv( 4 );

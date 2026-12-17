@@ -2494,7 +2494,8 @@ bool idActor::UpdateAnimationControllers( void ) {
 		const idAnimBlend *full = animator.CurrentAnim( ANIMCHANNEL_ALL );
 		const bool		   gait = full->AnimNum( ) ? UsesGroundGait( full ) : UsesGroundGait( legs );
 		if ( health > 0 && !af.IsActive( ) && !gameLocal.inCinematic && !gameLocal.GetCamera( ) && !GetBindMaster( ) &&
-			 !vehicleController.GetVehicle( ) && GetPhysics( )->HasGroundContacts( ) && gait ) {
+			 !vehicleController.GetVehicle( ) && gait &&
+			 ( GetPhysics( )->HasGroundContacts( ) || spawnArgs.GetBool( "shallow_step" ) ) ) {
 			walkIK.Evaluate( );
 			placed = true;
 		} else {

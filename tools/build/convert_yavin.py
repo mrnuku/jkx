@@ -989,7 +989,8 @@ def publish_character_voice(base, run, speaker="rosh"):
         # declarations from both current scripts even when every old file exists.
         if speaker != "jaden_fmle":
             return
-    keys = campaign_assets(base, run, "voice", speaker)
+    keys = (campaign_assets(base, run, "footsteps") if speaker == "footsteps"
+            else campaign_assets(base, run, "voice", speaker))
     keys.remove("jobs/voice.txt")
     commands = []
     for _, path, stem in read_jobs(game / "jobs/voice.txt", {"sound"}):
@@ -1494,6 +1495,8 @@ def main():
                                          "models/weapons2/blaster_pistol/blaster_pistol_w.glm",
                                          "*default", "-", "academy_pistol"])
         return
+    if args.step in ("character-voices", "character-refresh", "characters", "refresh-characters", "player-bindings", "actors"):
+        publish_character_voice(base, run, "footsteps")
     if args.step == "character-voices":
         for speaker in ("jaden_male", "jaden_fmle"):
             publish_character_voice(base, run, speaker)

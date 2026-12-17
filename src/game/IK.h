@@ -59,6 +59,7 @@ public:
 	virtual bool			Init( idEntity *self, const char *anim, const idVec3 &modelOffset );
 	virtual void			Evaluate( void );
 	virtual void			ClearJointMods( void );
+	void ClearPose( void );
 
 	void					EnableAll( void );
 	void					DisableAll( void );

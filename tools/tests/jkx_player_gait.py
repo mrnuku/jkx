@@ -51,7 +51,21 @@ def measure(log, cases, axis):
             assert torso is None or upper == "BOTH_" + torso, (keys, upper, torso)
 
 
-def run(q4, academy):
+def check_ascent(log):
+    for angle in (90, 180):
+        segment = log.split(f"PROBE_{angle} ", 1)[1].split("PROBE_", 1)[0]
+        origins = re.findall(r"testMission: name=player1 .*?origin=\(\S+ \S+ (.*?)\)", segment)
+        assert float(origins[-1]) - float(origins[0]) > 24, angle
+        assert set(re.findall(r"legsClip=(\S+)", segment)) == {"BOTH_WALK1"}, angle
+        samples = re.findall(r"stepPlacement time=(\d+) target=([-\d.]+) applied=([-\d.]+)", segment)
+        changes = [(abs(float(b[1]) - float(a[1])), abs(float(b[2]) - float(a[2])))
+                   for a, b in zip(samples, samples[1:]) if 0 < int(b[0]) - int(a[0]) <= 32]
+        requested, applied = max(changes)
+        assert requested > 4 and applied < requested / 2, (angle, requested, applied)
+        print(f"Kejim ascent {angle} degrees, largest terrain correction {requested:.2f}, applied {applied:.2f}")
+
+
+def run(q4, academy, render_api="gl", stairs=False):
     name = "academy-gait" if academy else "outcast-gait"
     cases = YAVIN if academy else PIT
     commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1"]
@@ -62,12 +76,25 @@ def run(q4, academy):
         position = "294 -4843 990 0 90 0"
     else:
         commands += ["devmap jk2/pit", "waitMsec 800", "remove tavion"]
-        position = "740 -1220 72 0 180 0"
+        position = "740 -1220 36 0 180 0"
     commands += ["give all", "testWeaponScope weapon_saber", "pm_thirdPerson 1", "waitMsec 800"]
+    if not academy:
+        # The old gait reset placed Kyle 36.25 units above the floor without lateral input.
+        commands += ["echo GAIT_DROP", "setviewpos 740 -1220 72 0 180 0", "waitMsec 128",
+                     "testMission player1", "waitMsec 600", "testMission player1", "echo GAIT_RECOVERED"]
     for index, (setup, keys, *_) in enumerate(cases):
         commands += ["openq4_testInput 0", setup, f"echo GAIT_SAMPLE {index}", "setviewpos " + position,
                      "waitMsec 1250", "testMission player1", f"openq4_testInput 1050 {keys} 127"]
         commands += ["waitMsec 140", "testMission player1"] * 6
+    if stairs:
+        name = "kejim-generator-stairs"
+        commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                    "devmap jk2/kejim_post", "waitMsec 11500", "god", "notarget", "pm_thirdPerson 1", "ik_debug 1"]
+        for angle, start in ((90, "3512 35 -750"), (180, "3440 320 -685")):
+            commands += [f"echo PROBE_{angle}", f"setviewpos {start} 18 {angle} 0", "waitMsec 700",
+                         "openq4_testInput 1800 forward 127"]
+            commands += ["waitMsec 32", "testMission player1", "testMission feet player1"] * 52
+            commands += ["openq4_testInput 0", "waitMsec 450"]
     cfg = PROFILE / "jkx/configs" / (name + ".cfg")
     with cfg.open("x", encoding="ascii") as stream:
         stream.write("\n".join(commands + ["quit", ""]))
@@ -75,9 +102,17 @@ def run(q4, academy):
         (PROFILE / (name + "-process.log")).unlink(missing_ok=True)
         log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", name,
-                         ["+set", "s_noSound", "1", "+exec", "configs/" + cfg.name], 180, visible=True)
+                         ["+set", "s_noSound", "1", "+exec", "configs/" + cfg.name], 180, visible=True,
+                         render_api=render_api)
     finally:
         cfg.unlink(missing_ok=True)
+    if stairs:
+        return check_ascent(log)
+    if not academy:
+        drop = log.split("GAIT_DROP", 1)[1].split("GAIT_RECOVERED", 1)[0]
+        poses = re.findall(r"walkable=(\d).*?legsClip=(\S+)", drop, re.S)
+        assert len(poses) == 2 and poses[0] == ("0", "BOTH_INAIR1"), poses
+        assert poses[1][0] == "1" and not poses[1][1].startswith(("BOTH_LAND", "BOTH_INAIR")), poses
     measure(log, cases, int(academy))
 
 
@@ -85,7 +120,13 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("q4", type=Path)
     parser.add_argument("--title", choices=["jk2", "jk3"])
+    parser.add_argument("--render-api", choices=["gl", "vulkan"], default="gl")
+    parser.add_argument("--stairs", action="store_true", help="Exercise Kejim Post's generator force-field stairs")
     args = parser.parse_args()
+    if args.stairs:
+        if args.title == "jk3":
+            parser.error("--stairs requires Kejim Post")
+        sys.exit(run(args.q4, False, args.render_api, stairs=True))
     for title in ("jk2", "jk3"):
         if args.title in (None, title):
-            run(args.q4, title == "jk3")
+            run(args.q4, title == "jk3", args.render_api)
