@@ -97,6 +97,8 @@ void jkxDeployedCharge::Launch( const idVec3 &start, const idVec3 &dir, const id
 			}
 		}
 	}
+	// Raven leaves room for the incoming mine. This list excludes it,
+	// so retain at most nine earlier deployments from the same owner.
 	for ( int i = 0; i + 9 < traps.Num( ); ++i ) {
 		traps[ i ]->Hide( );
 		traps[ i ]->GetPhysics( )->SetContents( 0 );
@@ -133,6 +135,8 @@ int jkxDeployedCharge::DetonateDetPacks( idEntity *source ) {
 		jkxDeployedCharge *pack = static_cast<jkxDeployedCharge *>( ent );
 		if ( pack->GetOwner( ) == source && pack->spawnArgs.GetInt( "deploy" ) == 2 && pack->ActiveDeployment( ) &&
 			 !pack->spawnArgs.GetBool( "remoteTriggered" ) ) {
+			// OpenJK charge_stick (Sil's fix) preserves the short detonation
+			// deadline if a primed pack lands. Stick must leave this event queued.
 			pack->spawnArgs.SetBool( "remoteTriggered", true );
 			pack->CancelEvents( &EV_Explode );
 			pack->PostEventMS( &EV_Explode, 100 + gameLocal.random.RandomInt( gameLocal.isMultiplayer ? 201 : 101 ) );

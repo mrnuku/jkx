@@ -70,6 +70,8 @@ void jkxThermalProjectile::ThermalThink( ) {
 				 ( target->GetPhysics( )->GetOrigin( ) - origin ).LengthSqr( ) >= radius * radius ) {
 				continue;
 			}
+			// Raven's WP_ThermalThink protects the thrower even if an
+			// enemy earlier in the list already qualified for detonation.
 			if ( target == GetOwner( ) ) {
 				blow = false;
 				break;
