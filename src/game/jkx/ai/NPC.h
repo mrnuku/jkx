@@ -182,6 +182,7 @@ private:
 	stateResult_t State_Legs_MarchHold( const stateParms_t &parms );
 	stateResult_t State_Torso_ForcedMarch( const stateParms_t &parms );
 	bool CinematicOrder( ) const;
+	bool CinematicDirectFire( ) const;
 	void UpdateCinematicFire( );
 	bool AdvanceFightOrder( ) const;
 	void UpdateAdvanceFight( );
