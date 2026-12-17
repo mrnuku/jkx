@@ -569,3 +569,111 @@ Mapped blocks `mission.selection.sp.1`, `mission.selection.sp.2`.
 **JK3SP** Raven G_ChangeMap dispatches a plus-prefixed menu. JKX Open snapshots proposed story and tier state. HandleInput edits pending choices. Confirm checks the living player and destination before granting equipment. Try Back after allocation, then confirm an absent map. A failed destination must not consume the choice or change the loadout. Keep summary statistics separate from navigation credit.
 
 OpenJK removes the original oldest-sound flush before the menu. Q4 owns sound resources. JKX 65087a933 introduced transactional selection and 2f656ea6c added the tier and alignment pages. Outcast has linear exits. Neither MP mode enters this campaign menu.
+
+### Mission affect
+
+Mapped blocks `mission.affect.sp.1`, `mission.affect.sp.2`, `mission.affect.sp.3`.
+
+**JK2SP, JK3SP** Raven INSERT recalls the current sequence and sets a return link. JKX resolves a single script alias, records reciprocal thread IDs and cancels the suspended execute event. The destructor only wakes a matching live owner when other waits allow it. FLUSH discards earlier callbacks. Raven retains children, pending sequences and tasks. Compare nested inserts around a delayed child before assuming the receiver-wide cancellation preserves every child.
+
+**JK3MP** Academy MP CSequencer::Affect retains INSERT and FLUSH. Q3_Use instead activates named targets. The JKX receiver rejects multiplayer. Check a second INSERT while a first actor callback sleeps. Ordinary MP target activation cannot restore the first callback.
+
+JKX dc505dc90 resolves player versus kyle by campaign. a4950cf9d traces USE fan-out. The original return link precedes priming in both SP releases and OpenJK. Scope IDs and actor spawn IDs replace sequence pointers.
+
+### Mission signal
+
+**JK3MP** Academy MP Signal publishes to the ICARUS owner and completes its own GUID. WaitSignal clears the latch on the first successful check. JKX Event_ScriptSignal rejects MP. Two consumers cannot exchange the signal through the SP world dictionary. Check duplicate publication and case distinctions.
+
+The existing SP blocks remain unchanged. The MP consume operation is live in Raven and OpenJK. Persistence is separate from consumption because codemp disables sequencer saves.
+
+### Mission wait
+
+Mapped blocks `mission.wait.sp.1`, `mission.wait.sp.2`.
+
+**JK2SP, JK3SP** CTaskManager::Wait uses strict expiry and caches a random duration until completion. The translator evaluates sys.random once per wait. Native WaitSec converts to milliseconds and WaitMS adds one to the deadline. The strict integer boundary agrees for zero and integral delays. Named tasks use thread or actor completion rather than one general GUID group. Check overlapping animation and movement with different finish times.
+
+**JK3MP** Academy MP keeps time and group waits and Q3_TaskIDComplete. Q4 thread timing is available but the campaign runner refuses MP. An MP task group cannot release a translated waiter through this route. Check two task IDs sharing one completion.
+
+The plus-one deadline is inherited Q4 policy at c54fdfc3e. JKX eec98a7b2 extends the named navigation join separately from timed waits.
+
+### Mission parameters
+
+Mapped blocks `mission.parameters.sp.1`.
+
+**JK2SP, JK3SP** The converter reads a receiver source_parm slot and emits the destination setter. Event_GetWaitParm checks slots one through sixteen and converts validated milliseconds to seconds. Raven Q3_SetParm also writes bounded strings and applies numeric increments. Reading the slot does not establish a general write path. Compare increment followed by a second read.
+
+**JK3MP** Academy MP Set dispatches named arguments to its game interface. No MP source slot bridge reaches the campaign receiver. A wait parameter written by an MP script has no corresponding translated consumer.
+
+JKX dc505dc90 keeps the active campaign check on wait reads. Float variable storage has a separate world lifetime.
+
+### Mission variables
+
+Mapped blocks `mission.variables.sp.1`, `mission.variables.sp.2`.
+
+**JK2SP, JK3SP** Outcast Q3_DeclareVariable and Academy DeclareVariable reject redeclaration before initialization. JKX encodes case-sensitive names into world keys and preserves an existing float. Operations set, add or delete values. A map supports 256 named JKX floats. Retail also declares strings and vectors. Compare repeated declarations, case-only names, freeing and subsequent access.
+
+JKX 63af3d598 grouped these events. The MP campaign exclusions do not assert that every multiplayer interpreter lacks variables.
+
+### Mission task-save
+
+Mapped blocks `mission.task-save.sp.1`, `mission.task-save.sp.2`.
+
+**JK2SP, JK3SP** The native interpreter saves waits, scope, actor ownership, reciprocal thread IDs and the ICARUS marker. Restore reconstructs those fields and Execute checks interruption before resuming. Compare a saved inserted thread waiting on a second receiver and a campaign halted by ally retaliation. Serialized fields alone do not prove a single wakeup.
+
+OpenJK Academy SP initializes its sequence iterator with end(). JKX 6979d26cd added the halt gate. Academy MP CSequencer::Save and Load keep the bodies behind #if 0 and return false. No MP persistence deficit follows from their names.
+
+### Mission insert-navigation
+
+Mapped blocks `mission.insert-navigation.sp.1`.
+
+**JK3SP** When a named wait has no local task, Academy translation walks outward through an INSERT to the same receiver and checks for a preceding DO of a single literal navigation goal. The emitted join waits on the existing goal. Dynamic names or multiple tasks do not qualify. Check nested waits without launching the actor twice.
+
+JKX eec98a7b2 narrowed this case. Raven CSequencer::Affect supplies the continuation mechanism. Literal resolution is a JKX translation constraint.
+
+### Mission skip-flush
+
+Mapped blocks `mission.skip-flush.sp.1`.
+
+**JK3SP** Academy accepts FLUSH inside a receiver after a voice stop. JKX excludes the current callback while retiring earlier actor threads. Raven makes the surviving sequence the new root. Verify that only the continuation runs after a skip with an outstanding voice and pending child.
+
+JKX 973acc5ec preserves the continuation. Task bodies, branches and root runs have separate translator guards.
+
+### Mission spawn-loops
+
+Mapped blocks `mission.spawn-loops.sp.1`.
+
+**JK3SP** Run creates a sequence under the current owner. JKX passes actorSpawn only at depth zero. The indefinite root patrol checks both owner existence and positive health on each iteration. Nested indefinite loops test existence alone. Compare a dead actor still present in the world with a removed actor while a child run is asleep.
+
+JKX 2a5082198 adds this lifetime rule to native translation. Do not infer the health predicate from Raven Run alone.
+
+### Mission skip
+
+Academy MP Q3_SetCinematicSkipScript warns and returns in both d71d53e and OpenJK. Neither MP title promises the SP cinematic continuation. The two campaign mappings retain their prior evidence.
+
+### Mission voice
+
+**JK3MP** Academy MP Sound only completes immediately if Q3_PlaySound permits. Voice at normal speed binds TID_CHAN_VOICE. Timescale above one skips it. Broadcast effects use a global event. The campaign dialogue path has no MP ICARUS task binding. Compare a normal voice, accelerated voice and global nonvoice cue.
+
+OpenJK updates the shared-entity trap call. The caption command inside the disabled comment is not an active MP subtitle path.
+
+### Mission solidity
+
+**JK3MP** Academy MP Q3_SetSolid saves old contents and retries next frame through SolidifyOwner on overlap. Invisible entities clear contents and visible nonsolid entities use corpse contents. JKX campaign property events reject multiplayer. Check visibility restoration while occupying the requested hull before granting collision credit.
+
+Q3_SetInvisible clears the no-draw flag on reveal without itself restoring body contents. Generic visibility is insufficient for this operation.
+
+### Mission actor-stats
+
+The existing SP aggression and undying mappings concern campaign actors. MP match health and Siege classes do not execute this campaign callback.
+
+### Mission scripted-movement
+
+The prior SP mappings own campaign relocation, push policy and fatal-fall prediction. Human MP movement prediction is separate.
+
+### Mission model-frames
+
+The reviewed campaign shader-frame setter is SP gated. The exclusions concern those authored props, independent of render support for animation in multiplayer.
+
+### Mission objectives
+
+Campaign objectives and their saves have separate lifetime from MP scoring. SiegeTarget uses replicated match objectives. See mission.relay.mp.1.
