@@ -239,3 +239,43 @@ On re-entry through SpawnFromSpawnSpot, [SpawnToPoint](../../src/game/jkx/mp/Pla
 Outcast CG_PredictPlayerState runs CG_TouchTriggerPrediction after movement. Item prediction can be disabled. Teleports and jump pads have separate tests. In [local prediction](../../src/game/Player.cpp "idPlayer::LocalClientPredictionThink") the active player touches items, whereas spectators touch multi-triggers. [Pickup](../../src/game/Item.cpp "idItem::Pickup") returns on a client before the ordinary grant. Touch detection therefore does not establish a predicted grant or jump pad response.
 
 Both multiplayer variants bracket native integration with BeginMove and EndMove. This narrow outcome is complete even though the full PmoveSingle event sequence remains partial in the function comparison.
+
+## Four-way network ownership
+
+This is a source review of Raven 85f5846 and d71d53e, OpenJK 260c59c2 and JKX against openQ4 9453fe45b. The SP games have no remote command stream. JK2MP has no OpenJK counterpart in this comparison. Earlier dated traces retain their original scope. Checks proposed below are for later qualification.
+
+Read each network heading as the suffix of its register ID. Where one responsibility has two MP blocks, the register separates the source entry points by their destination. Assembly of a temporary pmove state and transmission of a Q4 snapshot are separate operations.
+
+### Network academy-owner
+
+**JK3MP** ClientSpawn rebuilds the player while preserving session choices. JKX SpawnPlayer selects GetSpawnClassname for human slots and SpawnToPoint rereads the variant definition. ClientPredictionThink delegates buffered commands to Q4. The ordinary Academy path selects player_academy_mp and restores ranks and saber data before command replay. This does not cover every OpenJK Siege class override. Compare a human respawn with a changed pending loadout and a restricted class.
+
+network.academy-owner.mp.1 covers the human definition and life reset. Roster bots can supply their own definition before SpawnEntityDef. The second block covers player prediction, independent of piloting.
+
+### Network command-replay
+
+**JK2MP, JK3MP** CG_PredictPlayerState discards commands covered by the snapshot or from a previous restart, runs movement and predicts trigger contacts. The Q4 async client advances its snapshot frame cursor and calls ClientPrediction. JKX updates local bolts on new frames and rebuilds remote saber contact on replay. The Q4 local path touches items for a live visible player and multi triggers for spectators. This does not establish Raven push trigger prediction. Compare crossing a push volume and a corrected blade hit before the next snapshot.
+
+network.command-replay.mp.1 follows [the native replay loop](../../src/framework/async/AsyncClient.cpp#L3326) into Game_network. OpenJK adds pmove_float to the Academy setup. Q4 owns its simulation clock and physics. The historical FFA evidence does not establish matching trigger or recoil decisions.
+
+### Network vehicle-replay
+
+**JK3MP** CG_Piloting requires a nonzero vehicle number and a current owner equal to the predicted client. CG_PredictPlayerState runs a separate vehicle move outside intermission, restricts input during talk and attaches passengers separately. OpenJK retains the owner check. JKX has no replicated pilot state or second movement replay. After MP seating exists, switch pilot and passenger between snapshots and check that only the owner steers.
+
+No target block exists. SP controller handoff is described in the [vehicle inventory](jkx-vehicle-source-inventory.md#vehicle-boarding). A seat alone does not provide command reconciliation.
+
+### Network snapshot
+
+**JK2MP** Outcast clears each temporary client state and calls CG_EntityStateToPlayerState before assigning bgClients. Q4 restores player physics first. JKX decodes prediction and guard state, drops acknowledged samples and rebuilds pending wounds. Raven supplies origin, velocity, angles and mind trick fields through temporary player states. JKX reads persistent entity state instead. Check remote concealment and lock pose after correction independently of packet decoding.
+
+**JK3MP** Academy defines CG_EntityStateToPlayerState but populates player and NPC fields inline in CG_PredictPlayerState. OpenJK retains that split. JKX reads the base player, Academy loadout and sabers, then prediction and guard state. The Academy helper is a dormant comparison point. The live loop copies animation, lock and saber fields directly. Check a remote stance change during a corrected attack and do not infer NPC or vehicle state coverage from the player extension.
+
+network.snapshot.mp.1 maps field reconstruction, including the dormant Academy helper as a field comparison only. Raven explains the Academy inline copy as avoiding repeated pointer assignments in a hot loop. That rationale does not require the SDK to recreate the temporary array.
+
+### Network rejoin
+
+**JK2MP** SetTeam updates the session and calls ClientBegin after user information changes. ClientBegin reaches ClientSpawn. Q4 has distinct initial connection, team switch and spectator exit paths. ServerSpectate(false) requests a spawn and JKX increments life before resetting pending actions. Compare stale clash events and powerups on rejoin. A team switch alone is not proof of a new life.
+
+**JK3MP** Academy SetTeam can suppress ClientBegin with g_preventTeamBegin. OpenJK additionally preserves PERS_SPAWN_COUNT across the ClientBegin reset. JKX separates team bookkeeping from the actual SpawnToPoint reset. The life counter advances on spawn. Academy CTF also resets initial spawn selection on a team change. Compare delayed team activation and immediate rejoin for a single reset and rejection of old clash events.
+
+network.rejoin.mp.1 covers team bookkeeping. The second block includes two ways to start a life. ServerClientBegin creates the slot and announces the spawn ID. ServerSpectate(false) uses SpawnFromSpawnSpot even when the flag did not change.
