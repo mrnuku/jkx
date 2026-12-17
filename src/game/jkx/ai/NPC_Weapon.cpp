@@ -1488,6 +1488,8 @@ void jkxNPC::UpdateAdvanceFight( ) {
 	float scale = 1.0f;
 	if ( enemy.fl.inFov ) {
 		const idVec3 head	 = opponent.GetEyePosition( );
+		// Raven's NPC_BSAdvanceFight tries the head when cover blocks the center shot.
+		// Check the firing lane for allies before considering suppressive fire.
 		const idVec3 spots[] = { center, head };
 		trace_t		 trace;
 		idActor		*hitActor = NULL;
