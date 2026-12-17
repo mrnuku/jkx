@@ -711,6 +711,8 @@ void idDamagable::BecomeBroken( idEntity *activator ) {
 		fl.takedamage = false;
 		idVec3 splashOrigin				= GetPhysics( )->GetOrigin( );
 		splashOrigin.z					= breakCenter.z;
+		// Raven funcBBrushDieGo clears the brush before firing targets so debris
+		// and anything spawned by the target cannot get trapped inside it.
 		const idStr				 splash = spawnArgs.GetString( "breakable_splash" );
 		idEntityPtr<idDamagable> self( this );
 		GetPhysics( )->SetContents( 0 );
