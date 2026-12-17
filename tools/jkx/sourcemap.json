@@ -156015,68 +156015,242 @@
       }
     },
     {
-      "id": "modes.holocron", "weight": 1, "area": "modes",
-      "outcomes": {"rule": "Grant powers from held holocrons"},
+      "id": "modes.holocron",
+      "weight": 1,
+      "area": "modes",
+      "outcomes": {
+        "rule": "Grant powers from held holocrons"
+      },
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "SP pickups do not establish multiplayer Holocron mode or its carried-power mask.",
+              "evidence": "jkx-modes-source-inventory.md#modes-holocron"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "SP pickups do not establish multiplayer Holocron mode or its carried-power mask.",
+              "evidence": "jkx-modes-source-inventory.md#modes-holocron"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "SP pickups do not establish multiplayer Holocron mode or its carried-power mask.",
+              "evidence": "jkx-modes-source-inventory.md#modes-holocron"
+            }
+          },
           "excluded": "This outcome belongs to multiplayer sessions.",
           "reference": "jkx-modes-source-inventory.md"
         },
         "jk2mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "source": ["game/w_force.c:HolocronUpdate"],
+          "reconciliation": {
+            "structure": {
+              "result": "missing",
+              "notes": "Carried holocron power reconciliation. No executable counterpart in this variant.",
+              "evidence": "jkx-modes-source-inventory.md#modes-holocron",
+              "bindings": {
+                "game/w_force.c:HolocronUpdate": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Outcast dispatches HolocronUpdate from the Force update. Carried powers become known at rank three. Removal clears grants and stops affected active powers while preserving baseline jump and saber exceptions.",
+              "evidence": "jkx-modes-source-inventory.md#modes-holocron"
+            },
+            "behavior": {
+              "result": "missing",
+              "notes": "JKX has no Holocron mode tick. Check pickup, loss during activation and the saber-only minimum ranks once that mode exists.",
+              "evidence": "jkx-modes-source-inventory.md#modes-holocron"
+            }
+          },
+          "source": [
+            "game/w_force.c:HolocronUpdate"
+          ],
           "classification": "exclusive",
           "notes": "No Holocron mode grants.",
-          "status": {"rule": "missing"},
+          "status": {
+            "rule": "missing"
+          },
           "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
-          "reviewed": ["game/w_force.c:HolocronUpdate"]
+          "reviewed": [
+            "game/w_force.c:HolocronUpdate"
+          ]
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "SP pickups do not establish multiplayer Holocron mode or its carried-power mask.",
+              "evidence": "jkx-modes-source-inventory.md#modes-holocron"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "SP pickups do not establish multiplayer Holocron mode or its carried-power mask.",
+              "evidence": "jkx-modes-source-inventory.md#modes-holocron"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "SP pickups do not establish multiplayer Holocron mode or its carried-power mask.",
+              "evidence": "jkx-modes-source-inventory.md#modes-holocron"
+            }
+          },
           "excluded": "This outcome belongs to multiplayer sessions.",
           "reference": "jkx-modes-source-inventory.md"
         },
         "jk3mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "source": ["game/w_force.c:HolocronUpdate"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-modes-source-inventory.md"
+          "reconciliation": {
+            "structure": {
+              "result": "missing",
+              "notes": "Carried holocron power reconciliation. No executable counterpart in this variant.",
+              "evidence": "jkx-modes-source-inventory.md#modes-holocron",
+              "bindings": {
+                "game/w_force.c:HolocronUpdate": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "In d71d53e codemp/game/w_force.c both the definition at 4869 and call at 5264 are commented out. OpenJK restores the updater and its mode guard before the seeker update.",
+              "evidence": "jkx-modes-source-inventory.md#modes-holocron"
+            },
+            "behavior": {
+              "result": "missing",
+              "notes": "The missing Academy updater is an OpenJK comparison. Verify carriage bits and granted ranks after removing a power. Do not infer an active original callback from the gametype enum.",
+              "evidence": "jkx-modes-source-inventory.md#modes-holocron"
+            }
+          },
+          "source": [
+            "game/w_force.c:HolocronUpdate"
+          ],
+          "classification": "exclusive",
+          "notes": "The missing Academy updater is an OpenJK comparison. Verify carriage bits and granted ranks after removing a power. Do not infer an active original callback from the gametype enum.",
+          "status": {
+            "rule": "missing"
+          },
+          "reference": "jkx-modes-source-inventory.md#modes-holocron",
+          "reviewed": [
+            "game/w_force.c:HolocronUpdate"
+          ]
         }
       }
     },
     {
-      "id": "modes.jedi-master", "weight": 1, "area": "modes",
-      "outcomes": {"rule": "Enforce the Jedi Master power rules"},
+      "id": "modes.jedi-master",
+      "weight": 1,
+      "area": "modes",
+      "outcomes": {
+        "rule": "Enforce the Jedi Master power rules"
+      },
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "Campaign Jedi ranks are independent of competitive possession of the Master saber.",
+              "evidence": "jkx-modes-source-inventory.md#modes-jedi-master"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Campaign Jedi ranks are independent of competitive possession of the Master saber.",
+              "evidence": "jkx-modes-source-inventory.md#modes-jedi-master"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "Campaign Jedi ranks are independent of competitive possession of the Master saber.",
+              "evidence": "jkx-modes-source-inventory.md#modes-jedi-master"
+            }
+          },
           "excluded": "This outcome belongs to multiplayer sessions.",
           "reference": "jkx-modes-source-inventory.md"
         },
         "jk2mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "source": ["game/w_force.c:JediMasterUpdate"],
+          "reconciliation": {
+            "structure": {
+              "result": "missing",
+              "notes": "Master and non-master Force grants. No executable counterpart in this variant.",
+              "evidence": "jkx-modes-source-inventory.md#modes-jedi-master",
+              "bindings": {
+                "game/w_force.c:JediMasterUpdate": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Outcast gives the Master high ranks with team, Drain and Absorb exclusions. It limits Mind Trick to rank two because opponents lack Sight and must be able to find the central target. Other players lose active powers except levitation.",
+              "evidence": "jkx-modes-source-inventory.md#modes-jedi-master"
+            },
+            "behavior": {
+              "result": "missing",
+              "notes": "JKX lacks the Master ownership tick. On transfer check the previous owner stops active powers while retaining the jump floor.",
+              "evidence": "jkx-modes-source-inventory.md#modes-jedi-master"
+            }
+          },
+          "source": [
+            "game/w_force.c:JediMasterUpdate"
+          ],
           "classification": "exclusive",
           "notes": "No Jedi Master mode power rules.",
-          "status": {"rule": "missing"},
+          "status": {
+            "rule": "missing"
+          },
           "reference": "../../tools/jkx/jk2mp_crosswalk.txt",
-          "reviewed": ["game/w_force.c:JediMasterUpdate"]
+          "reviewed": [
+            "game/w_force.c:JediMasterUpdate"
+          ]
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "Campaign Jedi ranks are independent of competitive possession of the Master saber.",
+              "evidence": "jkx-modes-source-inventory.md#modes-jedi-master"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Campaign Jedi ranks are independent of competitive possession of the Master saber.",
+              "evidence": "jkx-modes-source-inventory.md#modes-jedi-master"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "Campaign Jedi ranks are independent of competitive possession of the Master saber.",
+              "evidence": "jkx-modes-source-inventory.md#modes-jedi-master"
+            }
+          },
           "excluded": "This outcome belongs to multiplayer sessions.",
           "reference": "jkx-modes-source-inventory.md"
         },
         "jk3mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "source": ["game/w_force.c:JediMasterUpdate"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-modes-source-inventory.md"
+          "reconciliation": {
+            "structure": {
+              "result": "missing",
+              "notes": "Master and non-master Force grants. No executable counterpart in this variant.",
+              "evidence": "jkx-modes-source-inventory.md#modes-jedi-master",
+              "bindings": {
+                "game/w_force.c:JediMasterUpdate": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Raven d71d53e calls JediMasterUpdate but comments out the Master grant branch, leaving the levitation-only path active. OpenJK reactivates the Master test and special grants.",
+              "evidence": "jkx-modes-source-inventory.md#modes-jedi-master"
+            },
+            "behavior": {
+              "result": "missing",
+              "notes": "No corresponding JKX mode owner exists. Test both sides of a transfer against the chosen reference. Applying the OpenJK Master grants would differ from the pinned Academy function.",
+              "evidence": "jkx-modes-source-inventory.md#modes-jedi-master"
+            }
+          },
+          "source": [
+            "game/w_force.c:JediMasterUpdate"
+          ],
+          "classification": "exclusive",
+          "notes": "No corresponding JKX mode owner exists. Test both sides of a transfer against the chosen reference. Applying the OpenJK Master grants would differ from the pinned Academy function.",
+          "status": {
+            "rule": "missing"
+          },
+          "reference": "jkx-modes-source-inventory.md#modes-jedi-master",
+          "reviewed": [
+            "game/w_force.c:JediMasterUpdate"
+          ]
         }
       }
     },
@@ -212390,16 +212564,60 @@
       }
     },
     {
-      "id": "modes.scoring", "weight": 1, "area": "modes",
-      "outcomes": {"rule": "Apply mode-specific score changes"},
+      "id": "modes.scoring",
+      "weight": 1,
+      "area": "modes",
+      "outcomes": {
+        "rule": "Apply mode-specific score changes"
+      },
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "Campaign kills have no competitive rank or Team FFA score mutation.",
+              "evidence": "jkx-modes-source-inventory.md#modes-scoring"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Campaign kills have no competitive rank or Team FFA score mutation.",
+              "evidence": "jkx-modes-source-inventory.md#modes-scoring"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "Campaign kills have no competitive rank or Team FFA score mutation.",
+              "evidence": "jkx-modes-source-inventory.md#modes-scoring"
+            }
+          },
           "excluded": "This outcome belongs to multiplayer sessions.",
           "reference": "jkx-modes-source-inventory.md"
         },
         "jk2mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "split",
+              "notes": "Match score eligibility and team credit. PlayerDeath / ScoringSuppressed / AddPlayerScore / AddTeamScore",
+              "evidence": "jkx-modes-source-inventory.md#modes-scoring",
+              "bindings": {
+                "game/g_combat.c:AddScore": [
+                  "src/game/MultiplayerGame.cpp:idMultiplayerGame::PlayerDeath",
+                  "src/game/MultiplayerGame.cpp:idMultiplayerGame::ScoringSuppressed",
+                  "src/game/MultiplayerGame.cpp:idMultiplayerGame::AddPlayerScore",
+                  "src/game/MultiplayerGame.cpp:idMultiplayerGame::AddTeamScore"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Outcast AddScore rejects missing clients and warmup before changing personal score, adding Team FFA credit and recalculating ranks. Q4 PlayerDeath decides attribution before separate clamped player and team writes.",
+              "evidence": "jkx-modes-source-inventory.md#modes-scoring"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "The SDK suppresses warmup and countdown unless si_warmupScoring permits them. Compare a warmup kill under both settings and a team suicide. No immediate Raven rank recalculation is implied by a native score write.",
+              "evidence": "jkx-modes-source-inventory.md#modes-scoring"
+            }
+          },
           "source": [
             "game/g_combat.c:AddScore"
           ],
@@ -212416,31 +212634,1751 @@
           "owner": "src/game/MultiplayerGame.cpp:idMultiplayerGame::PlayerDeath"
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "Campaign kills have no competitive rank or Team FFA score mutation.",
+              "evidence": "jkx-modes-source-inventory.md#modes-scoring"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Campaign kills have no competitive rank or Team FFA score mutation.",
+              "evidence": "jkx-modes-source-inventory.md#modes-scoring"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "Campaign kills have no competitive rank or Team FFA score mutation.",
+              "evidence": "jkx-modes-source-inventory.md#modes-scoring"
+            }
+          },
           "excluded": "This outcome belongs to multiplayer sessions.",
           "reference": "jkx-modes-source-inventory.md"
         },
         "jk3mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "source": ["game/g_combat.c:AddScore"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-modes-source-inventory.md"
+          "reconciliation": {
+            "structure": {
+              "result": "split",
+              "notes": "Match score eligibility and team credit. PlayerDeath / ScoringSuppressed / AddPlayerScore / AddTeamScore",
+              "evidence": "jkx-modes-source-inventory.md#modes-scoring",
+              "bindings": {
+                "game/g_combat.c:AddScore": [
+                  "src/game/MultiplayerGame.cpp:idMultiplayerGame::PlayerDeath",
+                  "src/game/MultiplayerGame.cpp:idMultiplayerGame::ScoringSuppressed",
+                  "src/game/MultiplayerGame.cpp:idMultiplayerGame::AddPlayerScore",
+                  "src/game/MultiplayerGame.cpp:idMultiplayerGame::AddTeamScore"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Academy AddScore preserves the warmup guard and additionally suppresses Team FFA credit under g_dontPenalizeTeam. OpenJK reads level.gametype. JKX inherits separate Q4 player and team updates from PlayerDeath.",
+              "evidence": "jkx-modes-source-inventory.md#modes-scoring"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "The commented Siege early return is not an active exclusion. No equivalent of the Academy team-penalty switch was established in these score writers. Check personal and team deltas on team change and during countdown.",
+              "evidence": "jkx-modes-source-inventory.md#modes-scoring"
+            }
+          },
+          "source": [
+            "game/g_combat.c:AddScore"
+          ],
+          "classification": "native",
+          "notes": "The commented Siege early return is not an active exclusion. No equivalent of the Academy team-penalty switch was established in these score writers. Check personal and team deltas on team change and during countdown.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-modes-source-inventory.md#modes-scoring",
+          "owner": "src/game/MultiplayerGame.cpp:idMultiplayerGame::PlayerDeath",
+          "decisionOwner": "Q4",
+          "reviewed": [
+            "game/g_combat.c:AddScore"
+          ]
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "modes",
+          "responsibility": "scoring",
+          "id": "modes.scoring.mp.1",
+          "mode": "mp",
+          "label": "Match score eligibility and team credit",
+          "relationship": "native",
+          "jk2": [
+            {
+              "symbol": "game/g_combat.c:AddScore"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/g_combat.c:AddScore"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/MultiplayerGame.cpp:idMultiplayerGame::PlayerDeath",
+              "descriptor": {
+                "file": "src/game/MultiplayerGame.cpp",
+                "function": "idMultiplayerGame::PlayerDeath",
+                "usr": "c:@S@idMultiplayerGame@F@PlayerDeath#*$@S@idPlayer#S0_#I#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 14452,
+                "column": 1,
+                "endLine": 14598,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "2f4ca30fca7476da39c415209d9391f0076fb95312e874ac21762216cc5f3252",
+                "structure": "83dba3fe87423f4882f0f15aa1f8630469ef990480600c78f859c1c7171ecf52",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ServerIsMVDRecording",
+                    "usr": "c:@S@idNetworkSystem@F@ServerIsMVDRecording#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "networkSystem",
+                    "usr": "c:@networkSystem"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "serverMVDMarker_t",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "memset",
+                    "usr": "c:@F@memset"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "marker",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "marker",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "kind",
+                    "usr": "c:@SA@serverMVDMarker_t@FI@kind"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "marker",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SERVER_MVD_MARKER_KILL",
+                    "usr": "c:@EA@serverMVDMarkerKind_t@SERVER_MVD_MARKER_KILL"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "client",
+                    "usr": "c:@SA@serverMVDMarker_t@FI@client"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "marker",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "instance",
+                    "usr": "c:@SA@serverMVDMarker_t@FI@instance"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "marker",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInstance",
+                    "usr": "c:@S@idEntity@F@GetInstance#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "value0",
+                    "usr": "c:@SA@serverMVDMarker_t@FI@value0"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "marker",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "value1",
+                    "usr": "c:@SA@serverMVDMarker_t@FI@value1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "marker",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "methodOfDeath",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ServerRecordMVDMarker",
+                    "usr": "c:@S@idNetworkSystem@F@ServerRecordMVDMarker#&1$@SA@serverMVDMarker_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "networkSystem",
+                    "usr": "c:@networkSystem"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "marker",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "NoteSpectatorAutoFollowKill",
+                    "usr": "c:@S@idPlayer"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetCenter",
+                    "usr": "c:@S@idBounds@F@GetCenter#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetAbsBounds",
+                    "usr": "c:@S@idPhysics@F@GetAbsBounds#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": "c:@vec3_origin"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "vec3_origin",
+                    "usr": "c:@vec3_origin"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsTeamGame",
+                    "usr": "c:@S@idGameLocal@F@IsTeamGame#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsFlagGameType",
+                    "usr": "c:@S@idGameLocal@F@IsFlagGameType#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AddPlayerTeamScore",
+                    "usr": "c:@S@idMultiplayerGame@F@AddPlayerTeamScore#*$@S@idPlayer#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "penalized",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AddPlayerScore",
+                    "usr": "c:@S@idMultiplayerGame@F@AddPlayerScore#*$@S@idPlayer#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "penalized",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ServerSend",
+                    "usr": "c:@S@rvScorePlums"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "penalized",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "plumOrigin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AddPlayerScore",
+                    "usr": "c:@S@idMultiplayerGame@F@AddPlayerScore#*$@S@idPlayer#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsFlagGameType",
+                    "usr": "c:@S@idGameLocal@F@IsFlagGameType#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AwardFragBonuses",
+                    "usr": "c:@S@rvClassicRules"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ctfBonus",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killPoints",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ctfBonus",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PowerUpActive",
+                    "usr": "c:@S@idPlayer@F@PowerUpActive#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "POWERUP_CTF_STROGGFLAG",
+                    "usr": "c:@Ea@POWERUP_QUADDAMAGE@POWERUP_CTF_STROGGFLAG"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "POWERUP_CTF_MARINEFLAG",
+                    "usr": "c:@Ea@POWERUP_QUADDAMAGE@POWERUP_CTF_MARINEFLAG"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AddPlayerTeamScore",
+                    "usr": "c:@S@idMultiplayerGame@F@AddPlayerTeamScore#*$@S@idPlayer#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killPoints",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ServerSend",
+                    "usr": "c:@S@rvScorePlums"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "plumOrigin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killPoints",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gameType",
+                    "usr": "c:@S@idGameLocal@FI@gameType"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAME_TDM",
+                    "usr": "c:@EA@gameType_t@GAME_TDM"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AddTeamScore",
+                    "usr": "c:@S@idMultiplayerGame@F@AddTeamScore#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AddTeamScore",
+                    "usr": "c:@S@idMultiplayerGame@F@AddTeamScore#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gameType",
+                    "usr": "c:@S@idGameLocal@FI@gameType"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAME_HORDE",
+                    "usr": "c:@EA@gameType_t@GAME_HORDE"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AddPlayerScore",
+                    "usr": "c:@S@idMultiplayerGame@F@AddPlayerScore#*$@S@idPlayer#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ServerSend",
+                    "usr": "c:@S@rvScorePlums"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "plumOrigin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gameType",
+                    "usr": "c:@S@idGameLocal@FI@gameType"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAME_TOURNEY",
+                    "usr": "c:@EA@gameType_t@GAME_TOURNEY"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetState",
+                    "usr": "c:@S@rvTourneyArena@F@GetState#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetArena",
+                    "usr": "c:@S@rvTourneyGameState@F@GetArena#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gameState",
+                    "usr": "c:@S@idMultiplayerGame@FI@gameState"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetArena",
+                    "usr": "c:@S@idPlayer@F@GetArena#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AS_WARMUP",
+                    "usr": "c:@E@arenaState_t@AS_WARMUP"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "QuadHogFragScores",
+                    "usr": "c:@S@idMultiplayerGame@F@QuadHogFragScores#*$@S@idPlayer#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AddPlayerScore",
+                    "usr": "c:@S@idMultiplayerGame@F@AddPlayerScore#*$@S@idPlayer#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "delta",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ServerSend",
+                    "usr": "c:@S@rvScorePlums"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "plumOrigin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "delta",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "HasModifier",
+                    "usr": "c:@S@idMultiplayerGame@F@HasModifier#$@EA@mpModifier_t#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MPMOD_QUADHOG",
+                    "usr": "c:@EA@mpModifier_t@MPMOD_QUADHOG"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "DPrintf",
+                    "usr": "c:@S@idCommon@F@DPrintf#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "common",
+                    "usr": "c:@common"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "quadHogClient",
+                    "usr": "c:@S@idMultiplayerGame@FI@quadHogClient"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "QuadHogFragScores",
+                    "usr": "c:@S@idMultiplayerGame@F@QuadHogFragScores#*$@S@idPlayer#S0_#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gameType",
+                    "usr": "c:@S@idGameLocal@FI@gameType"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAME_TOURNEY",
+                    "usr": "c:@EA@gameType_t@GAME_TOURNEY"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AddPlayerTeamScore",
+                    "usr": "c:@S@idMultiplayerGame@F@AddPlayerTeamScore#*$@S@idPlayer#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gameType",
+                    "usr": "c:@S@idGameLocal@FI@gameType"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAME_HORDE",
+                    "usr": "c:@EA@gameType_t@GAME_HORDE"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsFlagGameType",
+                    "usr": "c:@S@idGameLocal@F@IsFlagGameType#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AddPlayerTeamScore",
+                    "usr": "c:@S@idMultiplayerGame@F@AddPlayerTeamScore#*$@S@idPlayer#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AddPlayerScore",
+                    "usr": "c:@S@idMultiplayerGame@F@AddPlayerScore#*$@S@idPlayer#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ServerSend",
+                    "usr": "c:@S@rvScorePlums"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "plumOrigin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gameType",
+                    "usr": "c:@S@idGameLocal@FI@gameType"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAME_TOURNEY",
+                    "usr": "c:@EA@gameType_t@GAME_TOURNEY"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AddPlayerTeamScore",
+                    "usr": "c:@S@idMultiplayerGame@F@AddPlayerTeamScore#*$@S@idPlayer#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gameType",
+                    "usr": "c:@S@idGameLocal@FI@gameType"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAME_TDM",
+                    "usr": "c:@EA@gameType_t@GAME_TDM"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AddTeamScore",
+                    "usr": "c:@S@idMultiplayerGame@F@AddTeamScore#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SendDeathMessage",
+                    "usr": "c:@S@idMultiplayerGame@F@SendDeathMessage#*$@S@idPlayer#S0_#I#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "methodOfDeath",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PowerUpActive",
+                    "usr": "c:@S@idPlayer@F@PowerUpActive#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "POWERUP_QUADDAMAGE",
+                    "usr": "c:@Ea@POWERUP_QUADDAMAGE@POWERUP_QUADDAMAGE"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "firstFragAnnounced",
+                    "usr": "c:@S@idMultiplayerGame@FI@firstFragAnnounced"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MPGameTypeHasAny",
+                    "usr": "c:@F@MPGameTypeHasAny#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gameType",
+                    "usr": "c:@S@idGameLocal@FI@gameType"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GTF_HORDE",
+                    "usr": "c:GameTypes.h@GTF_HORDE"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsTeamGame",
+                    "usr": "c:@S@idGameLocal@F@IsTeamGame#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gameState",
+                    "usr": "c:@S@idMultiplayerGame@FI@gameState"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetMPGameState",
+                    "usr": "c:@S@rvGameState@F@GetMPGameState#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gameState",
+                    "usr": "c:@S@idMultiplayerGame@FI@gameState"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAMEON",
+                    "usr": "c:@EA@mpGameState_t@GAMEON"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetMPGameState",
+                    "usr": "c:@S@rvGameState@F@GetMPGameState#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gameState",
+                    "usr": "c:@S@idMultiplayerGame@FI@gameState"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SUDDENDEATH",
+                    "usr": "c:@EA@mpGameState_t@SUDDENDEATH"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gameType",
+                    "usr": "c:@S@idGameLocal@FI@gameType"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAME_TOURNEY",
+                    "usr": "c:@EA@gameType_t@GAME_TOURNEY"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetState",
+                    "usr": "c:@S@rvTourneyArena@F@GetState#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetArena",
+                    "usr": "c:@S@rvTourneyGameState@F@GetArena#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gameState",
+                    "usr": "c:@S@idMultiplayerGame@FI@gameState"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetArena",
+                    "usr": "c:@S@idPlayer@F@GetArena#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AS_WARMUP",
+                    "usr": "c:@E@arenaState_t@AS_WARMUP"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "firstFragAnnounced",
+                    "usr": "c:@S@idMultiplayerGame@FI@firstFragAnnounced"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AnnounceTo",
+                    "usr": "c:@S@idMultiplayerGame@F@AnnounceTo#I#$@E@announcerSound_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "AS_FIRST_FRAG",
+                    "usr": "c:@E@announcerSound_t@AS_FIRST_FRAG"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Kill",
+                    "usr": "c:@S@rvStatManager@F@Kill#*1$@S@idPlayer#*1$@S@idEntity#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "statManager",
+                    "usr": "c:@statManager"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "methodOfDeath",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "OnPlayerDeath",
+                    "usr": "c:@S@rvBotManager@F@OnPlayerDeath#*$@S@idPlayer#S0_#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "botManager",
+                    "usr": "c:@botManager"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "methodOfDeath",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gameState",
+                    "usr": "c:@S@idMultiplayerGame@FI@gameState"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PlayerDeath",
+                    "usr": "c:@S@rvGameState@F@PlayerDeath#*$@S@idPlayer#S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gameState",
+                    "usr": "c:@S@idMultiplayerGame@FI@gameState"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "killer",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetLocalPlayer",
+                    "usr": "c:@S@idGameLocal@F@GetLocalPlayer#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gameState",
+                    "usr": "c:@S@idMultiplayerGame@FI@gameState"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetMPGameState",
+                    "usr": "c:@S@rvGameState@F@GetMPGameState#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gameState",
+                    "usr": "c:@S@idMultiplayerGame@FI@gameState"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAMEON",
+                    "usr": "c:@EA@mpGameState_t@GAMEON"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetMPGameState",
+                    "usr": "c:@S@rvGameState@F@GetMPGameState#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gameState",
+                    "usr": "c:@S@idMultiplayerGame@FI@gameState"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SUDDENDEATH",
+                    "usr": "c:@EA@mpGameState_t@SUDDENDEATH"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PowerUpActive",
+                    "usr": "c:@S@idPlayer@F@PowerUpActive#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "team",
+                    "usr": "c:@S@idActor@FI@team"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "POWERUP_CTF_MARINEFLAG",
+                    "usr": "c:@Ea@POWERUP_QUADDAMAGE@POWERUP_CTF_MARINEFLAG"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "POWERUP_CTF_STROGGFLAG",
+                    "usr": "c:@Ea@POWERUP_QUADDAMAGE@POWERUP_CTF_STROGGFLAG"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GUIMainNotice",
+                    "usr": "c:@S@idPlayer@F@GUIMainNotice#*1C#b#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dead",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetLocalizedString",
+                    "usr": "c:@S@idCommon@F@GetLocalizedString#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "common",
+                    "usr": "c:@common"
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/MultiplayerGame.cpp:idMultiplayerGame::ScoringSuppressed",
+              "descriptor": {
+                "file": "src/game/MultiplayerGame.cpp",
+                "function": "idMultiplayerGame::ScoringSuppressed",
+                "usr": "c:@S@idMultiplayerGame@F@ScoringSuppressed#1",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 31624,
+                "column": 1,
+                "endLine": 31634,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "1a5fc0f21cc6aa10540f2b0e1c036475b96da21249b2679b1e2c66374e5a014c",
+                "structure": "7acb741708d7b1bfb3454efd7681e3cbd4713f40c3e72b1ea6042cbba14402fa",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "gameState",
+                    "usr": "c:@S@idMultiplayerGame@FI@gameState"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "serverInfo",
+                    "usr": "c:@S@idGameLocal@FI@serverInfo"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetMPGameState",
+                    "usr": "c:@S@rvGameState@F@GetMPGameState#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gameState",
+                    "usr": "c:@S@idMultiplayerGame@FI@gameState"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "WARMUP",
+                    "usr": "c:@EA@mpGameState_t@WARMUP"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetMPGameState",
+                    "usr": "c:@S@rvGameState@F@GetMPGameState#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gameState",
+                    "usr": "c:@S@idMultiplayerGame@FI@gameState"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "COUNTDOWN",
+                    "usr": "c:@EA@mpGameState_t@COUNTDOWN"
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/MultiplayerGame.cpp:idMultiplayerGame::AddPlayerScore",
+              "descriptor": {
+                "file": "src/game/MultiplayerGame.cpp",
+                "function": "idMultiplayerGame::AddPlayerScore",
+                "usr": "c:@S@idMultiplayerGame@F@AddPlayerScore#*$@S@idPlayer#I#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 31650,
+                "column": 1,
+                "endLine": 31667,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "94d7c0ac1bb41797859c21a4fa0a49d5c468b3ff09041217aec435dc4747a4f3",
+                "structure": "d8d245763fd8a39959ba7037c4438ed1a5510bbce009a6fdcb5519472375afb8",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Warning",
+                    "usr": "c:@S@idGameLocal@F@Warning#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Warning",
+                    "usr": "c:@S@idGameLocal@F@Warning#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ScoringSuppressed",
+                    "usr": "c:@S@idMultiplayerGame@F@ScoringSuppressed#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fragCount",
+                    "usr": "c:@S@mpPlayerState_s@FI@fragCount"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "playerState",
+                    "usr": "c:@S@idMultiplayerGame@FI@playerState"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "amount",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fragCount",
+                    "usr": "c:@S@mpPlayerState_s@FI@fragCount"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "playerState",
+                    "usr": "c:@S@idMultiplayerGame@FI@playerState"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ClampInt",
+                    "usr": "c:@S@idMath"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MP_PLAYER_MINFRAGS",
+                    "usr": "c:MultiplayerGame.h@MP_PLAYER_MINFRAGS"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MP_PLAYER_MAXFRAGS",
+                    "usr": "c:MultiplayerGame.h@MP_PLAYER_MAXFRAGS"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fragCount",
+                    "usr": "c:@S@mpPlayerState_s@FI@fragCount"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "playerState",
+                    "usr": "c:@S@idMultiplayerGame@FI@playerState"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/MultiplayerGame.cpp:idMultiplayerGame::AddTeamScore",
+              "descriptor": {
+                "file": "src/game/MultiplayerGame.cpp",
+                "function": "idMultiplayerGame::AddTeamScore",
+                "usr": "c:@S@idMultiplayerGame@F@AddTeamScore#I#I#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 31637,
+                "column": 1,
+                "endLine": 31648,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "93757cd1ccfa31e0c3d15a5be70d01230fb81e42f7a1aeeb7eaea803187e89b3",
+                "structure": "05ab3a86bca2b7b25e6f12a1e6ad61ed916aac0ed1d6a2eea6193d62243fb8b8",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "team",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "team",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TEAM_MAX",
+                    "usr": "c:@EA@team_t@TEAM_MAX"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ScoringSuppressed",
+                    "usr": "c:@S@idMultiplayerGame@F@ScoringSuppressed#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "teamScore",
+                    "usr": "c:@S@idMultiplayerGame@FI@teamScore"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "team",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ClampInt",
+                    "usr": "c:@S@idMath"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MP_TEAM_MAXSCORE",
+                    "usr": "c:MultiplayerGame.h@MP_TEAM_MAXSCORE"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MP_TEAM_MAXSCORE",
+                    "usr": "c:MultiplayerGame.h@MP_TEAM_MAXSCORE"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "teamScore",
+                    "usr": "c:@S@idMultiplayerGame@FI@teamScore"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "team",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "amount",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
-      "id": "modes.exit", "weight": 1, "area": "modes",
-      "outcomes": {"rule": "Resolve the retail score and time limits"},
+      "id": "modes.exit",
+      "weight": 1,
+      "area": "modes",
+      "outcomes": {
+        "rule": "Resolve the retail score and time limits"
+      },
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "Campaign exits follow authored targets rather than a timed match review.",
+              "evidence": "jkx-modes-source-inventory.md#modes-exit"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Campaign exits follow authored targets rather than a timed match review.",
+              "evidence": "jkx-modes-source-inventory.md#modes-exit"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "Campaign exits follow authored targets rather than a timed match review.",
+              "evidence": "jkx-modes-source-inventory.md#modes-exit"
+            }
+          },
           "excluded": "This outcome belongs to multiplayer sessions.",
           "reference": "jkx-modes-source-inventory.md"
         },
         "jk2mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "Deathmatch review and tied limits. Run",
+              "evidence": "jkx-modes-source-inventory.md#modes-exit",
+              "bindings": {
+                "game/g_main.c:CheckExitRules": [
+                  "src/game/mp/GameState.cpp:rvDMGameState::Run"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "CheckExitRules processes intermission first, defers tied games before time and frag checks and checks the player count before frag limits. Q4 Run delays a frag win and can transition to overtime or sudden death.",
+              "evidence": "jkx-modes-source-inventory.md#modes-exit"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "Compare a tie on time expiry and a frag lead erased during FRAGLIMIT_DELAY. Waiting for an untied score and starting a native overtime period are distinct policies.",
+              "evidence": "jkx-modes-source-inventory.md#modes-exit"
+            }
+          },
           "source": [
             "game/g_main.c:CheckExitRules"
           ],
@@ -212457,49 +214395,852 @@
           ]
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "Campaign exits follow authored targets rather than a timed match review.",
+              "evidence": "jkx-modes-source-inventory.md#modes-exit"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Campaign exits follow authored targets rather than a timed match review.",
+              "evidence": "jkx-modes-source-inventory.md#modes-exit"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "Campaign exits follow authored targets rather than a timed match review.",
+              "evidence": "jkx-modes-source-inventory.md#modes-exit"
+            }
+          },
           "excluded": "This outcome belongs to multiplayer sessions.",
           "reference": "jkx-modes-source-inventory.md"
         },
         "jk3mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "source": ["game/g_main.c:CheckExitRules"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-modes-source-inventory.md"
+          "reconciliation": {
+            "structure": {
+              "result": "direct",
+              "notes": "Deathmatch review and tied limits. Run",
+              "evidence": "jkx-modes-source-inventory.md#modes-exit",
+              "bindings": {
+                "game/g_main.c:CheckExitRules": [
+                  "src/game/mp/GameState.cpp:rvDMGameState::Run"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Academy also checks escape outcomes, exempts Siege from ordinary time checks and permits timed Duel and Power Duel decisions through a tie. OpenJK compares fractional timelimit values. JKX tests Power Duel and the Academy duel limit before ordinary DM review.",
+              "evidence": "jkx-modes-source-inventory.md#modes-exit"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "Compare a timed tied Duel, a Power Duel elimination and a deathmatch tie within the last review delay. The deathmatch branch supplies no Siege escape result.",
+              "evidence": "jkx-modes-source-inventory.md#modes-exit"
+            }
+          },
+          "source": [
+            "game/g_main.c:CheckExitRules"
+          ],
+          "classification": "native",
+          "notes": "Compare a timed tied Duel, a Power Duel elimination and a deathmatch tie within the last review delay. The deathmatch branch supplies no Siege escape result.",
+          "status": {
+            "rule": "partial"
+          },
+          "reference": "jkx-modes-source-inventory.md#modes-exit",
+          "owner": "src/game/mp/GameState.cpp:rvDMGameState::Run",
+          "decisionOwner": "Q4+JKX",
+          "boundary": {
+            "intent": "intentional",
+            "reason": "Retain native deathmatch limits and review states. JKX handles Academy duel overrides before ordinary limit checks."
+          },
+          "reviewed": [
+            "game/g_main.c:CheckExitRules"
+          ]
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "modes",
+          "responsibility": "exit",
+          "id": "modes.exit.mp.1",
+          "mode": "mp",
+          "label": "Deathmatch review and tied limits",
+          "relationship": "native",
+          "jk2": [
+            {
+              "symbol": "game/g_main.c:CheckExitRules"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/g_main.c:CheckExitRules"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/mp/GameState.cpp:rvDMGameState::Run",
+              "descriptor": {
+                "file": "src/game/mp/GameState.cpp",
+                "function": "rvDMGameState::Run",
+                "usr": "c:@S@rvDMGameState@F@Run#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 1393,
+                "column": 1,
+                "endLine": 1488,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "cad90a4eed56c8e83049a58866711a4fb14f106d12b3efe46d2bd4cd4aac3272",
+                "structure": "c137dbb1ebebd077a8084ebff4320e544f668df11cb71b9cca36d31fc8d5b0c8",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "Run",
+                    "usr": "c:@S@rvGameState@F@Run#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "currentState",
+                    "usr": "c:@S@rvGameState@FI@currentState"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAMEON",
+                    "usr": "c:@EA@mpGameState_t@GAMEON"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "CasualDuelJK3MP",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "PowerDuel",
+                    "usr": "c:@S@rvDuelGameState"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PowerDuelOver",
+                    "usr": "c:@S@rvDuelGameState@F@PowerDuelOver#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "TimeLimitHit",
+                    "usr": "c:@S@idMultiplayerGame@F@TimeLimitHit#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "NewState",
+                    "usr": "c:@S@rvGameState@F@NewState#$@EA@mpGameState_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAMEREVIEW",
+                    "usr": "c:@EA@mpGameState_t@GAMEREVIEW"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "academyDuel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "DuelLimitHit",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "NewState",
+                    "usr": "c:@S@rvGameState@F@NewState#$@EA@mpGameState_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAMEREVIEW",
+                    "usr": "c:@EA@mpGameState_t@GAMEREVIEW"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FragLimitHit",
+                    "usr": "c:@S@idMultiplayerGame@F@FragLimitHit#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ScoreIsTied",
+                    "usr": "c:@S@idMultiplayerGame@F@ScoreIsTied#*I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "leadingScore",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fragLimitTimeout",
+                    "usr": "c:@S@rvGameState@FI@fragLimitTimeout"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "DPrintf",
+                    "usr": "c:@S@idCommon@F@DPrintf#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "common",
+                    "usr": "c:@common"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fragLimitTimeout",
+                    "usr": "c:@S@rvGameState@FI@fragLimitTimeout"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "FRAGLIMIT_DELAY",
+                    "usr": "c:MultiplayerGame.h@FRAGLIMIT_DELAY"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fragLimitTimeout",
+                    "usr": "c:@S@rvGameState@FI@fragLimitTimeout"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "NewState",
+                    "usr": "c:@S@rvGameState@F@NewState#$@EA@mpGameState_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAMEREVIEW",
+                    "usr": "c:@EA@mpGameState_t@GAMEREVIEW"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PrintMessageEvent",
+                    "usr": "c:@S@idMultiplayerGame@F@PrintMessageEvent#I#$@EA@msg_evt_t#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MSG_FRAGLIMIT",
+                    "usr": "c:@EA@msg_evt_t@MSG_FRAGLIMIT"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fragLimitTimeout",
+                    "usr": "c:@S@rvGameState@FI@fragLimitTimeout"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "tiedForFirst",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "serverInfo",
+                    "usr": "c:@S@idGameLocal@FI@serverInfo"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "leadingScore",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "serverInfo",
+                    "usr": "c:@S@idGameLocal@FI@serverInfo"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fragLimitTimeout",
+                    "usr": "c:@S@rvGameState@FI@fragLimitTimeout"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "NewState",
+                    "usr": "c:@S@rvGameState@F@NewState#$@EA@mpGameState_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SUDDENDEATH",
+                    "usr": "c:@EA@mpGameState_t@SUDDENDEATH"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fragLimitTimeout",
+                    "usr": "c:@S@rvGameState@FI@fragLimitTimeout"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "TimeLimitHit",
+                    "usr": "c:@S@idMultiplayerGame@F@TimeLimitHit#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "tiedForFirst",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "academyDuel",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fragLimitTimeout",
+                    "usr": "c:@S@rvGameState@FI@fragLimitTimeout"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "StartOvertime",
+                    "usr": "c:@S@rvGameState@F@StartOvertime#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PrintMessageEvent",
+                    "usr": "c:@S@idMultiplayerGame@F@PrintMessageEvent#I#$@EA@msg_evt_t#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MSG_TIMELIMIT",
+                    "usr": "c:@EA@msg_evt_t@MSG_TIMELIMIT"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "NewState",
+                    "usr": "c:@S@rvGameState@F@NewState#$@EA@mpGameState_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SUDDENDEATH",
+                    "usr": "c:@EA@mpGameState_t@SUDDENDEATH"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PrintMessageEvent",
+                    "usr": "c:@S@idMultiplayerGame@F@PrintMessageEvent#I#$@EA@msg_evt_t#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MSG_TIMELIMIT",
+                    "usr": "c:@EA@msg_evt_t@MSG_TIMELIMIT"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "NewState",
+                    "usr": "c:@S@rvGameState@F@NewState#$@EA@mpGameState_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAMEREVIEW",
+                    "usr": "c:@EA@mpGameState_t@GAMEREVIEW"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "tiedForFirst",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "serverInfo",
+                    "usr": "c:@S@idGameLocal@FI@serverInfo"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "leadingScore",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "serverInfo",
+                    "usr": "c:@S@idGameLocal@FI@serverInfo"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fragLimitTimeout",
+                    "usr": "c:@S@rvGameState@FI@fragLimitTimeout"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "FRAGLIMIT_DELAY",
+                    "usr": "c:MultiplayerGame.h@FRAGLIMIT_DELAY"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SUDDENDEATH",
+                    "usr": "c:@EA@mpGameState_t@SUDDENDEATH"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "FragLeader",
+                    "usr": "c:@S@idMultiplayerGame@F@FragLeader#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fragLimitTimeout",
+                    "usr": "c:@S@rvGameState@FI@fragLimitTimeout"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "DPrintf",
+                    "usr": "c:@S@idCommon@F@DPrintf#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "common",
+                    "usr": "c:@common"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fragLimitTimeout",
+                    "usr": "c:@S@rvGameState@FI@fragLimitTimeout"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "FRAGLIMIT_DELAY",
+                    "usr": "c:MultiplayerGame.h@FRAGLIMIT_DELAY"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fragLimitTimeout",
+                    "usr": "c:@S@rvGameState@FI@fragLimitTimeout"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "NewState",
+                    "usr": "c:@S@rvGameState@F@NewState#$@EA@mpGameState_t#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAMEREVIEW",
+                    "usr": "c:@EA@mpGameState_t@GAMEREVIEW"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PrintMessageEvent",
+                    "usr": "c:@S@idMultiplayerGame@F@PrintMessageEvent#I#$@EA@msg_evt_t#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MSG_FRAGLIMIT",
+                    "usr": "c:@EA@msg_evt_t@MSG_FRAGLIMIT"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fragLimitTimeout",
+                    "usr": "c:@S@rvGameState@FI@fragLimitTimeout"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "PrintMessageEvent",
+                    "usr": "c:@S@idMultiplayerGame@F@PrintMessageEvent#I#$@EA@msg_evt_t#I#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "mpGame",
+                    "usr": "c:@S@idGameLocal@FI@mpGame"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MSG_HOLYSHIT",
+                    "usr": "c:@EA@msg_evt_t@MSG_HOLYSHIT"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fragLimitTimeout",
+                    "usr": "c:@S@rvGameState@FI@fragLimitTimeout"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
-      "id": "modes.session", "weight": 1, "area": "modes",
-      "outcomes": {"rule": "Preserve match membership across level changes"},
+      "id": "modes.session",
+      "weight": 1,
+      "area": "modes",
+      "outcomes": {
+        "rule": "Preserve match membership across level changes"
+      },
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "Single-player character carryover does not write a connected multiplayer roster.",
+              "evidence": "jkx-modes-source-inventory.md#modes-session"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Single-player character carryover does not write a connected multiplayer roster.",
+              "evidence": "jkx-modes-source-inventory.md#modes-session"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "Single-player character carryover does not write a connected multiplayer roster.",
+              "evidence": "jkx-modes-source-inventory.md#modes-session"
+            }
+          },
           "excluded": "This outcome belongs to multiplayer sessions.",
           "reference": "jkx-modes-source-inventory.md"
         },
         "jk2mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "source": ["game/g_session.c:G_WriteClientSessionData", "game/g_session.c:G_WriteSessionData"],
-          "classification": "unresolved",
-          "notes": "Review spectator state and team persistence independently of campaign travel.",
-          "status": {"rule": "open"},
-          "reference": "jkx-modes-source-inventory.md"
+          "reconciliation": {
+            "structure": {
+              "result": "missing",
+              "notes": "Match session write across map changes. No executable counterpart in this variant.",
+              "evidence": "jkx-modes-source-inventory.md#modes-session",
+              "bindings": {
+                "game/g_session.c:G_WriteClientSessionData": [],
+                "game/g_session.c:G_WriteSessionData": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Outcast writes the gametype and connected slots at exit and shutdown. Its ten per-slot values include team, follow target, tournament record, leader and Force selection.",
+              "evidence": "jkx-modes-source-inventory.md#modes-session"
+            },
+            "behavior": {
+              "result": "missing",
+              "notes": "No corresponding end-to-end Raven session writer was located. Native map restart clears ready state. Compare team, follow target, wins and selected power across a map change independently of same-map respawn.",
+              "evidence": "jkx-modes-source-inventory.md#modes-session"
+            }
+          },
+          "source": [
+            "game/g_session.c:G_WriteClientSessionData",
+            "game/g_session.c:G_WriteSessionData"
+          ],
+          "classification": "specialized",
+          "notes": "No corresponding end-to-end Raven session writer was located. Native map restart clears ready state. Compare team, follow target, wins and selected power across a map change independently of same-map respawn.",
+          "status": {
+            "rule": "missing"
+          },
+          "reference": "jkx-modes-source-inventory.md#modes-session",
+          "reviewed": [
+            "game/g_session.c:G_WriteClientSessionData",
+            "game/g_session.c:G_WriteSessionData"
+          ]
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "excluded",
+              "notes": "Single-player character carryover does not write a connected multiplayer roster.",
+              "evidence": "jkx-modes-source-inventory.md#modes-session"
+            },
+            "callTree": {
+              "result": "excluded",
+              "notes": "Single-player character carryover does not write a connected multiplayer roster.",
+              "evidence": "jkx-modes-source-inventory.md#modes-session"
+            },
+            "behavior": {
+              "result": "excluded",
+              "notes": "Single-player character carryover does not write a connected multiplayer roster.",
+              "evidence": "jkx-modes-source-inventory.md#modes-session"
+            }
+          },
           "excluded": "This outcome belongs to multiplayer sessions.",
           "reference": "jkx-modes-source-inventory.md"
         },
         "jk3mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "source": ["game/g_session.c:G_WriteClientSessionData", "game/g_session.c:G_WriteSessionData"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-modes-source-inventory.md"
+          "reconciliation": {
+            "structure": {
+              "result": "missing",
+              "notes": "Match session write across map changes. No executable counterpart in this variant.",
+              "evidence": "jkx-modes-source-inventory.md#modes-session",
+              "bindings": {
+                "game/g_session.c:G_WriteClientSessionData": [],
+                "game/g_session.c:G_WriteSessionData": []
+              }
+            },
+            "callTree": {
+              "result": "missing",
+              "notes": "Academy adds duel role, desired Siege team, class and two saber names to the connected-client save. OpenJK changes spectator ordering and serializes an address in place of the two saber strings.",
+              "evidence": "jkx-modes-source-inventory.md#modes-session"
+            },
+            "behavior": {
+              "result": "missing",
+              "notes": "No JKX round trip for this combined session was found. Check a queued duelist and Siege class across map changes. Rebuilding userinfo on reconnect does not establish preservation of the old session.",
+              "evidence": "jkx-modes-source-inventory.md#modes-session"
+            }
+          },
+          "source": [
+            "game/g_session.c:G_WriteClientSessionData",
+            "game/g_session.c:G_WriteSessionData"
+          ],
+          "classification": "specialized",
+          "notes": "No JKX round trip for this combined session was found. Check a queued duelist and Siege class across map changes. Rebuilding userinfo on reconnect does not establish preservation of the old session.",
+          "status": {
+            "rule": "missing"
+          },
+          "reference": "jkx-modes-source-inventory.md#modes-session",
+          "reviewed": [
+            "game/g_session.c:G_WriteClientSessionData",
+            "game/g_session.c:G_WriteSessionData"
+          ]
         }
       }
     },

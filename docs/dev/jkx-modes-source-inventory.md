@@ -265,3 +265,43 @@ modes.duel-start.mp.1 covers the final sort and distance selection. The second b
 **JK3MP** Academy ClientSpawn branches for Siege class values and Duel health with no armor. Ordinary health below or at 100 scales by 1.25, then caps the bonus at 125 up to a base of 125. Higher bases start at their maximum. JKX uses separate Duel health but scales ordinary arena health by five quarters even above a base of 100. At 120 this gives 150 instead of 125 if that base is admitted. Check custom caps and Siege overrides separately from the standard 100 start.
 
 modes.respawn.mp.1 compares life setup. The second Outcast block covers placement and the Academy block includes role-dependent health. Preserve the campaign inventory boundary. See [network rejoin](jkx-network-source-inventory.md#network-rejoin) for spectator exit.
+
+### Modes scoring
+
+**JK2MP** Outcast AddScore rejects missing clients and warmup before changing personal score, adding Team FFA credit and recalculating ranks. Q4 PlayerDeath decides attribution before separate clamped player and team writes. The SDK suppresses warmup and countdown unless si_warmupScoring permits them. Compare a warmup kill under both settings and a team suicide. No immediate Raven rank recalculation is implied by a native score write.
+
+**JK3MP** Academy AddScore preserves the warmup guard and additionally suppresses Team FFA credit under g_dontPenalizeTeam. OpenJK reads level.gametype. JKX inherits separate Q4 player and team updates from PlayerDeath. The commented Siege early return is not an active exclusion. No equivalent of the Academy team-penalty switch was established in these score writers. Check personal and team deltas on team change and during countdown.
+
+modes.scoring.mp.1 covers the death path. The Q4 score clamps, separate flag-mode bonus handling and configurable suppression already exist at 9453fe45b. Objective-specific credit must be traced at its own caller.
+
+### Modes exit
+
+**JK2MP** CheckExitRules processes intermission first, defers tied games before time and frag checks and checks the player count before frag limits. Q4 Run delays a frag win and can transition to overtime or sudden death. Compare a tie on time expiry and a frag lead erased during FRAGLIMIT_DELAY. Waiting for an untied score and starting a native overtime period are distinct policies.
+
+**JK3MP** Academy also checks escape outcomes, exempts Siege from ordinary time checks and permits timed Duel and Power Duel decisions through a tie. OpenJK compares fractional timelimit values. JKX tests Power Duel and the Academy duel limit before ordinary DM review. Compare a timed tied Duel, a Power Duel elimination and a deathmatch tie within the last review delay. The deathmatch branch supplies no Siege escape result.
+
+modes.exit.mp.1 covers rvDMGameState::Run. Native review and timeout transitions remain distinct from campaign exit scripts and from flag capture limits.
+
+### Modes session
+
+**JK2MP** Outcast writes the gametype and connected slots at exit and shutdown. Its ten per-slot values include team, follow target, tournament record, leader and Force selection. No corresponding end-to-end Raven session writer was located. Native map restart clears ready state. Compare team, follow target, wins and selected power across a map change independently of same-map respawn.
+
+**JK3MP** Academy adds duel role, desired Siege team, class and two saber names to the connected-client save. OpenJK changes spectator ordering and serializes an address in place of the two saber strings. No JKX round trip for this combined session was found. Check a queued duelist and Siege class across map changes. Rebuilding userinfo on reconnect does not establish preservation of the old session.
+
+Missing refers to the linked per-client and per-session contract. Neither idPlayer::SavePersistantInfo nor competition-series persistence was counted as a substitute. Retain the native ownership of connection data.
+
+### Modes holocron
+
+**JK2MP** Outcast dispatches HolocronUpdate from the Force update. Carried powers become known at rank three. Removal clears grants and stops affected active powers while preserving baseline jump and saber exceptions. JKX has no Holocron mode tick. Check pickup, loss during activation and the saber-only minimum ranks once that mode exists.
+
+**JK3MP** In d71d53e codemp/game/w_force.c both the definition at 4869 and call at 5264 are commented out. OpenJK restores the updater and its mode guard before the seeker update. The missing Academy updater is an OpenJK comparison. Verify carriage bits and granted ranks after removing a power. Do not infer an active original callback from the gametype enum.
+
+There is no JKX target block for this mode. A normal Force allocation or Force Boon pickup does not track individual holocron possession.
+
+### Modes jedi-master
+
+**JK2MP** Outcast gives the Master high ranks with team, Drain and Absorb exclusions. It limits Mind Trick to rank two because opponents lack Sight and must be able to find the central target. Other players lose active powers except levitation. JKX lacks the Master ownership tick. On transfer check the previous owner stops active powers while retaining the jump floor.
+
+**JK3MP** Raven d71d53e calls JediMasterUpdate but comments out the Master grant branch, leaving the levitation-only path active. OpenJK reactivates the Master test and special grants. No corresponding JKX mode owner exists. Test both sides of a transfer against the chosen reference. Applying the OpenJK Master grants would differ from the pinned Academy function.
+
+The tactical reason for limiting concealment comes from Raven JediMasterUpdate. It belongs to this mode and should not become a general Mind Trick cap.
