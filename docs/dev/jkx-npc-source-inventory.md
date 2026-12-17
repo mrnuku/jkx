@@ -346,6 +346,8 @@ Staged Yavin1b, medium, tools/tests/jkx_academy_infantry.py. The stationary targ
 
 ### Academy Howler combat
 
+**2026-12-17 · Yavin1b model placement.** The native followup cast now raises the Howler model origin 24 units above the Q4 hull floor to match Academy's `DEFAULT_MINS_2`. Replaying the same waterfall quicksave before and after conversion kept actors 194 and 195 at Z 184.08 and 184.05 during `howl`. Both bodies cleared the rock in first and third person. The companion fixture checks the staged offset. This comparison covers placement during the howl, leaving pursuit and attack timing unchanged.
+
 Academy's [Howler controller](../../references/OpenJK/code/game/AI_Howler.cpp#L591) checks an ongoing attack before considering another movement decision. Outcast's [controller](../../references/OpenJK/codeJK2/game/AI_Howler.cpp#L222) does not own the Academy tongue and sonic sequence. The MP bot and Academy MP NPC paths remain separate.
 
 [`State_Howler`](../../src/game/jkx/jk3sp/ai/Howler.cpp "jkxHowler::State_Howler") owns autonomous pursuit after the script releases the actor. Horizontal distance is in world units. The ordinary attack threshold is 128, reduced to 54 for a downed enemy. [`Attack`](../../src/game/jkx/jk3sp/ai/Howler.cpp "jkxHowler::Attack") records the start, clip end and recovery deadline in game milliseconds. The Q4 animator supplies clip lengths and tongue joints. Native steering and hull queries remain responsible for traversal. Pending comparisons include patrol, sonic victim reactions and blocked approaches.

@@ -1468,7 +1468,8 @@ bool FollowupCast( assetSet_t &assets, bool plan ) {
 	}
 	out += "entityDef academy_stormtrooper\n{\n\"inherit\" \"stormtrooper\"\n\"title\" \"jk3\"\n"
 		   "\"model\" \"y1b_trooper_model\"\n\"ragdoll\" \"\"\n}\n";
-	out += "model y1b_howler_model\n{\nmesh models/jk3/y1b_howler.md5mesh\n"
+	// Academy's NPC origin is 24 units above the hull floor (DEFAULT_MINS_2).
+	out += "model y1b_howler_model\n{\nmesh models/jk3/y1b_howler.md5mesh\noffset ( 0 0 24 )\n"
 		   "anim idle models/jk3/y1b_howler_both_stand1.md5anim\n"
 		   "anim ik_pose models/jk3/y1b_howler_both_stand1.md5anim\n"
 		   "anim walk models/jk3/y1b_howler_both_walk1.md5anim\n"
