@@ -525,3 +525,65 @@ Mapped blocks `presentation.flight-sound.sp.1`, `presentation.flight-sound.mp.1`
 **JK3MP** The server selects configured spin or fallback and a return loop, then cgame positions it. JKX derives the phase from replicated flight and moves an emitter on new frames. The rank path lacks the configured outbound spin choice. Remote transition timing remains unverified.
 
 The old Academy MP CG_General candidate shows the hilt. The loop writes are in d71d53e codemp/game/w_saber.c at 6600–6612 and 8254–8258, retained by OpenJK at 7039–7051 and 8690–8694. JKX cc223e284 reconstructs missing legs and aa06de461 updates the sound.
+
+### Presentation light-styles
+
+**JK2SP, JK3SP, JK2MP, JK3MP** All four CG_RunLightStyles implementations sample time in 50 ms steps. An empty style stays white, one sample is constant and longer patterns wrap by length. Classic flash expiry, charge lights and CG_AddTempLight do not cycle authored world RGB tables. No general player of these sequences identified.
+
+The former G_UpdateClassicLights candidate at dc505dc90 is transient light submission. Keep it separate from style progression.
+
+### Presentation fragments
+
+Mapped blocks `presentation.fragments.sp.1`, `presentation.fragments.sp.2`, `presentation.fragments.mp.1`.
+
+**JK2SP, JK3SP** Saber cuts capture and detach posed geometry. The part schedules removal five to fifteen seconds after rest. This covers actor remains only. CG_AddFragment fades stationary fragments, resumes gravity on lost support and removes nodrop debris. A settling limb does not cover arbitrary CG_Chunks.
+
+**JK2MP, JK3MP** Native listen-server or snapshot death feedback can request ClientGib and client moveables when configured. This is neighboring machinery only. Generic Raven fragment trajectories, surface bounces and terminal fade are unconfirmed for arena pickups and weapons.
+
+Replace the AF pose candidate with the actual narrow SP lifetime at dee84145d and detach at bd78a6502. ClientGib at 22159d559 describes a possible MP route only. No credit for unobserved spawns.
+
+### Presentation effect-player
+
+Mapped blocks `presentation.effect-player.sp.1`, `presentation.effect-player.sp.2`, `presentation.effect-player.sp.3`, `presentation.effect-player.mp.1`.
+
+**JK2SP, JK3SP** A resolved declaration reaches PlayEffect, then client Play records start, endpoint and loop and Think submits it. A missing declaration stops immediately. Native playback replaces scheduling. Neither template float parsing nor arbitrary Raven primitives are supplied by client Play.
+
+**JK2MP, JK3MP** The effect ID trap delegates to the client. Q4 routes declared effects through game submission, broadcast or prediction policy and the client instance. The route can play converted effects. No conclusion about complete ID coverage or matching every primitive.
+
+The former cgame/FxTemplate.cpp CPrimitiveTemplate::ParseFloat candidate concerns authoring ranges upstream of client playback and has no game-side mapping. The previous rvEffect::Play is a placed ambient wrapper. ff03938aa and f77e84035 locate shared submission and startup. The mapped decision is whether the native client can start an effect. JKX still chooses assets.
+
+### Presentation effect-sound
+
+Mapped blocks `presentation.effect-sound.sp.1`, `presentation.effect-sound.mp.1`.
+
+**JK2SP, JK3SP** Raven FX helper forwards a sound request. Q4 allocates a reference emitter only for a definition with sound and passes stop to the render effect. The BSE segment chooses its channel and loop flag. A stopped looping segment releases that channel. Exact retail sound routing remains partial.
+
+**JK2MP, JK3MP** The MP start-sound trap forwards positional audio. Converted effects acquire an emitter during Think and use Stop for termination. The BSE route does not establish parity for explicit per-entity trap channels.
+
+The former idSound::Event_Trigger candidate is a world speaker. Follow 9001fc7b3 and c54fdfc3e into rvSegment::Check (c5cc2b3fe) and rvBSE::UpdateSoundEmitter (75863781b). These engine sites are outside the game index.
+
+### Presentation loading
+
+Mapped blocks `presentation.loading.sp.1`, `presentation.loading.mp.1`.
+
+**JK2SP** Raven falls back to the screen buffer on a missing levelshot or full restore. Native map population feeds the session inventory progress. The retained GUI does not establish Outcast screenshot fallback.
+
+**JK3SP** Raven selects a first-map title on Yavin or demo outside full restore. Native map population publishes inventory progress. This common progress path does not supply the Academy title card.
+
+**JK2MP, JK3MP** Raven combines the levelshot and match metadata. Native spawning publishes an icon and localized text once per inventory icon. Q4 owns connection progress. The metadata path alone cannot reproduce server-specific layout or Siege exceptions.
+
+f11209bea separates empty icon tracking. idSessionLocal::ShowLoadingGui (98b51a899) owns the actual screen outside the game index. The block covers progress publication only.
+
+### Presentation credits
+
+**JK2SP, JK3SP** CG_Credits_Draw advances timed credit cards and scrolling text when credits are running. CG_DrawInformation is the neighboring loading routine. The native menu credits page has no demonstrated campaign card sequence or corresponding completion hook.
+
+### Presentation follow-up checks
+
+These are proposed regression checks. This consolidation used source inspection and compilation only.
+
+- Compare a static wall hit and a living actor hit with decals enabled on both titles. Trace the early material return in `presentation.impact.mp.1` against `presentation.impact.sp.1` and `presentation.impact.sp.2`. Check the actual projected mark separately from impact sparks.
+- Compare Academy MP lock acquisition, loss and reacquisition with Outcast `presentation.rocket-lock.mp.1`. Record the target position and lock timer independently. Repeat with zoom and Rage recovery against `presentation.active-powers.mp.1`. The two links currently cover Outcast only.
+- Follow a configured hilt through a skipped outbound snapshot and return. Check sample changes, emitter position and release in `presentation.flight-sound.mp.1` and `presentation.flight-sound.mp.2`. Exercise the Academy star and sword exceptions separately in `presentation.flight-sound.sp.1`.
+- Stop a looping effect while a second instance plays. Check emitter isolation in `presentation.effect-sound.sp.1` and `presentation.effect-sound.mp.1`. Track ordinary breakable debris independently of the limited actor paths in `presentation.fragments`.
+- For missing paths without target blocks, compare an empty, constant and wrapping style at 49 and 50 ms, a Siege reinforcement deadline distinct from respawn, and the final campaign card handoff. Compare map entry with a full restore separately from the icon producer in `presentation.loading.sp.1`.
