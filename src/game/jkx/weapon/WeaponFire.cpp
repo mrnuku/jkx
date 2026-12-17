@@ -168,6 +168,8 @@ jkx::weaponFireProfile_t jkxWeaponFire::Profile( const idActor &wielder, jkx::we
 		case jkx::weapon_t::WP_BOWCASTER: {
 			const int unit	= cost > 0 ? cost : 5;
 			int		  count = altFire ? 1 : idMath::ClampInt( 1, 5, held / 200 );
+			// Raven's WP_BowcasterMainFire rounds an even volley down so one
+			// bolt stays on the aim yaw. An ammo cap can make the count even again.
 			count -= ( count + 1 ) % 2;
 			if ( availableAmmo >= 0 ) {
 				count = Min( count, Max( 1, availableAmmo / unit ) );
