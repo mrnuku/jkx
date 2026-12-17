@@ -829,6 +829,8 @@ void idThread::SetActorOwner( int spawnId, bool insert ) {
 		idThread *thread = threadList[ i ];
 		if ( thread != this && thread->actorOwner == spawnId && !thread->interpreter.threadDying &&
 			 thread->interruptingThread == 0 ) {
+			// Raven's CSequencer::Affect gives INSERT a return sequence. Suspend only
+			// the current receiver callback so nested inserts unwind in reverse order.
 			interruptedThread		   = thread->threadNum;
 			thread->interruptingThread = threadNum;
 			thread->CancelEvents( &EV_Thread_Execute );
