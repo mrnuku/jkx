@@ -13472,32 +13472,92 @@
       }
     },
     {
-      "id": "systems.frame", "weight": 1, "area": "systems",
-      "outcomes": {"tick": "Dispatch entity simulation and queued events each frame"},
+      "id": "systems.frame",
+      "weight": 1,
+      "area": "systems",
+      "outcomes": {
+        "tick": "Dispatch entity simulation and queued events each frame"
+      },
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "native",
+              "notes": "Q4 RunFrame owns the active list and posted events instead of one nextthink per entity.",
+              "evidence": "jkx-systems-source-inventory.md#systems-frame",
+              "bindings": {
+                "game/g_main.cpp:G_RunFrame": [
+                  "src/game/Game_local.cpp:idGameLocal::RunFrame"
+                ],
+                "game/g_main.cpp:G_RunThink": [
+                  "src/game/Game_local.cpp:idGameLocal::RunFrame"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "A due callback clears nextthink before dispatch. A surviving non-NPC can update its task manager even with no due think. Q4 runs native Think before servicing events.",
+              "evidence": "jkx-systems-source-inventory.md#systems-frame"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "The simulation tick and event pump are present. Relative order of individual retail callbacks is outside this result.",
+              "evidence": "jkx-systems-source-inventory.md#systems-frame"
+            }
+          },
           "decisionOwner": "Q4",
-          "source": ["game/g_main.cpp:G_RunFrame", "game/g_main.cpp:G_RunThink"],
+          "source": [
+            "game/g_main.cpp:G_RunFrame",
+            "game/g_main.cpp:G_RunThink"
+          ],
           "classification": "native",
-          "notes": "S01 uses simulation milliseconds. No equivalence claimed for every callback order.",
-          "status": {"tick": "implemented"},
+          "notes": "The simulation tick and event pump are present. Relative order of individual retail callbacks is outside this result.",
+          "status": {
+            "tick": "implemented"
+          },
           "owner": "src/game/Game_local.cpp:idGameLocal::RunFrame",
-          "reference": "jkx-systems-source-inventory.md",
-          "reviewed": ["game/g_main.cpp:G_RunFrame"]
+          "reference": "jkx-systems-source-inventory.md#systems-frame",
+          "reviewed": [
+            "game/g_main.cpp:G_RunFrame",
+            "game/g_main.cpp:G_RunThink"
+          ]
         },
         "jk2mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "native",
+              "notes": "Q4 RunFrame owns the active list and posted events instead of one nextthink per entity.",
+              "evidence": "jkx-systems-source-inventory.md#systems-frame",
+              "bindings": {
+                "game/g_main.c:G_RunFrame": [
+                  "src/game/Game_local.cpp:idGameLocal::RunFrame"
+                ],
+                "game/g_main.c:G_RunThink": [
+                  "src/game/Game_local.cpp:idGameLocal::RunFrame"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "A nonpositive or future think returns. A due null callback is an error. There is no SP task tail. Q4 runs native Think before servicing events.",
+              "evidence": "jkx-systems-source-inventory.md#systems-frame"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "The simulation tick and event pump are present. Relative order of individual retail callbacks is outside this result.",
+              "evidence": "jkx-systems-source-inventory.md#systems-frame"
+            }
+          },
           "source": [
             "game/g_main.c:G_RunFrame",
             "game/g_main.c:G_RunThink"
           ],
           "classification": "native",
-          "notes": "The MP server advances active entities and services pending events. The SDK owns the event queue and frame order.",
+          "notes": "The simulation tick and event pump are present. Relative order of individual retail callbacks is outside this result.",
           "status": {
             "tick": "implemented"
           },
-          "reference": "jkx-systems-source-inventory.md#outcast-multiplayer-reconciliation",
+          "reference": "jkx-systems-source-inventory.md#systems-frame",
           "decisionOwner": "Q4",
           "owner": "src/game/Game_local.cpp:idGameLocal::RunFrame",
           "reviewed": [
@@ -13506,29 +13566,574 @@
           ]
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "native",
+              "notes": "Q4 RunFrame owns the active list and posted events instead of one nextthink per entity.",
+              "evidence": "jkx-systems-source-inventory.md#systems-frame",
+              "bindings": {
+                "game/g_main.cpp:G_RunFrame": [
+                  "src/game/Game_local.cpp:idGameLocal::RunFrame"
+                ],
+                "game/g_main.cpp:G_RunThink": [
+                  "src/game/Game_local.cpp:idGameLocal::RunFrame"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "A surviving non-NPC can update ICARUS by ID. Raven also tests connection state. OpenJK removed that guard. Q4 runs native Think before servicing events.",
+              "evidence": "jkx-systems-source-inventory.md#systems-frame"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "The simulation tick and event pump are present. Relative order of individual retail callbacks is outside this result.",
+              "evidence": "jkx-systems-source-inventory.md#systems-frame"
+            }
+          },
           "source": [
             "game/g_main.cpp:G_RunFrame",
             "game/g_main.cpp:G_RunThink"
           ],
           "classification": "native",
-          "notes": "The native game loop dispatches actors and queued events. Individual JKX systems have separate decisions.",
+          "notes": "The simulation tick and event pump are present. Relative order of individual retail callbacks is outside this result.",
           "status": {
             "tick": "implemented"
           },
-          "reference": "jkx-systems-source-inventory.md#academy-runtime-ownership",
+          "reference": "jkx-systems-source-inventory.md#systems-frame",
           "owner": "src/game/Game_local.cpp:idGameLocal::RunFrame",
-          "decisionOwner": "Q4"
+          "decisionOwner": "Q4",
+          "reviewed": [
+            "game/g_main.cpp:G_RunFrame",
+            "game/g_main.cpp:G_RunThink"
+          ],
+          "ownershipPlan": {
+            "owner": "Q4",
+            "confidence": "Confirmed",
+            "basis": "A surviving non-NPC can update ICARUS by ID. Raven also tests connection state. OpenJK removed that guard. Q4 runs native Think before servicing events."
+          }
         },
         "jk3mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "source": ["game/g_main.c:G_RunFrame", "game/g_main.c:G_RunThink"],
-          "classification": "unresolved",
-          "notes": "Review the retail caller and variant-specific rules before assigning credit.",
-          "status": {"tick": "open"},
-          "reference": "jkx-systems-source-inventory.md"
+          "reconciliation": {
+            "structure": {
+              "result": "native",
+              "notes": "Q4 RunFrame owns the active list and posted events instead of one nextthink per entity.",
+              "evidence": "jkx-systems-source-inventory.md#systems-frame",
+              "bindings": {
+                "game/g_main.c:G_RunFrame": [
+                  "src/game/Game_local.cpp:idGameLocal::RunFrame"
+                ],
+                "game/g_main.c:G_RunThink": [
+                  "src/game/Game_local.cpp:idGameLocal::RunFrame"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Surviving entities can maintain ICARUS after the due test. OpenJK preserves NPC globals around that call. Q4 runs native Think before servicing events.",
+              "evidence": "jkx-systems-source-inventory.md#systems-frame"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "The simulation tick and event pump are present. Relative order of individual retail callbacks is outside this result.",
+              "evidence": "jkx-systems-source-inventory.md#systems-frame"
+            }
+          },
+          "source": [
+            "game/g_main.c:G_RunFrame",
+            "game/g_main.c:G_RunThink"
+          ],
+          "classification": "native",
+          "notes": "The simulation tick and event pump are present. Relative order of individual retail callbacks is outside this result.",
+          "status": {
+            "tick": "implemented"
+          },
+          "reference": "jkx-systems-source-inventory.md#systems-frame",
+          "reviewed": [
+            "game/g_main.c:G_RunFrame",
+            "game/g_main.c:G_RunThink"
+          ],
+          "owner": "src/game/Game_local.cpp:idGameLocal::RunFrame",
+          "decisionOwner": "Q4",
+          "ownershipPlan": {
+            "owner": "Q4",
+            "confidence": "Confirmed",
+            "basis": "Surviving entities can maintain ICARUS after the due test. OpenJK preserves NPC globals around that call. Q4 runs native Think before servicing events."
+          }
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "systems",
+          "responsibility": "frame",
+          "id": "systems.frame.sp.1",
+          "mode": "sp",
+          "label": "Dispatch the active simulation list",
+          "relationship": "native",
+          "jk2": [
+            {
+              "symbol": "game/g_main.cpp:G_RunFrame"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/g_main.cpp:G_RunFrame"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/Game_local.cpp:idGameLocal::RunFrame",
+              "descriptor": {
+                "file": "src/game/Game_local.cpp",
+                "function": "idGameLocal::RunFrame",
+                "usr": "c:@S@idGameLocal@F@RunFrame#*1$@S@usercmd_t#I#b#I#",
+                "kind": "For",
+                "context": [
+                  "CXXMethod",
+                  "Compound",
+                  "Else",
+                  "Do",
+                  "Compound",
+                  "Else",
+                  "Else",
+                  "Compound",
+                  "Else",
+                  "Compound"
+                ],
+                "line": 6027,
+                "column": 5,
+                "endLine": 6033,
+                "endColumn": 6,
+                "provisional": false,
+                "fingerprint": "5754a750f581008d1a4ea970511c27e9fe743faaeb91da96a2e07ce1ca27dc96",
+                "structure": "4ac2520b34c25173e7eac2613d18acfa8b52bc43ecfd659053680752566a71b2",
+                "before": "c265109ad9c0a738f8e6b3268489306add0495c37d4633ed7074c9b586a379a2",
+                "after": "5361cee6aa32ac6c134c9a329bd8896d911cf17558010d9bbe73b4d9d655c911",
+                "guards": [
+                  "6d26028dcbb144a5faadf05a25ea8bcd1c6b39a686e39aae1e2bacf5c760e6f4",
+                  "a494c490299ec77160a993b24cf35d697a4c194b6b6380073a96e7b93f117b80",
+                  "c68e1f3fcf06c4a4bf95da72de427977151cfb813b250b147d0774745b14eea3",
+                  "9f18d88f520708a77cd122b9a5e083f71a329487c4152000ea237762439f2590"
+                ],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Next",
+                    "usr": "c:@ST>1#T@idLinkList@F@Next#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "activeEntities",
+                    "usr": "c:@S@idGameLocal@FI@activeEntities"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Next",
+                    "usr": "c:@ST>1#T@idLinkList@F@Next#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "activeNode",
+                    "usr": "c:@S@idEntity@FI@activeNode"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "currentThinkingEntity",
+                    "usr": "c:@S@idGameLocal@FI@currentThinkingEntity"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Think",
+                    "usr": "c:@S@idEntity@F@Think#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "currentThinkingEntity",
+                    "usr": "c:@S@idGameLocal@FI@currentThinkingEntity"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "num",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "subsystem": "systems",
+          "responsibility": "frame",
+          "id": "systems.frame.sp.2",
+          "mode": "sp",
+          "label": "Hold or service due events after entity simulation",
+          "relationship": "native",
+          "jk2": [
+            {
+              "symbol": "game/g_main.cpp:G_RunThink"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/g_main.cpp:G_RunThink"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/Game_local.cpp:idGameLocal::RunFrame",
+              "descriptor": {
+                "file": "src/game/Game_local.cpp",
+                "function": "idGameLocal::RunFrame",
+                "usr": "c:@S@idGameLocal@F@RunFrame#*1$@S@usercmd_t#I#b#I#",
+                "kind": "If",
+                "context": [
+                  "CXXMethod",
+                  "Compound",
+                  "Else",
+                  "Do",
+                  "Compound"
+                ],
+                "line": 6069,
+                "column": 3,
+                "endLine": 6073,
+                "endColumn": 4,
+                "provisional": false,
+                "fingerprint": "2aa266ae97f8c5175a4c702e452fd0d98db495619ea788ca1f76c47835bc9a9b",
+                "structure": "c9570aef35fc6259089b72acafc87d0e2fe6653fbecb360d7eb2f7495235264e",
+                "before": "f37807030c725193a84c7c966e6cacec4dbf275dff37aab913e4cb12bfb0a0da",
+                "after": "37e85467b6dbc592a7221c156decb263a285b44760dabd35f85e027c9857c82c",
+                "guards": [
+                  "6d26028dcbb144a5faadf05a25ea8bcd1c6b39a686e39aae1e2bacf5c760e6f4",
+                  "a494c490299ec77160a993b24cf35d697a4c194b6b6380073a96e7b93f117b80"
+                ],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "competitiveGameplayFrozen",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ShiftEvents",
+                    "usr": "c:@S@idEvent"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "msec",
+                    "usr": "c:@S@idGameLocal@FI@msec"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Warning",
+                    "usr": "c:@S@idGameLocal@F@Warning#*1C.#1"
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/Game_local.cpp:idGameLocal::RunFrame",
+              "descriptor": {
+                "file": "src/game/Game_local.cpp",
+                "function": "idGameLocal::RunFrame",
+                "usr": "c:@S@idGameLocal@F@RunFrame#*1$@S@usercmd_t#I#b#I#",
+                "kind": "Else",
+                "context": [
+                  "CXXMethod",
+                  "Compound",
+                  "Else",
+                  "Do",
+                  "Compound"
+                ],
+                "line": 6073,
+                "column": 10,
+                "endLine": 6075,
+                "endColumn": 4,
+                "provisional": false,
+                "fingerprint": "e2f1272b1df4aa4cde742424c2d1305dacb4ca49df592c727aa32dbbbf8d7092",
+                "structure": "5c0693aa52ae384ee223e6729f5ab07f88340e82c283aa54e9a9f8c87574b348",
+                "before": "503718f25355ef7aaef8acf0d396b548d2f93197817a186c1cfd42e75776c542",
+                "after": "7786c4e7066ddbfc7457d4116f24b1ccffc15b9f27b06a8a2911d3d6678daaba",
+                "guards": [
+                  "6d26028dcbb144a5faadf05a25ea8bcd1c6b39a686e39aae1e2bacf5c760e6f4",
+                  "a494c490299ec77160a993b24cf35d697a4c194b6b6380073a96e7b93f117b80"
+                ],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "ServiceEvents",
+                    "usr": "c:@S@idEvent"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "subsystem": "systems",
+          "responsibility": "frame",
+          "id": "systems.frame.mp.1",
+          "mode": "mp",
+          "label": "Dispatch the active simulation list",
+          "relationship": "native",
+          "jk2": [
+            {
+              "symbol": "game/g_main.c:G_RunFrame"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/g_main.c:G_RunFrame"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/Game_local.cpp:idGameLocal::RunFrame",
+              "descriptor": {
+                "file": "src/game/Game_local.cpp",
+                "function": "idGameLocal::RunFrame",
+                "usr": "c:@S@idGameLocal@F@RunFrame#*1$@S@usercmd_t#I#b#I#",
+                "kind": "For",
+                "context": [
+                  "CXXMethod",
+                  "Compound",
+                  "Else",
+                  "Do",
+                  "Compound",
+                  "Else",
+                  "Else",
+                  "Compound",
+                  "Else",
+                  "Compound"
+                ],
+                "line": 6027,
+                "column": 5,
+                "endLine": 6033,
+                "endColumn": 6,
+                "provisional": false,
+                "fingerprint": "5754a750f581008d1a4ea970511c27e9fe743faaeb91da96a2e07ce1ca27dc96",
+                "structure": "4ac2520b34c25173e7eac2613d18acfa8b52bc43ecfd659053680752566a71b2",
+                "before": "c265109ad9c0a738f8e6b3268489306add0495c37d4633ed7074c9b586a379a2",
+                "after": "5361cee6aa32ac6c134c9a329bd8896d911cf17558010d9bbe73b4d9d655c911",
+                "guards": [
+                  "6d26028dcbb144a5faadf05a25ea8bcd1c6b39a686e39aae1e2bacf5c760e6f4",
+                  "a494c490299ec77160a993b24cf35d697a4c194b6b6380073a96e7b93f117b80",
+                  "c68e1f3fcf06c4a4bf95da72de427977151cfb813b250b147d0774745b14eea3",
+                  "9f18d88f520708a77cd122b9a5e083f71a329487c4152000ea237762439f2590"
+                ],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Next",
+                    "usr": "c:@ST>1#T@idLinkList@F@Next#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "activeEntities",
+                    "usr": "c:@S@idGameLocal@FI@activeEntities"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Next",
+                    "usr": "c:@ST>1#T@idLinkList@F@Next#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "activeNode",
+                    "usr": "c:@S@idEntity@FI@activeNode"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "currentThinkingEntity",
+                    "usr": "c:@S@idGameLocal@FI@currentThinkingEntity"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Think",
+                    "usr": "c:@S@idEntity@F@Think#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "currentThinkingEntity",
+                    "usr": "c:@S@idGameLocal@FI@currentThinkingEntity"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "num",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "subsystem": "systems",
+          "responsibility": "frame",
+          "id": "systems.frame.mp.2",
+          "mode": "mp",
+          "label": "Hold or service due events after entity simulation",
+          "relationship": "native",
+          "jk2": [
+            {
+              "symbol": "game/g_main.c:G_RunThink"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/g_main.c:G_RunThink"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/Game_local.cpp:idGameLocal::RunFrame",
+              "descriptor": {
+                "file": "src/game/Game_local.cpp",
+                "function": "idGameLocal::RunFrame",
+                "usr": "c:@S@idGameLocal@F@RunFrame#*1$@S@usercmd_t#I#b#I#",
+                "kind": "If",
+                "context": [
+                  "CXXMethod",
+                  "Compound",
+                  "Else",
+                  "Do",
+                  "Compound"
+                ],
+                "line": 6069,
+                "column": 3,
+                "endLine": 6073,
+                "endColumn": 4,
+                "provisional": false,
+                "fingerprint": "2aa266ae97f8c5175a4c702e452fd0d98db495619ea788ca1f76c47835bc9a9b",
+                "structure": "c9570aef35fc6259089b72acafc87d0e2fe6653fbecb360d7eb2f7495235264e",
+                "before": "f37807030c725193a84c7c966e6cacec4dbf275dff37aab913e4cb12bfb0a0da",
+                "after": "37e85467b6dbc592a7221c156decb263a285b44760dabd35f85e027c9857c82c",
+                "guards": [
+                  "6d26028dcbb144a5faadf05a25ea8bcd1c6b39a686e39aae1e2bacf5c760e6f4",
+                  "a494c490299ec77160a993b24cf35d697a4c194b6b6380073a96e7b93f117b80"
+                ],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "competitiveGameplayFrozen",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ShiftEvents",
+                    "usr": "c:@S@idEvent"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "msec",
+                    "usr": "c:@S@idGameLocal@FI@msec"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Warning",
+                    "usr": "c:@S@idGameLocal@F@Warning#*1C.#1"
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/Game_local.cpp:idGameLocal::RunFrame",
+              "descriptor": {
+                "file": "src/game/Game_local.cpp",
+                "function": "idGameLocal::RunFrame",
+                "usr": "c:@S@idGameLocal@F@RunFrame#*1$@S@usercmd_t#I#b#I#",
+                "kind": "Else",
+                "context": [
+                  "CXXMethod",
+                  "Compound",
+                  "Else",
+                  "Do",
+                  "Compound"
+                ],
+                "line": 6073,
+                "column": 10,
+                "endLine": 6075,
+                "endColumn": 4,
+                "provisional": false,
+                "fingerprint": "e2f1272b1df4aa4cde742424c2d1305dacb4ca49df592c727aa32dbbbf8d7092",
+                "structure": "5c0693aa52ae384ee223e6729f5ab07f88340e82c283aa54e9a9f8c87574b348",
+                "before": "503718f25355ef7aaef8acf0d396b548d2f93197817a186c1cfd42e75776c542",
+                "after": "7786c4e7066ddbfc7457d4116f24b1ccffc15b9f27b06a8a2911d3d6678daaba",
+                "guards": [
+                  "6d26028dcbb144a5faadf05a25ea8bcd1c6b39a686e39aae1e2bacf5c760e6f4",
+                  "a494c490299ec77160a993b24cf35d697a4c194b6b6380073a96e7b93f117b80"
+                ],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "ServiceEvents",
+                    "usr": "c:@S@idEvent"
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "systems.save", "weight": 3, "area": "systems",
@@ -37324,32 +37929,94 @@
       }
     },
     {
-      "id": "systems.lifetime", "weight": 1, "area": "systems",
-      "outcomes": {"rule": "Resolve a deferred reference after slot reuse"},
+      "id": "systems.lifetime",
+      "weight": 1,
+      "area": "systems",
+      "outcomes": {
+        "rule": "Resolve a deferred reference after slot reuse"
+      },
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "native",
+              "notes": "RegisterEntity and UnregisterEntity publish and retire slot generations. GetEntity validates a deferred handle.",
+              "evidence": "jkx-systems-source-inventory.md#systems-lifetime",
+              "bindings": {
+                "game/g_utils.cpp:G_Spawn": [
+                  "src/game/Game_local.cpp:idGameLocal::RegisterEntity"
+                ],
+                "game/g_utils.cpp:G_FreeEntity": [
+                  "src/game/Game_local.cpp:idGameLocal::UnregisterEntity",
+                  "src/game/Game_local.h:idEntityPtr<type>::GetEntity"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Raven delays recent reuse after 2000 ms on its first pass. Q4 checks the generation on lookup instead.",
+              "evidence": "jkx-systems-source-inventory.md#systems-lifetime"
+            },
+            "behavior": {
+              "result": "different",
+              "notes": "A stale idEntityPtr cannot resolve to a replacement occupant. Raw indices have no such guarantee. Allocation order differs.",
+              "evidence": "jkx-systems-source-inventory.md#systems-lifetime"
+            }
+          },
           "decisionOwner": "Q4",
-          "source": ["game/g_utils.cpp:G_Spawn", "game/g_utils.cpp:G_FreeEntity"],
+          "source": [
+            "game/g_utils.cpp:G_Spawn",
+            "game/g_utils.cpp:G_FreeEntity"
+          ],
           "classification": "native",
-          "notes": "S02. Entity indices can be reused. Retain the spawn identity across a deferred action and validate it before using the target.",
-          "status": {"rule": "implemented"},
-          "reference": "jkx-systems-source-inventory.md",
-          "reviewed": ["game/g_utils.cpp:G_Spawn"],
-          "owner": "src/game/Game_local.cpp:idGameLocal::SpawnEntityDef@1"
+          "notes": "A stale idEntityPtr cannot resolve to a replacement occupant. Raw indices have no such guarantee. Allocation order differs.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-systems-source-inventory.md#systems-lifetime",
+          "reviewed": [
+            "game/g_utils.cpp:G_Spawn",
+            "game/g_utils.cpp:G_FreeEntity"
+          ],
+          "owner": "src/game/Game_local.cpp:idGameLocal::RegisterEntity"
         },
         "jk2mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "native",
+              "notes": "RegisterEntity and UnregisterEntity publish and retire slot generations. GetEntity validates a deferred handle.",
+              "evidence": "jkx-systems-source-inventory.md#systems-lifetime",
+              "bindings": {
+                "game/g_utils.c:G_Spawn": [
+                  "src/game/Game_local.cpp:idGameLocal::RegisterEntity"
+                ],
+                "game/g_utils.c:G_FreeEntity": [
+                  "src/game/Game_local.cpp:idGameLocal::UnregisterEntity",
+                  "src/game/Game_local.h:idEntityPtr<type>::GetEntity"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Raven delays recent reuse after level.startTime + 2000 ms on its first pass. Q4 checks the generation on lookup instead.",
+              "evidence": "jkx-systems-source-inventory.md#systems-lifetime"
+            },
+            "behavior": {
+              "result": "different",
+              "notes": "A stale idEntityPtr cannot resolve to a replacement occupant. Raw indices have no such guarantee. Allocation order differs.",
+              "evidence": "jkx-systems-source-inventory.md#systems-lifetime"
+            }
+          },
           "source": [
             "game/g_utils.c:G_Spawn",
             "game/g_utils.c:G_FreeEntity"
           ],
           "classification": "native",
-          "notes": "Spawn generations let deferred idEntityPtr users reject a recycled slot. This does not claim matching allocation order.",
+          "notes": "A stale idEntityPtr cannot resolve to a replacement occupant. Raw indices have no such guarantee. Allocation order differs.",
           "status": {
             "rule": "implemented"
           },
-          "reference": "jkx-systems-source-inventory.md#outcast-multiplayer-reconciliation",
+          "reference": "jkx-systems-source-inventory.md#systems-lifetime",
           "decisionOwner": "Q4",
           "owner": "src/game/Game_local.cpp:idGameLocal::RegisterEntity",
           "reviewed": [
@@ -37358,22 +38025,1154 @@
           ]
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "source": ["game/g_utils.cpp:G_Spawn", "game/g_utils.cpp:G_FreeEntity"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-systems-source-inventory.md"
+          "reconciliation": {
+            "structure": {
+              "result": "native",
+              "notes": "RegisterEntity and UnregisterEntity publish and retire slot generations. GetEntity validates a deferred handle.",
+              "evidence": "jkx-systems-source-inventory.md#systems-lifetime",
+              "bindings": {
+                "game/g_utils.cpp:G_Spawn": [
+                  "src/game/Game_local.cpp:idGameLocal::RegisterEntity"
+                ],
+                "game/g_utils.cpp:G_FreeEntity": [
+                  "src/game/Game_local.cpp:idGameLocal::UnregisterEntity",
+                  "src/game/Game_local.h:idEntityPtr<type>::GetEntity"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Raven delays recent reuse after 2000 ms on its first pass. Original Academy can free disposable entities and retry at exhaustion. Q4 checks the generation on lookup instead.",
+              "evidence": "jkx-systems-source-inventory.md#systems-lifetime"
+            },
+            "behavior": {
+              "result": "different",
+              "notes": "A stale idEntityPtr cannot resolve to a replacement occupant. Raw indices have no such guarantee. Allocation order differs.",
+              "evidence": "jkx-systems-source-inventory.md#systems-lifetime"
+            }
+          },
+          "source": [
+            "game/g_utils.cpp:G_Spawn",
+            "game/g_utils.cpp:G_FreeEntity"
+          ],
+          "classification": "native",
+          "notes": "A stale idEntityPtr cannot resolve to a replacement occupant. Raw indices have no such guarantee. Allocation order differs.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-systems-source-inventory.md#systems-lifetime",
+          "reviewed": [
+            "game/g_utils.cpp:G_Spawn",
+            "game/g_utils.cpp:G_FreeEntity"
+          ],
+          "owner": "src/game/Game_local.cpp:idGameLocal::RegisterEntity",
+          "decisionOwner": "Q4",
+          "ownershipPlan": {
+            "owner": "Q4",
+            "confidence": "Confirmed",
+            "basis": "Raven delays recent reuse after 2000 ms on its first pass. Original Academy can free disposable entities and retry at exhaustion. Q4 checks the generation on lookup instead."
+          }
         },
         "jk3mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "source": ["game/g_utils.c:G_Spawn", "game/g_utils.c:G_FreeEntity"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-systems-source-inventory.md"
+          "reconciliation": {
+            "structure": {
+              "result": "native",
+              "notes": "RegisterEntity and UnregisterEntity publish and retire slot generations. GetEntity validates a deferred handle.",
+              "evidence": "jkx-systems-source-inventory.md#systems-lifetime",
+              "bindings": {
+                "game/g_utils.c:G_Spawn": [
+                  "src/game/Game_local.cpp:idGameLocal::RegisterEntity"
+                ],
+                "game/g_utils.c:G_FreeEntity": [
+                  "src/game/Game_local.cpp:idGameLocal::UnregisterEntity",
+                  "src/game/Game_local.h:idEntityPtr<type>::GetEntity"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "Raven delays recent reuse after level.startTime + 2000 ms on its first pass. Academy reserves vehicle slots. Q4 checks the generation on lookup instead.",
+              "evidence": "jkx-systems-source-inventory.md#systems-lifetime"
+            },
+            "behavior": {
+              "result": "different",
+              "notes": "A stale idEntityPtr cannot resolve to a replacement occupant. Raw indices have no such guarantee. Allocation order differs.",
+              "evidence": "jkx-systems-source-inventory.md#systems-lifetime"
+            }
+          },
+          "source": [
+            "game/g_utils.c:G_Spawn",
+            "game/g_utils.c:G_FreeEntity"
+          ],
+          "classification": "native",
+          "notes": "A stale idEntityPtr cannot resolve to a replacement occupant. Raw indices have no such guarantee. Allocation order differs.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-systems-source-inventory.md#systems-lifetime",
+          "reviewed": [
+            "game/g_utils.c:G_Spawn",
+            "game/g_utils.c:G_FreeEntity"
+          ],
+          "owner": "src/game/Game_local.cpp:idGameLocal::RegisterEntity",
+          "decisionOwner": "Q4",
+          "ownershipPlan": {
+            "owner": "Q4",
+            "confidence": "Confirmed",
+            "basis": "Raven delays recent reuse after level.startTime + 2000 ms on its first pass. Academy reserves vehicle slots. Q4 checks the generation on lookup instead."
+          }
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "systems",
+          "responsibility": "lifetime",
+          "id": "systems.lifetime.sp.1",
+          "mode": "sp",
+          "label": "Allocate a slot and stamp its generation",
+          "relationship": "native",
+          "jk2": [
+            {
+              "symbol": "game/g_utils.cpp:G_Spawn"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/g_utils.cpp:G_Spawn"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/Game_local.cpp:idGameLocal::RegisterEntity",
+              "descriptor": {
+                "file": "src/game/Game_local.cpp",
+                "function": "idGameLocal::RegisterEntity",
+                "usr": "c:@S@idGameLocal@F@RegisterEntity#*$@S@idEntity#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 7714,
+                "column": 1,
+                "endLine": 7759,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "b021b3f60d6f33d41b607cfb4da414c032533301664fdec6fcbf6921a351e845",
+                "structure": "bee22c98e0d654a1d7866623afdc336498f7e73e8c523bcc1c667a121825d5d1",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "spawnCount",
+                    "usr": "c:@S@idGameLocal@FI@spawnCount"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnCount",
+                    "usr": "c:@S@idGameLocal@FI@spawnCount"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "firstFreeIndex",
+                    "usr": "c:@S@idGameLocal@FI@firstFreeIndex"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "minSpawnIndex",
+                    "usr": "c:@S@idGameLocal@FI@minSpawnIndex"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "firstFreeIndex",
+                    "usr": "c:@S@idGameLocal@FI@firstFreeIndex"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#&I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idGameLocal@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "spawn_entnum",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entities",
+                    "usr": "c:@S@idGameLocal@FI@entities"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "firstFreeIndex",
+                    "usr": "c:@S@idGameLocal@FI@firstFreeIndex"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "firstFreeIndex",
+                    "usr": "c:@S@idGameLocal@FI@firstFreeIndex"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "firstFreeIndex",
+                    "usr": "c:@S@idGameLocal@FI@firstFreeIndex"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "firstFreeIndex",
+                    "usr": "c:@S@idGameLocal@FI@firstFreeIndex"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Error",
+                    "usr": "c:@S@idGameLocal@F@Error#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "spawn_entnum",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "firstFreeIndex",
+                    "usr": "c:@S@idGameLocal@FI@firstFreeIndex"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "spawn_entnum",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "spawn_entnum",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Error",
+                    "usr": "c:@S@idGameLocal@F@Error#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "spawn_entnum",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entities",
+                    "usr": "c:@S@idGameLocal@FI@entities"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "spawn_entnum",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnIds",
+                    "usr": "c:@S@idGameLocal@FI@spawnIds"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "spawn_entnum",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnCount",
+                    "usr": "c:@S@idGameLocal@FI@spawnCount"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "spawn_entnum",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AddToEnd",
+                    "usr": "c:@ST>1#T@idLinkList@F@AddToEnd#&>@ST>1#T@idLinkList1t0.0#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnNode",
+                    "usr": "c:@S@idEntity@FI@spawnNode"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnedEntities",
+                    "usr": "c:@S@idGameLocal@FI@spawnedEntities"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "TransferKeyValues",
+                    "usr": "c:@S@idDict@F@TransferKeyValues#&$@S@idDict#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idGameLocal@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "spawn_entnum",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "num_entities",
+                    "usr": "c:@S@idGameLocal@FI@num_entities"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "num_entities",
+                    "usr": "c:@S@idGameLocal@FI@num_entities"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityRegisterTime",
+                    "usr": "c:@S@idGameLocal@FI@entityRegisterTime"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "subsystem": "systems",
+          "responsibility": "lifetime",
+          "id": "systems.lifetime.sp.2",
+          "mode": "sp",
+          "label": "Invalidate the old occupant and reject stale handles",
+          "relationship": "native",
+          "jk2": [
+            {
+              "symbol": "game/g_utils.cpp:G_FreeEntity"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/g_utils.cpp:G_FreeEntity"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/Game_local.cpp:idGameLocal::UnregisterEntity",
+              "descriptor": {
+                "file": "src/game/Game_local.cpp",
+                "function": "idGameLocal::UnregisterEntity",
+                "usr": "c:@S@idGameLocal@F@UnregisterEntity#*$@S@idEntity#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 7766,
+                "column": 1,
+                "endLine": 7787,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "7825a281c89474d7e62372aab798c32cfdeaef3b69e9ceab9574089fe470973e",
+                "structure": "b92527b00c554a26e8f66d8b459f40ca4199e9136327397222e08099effe5895",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "editEntities",
+                    "usr": "c:@S@idGameLocal@FI@editEntities"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "RemoveSelectedEntity",
+                    "usr": "c:@S@idEditEntities@F@RemoveSelectedEntity#*$@S@idEntity#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "editEntities",
+                    "usr": "c:@S@idGameLocal@FI@editEntities"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entities",
+                    "usr": "c:@S@idGameLocal@FI@entities"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entities",
+                    "usr": "c:@S@idGameLocal@FI@entities"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Remove",
+                    "usr": "c:@ST>1#T@idLinkList@F@Remove#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnNode",
+                    "usr": "c:@S@idEntity@FI@spawnNode"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entities",
+                    "usr": "c:@S@idGameLocal@FI@entities"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnIds",
+                    "usr": "c:@S@idGameLocal@FI@spawnIds"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "firstFreeIndex",
+                    "usr": "c:@S@idGameLocal@FI@firstFreeIndex"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "firstFreeIndex",
+                    "usr": "c:@S@idGameLocal@FI@firstFreeIndex"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityRegisterTime",
+                    "usr": "c:@S@idGameLocal@FI@entityRegisterTime"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/Game_local.h:idEntityPtr<type>::GetEntity",
+              "descriptor": {
+                "file": "src/game/Game_local.h",
+                "function": "idEntityPtr<type>::GetEntity",
+                "usr": "c:@ST>1#T@idEntityPtr@F@GetEntity#1",
+                "kind": "If",
+                "context": [
+                  "CXXMethod",
+                  "Compound"
+                ],
+                "line": 2170,
+                "column": 2,
+                "endLine": 2172,
+                "endColumn": 3,
+                "provisional": false,
+                "fingerprint": "d54c3b97081505cc624b7e851bb636fd6dd023fccb360344d47a61d09ee5a966",
+                "structure": "37f562878c9a2d395d40bbf1feeb369ba2e921c54ce0194673bcf5983b938620",
+                "before": "6dca0c3e4373b31559dbba572f9698a925b2c0ffcf55aed6687d4615153bb252",
+                "after": "0275bcc51836c33b69835216a0658dab80b60b5d17f30a93fc716c655d5a255c",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "spawnIds",
+                    "usr": "c:@S@idGameLocal@FI@spawnIds"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "entityNum",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "UnpackEntitySpawnId",
+                    "usr": "c:@F@UnpackEntitySpawnId#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnId",
+                    "usr": "c:@ST>1#T@idEntityPtr@FI@spawnId"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entities",
+                    "usr": "c:@S@idGameLocal@FI@entities"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "entityNum",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "subsystem": "systems",
+          "responsibility": "lifetime",
+          "id": "systems.lifetime.mp.1",
+          "mode": "mp",
+          "label": "Allocate a slot and stamp its generation",
+          "relationship": "native",
+          "jk2": [
+            {
+              "symbol": "game/g_utils.c:G_Spawn"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/g_utils.c:G_Spawn"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/Game_local.cpp:idGameLocal::RegisterEntity",
+              "descriptor": {
+                "file": "src/game/Game_local.cpp",
+                "function": "idGameLocal::RegisterEntity",
+                "usr": "c:@S@idGameLocal@F@RegisterEntity#*$@S@idEntity#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 7714,
+                "column": 1,
+                "endLine": 7759,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "b021b3f60d6f33d41b607cfb4da414c032533301664fdec6fcbf6921a351e845",
+                "structure": "bee22c98e0d654a1d7866623afdc336498f7e73e8c523bcc1c667a121825d5d1",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "spawnCount",
+                    "usr": "c:@S@idGameLocal@FI@spawnCount"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnCount",
+                    "usr": "c:@S@idGameLocal@FI@spawnCount"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "firstFreeIndex",
+                    "usr": "c:@S@idGameLocal@FI@firstFreeIndex"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "minSpawnIndex",
+                    "usr": "c:@S@idGameLocal@FI@minSpawnIndex"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "firstFreeIndex",
+                    "usr": "c:@S@idGameLocal@FI@firstFreeIndex"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#&I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idGameLocal@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "spawn_entnum",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entities",
+                    "usr": "c:@S@idGameLocal@FI@entities"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "firstFreeIndex",
+                    "usr": "c:@S@idGameLocal@FI@firstFreeIndex"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "firstFreeIndex",
+                    "usr": "c:@S@idGameLocal@FI@firstFreeIndex"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "firstFreeIndex",
+                    "usr": "c:@S@idGameLocal@FI@firstFreeIndex"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "firstFreeIndex",
+                    "usr": "c:@S@idGameLocal@FI@firstFreeIndex"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Error",
+                    "usr": "c:@S@idGameLocal@F@Error#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "spawn_entnum",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "firstFreeIndex",
+                    "usr": "c:@S@idGameLocal@FI@firstFreeIndex"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "spawn_entnum",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "spawn_entnum",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Error",
+                    "usr": "c:@S@idGameLocal@F@Error#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "spawn_entnum",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entities",
+                    "usr": "c:@S@idGameLocal@FI@entities"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "spawn_entnum",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnIds",
+                    "usr": "c:@S@idGameLocal@FI@spawnIds"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "spawn_entnum",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnCount",
+                    "usr": "c:@S@idGameLocal@FI@spawnCount"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "spawn_entnum",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "AddToEnd",
+                    "usr": "c:@ST>1#T@idLinkList@F@AddToEnd#&>@ST>1#T@idLinkList1t0.0#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnNode",
+                    "usr": "c:@S@idEntity@FI@spawnNode"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnedEntities",
+                    "usr": "c:@S@idGameLocal@FI@spawnedEntities"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "TransferKeyValues",
+                    "usr": "c:@S@idDict@F@TransferKeyValues#&$@S@idDict#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idGameLocal@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "spawn_entnum",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "num_entities",
+                    "usr": "c:@S@idGameLocal@FI@num_entities"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "num_entities",
+                    "usr": "c:@S@idGameLocal@FI@num_entities"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityRegisterTime",
+                    "usr": "c:@S@idGameLocal@FI@entityRegisterTime"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "subsystem": "systems",
+          "responsibility": "lifetime",
+          "id": "systems.lifetime.mp.2",
+          "mode": "mp",
+          "label": "Invalidate the old occupant and reject stale handles",
+          "relationship": "native",
+          "jk2": [
+            {
+              "symbol": "game/g_utils.c:G_FreeEntity"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/g_utils.c:G_FreeEntity"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/Game_local.cpp:idGameLocal::UnregisterEntity",
+              "descriptor": {
+                "file": "src/game/Game_local.cpp",
+                "function": "idGameLocal::UnregisterEntity",
+                "usr": "c:@S@idGameLocal@F@UnregisterEntity#*$@S@idEntity#",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 7766,
+                "column": 1,
+                "endLine": 7787,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "7825a281c89474d7e62372aab798c32cfdeaef3b69e9ceab9574089fe470973e",
+                "structure": "b92527b00c554a26e8f66d8b459f40ca4199e9136327397222e08099effe5895",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "editEntities",
+                    "usr": "c:@S@idGameLocal@FI@editEntities"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "RemoveSelectedEntity",
+                    "usr": "c:@S@idEditEntities@F@RemoveSelectedEntity#*$@S@idEntity#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "editEntities",
+                    "usr": "c:@S@idGameLocal@FI@editEntities"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entities",
+                    "usr": "c:@S@idGameLocal@FI@entities"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entities",
+                    "usr": "c:@S@idGameLocal@FI@entities"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Remove",
+                    "usr": "c:@ST>1#T@idLinkList@F@Remove#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnNode",
+                    "usr": "c:@S@idEntity@FI@spawnNode"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entities",
+                    "usr": "c:@S@idGameLocal@FI@entities"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnIds",
+                    "usr": "c:@S@idGameLocal@FI@spawnIds"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "firstFreeIndex",
+                    "usr": "c:@S@idGameLocal@FI@firstFreeIndex"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "firstFreeIndex",
+                    "usr": "c:@S@idGameLocal@FI@firstFreeIndex"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityNumber",
+                    "usr": "c:@S@idEntity@FI@entityNumber"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entityRegisterTime",
+                    "usr": "c:@S@idGameLocal@FI@entityRegisterTime"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/Game_local.h:idEntityPtr<type>::GetEntity",
+              "descriptor": {
+                "file": "src/game/Game_local.h",
+                "function": "idEntityPtr<type>::GetEntity",
+                "usr": "c:@ST>1#T@idEntityPtr@F@GetEntity#1",
+                "kind": "If",
+                "context": [
+                  "CXXMethod",
+                  "Compound"
+                ],
+                "line": 2170,
+                "column": 2,
+                "endLine": 2172,
+                "endColumn": 3,
+                "provisional": false,
+                "fingerprint": "d54c3b97081505cc624b7e851bb636fd6dd023fccb360344d47a61d09ee5a966",
+                "structure": "37f562878c9a2d395d40bbf1feeb369ba2e921c54ce0194673bcf5983b938620",
+                "before": "6dca0c3e4373b31559dbba572f9698a925b2c0ffcf55aed6687d4615153bb252",
+                "after": "0275bcc51836c33b69835216a0658dab80b60b5d17f30a93fc716c655d5a255c",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "spawnIds",
+                    "usr": "c:@S@idGameLocal@FI@spawnIds"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "entityNum",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "UnpackEntitySpawnId",
+                    "usr": "c:@F@UnpackEntitySpawnId#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnId",
+                    "usr": "c:@ST>1#T@idEntityPtr@FI@spawnId"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entities",
+                    "usr": "c:@S@idGameLocal@FI@entities"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "entityNum",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "systems.entity-parser", "weight": 1, "area": "systems",
@@ -56859,39 +58658,1265 @@
       }
     },
     {
-      "id": "systems.client-frame", "weight": 1, "area": "systems",
-      "outcomes": {"rule": "Use native collision and simulation time for client presentation"},
+      "id": "systems.client-frame",
+      "weight": 1,
+      "area": "systems",
+      "outcomes": {
+        "rule": "Use native collision and simulation time for client presentation"
+      },
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {
+            "structure": {
+              "result": "native",
+              "notes": "Q4 provides a world-specific camera hull trace and a presentation clock. Local simulation replaces the cgame snapshot boundary.",
+              "evidence": "jkx-systems-source-inventory.md#systems-client-frame",
+              "bindings": {
+                "cgame/cg_predict.cpp:CG_Trace": [
+                  "src/game/Player.cpp:idPlayer::OffsetThirdPersonView"
+                ],
+                "cgame/cg_view.cpp:CG_DrawActiveFrame": [
+                  "src/game/Game_local.cpp:idGameLocal::GetPresentationTimeMsec"
+                ],
+                "cgame/cg_snapshot.cpp:CG_TransitionSnapshot": [
+                  "src/game/Game_local.cpp:idGameLocal::RunFrame"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "CG_DrawActiveFrame takes serverTime and processes snapshots. The local camera reads the same simulated world.",
+              "evidence": "jkx-systems-source-inventory.md#systems-client-frame"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "Camera clipping and frame time are native. Q4 interpolates presentation outside SP pause and demo playback. This covers neither all trace masks nor the syscall ABI.",
+              "evidence": "jkx-systems-source-inventory.md#systems-client-frame"
+            }
+          },
           "decisionOwner": "Q4",
-          "source": ["cgame/cg_predict.cpp:CG_Trace", "cgame/cg_snapshot.cpp:CG_TransitionSnapshot", "cgame/cg_syscalls.cpp:cgi_Milliseconds"],
+          "source": [
+            "cgame/cg_predict.cpp:CG_Trace",
+            "cgame/cg_view.cpp:CG_DrawActiveFrame",
+            "cgame/cg_snapshot.cpp:CG_TransitionSnapshot"
+          ],
           "classification": "native",
-          "notes": "CX08. Native replacement. SP consumes Q4 collision and the current frame time. Snapshot translation and the cgame syscall ABI are outside this SP port.",
-          "status": {"rule": "implemented"},
-          "reference": "jkx-presentation-source-inventory.md",
-          "reviewed": ["cgame/cg_predict.cpp:CG_Trace"],
-          "owner": "src/game/physics/Clip.cpp:idClip::GetTraceClipModels"
+          "notes": "Camera clipping and frame time are native. Q4 interpolates presentation outside SP pause and demo playback. This covers neither all trace masks nor the syscall ABI.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-systems-source-inventory.md#systems-client-frame",
+          "reviewed": [
+            "cgame/cg_predict.cpp:CG_Trace",
+            "cgame/cg_view.cpp:CG_DrawActiveFrame",
+            "cgame/cg_snapshot.cpp:CG_TransitionSnapshot"
+          ],
+          "owner": "src/game/Game_local.cpp:idGameLocal::GetPresentationTimeMsec"
         },
         "jk2mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "excluded": "This outcome concerns campaign actors or script state.",
-          "reference": "jkx-presentation-source-inventory.md"
+          "reconciliation": {
+            "structure": {
+              "result": "native",
+              "notes": "Q4 provides a world-specific camera hull trace and a presentation clock. Snapshot decoding and prediction remain separate.",
+              "evidence": "jkx-systems-source-inventory.md#systems-client-frame",
+              "bindings": {
+                "cgame/cg_predict.c:CG_Trace": [
+                  "src/game/Player.cpp:idPlayer::OffsetThirdPersonView"
+                ],
+                "cgame/cg_view.c:CG_DrawActiveFrame": [
+                  "src/game/Game_local.cpp:idGameLocal::GetPresentationTimeMsec"
+                ],
+                "cgame/cg_snapshot.c:CG_TransitionSnapshot": [
+                  "src/game/Game_network.cpp:idGameLocal::ClientReadSnapshot",
+                  "src/game/Game_network.cpp:idGameLocal::ClientPrediction"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "CG_DrawActiveFrame takes serverTime and processes snapshots. Q4 reads entity deltas and runs prediction on the snapshot list before presentation.",
+              "evidence": "jkx-systems-source-inventory.md#systems-client-frame"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "Camera clipping and frame time are native. Q4 interpolates presentation outside SP pause and demo playback. This covers neither all trace masks nor the syscall ABI.",
+              "evidence": "jkx-systems-source-inventory.md#systems-client-frame"
+            }
+          },
+          "reference": "jkx-systems-source-inventory.md#systems-client-frame",
+          "source": [
+            "cgame/cg_predict.c:CG_Trace",
+            "cgame/cg_view.c:CG_DrawActiveFrame",
+            "cgame/cg_snapshot.c:CG_TransitionSnapshot"
+          ],
+          "classification": "native",
+          "notes": "Camera clipping and frame time are native. Q4 interpolates presentation outside SP pause and demo playback. This covers neither all trace masks nor the syscall ABI.",
+          "reviewed": [
+            "cgame/cg_predict.c:CG_Trace",
+            "cgame/cg_view.c:CG_DrawActiveFrame",
+            "cgame/cg_snapshot.c:CG_TransitionSnapshot"
+          ],
+          "status": {
+            "rule": "implemented"
+          },
+          "owner": "src/game/Game_local.cpp:idGameLocal::GetPresentationTimeMsec",
+          "decisionOwner": "Q4"
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "source": ["cgame/cg_predict.cpp:CG_Trace", "cgame/cg_snapshot.cpp:CG_TransitionSnapshot", "cgame/cg_syscalls.cpp:cgi_Milliseconds"],
-          "classification": "unresolved",
-          "notes": "Compare the variant's caller, decision and result before assigning credit.",
-          "status": {"rule": "open"},
-          "reference": "jkx-presentation-source-inventory.md"
+          "reconciliation": {
+            "structure": {
+              "result": "native",
+              "notes": "Q4 provides a world-specific camera hull trace and a presentation clock. Local simulation replaces the cgame snapshot boundary.",
+              "evidence": "jkx-systems-source-inventory.md#systems-client-frame",
+              "bindings": {
+                "cgame/cg_predict.cpp:CG_Trace": [
+                  "src/game/Player.cpp:idPlayer::OffsetThirdPersonView"
+                ],
+                "cgame/cg_view.cpp:CG_DrawActiveFrame": [
+                  "src/game/Game_local.cpp:idGameLocal::GetPresentationTimeMsec"
+                ],
+                "cgame/cg_snapshot.cpp:CG_TransitionSnapshot": [
+                  "src/game/Game_local.cpp:idGameLocal::RunFrame"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "CG_DrawActiveFrame takes serverTime and processes snapshots. The local camera reads the same simulated world.",
+              "evidence": "jkx-systems-source-inventory.md#systems-client-frame"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "Camera clipping and frame time are native. Q4 interpolates presentation outside SP pause and demo playback. This covers neither all trace masks nor the syscall ABI.",
+              "evidence": "jkx-systems-source-inventory.md#systems-client-frame"
+            }
+          },
+          "source": [
+            "cgame/cg_predict.cpp:CG_Trace",
+            "cgame/cg_view.cpp:CG_DrawActiveFrame",
+            "cgame/cg_snapshot.cpp:CG_TransitionSnapshot"
+          ],
+          "classification": "native",
+          "notes": "Camera clipping and frame time are native. Q4 interpolates presentation outside SP pause and demo playback. This covers neither all trace masks nor the syscall ABI.",
+          "status": {
+            "rule": "implemented"
+          },
+          "reference": "jkx-systems-source-inventory.md#systems-client-frame",
+          "reviewed": [
+            "cgame/cg_predict.cpp:CG_Trace",
+            "cgame/cg_view.cpp:CG_DrawActiveFrame",
+            "cgame/cg_snapshot.cpp:CG_TransitionSnapshot"
+          ],
+          "owner": "src/game/Game_local.cpp:idGameLocal::GetPresentationTimeMsec",
+          "decisionOwner": "Q4",
+          "ownershipPlan": {
+            "owner": "Q4",
+            "confidence": "Confirmed",
+            "basis": "CG_DrawActiveFrame takes serverTime and processes snapshots. The local camera reads the same simulated world."
+          }
         },
         "jk3mp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
-          "excluded": "This outcome concerns campaign actors or script state.",
-          "reference": "jkx-presentation-source-inventory.md"
+          "reconciliation": {
+            "structure": {
+              "result": "native",
+              "notes": "Q4 provides a world-specific camera hull trace and a presentation clock. Snapshot decoding and prediction remain separate.",
+              "evidence": "jkx-systems-source-inventory.md#systems-client-frame",
+              "bindings": {
+                "cgame/cg_predict.c:CG_Trace": [
+                  "src/game/Player.cpp:idPlayer::OffsetThirdPersonView"
+                ],
+                "cgame/cg_view.c:CG_DrawActiveFrame": [
+                  "src/game/Game_local.cpp:idGameLocal::GetPresentationTimeMsec"
+                ],
+                "cgame/cg_snapshot.c:CG_TransitionSnapshot": [
+                  "src/game/Game_network.cpp:idGameLocal::ClientReadSnapshot",
+                  "src/game/Game_network.cpp:idGameLocal::ClientPrediction"
+                ]
+              }
+            },
+            "callTree": {
+              "result": "adapted",
+              "notes": "CG_DrawActiveFrame takes serverTime and processes snapshots. Q4 reads entity deltas and runs prediction on the snapshot list before presentation.",
+              "evidence": "jkx-systems-source-inventory.md#systems-client-frame"
+            },
+            "behavior": {
+              "result": "partial",
+              "notes": "Camera clipping and frame time are native. Q4 interpolates presentation outside SP pause and demo playback. This covers neither all trace masks nor the syscall ABI.",
+              "evidence": "jkx-systems-source-inventory.md#systems-client-frame"
+            }
+          },
+          "reference": "jkx-systems-source-inventory.md#systems-client-frame",
+          "source": [
+            "cgame/cg_predict.c:CG_Trace",
+            "cgame/cg_view.c:CG_DrawActiveFrame",
+            "cgame/cg_snapshot.c:CG_TransitionSnapshot"
+          ],
+          "classification": "native",
+          "notes": "Camera clipping and frame time are native. Q4 interpolates presentation outside SP pause and demo playback. This covers neither all trace masks nor the syscall ABI.",
+          "reviewed": [
+            "cgame/cg_predict.c:CG_Trace",
+            "cgame/cg_view.c:CG_DrawActiveFrame",
+            "cgame/cg_snapshot.c:CG_TransitionSnapshot"
+          ],
+          "status": {
+            "rule": "implemented"
+          },
+          "owner": "src/game/Game_local.cpp:idGameLocal::GetPresentationTimeMsec",
+          "decisionOwner": "Q4",
+          "ownershipPlan": {
+            "owner": "Q4",
+            "confidence": "Confirmed",
+            "basis": "CG_DrawActiveFrame takes serverTime and processes snapshots. Q4 reads entity deltas and runs prediction on the snapshot list before presentation."
+          }
         }
-      }
+      },
+      "blockMap": [
+        {
+          "subsystem": "systems",
+          "responsibility": "client-frame",
+          "id": "systems.client-frame.sp.1",
+          "mode": "sp",
+          "label": "Trace a clipped third-person view through the active world",
+          "relationship": "native",
+          "jk2": [
+            {
+              "symbol": "cgame/cg_predict.cpp:CG_Trace"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "cgame/cg_predict.cpp:CG_Trace"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/Player.cpp:idPlayer::OffsetThirdPersonView",
+              "descriptor": {
+                "file": "src/game/Player.cpp",
+                "function": "idPlayer::OffsetThirdPersonView",
+                "usr": "c:@S@idPlayer@F@OffsetThirdPersonView#f#f#f#b#",
+                "kind": "If",
+                "context": [
+                  "CXXMethod",
+                  "Compound"
+                ],
+                "line": 16599,
+                "column": 3,
+                "endLine": 16622,
+                "endColumn": 6,
+                "provisional": false,
+                "fingerprint": "eee5ae501b342335d09b0562895ce7b4c9b0d78e299b40ece8c9742e5e41e72f",
+                "structure": "39bec77eb794e7612592a726f09f0a4229fc2be2c14df72468325fd5d80559c2",
+                "before": "cd833a42b2d3b82481c9e8c835e6cd4d88598044e3216c5b5a07fbd24efd5850",
+                "after": "34918e69a9fdae88aa3ac6062d2bf324d589241505157b4577d3904c0ef05634",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "clip",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@S@idBounds@F@operator=#&&$@S@idBounds#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bounds",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "TraceBounds",
+                    "usr": "c:@S@idGameLocal@F@TraceBounds#*1$@S@idEntity#&$@S@trace_s#&1$@S@idVec3#S4_#&1$@S@idBounds#I#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "trace",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "origin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "view",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bounds",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fraction",
+                    "usr": "c:@S@trace_s@FI@fraction"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "trace",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@S@idVec3@F@operator=#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "view",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "endpos",
+                    "usr": "c:@S@trace_s@FI@endpos"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "trace",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+=",
+                    "usr": "c:@S@idVec3@F@operator+=#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "view",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@S@idVec3@F@operator*#f#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@S@idVec3@F@operator*#f#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@S@idMat3@F@operator[]#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetGravityAxis",
+                    "usr": "c:@S@idPhysics_Actor@F@GetGravityAxis#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "physicsObj",
+                    "usr": "c:@S@idPlayer@FI@physicsObj"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fraction",
+                    "usr": "c:@S@trace_s@FI@fraction"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "trace",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "TraceBounds",
+                    "usr": "c:@S@idGameLocal@F@TraceBounds#*1$@S@idEntity#&$@S@trace_s#&1$@S@idVec3#S4_#&1$@S@idBounds#I#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "trace",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "origin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "view",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bounds",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@S@idVec3@F@operator=#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "view",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "endpos",
+                    "usr": "c:@S@trace_s@FI@endpos"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "trace",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "subsystem": "systems",
+          "responsibility": "client-frame",
+          "id": "systems.client-frame.sp.2",
+          "mode": "sp",
+          "label": "Choose the presentation clock from simulation time",
+          "relationship": "native",
+          "jk2": [
+            {
+              "symbol": "cgame/cg_view.cpp:CG_DrawActiveFrame"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "cgame/cg_view.cpp:CG_DrawActiveFrame"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/Game_local.cpp:idGameLocal::GetPresentationTimeMsec",
+              "descriptor": {
+                "file": "src/game/Game_local.cpp",
+                "function": "idGameLocal::GetPresentationTimeMsec",
+                "usr": "c:@S@idGameLocal@F@GetPresentationTimeMsec#1",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 11211,
+                "column": 1,
+                "endLine": 11217,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "d785d4485032ceec04ede7b18c8597e2ca08494432157dc73ac239be7658e1e4",
+                "structure": "77611b28cb91ec474d659515b174ffc7db60d179c096a88453786fb64a223219",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "isMultiplayer",
+                    "usr": "c:@S@idGameLocal@FI@isMultiplayer"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idCVar@F@GetBool#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "g_stopTime",
+                    "usr": "c:@g_stopTime"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "presentationMenuPaused",
+                    "usr": "c:@S@idGameLocal@FI@presentationMenuPaused"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetDemoState",
+                    "usr": "c:@S@idGameLocal@F@GetDemoState#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "DEMO_PLAYING",
+                    "usr": "c:@E@demoState_t@DEMO_PLAYING"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsTimeDemo",
+                    "usr": "c:@S@idGameLocal@F@IsTimeDemo#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "MaterialTime",
+                    "usr": "c:@N@openq4@S@PresentationClock@F@MaterialTime#I#I#f#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "presentationClock",
+                    "usr": "c:@S@idGameLocal@FI@presentationClock"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetMSec",
+                    "usr": "c:@S@idGameLocal@F@GetMSec#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPresentationTicFraction",
+                    "usr": "c:@S@idGameLocal@F@GetPresentationTicFraction#1"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "subsystem": "systems",
+          "responsibility": "client-frame",
+          "id": "systems.client-frame.sp.3",
+          "mode": "sp",
+          "label": "Read current entities directly in the local simulation",
+          "relationship": "native",
+          "jk2": [
+            {
+              "symbol": "cgame/cg_snapshot.cpp:CG_TransitionSnapshot"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "cgame/cg_snapshot.cpp:CG_TransitionSnapshot"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/Game_local.cpp:idGameLocal::RunFrame",
+              "descriptor": {
+                "file": "src/game/Game_local.cpp",
+                "function": "idGameLocal::RunFrame",
+                "usr": "c:@S@idGameLocal@F@RunFrame#*1$@S@usercmd_t#I#b#I#",
+                "kind": "For",
+                "context": [
+                  "CXXMethod",
+                  "Compound",
+                  "Else",
+                  "Do",
+                  "Compound",
+                  "Else",
+                  "Else",
+                  "Compound",
+                  "Else",
+                  "Compound"
+                ],
+                "line": 6027,
+                "column": 5,
+                "endLine": 6033,
+                "endColumn": 6,
+                "provisional": false,
+                "fingerprint": "5754a750f581008d1a4ea970511c27e9fe743faaeb91da96a2e07ce1ca27dc96",
+                "structure": "4ac2520b34c25173e7eac2613d18acfa8b52bc43ecfd659053680752566a71b2",
+                "before": "c265109ad9c0a738f8e6b3268489306add0495c37d4633ed7074c9b586a379a2",
+                "after": "5361cee6aa32ac6c134c9a329bd8896d911cf17558010d9bbe73b4d9d655c911",
+                "guards": [
+                  "6d26028dcbb144a5faadf05a25ea8bcd1c6b39a686e39aae1e2bacf5c760e6f4",
+                  "a494c490299ec77160a993b24cf35d697a4c194b6b6380073a96e7b93f117b80",
+                  "c68e1f3fcf06c4a4bf95da72de427977151cfb813b250b147d0774745b14eea3",
+                  "9f18d88f520708a77cd122b9a5e083f71a329487c4152000ea237762439f2590"
+                ],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Next",
+                    "usr": "c:@ST>1#T@idLinkList@F@Next#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "activeEntities",
+                    "usr": "c:@S@idGameLocal@FI@activeEntities"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Next",
+                    "usr": "c:@ST>1#T@idLinkList@F@Next#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "activeNode",
+                    "usr": "c:@S@idEntity@FI@activeNode"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "currentThinkingEntity",
+                    "usr": "c:@S@idGameLocal@FI@currentThinkingEntity"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Think",
+                    "usr": "c:@S@idEntity@F@Think#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "currentThinkingEntity",
+                    "usr": "c:@S@idGameLocal@FI@currentThinkingEntity"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "num",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "subsystem": "systems",
+          "responsibility": "client-frame",
+          "id": "systems.client-frame.mp.1",
+          "mode": "mp",
+          "label": "Trace a clipped third-person view through the active world",
+          "relationship": "native",
+          "jk2": [
+            {
+              "symbol": "cgame/cg_predict.c:CG_Trace"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "cgame/cg_predict.c:CG_Trace"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/Player.cpp:idPlayer::OffsetThirdPersonView",
+              "descriptor": {
+                "file": "src/game/Player.cpp",
+                "function": "idPlayer::OffsetThirdPersonView",
+                "usr": "c:@S@idPlayer@F@OffsetThirdPersonView#f#f#f#b#",
+                "kind": "If",
+                "context": [
+                  "CXXMethod",
+                  "Compound"
+                ],
+                "line": 16599,
+                "column": 3,
+                "endLine": 16622,
+                "endColumn": 6,
+                "provisional": false,
+                "fingerprint": "eee5ae501b342335d09b0562895ce7b4c9b0d78e299b40ece8c9742e5e41e72f",
+                "structure": "39bec77eb794e7612592a726f09f0a4229fc2be2c14df72468325fd5d80559c2",
+                "before": "cd833a42b2d3b82481c9e8c835e6cd4d88598044e3216c5b5a07fbd24efd5850",
+                "after": "34918e69a9fdae88aa3ac6062d2bf324d589241505157b4577d3904c0ef05634",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "clip",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@S@idBounds@F@operator=#&&$@S@idBounds#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bounds",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "TraceBounds",
+                    "usr": "c:@S@idGameLocal@F@TraceBounds#*1$@S@idEntity#&$@S@trace_s#&1$@S@idVec3#S4_#&1$@S@idBounds#I#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "trace",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "origin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "view",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bounds",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fraction",
+                    "usr": "c:@S@trace_s@FI@fraction"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "trace",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@S@idVec3@F@operator=#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "view",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "endpos",
+                    "usr": "c:@S@trace_s@FI@endpos"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "trace",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+=",
+                    "usr": "c:@S@idVec3@F@operator+=#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "view",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@S@idVec3@F@operator*#f#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@S@idVec3@F@operator*#f#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@S@idMat3@F@operator[]#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetGravityAxis",
+                    "usr": "c:@S@idPhysics_Actor@F@GetGravityAxis#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "physicsObj",
+                    "usr": "c:@S@idPlayer@FI@physicsObj"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fraction",
+                    "usr": "c:@S@trace_s@FI@fraction"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "trace",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "TraceBounds",
+                    "usr": "c:@S@idGameLocal@F@TraceBounds#*1$@S@idEntity#&$@S@trace_s#&1$@S@idVec3#S4_#&1$@S@idBounds#I#S0_#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "trace",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "origin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "view",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bounds",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@S@idVec3@F@operator=#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "view",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "endpos",
+                    "usr": "c:@S@trace_s@FI@endpos"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "trace",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "subsystem": "systems",
+          "responsibility": "client-frame",
+          "id": "systems.client-frame.mp.2",
+          "mode": "mp",
+          "label": "Choose the presentation clock from simulation time",
+          "relationship": "native",
+          "jk2": [
+            {
+              "symbol": "cgame/cg_view.c:CG_DrawActiveFrame"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "cgame/cg_view.c:CG_DrawActiveFrame"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/Game_local.cpp:idGameLocal::GetPresentationTimeMsec",
+              "descriptor": {
+                "file": "src/game/Game_local.cpp",
+                "function": "idGameLocal::GetPresentationTimeMsec",
+                "usr": "c:@S@idGameLocal@F@GetPresentationTimeMsec#1",
+                "kind": "CXXMethod",
+                "context": [],
+                "line": 11211,
+                "column": 1,
+                "endLine": 11217,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "d785d4485032ceec04ede7b18c8597e2ca08494432157dc73ac239be7658e1e4",
+                "structure": "77611b28cb91ec474d659515b174ffc7db60d179c096a88453786fb64a223219",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "isMultiplayer",
+                    "usr": "c:@S@idGameLocal@FI@isMultiplayer"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetBool",
+                    "usr": "c:@S@idCVar@F@GetBool#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "g_stopTime",
+                    "usr": "c:@g_stopTime"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "presentationMenuPaused",
+                    "usr": "c:@S@idGameLocal@FI@presentationMenuPaused"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetDemoState",
+                    "usr": "c:@S@idGameLocal@F@GetDemoState#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "DEMO_PLAYING",
+                    "usr": "c:@E@demoState_t@DEMO_PLAYING"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsTimeDemo",
+                    "usr": "c:@S@idGameLocal@F@IsTimeDemo#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "MaterialTime",
+                    "usr": "c:@N@openq4@S@PresentationClock@F@MaterialTime#I#I#f#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "presentationClock",
+                    "usr": "c:@S@idGameLocal@FI@presentationClock"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetMSec",
+                    "usr": "c:@S@idGameLocal@F@GetMSec#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPresentationTicFraction",
+                    "usr": "c:@S@idGameLocal@F@GetPresentationTicFraction#1"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "subsystem": "systems",
+          "responsibility": "client-frame",
+          "id": "systems.client-frame.mp.3",
+          "mode": "mp",
+          "label": "Relink and decode snapshot entities before prediction",
+          "relationship": "native",
+          "jk2": [
+            {
+              "symbol": "cgame/cg_snapshot.c:CG_TransitionSnapshot"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "cgame/cg_snapshot.c:CG_TransitionSnapshot"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/Game_network.cpp:idGameLocal::ClientReadSnapshot",
+              "descriptor": {
+                "file": "src/game/Game_network.cpp",
+                "function": "idGameLocal::ClientReadSnapshot",
+                "usr": "c:@S@idGameLocal@F@ClientReadSnapshot#I#I#I#I#I#I#&1$@S@idBitMsg#b#",
+                "kind": "Statements",
+                "context": [
+                  "CXXMethod",
+                  "Compound",
+                  "For"
+                ],
+                "line": 2223,
+                "column": 3,
+                "endLine": 2240,
+                "endColumn": 4,
+                "provisional": false,
+                "width": 5,
+                "fingerprint": "d4c48dc20290c240619eedd0d3fc213dbfb90a6748366b9c5987f2b3e9d6075d",
+                "structure": "89b4119693da1fc017c6789c16e262720b26b07256a282edf48b1befa92a05e1",
+                "before": "62586c6a75a96ebbcf75ea5af958952231c3988f3529ba3a9f7f0836abcc573a",
+                "after": "c42703b4cfdd00f849fedf269433b2d32a0c0f9fe9dedddd30c46c784c878c9b",
+                "guards": [
+                  "39d934e33030429768d87659f86829ee9e1337160dc770f40007092db292b5fb"
+                ],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "AddToEnd",
+                    "usr": "c:@ST>1#T@idLinkList@F@AddToEnd#&>@ST>1#T@idLinkList1t0.0#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "snapshotNode",
+                    "usr": "c:@S@idEntity@FI@snapshotNode"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "snapshotEntities",
+                    "usr": "c:@S@idGameLocal@FI@snapshotEntities"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "snapshotSequence",
+                    "usr": "c:@S@idEntity@FI@snapshotSequence"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "snapshotSequence",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "networkStale",
+                    "usr": "c:@S@idEntity@S@entityFlags_s@FI@networkStale"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "fl",
+                    "usr": "c:@S@idEntity@FI@fl"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "LinkClip",
+                    "usr": "c:@S@idPhysics@F@LinkClip#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ReadFromSnapshot",
+                    "usr": "c:@S@idEntity@F@ReadFromSnapshot#&1$@S@idBitMsgDelta#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "deltaMsg",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "IsReadOverflowed",
+                    "usr": "c:@S@idBitMsgDelta@F@IsReadOverflowed#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "deltaMsg",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Warning",
+                    "usr": "c:@S@idCommon@F@Warning#*1C.#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "common",
+                    "usr": "c:@common"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetClassname",
+                    "usr": "c:@S@idClass@F@GetClassname#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetEntityDefName",
+                    "usr": "c:@S@idEntity@F@GetEntityDefName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator()",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "freePendingSnapshot",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/Game_network.cpp:idGameLocal::ClientPrediction",
+              "descriptor": {
+                "file": "src/game/Game_network.cpp",
+                "function": "idGameLocal::ClientPrediction",
+                "usr": "c:@S@idGameLocal@F@ClientPrediction#I#*1$@S@usercmd_t#b#*$@S@ClientStats_t#",
+                "kind": "For",
+                "context": [
+                  "CXXMethod",
+                  "Compound",
+                  "Else",
+                  "Compound"
+                ],
+                "line": 3867,
+                "column": 3,
+                "endLine": 3873,
+                "endColumn": 4,
+                "provisional": false,
+                "fingerprint": "3b0652a3df599a9cb55521599e66042567816979bd53cfa8041c89e6a6227ed6",
+                "structure": "862629ea55fd63f1929284baa01b98810978af73cb192ca682114825dcc08b83",
+                "before": "49367fad3058b352498b6098b67ccc4c29ed686aafe242191560604369c054f6",
+                "after": "51033d3b2218eaa6a8fd9a5d1654a9ed6d09bf37cdd9a0b27765e840a6fc7656",
+                "guards": [
+                  "a494c490299ec77160a993b24cf35d697a4c194b6b6380073a96e7b93f117b80"
+                ],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Next",
+                    "usr": "c:@ST>1#T@idLinkList@F@Next#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "snapshotEntities",
+                    "usr": "c:@S@idGameLocal@FI@snapshotEntities"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Next",
+                    "usr": "c:@ST>1#T@idLinkList@F@Next#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "snapshotNode",
+                    "usr": "c:@S@idEntity@FI@snapshotNode"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "thinkFlags",
+                    "usr": "c:@S@idEntity@FI@thinkFlags"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ClientPredictionThink",
+                    "usr": "c:@S@idEntity@F@ClientPredictionThink#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ent",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "bots.perception", "weight": 1, "area": "bots",

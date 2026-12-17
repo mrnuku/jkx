@@ -83,3 +83,25 @@ Raven G_Spawn and G_FreeEntity recycle slots. [RegisterEntity](../../src/game/Ga
 ## Outcast single-player reconciliation
 
 S05 separates travel inventory from selection display. [Init](../../src/game/Player.cpp "idPlayer::Init") clears classicSelector and weaponSwitchTime, independent of the persistent campaign dictionary. A restored world signal belongs to a saved level, not that dictionary. Callback completion across every task type still requires separate evidence. Source review only.
+
+## Systems frame
+
+Four-way source consolidation, 2026-12-17. All systems entries below compare Jedi-Outcast@85f5846 (code and CODE-mp), Jedi-Academy@d71d53e (code and codemp), OpenJK@260c59c2 (codeJK2, code and codemp) and openQ4@9453fe45b. JK2MP uses Raven directly. The schema 4 mappings use indexed working definitions for navigation. The original line references here refer to the pins. These are source findings, with no new gameplay runs.
+
+S01 covers the entity tick and queued callbacks. In game/g_main, Raven G_RunFrame and G_RunThink start at 1223/936, 1958/1929, 2002/1055 and 3659/3566 in JK2SP, JK2MP, JK3SP and JK3MP respectively. The frame advances level.time in simulation milliseconds. Expired temporary entities can disappear before normal dispatch. A positive nextthink due at or before level.time is cleared before calling the handler, allowing the handler to reschedule itself. A future deadline skips the handler.
+
+Both SP games still service non-NPC scripts on surviving entities. The original flier_child crash note explains the lifetime check following dispatch. Academy uses an ICARUS ID and suppresses this update while connected. OpenJK removes that connection test. JK2MP returns early without this script pass and errors on a due null callback. JK3MP can maintain a surviving entity's tasks even without a due callback. OpenJK additionally saves and restores NPC globals around that maintenance.
+
+Q4 already owns the active list, cinematic filtering, competitive freeze and event service. [RunFrame](../../src/game/Game_local.cpp "idGameLocal::RunFrame") resolves JKX saber contacts before the event pump. Keep the queue and its pause rebasing. A same-frame removal or repost can change relative order versus retail. Test that boundary with two interacting callbacks before claiming exact ordering. A tick alone establishes no script completion guarantee.
+
+## Systems lifetime
+
+S02 covers a reference crossing slot reuse. Raven game/g_utils G_Spawn and G_FreeEntity start at 710/799, 431/550, 810/915 and 813/995 in the same order. First-pass reuse excludes slots freed less than 1000 ms ago after the initial allocation burst. SP tests freetime against 2000, MP against level.startTime + 2000. Exhaustion relaxes the delay. Academy MP reserves vehicle slots. The Academy SP release can free disposable entities and retry before failing. OpenJK removes that retry and changes speeder cleanup. Neither change establishes an equivalent Q4 allocation order.
+
+[RegisterEntity](../../src/game/Game_local.cpp "idGameLocal::RegisterEntity") assigns a generation. [UnregisterEntity](../../src/game/Game_local.cpp "idGameLocal::UnregisterEntity") invalidates it and can move the free cursor backward immediately. [GetEntity](../../src/game/Game_local.h "idEntityPtr<type>::GetEntity") checks the generation before returning the occupant. Keep this native guarantee. A bare slot saved by a deferred consumer can still designate a replacement. A focused check should retire A, place B in the same slot and compare the old handle with the raw slot. No new reuse delay is warranted.
+
+## Systems client-frame
+
+CX08 applies to both multiplayer clients too. The earlier campaign-only exclusion missed cgame/cg_view CG_DrawActiveFrame, cg_snapshot CG_TransitionSnapshot and cg_predict CG_Trace. Original trace/transition lines are 134/100, 130/113, 162/105 and 371/158. The frame takes serverTime, processes snapshots and draws the scene. The general cgi_Milliseconds syscall does not set cg.time. Transition processes server commands before entity changes. CG_Trace tests the world and clips against solid entities using the supplied skip number and mask. OpenJK removes SP profiling code and switches Academy MP to the trap interface. Its desktop client uses cg.time where the Academy release uses cg->time.
+
+[OffsetThirdPersonView](../../src/game/Player.cpp "idPlayer::OffsetThirdPersonView") traces a camera box in the subject's clip world. [GetPresentationTimeMsec](../../src/game/Game_local.cpp "idGameLocal::GetPresentationTimeMsec") selects simulation time for paused SP and demo playback, otherwise the native interpolated clock. SP reads the simulated world directly. MP [ClientReadSnapshot](../../src/game/Game_network.cpp "idGameLocal::ClientReadSnapshot") relinks stale physics and reads entity state before [ClientPrediction](../../src/game/Game_network.cpp "idGameLocal::ClientPrediction") visits eligible entities. Keep the native pipeline. A camera moving behind a door during a snapshot correction and a paused SP view are separate checks. No prediction balance or packet-format credit follows.
