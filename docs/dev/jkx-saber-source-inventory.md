@@ -2977,3 +2977,69 @@ JKX block history 4a15a0b33, 876b2e7d1 and c8145321c separates contact arbitrati
 **JK3MP** Academy CheckSaberDamage can reach saberCheckKnockdown_BrokenParry and pass a motion delta to saberKnockOutOfHand. The JKX held-drop gate excludes multiplayer. Retail tests power and disarm bonuses and floors nonzero impulse magnitude at 20.
 
 Outcast MP lacks this dropped guard path. See Academy d71d53e w_saber.c around line 6336.
+
+### Saber contact
+
+**JK2SP, JK3SP** ResolveContacts traces held passes before guard resolution, then prepares and applies surviving victim damage. The native pass keeps multiple blades separate. Check simultaneous body and guard hits before assuming identical interruption timing.
+
+**JK2MP, JK3MP** The current blade trace precedes compensation on a miss. PrepareDuelDamage commits only the first eligible body and records wounds. Check simultaneous outgoing damage and blocked samples separately from client recoil. Academy and Outcast idle floors differ.
+
+JKX history 4a15a0b33 introduced MP idle and hit handling. 72bcc0a3c separated recoil from parry playback. c8145321c added Academy wound timing.
+
+### Saber guard-clip
+
+**JK2SP, JK3SP, JK2MP, JK3MP** SubmitBlade updates a server-side clip per blade. Disabled blocks and knockdowns unlink it. Wide ready defense expands the actor hull eight units and shifts forward twelve. Raven uses an owned saber entity. Native clip links replace that proxy. Verify removal of the last offhand blade when switching gear.
+
+JKX 05f4e3555 follows the posed blade for tight blocks. acb7e7b9b indexes guard history. The Academy MP initialization scan removes duplicate owners. A server collision clip does not require replication of a second entity.
+
+### Saber mp-reach
+
+**JK2MP** SelectSpecial sweeps a yaw-only box with half extents 15, 15 and 8, ignoring the wielder. The rear 128 and forward 200 unit traces reject non-client slots as in Raven.
+
+**JK3MP** SelectSpecial uses the same rear and forward client traces. Academy accepts ET_NPC as well as ET_PLAYER. JKX 8490db280 rejects hits outside client slots. The distances match but an NPC alone cannot qualify.
+
+### Saber blade-history
+
+**JK2SP, JK3SP** SubmitBlade rejects repeated frames and tracks base and tip independently for each blade. A gap or excessive hilt displacement seeds a new sweep. JKX acb7e7b9b isolates blade histories. Rotation alone can move the tip by two blade lengths. Check a hilt swap at the same origin.
+
+**JK2MP, JK3MP** Position updates preserve endpoints during wound cooldown. A new simulation frame is required for another sample. Compare the first replayed command and a teleport between attacks. Predicted frames cannot replace the authoritative continuity check.
+
+### Saber intercept
+
+**JK2SP, JK3SP** Guard contact rejects excessive separation before testing two swept triangles per blade if required. Both poses use current blade length. Verify near misses and slow motion separately from the contact point estimate.
+
+**JK2MP, JK3MP** The sorted contact pass considers guard separation before body commitment. Academy explicitly calls WP_SabersIntersect on the indexed blade. Compare the native distance shortcut with a nonintersecting sweep before awarding the same outcome.
+
+JKX e0d4c5cf7 concerns realistic-combat distance, bf2986482 the previous tip and fb587ebb5 replay geometry. These are distinct from guard pose selection.
+
+### Saber depth
+
+**JK2SP, JK3SP** TraceSaberBody supplies spans clipped to the wall. Positive depth contributes rounded-up damage and the first surface supplies hit metadata. The native posed mesh replaces Ghoul2. Compare overlapping surfaces and attacks starting inside the hull.
+
+The two MP CheckSaberDamage candidates use hit amounts. Even if native traces produce intervals, PrepareDuelDamage computes from base damage. JKX d53bc1665 changes trace width independently of depth.
+
+### Saber accumulate
+
+**JK2SP, JK3SP** One pass sums contributions by entity. The first named location and severable hit are separate from maximum health fraction. Compare overlapping blades across independent passes. A stronger cap does not necessarily change the damage joint.
+
+**JK3MP** Academy WP_SaberDamageAdd accumulates per victim with the first nonzero direction and point. JKX collects intermediate samples but PrepareDuelDamage resets all pending amounts. Only the first body receives recomputed damage. Repeated samples and a second victim can diverge.
+
+Outcast MP delivers direct G_Damage. The JKX SP accumulation path dates to 6b376dd86. MP selection in 4a15a0b33 and c8145321c limits which totals reach damage.
+
+### Saber attack-window
+
+**JK2MP** CheckSaberDamage can still sample idle contact on attack cooldown. Strict idle expiry advances on a miss. JKX 94fc24a2b and 4a15a0b33 reserve 200 ms per idle trace. Check specials outside ordinary cuts and contact at equality.
+
+**JK3MP** SubmitBlade dispatches through the MP player to SaberTraceDamageJK3MP. The attack wound gate precedes idle sampling. Dual and staff peaks use remaining time. Check moves outside the shared attack interval and broken limb speed scaling.
+
+JKX c8145321c and 2563f35e6 implement Academy timing. OpenJK G_GetAttackDamage passes entity and weapon into speed adjustment and removes unused peak distance. Resolverator returned provisional inline Academy header blocks so the stable mapping anchors the caller.
+
+### Saber move-power
+
+**JK2SP** SubmitBlade reads the torso clip and its start and end times before Speed and Rage adjustments. Check a special clip playing outside its offensive interval.
+
+**JK3SP** Academy SP uses the move, style and elapsed and remaining time before modifiers. JKX acb7e7b9b added the Academy power windows. Check an interrupted pose against its requested move.
+
+**JK3MP** Academy CheckSaberDamage consults G_PowerLevelForSaberAnim for the attacking hilt and the defender. SubmitBlade selects SaberPowerJK3 only for Academy SP. The MP damage ramp is separate from clash strength. Audit per-hilt attacking and defending bonuses before sharing that rule.
+
+Outcast MP passes saberAnimLevel directly. See Academy d71d53e codemp/game/w_saber.c lines 3820 and 4635 for the two power consumers.
