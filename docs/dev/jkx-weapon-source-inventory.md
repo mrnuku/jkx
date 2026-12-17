@@ -607,3 +607,39 @@ Mapped blocks `weapon.rocket.sp.1`, `weapon.rocket.sp.2`, `weapon.rocket.mp.1`, 
 **JK3MP** Academy computes each wedge from 1200 ms divided by sixteen or twice that in Siege. JKX uses a fixed 75 ms wedge in both cases. At 750 ms an eligible Siege target can already receive guidance instead of waiting until 1500 ms. Compare a non-Siege release before checking native steering.
 
 W15. Raven SP 1923/2363, MP 1573/1788. JKX 75dedcc61 controls MP release and c54fdfc3e supplies native steering. OpenJK SP weaponData splash changes are independent of acquisition.
+
+### Weapon thermal
+
+Mapped blocks `weapon.thermal.sp.1`, `weapon.thermal.sp.2`, `weapon.thermal.sp.3`, `weapon.thermal.mp.1`, `weapon.thermal.mp.2`, `weapon.thermal.mp.3`.
+
+**JK2SP** Raven SP checks proximity only after a bounce. JKX polls player primary throws every 300 ms, checks expiry before proximity and gives the owner veto priority over nearby enemies. Force a bounce with the owner and an enemy inside the radius in either enumeration order. The deadline still causes an 800 ms warning. Impact bypasses it.
+
+**JK3SP** Academy adds an early held-by-sand-creature branch before the bounce test and excludes sand creatures from nearby clients. JKX uses the same primary poll as Outcast. No held-victim delay or special exclusion occurs here. Check capture through the end of the creature animation before crediting that branch. OpenJK keeps it and changes the null touch assignment.
+
+**JK2MP, JK3MP** Server launch cancels the native fuse and schedules a 3000 ms deadline. Collision bypasses the 500 ms warning, while clients consume terminal state directly. Separate a bouncing primary, an impact alternate and an alternate that never hits. Client receipt must never schedule a second warning.
+
+W16. SP WP_ThermalThink 2644/3423 and MP thermalThinkStandard 1716/1934. JKX b2ea4eeb6 supplies SP polling and 6610c63fc isolates the MP fuse.
+
+### Weapon mine
+
+Mapped blocks `weapon.mine.sp.1`, `weapon.mine.sp.2`, `weapon.mine.sp.3`, `weapon.mine.sp.4`, `weapon.mine.mp.1`, `weapon.mine.mp.2`, `weapon.mine.mp.3`, `weapon.mine.mp.4`, `weapon.mine.mp.5`, `weapon.mine.mp.6`, `weapon.mine.mp.7`, `weapon.mine.mp.8`, `weapon.mine.mp.9`.
+
+**JK2SP, JK3SP** Raven removes older traps to leave nine. JKX excludes the incoming mine, filters active deployments by owner and kind and removes excess entries in spawn order. Contact binds the mine before the beam or proximity query. Check placement eleven with another owner interleaved. Test armed beam obstruction separately from the 200 ms delay after a proximity trigger.
+
+**JK2MP** Outcast MP laserTrapStick schedules laserTrapExplode after 2000 ms for alternate fire. JKX tripmine_proximity_projectile enters the common 1000 ms arm and proximity scan. With no nearby actors the alternate can survive beyond two seconds. Retail also explodes on another entity to avoid floating mines on moving doors. JKX can bind to the mover.
+
+**JK3MP** Academy MP laserTrapStick arms a beam after one second or selects proxMineThink after two. JKX checks owners, teams, expiry and distance before scheduling the next tick. Compare owner departure and friendly fire with a nearby teammate. Check a moving door separately. Native Stick follows it where retail touchLaserTrap schedules an explosion.
+
+W17. SP placement 2415/3184 and MP 2073/2495. Academy MP d71d53e line 2282 and OpenJK proxMineThink are distinct from the beam callback. JKX e5ec60178 handles deployment, 799a5af2e traces the beam and a0accac6b supplies native attachment. A shot mine also needs the retail delayed damage reduction checked.
+
+### Weapon detpack
+
+Mapped blocks `weapon.detpack.sp.1`, `weapon.detpack.sp.2`, `weapon.detpack.sp.3`, `weapon.detpack.mp.1`, `weapon.detpack.mp.2`, `weapon.detpack.mp.3`, `weapon.detpack.mp.4`.
+
+**JK2SP, JK3SP** Primary throws a pack. Secondary enumerates active packs for this owner, marks each once and schedules explosion after 100 to 200 ms. The trigger checks its deadline independently of remaining ammo. Compare two owners with zero reserve. An already primed pack must not receive a second timer.
+
+**JK2MP** MP contact with a player leaves the pack in flight. Alternate requests use a server event delayed 100 to 300 ms. The client predicts inventory only. Compare a falling pack and a mounted one through one remote request. Each should explode once.
+
+**JK3MP** Raven charge_stick can overwrite a pending detonation when the pack lands. OpenJK preserves the pending callback. JKX native Stick binds without replacing the queued remote event. Prime a falling pack, land before 100 ms and count terminal events. Separately check the ten-pack limit with cheats off and on.
+
+W18. Raven SP charge_stick 2050/2799, MP 2185/2607. OpenJK credits Sil for preserving a primed charge on landing. JKX 53e84cda1 dispatches the request and e5ec60178 owns the server deadline. No fresh landing or suicide run is claimed.
