@@ -240,3 +240,39 @@ The native environment importer emits authored particle counts per runner pulse 
 **JK3MP** The portable sentry follows the same JKX route. The separate g_turret.c auto_turret_die has no mapping. Raven uses genericValue3 for the deployer. Its map turret instead disables the base and updates both wrecks. JKX handles portable retirement only and does not forward the authored death target.
 
 **world.turret-death.sp.1 / world.turret-death.mp.1** — The map gun change 5b239f0d8 and deployable changes 8222b613e and 87ca3c616 have independent lineages. Test death and expiry against the same deployed identity, including owner removal immediately before lethal damage. In Raven an invalid owner prevents the 30 damage, 256 radius burst. JKX's explicit exploding removal still requests damage if the owner vanished before its next think. Test Academy base and top destruction separately.
+
+### World activate
+
+**JK2SP** G_UseTargets passes ent->target to G_UseTargets2. ActivateNamedTargets scans source_targetname and delivers SIG_TRIGGER before EV_Activate. Both stop when a callback deletes the owner. JKX also rechecks the receiver and initiator. Outcast does not exclude matching self from dispatch.
+
+**JK3SP** G_UseTargets2 handles the literal self before scanning ordinary names. JKX resolves by source_targetname and rechecks the receiver after SIG_TRIGGER. Ordinary callbacks preserve the live initiator. No reserved self resolution appears in this helper. OpenJK changes the comparison API without removing the shortcut.
+
+**JK2MP** Outcast MP handles shader remaps before enumerating targets directly. Native ActivateTargets walks resolved pointers and sends the activator through Q4 events. Q4 also triggers GUIs. Its loop lacks the Raven source lifetime check and explicit self exclusion. The shader configstring is outside the native activator contract.
+
+**JK3MP** Academy MP uses GlobalUse and skips self. Native events coexist with the name-based SiegeTarget and SiegeBrush callbacks. The Siege path retains the live initiator across calls and exits on owner removal. It does not generally reject self or reproduce the shader remap. A firing guard on SiegeTarget only prevents reentry on that target.
+
+**world.activate.sp.1 / world.activate.mp.1–2** — c54fdfc3e supplies the native target list. 63af3d598 moved the separate named dispatcher under campaign scripting. Siege calls it despite the directory name. Compare two matching receivers where the first deletes the source, then a scripted self alias and an MP self-reference. Check the original activator after the signal.
+
+### World spawn
+
+**JK2SP, JK3SP** Both campaigns parse fields, filter notsingle and difficulty, establish origin and call G_CallSpawn before initializing eligible ICARUS recipients. NPC_ spawners skip the immediate spawn behavior. For converted inputs Q4 resolves the definition and spawnclass or script route independently of the BSP ordinal. The loader owns class creation only. Script setup remains a separate responsibility.
+
+**JK2MP** Outcast MP filters notsingle, notteam or notfree and notta before classname dispatch. Prepared Q4 dictionaries may omit the defaults merge. A native class is chosen by definition or explicit spawnclass. Filtering arena eligibility belongs to import and match initialization.
+
+**JK3MP** Academy adds gametype selection and valid-entity script setup after successful spawn. OpenJK adjusts area portals on exclusions and removes the notta filter. The shared native class decision holds for converted Academy MP definitions too. It does not establish support for arbitrary ICARUS spawn behaviors.
+
+**world.spawn.sp.1 / world.spawn.mp.1** — The Q4 loader predates JKX. a54056865 optimized the prepared-dictionary path. Compare equal class names with different source ordinals, then unknown definitions with and without merged defaults.
+
+### World arena-fall
+
+**JK2MP** Damage -1 records fallingToDeath. ClientThink_real calls player_die, respawns and clears the timestamp after the strict three-second interval. JKX rejects Outcast MP in the event path. A native hurt volume alone cannot produce this delay. Compare two players entering in one frame and repeated touches by one client.
+
+**JK3MP** Trigger touch starts one server event per living nonspectator. Event_FallingToDeath dispatches damage after 3001 ms and SpawnToPoint cancels stale events. This preserves the strict deadline without a shared volume cooldown. Raven additionally credits a valid recent pusher, ragdolls the falling player and shuts down the jetpack. JKX attributes the scheduled damage to self.
+
+**world.arena-fall.mp.1–2** — d9b61956d installed the server timer and trigger branch together. Compare a push into a pit with an unassisted fall. Check attribution, simultaneous falls, repeated touches and a respawn before expiry. OpenJK's ClientRespawn rename on dead touch does not change the living-player deadline.
+
+### World tree-passage
+
+**JK3SP** FormatBrushSet emits a direct nonsolid request or a script-owned waitFrame loop around TrySolid. A blocked request waits while its owner exists. Visible nonsolid entities retain corpse contents and invisible ones clear contents. NPC clip masks respect the authored nonsolid flag. The retry uses native overlapping bodies rather than a detached Raven solidifier. Cancellation therefore also ends retries.
+
+**world.tree-passage.sp.1** — 0805bbc5c added translated tree requests. 21ce2ef0c corrected the body mask for moving NPCs. Compare occupied then cleared crossings and cancellation with a deleted owner. This maps the Yavin passage only. Other campaigns also use solidity changes.

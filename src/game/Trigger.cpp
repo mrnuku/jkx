@@ -1545,6 +1545,8 @@ void idTrigger_Hurt::Event_Touch( idEntity *other, trace_t *trace ) {
 	if ( on && other && gameLocal.time >= nextTime ) {
 		if ( spawnArgs.GetBool( "falling_to_death" ) && other->IsType( jkxMultiplayerPlayer::Type ) &&
 			 gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) {
+			// Raven hurt_touch clears the trigger timestamp so other players can fall too.
+			// Return before advancing nextTime. Only this player's pending event suppresses a repeat.
 			static_cast<jkxMultiplayerPlayer *>( other )->StartFallingToDeath( );
 			return;
 		}
