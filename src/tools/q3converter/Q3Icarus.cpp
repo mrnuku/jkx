@@ -3282,10 +3282,10 @@ static bool WriteIcarusBody( const icarusView_t &script, const char *stem, idFil
 								 "\tif ( jkxWaitVoice ) { sys.wait( owner.startSoundShader( \"%s\", 1 ) ); } "
 								 "else { return owner.startSoundShader( \"%s\", 1 ); }\n",
 								 path, path );
-			} else if ( voice && script.AcademySource( ) ) {
-				idStr::snPrintf( line, sizeof( line ), "\towner.startSoundShader( \"%s\", 1 );\n", path );
 			} else if ( voice ) {
-				idStr::snPrintf( line, sizeof( line ), "\tsys.wait( owner.startSoundShader( \"%s\", 1 ) );\n", path );
+				// Raven CTaskManager::Go advances the sequence while the voice task
+				// is still pending. Only a task join waits for the speaker.
+				idStr::snPrintf( line, sizeof( line ), "\towner.startSoundShader( \"%s\", 1 );\n", path );
 			} else {
 				idStr::snPrintf( line, sizeof( line ), "\towner.startSoundShader( \"%s\", 0 );\n", path );
 			}

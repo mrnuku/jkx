@@ -6330,6 +6330,12 @@ void idEntity::Event_StartSoundShader( const char *soundName, int channel ) {
 										  gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET &&
 										  ( idStr::IcmpnPath( soundName, "sound/jk2/", 10 ) == 0 ||
 											idStr::IcmpnPath( soundName, "sound/jk3/", 10 ) == 0 );
+	// Raven Q3_PlaySound / PlayIcarusSound completes a fast-forwarded voice
+	// immediately. A task waiting for it must not inherit the sample duration.
+	if ( convertedVoice && cvarSystem->GetCVarFloat( "timescale" ) > 1.0f ) {
+		idThread::ReturnFloat( 0.0f );
+		return;
+	}
 	const s_channelType soundChannel = static_cast<s_channelType>( channel );
 	int					length		 = 0;
 	StartSoundShader( shader, soundChannel, convertedVoice ? SSF_IS_VO | SSF_NO_OCCLUSION : 0, false, &length );
