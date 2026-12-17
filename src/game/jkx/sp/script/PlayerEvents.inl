@@ -9,6 +9,8 @@ void idPlayer::Event_SetActor( const char *field, float value ) {
 		if ( idStr::Icmp( field, "SET_SABERACTIVE" ) == 0 ) {
 			if ( ( !weapon || !weapon->IsType( jkxWeaponSaber::Type ) ) && health > 0 &&
 				 jkx::GameVariant( GetGameTitle( ), gameLocal.isMultiplayer ) == jkx::gameVariant_t::JK3SP ) {
+				// Raven's Academy Q3_SetSaberActive switches immediately, even at
+				// startup. A queued switch would leave the next command on the old weapon.
 				const int slot = GetWeaponIndex( "weapon_saber" );
 				if ( slot >= 0 && slot < MAX_WEAPONS && ( inventory.weapons & ( 1u << slot ) ) &&
 					 !idStr::Icmp( spawnArgs.GetString( va( "def_weapon%d", slot ) ), "weapon_saber" ) ) {

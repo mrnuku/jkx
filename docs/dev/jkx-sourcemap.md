@@ -70,7 +70,7 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 367 | 281.33 | 52.5 | 12 | 1.5 | 19.67 | 56 | 0 | 0 | 0 |
 | JK2MP | 283 | 122 | 101 | 33.33 | 0 | 26.67 | 57.5 | 0 | 0 | 0 |
-| JK3SP | 423 | 227.74 | 106.42 | 49 | 1 | 38.83 | 43.93 | 0 | 0 | 0 |
+| JK3SP | 423 | 227.74 | 106.42 | 49.33 | 1 | 38.5 | 43.93 | 0 | 0 | 0 |
 | JK3MP | 452 | 69.67 | 138.33 | 124.33 | 0 | 119.67 | 39.83 | 0 | 0 | 0 |
 
 ## Academy SP outcome audit
@@ -89,9 +89,9 @@ These are unweighted counts of individual JK3SP outcomes. Open means the compari
 | Saber | 29 | 30 | 2 | 0 | 2 | 3 | 0 |
 | Weapon | 32 | 8 | 0 | 0 | 4 | 6 | 0 |
 | Force | 13 | 15 | 0 | 0 | 0 | 5 | 0 |
-| Mission | 58 | 11 | 3 | 0 | 12 | 14 | 0 |
+| Mission | 58 | 11 | 4 | 0 | 11 | 14 | 0 |
 | Vehicle | 6 | 2 | 0 | 0 | 0 | 1 | 0 |
-| Total | 248 | 109 | 50 | 1 | 44 | 46 | 0 |
+| Total | 248 | 109 | 51 | 1 | 43 | 46 | 0 |
 
 ## Academy MP outcome audit
 
@@ -124,7 +124,7 @@ Count each registered outcome once, including partial work. Q4 owns inherited de
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 26 | 18 | 300 | 12 | 23 | 18 | 0 | 12.8% |
 | JK2MP | 42 | 14 | 171 | 34 | 28 | 11 | 3 | 24.7% |
-| JK3SP | 22 | 25 | 309 | 50 | 46 | 25 | 0 | 13.2% |
+| JK3SP | 22 | 25 | 309 | 51 | 45 | 25 | 0 | 13.2% |
 | JK3MP | 33 | 25 | 155 | 122 | 122 | 25 | 0 | 27.2% |
 
 Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+JKX / JKX counts. A dash means no attributed outcomes.
@@ -158,20 +158,20 @@ One plan per applicable responsibility. Confirmed requires a matching observed p
 
 ## Semantic blocks
 
-625 explicit mappings Â· 552 whole function Â· 73 partial function Â· 76 common Â· 254 specialized.
+636 explicit mappings Â· 561 whole function Â· 75 partial function Â· 76 common Â· 255 specialized.
 
 2,553 indexed symbols Â· 51,423 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-886 unchanged | 124 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+904 unchanged | 127 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 
 | Variant | Explicit | Owner candidate | Ambiguous | Unmapped | Excluded |
 |---|---:|---:|---:|---:|---:|
 | jk2mp | 124 | 56 | 0 | 39 | 201 |
-| jk2sp | 187 | 85 | 1 | 11 | 136 |
+| jk2sp | 188 | 84 | 1 | 11 | 136 |
 | jk3mp | 143 | 32 | 0 | 173 | 72 |
-| jk3sp | 191 | 81 | 1 | 57 | 90 |
+| jk3sp | 198 | 74 | 1 | 57 | 90 |
 
 Each row counts responsibilities once. An explicit range can cover only part of one decision. Candidates include owner-only suggestions. No candidate changes implementation or review scores.
 
@@ -182,10 +182,10 @@ Schema 4 tracks three independent reviews per variant. Counts below are pending 
 
 | Variant | Structure | Call tree | Behavior | Any pending | Of which excluded |
 |---|---:|---:|---:|---:|---:|
-| JK2SP | 133 | 133 | 133 | 133 | 46 |
-| JK2MP | 136 | 136 | 136 | 136 | 59 |
-| JK3SP | 133 | 133 | 133 | 133 | 27 |
-| JK3MP | 136 | 136 | 136 | 136 | 19 |
+| JK2SP | 126 | 126 | 126 | 126 | 40 |
+| JK2MP | 129 | 129 | 129 | 129 | 52 |
+| JK3SP | 126 | 126 | 126 | 126 | 27 |
+| JK3MP | 129 | 129 | 129 | 129 | 12 |
 
 Use `python tools/jkx/sourcemap.py --audit` for the queue keyed by variant and responsibility. Each axis starts as `pending`. Replace only reviewed axes with an object containing `result`, `notes` and an `evidence` report heading (file.md#anchor). For excluded rows confirm the exclusion with result `excluded`. Reopen a review by resetting that axis to `pending`.
 
