@@ -1,4 +1,4 @@
-#include "Score.h"
+#include "../../sp/script/Score.h"
 #include "../../../Game_local.h"
 #include "../../../awakening/PrisonAlarms.h"
 #include "CinematicMusic.h"

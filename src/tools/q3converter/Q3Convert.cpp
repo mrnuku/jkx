@@ -18883,7 +18883,7 @@ static bool ExportScoreCue( assetSet_t &assets, const idStr &member, const idStr
 	return true;
 }
 
-static bool ExportScoreMap( assetSet_t &assets, const idList<unsigned char> &metadata, const char *map,
+static bool ExportScoreMap( assetSet_t &assets, const idList<unsigned char> &metadata, const char *map, bool academy,
 							const char *death, idDict &durations, idStr &declarations, idStr &defs,
 							idList<idStr> &owned, uint64_t &outputBudget, uint64_t &workBudget ) {
 	idStr		 tracks[ 2 ];
@@ -18893,11 +18893,11 @@ static bool ExportScoreMap( assetSet_t &assets, const idList<unsigned char> &met
 		common->Warning( "jkxQ3Convert: malformed or unsupported retail score metadata for %s", map );
 		return false;
 	}
-	const idStr		  prefix   = idStr( "jkx/jk2/music/" ) + map + "/";
+	const idStr		  prefix   = idStr( academy ? "jkx/jk3/music/" : "jkx/jk2/music/" ) + map + "/";
 	const idStr		  source   = idStr( "music/" ) + map + "/";
 	const char *const states[] = { "explore", "action" };
-	defs +=
-		va( "entityDef music_%s\n{\n\"death\" \"%s\"\n\"death_ms\" \"%d\"\n", map, death, durations.GetInt( death ) );
+	defs += va( "entityDef music_%s%s\n{\n\"death\" \"%s\"\n\"death_ms\" \"%d\"\n", academy ? "jk3_" : "", map, death,
+				durations.GetInt( death ) );
 	for ( int state = 0; state < 2; ++state ) {
 		const char *label = states[ state ];
 		const idStr cue	  = prefix + tracks[ state ];
@@ -19036,12 +19036,12 @@ static void ExportJK2HumanoidAF( const char *base ) {
 					output.c_str( ), hash );
 }
 
-static void ExportJK2Score( const char *base ) {
-	const idStr definition = "def/kejim_score.def";
-	const idStr sounds	   = "sound/kejim_score.sndshd";
+static void ExportCampaignScore( const char *base, bool academy ) {
+	const idStr definition = academy ? "def/yavin_score.def" : "def/kejim_score.def";
+	const idStr sounds	   = academy ? "sound/yavin_score.sndshd" : "sound/kejim_score.sndshd";
 	if ( fileSystem->ReadFile( definition, NULL ) >= 0 || fileSystem->ReadFile( definition + ".pending", NULL ) >= 0 ||
 		 fileSystem->ReadFile( sounds, NULL ) >= 0 || fileSystem->ReadFile( sounds + ".pending", NULL ) >= 0 ) {
-		common->Warning( "jkxQ3Convert: JK2 score bundle already exists" );
+		common->Warning( "jkxQ3Convert: score bundle already exists: %s", definition.c_str( ) );
 		return;
 	}
 	assetSet_t			  assets;
@@ -19062,26 +19062,35 @@ static void ExportJK2Score( const char *base ) {
 	idList<idStr>	  owned;
 	uint64_t		  outputBudget = 192u * 1024u * 1024u;
 	uint64_t		  workBudget   = bspSettings_t( ).maximumReferences;
-	const char *const death		   = "jkx/jk2/music/shared/death";
+	const char *const death		   = academy ? "jkx/jk3/music/shared/death" : "jkx/jk2/music/shared/death";
 	bool success = ExportScoreCue( assets, "music/death_music", death, false, durations, declarations, owned,
 								   outputBudget, workBudget );
-	const char *const maps[] = { "kejim_post", "kejim_base" };
-	for ( int map = 0; success && map < 2; ++map ) {
-		success = ExportScoreMap( assets, metadata, maps[ map ], death, durations, declarations, defs, owned,
+	const char *const maps[]	   = { "kejim_post", "kejim_base", "yavin1" };
+	for ( int map = academy ? 2 : 0; success && map < ( academy ? 3 : 2 ); ++map ) {
+		success = ExportScoreMap( assets, metadata, maps[ map ], academy, death, durations, declarations, defs, owned,
 								  outputBudget, workBudget );
+	}
+	if ( success && academy ) {
+		idLexer lexer;
+		success = OpenScoreMetadata( lexer, metadata ) && ReadScoreGroup( lexer, "levelmusic" ) &&
+				  ReadScoreGroup( lexer, "yavin1b" ) && lexer.ExpectTokenString( "uses" ) &&
+				  lexer.ExpectTokenString( "yavin1" ) && lexer.ExpectTokenString( "}" );
+		if ( success ) {
+			defs += "entityDef music_jk3_yavin1b\n{\n\"inherit\" \"music_jk3_yavin1\"\n}\n";
+		}
 	}
 	if ( success && PublishGeneratedFile( sounds, declarations.c_str( ), declarations.Length( ) ) ) {
 		owned.Append( sounds );
 		if ( PublishGeneratedFile( definition, defs.c_str( ), defs.Length( ) ) ) {
-			common->Printf( "jkxQ3Convert: exported %d JK2 score cues, authored markers and transition times\n",
-							durations.GetNumKeyVals( ) );
+			common->Printf( "jkxQ3Convert: exported %d %s score cues, authored markers and transition times\n",
+							durations.GetNumKeyVals( ), academy ? "JK3" : "JK2" );
 			return;
 		}
 	}
 	for ( int i = owned.Num( ) - 1; i >= 0; --i ) {
 		fileSystem->RemoveFileChecked( owned[ i ] );
 	}
-	common->Warning( "jkxQ3Convert: JK2 score export failed; incomplete owned outputs removed" );
+	common->Warning( "jkxQ3Convert: score export failed; incomplete owned outputs removed" );
 }
 
 static void ExportJK2SecurityCameras( const char *base ) {
@@ -26050,8 +26059,9 @@ static void ConvertWithNamespace( const idCmdArgs &args ) {
 		ExportJK2HumanoidAF( args.Argv( 2 ) );
 		return;
 	}
-	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-score" ) == 0 ) {
-		ExportJK2Score( args.Argv( 2 ) );
+	if ( args.Argc( ) == 3 &&
+		 ( !idStr::Icmp( args.Argv( 1 ), "jk2-score" ) || !idStr::Icmp( args.Argv( 1 ), "jk3-score" ) ) ) {
+		ExportCampaignScore( args.Argv( 2 ), !idStr::Icmp( args.Argv( 1 ), "jk3-score" ) );
 		return;
 	}
 	if ( args.Argc( ) == 3 && idStr::Icmp( args.Argv( 1 ), "jk2-security-cameras" ) == 0 ) {
