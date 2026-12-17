@@ -8,12 +8,40 @@ PINS = {"jk2": "Jedi-Outcast@85f5846", "jk3": "Jedi-Academy@d71d53e",
         "openjk": "OpenJK@260c59c2", "q4": "openQ4@9453fe45b", "jkx": "jkx@HEAD"}
 
 
+def names(parent):
+    subsystem, separator, responsibility = parent["id"].partition(".")
+    if not separator or not responsibility or subsystem != parent["area"]:
+        raise ValueError(f'Invalid responsibility {parent["id"]}')
+    return dict(subsystem=subsystem, responsibility=responsibility)
+
+
+def validate_names(register):
+    if register["schema"] != 4:
+        raise ValueError("Expected schema 4. Run sourcemap.py --migrate")
+    for parent, link in mappings(register):
+        if any(link.get(key) != value for key, value in names(parent).items()):
+            raise ValueError(f'Incorrect subsystem or responsibility for {link["id"]}')
+
+
 def migrate(text):
     register = json.loads(text)
-    if register["schema"] == 3:
+    if register["schema"] == 4:
+        validate_names(register)
         return text
-    if register["schema"] != 2:
-        raise ValueError("Expected schema 2")
+    if register["schema"] == 2:
+        text = migrate_functions(text, register)
+        register = json.loads(text)
+    if register["schema"] != 3:
+        raise ValueError("Expected schema 2, 3 or 4")
+    for parent in register["responsibilities"]:
+        for i, link in enumerate(parent.get("blockMap", [])):
+            parent["blockMap"][i] = {**names(parent), **link}
+    register["schema"] = 4
+    validate_names(register)
+    return render_links(text.replace('"schema": 3,', '"schema": 4,', 1), register)
+
+
+def migrate_functions(text, register):
     text = text.replace('"schema": 2,', '"schema": 3,\n  "repositories": ' + json.dumps(PINS) + ',', 1)
     for row in register["responsibilities"]:
         if "functionMap" not in row:
@@ -78,9 +106,7 @@ def seed(sm, register, index):
         spec["descriptor"] = hits[0]
 
 
-def save_links(path, register, text=None):
-    if text is None:
-        text = path.read_text(encoding="utf8")
+def render_links(text, register):
     decoder = json.JSONDecoder()
     offset = 0
     for row in register["responsibilities"]:
@@ -92,6 +118,11 @@ def save_links(path, register, text=None):
             offset = start + len(value)
     if json.loads(text) != register:
         raise ValueError("Unexpected register mutation")
+    return text
+
+
+def save_links(path, register, text=None):
+    text = render_links(path.read_text(encoding="utf8") if text is None else text, register)
     temp = path.with_suffix(".json.new")
     temp.write_bytes(text.encode())
     temp.replace(path)

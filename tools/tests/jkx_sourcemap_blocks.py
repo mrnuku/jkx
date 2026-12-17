@@ -25,13 +25,36 @@ class ReviewTests(unittest.TestCase):
         return dict(results=self.results, affected=blocks.impacts(self.data, self.results))
 
     def test_migration(self):
-        old = {"schema": 2, "responsibilities": [{"id": "force.speed", "functionMap": [
+        old = {"schema": 2, "responsibilities": [{"id": "force.speed", "area": "force", "functionMap": [
             {"mode": "sp", "jk2": {"symbol": "a"}, "jk3": {"symbol": "b"}}]}]}
         text = blocks.migrate(json.dumps(old))
         self.assertEqual(blocks.migrate(text), text)
         link = json.loads(text)["responsibilities"][0]["blockMap"][0]
         self.assertEqual(link["variants"], ["jk3sp"])
         self.assertEqual(link["jk2"], [{"symbol": "a"}])
+        self.assertEqual((link["subsystem"], link["responsibility"]), ("force", "speed"))
+
+    def test_schema_three_preserves_all_evidence(self):
+        legacy = deepcopy(self.data)
+        legacy["schema"] = 3
+        for parent, link in blocks.mappings(legacy):
+            self.assertEqual(link.pop("subsystem"), parent["area"])
+            self.assertEqual(link.pop("responsibility"), parent["id"].split(".", 1)[1])
+        text = blocks.migrate(json.dumps(legacy))
+        self.assertEqual(json.loads(text), self.data)
+        self.assertEqual(blocks.migrate(text), text)
+
+    def test_reject_stale_names_even_during_migration(self):
+        for field in ("subsystem", "responsibility"):
+            link = self.links["mission.signal.sp.2"]
+            original = link[field]
+            link[field] = "incorrect"
+            with self.assertRaisesRegex(ValueError, "mission.signal.sp.2"):
+                blocks.migrate(json.dumps(self.data))
+            del link[field]
+            with self.assertRaises(ValueError):
+                blocks.validate_names(self.data)
+            link[field] = original
 
     @unittest.skipUnless(os.environ.get("JKX_LIVE_BLOCKS") == "1", "requires warm jkx service")
     def test_live_stale_rejection(self):
