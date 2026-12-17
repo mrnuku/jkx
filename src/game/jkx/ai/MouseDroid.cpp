@@ -115,6 +115,8 @@ void jkxMouseDroid::ThinkNPC( ) {
 			return;
 		}
 		int remaining = spawnArgs.GetInt( "retreatMsec" );
+		// Raven's Droid_Run clears the backing state as it issues the reverse command.
+		// Only the command duration carries over, or the droid would keep backing up.
 		if ( remaining == 0 ) {
 			remaining = 100; // NPC_Think decides once per FRAMETIME and reuses the command halfway through.
 			spawnArgs.Delete( "backingUp" );

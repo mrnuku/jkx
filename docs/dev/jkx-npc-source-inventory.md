@@ -842,3 +842,63 @@ NX03. The gate history includes 6521766f1 and the cinematic split in fe56e5d3e.
 **JK3MP** The codemp mounted check also rejects a shot into a saber fight. No active MP NPC gunner or mobile infantry dispatch connects the two-saber test.
 
 The gate follows equipment identity (e4998693f). Raven explains that a deflection can threaten the other duelist. Keep the mounted case open.
+
+### Npc droid-patrol
+
+**JK2SP** UsesDroidBehavior filters living unscripted patrol, guard and default before goal handling. GroundThinkNPC and MouseThinkNPC divide patrol and backing. Forward 64/127 and a timed 100 ms reverse preserve the command distinction. Coverage stops at the two Outcast classes.
+
+**JK3SP, JK3MP** NPC_BehaviorSet_Droid enters NPC_BSDroid_Default. Spin and pain precede the look flag selecting patrol or run. No Academy ground droid spawn path supplies the timed 2–4 s patrol chatter or run decision. OpenJK Academy SP changes the chatter channel from VOICE_ATTEN to AUTO.
+
+JKX history links the default gate to 0329f950c, speed requests to 4ab8c533c and one-shot reverse steering to aa6289e47.
+
+### Npc gonk
+
+**JK2SP** NPC_Use becomes a local use event with a distinct donor balance and response. Spawn budgets 2000, 1875 or 1250 by difficulty. Transfer is bounded by the reserve and remaining capacity to 2500. The cue can play with no transfer.
+
+**JK3SP** NPC_Use grants batteries and leaves unused capacity on the donor. JKX Spawn removes the actor outside Outcast SP, so Academy cannot replenish through this interaction.
+
+5ddae2ff3 separates the cue from the transfer. Academy MP game/NPC_reactions.c NPC_Use leaves Add_Batteries commented in d71d53e and OpenJK despite the widened client check.
+
+### Npc mouse
+
+**JK2SP** Event_Activate creates one live script alias. Standing contact moves from ClientThink_real to the droid touch event. Grounded player contact with upward normal at least 0.7 requests zero-damage pain. NPC_Touch alone cannot explain this reaction.
+
+**JK3SP, JK3MP** SP_NPC_Droid_Mouse requests the mouse archetype. NPC_Touch is the general touch path. No Academy mouse spawner and reaction path. The JKX activation gate is specific to Outcast SP.
+
+See 85f5846 game/g_active.cpp:2281 and d71d53e game/g_active.cpp:5155 for the SP ground entity MOD_CRUSH pain dispatch. JKX 8d649d1c3 supplies the event and a92bf58ce gates activation.
+
+### Npc droid-pain
+
+**JK2SP** Damage remembers the attacker before mouse-specific pain and steering. DEMP doubles damage and shocks for four seconds. Projectile feedback lasts 450 ms. The R5 head-loss branch is absent.
+
+**JK3SP, JK3MP** NPC_Droid_Pain dispatches by class, health and electrical damage. Academy has no equivalent class-specific response. Outcast mouse steering cannot stand in for R2 spin or R5 head loss.
+
+JKX 3a745d83e retained the attacker. 245cb45cc restored projectile feedback.
+
+### Npc specialist-astromech
+
+**JK2SP, JK3SP, JK3MP** Default droid dispatch consumes local spin state before patrol and run. No R2 or R5 combat owner handles spin and the R5 low-health or electrical head reaction.
+
+### Npc specialist-mark1
+
+**JK2SP, JK3SP** Enemy presence selects attack before the patrol or idle fallback. Arm damage above 40 can remove the left blaster or right rocket option. JKX lacks the mechanical controller.
+
+**JK3MP** In d71d53e the class call is commented and the AI file absent. OpenJK 260c59c2 restores dispatch and the indexed default. Arm damage above 40 can remove the left blaster or right rocket option. Missing relative to OpenJK only.
+
+### Npc specialist-mark2
+
+**JK2SP, JK3SP** Enemy presence selects attack before the patrol or idle fallback. Dropping, lowered and rising states govern shielding and slower upright fire. JKX lacks the mechanical controller.
+
+**JK3MP** In d71d53e the class call is commented and the AI file absent. OpenJK 260c59c2 restores dispatch and the indexed default. Dropping, lowered and rising states govern shielding and slower upright fire. Missing relative to OpenJK only.
+
+### Npc specialist-remote
+
+**JK2SP, JK3SP, JK3MP** The Remote default selects Remote_Attack against an enemy and flight steering controls approach. No independent Remote owner maintains altitude, lateral evasion and firing. Probe execution belongs to another class.
+
+### Npc specialist-assassin
+
+**JK3SP** BubbleShield_Update runs before ordinary troop arbitration. Missing recharge up to 250, threshold above 100, two-second downtime and sight-dependent 4–5 second uptime. No death shutdown path.
+
+### Npc specialist-saber-droid
+
+**JK3SP** The class branch enters NPC_BSSD_Default and turns the saber on from shutdown before attack. No BOTH_TURNON, timed mechanical strike or medium ready recovery at weaponTime zero. Jedi decisions are independent.
