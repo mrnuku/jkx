@@ -132,7 +132,7 @@
 //      UserStorage (OS Pictures / portable mode / custom fs_screenshotPath) and
 //      trigger clipboard copy, shutter cue and capture notices.
 // 43: JKX event pump, light-grid filter and HUD statistics.
-#define RENDER_API_VERSION			43
+#define RENDER_API_VERSION			44
 #define RENDER_API_ENTRY_POINT		"GetRenderAPI"
 
 class idSys;

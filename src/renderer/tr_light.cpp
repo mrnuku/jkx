@@ -3282,6 +3282,10 @@ idRenderModel *R_EntityDefDynamicModel( idRenderEntityLocal *def, bool collision
 	// entity this view has not added, handed the model a pointer into a frame
 	// that is gone; animation LOD reads its distance and coverage.
 	model->SetViewEntity( def->viewCount == tr.viewCount ? def->viewEntity : NULL );
+	extern bool R_FoliageCulled( const idRenderModel *, const viewDef_t *, bool, renderEntity_t & );
+	if ( R_FoliageCulled( model, tr.viewDef, collisionOnly, def->parms ) ) {
+		return NULL;
+	}
 	if ( collisionOnly && R_IsWindModel( model ) ) {
 		return model;
 	}

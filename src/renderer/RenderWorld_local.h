@@ -424,6 +424,8 @@ public:
 	void					StartWritingDemo( idDemoFile *demo );
 	void					StopWritingDemo();
 	void					WriteDemoKeyframe( bool definitions );
+	void AddWindImpulse( const windImpulse_t &impulse ) override;
+	idStaticList<windImpulse_t, 128> windImpulses;
 	bool					ProcessDemoCommand( idDemoFile *readDemo, renderView_t *demoRenderView, int *demoTimeOffset );
 
 	void					WriteLoadMap();

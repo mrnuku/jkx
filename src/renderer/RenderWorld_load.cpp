@@ -2706,6 +2706,7 @@ idRenderWorldLocal::AddWorldModelEntities
 =====================
 */
 void idRenderWorldLocal::AddWorldModelEntities() {
+	windImpulses.Clear( );
 	int		i;
 
 	// add the world model for each portal area
@@ -2766,6 +2767,35 @@ void idRenderWorldLocal::AddWorldModelEntities() {
 		def->parms.shaderParms[3] = 1;
 
 		AddEntityRefToArea( def, &portalAreas[i] );
+	}
+	idStr manifest = mapName;
+	manifest.SetFileExtension( "foliage" );
+	if ( fileSystem->ReadFile( manifest, NULL ) > 0 ) {
+		idLexer input( LEXFL_NOERRORS | LEXFL_NOSTRINGCONCAT | LEXFL_ALLOWPATHNAMES );
+		if ( input.LoadFile( manifest ) ) {
+			idToken path;
+			int		count = 0;
+			while ( input.ReadToken( &path ) && count < 4096 ) {
+				if ( !idStr::CheckExtension( path, ".foliage" ) || path.Find( ".." ) >= 0 ) {
+					break;
+				}
+				renderEntity_t parms = { };
+				parms.hModel		 = renderModelManager->FindModel( path );
+				if ( !parms.hModel || parms.hModel->IsDefaultModel( ) ) {
+					continue;
+				}
+				parms.axis.Identity( );
+				parms.entityNum = ++count;
+				extern idCVar r_surfaceSpriteShadows;
+				parms.noShadow = !r_surfaceSpriteShadows.GetBool( );
+				parms.bounds   = parms.hModel->Bounds( );
+				for ( int channel = 0; channel < 4; channel++ ) {
+					parms.shaderParms[ channel ] = 1;
+				}
+				AddEntityDef( &parms );
+			}
+			common->Printf( "Surface sprites: %d cells from %s\n", count, manifest.c_str( ) );
+		}
 	}
 }
 

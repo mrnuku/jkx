@@ -546,7 +546,10 @@ idRenderModel *idRenderModelManagerLocal::GetModel( const char *modelName, bool 
 		R_ModelManager_FindLoadablePrebuiltMD5R( md5rName, loadableMD5RName );
 	}
 
-	if ( wind ) {
+	if ( extension.Icmp( "foliage" ) == 0 ) {
+		model = new idRenderModelFoliage;
+		model->InitFromFile( modelName );
+	} else if ( wind ) {
 		model = new idRenderModelWind( wind->GetValue( ) );
 		model->InitFromFile( modelName );
 	} else if ( loadableMD5RName.Length( ) != 0 ) {
@@ -570,10 +573,10 @@ idRenderModel *idRenderModelManagerLocal::GetModel( const char *modelName, bool 
 	} else if ( extension.Icmp( "md3" ) == 0 ) {
 		model = new idRenderModelMD3;
 		model->InitFromFile( modelName );
-	} else if ( extension.Icmp( "prt" ) == 0  ) {
+	} else if ( extension.Icmp( "prt" ) == 0 ) {
 		model = new idRenderModelPrt;
 		model->InitFromFile( modelName );
-	} else if ( extension.Icmp( "liquid" ) == 0  ) {
+	} else if ( extension.Icmp( "liquid" ) == 0 ) {
 		model = new idRenderModelLiquid;
 		model->InitFromFile( modelName );
 	} else {
