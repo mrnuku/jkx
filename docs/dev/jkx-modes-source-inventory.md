@@ -350,3 +350,25 @@ The modes.power-duel.mp blocks follow ten decisions.
 - **3–5.** RemovePowerDuelLosers removes dead or marked losers, falling back to the first ranked client when nobody died. JKX uses seat zero for the lone player, retains the lineup through review and rotates at NEXTGAME. The mapping to SortRanks covers this ordering only. CheckTournament can fill vacancies but one surviving partner still represents the paired side.
 - **6–8.** Disconnect clears role, queue position, seat and switch deadline. The forfeit fragment in Raven CheckExitRules containing merge markers is inside a comment. Do not treat it as an executable win. Active elimination and timeout are distinct. An eliminated player must stay out until rotation.
 - **9–10.** Raven credits living winners and dead or marked losers during death processing. JKX checks the retained seat and role at review. Raven compares duel teams while JKX recognizes the two distinct partner seats for Force targeting and damage. Compare a waiting player sharing a role with the seated pair.
+
+### Modes ctf
+
+**JK2MP** Q4 selects team or forward starts. Flag touches enter native item handling and the death path consults frag bonuses. Raven separates initial and repeat starts. Q4 uses its own ranked spawn fallback and the active ruleset controls awards. The Classic Threewave path permits both assists even for the scorer.
+
+**JK3MP** Academy chooses the team pool before deathmatch fallback. Native flag and death events call the Academy scoring branches. Start and repeat roles filter up to 32 unoccupied choices, retaining the first matching point on exhaustion. The assist policy follows OpenJK. The native pickup path lacks its explicit closer-enemy and queued-intermission tests.
+
+Both Raven g_team.c releases award 100 to the capturer and 25 to each other teammate. They then allow even the scorer one 10-point assist within ten seconds, testing a return before a carrier frag. Academy OpenJK Team_TouchOurFlag skips the scorer for assists and tests both windows independently. A teammate with both credits therefore gets 45 instead of 35. JKX CaptureBonusJK3MP follows that revision.
+
+GiveToPlayer rejects spectators and inactive play. Returning a dropped friendly flag awards the return, resets it and declines inventory pickup. A valid home capture resets the enemy flag and enters FlagCaptured. Enemy pickup establishes the carrier. AwardFlagPickup adds the Academy ten points only on its Academy route. Historical match evidence above does not exercise overlapping assists.
+
+### Modes siege-round
+
+**JK3MP** Conversion reads map definitions and emits team starts. Server activation routes objectives, relays and counters through UseTargets. Delayed brush death and start toggling use independent native events. The local completion latch ends the JKX path. Raven updates side totals, announces progress and ends the round on a final objective or sufficient completions. Round timing, reinforcement and the timed return leg lack an equivalent here.
+
+- ReadSiege retains themes, timing, goals and up to sixteen objective definitions per side. The first activation of a hidden objective only reveals it. Later activation requires definition metadata, fires the definition group before the entity group and checks lifetime before latching. The SiegeObjectiveCompleted binding ends at that latch. Raven excludes final -1 from the count and treats final 1 as decisive.
+- Counters fire the secondary group while positive, then the primary at zero. Raven bounceCount reuse is absent. SiegeBrush checks damage and defers removal when requested. Its hide and target events cover only part of Raven's blast and crush behavior.
+- Both team start constructors share the converter spawn loop. Activation toggles availability on the server. An empty eligible pool can still fall back to the first point. Raven's preferred class branch counts class matches but indexes ordinary spots. OpenJK indexes classSpots. JKX has no preferred class selection.
+
+### Modes siege-class
+
+**JK3MP** Cmd_SiegeClass_f resolves team and class, attempts SetTeam and validates legality before applying the switch. No JKX client command reaches an equivalent admission or equipment path. Raven allows pending spectators, preserves score around suicide to release flags and calls ClientBegin for eligible previous spectators after temporary spectating. OpenJK enables a five-second switch guard commented out in the release. Importing team names supplies neither class validation nor kit grants.
