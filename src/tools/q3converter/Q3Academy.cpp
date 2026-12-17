@@ -1,6 +1,8 @@
 // Academy campaign imports. Keep generated files out of the mounted asset paths
 // until staging has checked ownership of the complete batch.
 #include "Q3Academy.h"
+#include "Q3Bsp.h"
+#include "Q3ShaderLibrary.h"
 #include "../../framework/GameDirPolicy.h"
 #include "Q3Icarus.h"
 #include "Q3Skeletal.h"
@@ -1953,14 +1955,25 @@ bool ExportLegacyWalker( assetSet_t &assets ) {
 
 // A scaled or BSP-recovered instance can have a different file name than its
 // source MD3. Resolve the final model after scene publication, without editing it.
+#include "Q3Vegetation.inl"
+
 static bool ExportVegetation( assetSet_t &assets ) {
 	const char *scenes[] = { "maps/jk3/yavin1.map", "maps/jk3/yavin1b.map" };
 	const char *trees[]	 = { "tree02_b", "tree06_b", "tree08_b", "tree09_b", "tree10_b", "tree_sidehill_b" };
 	idDict		profiles;
 	idDict		excluded;
+	shaderLibrary_t library;
+	idDict			images;
+	idStr			materials;
+	if ( !library.Open( assets ) ) {
+		return false;
+	}
 	for ( const char *path : scenes ) {
 		if ( fileSystem->ReadFile( path, NULL ) < 0 ) {
 			continue;
+		}
+		if ( !ExportSprites( assets, library, path, images, materials ) ) {
+			return false;
 		}
 		idMapFile map;
 		if ( !map.Parse( path, true, false, false ) ) {
@@ -2018,6 +2031,9 @@ static bool ExportVegetation( assetSet_t &assets ) {
 		if ( !excluded.FindKey( entry->GetKey( ) ) ) {
 			out += va( "\"%s\" %s\n", entry->GetKey( ).c_str( ), entry->GetValue( ).c_str( ) );
 		}
+	}
+	if ( !materials.IsEmpty( ) && !WriteText( "materials/jk3/surface_sprites.mtr", materials ) ) {
+		return false;
 	}
 	return !out.IsEmpty( ) && WriteText( "models/vegetation.wind", out );
 }
