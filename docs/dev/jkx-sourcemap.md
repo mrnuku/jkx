@@ -12,7 +12,7 @@ Pending means the responsibility register is incomplete. Only reviewed scope unl
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
 | JK2SP | 1,608 | 496 | 297 / 3,487 | 547 | 2,940 | Pending | Pending | Pending | — | Pending |
 | JK2MP | 838 | 264 | 311 / 3,382 | 363 | 3,019 | Pending | Pending | Pending | — | Pending |
-| JK3SP | 1,600 | — | 131 / 4,649 | 581 | 4,068 | Pending | Pending | Pending | — | Pending |
+| JK3SP | 1,600 | — | 131 / 4,649 | 583 | 4,066 | Pending | Pending | Pending | — | Pending |
 | JK3MP | 1,559 | — | 122 / 6,006 | 613 | 5,393 | Pending | Pending | Pending | — | Pending |
 
 ¹ Cross-linked counts distinct Outcast definitions listed with JKX functions in numbered SP rows or MP decision, partial and native mappings. This includes adjacent responsibilities and partial ports. Each definition counts once even when several reports cite it. Academy lacks this structured pairing import. Cited includes name candidates. Assigned counts distinct source definitions attached to registered responsibilities, including unresolved candidates. Reviewed counts semantic dispositions imported from the JK2MP crosswalk plus explicit definition reviews, counted once. Other prose findings await indexing. An unassigned definition may already have working code.
@@ -158,20 +158,20 @@ One plan per applicable responsibility. Confirmed requires a matching observed p
 
 ## Semantic blocks
 
-34 explicit mappings Â· 20 whole function Â· 14 partial function Â· 29 common Â· 5 specialized.
+37 explicit mappings Â· 22 whole function Â· 15 partial function Â· 31 common Â· 6 specialized.
 
-2,512 indexed symbols Â· 49,724 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+2,514 indexed symbols Â· 49,738 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-44 unchanged | 20 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+50 unchanged | 20 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 
 | Variant | Explicit | Owner candidate | Ambiguous | Unmapped | Excluded |
 |---|---:|---:|---:|---:|---:|
 | jk2mp | 0 | 157 | 5 | 69 | 189 |
-| jk2sp | 18 | 250 | 5 | 11 | 136 |
+| jk2sp | 19 | 249 | 5 | 11 | 136 |
 | jk3mp | 0 | 100 | 6 | 255 | 59 |
-| jk3sp | 19 | 197 | 5 | 109 | 90 |
+| jk3sp | 20 | 196 | 5 | 109 | 90 |
 
 Each row counts responsibilities once. An explicit range can cover only part of one decision. Candidates include owner-only suggestions. No candidate changes implementation or review scores.
 
@@ -182,9 +182,9 @@ Schema 3 tracks three independent reviews per variant. Counts below are pending 
 
 | Variant | Structure | Call tree | Behavior | Any pending | Of which excluded |
 |---|---:|---:|---:|---:|---:|
-| JK2SP | 402 | 402 | 402 | 402 | 136 |
+| JK2SP | 401 | 401 | 401 | 401 | 136 |
 | JK2MP | 420 | 420 | 420 | 420 | 189 |
-| JK3SP | 402 | 402 | 402 | 402 | 90 |
+| JK3SP | 401 | 401 | 401 | 401 | 90 |
 | JK3MP | 420 | 420 | 420 | 420 | 59 |
 
 Use `python tools/jkx/sourcemap.py --audit` for the queue keyed by variant and responsibility. Each axis starts as `pending`. Replace only reviewed axes with an object containing `result`, `notes` and an `evidence` report heading (file.md#anchor). For excluded rows confirm the exclusion with result `excluded`. Reopen a review by resetting that axis to `pending`.
