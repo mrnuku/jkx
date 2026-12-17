@@ -1119,7 +1119,23 @@ int MaterialFixtures( ) {
 	const char *terrainText = reinterpret_cast<const char *>( layers.bytes.Ptr( ) );
 	Check( strstr( terrainText, "inverseVertexColor" ) && strstr( terrainText, "\nvertexColor\n" ),
 		   "terrain material lost blend weights" );
+	const unsigned char litBrush[] =
+		"textures/stone {\nq3map_nolightmap\n{\nmap a.tga\nrgbGen vertex\n}\n}\n"
+		"textures/paint {\nq3map_nolightmap\n{\nmap a.tga\nrgbGen exactVertex\n}\n}\n"
+		"textures/obsidian {\nq3map_nolightmap\n{map a.tga rgbGen vertex}\n"
+		"{map textures/byss/env_large_floor2 blendFunc GL_SRC_ALPHA GL_ONE alphaGen const .25 tcGen environment}\n}\n";
+	Check( source.Open( litBrush, sizeof( litBrush ) ), "lit brush source" );
+	Check( PlanMaterial( source, 0, settings, plan, diagnostic ), "lit brush plan" );
+	Check( plan.stages[ 0 ].diffuse && !plan.stages[ 0 ].vertexColor,
+		   "brush diffuse stage retained baked vertex lighting" );
+	Check( PlanMaterial( source, 1, settings, plan, diagnostic ) && plan.stages[ 0 ].vertexColor,
+		   "brush lost explicit vertex colors" );
+	Check( PlanMaterial( source, 2, settings, plan, diagnostic ) && plan.stages[ 0 ].diffuse &&
+			   !plan.stages[ 0 ].vertexColor && !strcmp( plan.nativeReflectionImage, "textures/byss/env_large_floor2" ),
+		   "temple brush must retain its reflection over a natively lit base" );
 	settings.brushBlendWeights = false;
+	Check( PlanMaterial( source, 0, settings, plan, diagnostic ) && plan.stages[ 0 ].vertexColor,
+		   "mesh lost its vertex lighting" );
 	const unsigned char badProjection[] =
 		"textures/invalid {\nq3map_tcGen ivector ( 0 0 0 ) ( 0 256 0 )\n{map a.tga}\n}\n";
 	Check( source.Open( badProjection, sizeof( badProjection ) ) &&

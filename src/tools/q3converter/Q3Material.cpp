@@ -420,6 +420,7 @@ static bool Stage( const shaderView_t &source, int index, const materialSettings
 				} else if ( source.Equal( cursor, "vertex" ) || ( rgb && source.Equal( cursor, "exactvertex" ) ) ) {
 					if ( rgb ) {
 						rgbVertex = true;
+						stage.sourceVertexLighting = source.Equal( cursor, "vertex" );
 						// Raven's rgbGen vertex selects vertex alpha when the current alpha mode is identity.
 						if ( source.Equal( cursor, "vertex" ) && !alphaInverse && !stage.constantAlpha &&
 							 stage.alphaWave.kind == materialWave_t::NONE ) {
@@ -1557,6 +1558,15 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			 ( plan.sourceNoLightmap || base.rgbWave.kind != materialWave_t::NONE ) ) {
 			base.diffuse		= false;
 			plan.nativeSpecular = false;
+		}
+	}
+	// Editable brush faces have no BSP lighting samples. Let native lights
+	// illuminate the base texture once. Keep exact colors and terrain masks.
+	if ( settings.brushBlendWeights && plan.sourceNoLightmap && !plan.terrainBlend && kept > 0 ) {
+		materialStage_t &base = plan.stages[ 0 ];
+		if ( base.diffuse && base.blend == MATERIAL_OPAQUE && base.sourceVertexLighting &&
+			 base.alphaTest == MATERIAL_ALPHA_NONE && !base.depthWrite ) {
+			base.vertexColor = false;
 		}
 	}
 	if ( MaterialImageCount( plan ) < 0 ) {
