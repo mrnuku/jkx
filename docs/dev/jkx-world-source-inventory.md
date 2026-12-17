@@ -178,3 +178,65 @@ The native environment importer emits authored particle counts per runner pulse 
 **JK3SP** Academy registers rack contents and delays ammo placement by 100 ms. ReadAcademyScenery has no matching rack dispatch. The available Kejim writer does not populate Academy shelves. Both releases fill empty gun slots from the first selected weapon. OpenJK changes the placement random helper.
 
 **world.racks.sp.1** — 976eb771c added both preparation and emission. Compare a default gun rack with a mixed repeater and rocket rack, then compare energy quantities across difficulty levels. Raven grants ten more blaster rounds on hard while other ammo can scale down.
+
+### World effects
+
+**JK2SP** Converted Kejim emitters schedule EV_Activate and repeat through Event_FuelPulse. The native scheduler represents selected pulses. It rejects arbitrary timing pairs. The next pulse is queued before damage so removal can cancel it.
+
+**JK3SP** ReadAcademyEffect admits fire_wall, waterfall_mist and waterfall_splash. rvEffect schedules the initial activation after 600 ms. Default SP linking waits 400 ms for targets and another 200 ms to fire. Authored targets, delay, random, splash overrides, soundset and vector angles are outside this importer.
+
+**JK2MP** Outcast MP schedules fx_runner_link after 300 ms. The campaign pulse path rejects multiplayer. No arena runner bridge supplies the 400 ms default repeat interval or synchronized activation.
+
+**JK3MP** Academy MP links after 400 ms and transmits delay and randomness as entity state. The campaign runner is gated off. The default 200 ms repeat and remote playback are missing. OpenJK changes the trap interface while retaining the timing.
+
+**world.effects.sp.1–2** — 5717e727b added Academy admission and delayed activation to the existing Q4 effect owner. Compare an enabled runner with one disabled by a damage target before the next pulse. Validate target resolution separately from material availability.
+
+### World trail
+
+**JK2SP** Activation resolves the authored aim and starts an independent event clock. Each 50 ms sample traces from the previous point before applying radius damage and leaving an effect. The Kejim profile uses 350 units/s, 128 damage and radius, sixteen simultaneous pulses and bounded catch-up. A hit stops this pulse. Raven also supports gravity and optional splash and impact effects except on sky.
+
+**JK3SP** Academy schedules a traveling effect rather than an ordinary impact missile. HallTrail rejects this title. No Academy sample damage or terminal handling follows activation. The SP trajectory and sky exceptions are shared.
+
+**world.trail.sp.1–2** — 1544a5855 extracted the pulse owner. Compare a clear segment, then a collision before the next sample. Damage must not leak through the wall. Compare a gravity-enabled source separately.
+
+### World beam
+
+**JK2SP** Use toggles the clock and retains the activator for damage. Think resolves a fixed or moving endpoint, traces and schedules the next shot independently of visibility. Ordinary enable waits 50 ms. Visual-only and electrical variants use other masks. The generic one-shot path in Raven fires before assigning the new activator. That ordering and selectable no-knockback are not represented by this toggle.
+
+**JK3SP** The Academy use and fire pair retains the same one-shot ordering. Event_Toggle requires Outcast. No Academy trigger route was found. A manually enabled thinker alone does not establish support. OpenJK removes an unused ignore variable while retaining the trace pass entity.
+
+**world.beam.sp.1–2** — The extracted fixed beam in 1544a5855 also serves other emitters. Compare the first hit after toggling with a one-shot triggered by a second actor. Check attribution and impulse independently.
+
+### World emplacement
+
+**JK2SP** Event_Mount enters the native driver controller. AddDriver binds the seat and requests BOTH_GUNSIT1. SetInput applies chair yaw separately from swivel pitch. Successful ExitVehicle clears the pose. Raven checks use or backward movement after a strict half-second guard and reserves an exit position. Q4 seat release and placement do not prove either timing or placeholder behavior.
+
+**JK3SP** Academy moves use, run and exit to g_emplaced.cpp. The stationary JKX definition rejects Academy at spawn. Riders cannot use the gun in Raven. Facing may be required. The E-Web exit without a placeholder pushes the player away. OpenJK adjusts hint placement and removes optional haptics.
+
+**JK2MP** Outcast MP checks emplacedTime, weaponTime, standing position and two facing tests before assigning a gun. JKX rejects MP at spawn. There is no corresponding occupied-gun handoff within 64 units or Jedi Master prohibition.
+
+**JK3MP** Academy MP checks forceHandExtend, standing position, range and alignment. JKX lacks the arena gun route. OpenJK enables the release’s commented Jedi Master prohibition. Testing an idle player at 64 units would still require an MP owner.
+
+**world.emplacement.sp.1–3** — 7c0f2a830 shared the seat eligibility guard. It did not extend stationary gun dispatch to mobile Academy mounts. Compare a second use at 500 and 501 ms, then obstruct the original boarding position before exit.
+
+### World ceiling-turret
+
+**JK2SP** FindEnemies retains the earlier clear candidate at equal distance. Think fires from the current muzzle before updating yaw and pitch. Losing sight starts a grace interval. The hanging turret has its own acquisition and shot deadlines. The retained target can still be fired on before the loss deadline. Check equal-distance actors and temporary cover.
+
+**JK3SP** Academy retains ordinary acquisition but explicitly declines autonomous search for SPF_TURRETG2_TURBO. JKX requires an Outcast turret. There is no Academy barrel or alternate heavy bolt path. A common nearest-enemy policy alone would enable unintended turbo tracking.
+
+**JK3MP** Academy MP searches from the linked top and filters team and spectators. No JKX MP map turret is admitted. Raven permits a visible AT-ST to displace a closer non-walker. OpenJK also skips temporary spectators. A portable sentry is a separate actor.
+
+**world.ceiling-turret.sp.1–3** — 5b239f0d8 changed acquisition and barrel fire. 7e4bfa8b4 aligned names. Compare wind-up and firing through a target switch, then check a disabled turbo gun and a temporarily spectating target separately.
+
+### World turret-death
+
+**JK2SP** Killed stops tracking, applies splash and installs a wreck before activating its group if a damaged model exists. The scoped turret stops firing. Raven additionally calls ObjectDie without a replacement model. Compare a lethal hit during tracking with and without a wreck.
+
+**JK3SP** Academy turret_die also clears the crosshair weapon marker and branches on turbo effects. No Academy map turret reaches this JKX owner. Damage model switching, turbo splash and target dispatch remain absent.
+
+**JK2MP** The g_items.c callback belongs to the portable sentry. Killed and expiry converge on server RemoveMP and owner SentryRemoved. JKX clears the matching deployment before splash. Raven uses boltpoint3, activates targets first and clears the deployment after splash. Loss of the owner during ThinkMP removes silently.
+
+**JK3MP** The portable sentry follows the same JKX route. The separate g_turret.c auto_turret_die has no mapping. Raven uses genericValue3 for the deployer. Its map turret instead disables the base and updates both wrecks. JKX handles portable retirement only and does not forward the authored death target.
+
+**world.turret-death.sp.1 / world.turret-death.mp.1** — The map gun change 5b239f0d8 and deployable changes 8222b613e and 87ca3c616 have independent lineages. Test death and expiry against the same deployed identity, including owner removal immediately before lethal damage. In Raven an invalid owner prevents the 30 damage, 256 radius burst. JKX's explicit exploding removal still requests damage if the owner vanished before its next think. Test Academy base and top destruction separately.
