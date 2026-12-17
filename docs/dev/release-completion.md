@@ -1,5 +1,7 @@
 # openQ4 release completion and evidence record
 
+JKX candidate. Saber combinations now count NPC follow-ups after a bounce. Academy characters slow their swings during Rage recovery, and Howler hits use organic feedback. Single-player Bryar and E-11 bolts retain their heading when velocity briefly reaches zero.
+
 JKX candidate. Reconvert mission scripts for corrected Outcast dialogue timing and Academy cinematic gunfire. Fast-forward now skips scripted voices and Academy NPCs can hear a new sound when a stronger sight alert is their own or already known.
 
 JKX candidate. Yavin Howlers now stagger nearby characters with a visible sonic howl, play their original calls and movement sounds, and fall into ragdoll physics after their death animation. Refresh the Yavin environment, character bindings and followup cast, then start Yavin1b again.
