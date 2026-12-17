@@ -13,6 +13,22 @@ class InventoryContract(unittest.TestCase):
     def tearDown(self):
         audit.lines.cache_clear()
 
+    def test_reference_declarators(self):
+        source = b"""struct State {
+    const Dict &Get(int slot);
+    Dict &values;
+    void (&callback)(int);
+};
+const Dict &State::Get(int slot) { return values; }
+Dict &&Take(Dict &&input) { return static_cast<Dict &&>(input); }
+"""
+        with patch.object(Path, "read_bytes", return_value=source):
+            entries = audit.index("State.cpp")
+        self.assertIn((2, "prototype", "Get", 2), entries)
+        self.assertEqual({name for _, kind, name, _ in entries if kind == "field"}, {"values", "callback"})
+        self.assertIn((6, "function", "State::Get", 6), entries)
+        self.assertIn((7, "function", "Take", 7), entries)
+
     def test_member_storage(self):
         source = b"""
 struct Actor {
