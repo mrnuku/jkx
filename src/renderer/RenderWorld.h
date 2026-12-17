@@ -542,6 +542,26 @@ public:
 };
 // RAVEN END
 
+// Render-only impulses. Never serialized as gameplay or network state.
+enum windSource_t {
+	WIND_ACTOR,
+	WIND_VEHICLE,
+	WIND_SABER,
+	WIND_BLAST,
+	WIND_PUSH,
+	WIND_PULL
+};
+
+struct windImpulse_t {
+	idVec3		 origin;
+	idVec3		 direction;
+	float		 radius;
+	float		 strength;
+	int			 time;
+	int			 key;
+	windSource_t kind;
+};
+
 class idRenderWorld {
 public:
 	virtual					~idRenderWorld( void ) {};
@@ -758,9 +778,10 @@ public:
 	// Render demo v14, between two recorded frames, without disturbing what the
 	// recording goes on to write: first the level, as a segment start writes
 	// it; then, once the caller has written the record that ends the level's
-	// load, every definition playback holds at this point. Last, so the
+	// load, every definition playback holds at this point. Appended so the
 	// interface's other entries stay where they are.
 	virtual void			WriteDemoKeyframe( bool definitions ) = 0;
+	virtual void AddWindImpulse( const windImpulse_t &impulse )	  = 0;
 };
 
 #endif /* !__RENDERWORLD_H__ */
