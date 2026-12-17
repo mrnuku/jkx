@@ -1416,6 +1416,8 @@ bool jkxMultiplayerPlayer::CanSaberJump( ) const {
 void jkxMultiplayerPlayer::LaunchSaberAttack( jkx::saberMoveName_t move, const idVec3 &velocity ) {
 	idPhysics *physics = GetPhysics( );
 	physics->SetLinearVelocity( velocity );
+	// Raven's MP PM_SaberJumpAttackMove records takeoff height so returning to
+	// the same height costs no fall damage. A ground lunge keeps the old reference.
 	if ( move != jkx::LS_A_LUNGE ) {
 		predicted.jumpStart	 = physics->GetOrigin( ) * -physics->GetGravityNormal( );
 		predicted.jumping	 = false;
