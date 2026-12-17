@@ -1281,7 +1281,9 @@ bool jkxNPC::InInfantryFiringCone( ) const {
 	return jk2::InTrooperFiringCone( distance * distance, direction * viewAxis[ 0 ] );
 }
 
-// NPC_BSST_Attack withholds fire when its enemy is fighting another saber wielder.
+// Raven's NPC_BSEmplaced explains the risk here. Even a clear shot can hit the
+// other duelist after a saber deflection.
+// NPC_BSST_Attack applies the same precaution to mobile infantry.
 bool jkxNPC::EnemyInSaberDuel( ) const {
 	const idEntity *target = GetEnemy( );
 	if ( !target || jkxWeaponFire::Equipped( *target ) != jkx::weapon_t::WP_SABER ) {
