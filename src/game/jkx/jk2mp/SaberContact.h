@@ -20,6 +20,8 @@ constexpr bool SaberSweepContinuous( int previous, int snapshot, int tick, int s
 	return previous >= 0 && previous >= snapshot && step > 0 && tick - previous == step;
 }
 
+// Raven's JK2MP CheckSaberDamage throttles idle cuts to limit network traffic
+// from hit events. The interval belongs to the trace, even if it misses.
 // CheckSaberDamage uses a strict deadline even on a missed idle trace.
 constexpr bool SaberIdleTraceDue( int time, int &idleWound ) {
 	if ( idleWound >= time ) {
