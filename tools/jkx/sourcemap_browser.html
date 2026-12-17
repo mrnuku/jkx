@@ -90,7 +90,7 @@ function implementation(root,map,open){
  const box=tag(root,'details',null,'mapping');
  const shared=map.relationship==='common';
  const title=map.block?'Block':'Function';
- tag(box,'summary',[map.id,title,map.label,map.relationship].join(' · '));
+ tag(box,'summary',[map.subsystem,map.responsibility,title,map.label,map.relationship].join(' · '));
  let both=!shared,selection=null;
  function renderMap(){
   const grid=tag(box,'div',null,'columns');
@@ -175,7 +175,7 @@ const rows=data.rows.map((r,i)=>{
  const areas=[...new Set([...items.map(x=>x.area),...r.sides.map(f=>f.area||'unclassified')])];
  const maps=r.maps||[];
  const search=[...r.sides.flatMap(f=>[f.name,f.path,f.working,...(f.pairs||[]),...(f.ids||[]).flatMap(id=>[id,reg.get(id).variants[f.variant].owner])]),
-  ...maps.flatMap(m=>[m.label,m.blockId,...(m.refs||[]),...m.jkx.map(t=>t.location),m.jk2?.symbol,m.jk3?.symbol,...m.jkx.map(t=>t.symbol)])].join(' ').toLowerCase();
+  ...maps.flatMap(m=>[m.subsystem,m.responsibility,m.label,m.blockId,...(m.refs||[]),...m.jkx.map(t=>t.location),m.jk2?.symbol,m.jk3?.symbol,...m.jkx.map(t=>t.symbol)])].join(' ').toLowerCase();
  const pending=new Set(r.sides.flatMap(f=>(f.ids||[]).flatMap(id=>Object.entries(reg.get(id).variants[f.variant].reconciliation)
   .filter(([,state])=>state==='pending').map(([key])=>key))));
  return {...r,i,search,areas,states,pending,mode:r.sides[0].variant.slice(-2).toUpperCase()}

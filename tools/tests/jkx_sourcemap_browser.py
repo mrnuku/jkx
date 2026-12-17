@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "jkx"))
 import sourcemap_browser as sm
+import sourcemap_candidates as candidates
 
 
 def definitions(source, path="game/example.cpp"):
@@ -49,14 +50,30 @@ class SourceMapTest(unittest.TestCase):
             sm.sourcemap.function_links(item, index)
             sm.implementation_maps([item], index, rows, {})
             self.assertEqual(rows[0]["maps"], rows[1]["maps"])
+            self.assertEqual(rows[0]["maps"][0]["subsystem"], "test")
+            self.assertEqual(rows[0]["maps"][0]["responsibility"], "step")
             self.assertEqual(len(rows[0]["maps"][0]["jkx"]), 2)
             del link["jk3"]
             with self.assertRaisesRegex(ValueError, "counterpart"):
                 sm.sourcemap.function_links(item, index)
 
+    def test_shared_location_keeps_each_responsibility(self):
+        symbol = "src/example.cpp:Step"
+        index = {symbol: [("src/example.cpp", 1, "Step")]}
+        register = {"responsibilities": [
+            {"area": area, "id": area + "." + name, "variants": {"jk3sp": {"owner": symbol}}}
+            for area, name in (("actor", "motion"), ("npc", "pursuit"))
+        ]}
+        with (patch.object(sm.sourcemap, "source_lines", return_value=["void Step() {}"]),
+              patch.object(candidates, "scan", return_value={}), patch.object(candidates.blocks, "write_local")):
+            result = candidates.generate(sm.sourcemap, register, index)
+        self.assertEqual(len(result["locations"]), 1)
+        self.assertEqual([(row["subsystem"], row["responsibility"]) for row in result["rows"]],
+                         [("actor", "motion"), ("npc", "pursuit")])
+
     def test_owner_candidates_keep_separate_titles(self):
         index = sm.sourcemap.DefinitionIndex()
-        item = {"id": "test.step", "variants": {}}
+        item = {"id": "test.step", "area": "test", "variants": {}}
         row = {"sides": []}
         for variant in ("jk2mp", "jk3mp"):
             path = sm.sourcemap.ROOTS[variant] + "game/move.c"
@@ -72,6 +89,7 @@ class SourceMapTest(unittest.TestCase):
         with patch.object(sm.sourcemap, "source_lines", return_value=["void step() {}"]):
             sm.implementation_maps([item], index, [row], {})
         entry, = row["maps"]
+        self.assertEqual((entry["subsystem"], entry["responsibility"]), ("test", "step"))
         self.assertEqual(entry["relationship"], "candidate")
         self.assertEqual(entry["targetSources"]["jk2"]["symbols"], ["src/jk2mp:step"])
         self.assertEqual(entry["targetSources"]["jk3"]["symbols"], ["src/jk3mp:step"])
