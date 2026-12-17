@@ -10,9 +10,9 @@ Pending means the responsibility register is incomplete. Only reviewed scope unl
 
 | Variant | Cited | Cross-linked¹ | Reviewed / eligible | Assigned | Unassigned | Implementation | Verified / implemented | Verified / scope | Change | 60% score |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| JK2SP | 1,608 | 496 | 297 / 3,487 | 548 | 2,939 | Pending | Pending | Pending | — | Pending |
+| JK2SP | 1,608 | 496 | 297 / 3,487 | 549 | 2,938 | Pending | Pending | Pending | — | Pending |
 | JK2MP | 838 | 264 | 311 / 3,382 | 363 | 3,019 | Pending | Pending | Pending | — | Pending |
-| JK3SP | 1,600 | — | 131 / 4,649 | 586 | 4,063 | Pending | Pending | Pending | — | Pending |
+| JK3SP | 1,600 | — | 131 / 4,649 | 587 | 4,062 | Pending | Pending | Pending | — | Pending |
 | JK3MP | 1,559 | — | 122 / 6,006 | 613 | 5,393 | Pending | Pending | Pending | — | Pending |
 
 ¹ Cross-linked counts distinct Outcast definitions listed with JKX functions in numbered SP rows or MP decision, partial and native mappings. This includes adjacent responsibilities and partial ports. Each definition counts once even when several reports cite it. Academy lacks this structured pairing import. Cited includes name candidates. Assigned counts distinct source definitions attached to registered responsibilities, including unresolved candidates. Reviewed counts semantic dispositions imported from the JK2MP crosswalk plus explicit definition reviews, counted once. Other prose findings await indexing. An unassigned definition may already have working code.
@@ -160,9 +160,9 @@ One plan per applicable responsibility. Confirmed requires a matching observed p
 
 47 explicit mappings Â· 30 whole function Â· 17 partial function Â· 39 common Â· 8 specialized.
 
-2,518 indexed symbols Â· 49,856 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+2,520 indexed symbols Â· 49,874 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-72 unchanged | 21 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+73 unchanged | 21 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 

@@ -25493,11 +25493,29 @@
           "jk2": [
             {
               "symbol": "cgame/cg_ents.cpp:CG_Missile"
+            },
+            {
+              "symbol": "cgame/FX_Blaster.cpp:FX_BlasterProjectileThink"
+            },
+            {
+              "symbol": "cgame/FX_BryarPistol.cpp:FX_BryarProjectileThink"
+            },
+            {
+              "symbol": "cgame/FX_BryarPistol.cpp:FX_BryarAltProjectileThink"
             }
           ],
           "jk3": [
             {
               "symbol": "cgame/cg_ents.cpp:CG_Missile"
+            },
+            {
+              "symbol": "cgame/FX_Blaster.cpp:FX_BlasterProjectileThink"
+            },
+            {
+              "symbol": "cgame/FX_BryarPistol.cpp:FX_BryarProjectileThink"
+            },
+            {
+              "symbol": "cgame/FX_BryarPistol.cpp:FX_BryarAltProjectileThink"
             }
           ],
           "jkx": [
@@ -25509,13 +25527,13 @@
                 "usr": "c:@S@jkxBoltProjectile@F@Present#",
                 "kind": "CXXMethod",
                 "context": [],
-                "line": 344,
+                "line": 345,
                 "column": 1,
-                "endLine": 359,
+                "endLine": 362,
                 "endColumn": 2,
                 "provisional": false,
-                "fingerprint": "fa28c012cf7e5705156329b0c750fee633e24fc3d5dc139908ab718d38724d0e",
-                "structure": "5b24242b3b3c5da5d2bbb2f68843472f0a7a706e8e5469e1681abfbe0f989958",
+                "fingerprint": "da45ad304ea80223e39d9ff7a104ea70706a55640fa8649d4fcd41a615c5bd9f",
+                "structure": "350a3a6f412d805402d7286462737193ad97efd202df8b444851c1a8c9ea7f24",
                 "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
                 "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
                 "guards": [],
@@ -25559,6 +25577,66 @@
                     "kind": "Member",
                     "name": "GetLinearVelocity",
                     "usr": "c:@S@idPhysics@F@GetLinearVelocity#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "UsesBlasterImpact",
+                    "usr": "c:@N@jk2"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "blaster",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "isMultiplayer",
+                    "usr": "c:@S@idGameLocal@FI@isMultiplayer"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@S@idVec3@F@operator=#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "direction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BoltFlightDirection",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "direction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@S@idMat3@F@operator[]#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetAxis",
+                    "usr": "c:@S@idPhysics@F@GetAxis#I#1"
                   },
                   {
                     "kind": "Member",
@@ -25637,8 +25715,8 @@
                   },
                   {
                     "kind": "DeclRef",
-                    "name": "UsesBlasterImpact",
-                    "usr": "c:@N@jk2"
+                    "name": "blaster",
+                    "usr": ""
                   },
                   {
                     "kind": "Member",
@@ -25677,6 +25755,303 @@
                   }
                 ]
               }
+            },
+            {
+              "symbol": "src/game/jkx/weapon/BoltFlight.h:BoltFlightDirection",
+              "descriptor": {
+                "file": "src/game/jkx/weapon/BoltFlight.h",
+                "function": "jkx::BoltFlightDirection",
+                "usr": "c:@N@jkx@F@BoltFlightDirection#$@S@idVec3#&1S0_#",
+                "kind": "Function",
+                "context": [],
+                "line": 7,
+                "column": 1,
+                "endLine": 16,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "dd8907d70a6c7957b8736b2862cdae7019be2d201f90138478cdcfb27d9b0f9d",
+                "structure": "9d09bd188b6d11141e7cda80cfe2178d6e83923681a80fbd0d45d76a85b75974",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "LengthSqr",
+                    "usr": "c:@S@idVec3@F@LengthSqr#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "forward",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@S@idVec3@F@operator=#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "forward",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "trajectory",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "LengthSqr",
+                    "usr": "c:@S@idVec3@F@LengthSqr#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "forward",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "z",
+                    "usr": "c:@S@idVec3@FI@z"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "forward",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Normalize",
+                    "usr": "c:@S@idVec3@F@Normalize#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "forward",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "forward",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ],
+          "history": [
+            {
+              "notes": "Rechecked flight mode, normalization fallback and tail restart on both titles. The MP overload retains its original direction.",
+              "evidence": "jkx-presentation-source-inventory.md#sp-bryar-flight",
+              "impacts": [
+                {
+                  "id": "presentation.bolt-flight",
+                  "variant": "jk2sp",
+                  "chain": [
+                    "presentation.bolt-flight.sp.1"
+                  ],
+                  "axes": [
+                    "behavior",
+                    "callTree",
+                    "structure"
+                  ],
+                  "runtime": true
+                },
+                {
+                  "id": "presentation.bolt-flight",
+                  "variant": "jk3sp",
+                  "chain": [
+                    "presentation.bolt-flight.sp.1"
+                  ],
+                  "axes": [
+                    "behavior",
+                    "callTree",
+                    "structure"
+                  ],
+                  "runtime": true
+                }
+              ],
+              "previous": [
+                {
+                  "file": "src/game/jkx/weapon/BoltProjectile.cpp",
+                  "function": "jkxBoltProjectile::Present",
+                  "usr": "c:@S@jkxBoltProjectile@F@Present#",
+                  "kind": "CXXMethod",
+                  "context": [],
+                  "line": 344,
+                  "column": 1,
+                  "endLine": 359,
+                  "endColumn": 2,
+                  "provisional": false,
+                  "fingerprint": "fa28c012cf7e5705156329b0c750fee633e24fc3d5dc139908ab718d38724d0e",
+                  "structure": "5b24242b3b3c5da5d2bbb2f68843472f0a7a706e8e5469e1681abfbe0f989958",
+                  "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "guards": [],
+                  "dependencies": [
+                    {
+                      "kind": "Member",
+                      "name": "Present",
+                      "usr": "c:@S@idEntity@F@Present#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "state",
+                      "usr": "c:@S@idProjectile@FI@state"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "LAUNCHED",
+                      "usr": "c:@S@idProjectile@EA@projectileState_t@LAUNCHED"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "IsHidden",
+                      "usr": "c:@S@idEntity@F@IsHidden#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Clear",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@F@Clear#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "visual",
+                      "usr": "c:@S@jkxBoltProjectile@FI@visual"
+                    },
+                    {
+                      "kind": "CXXConstruct",
+                      "name": "idVec3",
+                      "usr": "c:@S@idEntity@F@GetPhysics#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetLinearVelocity",
+                      "usr": "c:@S@idPhysics@F@GetLinearVelocity#I#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetPhysics",
+                      "usr": "c:@S@idEntity@F@GetPhysics#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Normalize",
+                      "usr": "c:@S@idVec3@F@Normalize#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "direction",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Clear",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@F@Clear#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "visual",
+                      "usr": "c:@S@jkxBoltProjectile@FI@visual"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetBool",
+                      "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "Present",
+                      "usr": "c:@S@jkxBoltProjectile@F@Present#&$@S@jkxBoltProjectile@S@presentation_t#I#*1C#I#b#I#&1$@S@idVec3#S3_#S"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "visual",
+                      "usr": "c:@S@jkxBoltProjectile@FI@visual"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "entityNumber",
+                      "usr": "c:@S@idEntity@FI@entityNumber"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetString",
+                      "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "key",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInt",
+                      "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "UsesBlasterImpact",
+                      "usr": "c:@N@jk2"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "time",
+                      "usr": "c:@S@idGameLocal@FI@time"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInt",
+                      "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetOrigin",
+                      "usr": "c:@S@idPhysics@F@GetOrigin#I#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetPhysics",
+                      "usr": "c:@S@idEntity@F@GetPhysics#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "direction",
+                      "usr": ""
+                    }
+                  ]
+                }
+              ]
             }
           ]
         },
@@ -25704,9 +26079,9 @@
                 "usr": "c:@S@jkxBoltProjectile@F@Launch#&1$@S@idVec3#S0_#S0_#f#f#",
                 "kind": "CXXMethod",
                 "context": [],
-                "line": 172,
+                "line": 173,
                 "column": 1,
-                "endLine": 233,
+                "endLine": 234,
                 "endColumn": 2,
                 "provisional": false,
                 "fingerprint": "dffd6a06537af71462befa83d40aa48a7206aed44803b9fd3a1887c76d3835bd",
@@ -26496,9 +26871,9 @@
                 "usr": "c:@S@jkxBoltProjectile@F@RestartBlasterTrail#",
                 "kind": "CXXMethod",
                 "context": [],
-                "line": 286,
+                "line": 287,
                 "column": 1,
-                "endLine": 299,
+                "endLine": 300,
                 "endColumn": 2,
                 "provisional": false,
                 "fingerprint": "f23af8a657ccf1686e8ea5a65fce3c1f436fc1a9dcee584e153a8c1fd2045991",
@@ -26633,9 +27008,9 @@
                 "usr": "c:@S@jkxBoltProjectile@F@Present#&$@S@jkxBoltProjectile@S@presentation_t#I#*1C#I#b#I#&1$@S@idVec3#S3_#S",
                 "kind": "CXXMethod",
                 "context": [],
-                "line": 361,
+                "line": 364,
                 "column": 1,
-                "endLine": 408,
+                "endLine": 412,
                 "endColumn": 2,
                 "provisional": false,
                 "fingerprint": "1f5d28914b06d997cf66f0cd16cd1bde849d503265616ffe6cae0552f937f5ae",
@@ -27407,6 +27782,1717 @@
                 ]
               }
             }
+          ],
+          "history": [
+            {
+              "notes": "Rechecked flight mode, normalization fallback and tail restart on both titles. The MP overload retains its original direction.",
+              "evidence": "jkx-presentation-source-inventory.md#sp-bryar-flight",
+              "impacts": [],
+              "previous": [
+                {
+                  "file": "src/game/jkx/weapon/BoltProjectile.cpp",
+                  "function": "jkxBoltProjectile::Launch",
+                  "usr": "c:@S@jkxBoltProjectile@F@Launch#&1$@S@idVec3#S0_#S0_#f#f#",
+                  "kind": "CXXMethod",
+                  "context": [],
+                  "line": 172,
+                  "column": 1,
+                  "endLine": 233,
+                  "endColumn": 2,
+                  "provisional": false,
+                  "fingerprint": "dffd6a06537af71462befa83d40aa48a7206aed44803b9fd3a1887c76d3835bd",
+                  "structure": "3b3baec159b14a8be5058b14c8cad0aff073cbb7ef036df05d48bfdb0075e5e6",
+                  "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "guards": [],
+                  "dependencies": [
+                    {
+                      "kind": "Member",
+                      "name": "SetInt",
+                      "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "time",
+                      "usr": "c:@S@idGameLocal@FI@time"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "isClient",
+                      "usr": "c:@S@idGameLocal@FI@isClient"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInt",
+                      "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "damagePower",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "SetBool",
+                      "usr": "c:@S@idDict@F@SetBool#*1C#b#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "charge",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetString",
+                      "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetBool",
+                      "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "SetInt",
+                      "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "SetFloat",
+                      "usr": "c:@S@idDict@F@SetFloat#*1C#f#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "SetBool",
+                      "usr": "c:@S@idDict@F@SetBool#*1C#b#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Set",
+                      "usr": "c:@S@idDict@F@Set#*1C#S0_#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "operator idEntity *",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "owner",
+                      "usr": "c:@S@idProjectile@FI@owner"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "IsType",
+                      "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator->",
+                      "usr": "c:@ST>1#T@idEntityPtr@F@operator->#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "owner",
+                      "usr": "c:@S@idProjectile@FI@owner"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "Type",
+                      "usr": "c:@S@idPlayer"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "Icmp",
+                      "usr": "c:@S@idStr"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetString",
+                      "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInteger",
+                      "usr": "c:@S@idCVar@F@GetInteger#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "g_skill",
+                      "usr": "c:@g_skill"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "damagePower",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "skill",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "skill",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "IsBlasterBolt",
+                      "usr": "c:@N@jk2"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "rifle",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "IsBryarBolt",
+                      "usr": "c:@N@jk2"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "SetBool",
+                      "usr": "c:@S@idDict@F@SetBool#*1C#b#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "SetBool",
+                      "usr": "c:@S@idDict@F@SetBool#*1C#b#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "operator idEntity *",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "owner",
+                      "usr": "c:@S@idProjectile@FI@owner"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "IsType",
+                      "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator->",
+                      "usr": "c:@ST>1#T@idEntityPtr@F@operator->#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "owner",
+                      "usr": "c:@S@idProjectile@FI@owner"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "Type",
+                      "usr": "c:@S@idPlayer"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInteger",
+                      "usr": "c:@S@idCVar@F@GetInteger#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "g_skill",
+                      "usr": "c:@g_skill"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "rifle",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Set",
+                      "usr": "c:@S@idDict@F@Set#*1C#S0_#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "npc",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "damage",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "npc",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "skill",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "skill",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "FindEntityDefDict",
+                      "usr": "c:@S@idGameLocal@F@FindEntityDefDict#*1C#b#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetString",
+                      "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "base",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInt",
+                      "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "base",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "damagePower",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "damage",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInt",
+                      "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "base",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "speed",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "npc",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "skill",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "npc",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Set",
+                      "usr": "c:@S@idDict@F@Set#*1C#S0_#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "SetBool",
+                      "usr": "c:@S@idDict@F@SetBool#*1C#b#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetString",
+                      "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Set",
+                      "usr": "c:@S@idDict@F@Set#*1C#S0_#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "npc",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "alternate",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "SetInt",
+                      "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "ClampInt",
+                      "usr": "c:@S@idMath"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "charge",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GameVariant",
+                      "usr": "c:@S@idGameLocal@F@GameVariant#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "JK3MP",
+                      "usr": "c:@N@jkx"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "npc",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "speed",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "pistolSpeedJK3MP",
+                      "usr": "c:@N@jkx"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "damage",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "PistolDamageJK3MP",
+                      "usr": "c:@N@jkx"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "alternate",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInt",
+                      "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "FindEntityDefDict",
+                      "usr": "c:@S@idGameLocal@F@FindEntityDefDict#*1C#b#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetString",
+                      "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "base",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInt",
+                      "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "base",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "damagePower",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "damage",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInt",
+                      "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "base",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "damage",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInt",
+                      "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "SetFloat",
+                      "usr": "c:@S@idDict@F@SetFloat#*1C#f#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "speed",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "operator idEntity *",
+                      "usr": "c:@S@idVec3"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "owner",
+                      "usr": "c:@S@idProjectile@FI@owner"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "TraceSetStart",
+                      "usr": "c:@S@jkxBoltProjectile@F@TraceSetStart#&$@S@idEntity#&1$@S@idVec3#S"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "operator idEntity *",
+                      "usr": "c:@S@jkxBoltProjectile@F@TraceSetStart#&$@S@idEntity#&1$@S@idVec3#S"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "owner",
+                      "usr": "c:@S@idProjectile@FI@owner"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "start",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "CXXConstruct",
+                      "name": "idVec3",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "start",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Launch",
+                      "usr": "c:@S@idProjectile@F@Launch#&1$@S@idVec3#S0_#S0_#f#f#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "muzzle",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "direction",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "vec3_origin",
+                      "usr": "c:@vec3_origin"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "timeSinceFire",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "damagePower",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetBool",
+                      "usr": "c:@S@idCVar@F@GetBool#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "g_debugWeapon",
+                      "usr": "c:@g_debugWeapon"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Printf",
+                      "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "rifle",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "time",
+                      "usr": "c:@S@idGameLocal@FI@time"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "operator idEntity *",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "owner",
+                      "usr": "c:@S@idProjectile@FI@owner"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetName",
+                      "usr": "c:@S@idEntity@F@GetName#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator->",
+                      "usr": "c:@ST>1#T@idEntityPtr@F@operator->#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "owner",
+                      "usr": "c:@S@idProjectile@FI@owner"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Length",
+                      "usr": "c:@S@idVec3@F@Length#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetLinearVelocity",
+                      "usr": "c:@S@idPhysics@F@GetLinearVelocity#I#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetPhysics",
+                      "usr": "c:@S@idEntity@F@GetPhysics#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "damage",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Launch",
+                      "usr": "c:@S@idProjectile@F@Launch#&1$@S@idVec3#S0_#S0_#f#f#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "start",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "direction",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "pushVelocity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "timeSinceFire",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "damagePower",
+                      "usr": ""
+                    }
+                  ]
+                },
+                {
+                  "file": "src/game/jkx/weapon/BoltProjectile.cpp",
+                  "function": "jkxBoltProjectile::RestartBlasterTrail",
+                  "usr": "c:@S@jkxBoltProjectile@F@RestartBlasterTrail#",
+                  "kind": "CXXMethod",
+                  "context": [],
+                  "line": 286,
+                  "column": 1,
+                  "endLine": 299,
+                  "endColumn": 2,
+                  "provisional": false,
+                  "fingerprint": "f23af8a657ccf1686e8ea5a65fce3c1f436fc1a9dcee584e153a8c1fd2045991",
+                  "structure": "79956011ff1d0e36b01af7593b191ab5cb31ffc29b698da85906026ddb584faf",
+                  "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "guards": [],
+                  "dependencies": [
+                    {
+                      "kind": "DeclRef",
+                      "name": "UsesBlasterImpact",
+                      "usr": "c:@N@jk2"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "SetInt",
+                      "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "time",
+                      "usr": "c:@S@idGameLocal@FI@time"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "operator idEntity *",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "owner",
+                      "usr": "c:@S@idProjectile@FI@owner"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "IsType",
+                      "usr": "c:@S@idClass@F@IsType#*1$@S@idTypeInfo#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator->",
+                      "usr": "c:@ST>1#T@idEntityPtr@F@operator->#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "owner",
+                      "usr": "c:@S@idProjectile@FI@owner"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "Type",
+                      "usr": "c:@S@idPlayer"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "IsBlasterBolt",
+                      "usr": "c:@N@jk2"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Set",
+                      "usr": "c:@S@idDict@F@Set#*1C#S0_#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "npc",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetString",
+                      "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Set",
+                      "usr": "c:@S@idDict@F@Set#*1C#S0_#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "npc",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "primary",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Clear",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@F@Clear#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "visual",
+                      "usr": "c:@S@jkxBoltProjectile@FI@visual"
+                    }
+                  ]
+                },
+                {
+                  "file": "src/game/jkx/weapon/BoltProjectile.cpp",
+                  "function": "jkxBoltProjectile::Present",
+                  "usr": "c:@S@jkxBoltProjectile@F@Present#&$@S@jkxBoltProjectile@S@presentation_t#I#*1C#I#b#I#&1$@S@idVec3#S3_#S",
+                  "kind": "CXXMethod",
+                  "context": [],
+                  "line": 361,
+                  "column": 1,
+                  "endLine": 408,
+                  "endColumn": 2,
+                  "provisional": false,
+                  "fingerprint": "1f5d28914b06d997cf66f0cd16cd1bde849d503265616ffe6cae0552f937f5ae",
+                  "structure": "294e4c4c6740e9f41054b3645e45ce2833e9279cf131dff25bbc1970ade3b7da",
+                  "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "guards": [],
+                  "dependencies": [
+                    {
+                      "kind": "Member",
+                      "name": "layerCount",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@FI@layerCount"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "visual",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "ReadLayers",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@F@ReadLayers#*1C#I#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "visual",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "profile",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "charge",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetLocalPlayer",
+                      "usr": "c:@S@idGameLocal@F@GetLocalPlayer#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "viewer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetRenderView",
+                      "usr": "c:@S@idPlayer@F@GetRenderView#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "viewer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "blaster",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "ClampFloat",
+                      "usr": "c:@S@idMath"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "age",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "ClampFloat",
+                      "usr": "c:@S@idMath"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "age",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "index",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "layerCount",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@FI@layerCount"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "visual",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "index",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "layers",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@FI@layers"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "visual",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "index",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "entityNum",
+                      "usr": "c:@S@renderEntity_s@FI@entityNum"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entityNumber",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator=",
+                      "usr": "c:@S@idMat3@F@operator=#&1$@S@idMat3#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "axis",
+                      "usr": "c:@S@renderEntity_s@FI@axis"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "sprite",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@sprite"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "view",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "viewaxis",
+                      "usr": "c:@S@renderView_s@FI@viewaxis"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "view",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "mat3_identity",
+                      "usr": "c:@mat3_identity"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator=",
+                      "usr": "c:@S@idVec3@F@operator=#&1$@S@idVec3#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "origin",
+                      "usr": "c:@S@renderEntity_s@FI@origin"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator+",
+                      "usr": "c:@S@idVec3@F@operator+#&1$@S@idVec3#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "origin",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator*",
+                      "usr": "c:@S@idVec3@F@operator*#f#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "direction",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "x",
+                      "usr": "c:@S@idVec3@FI@x"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "extent",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@extent"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "scale",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "hModel",
+                      "usr": "c:@S@renderEntity_s@FI@hModel"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "FindModel",
+                      "usr": "c:@S@idRenderModelManager@F@FindModel#*1C#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "renderModelManager",
+                      "usr": "c:@renderModelManager"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "sprite",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@sprite"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "customShader",
+                      "usr": "c:@S@renderEntity_s@FI@customShader"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "material",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@material"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "noShadow",
+                      "usr": "c:@S@renderEntity_s@FI@noShadow"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "noSelfShadow",
+                      "usr": "c:@S@renderEntity_s@FI@noSelfShadow"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "channel",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "channel",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "shaderParms",
+                      "usr": "c:@S@renderEntity_s@FI@shaderParms"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "channel",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator[]",
+                      "usr": "c:@S@idVec4@F@operator[]#I#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "color",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@color"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "channel",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Zero",
+                      "usr": "c:@S@idBounds@F@Zero#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "bounds",
+                      "usr": "c:@S@renderEntity_s@FI@bounds"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "sprite",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@sprite"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "shaderParms",
+                      "usr": "c:@S@renderEntity_s@FI@shaderParms"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "SHADERPARM_SPRITE_WIDTH",
+                      "usr": "c:RenderWorld.h@SHADERPARM_SPRITE_WIDTH"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "z",
+                      "usr": "c:@S@idVec3@FI@z"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "extent",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@extent"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "shaderParms",
+                      "usr": "c:@S@renderEntity_s@FI@shaderParms"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "SHADERPARM_SPRITE_HEIGHT",
+                      "usr": "c:RenderWorld.h@SHADERPARM_SPRITE_HEIGHT"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "z",
+                      "usr": "c:@S@idVec3@FI@z"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "extent",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@extent"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator+",
+                      "usr": "c:@S@idVec3@F@operator+#&1$@S@idVec3#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "origin",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator*",
+                      "usr": "c:@S@idVec3@F@operator*#f#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "direction",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "y",
+                      "usr": "c:@S@idVec3@FI@y"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "extent",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@extent"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "scale",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "AddPoint",
+                      "usr": "c:@S@idBounds@F@AddPoint#&1$@S@idVec3#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "bounds",
+                      "usr": "c:@S@renderEntity_s@FI@bounds"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator-",
+                      "usr": "c:@S@idVec3@F@operator-#&1$@S@idVec3#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "end",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "origin",
+                      "usr": "c:@S@renderEntity_s@FI@origin"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "shaderParms",
+                      "usr": "c:@S@renderEntity_s@FI@shaderParms"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "SHADERPARM_BEAM_WIDTH",
+                      "usr": "c:RenderWorld.h@SHADERPARM_BEAM_WIDTH"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "z",
+                      "usr": "c:@S@idVec3@FI@z"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "extent",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@extent"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "axis",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "axis",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "shaderParms",
+                      "usr": "c:@S@renderEntity_s@FI@shaderParms"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "SHADERPARM_BEAM_END_X",
+                      "usr": "c:RenderWorld.h@SHADERPARM_BEAM_END_X"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "axis",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator[]",
+                      "usr": "c:@S@idVec3@F@operator[]#I#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "end",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "axis",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "ExpandSelf",
+                      "usr": "c:@S@idBounds@F@ExpandSelf#f#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "bounds",
+                      "usr": "c:@S@renderEntity_s@FI@bounds"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "z",
+                      "usr": "c:@S@idVec3@FI@z"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "extent",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@extent"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "handle",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@handle"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "handle",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@handle"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "AddEntityDef",
+                      "usr": "c:@S@idRenderWorld@F@AddEntityDef#*1$@S@renderEntity_s#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameRenderWorld",
+                      "usr": "c:@gameRenderWorld"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "index",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "handle",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@handle"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "isClient",
+                      "usr": "c:@S@idGameLocal@FI@isClient"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetCVarBool",
+                      "usr": "c:@S@idCVarSystem@F@GetCVarBool#*1C#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "cvarSystem",
+                      "usr": "c:@cvarSystem"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Printf",
+                      "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entityNumber",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetSpawnId",
+                      "usr": "c:@S@idGameLocal@F@GetSpawnId#*1$@S@idEntity#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "entities",
+                      "usr": "c:@S@idGameLocal@FI@entities"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entityNumber",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "profile",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "layerCount",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@FI@layerCount"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "visual",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "UpdateEntityDef",
+                      "usr": "c:@S@idRenderWorld@F@UpdateEntityDef#I#*1$@S@renderEntity_s#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameRenderWorld",
+                      "usr": "c:@gameRenderWorld"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "handle",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@handle"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    }
+                  ]
+                }
+              ]
+            }
           ]
         },
         {
@@ -27433,9 +29519,9 @@
                 "usr": "c:@S@jkxBoltProjectile@S@presentation_t@F@ReadLayers#*1C#I#",
                 "kind": "CXXMethod",
                 "context": [],
-                "line": 312,
+                "line": 313,
                 "column": 1,
-                "endLine": 342,
+                "endLine": 343,
                 "endColumn": 2,
                 "provisional": false,
                 "fingerprint": "01fbebddaf0e0c631ec07960f8ccfa67fabb807fbb0b51de746d1e758e43ef6c",
@@ -27905,13 +29991,13 @@
                 "usr": "c:@S@jkxBoltProjectile@F@Present#",
                 "kind": "CXXMethod",
                 "context": [],
-                "line": 344,
+                "line": 345,
                 "column": 1,
-                "endLine": 359,
+                "endLine": 362,
                 "endColumn": 2,
                 "provisional": false,
-                "fingerprint": "fa28c012cf7e5705156329b0c750fee633e24fc3d5dc139908ab718d38724d0e",
-                "structure": "5b24242b3b3c5da5d2bbb2f68843472f0a7a706e8e5469e1681abfbe0f989958",
+                "fingerprint": "da45ad304ea80223e39d9ff7a104ea70706a55640fa8649d4fcd41a615c5bd9f",
+                "structure": "350a3a6f412d805402d7286462737193ad97efd202df8b444851c1a8c9ea7f24",
                 "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
                 "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
                 "guards": [],
@@ -27955,6 +30041,66 @@
                     "kind": "Member",
                     "name": "GetLinearVelocity",
                     "usr": "c:@S@idPhysics@F@GetLinearVelocity#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetPhysics",
+                    "usr": "c:@S@idEntity@F@GetPhysics#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "UsesBlasterImpact",
+                    "usr": "c:@N@jk2"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "blaster",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "isMultiplayer",
+                    "usr": "c:@S@idGameLocal@FI@isMultiplayer"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator=",
+                    "usr": "c:@S@idVec3@F@operator=#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "direction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BoltFlightDirection",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "direction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@S@idMat3@F@operator[]#I#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetAxis",
+                    "usr": "c:@S@idPhysics@F@GetAxis#I#1"
                   },
                   {
                     "kind": "Member",
@@ -28033,8 +30179,8 @@
                   },
                   {
                     "kind": "DeclRef",
-                    "name": "UsesBlasterImpact",
-                    "usr": "c:@N@jk2"
+                    "name": "blaster",
+                    "usr": ""
                   },
                   {
                     "kind": "Member",
@@ -28082,9 +30228,9 @@
                 "usr": "c:@S@jkxBoltProjectile@F@Present#&$@S@jkxBoltProjectile@S@presentation_t#I#*1C#I#b#I#&1$@S@idVec3#S3_#S",
                 "kind": "CXXMethod",
                 "context": [],
-                "line": 361,
+                "line": 364,
                 "column": 1,
-                "endLine": 408,
+                "endLine": 412,
                 "endColumn": 2,
                 "provisional": false,
                 "fingerprint": "1f5d28914b06d997cf66f0cd16cd1bde849d503265616ffe6cae0552f937f5ae",
@@ -28856,13 +31002,1523 @@
                 ]
               }
             }
+          ],
+          "history": [
+            {
+              "notes": "Rechecked flight mode, normalization fallback and tail restart on both titles. The MP overload retains its original direction.",
+              "evidence": "jkx-presentation-source-inventory.md#sp-bryar-flight",
+              "impacts": [
+                {
+                  "id": "presentation.bolt-flight",
+                  "variant": "jk2sp",
+                  "chain": [
+                    "presentation.bolt-flight.sp.3"
+                  ],
+                  "axes": [
+                    "behavior",
+                    "callTree",
+                    "structure"
+                  ],
+                  "runtime": true
+                },
+                {
+                  "id": "presentation.bolt-flight",
+                  "variant": "jk2sp",
+                  "chain": [
+                    "presentation.bolt-flight.sp.3",
+                    "presentation.bolt-flight.sp.1"
+                  ],
+                  "axes": [
+                    "behavior",
+                    "callTree"
+                  ],
+                  "runtime": true
+                },
+                {
+                  "id": "presentation.bolt-flight",
+                  "variant": "jk2sp",
+                  "chain": [
+                    "presentation.bolt-flight.sp.3",
+                    "presentation.bolt-flight.sp.2"
+                  ],
+                  "axes": [
+                    "behavior",
+                    "callTree"
+                  ],
+                  "runtime": true
+                },
+                {
+                  "id": "presentation.bolt-flight",
+                  "variant": "jk3sp",
+                  "chain": [
+                    "presentation.bolt-flight.sp.3"
+                  ],
+                  "axes": [
+                    "behavior",
+                    "callTree",
+                    "structure"
+                  ],
+                  "runtime": true
+                },
+                {
+                  "id": "presentation.bolt-flight",
+                  "variant": "jk3sp",
+                  "chain": [
+                    "presentation.bolt-flight.sp.3",
+                    "presentation.bolt-flight.sp.1"
+                  ],
+                  "axes": [
+                    "behavior",
+                    "callTree"
+                  ],
+                  "runtime": true
+                },
+                {
+                  "id": "presentation.bolt-flight",
+                  "variant": "jk3sp",
+                  "chain": [
+                    "presentation.bolt-flight.sp.3",
+                    "presentation.bolt-flight.sp.2"
+                  ],
+                  "axes": [
+                    "behavior",
+                    "callTree"
+                  ],
+                  "runtime": true
+                }
+              ],
+              "previous": [
+                {
+                  "file": "src/game/jkx/weapon/BoltProjectile.cpp",
+                  "function": "jkxBoltProjectile::presentation_t::ReadLayers",
+                  "usr": "c:@S@jkxBoltProjectile@S@presentation_t@F@ReadLayers#*1C#I#",
+                  "kind": "CXXMethod",
+                  "context": [],
+                  "line": 312,
+                  "column": 1,
+                  "endLine": 342,
+                  "endColumn": 2,
+                  "provisional": false,
+                  "fingerprint": "01fbebddaf0e0c631ec07960f8ccfa67fabb807fbb0b51de746d1e758e43ef6c",
+                  "structure": "65d3f39f28fb2c01ff3b2ed96169f575dcf7d5c265a235dc74d8ed02d682f5e4",
+                  "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "guards": [],
+                  "dependencies": [
+                    {
+                      "kind": "Member",
+                      "name": "layerCount",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@FI@layerCount"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "FindEntityDefDict",
+                      "usr": "c:@S@idGameLocal@F@FindEntityDefDict#*1C#b#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "name",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "profile",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInt",
+                      "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "profile",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "count",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "count",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "MAX_BOLT_LAYERS",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@MAX_BOLT_LAYERS"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Warning",
+                      "usr": "c:@S@idGameLocal@F@Warning#*1C.#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "name",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "index",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "count",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "index",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "layers",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@FI@layers"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "index",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator=",
+                      "usr": "c:@S@idVec3@F@operator=#&1$@S@idVec3#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "extent",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@extent"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetVector",
+                      "usr": "c:@S@idDict@F@GetVector#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "profile",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "va",
+                      "usr": "c:@F@va#*1C.#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "index",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator=",
+                      "usr": "c:@S@idVec4@F@operator=#&&$@S@idVec4#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "color",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@color"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetVec4",
+                      "usr": "c:@S@idDict@F@GetVec4#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "profile",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "va",
+                      "usr": "c:@F@va#*1C.#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "index",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "sprite",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@sprite"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetBool",
+                      "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "profile",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "va",
+                      "usr": "c:@F@va#*1C.#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "index",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "material",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@material"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "FindMaterial",
+                      "usr": "c:@S@idDeclManager@F@FindMaterial#*1C#b#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "declManager",
+                      "usr": "c:@declManager"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetString",
+                      "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "profile",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "va",
+                      "usr": "c:@F@va#*1C.#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "index",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "material",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@material"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "z",
+                      "usr": "c:@S@idVec3@FI@z"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "extent",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@extent"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "z",
+                      "usr": "c:@S@idVec3@FI@z"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "extent",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@extent"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "Fabs",
+                      "usr": "c:@S@idMath"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "x",
+                      "usr": "c:@S@idVec3@FI@x"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "extent",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@extent"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "Fabs",
+                      "usr": "c:@S@idMath"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "y",
+                      "usr": "c:@S@idVec3@FI@y"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "extent",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@extent"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "sprite",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@sprite"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "x",
+                      "usr": "c:@S@idVec3@FI@x"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "extent",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@extent"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "y",
+                      "usr": "c:@S@idVec3@FI@y"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "extent",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@extent"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Warning",
+                      "usr": "c:@S@idGameLocal@F@Warning#*1C.#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "index",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "name",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "layerCount",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@FI@layerCount"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "count",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "count",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "charge",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "unit",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "Min",
+                      "usr": "c:@FT@>1#TMin#t0.0#S0_#S0_#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "charge",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "unit",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator=",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@F@operator=#&1$@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "layers",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@FI@layers"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "layerCount",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@FI@layerCount"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "layers",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@FI@layers"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator=",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@F@operator=#&1$@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "layers",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@FI@layers"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "layerCount",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@FI@layerCount"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "layers",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@FI@layers"
+                    }
+                  ]
+                },
+                {
+                  "file": "src/game/jkx/weapon/BoltProjectile.cpp",
+                  "function": "jkxBoltProjectile::Present",
+                  "usr": "c:@S@jkxBoltProjectile@F@Present#",
+                  "kind": "CXXMethod",
+                  "context": [],
+                  "line": 344,
+                  "column": 1,
+                  "endLine": 359,
+                  "endColumn": 2,
+                  "provisional": false,
+                  "fingerprint": "fa28c012cf7e5705156329b0c750fee633e24fc3d5dc139908ab718d38724d0e",
+                  "structure": "5b24242b3b3c5da5d2bbb2f68843472f0a7a706e8e5469e1681abfbe0f989958",
+                  "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "guards": [],
+                  "dependencies": [
+                    {
+                      "kind": "Member",
+                      "name": "Present",
+                      "usr": "c:@S@idEntity@F@Present#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "state",
+                      "usr": "c:@S@idProjectile@FI@state"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "LAUNCHED",
+                      "usr": "c:@S@idProjectile@EA@projectileState_t@LAUNCHED"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "IsHidden",
+                      "usr": "c:@S@idEntity@F@IsHidden#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Clear",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@F@Clear#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "visual",
+                      "usr": "c:@S@jkxBoltProjectile@FI@visual"
+                    },
+                    {
+                      "kind": "CXXConstruct",
+                      "name": "idVec3",
+                      "usr": "c:@S@idEntity@F@GetPhysics#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetLinearVelocity",
+                      "usr": "c:@S@idPhysics@F@GetLinearVelocity#I#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetPhysics",
+                      "usr": "c:@S@idEntity@F@GetPhysics#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Normalize",
+                      "usr": "c:@S@idVec3@F@Normalize#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "direction",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Clear",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@F@Clear#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "visual",
+                      "usr": "c:@S@jkxBoltProjectile@FI@visual"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetBool",
+                      "usr": "c:@S@idDict@F@GetBool#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "Present",
+                      "usr": "c:@S@jkxBoltProjectile@F@Present#&$@S@jkxBoltProjectile@S@presentation_t#I#*1C#I#b#I#&1$@S@idVec3#S3_#S"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "visual",
+                      "usr": "c:@S@jkxBoltProjectile@FI@visual"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "entityNumber",
+                      "usr": "c:@S@idEntity@FI@entityNumber"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetString",
+                      "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "key",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInt",
+                      "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "UsesBlasterImpact",
+                      "usr": "c:@N@jk2"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "time",
+                      "usr": "c:@S@idGameLocal@FI@time"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetInt",
+                      "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetOrigin",
+                      "usr": "c:@S@idPhysics@F@GetOrigin#I#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetPhysics",
+                      "usr": "c:@S@idEntity@F@GetPhysics#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "direction",
+                      "usr": ""
+                    }
+                  ]
+                },
+                {
+                  "file": "src/game/jkx/weapon/BoltProjectile.cpp",
+                  "function": "jkxBoltProjectile::Present",
+                  "usr": "c:@S@jkxBoltProjectile@F@Present#&$@S@jkxBoltProjectile@S@presentation_t#I#*1C#I#b#I#&1$@S@idVec3#S3_#S",
+                  "kind": "CXXMethod",
+                  "context": [],
+                  "line": 361,
+                  "column": 1,
+                  "endLine": 408,
+                  "endColumn": 2,
+                  "provisional": false,
+                  "fingerprint": "1f5d28914b06d997cf66f0cd16cd1bde849d503265616ffe6cae0552f937f5ae",
+                  "structure": "294e4c4c6740e9f41054b3645e45ce2833e9279cf131dff25bbc1970ade3b7da",
+                  "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "guards": [],
+                  "dependencies": [
+                    {
+                      "kind": "Member",
+                      "name": "layerCount",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@FI@layerCount"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "visual",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "ReadLayers",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@F@ReadLayers#*1C#I#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "visual",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "profile",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "charge",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetLocalPlayer",
+                      "usr": "c:@S@idGameLocal@F@GetLocalPlayer#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "viewer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetRenderView",
+                      "usr": "c:@S@idPlayer@F@GetRenderView#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "viewer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "blaster",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "ClampFloat",
+                      "usr": "c:@S@idMath"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "age",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "ClampFloat",
+                      "usr": "c:@S@idMath"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "age",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "index",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "layerCount",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@FI@layerCount"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "visual",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "index",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "layers",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@FI@layers"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "visual",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "index",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "entityNum",
+                      "usr": "c:@S@renderEntity_s@FI@entityNum"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entityNumber",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator=",
+                      "usr": "c:@S@idMat3@F@operator=#&1$@S@idMat3#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "axis",
+                      "usr": "c:@S@renderEntity_s@FI@axis"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "sprite",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@sprite"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "view",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "viewaxis",
+                      "usr": "c:@S@renderView_s@FI@viewaxis"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "view",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "mat3_identity",
+                      "usr": "c:@mat3_identity"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator=",
+                      "usr": "c:@S@idVec3@F@operator=#&1$@S@idVec3#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "origin",
+                      "usr": "c:@S@renderEntity_s@FI@origin"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator+",
+                      "usr": "c:@S@idVec3@F@operator+#&1$@S@idVec3#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "origin",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator*",
+                      "usr": "c:@S@idVec3@F@operator*#f#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "direction",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "x",
+                      "usr": "c:@S@idVec3@FI@x"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "extent",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@extent"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "scale",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "hModel",
+                      "usr": "c:@S@renderEntity_s@FI@hModel"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "FindModel",
+                      "usr": "c:@S@idRenderModelManager@F@FindModel#*1C#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "renderModelManager",
+                      "usr": "c:@renderModelManager"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "sprite",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@sprite"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "customShader",
+                      "usr": "c:@S@renderEntity_s@FI@customShader"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "material",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@material"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "noShadow",
+                      "usr": "c:@S@renderEntity_s@FI@noShadow"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "noSelfShadow",
+                      "usr": "c:@S@renderEntity_s@FI@noSelfShadow"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "channel",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "channel",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "shaderParms",
+                      "usr": "c:@S@renderEntity_s@FI@shaderParms"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "channel",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator[]",
+                      "usr": "c:@S@idVec4@F@operator[]#I#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "color",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@color"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "channel",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Zero",
+                      "usr": "c:@S@idBounds@F@Zero#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "bounds",
+                      "usr": "c:@S@renderEntity_s@FI@bounds"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "sprite",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@sprite"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "shaderParms",
+                      "usr": "c:@S@renderEntity_s@FI@shaderParms"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "SHADERPARM_SPRITE_WIDTH",
+                      "usr": "c:RenderWorld.h@SHADERPARM_SPRITE_WIDTH"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "z",
+                      "usr": "c:@S@idVec3@FI@z"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "extent",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@extent"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "shaderParms",
+                      "usr": "c:@S@renderEntity_s@FI@shaderParms"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "SHADERPARM_SPRITE_HEIGHT",
+                      "usr": "c:RenderWorld.h@SHADERPARM_SPRITE_HEIGHT"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "z",
+                      "usr": "c:@S@idVec3@FI@z"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "extent",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@extent"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator+",
+                      "usr": "c:@S@idVec3@F@operator+#&1$@S@idVec3#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "origin",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator*",
+                      "usr": "c:@S@idVec3@F@operator*#f#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "direction",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "y",
+                      "usr": "c:@S@idVec3@FI@y"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "extent",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@extent"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "scale",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "AddPoint",
+                      "usr": "c:@S@idBounds@F@AddPoint#&1$@S@idVec3#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "bounds",
+                      "usr": "c:@S@renderEntity_s@FI@bounds"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator-",
+                      "usr": "c:@S@idVec3@F@operator-#&1$@S@idVec3#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "end",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "origin",
+                      "usr": "c:@S@renderEntity_s@FI@origin"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "shaderParms",
+                      "usr": "c:@S@renderEntity_s@FI@shaderParms"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "SHADERPARM_BEAM_WIDTH",
+                      "usr": "c:RenderWorld.h@SHADERPARM_BEAM_WIDTH"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "z",
+                      "usr": "c:@S@idVec3@FI@z"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "extent",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@extent"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "axis",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "axis",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "shaderParms",
+                      "usr": "c:@S@renderEntity_s@FI@shaderParms"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "SHADERPARM_BEAM_END_X",
+                      "usr": "c:RenderWorld.h@SHADERPARM_BEAM_END_X"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "axis",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator[]",
+                      "usr": "c:@S@idVec3@F@operator[]#I#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "end",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "axis",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "ExpandSelf",
+                      "usr": "c:@S@idBounds@F@ExpandSelf#f#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "bounds",
+                      "usr": "c:@S@renderEntity_s@FI@bounds"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "z",
+                      "usr": "c:@S@idVec3@FI@z"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "extent",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@extent"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "handle",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@handle"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "handle",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@handle"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "AddEntityDef",
+                      "usr": "c:@S@idRenderWorld@F@AddEntityDef#*1$@S@renderEntity_s#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameRenderWorld",
+                      "usr": "c:@gameRenderWorld"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "index",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "handle",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@handle"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "isClient",
+                      "usr": "c:@S@idGameLocal@FI@isClient"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetCVarBool",
+                      "usr": "c:@S@idCVarSystem@F@GetCVarBool#*1C#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "cvarSystem",
+                      "usr": "c:@cvarSystem"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Printf",
+                      "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entityNumber",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetSpawnId",
+                      "usr": "c:@S@idGameLocal@F@GetSpawnId#*1$@S@idEntity#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "entities",
+                      "usr": "c:@S@idGameLocal@FI@entities"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entityNumber",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "profile",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "layerCount",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@FI@layerCount"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "visual",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "UpdateEntityDef",
+                      "usr": "c:@S@idRenderWorld@F@UpdateEntityDef#I#*1$@S@renderEntity_s#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameRenderWorld",
+                      "usr": "c:@gameRenderWorld"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "handle",
+                      "usr": "c:@S@jkxBoltProjectile@S@presentation_t@S@boltLayer_t@FI@handle"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "layer",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "entity",
+                      "usr": ""
+                    }
+                  ]
+                }
+              ]
+            }
           ]
         }
       ],
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure": {"result": "mixed", "notes": "The two FX callbacks become profile selection, cached layers and presentation on a native projectile.", "evidence": "jkx-presentation-source-inventory.md#sp-bryar-flight", "bindings": {"cgame/cg_ents.cpp:CG_Missile": ["src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::Present@1"], "cgame/FX_BryarPistol.cpp:FX_BryarProjectileThink": ["src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::Launch", "src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::RestartBlasterTrail", "src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::Present@2"], "cgame/FX_BryarPistol.cpp:FX_BryarAltProjectileThink": ["src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::presentation_t::ReadLayers", "src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::Present@1", "src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::Present@2"]}}, "callTree": {"result": "adapted", "notes": "Q4 presents a launched entity instead of scheduling a client missile callback. Both owners share the charged profile.", "evidence": "jkx-presentation-source-inventory.md#sp-bryar-flight"}, "behavior": {"result": "partial", "notes": "Primary owner and 75 ms tail decisions agree. A motionless launched bolt clears its layers instead of using the trajectory fallback.", "evidence": "jkx-presentation-source-inventory.md#sp-bryar-flight"}},
-          "source": ["cgame/cg_ents.cpp:CG_Missile", "cgame/FX_BryarPistol.cpp:FX_BryarProjectileThink", "cgame/FX_BryarPistol.cpp:FX_BryarAltProjectileThink"],
+          "reconciliation": {"structure": {"result": "mixed", "notes": "The two FX callbacks become profile selection, cached layers and presentation on a native projectile.", "evidence": "jkx-presentation-source-inventory.md#sp-bryar-flight", "bindings": {"cgame/cg_ents.cpp:CG_Missile": ["src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::Present@1", "src/game/jkx/weapon/BoltFlight.h:BoltFlightDirection"], "cgame/FX_BryarPistol.cpp:FX_BryarProjectileThink": ["src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::Launch", "src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::RestartBlasterTrail", "src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::Present@2", "src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::Present@1", "src/game/jkx/weapon/BoltFlight.h:BoltFlightDirection"], "cgame/FX_BryarPistol.cpp:FX_BryarAltProjectileThink": ["src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::presentation_t::ReadLayers", "src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::Present@1", "src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::Present@2", "src/game/jkx/weapon/BoltFlight.h:BoltFlightDirection"], "cgame/FX_Blaster.cpp:FX_BlasterProjectileThink": ["src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::Present@1", "src/game/jkx/weapon/BoltFlight.h:BoltFlightDirection"]}}, "callTree": {"result": "adapted", "notes": "Q4 presents a launched entity instead of scheduling a client missile callback. Both owners share the charged profile.", "evidence": "jkx-presentation-source-inventory.md#sp-bryar-flight"}, "behavior": {"result": "partial", "notes": "Both SP bolt families use velocity, then the native flight axis, then up. Primary owner and 75 ms restart agree. Live stationary and reflected orientation are unverified.", "evidence": "jkx-presentation-source-inventory.md#sp-bryar-flight"}},
+          "source": ["cgame/cg_ents.cpp:CG_Missile", "cgame/FX_BryarPistol.cpp:FX_BryarProjectileThink", "cgame/FX_BryarPistol.cpp:FX_BryarAltProjectileThink", "cgame/FX_Blaster.cpp:FX_BlasterProjectileThink"],
           "classification": "common",
           "notes": "The launched world bolt selects a charged profile and extra layers by bolt_charge independently of view ownership. Observer imagery remains unqualified.",
           "status": {
@@ -28894,8 +32550,8 @@
           ]
         },
         "jk3sp": {
-          "reconciliation": {"structure": {"result": "mixed", "notes": "The two FX callbacks become profile selection, cached layers and presentation on a native projectile.", "evidence": "jkx-presentation-source-inventory.md#sp-bryar-flight", "bindings": {"cgame/cg_ents.cpp:CG_Missile": ["src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::Present@1"], "cgame/FX_BryarPistol.cpp:FX_BryarProjectileThink": ["src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::Launch", "src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::RestartBlasterTrail", "src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::Present@2"], "cgame/FX_BryarPistol.cpp:FX_BryarAltProjectileThink": ["src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::presentation_t::ReadLayers", "src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::Present@1", "src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::Present@2"]}}, "callTree": {"result": "adapted", "notes": "Q4 presents a launched entity instead of scheduling a client missile callback. Both owners share the charged profile.", "evidence": "jkx-presentation-source-inventory.md#sp-bryar-flight"}, "behavior": {"result": "partial", "notes": "Primary owner and 75 ms tail decisions agree. A motionless launched bolt clears its layers instead of using the trajectory fallback.", "evidence": "jkx-presentation-source-inventory.md#sp-bryar-flight"}},
-          "source": ["cgame/cg_ents.cpp:CG_Missile", "cgame/FX_BryarPistol.cpp:FX_BryarProjectileThink", "cgame/FX_BryarPistol.cpp:FX_BryarAltProjectileThink"],
+          "reconciliation": {"structure": {"result": "mixed", "notes": "The two FX callbacks become profile selection, cached layers and presentation on a native projectile.", "evidence": "jkx-presentation-source-inventory.md#sp-bryar-flight", "bindings": {"cgame/cg_ents.cpp:CG_Missile": ["src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::Present@1", "src/game/jkx/weapon/BoltFlight.h:BoltFlightDirection"], "cgame/FX_BryarPistol.cpp:FX_BryarProjectileThink": ["src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::Launch", "src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::RestartBlasterTrail", "src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::Present@2", "src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::Present@1", "src/game/jkx/weapon/BoltFlight.h:BoltFlightDirection"], "cgame/FX_BryarPistol.cpp:FX_BryarAltProjectileThink": ["src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::presentation_t::ReadLayers", "src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::Present@1", "src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::Present@2", "src/game/jkx/weapon/BoltFlight.h:BoltFlightDirection"], "cgame/FX_Blaster.cpp:FX_BlasterProjectileThink": ["src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::Present@1", "src/game/jkx/weapon/BoltFlight.h:BoltFlightDirection"]}}, "callTree": {"result": "adapted", "notes": "Q4 presents a launched entity instead of scheduling a client missile callback. Both owners share the charged profile.", "evidence": "jkx-presentation-source-inventory.md#sp-bryar-flight"}, "behavior": {"result": "partial", "notes": "Both SP bolt families use velocity, then the native flight axis, then up. Primary owner and 75 ms restart agree. Live stationary and reflected orientation are unverified.", "evidence": "jkx-presentation-source-inventory.md#sp-bryar-flight"}},
+          "source": ["cgame/cg_ents.cpp:CG_Missile", "cgame/FX_BryarPistol.cpp:FX_BryarProjectileThink", "cgame/FX_BryarPistol.cpp:FX_BryarAltProjectileThink", "cgame/FX_Blaster.cpp:FX_BlasterProjectileThink"],
           "classification": "common",
           "notes": "The live bolt updates its own layers and reads bolt_charge. All charge and observer combinations remain unqualified.",
           "status": {
