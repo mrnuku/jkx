@@ -73,7 +73,7 @@ Each row follows one responsibility from the retail owner through the correspond
 | M16 | Follow a group or track a path | [`CGCam_Follow`](../../references/OpenJK/codeJK2/cgame/cg_camera.cpp#L436), [`CGCam_Track`](../../references/OpenJK/codeJK2/cgame/cg_camera.cpp#L527), [`CGCam_FollowUpdate`](../../references/OpenJK/codeJK2/cgame/cg_camera.cpp#L657), [`CGCam_TrackUpdate`](../../references/OpenJK/codeJK2/cgame/cg_camera.cpp#L878) | [`idThread::Event_CameraGroup`](../../src/game/script/Script_Thread.cpp "idThread::Event_CameraGroup"), [`idThread::Event_CameraFollow`](../../src/game/script/Script_Thread.cpp "idThread::Event_CameraFollow"), [`idThread::Event_CameraTrack`](../../src/game/script/Script_Thread.cpp "idThread::Event_CameraTrack"), [`idCameraView::FollowUpdate`](../../src/game/Camera.cpp "idCameraView::FollowUpdate"), [`idCameraView::TrackUpdate`](../../src/game/Camera.cpp "idCameraView::TrackUpdate") | Follow changes aim using a group center. Track advances camera position along named corners. These are separate operations even when used in the same shot. |
 | M17 | Screen effects and video | [`CGCam_Fade`](../../references/OpenJK/codeJK2/cgame/cg_camera.cpp#L395), [`CGCam_Shake`](../../references/OpenJK/codeJK2/cgame/cg_camera.cpp#L1225) | [`FormatCamera`](../../src/tools/q3converter/Q3Icarus.cpp "FormatCamera"), [`FormatVideo`](../../src/tools/q3converter/Q3Icarus.cpp "FormatVideo"), [`idThread::Event_CameraShake`](../../src/game/script/Script_Thread.cpp "idThread::Event_CameraShake"), [`idThread::Event_VideoPlay`](../../src/game/script/Script_Thread.cpp "idThread::Event_VideoPlay"), [`idThread::Event_VideoFade`](../../src/game/script/Script_Thread.cpp "idThread::Event_VideoFade") | The retail references here cover camera effects. Video playback is a separate JKX presentation event. Shake uses milliseconds at the event boundary. |
 | M18 | Skip and cancel | [`Q3_SetCinematicSkipScript`](../../references/OpenJK/codeJK2/game/Q3_Interface.cpp#L4699) | [`FormatCinematicSkip`](../../src/tools/q3converter/Q3Icarus.cpp "FormatCinematicSkip"), [`idThread::Event_SetCinematicSkipScript`](../../src/game/script/Script_Thread.cpp "idThread::Event_SetCinematicSkipScript"), [`idGameLocal::SetCinematicSkipScript`](../../src/game/Game_local.cpp "idGameLocal::SetCinematicSkipScript"), [`idGameLocal::SkipCinematic`](../../src/game/Game_local.cpp "idGameLocal::SkipCinematic"), [`idThread::CancelCinematicScope`](../../src/game/script/Script_Thread.cpp "idThread::CancelCinematicScope") | Skip registration associates a callback with a scope. The native skip path owns dispatch and cancellation across threads. |
-| M19 | Security panel and camera chain | [`security_panel_use`](../../references/OpenJK/codeJK2/game/g_mover.cpp#L2546), [`SP_misc_camera`](../../references/OpenJK/codeJK2/game/g_misc.cpp#L679), [`G_SetViewEntity`](../../references/OpenJK/codeJK2/game/g_active.cpp#L192) | [`jkxSecurityViewCamera::Event_Use`](../../src/game/jkx/jk2sp/camera/SecurityViewCamera.cpp "jkxSecurityViewCamera::Event_Use"), [`idPlayer::BeginSecurityCamera`](../../src/game/jkx/sp/camera/PlayerViewControl.inl "idPlayer::BeginSecurityCamera"), [`idPlayer::ApplySecurityCameraInput`](../../src/game/jkx/sp/camera/PlayerViewControl.inl "idPlayer::ApplySecurityCameraInput"), [`jkxSecurityViewCamera::NextCamera`](../../src/game/jkx/jk2sp/camera/SecurityViewCamera.cpp "jkxSecurityViewCamera::NextCamera"), [`jkxSecurityViewCamera::NotifyView`](../../src/game/jkx/jk2sp/camera/SecurityViewCamera.cpp "jkxSecurityViewCamera::NotifyView") | A private player view owns interaction. The camera checks availability, supplies its own FOV, and fires the appropriate enter/exit target. Destruction can end the view. |
+| M19 | Security camera chain | [`camera_use`](../../references/OpenJK/codeJK2/game/g_misc.cpp#L554), [`SP_misc_camera`](../../references/OpenJK/codeJK2/game/g_misc.cpp#L679), [`G_SetViewEntity`](../../references/OpenJK/codeJK2/game/g_active.cpp#L192) | [`jkxSecurityViewCamera::Event_Use`](../../src/game/jkx/jk2sp/camera/SecurityViewCamera.cpp "jkxSecurityViewCamera::Event_Use"), [`idPlayer::BeginSecurityCamera`](../../src/game/jkx/sp/camera/PlayerViewControl.inl "idPlayer::BeginSecurityCamera"), [`idPlayer::ApplySecurityCameraInput`](../../src/game/jkx/sp/camera/PlayerViewControl.inl "idPlayer::ApplySecurityCameraInput"), [`jkxSecurityViewCamera::NextCamera`](../../src/game/jkx/jk2sp/camera/SecurityViewCamera.cpp "jkxSecurityViewCamera::NextCamera"), [`jkxSecurityViewCamera::NotifyView`](../../src/game/jkx/jk2sp/camera/SecurityViewCamera.cpp "jkxSecurityViewCamera::NotifyView") | A private player view owns interaction. The camera checks availability, supplies its own FOV, and fires the appropriate enter/exit target. Destruction can end the view. |
 | M20 | View through a controlled actor | [`Q3_SetViewEntity`](../../references/OpenJK/codeJK2/game/Q3_Interface.cpp#L3261), [`G_SetViewEntity`](../../references/OpenJK/codeJK2/game/g_active.cpp#L192), [`G_ClearViewEntity`](../../references/OpenJK/codeJK2/game/g_active.cpp#L166) | [`idPlayer::Event_SetViewEntity`](../../src/game/jkx/sp/camera/PlayerViewControl.inl "idPlayer::Event_SetViewEntity"), [`idPlayer::BeginRemoteView`](../../src/game/jkx/sp/camera/PlayerViewControl.inl "idPlayer::BeginRemoteView"), [`jkxMouseCamera::UpdateCommand`](../../src/game/jkx/jk2sp/camera/MouseCamera.cpp "jkxMouseCamera::UpdateCommand"), [`jkxMouseCamera::GetViewParms`](../../src/game/jkx/jk2sp/camera/MouseCamera.cpp "jkxMouseCamera::GetViewParms"), [`idPlayer::ClearRemoteMouse`](../../src/game/jkx/sp/camera/PlayerViewControl.inl "idPlayer::ClearRemoteMouse") | Player input steers the remote actor through a private camera. View origin follows the target. Exiting restores the player's view independently of world cinematic skip. |
 | M21 | Save and restore active work | [`CSequencer::Save`](../../references/OpenJK/codeJK2/icarus/Sequencer.cpp#L2324), [`CSequencer::Load`](../../references/OpenJK/codeJK2/icarus/Sequencer.cpp#L2410) | [`idThread::Save`](../../src/game/script/Script_Thread.cpp "idThread::Save"), [`idThread::Restore`](../../src/game/script/Script_Thread.cpp "idThread::Restore"), [`jkxScriptRunner::Save`](../../src/game/jkx/sp/script/ScriptRunner.cpp "jkxScriptRunner::Save"), [`jkxMouseCamera::Restore`](../../src/game/jkx/jk2sp/camera/MouseCamera.cpp "jkxMouseCamera::Restore"), [`jkxScore::Restore`](../../src/game/jkx/sp/script/Score.cpp "jkxScore::Restore") | Interpreter scheduling, trigger cooldown, remote orientation and music phase have different serialized owners. Equivalent responsibilities do not imply compatible save formats. |
 | M22 | Brush trigger to mission dispatch | [`Touch_Multi`](../../references/OpenJK/codeJK2/game/g_trigger.cpp#L164), [`multi_trigger_run`](../../references/OpenJK/codeJK2/game/g_trigger.cpp#L61) | [`idTrigger_Multi::Event_Touch`](../../src/game/Trigger.cpp "idTrigger_Multi::Event_Touch"), [`idTrigger_Multi::TriggerAction`](../../src/game/Trigger.cpp "idTrigger_Multi::TriggerAction"), [`idEntity::ActivateNamedTargets`](../../src/game/jkx/sp/script/AffectEvents.inl "idEntity::ActivateNamedTargets") | Physical contact and named script activation can lead to the same target. Trigger gating happens before dispatch. |
@@ -677,3 +677,69 @@ The reviewed campaign shader-frame setter is SP gated. The exclusions concern th
 ### Mission objectives
 
 Campaign objectives and their saves have separate lifetime from MP scoring. SiegeTarget uses replicated match objectives. See mission.relay.mp.1.
+
+### Mission camera
+
+Mapped blocks `mission.camera.sp.1`, `mission.camera.sp.2`, `mission.camera.sp.3`, `mission.camera.sp.4`, `mission.camera.sp.5`, `mission.camera.sp.6`, `mission.camera.sp.7`.
+
+**JK2SP, JK3SP** Enable prepares a cut. Named destinations resolve through reference tags and Academy vectors can enter directly. Move and pan store separate position and angle deadlines. FirstPerson releases tracking. Raven chooses the shorter arc only for an unspecified axis. JKX always chooses that arc, wrapping on an exact tie. Compare a forced long arc and a zero-duration cut before resuming follow.
+
+JKX c8425f78f aligns the camera event names and 2b48d0616 adds Academy vectors. The OpenJK pan delta retains the release direction rule. Academy MP calls CGCam_Anything in icarus/q3_interface.cpp, which only warns.
+
+### Mission camera-follow
+
+Mapped blocks `mission.camera-follow.sp.1`, `mission.camera-follow.sp.2`, `mission.camera-follow.sp.3`, `mission.camera-follow.sp.4`.
+
+**JK2SP, JK3SP** Follow averages subjects and updates angles from the current origin. Track resolves a chain of at most 32 tagged corners and updates the origin before follow adjusts the view axis. Raven can adjust speed to maintain subject distance. JKX derives travel from elapsed time and authored speed. Compare a stopped subject, a moving subject and an interrupted move at a corner.
+
+MX04 remains adjacent. SP_misc_camera_focus and SP_misc_camera_track assign aliases. CGCam_Track looks up a path corner, while SP_cam_point has only disabled code in both releases. Those three candidates do not drive interpolation. OpenJK removes unused slowDown state. Academy MP Follow and Track are warning stubs.
+
+### Mission fade
+
+Mapped blocks `mission.fade.sp.1`.
+
+**JK2SP, JK3SP** Raven sets the destination immediately at zero duration. JKX emits an immediate source fade followed by a timed destination fade in seconds. This preserves the authored endpoints. Check a second fade during the first and distinguish playback fade from a video transition.
+
+The two MP exclusions concern the scripted camera. Native screen effects remain available.
+
+### Mission shake
+
+Mapped blocks `mission.shake.sp.1`.
+
+**JK2SP, JK3SP** The thread validates integral milliseconds and forwards amplitude. The player view caps it at 16, stores the start and duration and perturbs a copy of the active view. The local render sample leaves gameplay random state untouched. Check expiry, a paused menu and a replacement shake. The Academy overload with rumble changes controller feedback only.
+
+JKX 250476fd7 established the camera shake path. Raven Academy cg_camera.cpp lines 1378 and 1395 share visual state. OpenJK removes platform feedback from the compared entry.
+
+### Mission security-view
+
+Mapped blocks `mission.security-view.sp.1`, `mission.security-view.sp.2`, `mission.security-view.sp.3`.
+
+**JK2SP** camera_use selects the next available camera. JKX saves return angles once, keeps the body present and fires target3 on entry and target4 on notified exit. Check destruction during a camera change, repeated use within the debounce and restoration on exit.
+
+**JK3SP** Academy camera_use also enters G_SetViewEntity. JKX security camera Spawn posts removal unless the world is Outcast SP. An Academy camera chain cannot enter this private view. Verify a named camera and exit target without a global cinematic.
+
+M19 now follows g_misc.cpp camera_use at 85f5846 line 533 and d71d53e line 865. The former g_mover.cpp security_panel_use candidate checks and consumes a key. JKX 6521766f1 retains the Outcast spawn gate despite the shared player helper.
+
+### Mission remote-view
+
+Mapped blocks `mission.remote-view.sp.1`, `mission.remote-view.sp.2`, `mission.remote-view.sp.3`.
+
+**JK2SP, JK3SP** Raven restricts the setter to the player and resolves a named view entity. JKX resolves a living visible ground droid and starts a private camera. Clearing restores control without replacing the world cinematic. The target search is narrower than G_SetViewEntity. Compare switching between two droids, a named nondroid and clearing while zoomed.
+
+JKX 8d649d1c3 and ac399e9f7 connect ground-droid navigation to view ownership. Academy MP Q3_SetViewEntity only warns. A class directory alone does not determine the live SP player gate.
+
+### Mission captions
+
+Mapped blocks `mission.captions.sp.1`.
+
+**JK2SP, JK3SP** The retail caption command resolves text and the client draws it on its own schedule. SingleView invokes DrawSubtitles above the HUD. The sound world supplies up to two active cues. Compare overlapping lines, cancellation during camera changes and speaker labeling. Script wait completion is independent of audio visibility.
+
+OpenJK changes the Academy CG_CaptionText signature by dropping y. Q4 history 374080d44 adds speaker labels. JKX supplies line bindings. The presentation mapping does not claim that every cancellation path was heard.
+
+### Mission music
+
+Mapped blocks `mission.music.sp.1`, `mission.music.sp.2`.
+
+**JK2SP, JK3SP** Q3_SetMusicState resolves the authored token. JKX writes music_request on music_controller and polls the selected score profile. Death precedes cinematic override and automatic threat selection. Check a forced action state during an override and the death-to-silence transition. The automatic threat scan is a separate responsibility.
+
+JKX 747bf79d7 names the dynamic update. Academy MP Q3_SetMusicState reports unsupported, independently of native match audio.

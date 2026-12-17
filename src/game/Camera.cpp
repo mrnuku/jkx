@@ -412,6 +412,8 @@ void idCameraView::Pan( const idMat3 &destination, int duration ) {
 	const idAngles to	= destination.ToAngles( );
 	idVec3		   delta;
 	for ( int i = 0; i < 3; ++i ) {
+		// Raven's CGCam_Pan takes the shorter arc on an unspecified axis,
+		// choosing the wrapped arc on a tie. This interface has no direction override.
 		const float direct	= idMath::AngleNormalize360( to[ i ] ) - idMath::AngleNormalize360( from[ i ] );
 		const float wrapped = direct < 0.0f ? direct + 360.0f : direct - 360.0f;
 		delta[ i ]			= idMath::Fabs( direct ) < idMath::Fabs( wrapped ) ? direct : wrapped;
