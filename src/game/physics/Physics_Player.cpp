@@ -87,6 +87,8 @@ float idPhysics_Player::CmdScale( const usercmd_t &cmd, bool allowVertical ) con
 		upmove = cmd.upmove;
 	}
 
+	// Raven PM_CmdScale keeps diagonals at the strongest axis speed. MP leaves jump
+	// out of that calculation even in the air. Here only grounded input drops it.
 	max = abs( forwardmove );
 	if ( abs( rightmove ) > max ) {
 		max = abs( rightmove );
@@ -117,6 +119,8 @@ void idPhysics_Player::Accelerate( const idVec3 &wishdir, const float wishspeed,
 	// q2 style
 	float addspeed, accelspeed, currentspeed;
 
+	// Raven PM_Accelerate caps only the component along wishdir. A total speed cap
+	// would also remove the momentum carried through a strafe jump.
 	currentspeed = current.velocity * wishdir;
 	addspeed = wishspeed - currentspeed;
 	if (addspeed <= 0) {
@@ -1116,6 +1120,8 @@ void idPhysics_Player::CorrectAllSolid( trace_t &trace, int contents ) {
 		gameLocal.Printf( "%i:allsolid\n", c_pmove );
 	}
 
+	// Raven SP left this search unfinished. MP tests the 27 neighboring offsets and
+	// rechecks support at the original position. The trace below provides contact only.
 	// FIXME: jitter around to find a free spot ?
 
 	if ( trace.fraction >= 1.0f ) {
@@ -1290,6 +1296,8 @@ void idPhysics_Player::CheckDuck( void ) {
 				if ( tuckFeet ) {
 					bounds			 = clipModel->GetBounds( );
 					bounds[ 1 ][ 2 ] = idPlayer::MovementHullHeight( false );
+					// Raven PM_CheckDuck notes that clear headroom alone can be misleading just
+					// before landing. Untucking lowers the feet, so check the whole standing hull there.
 					idClipModel standingModel{ idTraceModel( bounds ) };
 					end = current.origin + heightChange * gravityNormal;
 					if ( gameLocal.Contents( self, end, &standingModel, clipModel->GetAxis( ), clipMask, self ) == 0 ) {
@@ -1549,6 +1557,8 @@ bool idPhysics_Player::CheckWaterJump( void ) {
 		return false;
 	}
 
+	// Raven SP uses forward or upward input as evidence that the swimmer wants out.
+	// MP and this native path can start the climb from the ledge probes alone.
 	// Water jumping is a surface transition. Keeping this at waist depth prevents an underwater
 	// obstacle with clear space above it from automatically launching a fully submerged swimmer.
 	if ( waterLevel != WATERLEVEL_WAIST ) {
