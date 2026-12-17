@@ -1413,6 +1413,7 @@ static bool FormatActorSet( const icarusView_t &script, const icarusInstruction_
 				 !( script.AcademySource( ) && AsciiEqual( field, "set_no_pvs_cull" ) ) &&
 				 !AsciiEqual( field, "set_saberactive" ) && !AsciiEqual( field, "set_morelight" ) &&
 				 !AsciiEqual( field, "set_crouched" ) && !AsciiEqual( field, "set_fire_weapon" ) &&
+				 !( script.AcademySource( ) && AsciiEqual( field, "set_fire_weapon_no_anim" ) ) &&
 				 !AsciiEqual( field, "set_forced_march" ) && !AsciiEqual( field, "set_face_movedir" ) &&
 				 !AsciiEqual( field, "set_dont_flee" ) && !AsciiEqual( field, "set_ignorepain" ) &&
 				 !AsciiEqual( field, "set_invincible" ) && !AsciiEqual( field, "set_no_falltodeath" ) &&

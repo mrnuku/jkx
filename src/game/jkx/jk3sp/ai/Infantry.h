@@ -2,6 +2,41 @@
 #include "../../weapon/WeaponIdentity.h"
 
 namespace jkx {
+// Raven, NPC_combat.cpp (ChangeWeapon and NPC_AttackDebounceForWeapon).
+// A cinematic shot uses burst spacing, independent of the attack clip length.
+constexpr int CinematicBurstSpacing( weapon_t weapon, bool altFire, int skill ) {
+	switch ( weapon ) {
+		case weapon_t::WP_BLASTER:
+			if ( altFire ) {
+				return 1500 - skill * 500;
+			}
+			[[fallthrough]];
+		case weapon_t::WP_BLASTER_PISTOL:
+		case weapon_t::WP_BOWCASTER:
+			return 1000 - skill * 250;
+		case weapon_t::WP_DISRUPTOR:
+		case weapon_t::WP_TUSKEN_RIFLE:
+			return altFire ? 2500 - skill * 500 : 1000;
+		case weapon_t::WP_REPEATER:
+			return altFire ? 2000 : 1500 - skill * 500;
+		case weapon_t::WP_FLECHETTE:
+			return altFire ? 2000 : 1000;
+		case weapon_t::WP_ROCKET_LAUNCHER:
+			return 2500 - skill * 500;
+		case weapon_t::WP_THERMAL:
+			return skill == 0 ? 4500 : skill == 1 ? 3000 : 2000;
+		case weapon_t::WP_CONCUSSION:
+			return altFire || skill == 2 ? 1200 : skill == 1 ? 1800 : 2300;
+		case weapon_t::WP_NOGHRI_STICK:
+			return 2250 - skill * 750;
+		case weapon_t::WP_BRYAR_PISTOL:
+		case weapon_t::WP_DEMP2:
+			return 1000;
+		default:
+			return 0;
+	}
+}
+
 // Academy NPC_RunBehavior handles the Tusken and Noghri weapons before troop groups.
 enum class infantryAttack_t {
 	Chase,

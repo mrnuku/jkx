@@ -85,6 +85,11 @@ static_assert( OrderAt( weapon_t::WP_MELEE, 65 ) == infantryOrder_t::Pursue );
 static_assert( OrderAt( weapon_t::WP_THERMAL, 1024 ) == infantryOrder_t::Pursue );
 }
 
+static_assert( jkx::CinematicBurstSpacing( jkx::weapon_t::WP_BRYAR_PISTOL, false, 1 ) == 1000 );
+static_assert( jkx::CinematicBurstSpacing( jkx::weapon_t::WP_BLASTER, true, 0 ) == 1500 );
+static_assert( jkx::CinematicBurstSpacing( jkx::weapon_t::WP_BLASTER, false, 1 ) == 750 );
+static_assert( jkx::CinematicBurstSpacing( jkx::weapon_t::WP_DISRUPTOR, true, 2 ) == 1500 );
+static_assert( jkx::CinematicBurstSpacing( jkx::weapon_t::WP_NONE, true, 2 ) == 0 );
 static_assert( jkx::TuskenAttack( false, false, 72, 32, 0 ) == jkx::infantryAttack_t::Strike );
 static_assert( jkx::TuskenAttack( false, false, 96, 32, 0 ) == jkx::infantryAttack_t::Alternate );
 static_assert( jkx::TuskenAttack( false, false, 97, 32, 0 ) == jkx::infantryAttack_t::Chase );

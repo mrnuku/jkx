@@ -63,7 +63,10 @@ def main():
     parser.add_argument("--exercise", action="store_true", help="Observe the automatic help sequence")
     parser.add_argument("--howlers", action="store_true", help="Check first tree, autonomous pursuit and death targets")
     parser.add_argument("--trees", choices=("runner", "saber"), help="Trigger runners or attack the damage brushes")
+    parser.add_argument("--direct-fire", action="store_true", help="Check cinematic Bryar shots without a torso action")
     args = parser.parse_args()
+    if args.direct_fire and (args.howlers or args.trees or args.exercise):
+        parser.error("Run direct fire in a separate session")
     unit = PROFILE / "jkx/configs/check_rosh.script"
     cfg = unit.with_suffix(".cfg")
     if unit.exists() or cfg.exists():
@@ -114,16 +117,41 @@ def main():
                 commands += [path, "waitMsec 5000", "testMission " + ACTOR, "testMission q3_usable_324"]
         commands += ["saveGame yavin_tree_check", "wait 30", "loadGame yavin_tree_check", "waitMsec 1800",
                      "testMission q3_mover_327", "testMission q3_mover_115", "testMission " + ACTOR]
+    if args.direct_fire:
+        commands = commands[:3] + [
+            "waitMsec 4500", "notarget", "god",
+            'spawn rosh_penin_noforce name performer origin "294 -4843 900" angle 90 '
+            'weapon_none 0 weapon_attack bryar behavior bs_cinematic',
+            "ai_debugActions performer", "waitMsec 500", "testMission performer",
+            "script '$performer.jkxSetActor(\"SET_FIRE_WEAPON_NO_ANIM\", 1)'",
+            "waitMsec 2700", "testMission performer",
+            "script '$performer.jkxSetActor(\"SET_FIRE_WEAPON_NO_ANIM\", 0)'",
+            "echo CEASE", "waitMsec 1500", "testMission performer",
+        ]
     commands += ["echo ROSH_CHECK_END", "quit", ""]
     label = "yavin-companion" + ("-howlers" if args.howlers else "-" + args.trees if args.trees else "")
+    if args.direct_fire:
+        label += "-direct-fire"
     try:
         unit.write_text(UNIT, encoding="ascii")
         cfg.write_text("\n".join(commands), encoding="ascii")
         (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
         log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, args.q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
-                         180, cinematics=True, visible=True, render_api="vulkan" if args.howlers else "gl")
+                         180, cinematics=not args.direct_fire, visible=True, render_api="vulkan" if args.howlers or args.direct_fire else "gl")
         print(PROFILE / f"jkx/logs/{label}.log")
+        if args.direct_fire:
+            active, _, stopped = log.partition("CEASE")
+            shots = [int(t) for t in re.findall(r"^(\d+) performer: attack bryar ", active, re.M)]
+            print(shots)
+            if len(shots) != 3 or any(not 900 < b - a <= 1116 for a, b in zip(shots, shots[1:])):
+                raise RuntimeError("Unexpected Bryar debounce")
+            marker = "WEAPON_SHOT actor=performer weapon=weapon_bryar alt=0"
+            if active.count(marker) != 3 or marker in stopped or "ROSH_CHECK_END" not in stopped:
+                raise RuntimeError("Direct fire or cancellation failed")
+            if re.findall(r"testMissionAnim: name=performer .*?torsoClip=(\S+)", log) != ["idle"] * 3:
+                raise RuntimeError("Cinematic torso ownership changed")
+            return
         if args.howlers:
             gates = re.findall(r"^HOWLER_GATE (\d+) (\d+) attack=(\d*)", log, re.M)
             print(gates)

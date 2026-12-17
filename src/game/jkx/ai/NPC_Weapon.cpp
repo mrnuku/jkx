@@ -140,6 +140,9 @@ bool jkxNPC::UsesAlternateFire( const char *attackName ) const {
 	if ( spawnArgs.FindKey( "controlledAlt" ) ) {
 		return spawnArgs.GetBool( "controlledAlt" );
 	}
+	if ( CinematicDirectFire( ) ) {
+		return spawnArgs.GetBool( "alt_fire" );
+	}
 	if ( enemy.ent && AcademyBehavior( ) && !aifl.scripted && !spawnArgs.GetBool( "force_fire" ) &&
 		 IsType( jkxStormtrooper::Type ) ) {
 		const jkx::weapon_t weapon = jkxWeaponFire::FromAttack( attackName );
@@ -476,7 +479,8 @@ bool jkxNPC::Attack( const char *attackName, jointHandle_t joint, idEntity *targ
 	idProjectile *result		= AttackRanged( attackName, attackDict, joint, target, pushVelocity );
 	const bool	  fired =
 		weapon != jkx::weapon_t::WP_NONE ? spawnArgs.GetInt( "weapon_shots" ) > previousShots : result != NULL;
-	if ( fired && AcademyBehavior( ) && !aifl.scripted && !spawnArgs.GetBool( "force_fire" ) &&
+	if ( fired && AcademyBehavior( ) && !CinematicDirectFire( ) && !aifl.scripted &&
+		 !spawnArgs.GetBool( "force_fire" ) &&
 		 ( weapon == jkx::weapon_t::WP_DISRUPTOR || weapon == jkx::weapon_t::WP_TUSKEN_RIFLE ) &&
 		 spawnArgs.GetBool( "alt_fire" ) && !( spawnArgs.GetInt( "spawnflags" ) & 2 ) && DecisionDelay( 0, 1 ) == 0 ) {
 		const int duckUntil = gameLocal.time + DecisionDelay( 2000, 5000 );
@@ -540,7 +544,7 @@ static idVec3 SniperFaceEnemyJK3( jkxNPC &actor, idEntity &target, const idVec3 
 
 idProjectile *jkxNPC::AttackRanged( const char *attackName, const idDict *attackDict, jointHandle_t joint,
 									idEntity *target, const idVec3 &pushVelocity ) {
-	const bool authoredFire = spawnArgs.GetBool( "force_fire" );
+	const bool authoredFire = spawnArgs.GetBool( "force_fire" ) || CinematicDirectFire( );
 	// A scripted actor can become inactive after an attack animation was selected.
 	if ( !authoredFire && aifl.scripted && spawnArgs.GetBool( "navgoal_combat" ) && !AllowNavGoalCombat( ) ) {
 		return NULL;
@@ -1522,9 +1526,27 @@ void jkxNPC::UpdateAdvanceFight( ) {
 	}
 }
 
+bool jkxNPC::CinematicDirectFire( ) const {
+	return CinematicOrder( ) && AcademyBehavior( ) && spawnArgs.GetBool( "fire_weapon_no_anim" );
+}
+
 void jkxNPC::UpdateCinematicFire( ) {
 	if ( !aifl.action && spawnArgs.GetBool( "force_fire" ) ) {
 		PerformAction( &actionRangedAttack, NULL, &actionTimerRangedAttack );
+	}
+	// Raven's NPC_BSCinematic checks both flags independently. Arm the timer
+	// before firing so a second goal update cannot repeat the shot this tick.
+	if ( !CinematicDirectFire( ) || spawnArgs.GetBool( "weapon_none" ) ||
+		 gameLocal.time <= spawnArgs.GetInt( "NoAnimFireDelay", "-1" ) ) {
+		return;
+	}
+	const char		   *attackName	 = spawnArgs.GetString( "weapon_attack" );
+	const jkx::weapon_t weapon		 = jkxWeaponFire::FromAttack( attackName );
+	const int			burstSpacing = jkx::CinematicBurstSpacing( weapon, UsesAlternateFire( attackName ),
+																   idMath::ClampInt( 0, 2, g_skill.GetInteger( ) ) );
+	if ( burstSpacing > 0 ) {
+		spawnArgs.SetInt( "NoAnimFireDelay", gameLocal.time + burstSpacing + DecisionDelay( -100, 100 ) );
+		Attack( attackName, INVALID_JOINT, NULL );
 	}
 }
 

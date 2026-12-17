@@ -1,5 +1,7 @@
 # openQ4 release completion and evidence record
 
+JKX candidate. Reconvert mission scripts for corrected Outcast dialogue timing and Academy cinematic gunfire. Fast-forward now skips scripted voices and Academy NPCs can hear a new sound when a stronger sight alert is their own or already known.
+
 JKX candidate. Yavin Howlers now stagger nearby characters with a visible sonic howl, play their original calls and movement sounds, and fall into ragdoll physics after their death animation. Refresh the Yavin environment, character bindings and followup cast, then start Yavin1b again.
 
 JKX candidate. The Windows development launchers now offer 4K borderless Vulkan shortcuts for the menu, Yavin1 and Yavin1b with cascaded shadows. They require the Vulkan renderer module. Existing OpenGL shortcuts remain available.
