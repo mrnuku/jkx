@@ -1106,6 +1106,32 @@ def campaign_assets(base, run, task, *options):
     return keys
 
 
+def publish_score(base, run):
+    """Stage the native score bundle once for both Yavin maps."""
+    installed = RUNTIME / "jkx"
+    receipt = ROOT / ".tmp/jkx/yavin-score.json"
+    if receipt.exists():
+        previous = json.loads(receipt.read_text(encoding="utf-8"))
+        for key, digest in previous.items():
+            path = installed / key
+            if not path.resolve().is_relative_to(installed) or sha256(path.read_bytes()).hexdigest() != digest:
+                raise ValueError(f"Changed Yavin score file {path}")
+        return
+    game = PROFILE / "jkx"
+    keys = ["def/yavin_score.def", "sound/yavin_score.sndshd"]
+    directory = "sound/jkx/jk3/music"
+    for root in (game, installed):
+        if any((root / key).exists() for key in keys) or any((root / directory).rglob("*.wav")):
+            raise FileExistsError(f"Unowned Yavin score files under {root}")
+    run("yavin-score", ["+jkxQ3Convert", "jk3-score", str(base)])
+    keys.extend(sorted(path.relative_to(game).as_posix() for path in (game / directory).rglob("*.wav")))
+    if len(keys) != 11:
+        raise ValueError("Expected two loops, six transitions and the death cue")
+    for key in keys:
+        require_file(game / key)
+    promote_scene(game, installed, keys, {}, receipt)
+
+
 def publish_campaign(base, run, task, filename):
     receipt = ROOT / ".tmp/jkx" / filename
     previous = json.loads(receipt.read_text()) if receipt.exists() else {}
@@ -1121,7 +1147,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", type=Path, required=True, help="GameData/base")
-    parser.add_argument("step", choices=("selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
+    parser.add_argument("step", choices=("score", "selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
@@ -1144,6 +1170,10 @@ def main():
             raise RuntimeError(f"Check {label} diagnostics")
         return log
 
+    if args.step in ("score", "refresh", "publish") and args.map in ("yavin1", "yavin1b"):
+        publish_score(base, run)
+        if args.step == "score":
+            return
     if args.step in ("sabers", "actors", "characters", "refresh-characters"):
         publish_sabers(base, run)
         if args.step == "sabers":

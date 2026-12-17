@@ -39,7 +39,7 @@ void idWorldspawn::Spawn( void ) {
 
 	assert( gameLocal.world == NULL );
 	gameLocal.world = this;
-	if ( gameLocal.GameVariant( ) == jkx::gameVariant_t::JK2SP ) {
+	if ( gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		PostEventMS( &EV_StartMapScore, 0 );
 	}
 	// Converted campaign scripts have no network entry point.
