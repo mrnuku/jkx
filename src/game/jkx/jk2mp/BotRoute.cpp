@@ -101,6 +101,8 @@ jkx::waypointSight_t TraceWaypoint( idEntity *self, const idVec3 &origin, const 
 	return jkx::waypointSight_t::blocked;
 }
 
+// Raven's GetNearestVisibleWP caps ordinary searches at 800 units to avoid costly long traces.
+// Reject distant candidates before testing the swept box, even when they share the PVS.
 int NearestVisible( idEntity *self, const idVec3 &origin, float bestDist, bool item, int skip = -1 ) {
 	const idBounds bounds( idVec3( -15, -15, -1 ), idVec3( 15, 15, 1 ) );
 	const pvsHandle_t pvs		= gameLocal.pvs.SetupCurrentPVS( origin );
@@ -177,6 +179,8 @@ bool BotHasAssociated( jkxMultiplayerPlayer &player, const waypoint_t &wp ) {
 
 float TotalTrailDistance( int start, int end ) {
 	float	  total		= 0.0f;
+	// Raven disabled the Force jump check in TotalTrailDistance. Test rank when committing
+	// to the next link so a later jump does not disqualify the entire trail here.
 	const int forbidden = end > start ? WPFLAG_ONEWAY_BACK : WPFLAG_ONEWAY_FWD;
 	for ( int i = Min( start, end ); i < Max( start, end ); i++ ) {
 		if ( trail[ i ].flags & forbidden ) {
