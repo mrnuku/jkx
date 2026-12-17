@@ -1136,6 +1136,21 @@ int MaterialFixtures( ) {
 	settings.brushBlendWeights = false;
 	Check( PlanMaterial( source, 0, settings, plan, diagnostic ) && plan.stages[ 0 ].vertexColor,
 		   "mesh lost its vertex lighting" );
+	const unsigned char backdrop[] = "textures/forest {\nq3map_nolightmap\nq3map_onlyvertexlighting\n"
+									 "{map a.tga blendFunc GL_SRC_ALPHA GL_ONE_MINUS_SRC_ALPHA rgbGen vertex}\n}\n";
+	materialSettings_t	forestSettings;
+	const float			light[ 3 ]	 = { 0.3f, 0.4f, 0.5f };
+	forestSettings.brushBlendWeights = true;
+	forestSettings.brushVertexLight	 = light;
+	Check( source.Open( backdrop, sizeof( backdrop ) ) && PlanMaterial( source, 0, forestSettings, plan, diagnostic ) &&
+			   plan.stages[ 0 ].vertexColor,
+		   "variable backdrop alpha lost" );
+	forestSettings.vertexAlphaIsOpaque = true;
+	Check( PlanMaterial( source, 0, forestSettings, plan, diagnostic ) && plan.translucent &&
+			   plan.stages[ 0 ].blend == MATERIAL_ALPHA && !plan.stages[ 0 ].vertexColor &&
+			   plan.stages[ 0 ].constantRgb && !plan.stages[ 0 ].constantAlpha &&
+			   memcmp( plan.stages[ 0 ].color, light, sizeof( light ) ) == 0,
+		   "opaque vertex alpha must leave backdrop texture coverage intact" );
 	const unsigned char badProjection[] =
 		"textures/invalid {\nq3map_tcGen ivector ( 0 0 0 ) ( 0 256 0 )\n{map a.tga}\n}\n";
 	Check( source.Open( badProjection, sizeof( badProjection ) ) &&

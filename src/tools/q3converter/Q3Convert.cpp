@@ -827,12 +827,13 @@ static bool ExportMaterial( assetSet_t &assets, const shaderView_t &source, cons
 							bool actorFill = false, bool *opaqueOccluder = NULL, bool entityModeFrames = false,
 							bool vertexAlphaIsOpaque = false, bool boundWorldMirror = false, bool noSelfShadow = false,
 							bool vertexColorIsWhite = false, bool staticModel = false, bool customizable = false,
-							bool *terrainBlend = NULL ) {
+							bool *terrainBlend = NULL, const float *brushVertexLight = NULL ) {
 	if ( opaqueOccluder != NULL ) {
 		*opaqueOccluder = false;
 	}
 	materialSettings_t settings;
 	settings.brushBlendWeights			   = terrainBlend != NULL;
+	settings.brushVertexLight			   = brushVertexLight;
 	settings.noSelfShadow				   = noSelfShadow;
 	settings.actorFill					   = actorFill;
 	settings.entityModeFrames			   = entityModeFrames;
@@ -11779,10 +11780,22 @@ enum sceneAlphaProof_t {
 	SCENE_ALPHA_VARIABLE
 };
 
+struct sceneVertexLight_t {
+	uint64_t sum[ 3 ];
+	uint64_t count;
+	float	 rgb[ 3 ];
+
+	bool Matches( const sceneVertexLight_t &other ) const {
+		return ( count == 0 ) == ( other.count == 0 ) && memcmp( rgb, other.rgb, sizeof( rgb ) ) == 0;
+	}
+};
+
 static bool VerifySceneVertexAlpha( const bspView_t &bsp, const idList<int> &used, uint64_t &remainingWork,
-									idList<sceneAlphaProof_t> &proof ) {
+									idList<sceneAlphaProof_t> &proof, idList<sceneVertexLight_t> &lighting ) {
+	lighting.SetNum( used.Num( ) );
 	proof.SetNum( used.Num( ) );
 	for ( int i = 0; i < proof.Num( ); ++i ) {
+		lighting[ i ] = sceneVertexLight_t( );
 		proof[ i ] = SCENE_ALPHA_UNCHECKED;
 	}
 	const int count = bsp.RecordCount( LUMP_SURFACES );
@@ -11816,8 +11829,25 @@ static bool VerifySceneVertexAlpha( const bspView_t &bsp, const idList<int> &use
 				proof[ surface.shader ] = SCENE_ALPHA_VARIABLE;
 				break;
 			}
+			if ( surface.type == MST_PLANAR || surface.type == MST_PATCH ) {
+				sceneVertexLight_t &light = lighting[ surface.shader ];
+				++light.count;
+				for ( int channel = 0; channel < 3; ++channel ) {
+					light.sum[ channel ] += vertex.color[ 0 ][ channel ];
+				}
+			}
 			if ( vertex.color[ 0 ][ 0 ] != 255 || vertex.color[ 0 ][ 1 ] != 255 || vertex.color[ 0 ][ 2 ] != 255 ) {
 				proof[ surface.shader ] = SCENE_ALPHA_OPAQUE;
+			}
+		}
+	}
+	// Brush and patch materials share one ambient tint. Average the original
+	// RGB samples before native tessellation changes their relative density.
+	for ( int i = 0; i < lighting.Num( ); ++i ) {
+		sceneVertexLight_t &light = lighting[ i ];
+		if ( light.count ) {
+			for ( int channel = 0; channel < 3; ++channel ) {
+				light.rgb[ channel ] = float( light.sum[ channel ] ) / float( light.count * 255 );
 			}
 		}
 	}
@@ -12204,7 +12234,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	const uint64_t tableBudget =
 		uint64_t( shaderCount + 16 ) *
 		( sizeof( idStr ) * 2 + sizeof( const char * ) + sizeof( int ) * 2 + sizeof( sceneAlphaProof_t ) +
-		  sizeof( bool ) + ( trimWorldTriangles ? sizeof( bool ) : 0 ) );
+		  sizeof( sceneVertexLight_t ) + sizeof( bool ) + ( trimWorldTriangles ? sizeof( bool ) : 0 ) );
 	const uint64_t fogBudget = uint64_t( 1024 + 16 ) * sizeof( mapFog_t );
 	const uint64_t baseHeld =
 		uint64_t( bsp.FileBytes( ) ) + tableBudget + fogBudget + staticMapBytes +
@@ -12311,6 +12341,7 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 	idList<int>			 used;
 	idList<int>			 surfaceKeys;
 	idList<sceneAlphaProof_t> vertexAlphaProof;
+	idList<sceneVertexLight_t>		vertexLighting;
 	idList<mapFog_t>	 fogs;
 	idList<sunLight_t>	 suns;
 	idList<surfaceEmission_t> emissions;
@@ -12466,7 +12497,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				}
 			}
 		}
-		if ( refreshMap == NULL && !VerifySceneVertexAlpha( bsp, used, remainingWork, vertexAlphaProof ) ) {
+		if ( refreshMap == NULL &&
+			 !VerifySceneVertexAlpha( bsp, used, remainingWork, vertexAlphaProof, vertexLighting ) ) {
 			common->Warning( "jkxQ3Convert: scene vertex-alpha proof exceeds its input or work budget" );
 			return;
 		}
@@ -12621,7 +12653,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 			}
 			if ( definition != NULL && !boundWorldMirror && exported[ selected ] >= 0 &&
 				 surfaceKeys[ exported[ selected ] ] == surfaceKeys[ i ] &&
-				 vertexAlphaProof[ exported[ selected ] ] == vertexAlphaProof[ i ] ) {
+				 vertexAlphaProof[ exported[ selected ] ] == vertexAlphaProof[ i ] &&
+				 ( !brushWorld || vertexLighting[ exported[ selected ] ].Matches( vertexLighting[ i ] ) ) ) {
 				names[ i ] = names[ exported[ selected ] ];
 				terrainBlends[ i ] = terrainBlends[ exported[ selected ] ];
 				if ( trimWorldTriangles ) {
@@ -12642,7 +12675,8 @@ static void ExportLitScene( const bspView_t &bsp, const unsigned char *bytes, in
 				trimWorldTriangles ? &opaqueOccluders[ i ] : NULL, false,
 				vertexAlphaProof[ i ] == SCENE_ALPHA_OPAQUE || vertexAlphaProof[ i ] == SCENE_RGBA_WHITE,
 				boundWorldMirror, false, brushWorld && vertexAlphaProof[ i ] == SCENE_RGBA_WHITE, false, false,
-				brushWorld ? &terrainBlends[ i ] : NULL );
+				brushWorld ? &terrainBlends[ i ] : NULL,
+				brushWorld && vertexLighting[ i ].count ? vertexLighting[ i ].rgb : NULL );
 			if ( success ) {
 				nameStorage += uint64_t( names[ i ].Allocated( ) );
 				if ( selected >= 0 ) {
