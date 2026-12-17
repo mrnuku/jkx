@@ -827,3 +827,35 @@ Mapped blocks `weapon.academy-mp-punch.mp.1`.
 **JK3MP** State_Idle enters FireMeleeJK3MP for either trigger. Torso requests precede the client return. The server tests initial overlap before the short sweep. A timely second punch changes 10 damage to 12 with armor bypass. Siege heavy melee doubling is absent here.
 
 Raven WP_FireMelee 3322. OpenJK updates the trace interface. JKX 39664b0c2 owns prediction and 0a64288cf adds the initial overlap check. The included .inl supplied no stable resolver block, so the tracked block is its compiled caller. See [prior contact evidence](#academy-multiplayer-punches).
+
+### Weapon missile-impact
+
+Mapped blocks `weapon.missile-impact.sp.1`, `weapon.missile-impact.sp.2`, `weapon.missile-impact.sp.3`, `weapon.missile-impact.mp.1`, `weapon.missile-impact.mp.2`, `weapon.missile-impact.mp.3`.
+
+**JK2SP, JK3SP** RunPhysics supplies contact to Collide. A held guard can terminate or redirect before body damage. Explode unlinks flight and handles splash, including a victim still within radius. Compare a pulse on guard with a reflected direct bolt. Stuck, rolling and timed missile ordering remains partial.
+
+**JK2MP** Outcast MP G_RunMissile becomes a native sweep. Authoritative contact, client feedback suppression and terminal removal are separate. The ordinary moving hit has a native path. Audit reflected and stuck missiles separately from the trajectory owner.
+
+**JK3MP** Academy MP dispatches native contact before explosion. OpenJK restricts the flechette alternate callback to its blow function to avoid invalidating the entity before the event. Check a second impact and immediate flag drop for stale removal. The OpenJK entity reuse fix is not evidence that Q4 queues the same event.
+
+Raven G_MissileImpact SP 526/655 and MP 314/353. OpenJK codemp g_missile.c explicitly relates freeAfterEvent reuse to lost flags. JKX block history ec2171a44 orders pulse contact, 6c1c89705 retains repeated redirects and e4998693f resolves weapon identity. The existing JK2MP Q4 ownership covers ordinary swept hits only.
+
+### Weapon terminal-fx
+
+Mapped blocks `weapon.terminal-fx.sp.1`, `weapon.terminal-fx.sp.2`, `weapon.terminal-fx.sp.3`, `weapon.terminal-fx.mp.1`, `weapon.terminal-fx.mp.2`, `weapon.terminal-fx.mp.3`.
+
+**JK2SP, JK3SP** Wall effects resolve through material impact and detonation. The disruptor line uses the traced endpoint. DEMP2 selects its own terminal path. Raven fades a scaled sphere for 1300 ms. Compare shell, wall mark and disruptor trail separately. A radius damage event cannot establish shell playback.
+
+**JK2MP, JK3MP** Native impact handling checks predicted feedback before presenting another effect. The line uses HitScan drawShotEffects. Both MP clients request an 800 ms shell. OpenJK Academy keeps the duration across the client state change. Compare effect life independently of damage cadence.
+
+WX02. Raven FX_DEMP2_AltDetonate SP 72 and MP 240. JKX 22159d559 retains path rendering at the unified call site and d62cb71b5 carries the impact routing. Separate inherited lighting in PlayDetonateEffect from weapon selection.
+
+### Weapon mounted-fx
+
+Mapped blocks `weapon.mounted-fx.sp.1`, `weapon.mounted-fx.sp.2`.
+
+**JK2SP, JK3SP** LaunchShot creates the walker projectile. WeaponEmplaced Fire creates a distinct gun projectile. The converter gives emplaced_retail_projectile the bolt_emplaced layers evaluated in Present. Raven shortens tails after launch or bounce to avoid clipping. The AT-ST main shot uses 30 ms and the gun 75 ms. The converted gun path has a 75 ms ramp. No corresponding 30 ms walker presentation was established.
+
+**JK2MP, JK3MP** WP_FireEmplacedMissile creates a blaster-speed shot. No active JKX multiplayer mounted dispatch was identified. The SP gun cannot establish a mounted MP projectile or its remote effects.
+
+WX03. Retire the Drive candidate at 9b939d7c6. Controller ownership does not draw the shot. Compare 67f1b6ad9 for launch, 654019771 for the gun and c4dc5fdc2 for bolt layers. Both SP callbacks start at line 16 and remain unchanged in OpenJK. Academy also distinguishes E-Web and operator profiles.
