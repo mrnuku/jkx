@@ -1823,6 +1823,14 @@ void jkxSaberMoveController::SubmitBlade( idActor &actor, const idVec3 &base, co
 	// Detect discontinuous translation at the hilt; rotating the blade is the sweep itself.
 	const bool continuous = history.frame == gameLocal.framenum - 1 && history.time >= 0 &&
 							( base - history.base ).LengthSqr( ) <= Square( jkx::SABER_MAX_POSE_STEP );
+	if ( continuous && attackWindow && !gameLocal.isMultiplayer && gameRenderWorld ) {
+		idVec3		sweep  = tip - history.tip;
+		const float travel = sweep.Normalize( );
+		if ( travel > 1 ) {
+			gameRenderWorld->AddWindImpulse( { ( base + tip ) * 0.5f, sweep, 80.0f, Min( 1.0f, travel / 18 ),
+											   gameLocal.time, actor.entityNumber * 16 + bladeIndex, WIND_SABER } );
+		}
+	}
 	history.frame		  = gameLocal.framenum;
 	heldBlade_t &blade	  = heldBlades.Alloc( );
 	blade.index			  = bladeIndex;

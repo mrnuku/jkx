@@ -160,9 +160,9 @@ One plan per applicable responsibility. Confirmed requires a matching observed p
 
 28 explicit mappings Â· 15 whole function Â· 13 partial function Â· 26 common Â· 2 specialized.
 
-2,504 indexed symbols Â· 49,603 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+2,504 indexed symbols Â· 49,605 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-39 unchanged | 15 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+38 unchanged | 16 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 
