@@ -756,3 +756,89 @@ N16. 35d755a59 introduced the flag policy. 1e712b729 shares the search with defa
 **JK3MP** The MP function checks an ICARUS movement task and transfers timers and squad state to another NPC. No MP squad goal owner runs the handoff. A player bot changing waypoints does not transfer a reservation.
 
 N16. 1e712b729 shares the maneuver and 914cc800c touches recipient eligibility. The ordinary reservation path is mapped independently.
+
+## Recovery, gait and combat restrictions
+
+These mappings distinguish an actor's request from native steering, animation or damage execution. MP absences concern the server NPC route only. They make no claim about the player, player bots or the existence of the underlying SDK service.
+
+### Npc flee
+
+**JK2SP** NPC_StartFlee protects a pending scripted destination and offers the flee script before selecting cover. JKX retains the enemy and caches the previous goal before the wait state takes over. The Outcast branch chooses a waypoint edge away from danger and can reverse its old course. The 100 ms order tick and native routing do not reproduce all cover retries.
+
+**JK3SP** Academy also checks the no-flee script flag. The order and enemy remain separate while UpdateFleeOrder delegates to UpdateFleeJK3 and the retreat search ranks escape positions. AAS reachability and strict improvement against current distance replace the retail graph. The linked blocks cover assignment and search, not every inlined steering decision.
+
+**JK3MP** Codemp protects the pending navigation task and considers danger, weapon loss and solitary low health for cover. There is no MP actor order pipeline for the campaign flee state.
+
+N08. 46c7bffe7 connects Academy navigation and 2203b52d4 changes the origin for evaluating an escape.
+
+### Npc surrender
+
+**JK2SP** An infantry surrender check tests the threat, weapon, health, visibility and nearby support before entering Surrender. The actor can retain the enemy while yielding. The ordinary torso hold has a one-second minimum. JKX requires ground support, a valid clip and successful creation of any required drop.
+
+**JK3SP** Academy adds class and role exclusions before yielding. The ordinary arms-up branch extends the 3000–8000 ms torso interval by one second for surrenderTime. JKX preserves that deadline without rerolling an active Academy hold. Raven also uses a full-body cower sequence for a Rancor or pursuing rocket, absent from this torso path.
+
+**JK3MP** The MP check uses a pending-task guard and SomeoneLookingAtMe for the threatened actor. No connected server NPC surrender decision or matching role check.
+
+N08. The class exclusions and renewed hold in 7d1128120 apply on the receiving actor’s SP variant.
+
+### Npc weapon-recovery
+
+**JK2SP** Raven clears an obsolete pickup goal and waits for panic to expire. JKX rejects stale spawn identities and searches for eligible drops while unarmed with a live enemy. A failed route can still use a clear raised-bottom hull sweep as in Outcast. Native movement and touch determine actual acquisition.
+
+**JK3SP** Academy checks pickup capability before searching, then installs a pickup goal. JKX excludes ineligible classes, requires a routed destination and can check a danger corridor while fleeing. A threatened search uses a one-to-five-second retry instead of the ordinary 100 ms interval. Movement success and item transfer have distinct owners. No conclusion about every retail item follows.
+
+**JK3MP** Codemp checks the panic deadline and permits a clear direct path after a navigation miss. No MP NPC pickup goal consumes this result. Arena item scoring belongs to player bots.
+
+596a4a465 links the Academy recovery check to route safety. The physical pickup remains a later operation.
+
+### Npc pain
+
+**JK2SP, JK3SP** Both releases check attacker eligibility separately from flinch odds. Surprise or damage above half maximum can force pain. Otherwise ordinary chance uses health after damage and a difficulty multiplier. ReactToHit can dispatch a live hit without a flinch. JKX separates damage kind from attacker identity. At or below one third health a successful flee script replaces the pain callback but leaves paintarget active. The Jedi roll is a concrete consumer, not evidence that every class shares all attacker exceptions.
+
+**JK3MP** The codemp callback uses the player-state maximum health and rejects null or self attackers before script and target dispatch. Native player damage is not a replacement for the missing server NPC reaction chain.
+
+N14. d32e61552 adds the callback order. aa6289e47 records the shared chance helper. The resolver marked NPCPain.h provisional, so the accepted roll block is the call and comparison in jkxJedi::ReactToPainSource (708481b57), reached from Pain. OpenJK retains the SP low-health callback precedence.
+
+### Npc voice
+
+**JK2SP, JK3SP** Raven invokes speech directly to avoid dropped events and blocks the next line for five seconds by default. JKX filters cue type and camera state before checking the actor, team and voice channel. JKX addresses Raven’s overlapping teammate concern. Successful playback starts a default ten-to-fifteen-second actor delay and a team delay of at least four seconds or the clip length. These are separate from pain debounce.
+
+**JK3MP** Codemp calls G_SpeechEvent directly with a per-NPC deadline and script talk filters. No corresponding multiplayer NPC cue dispatcher. Player bot text chat has a different lifetime.
+
+33c290b8d separates alert suppression from combat suppression. The team deadline is a JKX policy, not inherited from the retail FIXME.
+
+### Npc forward-gait
+
+**JK2SP** SP movement selects a forward clip according to the held saber. JKX requires a recognized forward alias and treats a thrown blade as absent. Upper actions keep their own animation clock. Outcast uses the converted clip rate and a 100 ms blend on eligible gait and idle changes. Historical straight-line measurements do not establish planted contact during a turn.
+
+**JK3SP** Academy selects dedicated dual and staff walks and runs. UpdateGait separates authored displacement from actual speed and changes a matching torso only when the clip and start time agree. At normal time Raven PM_SetAnimFinal caps adjusted playback at 0.75. OpenJK doubles that limit to 1.5. JKX follows OpenJK for these humanoid gaits before converting the 20 Hz reference rate. The change does not establish foot placement.
+
+**JK3MP** MP pmove selects style-specific locomotion. The NPC SaberGait and GaitBlendTime entry points explicitly bypass multiplayer. No Academy MP NPC playback or ground contact result can be inferred from player prediction.
+
+904ae8ff7 selects forward clips and ea859db70 sets blend boundaries. The older Kejim comparison used OpenJK Academy and should not be read as a measurement of the initial release.
+
+### Npc avoidance
+
+**JK2SP** Outcast sidesteps an obstruction and records failed edges to avoid route loops. Q4 builds a local obstacle path and may mark an AAS reach blocked. JKX admits eligible solid static models into candidate collection. A slide contact alone does not identify a failed route. Native steering has no one-to-one left or right debounce.
+
+**JK3SP** Academy projects current steering and checks front and side collisions after selecting the actor to ignore. JKX supplies the active seek position to native obstacle avoidance. The local variable outcastMap checks for any campaign title. Academy therefore shares the expanded static obstacle set. Candidate choice and path execution differ from retail steering.
+
+**JK3MP** Codemp keeps a preferred sidestep side for a short time to avoid oscillation. No server NPC steering route was found. The SP obstacle extension requires a campaign title.
+
+NX02. 17e3abbbd records native path execution, while dc505dc90 traces the campaign selection boundary. Keep native path building and the JKX candidate extension together.
+
+### Npc navigation-fire
+
+**JK2SP, JK3SP** UpdateGoal rejects a missing or freed goal and clears completed travel. NPC_CheckAttack rolls against scaled aggression before checking shotTime. JKX separately gates combat during active scripted travel. The native policy requires a living, armed, active actor with navgoal_combat and excludes passive, wait and cinematic states. Cinematic orders and forced march select their own fire update. This permission gate does not replicate the complete attack roll.
+
+**JK3MP** Codemp checks aggression and shotTime independently of movement completion. AllowNavGoalCombat explicitly rejects multiplayer.
+
+NX03. The gate history includes 6521766f1 and the cinematic split in fe56e5d3e.
+
+### Npc duel-fire
+
+**JK2SP, JK3SP** Both mobile and emplaced retail shooters test the enemy and its opponent for equipped sabers. JKX resolves an AI opponent or the player’s inferred opponent before accepting infantry fire. The mobile path rejects the shot even with a clear muzzle. The emplaced reference points to the shared predicate for comparison only. No corresponding call was found on the mounted firing path.
+
+**JK3MP** The codemp mounted check also rejects a shot into a saber fight. No active MP NPC gunner or mobile infantry dispatch connects the two-saber test.
+
+The gate follows equipment identity (e4998693f). Raven explains that a deflection can threaten the other duelist. Keep the mounted case open.
