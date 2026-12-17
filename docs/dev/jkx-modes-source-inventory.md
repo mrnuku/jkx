@@ -305,3 +305,37 @@ There is no JKX target block for this mode. A normal Force allocation or Force B
 **JK3MP** Raven d71d53e calls JediMasterUpdate but comments out the Master grant branch, leaving the levitation-only path active. OpenJK reactivates the Master test and special grants. No corresponding JKX mode owner exists. Test both sides of a transfer against the chosen reference. Applying the OpenJK Master grants would differ from the pinned Academy function.
 
 The tactical reason for limiting concealment comes from Raven JediMasterUpdate. It belongs to this mode and should not become a general Mind Trick cap.
+
+## Tournament decisions
+
+Both SP campaigns exclude match seats, series standings and competitive role changes. The tournament spelling differs between Outcast and Academy. The Academy-specific hooks below are guarded separately from managed Q4 matches.
+
+### Modes duel-limit
+
+**JK2MP** Outcast scans connected wins against a nonzero limit. ExitLevel restarts once below it, otherwise clears wins and losses and advances. The JKX series gate is limited to casual Academy Duel. Outcast does not get its connected-player series reset from this route. Check two consecutive rounds and a deciding win with the same challenger.
+
+**JK3MP** Academy ExitLevel extends the connected-player limit rule to Power Duel. OpenJK retains the restart guard. JKX gates the review map offer and tests the limit again before resetting standings and consulting NextMap. The Q4 next-game state replaces map_restart. Compare a zero limit and a deciding win across a map change. Verify the queue separately from the reset of active player standings.
+
+modes.duel-limit.mp.1 through .3 cover the predicate, the connected record reset and the transition. Raven explains the restart as handing the vacant seat to the next spectator. JKX rotates at NEXTGAME before the warmup reset.
+
+### Modes duel-result
+
+**JK2MP** Outcast awards the first two connected ranked slots a win and a loss without comparing vitality. During live play a departure by the second ranked client grants the leader a win. JKX limits the Raven standings and disconnect hooks to Academy. Check the departure of each ranked slot separately. Generic Q4 scoring cannot substitute for these session counters.
+
+**JK3MP** Academy compares score then health plus armor. On a complete draw it retains the first ranked client. ClientDisconnect can credit either remaining duelist outside warmup and intermission. OpenJK preserves the draw decision. JKX resolves review before spectator cleanup, honors a recorded forfeit and uses slot order on a complete tie. Live departure clears the survivor score and awards a win. Compare reordered equal scores, a late disconnect and review entry for duplicate awards.
+
+modes.duel-result.mp.1 to .4 separate selection, removal, review and live departure. The disconnect hook precedes entity deletion and excludes Power Duel. The slot fallback is an approximation of sortedClients order.
+
+### Modes duel-rotation
+
+**JK2MP** CheckTournament avoids the empty restart frames before connection and pulls a spectator below two playing clients. Generic Q4 setup promotion exists but the live vacant-seat branch is Academy only. Check an Outcast challenger arriving after a solo start and preserve the leading player.
+
+**JK3MP** Raven CheckTournament skips intermission and queued review. AddTournamentPlayer skips talk and recent entrants and chooses the earliest spectatorTime. OpenJK drops those two filters and compares spectatorNum. JKX queues eligible arrivals, fills vacancies before base state transitions and can prefer humans during setup. A casual live vacancy never displaces a seated bot. Compare simultaneous joins, a talking spectator and a late replacement.
+
+modes.duel-rotation.mp.1 follows queue construction and admission. The second block is the Academy live decision. The generic tournament infrastructure remains useful without establishing an Outcast port.
+
+### Modes power-duel-switch
+
+**JK3MP** Raven Cmd_DuelTeam_f accepts free, single and double, skips an unchanged choice, processes live suicide under the previous role and then clears standings. Its spectator-only restriction and five-second debounce are inactive. OpenJK activates the debounce. JKX validates the role and deadline, refuses to commit if a live kill fails and starts the five-second timer after success. This follows OpenJK. Compare changes at 4999 and 5000 ms and a refused live kill for retained standings.
+
+modes.power-duel-switch.mp.1 maps authority. [DuelTeamCommand](../../src/game/jkx/jk3mp/DuelTeam.inl "jkxMultiplayerPlayer::DuelTeamCommand") sends a single role byte. ServerReceiveEvent validates its size and calls the same owner used by the local server. The old role owns any elimination.
