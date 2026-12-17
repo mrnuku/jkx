@@ -337,3 +337,55 @@ Import history separates personality parsing (f589e822e), Academy team skins (24
 **JK2MP, JK3MP** Enemy scans consult the personality before retaining opponents. A death can switch the revenge target or raise hatred to the profile threshold. Slot reuse clears stale references. Both retail games discount weak FFA bonds. Academy bypasses attachments for duel opponents. The fixed level-two test lacks the team-sensitive relationship branch. OpenJK changes the Academy mode lookup while keeping the duel exclusion.
 
 The file remains under jk2mp but the Duel exception arrived with e39e22e0b. The decision is shared with a mode-specific exception.
+
+### Bots route-load
+
+**JK2MP, JK3MP** Both Raven loaders read waypoint files and resolve directed links. JKX imports those files once and reconstructs the chain from editable targets at server startup. The ordered chain and shortcut ranks survive conversion. An incomplete chain is cleared instead of being walked. OpenJK changes temporary buffer accounting and filesystem calls. No runtime WNT reader is required.
+
+History separates the native importer (2553c3136) from Academy enabling shared route use (efaf91ff9). This judgment covers ordered points and directed edges on authored routes.
+
+### Bots nearest
+
+**JK2MP, JK3MP** Both releases tighten the current best range before tracing a 15 by 15 by 1 half-extent box. Native PVS precedes the sweep and recovery can skip the last rejected point. Ordinary searches start at 800 units. Shield ownership affects Q4 visibility. Academy random-map PVS exceptions do not generalize to these authored maps.
+
+The tracing change in d52016705 explains why an owned field need not force reversal.
+
+### Bots trail
+
+**JK2MP, JK3MP** Idle selection and shortcut comparison sum distToNext from the lower index up to but excluding the upper index. A direction conflict returns minus one before summing that edge. Raven disables rank checks in this loop. JKX validates links separately. The valid authored-chain calculation agrees in both directions. Academy random-map exemptions and invalid array entries are outside this calculation.
+
+The shared cost function predates Academy support (ccc001f65, 64c51cb33). OpenJK renames the random-map selector.
+
+### Bots shortcuts
+
+**JK2MP, JK3MP** On touch the ordered destination fixes direction. Compare neighbor costs after the switch delay. A strictly greater than 64 unit saving or an unreachable current route permits replacement if rank suffices. JKX skips negative neighbor costs and the avoided point before switching for three seconds. Raven compares the returned length directly, so an invalid negative length can pass its numeric test. Native path acceptance remains separate.
+
+Review against CheckForShorterRoutes in both ai_main releases. OpenJK retains the comparison. Recovery was extended in 5b921bcd1.
+
+### Bots progress
+
+**JK2MP, JK3MP** Raven separates continuous travel, touch and fallback. JKX arbitrates pursuit and hazard escape before the ordered handoff. Wait state and visibility deadlines can hold or drop the leg before direction reversal. Duck requests last 100 ms. Touch can start a pickup wait, shortcut or next leg. A blocked leg can reverse direction. Native roaming and platform recovery replace the retail fallback search and do not prove equal paths.
+
+Track hazards (1d447173f), mover alignment (fa793db92) and wait checks on handoff (181eaa063) separately. Academy marked lift handling arrived in 27cd66d3c.
+
+### Bots jump
+
+**JK2MP, JK3MP** Raven calculates rise against both neighboring points and checks direction and levitation during traversal. JKX computes a missing rank only after the ordered chain is known. Both releases replace each ordered rise tier above 128 with 999. Explicit editor ranks including zero survive. A rise up to 64 ignores rank after direction checks. Runtime graph generation and CanForceJumpTo geometry searches are absent. LoadPathData consumes supplied shortcuts instead.
+
+The per-leg gate (f548ef5b1) predates ordered jump classification (e18a7357e). The shortcut import is a dependency boundary only.
+
+### Bots goal-items
+
+**JK2MP, JK3MP** CalculateWeightGoals associates item origins with a visible waypoint before idle scoring. JKX requires distance below 64 and vertical separation below 15, using authored positions independent of visual bobbing. Raven checks weapons, holdables, active powerups and an ammo threshold above ten. JKX also declines hidden or unsupported items and uses weapon reserves. Not all retail tags are represented.
+
+History links static item association to 0fb5847c4 and inventory filtering to b6bee9ea6.
+
+### Bots idle
+
+**JK2MP, JK3MP** A type-two camper bypasses random navigation. Otherwise four of ten draws suspend goal scoring for a five to fifteen second interval. Eligible goals compete on weight less one point per full 10000 trail units. Strict improvement preserves earlier ties and unreachable trails are skipped. Q4 path selection and supported inventory still restrict the result. OpenJK retains the Academy scoring loop.
+
+### Bots academy-ctf
+
+**JK3MP** Raven assigns orders to squad members and treats humans as attackers. JKX counts same-instance slots and assigns alternating roles before ordinary pursuit. A carrier can retrieve when nobody else attacks. Moving carrier targets refresh after one to five seconds and static goals after half a second. A missing or directionally unreachable point declines priority. Client ordering cannot reproduce every commander assignment.
+
+08601acf2 introduced Academy flag routing in the shared trail owner. The Outcast exclusion reflects the scope of this Academy outcome, despite the retail precedent.
