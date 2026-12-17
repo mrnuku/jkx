@@ -572,3 +572,62 @@ The register now distinguishes a 300 ms enemy projection from complete field-of-
 ## Outcast single-player reconciliation
 
 The Luke, Tavion and Desann spawn functions choose fixed NPC types and saber models. [ExportJK2Duelist](../../src/tools/q3converter/Q3Convert.cpp "ExportJK2Duelist") resolves named definitions from retail records. The existing named Pit declarations do not establish parity for the generic Jedi and Reborn spawnflag choices or random Shadow Trooper fallback. Spawn binding remains partial. No new encounter evidence.
+
+## Four-way Jedi decision review
+
+The following blocks compare Raven Outcast 85f5846 and Academy d71d53e against OpenJK 260c59c2 and JKX. Outcast MP has no independent campaign Jedi dispatch. Its player dodge is reviewed separately. Academy codemp has a real NPC_AI_Jedi.c path, but the JKX Academy actor specialization requires JK3SP in jkxNPC::AcademyBehavior. A shared class or bot command alone does not establish an Academy MP NPC route. The missing entries here refer to that integration. They do not measure player abilities. All checks below describe future regressions unless historical evidence explicitly says otherwise. This pass only compiled the module.
+
+
+### Jedi aggression
+
+Mapped blocks `jedi.aggression.sp.1`, `jedi.aggression.sp.2`.
+
+**JK2SP, JK3SP** Add the signed change before clamping. JK2 reads definition limits with team defaults. JK3 dispatches by team and Desann class. Check allies at 1–7, enemies at 3–10 and hostile Desann at 5–20. Ally status takes precedence in Academy. Outcast conversion supplies the hostile Desann limits.
+
+**JK3MP** NPC_AI_Jedi.c 863 uses NPCTEAM_PLAYER and the same bounds. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+Raven AI_Jedi.cpp 197/616. OpenJK retains the limits. Block history 1e5fe885a separates Academy class checks from the Outcast spawn values. The FIXME to derive limits from starting stats remains a design question.
+
+### Jedi erosion
+
+Mapped blocks `jedi.erosion.sp.1`.
+
+**JK2SP, JK3SP** Patrol and following lower aggression by one when roamTime expires without an enemy. Gloating with a blade lowers it by three. Renewal draws 2000–5000 ms. The separate idleBlade decision stops maintaining ignition below four, or six for Desann. Compare patrol disabled, watching, victory and scripted saber control at the boundary. JK2 switches the blade and sound directly while Academy calls WP_DeactivateSaber.
+
+**JK3MP** Academy MP 900 also deactivates at low aggression. OpenJK changes the NPC context access. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+M085. Raven SP 234/653. The previous JediRoamAggression candidate raises pressure during combat. JKX 31f965074 and a7ae6efcb instead bound the idle decision. Follow 1e5fe885a and b66bbbc98 for the downstream blade and script override.
+
+### Jedi enemy-rating
+
+Mapped blocks `jedi.enemy-rating.sp.1`.
+
+**JK2SP, JK3SP** On a changed spawn identity, average current aggression with own health scaled against 200 and enemy weapon pressure, round up, clamp and defer chatter for 4000–7000 ms. At 256 units the blaster contribution falls from eight to two and the health term reverses. Repeat with a saber and verify the same target cannot reroll the deadline.
+
+**JK3MP** Academy MP 914 reads currentOrigin through the server entity and rates the same three terms. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+M086. Raven NPC_Jedi_RateNewEnemy 259/667 is unchanged in OpenJK. JKX 78cf7d852 and 7df69b1fc track the name changes through e4998693f weapon identity resolution.
+
+### Jedi taunt
+
+Mapped blocks `jedi.taunt.sp.1`.
+
+**JK2SP** CombatIdle requests a line after the chatter gate. The one-in-four draw precedes strict actor and team speech deadlines. Only the trainer can taunt during allied practice. A successful line blocks both speakers for 6000 ms and renews chatter for 5000–10000 ms. Compare equality at the deadlines.
+
+**JK3SP** Academy reaches the same team gate through CombatIdle. Raven additionally rejects Rancor, Wampa and Sand Creature targets and extends Rosh chatter. JKX can request speech against those creatures and renews Rosh at 5000–10000 instead of 8000–20000 ms. Check an admitted draw with each creature and Rosh separately.
+
+**JK3MP** Academy MP 980 retains the ordinary training branch and 5000–10000 ms interval. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+Raven SP 302/732. OpenJK retains the Academy exceptions. JKX d09b7ff36 introduced team speech and ba732a4e8 added pursuit speech separately.
+
+### Jedi timers
+
+Mapped blocks `jedi.timers.sp.1`, `jedi.timers.sp.2`.
+
+**JK2SP** NPC_SetMiscDefaultData calls Jedi_ClearTimers. JKX missing timer keys read zero. CombatTimersUpdate renews roamTime, considers a strafe or noStrafe and then consumes blade events before distance. Check a fresh actor against one with authored timers. An absent key and an explicit reset need not agree. Verify one random draw on strafe admission.
+
+**JK3SP** The regular pressure helper stops at WP_ROCKET_LAUNCHER. Academy also lists WP_BLASTER_PISTOL and WP_CONCUSSION. Destroyer dispatch occurs earlier in ThinkNPC. With an expired enemy attack deadline inside 256 units the two additional guns can lose both aggression increments. Compare the same input against a blaster before strafe and event consumption.
+
+**JK3MP** Academy MP 4015 gains the Cultist Destroyer +5 early return in OpenJK. Keep this delta separate from the original Academy SP branch. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+SP 3194/4909. JKX e4998693f supplies the weapon range, 7df69b1fc consumes events. Spawn aafb2c142 sets firstThinkTime and style but has no wholesale Jedi_ClearTimers equivalent.
