@@ -428,6 +428,8 @@ bool jkxSeveredLimb::GetPhysicsToVisualTransform( idVec3 &origin, idMat3 &axis )
 
 void jkxSeveredLimb::Think( ) {
 	idAnimatedEntity::Think( );
+	// Raven SP LimbThink lets the part finish settling before starting the
+	// removal delay. Here the rigid body owns that transition.
 	if ( body.IsAtRest( ) ) {
 		PostEventMS( &EV_Remove, 5000 + gameLocal.random.RandomInt( 10001 ) );
 		BecomeInactive( TH_THINK );
