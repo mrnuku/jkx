@@ -762673,7 +762673,6 @@
             "rule": "open"
           },
           "reference": "jkx-player-source-inventory.md#player-flight",
-          "owner": "src/game/physics/Physics_Player.cpp:idPhysics_Player::FlyMove",
           "reviewed": [
             "game/bg_pmove.cpp:PM_FlyMove"
           ]
