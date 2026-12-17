@@ -208,6 +208,8 @@ inline bool TryBladeParry( idEntity &target, idActor &attacker, const idVec3 &st
 	return target.IsType( idAI::Type ) && static_cast<idAI &>( target ).TrySaberMeleeParry( attacker, start, contact );
 }
 
+bool SaberFleshContact( const idEntity &target, const idMaterial *material );
+
 inline void PlaySaberEntitySparks( const trace_t &contact, const idEntity &target, const idVec3 &bladeDirection,
 								   bool fleshContact = true ) {
 	if ( contact.c.material != NULL && ( contact.c.material->GetSurfaceFlags( ) & SURF_NOIMPACT ) != 0 ) {
@@ -220,10 +222,7 @@ inline void PlaySaberEntitySparks( const trace_t &contact, const idEntity &targe
 			return;
 		}
 	}
-	const char *defaultBleed = idStr::Icmp( target.spawnArgs.GetString( "death_af" ), "jk2_humanoid" ) == 0 ? "1" : "0";
-	const bool	flesh = target.IsType( idPlayer::Type ) ||
-						( contact.c.material != NULL && contact.c.material->GetSurfaceType( ) == SURFTYPE_FLESH ) ||
-						target.spawnArgs.GetBool( "bleed", defaultBleed );
+	const bool flesh = SaberFleshContact( target, contact.c.material );
 	// Retail blood_sparks runs blaster/flesh_impact on organic bodies.
 	const bool	  organic = fleshContact && flesh && target.IsType( idActor::Type );
 	const char	 *name	  = organic ? "effects/saber_flesh_smoke" : "effects/saber_entity_sparks";

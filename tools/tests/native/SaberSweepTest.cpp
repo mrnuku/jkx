@@ -223,6 +223,16 @@ static bool CheckLockFinishers( ) {
 #include "../../../src/game/jkx/movement/Movement.h"
 #include "../../../src/game/jkx/sp/Roll.h"
 
+static_assert( jkx::AcademyAttack( jkx::LS_ROLL_STAB ) && jkx::AcademyAttack( jkx::LS_HILT_BASH ) );
+static_assert( !jkx::AcademyAttack( jkx::LS_REFLECT_LL ) && !jkx::AcademyAttack( jkx::LS_MOVE_MAX ) );
+static_assert( jkx::SaberStartTransAnimJK3( jkx::LS_A_T2B, 6, true, true ) == 0.5625f );
+static_assert( jkx::SaberStartTransAnimJK3( jkx::LS_PARRY_UP, 7, false, true ) == 1.0f );
+static_assert( jkx::SaberStartTransAnimJK3( jkx::LS_PARRY_UP, 3, false, true ) == 0.75f );
+static_assert( jkx::SaberStartTransAnimJK3( jkx::LS_KICK_F, 6, true, true ) == 1.0f );
+static_assert( jkx::SaberBladeEffectsJK3( 0, true ) && jkx::SaberBladeEffectsJK3( 8, true ) );
+static_assert( !jkx::SaberBladeEffectsJK3( 1, true ) && !jkx::SaberBladeEffectsJK3( 9, true ) );
+static_assert( jkx::SaberBladeEffectsJK3( 1, false ) );
+
 int main( ) {
 	const idVec3 stationary = { 0, 0, 0 };
 	const idVec3 heading	= { 0, -4, 0 };

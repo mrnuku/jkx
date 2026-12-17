@@ -1860,10 +1860,13 @@ void prepareTravel() {
         stats = re.compile(r"^SABER_STATS (\d+) (\d+) (\d+) (\d+)", re.M)
         multipliers = set()
         def check_region_counts(section):
-            before, after = stats.findall(section)
-            counts = [int(end) - int(begin) for begin, end in zip(before, after)]
-            hits = re.findall(r"^JKX_DUELIST_HIT player1 ally_target ", section, re.M)
-            assert hits and min(counts) >= 0 and sum(counts) == len(hits), (counts, len(hits))
+            before, after = stats.finditer(section)
+            counts = [int(end) - int(begin) for begin, end in zip(before.groups(), after.groups())]
+            hits = list(re.finditer(r"^JKX_DUELIST_HIT player1 ally_target ", section, re.M))
+            # The END marker follows two more frames. Check every damage event below,
+            # but compare counters only with hits between the two script samples.
+            sampled = sum(before.end() <= hit.start() < after.start() for hit in hits)
+            assert sampled and min(counts) >= 0 and sum(counts) == sampled, (counts, sampled, len(hits))
             locations = {}
             checked = 0
             for line in section.splitlines():
@@ -1878,7 +1881,7 @@ void prepareTravel() {
                     multipliers.add(quarters)
                     checked += 1
             assert checked == len(hits), (checked, len(hits))
-            return counts, after
+            return counts, after.groups()
 
         counts, saved = check_region_counts(trial)
         assert re.search(r"^JKX_DUELIST_HIT player1 ally_target \d+ t=\d+ damage=[1-9]\d* power=[1-9]", trial, re.M)

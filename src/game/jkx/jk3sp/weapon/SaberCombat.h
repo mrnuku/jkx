@@ -103,6 +103,29 @@ inline chainRule_t ChainRuleJK3( int count, int maxChain, bool rage, bool recove
 	return chainRule_t::Style;
 }
 
+// Raven's PM_SaberInAttack includes Academy specials, even kicks. They
+// follow the Outcast move table in JKX instead of interrupting its indices.
+constexpr bool AcademyAttack( saberMoveName_t move ) {
+	return move >= LS_JUMPATTACK_CART_LEFT && move <= LS_HILT_BASH;
+}
+
+// PM_SaberStartTransAnim. The scepter penalty stacks with recovery. The
+// recovery range ends before dual/staff parries, not before their attacks.
+constexpr float SaberStartTransAnimJK3( saberMoveName_t move, int style, bool scepter, bool recovering ) {
+	const bool swing = ( move >= LS_A_TL2BR && move <= LS_A_T2B ) || ( move >= LS_S_TL2BR && move <= LS_D1_B_ );
+	const bool guard = move >= LS_V1_BR && move <= LS_REFLECT_LL;
+	float	   rate	 = scepter && style == 6 && ( swing || guard ) ? 0.75f : 1.0f;
+	if ( recovering && ( swing || ( guard && style < 6 ) ) ) {
+		rate *= 0.75f;
+	}
+	return rate;
+}
+
+// WP_SabersDamageTrace restarts effect eligibility at blade zero of each hilt.
+constexpr bool SaberBladeEffectsJK3( int index, bool grouped ) {
+	return !grouped || index % 8 == 0;
+}
+
 // Academy G_CheckIncrementLockAnim. Mirrored clips may both advance toward a win.
 inline bool IncrementLockJK3( int style, int opponent, bool top ) {
 	return style == 6 || ( style == 7 && ( opponent < 6 || ( opponent == 7 && top ) ) );

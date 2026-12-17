@@ -4,6 +4,7 @@
 #include "SaberMoveController.h"
 #include "../jk3sp/weapon/SaberCombat.h"
 #include "SaberBlade.h"
+#include "SaberEquipment.h"
 #include "BoltProjectile.h"
 #include "../entity/SeveredLimb.h"
 #include "SaberOffense.h"
@@ -12,6 +13,10 @@
 #include "HitLocation.h"
 #include "WeaponSaber.h"
 #include "../ai/Jedi.h"
+#include "../ai/GroundDroid.h"
+#include "../ai/ImperialProbe.h"
+#include "../ai/Interrogator.h"
+#include "../ai/Sentry.h"
 #include "../entity/Maglock.h"
 #include "../OutcastRandom.h"
 #include "../jk2mp/SaberContact.h"
@@ -172,6 +177,26 @@ void jkxSaberMoveController::PlaySwingSound( idActor &actor, saberMoveName_t mov
 	}
 }
 
+bool jkx::SaberFleshContact( const idEntity &target, const idMaterial *material ) {
+	// Both Raven WP_SaberDamageEffects implementations start with blood
+	// for characters and substitute sparks for specific mechanical classes.
+	// A native sweep has no material here. A creature's AF is not a skin.
+	if ( !gameLocal.isMultiplayer && target.IsType( jkxNPC::Type ) ) {
+		return !target.IsType( jkxGroundDroid::Type ) && !target.IsType( jkxImperialProbe::Type ) &&
+			   !target.IsType( jkxInterrogator::Type ) && !target.IsType( jkxSentry::Type );
+	}
+	const char *defaultBleed = idStr::Icmp( target.spawnArgs.GetString( "death_af" ), "jk2_humanoid" ) == 0 ? "1" : "0";
+	return target.IsType( idPlayer::Type ) || ( material && material->GetSurfaceType( ) == SURFTYPE_FLESH ) ||
+		   target.spawnArgs.GetBool( "bleed", defaultBleed );
+}
+
+static const char *EquippedSaberType( const idActor &actor, bool secondary ) {
+	const char	 *key = actor.IsType( idPlayer::Type ) ? ( secondary ? "sab_secondary" : "sab_primary" )
+													   : ( secondary ? "saber2" : "saber" );
+	const idDict *def = SaberDefinition( actor.spawnArgs.GetString( key ) );
+	return def ? def->GetString( "saberType" ) : "";
+}
+
 void jkxSaberMoveController::BindPose( idActor &actor, saberMoveName_t move, int style, bool civilian, bool both,
 									   event_t event ) {
 	static const char *const reasons[] = { "advance",		  "blade_contact", "bolt_contact",	  "jump_attack",
@@ -182,10 +207,36 @@ void jkxSaberMoveController::BindPose( idActor &actor, saberMoveName_t move, int
 						  reasons[ event ] );
 	}
 	SetSaberMove( move );
+	const gameVariant_t variant	  = GameVariant( actor.GetGameTitle( ), gameLocal.isMultiplayer );
+	float				animSpeed = 1.0f;
+	if ( variant == gameVariant_t::JK3SP ) {
+		if ( AcademyAttack( move ) ) {
+			++saberAttackChainCount;
+		}
+		idEntityPtr<idAnimatedEntity> left;
+		if ( style == 6 && actor.spawnArgs.GetBool( "scepter" ) ) {
+			left.SetSpawnId( actor.spawnArgs.GetInt( "offhandHilt" ) );
+		}
+		const bool recovering = RageRecoveryActive( actor );
+		animSpeed			  = SaberStartTransAnimJK3( move, style, left.GetEntity( ) != NULL, recovering );
+		if ( recovering ) {
+			civilian = false;
+		} else if ( style == 1 && !civilian ) {
+			// Raven uses the slower grunt timing for lance and trident
+			// until those weapons have their own fast-style animation set.
+			const char *type = EquippedSaberType( actor, false );
+			civilian		 = !idStr::Icmp( type, "SABER_LANCE" ) || !idStr::Icmp( type, "SABER_TRIDENT" );
+		}
+	}
+	// Both SP animation tables end the grunt slowdown at the last return.
+	if ( ( variant == gameVariant_t::JK2SP || variant == gameVariant_t::JK3SP ) && Phase( move ) == PHASE_RECOIL ) {
+		civilian = false;
+	}
 	idAnimator	&animator = *actor.GetAnimator( );
 	idAnimBlend *torso = animator.CurrentAnim( ANIMCHANNEL_TORSO );
 	idAnimBlend *legs  = animator.CurrentAnim( ANIMCHANNEL_LEGS );
-	const float	 rate	  = torso->GetPlaybackRate( ) * Rate( move, style, civilian ) * ForceMovementRate( actor );
+	const float	 rate =
+		torso->GetPlaybackRate( ) * animSpeed * Rate( move, style, civilian ) * ForceMovementRate( actor );
 	torso->SetPlaybackRate( gameLocal.time, rate );
 	if ( legs->AnimNum( ) == torso->AnimNum( ) && legs->GetStartTime( ) == torso->GetStartTime( ) ) {
 		legs->SetPlaybackRate( gameLocal.time, rate );
@@ -300,8 +351,8 @@ saberMoveName_t jkxSaberMoveController::Chain( saberQuadrant_t from, saberQuadra
 	return transition != LS_NONE ? transition : AttackMoveForQuad( to );
 }
 
-bool jkxSaberMoveController::CanChain( const idActor &actor, int style, saberQuadrant_t from,
-									   saberQuadrant_t to ) const {
+bool jkxSaberMoveController::CanChain( const idActor &actor, int style, saberQuadrant_t from, saberQuadrant_t to,
+									   bool namedMoves ) const {
 	if ( GameVariant( actor.GetGameTitle( ), gameLocal.isMultiplayer ) == gameVariant_t::JK3SP ) {
 		const chainRule_t rule =
 			ChainRuleJK3( saberAttackChainCount, actor.spawnArgs.GetInt( "sab_maxChain" ),
@@ -314,6 +365,11 @@ bool jkxSaberMoveController::CanChain( const idActor &actor, int style, saberQua
 		return saberAttackChainCount <= 2 + jk2::RandomInteger( gameLocal.random, 4 );
 	}
 	if ( style == 3 ) {
+		// Both Raven PM_SaberKataDone implementations draw a shorter
+		// limit without a move pair. Only named cuts can carry momentum.
+		if ( !namedMoves ) {
+			return saberAttackChainCount <= jk2::RandomInteger( gameLocal.random, 2 );
+		}
 		if ( saberAttackChainCount > 2 + jk2::RandomInteger( gameLocal.random, 2 ) ) {
 			return false;
 		}
@@ -439,7 +495,7 @@ saberMoveName_t jkxSaberMoveController::Special( const char *clip ) {
 }
 
 saberMoveName_t jkxSaberMoveController::Successor( const idActor &actor, bool chain, saberQuadrant_t next, int style,
-												   saberMoveName_t intent, bool npc ) const {
+												   saberMoveName_t intent, bool npc ) {
 	const saberMoveData_t &data = saberMoveData[ current ];
 	if ( current == LS_READY ) {
 		if ( npc && chain && intent == LS_NONE ) {
@@ -465,6 +521,12 @@ saberMoveName_t jkxSaberMoveController::Successor( const idActor &actor, bool ch
 				return CanChain( actor, style, data.endQuad, next ) ? intent : data.chainIdle;
 			}
 			if ( chain && next != SABER_B && CanChain( actor, style, data.endQuad, next ) ) {
+				// The retail transition selector tests a repeated cut again
+				// after the command gate. Keep its independent style draw.
+				if ( !gameLocal.isMultiplayer && next == data.startQuad && ( intent == LS_NONE || intent == current ) &&
+					 !CanChain( actor, style, data.endQuad, next ) ) {
+					return data.chainIdle;
+				}
 				return Phase( intent ) == PHASE_TRANSITION ? intent : Chain( data.endQuad, next );
 			}
 			return data.chainIdle;
@@ -479,9 +541,12 @@ saberMoveName_t jkxSaberMoveController::Successor( const idActor &actor, bool ch
 				// PM_SaberInBounce excludes the downward deflection on attack release.
 				return LS_READY;
 			}
-			if ( !chain && npc &&
-				 ( style != 3 || saberAttackChainCount <= jk2::RandomInteger( gameLocal.random, 2 ) ) &&
-				 ( style != 2 || saberAttackChainCount <= 2 + jk2::RandomInteger( gameLocal.random, 4 ) ) ) {
+			if ( !chain && npc && CanChain( actor, style, data.endQuad, next, false ) ) {
+				// Both SP PM_WeaponLightsaber paths count the assumed NPC
+				// follow-up here, even when it first plays a transition.
+				if ( !gameLocal.isMultiplayer ) {
+					++saberAttackChainCount;
+				}
 				return data.chainAttack;
 			}
 			if ( !chain || !CanChain( actor, style, data.endQuad, next ) ) {
@@ -1076,6 +1141,8 @@ bool SaberDamageForTrace( const heldBlade_t &sweep, contactPass_t &pass, saberTr
 			idActor	  &target	 = *static_cast<idActor *>( victim );
 			const bool enemyTeam = ( owner->team == TEAM_MARINE && target.team == TEAM_STROGG ) ||
 								   ( owner->team == TEAM_STROGG && target.team == TEAM_MARINE );
+			// Raven deliberately raises weak cuts against ordinary hostile troops
+			// before multiplying by the distance inside the body.
 			if ( damage < 10.0f && enemyTeam && !target.IsType( idPlayer::Type ) && !jkx::HasEquippedSaber( target ) &&
 				 idStr::Icmp( target.spawnArgs.GetString( "npc_class", target.GetEntityDefName( ) ), "galak_mech" ) ) {
 				damage = 10.0f;
@@ -1375,6 +1442,17 @@ void ClearDamageForEnt( contactPass_t &pass, idActor &attacker, idActor &defende
 	}
 }
 
+static bool SaberBladeEffects( const heldBlade_t &sweep, const idActor &owner ) {
+	if ( sweep.index % 8 == 0 ||
+		 GameVariant( owner.GetGameTitle( ), gameLocal.isMultiplayer ) != gameVariant_t::JK3SP ) {
+		return true;
+	}
+	const char *type = EquippedSaberType( owner, sweep.index >= 8 );
+	return SaberBladeEffectsJK3( sweep.index, !idStr::Icmp( type, "SABER_BROAD" ) ||
+												  !idStr::Icmp( type, "SABER_SAI" ) ||
+												  !idStr::Icmp( type, "SABER_CLAW" ) );
+}
+
 void ApplySaberDamage( const heldBlade_t &sweep, const contactPass_t &pass ) {
 	idActor *owner = sweep.actor.GetEntity( );
 	if ( !owner ) {
@@ -1391,7 +1469,10 @@ void ApplySaberDamage( const heldBlade_t &sweep, const contactPass_t &pass ) {
 		trace_t hit	 = { };
 		hit.c.point	 = sample.point;
 		hit.c.normal	   = sample.normal;
-		jkx::PlaySaberEntitySparks( hit, *victim, sample.direction );
+		// Raven WP_SaberDamageEffects suppresses extra sparks, never the damage.
+		if ( pass.thrown || SaberBladeEffects( sweep, *owner ) ) {
+			jkx::PlaySaberEntitySparks( hit, *victim, sample.direction );
+		}
 		if ( amount <= 0.0f ) {
 			continue;
 		}

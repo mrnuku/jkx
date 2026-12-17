@@ -23,6 +23,33 @@ def check_outcast(q4):
     assert "Academy saber [" not in log and "SABER_EXTRA" not in log
 
 
+def check_recovery(q4):
+    cfg = PROFILE / "jkx/configs/academy_recovery.cfg"
+    commands = ["developer 1", "com_showFPS 1", "com_showLightCount 1", "com_skipLoadingContinue 1",
+                "d_saberBattleLog 1", "devmap jk3/yavin1b", "waitMsec 5000", "notarget", "give all",
+                "pm_thirdPerson 1", "testWeaponScope weapon_saber", "waitMsec 1800",
+                "saber single_2 single_3", "waitMsec 1400"]
+    for deadline in (0, 90000, 0):
+        commands += [f"""script '$player1.setKey("force_rage_recovery", "{deadline}")'""",
+                     "wait 3", "echo RECOVERY_SAMPLE", "openq4_testInput 120 attack",
+                     "waitMsec 2200", "openq4_testInput 0"]
+    commands += ["quit", ""]
+    with cfg.open("x", encoding="ascii") as output:
+        output.write("\n".join(commands))
+    try:
+        log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, q4.resolve(strict=True),
+                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", "academy-recovery",
+                         ["+exec", "configs/" + cfg.name], 180, visible=True, render_api="vulkan")
+    finally:
+        cfg.unlink()
+    samples = log.split("RECOVERY_SAMPLE ")[1:]
+    assert len(samples) == 3
+    for sample, expected in zip(samples, ("1.000", "0.750", "1.000")):
+        rates = re.findall(r"^SABER_BIND actor=player1 .*?clip=BOTH_([SAR])6_\S+ .*?rate=([\d.]+)", sample, re.M)
+        print(rates)
+        assert rates == [(phase, expected) for phase in "SAR"], rates
+
+
 def run(q4):
     text = (RUNTIME / "jkx/def/jk3_sabers.def").read_text()
     entries = dict(re.findall(r"entityDef jk3_saber_(\w+) \{([^}]*)\}", text))
@@ -147,6 +174,10 @@ void provokeCounter() {
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--q4", type=Path, required=True)
+    parser.add_argument("--recovery", action="store_true", help="Compare dual playback before, during and after Rage fatigue")
     options = parser.parse_args()
-    run(options.q4)
-    check_outcast(options.q4)
+    if options.recovery:
+        check_recovery(options.q4)
+    else:
+        run(options.q4)
+        check_outcast(options.q4)
