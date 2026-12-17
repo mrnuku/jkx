@@ -18726,7 +18726,7 @@
             "game/g_main.cpp:G_DynamicMusicUpdate"
           ],
           "classification": "common",
-          "notes": "The common ICARUS formatter emits the forced music state request. Asset availability is separate.",
+          "notes": "The common ICARUS formatter emits the forced music state request. Shared SP score playback now resolves both Yavin maps. See the Yavin map score check for startup evidence.",
           "status": {
             "policy": "implemented"
           },

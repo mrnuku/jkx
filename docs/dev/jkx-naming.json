@@ -83,8 +83,8 @@
       "new": "jkxScore",
       "source": "src/game/Sound.cpp",
       "base": "idEntity",
-      "header": "src/game/jkx/jk2sp/script/Score.h",
-      "implementation": "src/game/jkx/jk2sp/script/Score.cpp"
+      "header": "src/game/jkx/sp/script/Score.h",
+      "implementation": "src/game/jkx/sp/script/Score.cpp"
     },
     "idJKXCinematicMusic": {
       "new": "jkxCinematicMusic",

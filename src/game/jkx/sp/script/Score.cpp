@@ -20,7 +20,7 @@ jkxScore *FindScore( ) {
 }
 
 void StartMapScore( ) {
-	if ( gameLocal.isMultiplayer || gameLocal.world == NULL || gameLocal.gameTitle != jkx::GAME_JK2 ||
+	if ( gameLocal.world == NULL || gameLocal.CampaignTitle( ) == jkx::TITLE_UNSET ||
 		 gameLocal.FindEntity( SCORE_NAME ) != NULL ) {
 		return;
 	}
@@ -31,10 +31,7 @@ void StartMapScore( ) {
 		map.StripFileExtension( );
 		map.StripLeading( "campaign_" );
 	}
-	if ( map != "kejim_post" && map != "kejim_base" ) {
-		return;
-	}
-	const idStr profile = "music_" + map;
+	const idStr profile = ( gameLocal.CampaignTitle( ) == jkx::GAME_JK3 ? "music_jk3_" : "music_" ) + map;
 	if ( gameLocal.FindEntityDefDict( profile, false ) == NULL ) {
 		return;
 	}
