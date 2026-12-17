@@ -1394,6 +1394,8 @@ void jkxNPC::PlayCombatVoice( const char *cue ) {
 	if ( spawnArgs.GetString( key.c_str( ) )[ 0 ] == '\0' ) {
 		return;
 	}
+	// Raven's G_AddVoiceEvent notes that separate speaker timers let a whole squad
+	// talk at once. Reserve the team channel only once playback succeeds.
 	const idStr teamKey = va( "voice_team%d_next", team );
 	if ( gameLocal.time < gameLocal.world->spawnArgs.GetInt( teamKey.c_str( ) ) ) {
 		return;
@@ -2635,6 +2637,8 @@ void jkxNPC::ActivatePainBehavior( idEntity *attacker ) {
 	if ( !attacker || attacker == this ) {
 		return;
 	}
+	// Raven's NPC_Pain lets a low-health flee script replace the pain script.
+	// The pain target still fires in either case.
 	if ( health > spawnArgs.GetInt( "health" ) / 3 || !ActivateBehaviorSlot( "fleescript" ) ) {
 		idAI::ActivatePainBehavior( attacker );
 	}
