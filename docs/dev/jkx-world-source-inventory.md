@@ -28,8 +28,8 @@ These are source comparisons. An entry naming a native service identifies where 
 |---|---|---|---|
 | E08 | [`INV_SecurityKeyCheck`](../../references/OpenJK/codeJK2/game/g_inventory.cpp#L133), [`INV_SecurityKeyTake`](../../references/OpenJK/codeJK2/game/g_inventory.cpp#L105), [`INV_GoodieKeyGive`](../../references/OpenJK/codeJK2/game/g_inventory.cpp#L34) | [`idAI::Killed`](../../src/game/ai/AI.cpp "idAI::Killed"), [`idPlayer::UpdateWeapon`](../../src/game/Player.cpp "idPlayer::UpdateWeapon"), [`idStaticEntity::Event_Activate`](../../src/game/Misc.cpp "idStaticEntity::Event_Activate") | Partial. The actor carries def_security_key. A usable security_key panel resolves security_inventory_name in the player inventory. Missing inventory plays failure without consuming the panel. Success disables use, removes one entry and activates source_target. The retail key categories require distinct converted definitions. |
 | E09 | [`SP_misc_model_gun_rack`](../../references/OpenJK/codeJK2/game/g_misc_model.cpp#L412), [`SP_misc_model_ammo_rack`](../../references/OpenJK/codeJK2/game/g_misc_model.cpp#L507) | [`PrepareRack`](../../src/tools/q3converter/Q3Convert.cpp "PrepareRack"), [`ExportJK2RackItems`](../../src/tools/q3converter/Q3Convert.cpp "ExportJK2RackItems"), [`jkxArsenalPickup::GiveToPlayer`](../../src/game/jkx/weapon/ArsenalPickup.cpp "jkxArsenalPickup::GiveToPlayer") | Split. Conversion lays out pickups. A player touch grants the weapon or ammo through the live inventory. A successful export alone cannot establish ammo amounts. |
-| E10 | [`func_usable_use`](../../references/OpenJK/codeJK2/game/g_usable.cpp#L96), [`func_wait_return_solid`](../../references/OpenJK/codeJK2/game/g_usable.cpp#L32) | [`PrepareCampaignRunners`](../../src/tools/q3converter/Q3Convert.cpp "PrepareCampaignRunners"), [`idStaticEntity::Event_Activate`](../../src/game/Misc.cpp "idStaticEntity::Event_Activate") | Partial. The adapter distinguishes frame controls, fields and use brushes. use_cooldown_ms is a duration. Do not equate it with the occupied-volume retry when a removable solid reappears. That retry needs separate qualification. |
-| E11 | [`G_RunObject`](../../references/OpenJK/codeJK2/game/g_object.cpp#L93), [`G_BounceObject`](../../references/OpenJK/codeJK2/game/g_object.cpp#L37) | [`jkxSeveredLimb::Capture`](../../src/game/jkx/entity/SeveredLimb.cpp "jkxSeveredLimb::Capture") | Native equivalent for detached parts only. A spawned limb uses Q4 physics. This says nothing about scripted object trajectories or the full retail object roster. |
+| E10 | [`func_usable_use`](../../references/OpenJK/codeJK2/game/g_usable.cpp#L96), [`func_wait_return_solid`](../../references/OpenJK/codeJK2/game/g_usable.cpp#L32) | [`PrepareCampaignRunners`](../../src/tools/q3converter/Q3Convert.cpp "PrepareCampaignRunners"), [`idStaticEntity::Event_Activate`](../../src/game/Misc.cpp "idStaticEntity::Event_Activate") | Partial. The adapter distinguishes frame controls, fields and use brushes. use_cooldown_ms is a duration. Do not equate it with the occupied-volume retry when a removable solid reappears. The immediate Show path lacks that retry. See [the four-way review](#world-usable). |
+| E11 | [LimbThink](../../references/OpenJK/codeJK2/game/g_combat.cpp#L1520), [G_BounceMissile](../../references/OpenJK/codeJK2/game/g_missile.cpp#L353) | [Detach](../../src/game/jkx/entity/SeveredLimb.cpp "jkxSeveredLimb::Detach@2") | [Four-way detached part review](#world-loose-object). Native rigid-body motion, with variant-specific lifecycle gaps. |
 
 ## Academy comparison
 
@@ -276,3 +276,49 @@ The native environment importer emits authored particle counts per runner pulse 
 **JK3SP** FormatBrushSet emits a direct nonsolid request or a script-owned waitFrame loop around TrySolid. A blocked request waits while its owner exists. Visible nonsolid entities retain corpse contents and invisible ones clear contents. NPC clip masks respect the authored nonsolid flag. The retry uses native overlapping bodies rather than a detached Raven solidifier. Cancellation therefore also ends retries.
 
 **world.tree-passage.sp.1** — 0805bbc5c added translated tree requests. 21ce2ef0c corrected the body mask for moving NPCs. Compare occupied then cleared crossings and cancellation with a deleted owner. This maps the Yavin passage only. Other campaigns also use solidity changes.
+
+### World binary-mover
+
+**JK2SP, JK3SP** Both campaigns gate inactive, locked and keyed use before scheduling Use_BinaryMover_Go. Native doors preserve master routing, reverse in transit and rearm the upper return. Raven starts travel 50 ms late to account for input before the clock advances. Toggle uses one frame instead of wait at the upper stop and fires target2. Q4 uses openWait on initial open, zero return delay on toggle and holds wait -1.
+
+**JK2MP** Outcast MP handles motion inline. A client caller extends the upper wait. Native Use_BinaryMover reschedules without that caller test. Q4 supports the movement states, but the JK2 arena path lacks the Academy sliding-door importer. Compare a nonclient trigger at the upper stop.
+
+**JK3MP** Academy MP gates activation before a delayed Go and shares the toggle and target2 decision with SP. Selected door variants reach native idDoor. The paired starts and crusher options are restricted at conversion. Padded travel matches the intended arena route. Q4 does not reapply the retail delay to each reversal.
+
+**world.binary-mover.sp.1–3 / world.binary-mover.mp.1–3** — The reversal routine dates to c54fdfc3e. 85d03a93a and 1e8a6db10 changed Academy admission and travel bounds, not the upper wait rule. Interrupt movement in both directions, then compare ordinary, toggle and permanent-open stops after a second use. The OpenJK Go changes retain the timing branches.
+
+### World breakable-brush
+
+**JK2SP** Kejim definitions enter idDamagable. Killed hands off to BecomeBroken once. The brush loses collision before named targets and optional splash. Raven disables damage before scheduling a delayed break. JKX breaks immediately in this path. Stuck missiles, chunk generation and general delays are outside the converted subset.
+
+**JK3SP** ReadAcademyScenery admits the supported saber-only tree profile. Damage uses the common campaign break path. Health and zero-contents transitions exist for these trees. Raven can delay destruction and crush attached explosives before unlinking. An imported tree is insufficient evidence for other flag sets.
+
+**JK2MP** Outcast MP binds BreakableBrushDie and BreakableBrushUse. Neither the campaign damage gate nor SiegeBrush admits this case. Raven targets the attacker, emits debris, applies optional splash with a default radius of 128 and frees the brush. No equivalent JK2 arena conversion was found.
+
+**JK3MP** Korriban import assigns health and restrictions. Die disables damage before an optional delayed Event_DieGo. SetBroken clears collision and hides before the attacker activates targets. The native delay and hidden flag cover the gate opening. The retail stuck-missile crush, chunk count and portal effects exceed this route. OpenJK changes the chunk RNG API.
+
+**world.breakable-brush.sp.1–4 / world.breakable-brush.mp.1–3** — 6f826a9f5 and 78d7d5683 expanded the campaign path. d18648548 introduced the distinct Siege owner. Apply two lethal hits within a delay, attach a sticky projectile and inspect collision from the target callback. The reentrant second hit must not restart the delay.
+
+### World usable
+
+**JK2SP** A player-use brush sets use_ready_at before firing. Without cooldown a hidden brush calls Show directly. Raven ALWAYS_ON temporarily disables the use callback. Flag 16 separately retries solidification each frame. Immediate Show can restore collision around an occupant.
+
+**JK3SP** The common SP receiver accepts use_cooldown_ms but Academy scenery records scripted movers and visibility flags without generating the Kejim player-use cooldown here. The translated SET_SOLID loop is separate from func_wait_return_solid. It cannot establish an occupied retry or authored cooldown for an ordinary usable.
+
+**JK2MP** Outcast MP disables use for ALWAYS_ON or toggles and retries through think. The shader animation block is commented out. No JKX MP player-use path implements the cooldown or flag 16 retries.
+
+**JK3MP** Academy MP calls BSET_USE and handles shader frames before ALWAYS_ON or solid toggling. The campaign event rejects MP. No equivalent MP retry was found. Academy also dispatches target2 after successful restoration.
+
+**world.usable.sp.1–2** — 7957bbef1 added confirmation-panel timing. 8b363ae0e added actor clip toggling. Neither change schedules clearance checks. Move a hidden flag-16 brush, block its new position, activate and clear it. SP must retain the current origin and wait for clearance before target2. Both MP implementations instead restore the authored origin.
+
+### World loose-object
+
+**JK2SP** LimbThink evaluates pose and traces past the owner each frame, then calls G_BounceMissile on contact. JKX captures before damage and detaches after a qualifying cut. Q4 owns orientation and settling. JKX schedules removal 5–15 seconds after rest. Raven also alerts nearby actors and waits for angular settling.
+
+**JK3SP** Academy uses the same SP missile bounce and adds a held-by-Rancor exit. JKX installs a native rigid body at detachment. The SP removal window normally agrees. The longer vehicle-owner minimum and immediate Rancor cleanup have no corresponding limb decision here.
+
+**JK2MP** Outcast LimbThink runs G_RunMissile then G_RunObject under gravity. Eligible impacts can enter G_BounceObject. JKX uses the same native body after a qualifying server cut. Raven caps stationary residual lifetime at five seconds and observes the original expiry. Native rest starts a fresh delay. Network appearance remains unqualified.
+
+**JK3MP** Academy LimbThink calls G_RunExPhys at 50 ms intervals independent of server rate. JKX hands contact and rest to native physics. Raven varies mass and bounce for head and waist and checks an absolute expiry. A fixed half bounce and rest-based removal cannot establish that policy. OpenJK retains the cadence while changing trace interfaces.
+
+**E11, world.loose-object.sp.1–2 / world.loose-object.mp.1–2** — The old G_RunObject and G_BounceObject candidates belong in the Outcast MP limb path only. Both SP callers use G_BounceMissile. Academy MP uses extended physics. The old Capture anchor snapshots pose rather than installing motion. 2818fa897 introduced the body, 68d39361e tuned launch and 8e93dbbfd moved the class. Compare a hand and waist on a slope, record first rest and removal times and repeat with a held owner. Do not extrapolate to general thrown objects.

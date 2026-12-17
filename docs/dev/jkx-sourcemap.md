@@ -10,10 +10,10 @@ Pending means the responsibility register is incomplete. Only reviewed scope unl
 
 | Variant | Cited | Cross-linked¹ | Reviewed / eligible | Assigned | Unassigned | Implementation | Verified / implemented | Verified / scope | Change | 60% score |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
-| JK2SP | 1,607 | 497 | 353 / 3,504 | 553 | 2,951 | Pending | Pending | Pending | — | Pending |
-| JK2MP | 838 | 264 | 347 / 3,382 | 366 | 3,016 | Pending | Pending | Pending | — | Pending |
-| JK3SP | 1,599 | — | 218 / 4,675 | 590 | 4,085 | Pending | Pending | Pending | — | Pending |
-| JK3MP | 1,557 | — | 216 / 6,006 | 619 | 5,387 | Pending | Pending | Pending | — | Pending |
+| JK2SP | 1,607 | 496 | 358 / 3,504 | 555 | 2,949 | Pending | Pending | Pending | — | Pending |
+| JK2MP | 838 | 264 | 355 / 3,382 | 367 | 3,015 | Pending | Pending | Pending | — | Pending |
+| JK3SP | 1,599 | — | 226 / 4,675 | 592 | 4,083 | Pending | Pending | Pending | — | Pending |
+| JK3MP | 1,557 | — | 220 / 6,006 | 619 | 5,387 | Pending | Pending | Pending | — | Pending |
 
 ¹ Cross-linked counts distinct Outcast definitions listed with JKX functions in numbered SP rows or MP decision, partial and native mappings. This includes adjacent responsibilities and partial ports. Each definition counts once even when several reports cite it. Academy lacks this structured pairing import. Cited includes name candidates. Assigned counts distinct source definitions attached to registered responsibilities, including unresolved candidates. Reviewed counts semantic dispositions imported from the JK2MP crosswalk plus explicit definition reviews, counted once. Other prose findings await indexing. An unassigned definition may already have working code.
 
@@ -27,13 +27,13 @@ Each cell shows raw citations · reviewed / eligible definitions by primary sour
 |---|---:|---:|---:|---:|---:|
 | [Player](jkx-player-source-inventory.md) | 33 | 161 · 69/243 · 28/32 | 82 · 52/203 · 20/34 | 154 · 52/361 · 25.13/37 | 89 · 54/341 · 18/34 |
 | [Combat](jkx-combat-source-inventory.md) | 6 | 25 · 11/42 · 5/7 | 14 · 7/28 · 0/7 | 25 · 12/46 · 2/7 | 17 · 10/43 · 1/7 |
-| [World](jkx-world-source-inventory.md) | 20 | 138 · 23/291 · 21.33/27 | 124 · 7/160 · 2/18 | 144 · 19/340 · 10/30 | 131 · 15/280 · 5/20 |
+| [World](jkx-world-source-inventory.md) | 20 | 138 · 27/291 · 21.33/27 | 124 · 15/160 · 2/18 | 144 · 26/340 · 10/30 | 131 · 18/280 · 5/20 |
 | [Presentation](jkx-presentation-source-inventory.md) | 30 | 271 · 20/818 · 12/19 | 232 · 47/687 · 5.5/30 | 271 · 9/897 · 8.5/19 | 234 · 26/875 · 1.83/32 |
-| [Systems](jkx-systems-source-inventory.md) | 7 | 79 · 13/230 · 7.5/10 | 50 · 11/1060 · 3/5 | 115 · 12/778 · 5.5/10 | 60 · 23/1272 · 3/5 |
+| [Systems](jkx-systems-source-inventory.md) | 7 | 79 · 13/230 · 7.5/10 | 50 · 11/1060 · 3/5 | 115 · 12/778 · 5.5/10 | 60 · 24/1272 · 3/5 |
 | [Npc](jkx-npc-source-inventory.md) | 66 | 603 · 78/703 · 43.17/62 | 0 · N/A · 1/1 | 540 · 33/907 · 27.67/72 | 609 · 6/726 · 0/65 |
 | [Jedi](jkx-jedi-source-inventory.md) | 38 | 56 · 39/56 · 39/41 | 0 · N/A · 0/1 | 52 · 26/84 · 19/41 | 0 · N/A · 0/41 |
 | [Saber](jkx-saber-source-inventory.md) | 58 | 65 · 30/65 · 47.5/62 | 23 · 36/46 · 30.5/73 | 86 · 8/307 · 29.5/64 | 51 · 3/326 · 4.5/75 |
-| [Weapon](jkx-weapon-source-inventory.md) | 38 | 94 · 27/174 · 30/36 | 76 · 55/120 · 33/46 | 90 · 15/194 · 32/44 | 77 · 13/164 · 11/48 |
+| [Weapon](jkx-weapon-source-inventory.md) | 38 | 94 · 28/174 · 30/36 | 76 · 55/120 · 33/46 | 90 · 16/194 · 32/44 | 77 · 13/164 · 11/48 |
 | [Force](jkx-force-source-inventory.md) | 23 | 0 · N/A · 8/20 | 22 · 40/62 · 7/27 | 0 · N/A · 11.67/25 | 21 · 7/67 · 5.33/29 |
 | [Mission](jkx-mission-source-inventory.md) | 42 | 66 · 37/800 · 37.83/47 | 0 · N/A · 0/2 | 61 · 21/581 · 36.78/58 | 56 · 0/767 · 0/34 |
 | [Network](jkx-network-source-inventory.md) | 11 | 34 · 3/67 · — | 28 · 11/71 · 8/11 | 35 · 3/80 · — | 28 · 13/112 · 5/16 |
@@ -57,10 +57,10 @@ Each row counts distinct retail definitions paired with JKX in that report. A fu
 | [Npc](jkx-npc-source-inventory.md) | 84 | 84 | 0 | 69 |
 | [Player](jkx-player-source-inventory.md) | 13 | 13 | 0 | 12 |
 | [Presentation](jkx-presentation-source-inventory.md) | 28 | 27 | 1 | 13 |
-| [Saber](jkx-saber-source-inventory.md) | 226 | 226 | 0 | 131 |
+| [Saber](jkx-saber-source-inventory.md) | 226 | 226 | 0 | 132 |
 | [Systems](jkx-systems-source-inventory.md) | 17 | 16 | 1 | 16 |
 | [Weapon](jkx-weapon-source-inventory.md) | 49 | 49 | 0 | 23 |
-| [World](jkx-world-source-inventory.md) | 22 | 22 | 0 | 20 |
+| [World](jkx-world-source-inventory.md) | 22 | 22 | 0 | 22 |
 
 ## Registered outcome weight
 
@@ -68,10 +68,10 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 
 | Variant | Budget | Implemented | Partial | Missing | Blocked | Open | Recorded | Verified | Failed | Stale |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 367 | 281.33 | 51.5 | 0 | 1.5 | 32.67 | 56 | 0 | 0 | 0 |
-| JK2MP | 296 | 122 | 92 | 27.33 | 0 | 54.67 | 57.5 | 0 | 0 | 0 |
-| JK3SP | 423 | 219.74 | 78.42 | 17 | 1 | 106.83 | 43.93 | 0 | 0 | 0 |
-| JK3MP | 472 | 67.67 | 90.33 | 35.33 | 0 | 278.67 | 39.83 | 0 | 0 | 0 |
+| JK2SP | 367 | 281.33 | 51.5 | 1 | 1.5 | 31.67 | 56 | 0 | 0 | 0 |
+| JK2MP | 296 | 122 | 95 | 31.33 | 0 | 47.67 | 57.5 | 0 | 0 | 0 |
+| JK3SP | 423 | 219.74 | 79.42 | 19 | 1 | 103.83 | 43.93 | 0 | 0 | 0 |
+| JK3MP | 472 | 67.67 | 91.33 | 37.33 | 0 | 275.67 | 39.83 | 0 | 0 | 0 |
 
 ## Academy SP outcome audit
 
@@ -81,7 +81,7 @@ These are unweighted counts of individual JK3SP outcomes. Open means the compari
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Player | 28 | 12 | 0 | 0 | 2 | 9 | 0 |
 | Combat | 2 | 5 | 0 | 0 | 0 | 0 | 0 |
-| World | 9 | 3 | 15 | 0 | 3 | 4 | 0 |
+| World | 9 | 4 | 17 | 0 | 0 | 4 | 0 |
 | Presentation | 9 | 2 | 0 | 1 | 8 | 2 | 0 |
 | Systems | 5 | 2 | 1 | 0 | 1 | 2 | 0 |
 | Npc | 31 | 7 | 0 | 0 | 38 | 0 | 0 |
@@ -91,7 +91,7 @@ These are unweighted counts of individual JK3SP outcomes. Open means the compari
 | Force | 13 | 15 | 0 | 0 | 0 | 5 | 0 |
 | Mission | 57 | 6 | 0 | 0 | 21 | 14 | 0 |
 | Vehicle | 6 | 2 | 0 | 0 | 0 | 1 | 0 |
-| Total | 240 | 81 | 18 | 1 | 112 | 46 | 0 |
+| Total | 240 | 82 | 20 | 1 | 109 | 46 | 0 |
 
 ## Academy MP outcome audit
 
@@ -101,7 +101,7 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 |---|---:|---:|---:|---:|---:|---:|---:|
 | Player | 18 | 12 | 2 | 0 | 4 | 0 | 0 |
 | Combat | 1 | 3 | 0 | 0 | 3 | 1 | 0 |
-| World | 5 | 3 | 9 | 0 | 3 | 3 | 0 |
+| World | 5 | 4 | 11 | 0 | 0 | 3 | 0 |
 | Presentation | 3 | 12 | 0 | 0 | 20 | 1 | 0 |
 | Systems | 3 | 1 | 1 | 0 | 0 | 1 | 0 |
 | Npc | 0 | 0 | 0 | 0 | 68 | 0 | 0 |
@@ -114,7 +114,7 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 | Modes | 8 | 12 | 6 | 0 | 0 | 5 | 0 |
 | Bots | 6 | 23 | 0 | 0 | 0 | 3 | 0 |
 | Vehicle | 0 | 0 | 6 | 0 | 0 | 0 | 0 |
-| Total | 70 | 93 | 29 | 0 | 285 | 25 | 0 |
+| Total | 70 | 94 | 31 | 0 | 282 | 25 | 0 |
 
 ## Decision ownership
 
@@ -122,10 +122,10 @@ Count each registered outcome once, including partial work. Q4 owns inherited de
 
 | Variant | Q4 | Q4+JKX | JKX | Missing | Unresolved | Retain | Extract | SDK share |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 26 | 17 | 300 | 0 | 36 | 17 | 0 | 12.5% |
-| JK2MP | 39 | 13 | 166 | 28 | 56 | 10 | 3 | 23.9% |
-| JK3SP | 22 | 23 | 275 | 18 | 114 | 23 | 0 | 14.1% |
-| JK3MP | 32 | 24 | 107 | 29 | 285 | 24 | 0 | 34.4% |
+| JK2SP | 26 | 18 | 299 | 1 | 35 | 18 | 0 | 12.8% |
+| JK2MP | 41 | 14 | 166 | 32 | 49 | 11 | 3 | 24.9% |
+| JK3SP | 22 | 24 | 275 | 20 | 111 | 24 | 0 | 14.3% |
+| JK3MP | 32 | 25 | 107 | 31 | 282 | 25 | 0 | 34.8% |
 
 Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+JKX / JKX counts. A dash means no attributed outcomes.
 
@@ -145,7 +145,7 @@ Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+
 | [Systems](jkx-systems-source-inventory.md) | 3 / 3 / 2 | 3 / 0 / 1 | 3 / 3 / 1 | 3 / 0 / 1 |
 | [Vehicle](jkx-vehicle-source-inventory.md) | 0 / 0 / 2 | — | 0 / 1 / 7 | — |
 | [Weapon](jkx-weapon-source-inventory.md) | 2 / 1 / 30 | 1 / 2 / 39 | 0 / 0 / 40 | 0 / 0 / 22 |
-| [World](jkx-world-source-inventory.md) | 3 / 1 / 23 | 2 / 0 / 1 | 3 / 5 / 4 | 3 / 1 / 4 |
+| [World](jkx-world-source-inventory.md) | 3 / 2 / 22 | 4 / 1 / 1 | 3 / 6 / 4 | 3 / 2 / 4 |
 
 ### Academy ownership planning
 
@@ -158,20 +158,20 @@ One plan per applicable responsibility. Confirmed requires a matching observed p
 
 ## Semantic blocks
 
-272 explicit mappings Â· 223 whole function Â· 49 partial function Â· 50 common Â· 97 specialized.
+291 explicit mappings Â· 236 whole function Â· 55 partial function Â· 50 common Â· 106 specialized.
 
-2,540 indexed symbols Â· 50,253 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+2,546 indexed symbols Â· 50,326 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-376 unchanged | 59 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+398 unchanged | 65 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 
 | Variant | Explicit | Owner candidate | Ambiguous | Unmapped | Excluded |
 |---|---:|---:|---:|---:|---:|
-| jk2mp | 54 | 117 | 0 | 61 | 188 |
-| jk2sp | 76 | 195 | 2 | 11 | 136 |
-| jk3mp | 65 | 65 | 0 | 233 | 57 |
-| jk3sp | 78 | 157 | 2 | 93 | 90 |
+| jk2mp | 56 | 117 | 0 | 59 | 188 |
+| jk2sp | 80 | 192 | 1 | 11 | 136 |
+| jk3mp | 68 | 63 | 0 | 232 | 57 |
+| jk3sp | 82 | 156 | 1 | 91 | 90 |
 
 Each row counts responsibilities once. An explicit range can cover only part of one decision. Candidates include owner-only suggestions. No candidate changes implementation or review scores.
 
@@ -182,10 +182,10 @@ Schema 4 tracks three independent reviews per variant. Counts below are pending 
 
 | Variant | Structure | Call tree | Behavior | Any pending | Of which excluded |
 |---|---:|---:|---:|---:|---:|
-| JK2SP | 302 | 302 | 302 | 302 | 95 |
-| JK2MP | 322 | 322 | 322 | 322 | 159 |
-| JK3SP | 302 | 302 | 302 | 302 | 59 |
-| JK3MP | 322 | 322 | 322 | 322 | 43 |
+| JK2SP | 298 | 298 | 298 | 298 | 95 |
+| JK2MP | 318 | 318 | 318 | 318 | 159 |
+| JK3SP | 298 | 298 | 298 | 298 | 59 |
+| JK3MP | 318 | 318 | 318 | 318 | 43 |
 
 Use `python tools/jkx/sourcemap.py --audit` for the queue keyed by variant and responsibility. Each axis starts as `pending`. Replace only reviewed axes with an object containing `result`, `notes` and an `evidence` report heading (file.md#anchor). For excluded rows confirm the exclusion with result `excluded`. Reopen a review by resetting that axis to `pending`.
 

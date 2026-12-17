@@ -93,6 +93,8 @@ void jkxSiegeBrush::Die( idEntity *attacker ) {
 	if ( dying ) {
 		return;
 	}
+	// Raven funcBBrushDie stops further damage before scheduling the break.
+	// A neighboring blast during the delay must not restart the chain reaction.
 	dying			= true;
 	fl.takedamage	= false;
 	const int delay = SEC2MS( spawnArgs.GetFloat( "delay" ) );
