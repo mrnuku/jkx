@@ -76,6 +76,7 @@ manifest = custom_target(
 )
 
 runtime_data = [
+  ['af', 'jk3_howler.af'],
   ['fonts', 'OFL.txt'],
   ['fonts/chinese', 'lowpixel.ttf'],
   ['fonts/japanese', 'lowpixel.ttf'],

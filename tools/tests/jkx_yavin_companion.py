@@ -26,11 +26,35 @@ void inspectHowlers() {
 """
 
 
-def check_howler_origin():
+def check_howler_assets():
     cast = (RUNTIME / "jkx/def/jk3_yavin1b_cast.def").read_text(encoding="utf-8")
     model = re.search(r"\bmodel\s+y1b_howler_model\s*\{([^}]*)\}", cast)
     if not model or not re.search(r"\boffset\s*\(\s*0\s+0\s+24\s*\)", model[1]):
         raise ValueError("Howler model must place Academy's actor origin 24 units above the Q4 hull floor")
+    root = RUNTIME / "jkx"
+    sound = (root / "sound/jk3_howler.sndshd").read_text(encoding="utf-8")
+    samples = set(re.findall(r"^sound/jk3/y1b_howler_\w+\.wav$", sound, re.M))
+    if len(samples) != 36 or any((root / sample).stat().st_size <= 44 for sample in samples):
+        raise ValueError("Incomplete Howler sound bank")
+    events = re.findall(r"frame \d+ sound_body (jk3/howler/\w+)", cast)
+    if len(events) != 14 or not set(events).issubset(sound.splitlines()):
+        raise ValueError("Missing or unresolved Howler animation sounds")
+    effect = (root / "effects/jk3/howler/sonic.fx").read_text(encoding="utf-8")
+    if not all(f'"jk3/env/{image}"' in effect for image in ("gcircle", "spikeb")):
+        raise ValueError("Missing Howler shockwave or spike layer")
+
+
+def check_howler_deaths(log):
+    deaths = re.findall(r"JKX_RAGDOLL_FINAL_FRAME name=q3_combat_actor_spawner_(194|195)_actor "
+                        r"clip=death frame=27 joints=62 position_error=([\d.]+) axis_error=([\d.]+)", log)
+    if sorted(actor for actor, _, _ in deaths) != ["194", "195"]:
+        raise RuntimeError("Both Howlers must hand off the final death pose to physics exactly once")
+    if any(float(position) > 0.01 or float(axis) > 0.001 for _, position, axis in deaths):
+        raise RuntimeError(f"Howler joint moved during ragdoll handoff: {deaths}")
+    # Attack selection is random. Check the effect only if the wind-up completed.
+    for line in log.splitlines():
+        if line.startswith("HOWLER_HOWL ") and not re.search(r"fx=1 sound=1 length=[1-9]\d*", line):
+            raise RuntimeError(line)
 
 
 def main():
@@ -49,7 +73,7 @@ def main():
                 "wait 15", "saveGame rosh_check", "wait 30", "loadGame rosh_check", "waitMsec 2000",
                 "testMission " + ACTOR, "testMission call inspectCompanion", "wait 15"]
     if args.howlers:
-        check_howler_origin()
+        check_howler_assets()
         inspect = "testMission call inspectHowlers"
         actor = "q3_combat_actor_spawner_194_actor"
         commands = commands[:3] + [
@@ -61,7 +85,7 @@ def main():
             # Script calls run next frame. Finish each sample before changing health or quitting.
             inspect, "wait 10", "waitMsec 10500", "testMission player1", "testMission " + actor,
             "damage q3_combat_actor_spawner_195_actor 500", "waitMsec 500", inspect, "wait 10",
-            "damage " + actor + " 500", "waitMsec 500", inspect, "wait 10",
+            "damage " + actor + " 500", "waitMsec 2400", inspect, "wait 10",
         ]
     elif args.exercise or args.trees:
         # The authored player trigger starts roshhelp. Firing the runner a second time hides regressions.
@@ -110,6 +134,7 @@ def main():
             positions = re.findall(r"testMission: name=" + actor + r".*?origin=\(([^)]+)\)", log)
             if len(positions) != 3 or positions[0] == positions[1] or "ROSH_CHECK_END" not in log:
                 raise RuntimeError("Missing autonomous Howler movement or incomplete session")
+            check_howler_deaths(log)
             return
         for line in log.splitlines():
             if "ROSH_STATE" in line or "testMission: name=" + ACTOR in line:

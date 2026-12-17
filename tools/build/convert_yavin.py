@@ -881,8 +881,8 @@ def publish_followup_cast(base, run, ceremony=False, portraits=False):
         run(f"academy-{task}-{i}", [arg for cmd in commands[i:i+6] for arg in cmd] + ["+quit"])
     for key in expected:
         require_file((installed if key in previous else game) / key)
-    definition, = campaign_assets(base, run, task)
-    keys = [definition] + [key for key in expected if key.startswith("sound/") and key not in previous]
+    declarations = campaign_assets(base, run, task)
+    keys = declarations + [key for key in expected if key.startswith("sound/") and key not in previous]
     for folder, pattern in (("models/jk3", f"{prefix}_*"), ("materials/jk3", f"{prefix}_*"),
                             ("textures/jk3", f"{prefix}_*"), ("def", f"jk3_sight_{prefix}_*.def")):
         for path in (game / folder).glob(pattern):
