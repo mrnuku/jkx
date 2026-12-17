@@ -847,6 +847,8 @@ void idTrigger_Multi::Event_Touch( idEntity *other, trace_t *trace ) {
 		}
 	}
 
+	// Raven's Touch_Multi treats a failed use condition as leaving the trigger.
+	// Only refresh the exit timer after checking the activator and use button.
 	if ( EventIsPosted( &EV_TriggerExit ) ) {
 		CancelEvents( &EV_TriggerExit );
 		PostEventSec( &EV_TriggerExit, spawnArgs.GetFloat( "exit_delay", "1" ), other );
