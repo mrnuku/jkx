@@ -113,6 +113,8 @@ void jkxBoltProjectile::NoghriGasCloudThink( const idVec3 &origin, int startTime
 }
 
 void jkxBoltProjectile::AltRadiusDamage( const idVec3 &origin, int startTime, float lastRadius ) {
+	// Raven's DEMP2_AltRadiusDamage starts slowly and bursts outward near
+	// the end of the effect. Only test the shell swept since the last pulse.
 	const float fraction = ( gameLocal.time - startTime ) / 1300.0f;
 	const float radius	 = 200.0f * fraction * fraction * fraction;
 	idEntity   *targets[ MAX_GENTITIES ];
@@ -127,6 +129,7 @@ void jkxBoltProjectile::AltRadiusDamage( const idVec3 &origin, int startTime, fl
 		idVec3			nearest = origin;
 		nearest.Clamp( bounds[ 0 ], bounds[ 1 ] );
 		idVec3 delta = nearest - origin;
+		// Halving vertical distance gives Raven's ellipsoidal reach.
 		delta.z *= 0.5f;
 		const float distance = delta.Length( );
 		if ( distance < lastRadius || distance >= radius ) {

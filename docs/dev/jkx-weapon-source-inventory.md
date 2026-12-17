@@ -553,3 +553,57 @@ Mapped blocks `weapon.baton.sp.1`, `weapon.baton.mp.1`.
 **JK2MP, JK3MP** Raven MP offsets the muzzle and uses a six-unit hull. Ordinary clients receive 700 ms of shock. JKX Strike delegates authoritative contact to the SP helper. Check an edge hit and the target deadline. The shared path writes 1500 ms. Academy also distinguishes vehicle targets in retail.
 
 W19. Raven SP 3025/3858, MP 2497/3241. JKX e4998693f retains a shared hit path. An implemented shock request does not verify its visible duration.
+
+### Weapon disruptor
+
+Mapped blocks `weapon.disruptor.sp.1`, `weapon.disruptor.sp.2`, `weapon.disruptor.mp.1`, `weapon.disruptor.mp.2`, `weapon.disruptor.mp.3`.
+
+**JK2SP, JK3SP** Raven SP 803/1177 subtracts 50 ms then counts 150 ms steps. JKX resolves the held time before cancellation, sets the trace budget and passes power through FireShot. Charges 3 and 6 permit a second and third trace. Native continuation considers damageable hits where Raven has explicit mover stops. Check a breakable mover before an actor at both thresholds.
+
+**JK2MP, JK3MP** Retail checks zoom and doubles a 50 ms count, with trace thresholds 10 and 20. JKX waits for scope lock, cancels on lost zoom and prepares the same charge profile as SP. Compare at 250 ms with ample ammo. Retail can take two traces but the campaign thresholds still permit one. Academy Siege also raises the count cap. Check glass and damageable movers separately.
+
+W10. MP 522/638. OpenJK Academy reads level.gametype for Siege. JKX 689cbb15a owns release conditions. The nested HitScan block follows the merged SDK branch through 588b468d6.
+
+### Weapon repeater
+
+Mapped blocks `weapon.repeater.sp.1`, `weapon.repeater.sp.2`, `weapon.repeater.mp.1`, `weapon.repeater.mp.2`, `weapon.repeater.mp.3`.
+
+**JK2SP, JK3SP** Primary selects spread while alternate requests a gravity shot. Raven adds 40 to world vertical velocity. JKX OnLaunchProjectile delegates this adjustment to FinishProjectile. Compare launch velocity before and after the callback. Only alternate gets the increment. Damage and blast radius are separate.
+
+**JK2MP, JK3MP** Both MP callers retain the vertical increment. JKX overlays the MP fire interval and price on the selected profile before the same callback. Check an alternate at fixed aim. Both must add 40 once, with Outcast charging 8 units and Academy 15 in the current FireRule.
+
+W12. Raven SP 1174/1568, MP 893/1050. OpenJK Academy SP reads alternate damage and splash from weaponData. JKX e4b731e63 shares launch finalization with NPCs.
+
+### Weapon flechette
+
+Mapped blocks `weapon.flechette.sp.1`, `weapon.flechette.mp.1`, `weapon.flechette.mp.2`, `weapon.flechette.mp.3`.
+
+**JK2SP, JK3SP** Both SP profiles select six primary pellets or two grenades. LaunchProjectiles takes the flechette branch and Direction keeps the first pellet centered. Count projectiles from a single accepted shot. Check grenade speed and bounce separately from the count.
+
+**JK2MP, JK3MP** MP FireRule replaces six with five and retains the pair on alternate. The server creates the projectiles, independently of local firing feedback. Check five primary directions with the first on aim, then two grenades. No inference about fuse timing follows from those counts.
+
+W14. Raven SP 1559/1964, MP 1246/1424. JKX acad23cd7 and 689cbb15a distinguish the profile from the mode override. Native projectile setup retains speed and bounce selection.
+
+### Weapon demp
+
+Mapped blocks `weapon.demp.sp.1`, `weapon.demp.sp.2`, `weapon.demp.sp.3`, `weapon.demp.mp.1`, `weapon.demp.mp.2`, `weapon.demp.mp.3`, `weapon.demp.mp.4`, `weapon.demp.mp.5`.
+
+**JK2SP, JK3SP** Alternate release uses 500 ms charge steps. Server explosion suppresses ordinary splash and schedules the expanding shell at 50 ms intervals. Both SP sources halve vertical distance and retain the prior radius. Compare the ellipsoidal edge against a stationary target and a moving target crossing the shell. Charge power alone does not establish pulse damage.
+
+**JK2MP** Outcast MP overrides the SP charge step with 700 ms in ProcessTrigger. Raven expands over 800 ms with charge scaling. JKX schedules the SP shell. Compare one and three units at 800 ms. The shared 1300 ms pulse is still expanding, so hit timing and reach differ.
+
+**JK3MP** Academy MP uses 700 ms steps, then scales its 800 ms wave by charge. JKX checks JK2MP alone before the 700 ms override and otherwise keeps 500 ms. With ample ammo at 1000 ms, JKX requests level two while retail is still at one. Compare the subsequent wave independently. AltRadiusDamage ignores the MP radius factor and swept-edge tolerance.
+
+W13. Raven SP 1489/1894, MP 1148/1330. JKX b4158f463 supplies the MP charge path. The charge override remains title specific after 53e84cda1.
+
+### Weapon rocket
+
+Mapped blocks `weapon.rocket.sp.1`, `weapon.rocket.sp.2`, `weapon.rocket.mp.1`, `weapon.rocket.mp.2`.
+
+**JK2SP, JK3SP** SP updates a held lock on new frames and evaluates partial acquisition separately from a full eight-wedge lock. Successful requests hand the target to a native guided projectile. Compare partial and complete locks with controlled random draws. Loss near the target is subject to Q4 steering and angle cancellation.
+
+**JK2MP** The MP trigger retains its target through synchronous launch, then cancels. Feedback begins at eight 75 ms wedges and guidance requires ten. Check releases at 600 and 750 ms separately. A feedback cue alone must not grant guidance.
+
+**JK3MP** Academy computes each wedge from 1200 ms divided by sixteen or twice that in Siege. JKX uses a fixed 75 ms wedge in both cases. At 750 ms an eligible Siege target can already receive guidance instead of waiting until 1500 ms. Compare a non-Siege release before checking native steering.
+
+W15. Raven SP 1923/2363, MP 1573/1788. JKX 75dedcc61 controls MP release and c54fdfc3e supplies native steering. OpenJK SP weaponData splash changes are independent of acquisition.

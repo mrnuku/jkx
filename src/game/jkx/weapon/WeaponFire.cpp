@@ -265,6 +265,7 @@ idVec3 jkxWeaponFire::Direction( const idMat3 &aim, float spread, bool flechette
 			angles.pitch -= 8.0f + gameLocal.random.RandomFloat( ) * 4.0f;
 			angles.yaw += gameLocal.random.CRandomFloat( ) * 2.0f;
 		} else if ( pellet != 0 ) {
+			// Raven keeps the first flechette on the crosshair. Only later pellets scatter.
 			angles.pitch += gameLocal.random.CRandomFloat( ) * 4.0f;
 			angles.yaw += gameLocal.random.CRandomFloat( ) * 4.0f;
 		}
