@@ -19353,7 +19353,7 @@
           "id": "npc.alert-pool.sp.1",
           "mode": "sp",
           "label": "Record sound and sight in insertion order",
-          "relationship": "common",
+          "relationship": "specialized",
           "jk2": [
             {
               "symbol": "game/NPC_senses.cpp:AddSoundEvent"
@@ -19381,11 +19381,11 @@
                 "context": [],
                 "line": 68,
                 "column": 1,
-                "endLine": 84,
+                "endLine": 85,
                 "endColumn": 2,
                 "provisional": false,
-                "fingerprint": "33edd94748f491f7153998e7ee7cb6efaeab17f448cda44ef853b66be76d8bdc",
-                "structure": "a0c3df15cd6783b4309034c641c82289f3817eb9bcca9b1dc426522c25df1c47",
+                "fingerprint": "1401ad9ab3e5f60333da6b4bb20ce811bf2c0444db84e39d8d991aea972ca85c",
+                "structure": "8d0cf80294341456539f6d29b8f26c8fc57f6a475ca4b57fcbdafbe6cdd7442d",
                 "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
                 "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
                 "guards": [],
@@ -19462,6 +19462,31 @@
                   },
                   {
                     "kind": "DeclRef",
+                    "name": "AlertID",
+                    "usr": "c:@N@jkx@F@AlertID#$@N@jkx@E@gameTitle_t#$@N@jkx@E@alertType_t#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gameTitle",
+                    "usr": "c:@S@idGameLocal@FI@gameTitle"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "type",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "nextAlertId",
+                    "usr": "c:AlertEvents.cpp@N@jkx@nextAlertId"
+                  },
+                  {
+                    "kind": "DeclRef",
                     "name": "position",
                     "usr": ""
                   },
@@ -19497,8 +19522,8 @@
                   },
                   {
                     "kind": "DeclRef",
-                    "name": "nextAlertId",
-                    "usr": "c:AlertEvents.cpp@N@jkx@nextAlertId"
+                    "name": "id",
+                    "usr": ""
                   },
                   {
                     "kind": "Member",
@@ -19617,6 +19642,338 @@
                   }
                 ]
               }
+            },
+            {
+              "symbol": "src/game/jkx/ai/AlertSenses.h:AlertID",
+              "descriptor": {
+                "file": "src/game/jkx/ai/AlertSenses.h",
+                "function": "jkx::AlertID",
+                "usr": "c:@N@jkx@F@AlertID#$@N@jkx@E@gameTitle_t#$@N@jkx@E@alertType_t#I#",
+                "kind": "Function",
+                "context": [],
+                "line": 32,
+                "column": 1,
+                "endLine": 36,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "224b8f2478c16135c21299376a24257a02fd0b148c7ce3eb99f5a0103df18ca3",
+                "structure": "05ead7ed2615c8d83d95de52cd86b96a6ad50d1fb93429708c8892837cabb94c",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "title",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "GAME_JK3",
+                    "usr": "c:@N@jkx@E@gameTitle_t@GAME_JK3"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "type",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SOUND",
+                    "usr": "c:@N@jkx@E@alertType_t"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "counter",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "counter",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ],
+          "history": [
+            {
+              "notes": "Rebound listener signatures after adding explicit sense selection and last-event memory. Reviewed slot/ID comparison, fallback and counter order.",
+              "evidence": "jkx-npc-source-inventory.md#sp-alert-pool",
+              "impacts": [
+                {
+                  "axes": [
+                    "behavior",
+                    "callTree",
+                    "structure"
+                  ],
+                  "chain": [
+                    "npc.alert-pool.sp.1"
+                  ],
+                  "id": "npc.alert-pool",
+                  "runtime": true,
+                  "variant": "jk2sp"
+                },
+                {
+                  "axes": [
+                    "behavior",
+                    "callTree",
+                    "structure"
+                  ],
+                  "chain": [
+                    "npc.alert-pool.sp.1"
+                  ],
+                  "id": "npc.alert-pool",
+                  "runtime": true,
+                  "variant": "jk3sp"
+                }
+              ],
+              "previous": [
+                {
+                  "file": "src/game/jkx/ai/AlertEvents.cpp",
+                  "function": "jkx::AddAlertEvent",
+                  "usr": "c:@N@jkx@F@AddAlertEvent#&$@S@idEntity#&1$@S@idVec3#f#$@N@jkx@E@alertLevel_t#$@N@jkx@E@alertType_t#b#f#",
+                  "kind": "Function",
+                  "context": [],
+                  "line": 68,
+                  "column": 1,
+                  "endLine": 84,
+                  "endColumn": 2,
+                  "provisional": false,
+                  "fingerprint": "33edd94748f491f7153998e7ee7cb6efaeab17f448cda44ef853b66be76d8bdc",
+                  "structure": "a0c3df15cd6783b4309034c641c82289f3817eb9bcca9b1dc426522c25df1c47",
+                  "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "guards": [],
+                  "dependencies": [
+                    {
+                      "kind": "Member",
+                      "name": "isMultiplayer",
+                      "usr": "c:@S@idGameLocal@FI@isMultiplayer"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "world",
+                      "usr": "c:@S@idGameLocal@FI@world"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "gameTitle",
+                      "usr": "c:@S@idGameLocal@FI@gameTitle"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "TITLE_UNSET",
+                      "usr": "c:@N@jkx"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "RemoveExpired",
+                      "usr": "c:AlertEvents.cpp@N@jkx@F@RemoveExpired#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Num",
+                      "usr": "c:@ST>2#T#NI@idStaticList@F@Num#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "alerts",
+                      "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Max",
+                      "usr": "c:@ST>2#T#NI@idStaticList@F@Max#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "alerts",
+                      "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "RemoveIndex",
+                      "usr": "c:@ST>2#T#NI@idStaticList@F@RemoveIndex#I#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "alerts",
+                      "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "position",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "radius",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "level",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "type",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetSpawnId",
+                      "usr": "c:@S@idGameLocal@F@GetSpawnId#*1$@S@idEntity#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "owner",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "nextAlertId",
+                      "usr": "c:AlertEvents.cpp@N@jkx@nextAlertId"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "time",
+                      "usr": "c:@S@idGameLocal@FI@time"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "needLOS",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "addLight",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Append",
+                      "usr": "c:@ST>2#T#NI@idStaticList@F@Append#&1t0.0#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "alerts",
+                      "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "event",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "Cmp",
+                      "usr": "c:@S@idStr"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetString",
+                      "usr": "c:@S@idCVar@F@GetString#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "ai_debugActions",
+                      "usr": "c:@ai_debugActions"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Printf",
+                      "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "time",
+                      "usr": "c:@S@idGameLocal@FI@time"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetName",
+                      "usr": "c:@S@idEntity@F@GetName#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "owner",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "id",
+                      "usr": "c:@N@jkx@S@alertEvent_t@FI@id"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "event",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "type",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "level",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "radius",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "ToString",
+                      "usr": "c:@S@idVec3@F@ToString#I#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "position",
+                      "usr": ""
+                    }
+                  ]
+                }
+              ]
             }
           ]
         },
@@ -19653,16 +20010,16 @@
               "descriptor": {
                 "file": "src/game/jkx/ai/AlertEvents.cpp",
                 "function": "jkx::CheckAlertEvents",
-                "usr": "c:@N@jkx@F@CheckAlertEvents#&1$@S@idActor#I#$@N@jkx@E@alertLevel_t#b#",
+                "usr": "c:@N@jkx@F@CheckAlertEvents#&$@S@idActor#I#$@N@jkx@E@alertLevel_t#b#$@N@jkx@E@alertSense_t#",
                 "kind": "Function",
                 "context": [],
-                "line": 121,
+                "line": 122,
                 "column": 1,
-                "endLine": 140,
+                "endLine": 142,
                 "endColumn": 2,
                 "provisional": false,
-                "fingerprint": "67470651632fc907e8c7672ea371a9c9fb6b0869d4c6872ebbf4f469c2fc9e59",
-                "structure": "02d9175d3bc77c250aecf037f55d7c6c0ec8f3b37a34b930c820110ced605676",
+                "fingerprint": "09a58783ffcade715259b929a6351476f721a8e365ec251bb615177d7f27a4bc",
+                "structure": "7b2fb30b16ab8575cb678eb112a2fc070365c5a039e4e43b4ad1ad06aba16e4b",
                 "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
                 "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
                 "guards": [],
@@ -19794,68 +20151,68 @@
                   },
                   {
                     "kind": "DeclRef",
-                    "name": "lastId",
-                    "usr": ""
+                    "name": "GameVariant",
+                    "usr": "c:@N@jkx@F@GameVariant#$@N@jkx@E@gameTitle_t#b#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetGameTitle",
+                    "usr": "c:@S@idEntity@F@GetGameTitle#1"
                   },
                   {
                     "kind": "DeclRef",
-                    "name": "i",
+                    "name": "actor",
                     "usr": ""
                   },
                   {
                     "kind": "Member",
-                    "name": "Num",
-                    "usr": "c:@ST>2#T#NI@idStaticList@F@Num#1"
+                    "name": "isMultiplayer",
+                    "usr": "c:@S@idGameLocal@FI@isMultiplayer"
                   },
                   {
                     "kind": "DeclRef",
-                    "name": "alerts",
-                    "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
                   },
                   {
                     "kind": "DeclRef",
-                    "name": "i",
+                    "name": "sense",
                     "usr": ""
                   },
                   {
                     "kind": "Member",
-                    "name": "id",
-                    "usr": "c:@N@jkx@S@alertEvent_t@FI@id"
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
                   },
                   {
                     "kind": "DeclRef",
-                    "name": "operator[]",
-                    "usr": "c:@ST>2#T#NI@idStaticList@F@operator[]#I#"
-                  },
-                  {
-                    "kind": "DeclRef",
-                    "name": "alerts",
-                    "usr": "c:AlertEvents.cpp@N@jkx@alerts"
-                  },
-                  {
-                    "kind": "DeclRef",
-                    "name": "i",
+                    "name": "actor",
                     "usr": ""
                   },
                   {
-                    "kind": "DeclRef",
-                    "name": "lastId",
-                    "usr": ""
+                    "kind": "Member",
+                    "name": "GetSpawnId",
+                    "usr": "c:@S@idGameLocal@F@GetSpawnId#*1$@S@idEntity#1"
                   },
                   {
                     "kind": "DeclRef",
-                    "name": "skipIndex",
-                    "usr": ""
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
                   },
                   {
                     "kind": "DeclRef",
-                    "name": "i",
+                    "name": "actor",
                     "usr": ""
                   },
                   {
                     "kind": "DeclRef",
                     "name": "BestAlertEvent",
-                    "usr": "c:@N@jkx@FT@>2#T#TBestAlertEvent#&1t0.0#&1t0.1#I#I#$@N@jkx@E@alertLevel_t#b#I#"
+                    "usr": "c:@N@jkx@FT@>2#T#TBestAlertEvent#&1t0.0#&1t0.1#I#I#$@N@jkx@E@alertLevel_t#b#$@N@jkx@S@alertQuery_t#I#"
                   },
                   {
                     "kind": "DeclRef",
@@ -19879,7 +20236,7 @@
                   },
                   {
                     "kind": "DeclRef",
-                    "name": "skipIndex",
+                    "name": "ignoreAlert",
                     "usr": ""
                   },
                   {
@@ -19890,6 +20247,71 @@
                   {
                     "kind": "DeclRef",
                     "name": "requireOwner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "alertQuery_t",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "query",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "best",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "variant",
+                    "usr": "c:@N@jkx@S@alertQuery_t@FI@variant"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "query",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JK3SP",
+                    "usr": "c:@N@jkx@E@gameVariant_t"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "id",
+                    "usr": "c:@N@jkx@S@alertEvent_t@FI@id"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@ST>2#T#NI@idStaticList@F@operator[]#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "alerts",
+                    "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "best",
                     "usr": ""
                   },
                   {
@@ -19920,16 +20342,16 @@
               "descriptor": {
                 "file": "src/game/jkx/ai/AlertSenses.h",
                 "function": "jkx::BestAlertEvent",
-                "usr": "c:@N@jkx@FT@>2#T#TBestAlertEvent#&1t0.0#&1t0.1#I#I#$@N@jkx@E@alertLevel_t#b#I#",
+                "usr": "c:@N@jkx@FT@>2#T#TBestAlertEvent#&1t0.0#&1t0.1#I#I#$@N@jkx@E@alertLevel_t#b#$@N@jkx@S@alertQuery_t#I#",
                 "kind": "Function",
                 "context": [],
-                "line": 21,
+                "line": 41,
                 "column": 1,
-                "endLine": 52,
+                "endLine": 88,
                 "endColumn": 2,
                 "provisional": false,
-                "fingerprint": "96804e9910c0afd705f1564d0eca9f1b33591b08824e9ef5bf6940c6e1aded8e",
-                "structure": "42bb1b53b8604795c4afbabbc551c436bb4b78824a050d39b775629e52897403",
+                "fingerprint": "e0ed0832d495eba8404a03c0de2eb4c8a7db64fb73f5c34d43b1ce9e9d3168a3",
+                "structure": "abdb0d78b0ca81845ff45d5cc35e06295b01ec66b9770eb0da7b8a3bbdbed431",
                 "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
                 "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
                 "guards": [],
@@ -19938,6 +20360,31 @@
                     "kind": "DeclRef",
                     "name": "MINOR",
                     "usr": "c:@N@jkx@E@alertLevel_t"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JK2SP",
+                    "usr": "c:@N@jkx@E@gameVariant_t"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BOTH",
+                    "usr": "c:@N@jkx@E@alertSense_t"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "variant",
+                    "usr": "c:@N@jkx@S@alertQuery_t@FI@variant"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "query",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JK3SP",
+                    "usr": "c:@N@jkx@E@gameVariant_t"
                   },
                   {
                     "kind": "DeclRef",
@@ -19971,12 +20418,57 @@
                   },
                   {
                     "kind": "DeclRef",
+                    "name": "academy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "sense",
+                    "usr": "c:@N@jkx@S@alertQuery_t@FI@sense"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "query",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "sound",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SIGHT",
+                    "usr": "c:@N@jkx@E@alertSense_t"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SOUND",
+                    "usr": "c:@N@jkx@E@alertSense_t"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "academy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "events",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
                     "name": "index",
                     "usr": ""
                   },
                   {
                     "kind": "DeclRef",
-                    "name": "skipIndex",
+                    "name": "index",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ignoreAlert",
                     "usr": ""
                   },
                   {
@@ -20216,7 +20708,102 @@
                   },
                   {
                     "kind": "DeclRef",
+                    "name": "academy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "events",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
                     "name": "bestSight",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "lastAlertID",
+                    "usr": "c:@N@jkx@S@alertQuery_t@FI@lastAlertID"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "query",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "events",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bestSight",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "selfSpawnId",
+                    "usr": "c:@N@jkx@S@alertQuery_t@FI@selfSpawnId"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "query",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bestSight",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "academy",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bestSound",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "events",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bestSound",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "lastAlertID",
+                    "usr": "c:@N@jkx@S@alertQuery_t@FI@lastAlertID"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "query",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "events",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bestSound",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "selfSpawnId",
+                    "usr": "c:@N@jkx@S@alertQuery_t@FI@selfSpawnId"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "query",
                     "usr": ""
                   },
                   {
@@ -20226,6 +20813,628 @@
                   }
                 ]
               }
+            }
+          ],
+          "history": [
+            {
+              "notes": "Rebound listener signatures after adding explicit sense selection and last-event memory. Reviewed slot/ID comparison, fallback and counter order.",
+              "evidence": "jkx-npc-source-inventory.md#sp-alert-pool",
+              "impacts": [
+                {
+                  "axes": [
+                    "behavior",
+                    "callTree",
+                    "structure"
+                  ],
+                  "chain": [
+                    "npc.alert-pool.sp.2"
+                  ],
+                  "id": "npc.alert-pool",
+                  "runtime": true,
+                  "variant": "jk2sp"
+                },
+                {
+                  "axes": [
+                    "behavior",
+                    "callTree",
+                    "structure"
+                  ],
+                  "chain": [
+                    "npc.alert-pool.sp.2"
+                  ],
+                  "id": "npc.alert-pool",
+                  "runtime": true,
+                  "variant": "jk3sp"
+                },
+                {
+                  "axes": [
+                    "behavior",
+                    "callTree"
+                  ],
+                  "chain": [
+                    "npc.alert-pool.sp.2",
+                    "npc.alert-pool.sp.3"
+                  ],
+                  "id": "npc.alert-pool",
+                  "runtime": true,
+                  "variant": "jk3sp"
+                }
+              ],
+              "previous": [
+                {
+                  "file": "src/game/jkx/ai/AlertEvents.cpp",
+                  "function": "jkx::CheckAlertEvents",
+                  "usr": "c:@N@jkx@F@CheckAlertEvents#&1$@S@idActor#I#$@N@jkx@E@alertLevel_t#b#",
+                  "kind": "Function",
+                  "context": [],
+                  "line": 121,
+                  "column": 1,
+                  "endLine": 140,
+                  "endColumn": 2,
+                  "provisional": false,
+                  "fingerprint": "67470651632fc907e8c7672ea371a9c9fb6b0869d4c6872ebbf4f469c2fc9e59",
+                  "structure": "02d9175d3bc77c250aecf037f55d7c6c0ec8f3b37a34b930c820110ced605676",
+                  "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "guards": [],
+                  "dependencies": [
+                    {
+                      "kind": "DeclRef",
+                      "name": "RemoveExpired",
+                      "usr": "c:AlertEvents.cpp@N@jkx@F@RemoveExpired#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetLocalPlayer",
+                      "usr": "c:@S@idGameLocal@F@GetLocalPlayer#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Num",
+                      "usr": "c:@ST>2#T#NI@idStaticList@F@Num#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "alerts",
+                      "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "player",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "health",
+                      "usr": "c:@S@idEntity@FI@health"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "player",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetFloat",
+                      "usr": "c:@S@idDict@F@GetFloat#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "actor",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetString",
+                      "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "actor",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "actor",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetFloat",
+                      "usr": "c:@S@idDict@F@GetFloat#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "actor",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "visrange",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetFloat",
+                      "usr": "c:@S@idDict@F@GetFloat#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "actor",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetFloat",
+                      "usr": "c:@S@idDict@F@GetFloat#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "actor",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "lastId",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "i",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Num",
+                      "usr": "c:@ST>2#T#NI@idStaticList@F@Num#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "alerts",
+                      "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "i",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "id",
+                      "usr": "c:@N@jkx@S@alertEvent_t@FI@id"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator[]",
+                      "usr": "c:@ST>2#T#NI@idStaticList@F@operator[]#I#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "alerts",
+                      "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "i",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "lastId",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "skipIndex",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "i",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "BestAlertEvent",
+                      "usr": "c:@N@jkx@FT@>2#T#TBestAlertEvent#&1t0.0#&1t0.1#I#I#$@N@jkx@E@alertLevel_t#b#I#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "listener",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "alerts",
+                      "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Num",
+                      "usr": "c:@ST>2#T#NI@idStaticList@F@Num#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "alerts",
+                      "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "skipIndex",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "minimum",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "requireOwner",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "best",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator[]",
+                      "usr": "c:@ST>2#T#NI@idStaticList@F@operator[]#I#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "alerts",
+                      "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "best",
+                      "usr": ""
+                    }
+                  ]
+                },
+                {
+                  "file": "src/game/jkx/ai/AlertSenses.h",
+                  "function": "jkx::BestAlertEvent",
+                  "usr": "c:@N@jkx@FT@>2#T#TBestAlertEvent#&1t0.0#&1t0.1#I#I#$@N@jkx@E@alertLevel_t#b#I#",
+                  "kind": "Function",
+                  "context": [],
+                  "line": 21,
+                  "column": 1,
+                  "endLine": 52,
+                  "endColumn": 2,
+                  "provisional": false,
+                  "fingerprint": "96804e9910c0afd705f1564d0eca9f1b33591b08824e9ef5bf6940c6e1aded8e",
+                  "structure": "42bb1b53b8604795c4afbabbc551c436bb4b78824a050d39b775629e52897403",
+                  "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "guards": [],
+                  "dependencies": [
+                    {
+                      "kind": "DeclRef",
+                      "name": "MINOR",
+                      "usr": "c:@N@jkx@E@alertLevel_t"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "index",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "count",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "index",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "events",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "index",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "SOUND",
+                      "usr": "c:@N@jkx@E@alertType_t"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "index",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "skipIndex",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "events",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "index",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "minimum",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "requireOwner",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "listener",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "events",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "index",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "sound",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "listener",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "listener",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "events",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "index",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "listener",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "events",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "index",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "distanceSquared",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "senseRange",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "senseRange",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "distanceSquared",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "radius",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "radius",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "sound",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "listener",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "events",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "index",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "sound",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "events",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "index",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "listener",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "events",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "index",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "sound",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "bestSound",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "bestSight",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "best",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "events",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "index",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "events",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "best",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "best",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "index",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "bestSight",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "bestSound",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "events",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "bestSight",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "events",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "bestSound",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "bestSight",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "bestSound",
+                      "usr": ""
+                    }
+                  ]
+                }
+              ]
             }
           ]
         },
@@ -20245,16 +21454,16 @@
               "descriptor": {
                 "file": "src/game/jkx/ai/AlertEvents.cpp",
                 "function": "jkx::CheckAlertEvents",
-                "usr": "c:@N@jkx@F@CheckAlertEvents#&1$@S@idActor#I#$@N@jkx@E@alertLevel_t#b#",
+                "usr": "c:@N@jkx@F@CheckAlertEvents#&$@S@idActor#I#$@N@jkx@E@alertLevel_t#b#$@N@jkx@E@alertSense_t#",
                 "kind": "Function",
                 "context": [],
-                "line": 121,
+                "line": 122,
                 "column": 1,
-                "endLine": 140,
+                "endLine": 142,
                 "endColumn": 2,
                 "provisional": false,
-                "fingerprint": "67470651632fc907e8c7672ea371a9c9fb6b0869d4c6872ebbf4f469c2fc9e59",
-                "structure": "02d9175d3bc77c250aecf037f55d7c6c0ec8f3b37a34b930c820110ced605676",
+                "fingerprint": "09a58783ffcade715259b929a6351476f721a8e365ec251bb615177d7f27a4bc",
+                "structure": "7b2fb30b16ab8575cb678eb112a2fc070365c5a039e4e43b4ad1ad06aba16e4b",
                 "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
                 "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
                 "guards": [],
@@ -20386,68 +21595,68 @@
                   },
                   {
                     "kind": "DeclRef",
-                    "name": "lastId",
-                    "usr": ""
+                    "name": "GameVariant",
+                    "usr": "c:@N@jkx@F@GameVariant#$@N@jkx@E@gameTitle_t#b#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetGameTitle",
+                    "usr": "c:@S@idEntity@F@GetGameTitle#1"
                   },
                   {
                     "kind": "DeclRef",
-                    "name": "i",
+                    "name": "actor",
                     "usr": ""
                   },
                   {
                     "kind": "Member",
-                    "name": "Num",
-                    "usr": "c:@ST>2#T#NI@idStaticList@F@Num#1"
+                    "name": "isMultiplayer",
+                    "usr": "c:@S@idGameLocal@FI@isMultiplayer"
                   },
                   {
                     "kind": "DeclRef",
-                    "name": "alerts",
-                    "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
                   },
                   {
                     "kind": "DeclRef",
-                    "name": "i",
+                    "name": "sense",
                     "usr": ""
                   },
                   {
                     "kind": "Member",
-                    "name": "id",
-                    "usr": "c:@N@jkx@S@alertEvent_t@FI@id"
+                    "name": "GetInt",
+                    "usr": "c:@S@idDict@F@GetInt#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
                   },
                   {
                     "kind": "DeclRef",
-                    "name": "operator[]",
-                    "usr": "c:@ST>2#T#NI@idStaticList@F@operator[]#I#"
-                  },
-                  {
-                    "kind": "DeclRef",
-                    "name": "alerts",
-                    "usr": "c:AlertEvents.cpp@N@jkx@alerts"
-                  },
-                  {
-                    "kind": "DeclRef",
-                    "name": "i",
+                    "name": "actor",
                     "usr": ""
                   },
                   {
-                    "kind": "DeclRef",
-                    "name": "lastId",
-                    "usr": ""
+                    "kind": "Member",
+                    "name": "GetSpawnId",
+                    "usr": "c:@S@idGameLocal@F@GetSpawnId#*1$@S@idEntity#1"
                   },
                   {
                     "kind": "DeclRef",
-                    "name": "skipIndex",
-                    "usr": ""
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
                   },
                   {
                     "kind": "DeclRef",
-                    "name": "i",
+                    "name": "actor",
                     "usr": ""
                   },
                   {
                     "kind": "DeclRef",
                     "name": "BestAlertEvent",
-                    "usr": "c:@N@jkx@FT@>2#T#TBestAlertEvent#&1t0.0#&1t0.1#I#I#$@N@jkx@E@alertLevel_t#b#I#"
+                    "usr": "c:@N@jkx@FT@>2#T#TBestAlertEvent#&1t0.0#&1t0.1#I#I#$@N@jkx@E@alertLevel_t#b#$@N@jkx@S@alertQuery_t#I#"
                   },
                   {
                     "kind": "DeclRef",
@@ -20471,7 +21680,7 @@
                   },
                   {
                     "kind": "DeclRef",
-                    "name": "skipIndex",
+                    "name": "ignoreAlert",
                     "usr": ""
                   },
                   {
@@ -20482,6 +21691,71 @@
                   {
                     "kind": "DeclRef",
                     "name": "requireOwner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "alertQuery_t",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "query",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "best",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "variant",
+                    "usr": "c:@N@jkx@S@alertQuery_t@FI@variant"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "query",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "JK3SP",
+                    "usr": "c:@N@jkx@E@gameVariant_t"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetInt",
+                    "usr": "c:@S@idDict@F@SetInt#*1C#I#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "id",
+                    "usr": "c:@N@jkx@S@alertEvent_t@FI@id"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@ST>2#T#NI@idStaticList@F@operator[]#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "alerts",
+                    "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "best",
                     "usr": ""
                   },
                   {
@@ -20506,6 +21780,293 @@
                   }
                 ]
               }
+            }
+          ],
+          "history": [
+            {
+              "notes": "Rebound listener signatures after adding explicit sense selection and last-event memory. Reviewed slot/ID comparison, fallback and counter order.",
+              "evidence": "jkx-npc-source-inventory.md#sp-alert-pool",
+              "impacts": [
+                {
+                  "axes": [
+                    "behavior",
+                    "callTree",
+                    "structure"
+                  ],
+                  "chain": [
+                    "npc.alert-pool.sp.3"
+                  ],
+                  "id": "npc.alert-pool",
+                  "runtime": true,
+                  "variant": "jk3sp"
+                }
+              ],
+              "previous": [
+                {
+                  "file": "src/game/jkx/ai/AlertEvents.cpp",
+                  "function": "jkx::CheckAlertEvents",
+                  "usr": "c:@N@jkx@F@CheckAlertEvents#&1$@S@idActor#I#$@N@jkx@E@alertLevel_t#b#",
+                  "kind": "Function",
+                  "context": [],
+                  "line": 121,
+                  "column": 1,
+                  "endLine": 140,
+                  "endColumn": 2,
+                  "provisional": false,
+                  "fingerprint": "67470651632fc907e8c7672ea371a9c9fb6b0869d4c6872ebbf4f469c2fc9e59",
+                  "structure": "02d9175d3bc77c250aecf037f55d7c6c0ec8f3b37a34b930c820110ced605676",
+                  "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "guards": [],
+                  "dependencies": [
+                    {
+                      "kind": "DeclRef",
+                      "name": "RemoveExpired",
+                      "usr": "c:AlertEvents.cpp@N@jkx@F@RemoveExpired#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetLocalPlayer",
+                      "usr": "c:@S@idGameLocal@F@GetLocalPlayer#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "gameLocal",
+                      "usr": "c:@gameLocal"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Num",
+                      "usr": "c:@ST>2#T#NI@idStaticList@F@Num#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "alerts",
+                      "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "player",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "health",
+                      "usr": "c:@S@idEntity@FI@health"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "player",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetFloat",
+                      "usr": "c:@S@idDict@F@GetFloat#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "actor",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetString",
+                      "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "actor",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "actor",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetFloat",
+                      "usr": "c:@S@idDict@F@GetFloat#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "actor",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "visrange",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetFloat",
+                      "usr": "c:@S@idDict@F@GetFloat#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "actor",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetFloat",
+                      "usr": "c:@S@idDict@F@GetFloat#*1C#S0_#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "actor",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "lastId",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "i",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Num",
+                      "usr": "c:@ST>2#T#NI@idStaticList@F@Num#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "alerts",
+                      "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "i",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "id",
+                      "usr": "c:@N@jkx@S@alertEvent_t@FI@id"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator[]",
+                      "usr": "c:@ST>2#T#NI@idStaticList@F@operator[]#I#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "alerts",
+                      "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "i",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "lastId",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "skipIndex",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "i",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "BestAlertEvent",
+                      "usr": "c:@N@jkx@FT@>2#T#TBestAlertEvent#&1t0.0#&1t0.1#I#I#$@N@jkx@E@alertLevel_t#b#I#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "listener",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "alerts",
+                      "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Num",
+                      "usr": "c:@ST>2#T#NI@idStaticList@F@Num#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "alerts",
+                      "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "skipIndex",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "minimum",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "requireOwner",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "best",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "operator[]",
+                      "usr": "c:@ST>2#T#NI@idStaticList@F@operator[]#I#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "alerts",
+                      "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "best",
+                      "usr": ""
+                    }
+                  ]
+                }
+              ]
             }
           ]
         },
@@ -21042,7 +22603,7 @@
       ],
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure": {"result": "mixed", "notes": "Sound and sight producers share one pool. Both scans share a template. Native hull queries and the converted light grid replace renderer queries.", "evidence": "jkx-npc-source-inventory.md#sp-alert-pool", "bindings": {"game/NPC_senses.cpp:AddSoundEvent": ["src/game/jkx/ai/AlertEvents.cpp:AddAlertEvent"], "game/NPC_senses.cpp:AddSightEvent": ["src/game/jkx/ai/AlertEvents.cpp:AddAlertEvent"], "game/NPC_senses.cpp:G_CheckAlertEvents": ["src/game/jkx/ai/AlertEvents.cpp:CheckAlertEvents", "src/game/jkx/ai/AlertSenses.h:BestAlertEvent"], "game/NPC_senses.cpp:G_CheckSoundEvents": ["src/game/jkx/ai/AlertEvents.cpp:CheckAlertEvents", "src/game/jkx/ai/AlertSenses.h:BestAlertEvent"], "game/NPC_senses.cpp:G_CheckSightEvents": ["src/game/jkx/ai/AlertEvents.cpp:CheckAlertEvents", "src/game/jkx/ai/AlertSenses.h:BestAlertEvent"], "game/NPC_senses.cpp:G_GetLightLevel": ["src/game/jkx/ai/SightGrid.cpp:DirectedLightLevel"]}}, "callTree": {"result": "adapted", "notes": "Stormtrooper, default and Jedi calls reach the same selector. JKX samples directed light at investigation. The retail Academy selector also updates listener memory.", "evidence": "jkx-npc-source-inventory.md#sp-alert-pool"}, "behavior": {"result": "different", "notes": "Both senses run even when the caller requests one. The retail skip argument is a pool index. JKX converts an ID to an index instead.", "evidence": "jkx-npc-source-inventory.md#sp-alert-pool"}},
+          "reconciliation": {"structure": {"result": "mixed", "notes": "Sound and sight producers share one pool. Both scans share a template. Native hull queries and the converted light grid replace renderer queries.", "evidence": "jkx-npc-source-inventory.md#sp-alert-pool", "bindings": {"game/NPC_senses.cpp:AddSoundEvent": ["src/game/jkx/ai/AlertEvents.cpp:AddAlertEvent", "src/game/jkx/ai/AlertSenses.h:AlertID"], "game/NPC_senses.cpp:AddSightEvent": ["src/game/jkx/ai/AlertEvents.cpp:AddAlertEvent", "src/game/jkx/ai/AlertSenses.h:AlertID"], "game/NPC_senses.cpp:G_CheckAlertEvents": ["src/game/jkx/ai/AlertEvents.cpp:CheckAlertEvents", "src/game/jkx/ai/AlertSenses.h:BestAlertEvent"], "game/NPC_senses.cpp:G_CheckSoundEvents": ["src/game/jkx/ai/AlertEvents.cpp:CheckAlertEvents", "src/game/jkx/ai/AlertSenses.h:BestAlertEvent"], "game/NPC_senses.cpp:G_CheckSightEvents": ["src/game/jkx/ai/AlertEvents.cpp:CheckAlertEvents", "src/game/jkx/ai/AlertSenses.h:BestAlertEvent"], "game/NPC_senses.cpp:G_GetLightLevel": ["src/game/jkx/ai/SightGrid.cpp:DirectedLightLevel"]}}, "callTree": {"result": "adapted", "notes": "Stormtrooper, default and Jedi calls reach the same selector. JKX samples directed light at investigation. The retail Academy selector also updates listener memory.", "evidence": "jkx-npc-source-inventory.md#sp-alert-pool"}, "behavior": {"result": "partial", "notes": "Both senses and slot-based suppression retained even when patrol passes an ID. Directed grid lighting is a native adaptation.", "evidence": "jkx-npc-source-inventory.md#sp-alert-pool"}},
           "decisionOwner": "JKX",
           "source": ["game/NPC_senses.cpp:AddSoundEvent", "game/NPC_senses.cpp:AddSightEvent", "game/NPC_senses.cpp:G_CheckAlertEvents", "game/NPC_senses.cpp:G_CheckSoundEvents", "game/NPC_senses.cpp:G_CheckSightEvents", "game/NPC_senses.cpp:G_GetLightLevel"],
           "classification": "common",
@@ -21058,7 +22619,7 @@
           "reference": "jkx-npc-source-inventory.md"
         },
         "jk3sp": {
-          "reconciliation": {"structure": {"result": "mixed", "notes": "Sound and sight producers share one pool. Both scans share a template. Native hull queries and the converted light grid replace renderer queries.", "evidence": "jkx-npc-source-inventory.md#sp-alert-pool", "bindings": {"game/NPC_senses.cpp:AddSoundEvent": ["src/game/jkx/ai/AlertEvents.cpp:AddAlertEvent"], "game/NPC_senses.cpp:AddSightEvent": ["src/game/jkx/ai/AlertEvents.cpp:AddAlertEvent"], "game/NPC_senses.cpp:G_CheckAlertEvents": ["src/game/jkx/ai/AlertEvents.cpp:CheckAlertEvents", "src/game/jkx/ai/AlertSenses.h:BestAlertEvent"], "game/NPC_senses.cpp:G_CheckSoundEvents": ["src/game/jkx/ai/AlertEvents.cpp:CheckAlertEvents", "src/game/jkx/ai/AlertSenses.h:BestAlertEvent"], "game/NPC_senses.cpp:G_CheckSightEvents": ["src/game/jkx/ai/AlertEvents.cpp:CheckAlertEvents", "src/game/jkx/ai/AlertSenses.h:BestAlertEvent"], "game/NPC_senses.cpp:G_RememberAlertEvent": ["src/game/jkx/ai/AlertEvents.cpp:CheckAlertEvents"], "game/NPC_senses.cpp:G_GetLightLevel": ["src/game/jkx/ai/SightGrid.cpp:DirectedLightLevel"]}}, "callTree": {"result": "adapted", "notes": "Stormtrooper, default and Jedi calls reach the same selector. JKX samples directed light at investigation. The retail Academy selector also updates listener memory.", "evidence": "jkx-npc-source-inventory.md#sp-alert-pool"}, "behavior": {"result": "different", "notes": "JKX ignores sense masks, can return the listener’s own or repeated event and omits the sound fallback after rejected sight. Sand vibration has no actor consumer.", "evidence": "jkx-npc-source-inventory.md#sp-alert-pool"}},
+          "reconciliation": {"structure": {"result": "mixed", "notes": "Sound and sight producers share one pool. Both scans share a template. Native hull queries and the converted light grid replace renderer queries.", "evidence": "jkx-npc-source-inventory.md#sp-alert-pool", "bindings": {"game/NPC_senses.cpp:AddSoundEvent": ["src/game/jkx/ai/AlertEvents.cpp:AddAlertEvent", "src/game/jkx/ai/AlertSenses.h:AlertID"], "game/NPC_senses.cpp:AddSightEvent": ["src/game/jkx/ai/AlertEvents.cpp:AddAlertEvent", "src/game/jkx/ai/AlertSenses.h:AlertID"], "game/NPC_senses.cpp:G_CheckAlertEvents": ["src/game/jkx/ai/AlertEvents.cpp:CheckAlertEvents", "src/game/jkx/ai/AlertSenses.h:BestAlertEvent"], "game/NPC_senses.cpp:G_CheckSoundEvents": ["src/game/jkx/ai/AlertEvents.cpp:CheckAlertEvents", "src/game/jkx/ai/AlertSenses.h:BestAlertEvent"], "game/NPC_senses.cpp:G_CheckSightEvents": ["src/game/jkx/ai/AlertEvents.cpp:CheckAlertEvents", "src/game/jkx/ai/AlertSenses.h:BestAlertEvent"], "game/NPC_senses.cpp:G_RememberAlertEvent": ["src/game/jkx/ai/AlertEvents.cpp:CheckAlertEvents"], "game/NPC_senses.cpp:G_GetLightLevel": ["src/game/jkx/ai/SightGrid.cpp:DirectedLightLevel"]}}, "callTree": {"result": "adapted", "notes": "Stormtrooper, default and Jedi calls reach the same selector. JKX samples directed light at investigation. The retail Academy selector also updates listener memory.", "evidence": "jkx-npc-source-inventory.md#sp-alert-pool"}, "behavior": {"result": "partial", "notes": "Academy remembers accepted IDs, rejects self and repeats, falls back to sound and selects the requested sense. Sand vibration and route danger remain open. Directed grid lighting is a native adaptation.", "evidence": "jkx-npc-source-inventory.md#sp-alert-pool"}},
           "decisionOwner": "JKX",
           "ownershipPlan": {"owner": "JKX", "confidence": "Confirmed", "basis": "JKX ranks ordinary alerts for Academy listeners."},
           "source": ["game/NPC_senses.cpp:AddSoundEvent", "game/NPC_senses.cpp:AddSightEvent", "game/NPC_senses.cpp:G_CheckAlertEvents", "game/NPC_senses.cpp:G_CheckSoundEvents", "game/NPC_senses.cpp:G_CheckSightEvents", "game/NPC_senses.cpp:G_RememberAlertEvent", "game/NPC_senses.cpp:G_GetLightLevel"],

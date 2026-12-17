@@ -1598,6 +1598,8 @@ struct AlertSample {
 	bool			  inView;
 	bool			  visible;
 	bool			  hasOwner = true;
+	int				  id		   = 0;
+	int				  ownerSpawnId = 1;
 };
 
 struct AlertListener {
@@ -1625,6 +1627,9 @@ static bool CheckAlertSenses( ) {
 	using jkx::alertType_t;
 	using jkx::alertLevel_t;
 	const AlertListener listener = { 10, 20 };
+	static_assert( jkx::AlertID( jkx::GAME_JK2, alertType_t::SOUND, 4 ) == 4 );
+	static_assert( jkx::AlertID( jkx::GAME_JK3, alertType_t::SOUND, 4 ) == 5 );
+	static_assert( jkx::AlertID( jkx::GAME_JK3, alertType_t::SIGHT, 5 ) == 5 );
 	AlertSample			events[] = {
 		{ alertType_t::SOUND, alertLevel_t::DISCOVERED, 10, 100, false, false, false },
 		{ alertType_t::SIGHT, alertLevel_t::DISCOVERED, 20, 400, false, true, true },
@@ -1633,6 +1638,35 @@ static bool CheckAlertSenses( ) {
 	};
 	if ( jkx::BestAlertEvent( listener, events, 0 ) != -1 || jkx::BestAlertEvent( listener, events, 2 ) != 0 ||
 		 jkx::BestAlertEvent( listener, events, 4 ) != 3 ) {
+		return false;
+	}
+	for ( int i = 0; i < 4; ++i ) {
+		events[ i ].id = 10 + i;
+	}
+	using jkx::alertSense_t;
+	jkx::alertQuery_t query = { jkx::gameVariant_t::JK3SP, alertSense_t::SOUND, -1, 42 };
+	if ( jkx::BestAlertEvent( listener, events, 4, -1, alertLevel_t::MINOR, false, query ) != 0 ) {
+		return false;
+	}
+	query.sense = alertSense_t::SIGHT;
+	if ( jkx::BestAlertEvent( listener, events, 2, -1, alertLevel_t::MINOR, false, query ) != 1 ) {
+		return false;
+	}
+	query.sense		  = alertSense_t::BOTH;
+	query.lastAlertID = 13;
+	if ( jkx::BestAlertEvent( listener, events, 4, -1, alertLevel_t::MINOR, false, query ) != 0 ||
+		 jkx::BestAlertEvent( listener, events, 4, 13, alertLevel_t::MINOR, false, query ) != 2 ) {
+		return false;
+	}
+	query.lastAlertID		 = 10;
+	events[ 3 ].ownerSpawnId = 42;
+	if ( jkx::BestAlertEvent( listener, events, 4, -1, alertLevel_t::MINOR, false, query ) != -1 ) {
+		return false;
+	}
+	query.variant = jkx::gameVariant_t::JK2SP;
+	query.sense	  = alertSense_t::SOUND;
+	if ( jkx::BestAlertEvent( listener, events, 4, 13, alertLevel_t::MINOR, false, query ) != 3 ||
+		 jkx::BestAlertEvent( listener, events, 4, 3, alertLevel_t::MINOR, false, query ) != 2 ) {
 		return false;
 	}
 	events[ 3 ].hasOwner = false;
