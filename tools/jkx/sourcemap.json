@@ -19348,11 +19348,1703 @@
     {
       "id": "npc.alert-pool", "weight": 1, "area": "npc",
       "outcomes": {"senses": "Rank ordinary sound and sight events independently"},
+      "blockMap": [
+        {
+          "id": "npc.alert-pool.sp.1",
+          "mode": "sp",
+          "label": "Record sound and sight in insertion order",
+          "relationship": "common",
+          "jk2": [
+            {
+              "symbol": "game/NPC_senses.cpp:AddSoundEvent"
+            },
+            {
+              "symbol": "game/NPC_senses.cpp:AddSightEvent"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/NPC_senses.cpp:AddSoundEvent"
+            },
+            {
+              "symbol": "game/NPC_senses.cpp:AddSightEvent"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/ai/AlertEvents.cpp:AddAlertEvent",
+              "descriptor": {
+                "file": "src/game/jkx/ai/AlertEvents.cpp",
+                "function": "jkx::AddAlertEvent",
+                "usr": "c:@N@jkx@F@AddAlertEvent#&$@S@idEntity#&1$@S@idVec3#f#$@N@jkx@E@alertLevel_t#$@N@jkx@E@alertType_t#b#f#",
+                "kind": "Function",
+                "context": [],
+                "line": 68,
+                "column": 1,
+                "endLine": 84,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "33edd94748f491f7153998e7ee7cb6efaeab17f448cda44ef853b66be76d8bdc",
+                "structure": "a0c3df15cd6783b4309034c641c82289f3817eb9bcca9b1dc426522c25df1c47",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "Member",
+                    "name": "isMultiplayer",
+                    "usr": "c:@S@idGameLocal@FI@isMultiplayer"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "world",
+                    "usr": "c:@S@idGameLocal@FI@world"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "gameTitle",
+                    "usr": "c:@S@idGameLocal@FI@gameTitle"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "TITLE_UNSET",
+                    "usr": "c:@N@jkx"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "RemoveExpired",
+                    "usr": "c:AlertEvents.cpp@N@jkx@F@RemoveExpired#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Num",
+                    "usr": "c:@ST>2#T#NI@idStaticList@F@Num#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "alerts",
+                    "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Max",
+                    "usr": "c:@ST>2#T#NI@idStaticList@F@Max#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "alerts",
+                    "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "RemoveIndex",
+                    "usr": "c:@ST>2#T#NI@idStaticList@F@RemoveIndex#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "alerts",
+                    "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "position",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "radius",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "level",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "type",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetSpawnId",
+                    "usr": "c:@S@idGameLocal@F@GetSpawnId#*1$@S@idEntity#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "owner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "nextAlertId",
+                    "usr": "c:AlertEvents.cpp@N@jkx@nextAlertId"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "needLOS",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "addLight",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Append",
+                    "usr": "c:@ST>2#T#NI@idStaticList@F@Append#&1t0.0#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "alerts",
+                    "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "event",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Cmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idCVar@F@GetString#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ai_debugActions",
+                    "usr": "c:@ai_debugActions"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Printf",
+                    "usr": "c:@S@idGameLocal@F@Printf#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "time",
+                    "usr": "c:@S@idGameLocal@FI@time"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetName",
+                    "usr": "c:@S@idEntity@F@GetName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "owner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "id",
+                    "usr": "c:@N@jkx@S@alertEvent_t@FI@id"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "event",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "type",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "level",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "radius",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "ToString",
+                    "usr": "c:@S@idVec3@F@ToString#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "position",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "npc.alert-pool.sp.2",
+          "mode": "sp",
+          "label": "Rank audible and visible events",
+          "relationship": "specialized",
+          "jk2": [
+            {
+              "symbol": "game/NPC_senses.cpp:G_CheckAlertEvents"
+            },
+            {
+              "symbol": "game/NPC_senses.cpp:G_CheckSoundEvents"
+            },
+            {
+              "symbol": "game/NPC_senses.cpp:G_CheckSightEvents"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/NPC_senses.cpp:G_CheckAlertEvents"
+            },
+            {
+              "symbol": "game/NPC_senses.cpp:G_CheckSoundEvents"
+            },
+            {
+              "symbol": "game/NPC_senses.cpp:G_CheckSightEvents"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/ai/AlertEvents.cpp:CheckAlertEvents",
+              "descriptor": {
+                "file": "src/game/jkx/ai/AlertEvents.cpp",
+                "function": "jkx::CheckAlertEvents",
+                "usr": "c:@N@jkx@F@CheckAlertEvents#&1$@S@idActor#I#$@N@jkx@E@alertLevel_t#b#",
+                "kind": "Function",
+                "context": [],
+                "line": 121,
+                "column": 1,
+                "endLine": 140,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "67470651632fc907e8c7672ea371a9c9fb6b0869d4c6872ebbf4f469c2fc9e59",
+                "structure": "02d9175d3bc77c250aecf037f55d7c6c0ec8f3b37a34b930c820110ced605676",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "RemoveExpired",
+                    "usr": "c:AlertEvents.cpp@N@jkx@F@RemoveExpired#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetLocalPlayer",
+                    "usr": "c:@S@idGameLocal@F@GetLocalPlayer#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Num",
+                    "usr": "c:@ST>2#T#NI@idStaticList@F@Num#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "alerts",
+                    "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetFloat",
+                    "usr": "c:@S@idDict@F@GetFloat#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetFloat",
+                    "usr": "c:@S@idDict@F@GetFloat#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "visrange",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetFloat",
+                    "usr": "c:@S@idDict@F@GetFloat#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetFloat",
+                    "usr": "c:@S@idDict@F@GetFloat#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "lastId",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Num",
+                    "usr": "c:@ST>2#T#NI@idStaticList@F@Num#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "alerts",
+                    "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "id",
+                    "usr": "c:@N@jkx@S@alertEvent_t@FI@id"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@ST>2#T#NI@idStaticList@F@operator[]#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "alerts",
+                    "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "lastId",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "skipIndex",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BestAlertEvent",
+                    "usr": "c:@N@jkx@FT@>2#T#TBestAlertEvent#&1t0.0#&1t0.1#I#I#$@N@jkx@E@alertLevel_t#b#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "listener",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "alerts",
+                    "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Num",
+                    "usr": "c:@ST>2#T#NI@idStaticList@F@Num#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "alerts",
+                    "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "skipIndex",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "minimum",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "requireOwner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "best",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@ST>2#T#NI@idStaticList@F@operator[]#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "alerts",
+                    "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "best",
+                    "usr": ""
+                  }
+                ]
+              }
+            },
+            {
+              "symbol": "src/game/jkx/ai/AlertSenses.h:BestAlertEvent",
+              "descriptor": {
+                "file": "src/game/jkx/ai/AlertSenses.h",
+                "function": "jkx::BestAlertEvent",
+                "usr": "c:@N@jkx@FT@>2#T#TBestAlertEvent#&1t0.0#&1t0.1#I#I#$@N@jkx@E@alertLevel_t#b#I#",
+                "kind": "Function",
+                "context": [],
+                "line": 21,
+                "column": 1,
+                "endLine": 52,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "96804e9910c0afd705f1564d0eca9f1b33591b08824e9ef5bf6940c6e1aded8e",
+                "structure": "42bb1b53b8604795c4afbabbc551c436bb4b78824a050d39b775629e52897403",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "MINOR",
+                    "usr": "c:@N@jkx@E@alertLevel_t"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "index",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "count",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "index",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "events",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "index",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "SOUND",
+                    "usr": "c:@N@jkx@E@alertType_t"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "index",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "skipIndex",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "events",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "index",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "minimum",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "requireOwner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "listener",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "events",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "index",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "sound",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "listener",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "listener",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "events",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "index",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "listener",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "events",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "index",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "distanceSquared",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "senseRange",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "senseRange",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "distanceSquared",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "radius",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "radius",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "sound",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "listener",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "events",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "index",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "sound",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "events",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "index",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "listener",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "events",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "index",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "sound",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bestSound",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bestSight",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "best",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "events",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "index",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "events",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "best",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "best",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "index",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bestSight",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bestSound",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "events",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bestSight",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "events",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bestSound",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bestSight",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "bestSound",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "npc.alert-pool.sp.3",
+          "mode": "sp",
+          "label": "Remember accepted events at the listener",
+          "relationship": "specialized",
+          "jk3": [
+            {
+              "symbol": "game/NPC_senses.cpp:G_RememberAlertEvent"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/ai/AlertEvents.cpp:CheckAlertEvents",
+              "descriptor": {
+                "file": "src/game/jkx/ai/AlertEvents.cpp",
+                "function": "jkx::CheckAlertEvents",
+                "usr": "c:@N@jkx@F@CheckAlertEvents#&1$@S@idActor#I#$@N@jkx@E@alertLevel_t#b#",
+                "kind": "Function",
+                "context": [],
+                "line": 121,
+                "column": 1,
+                "endLine": 140,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "67470651632fc907e8c7672ea371a9c9fb6b0869d4c6872ebbf4f469c2fc9e59",
+                "structure": "02d9175d3bc77c250aecf037f55d7c6c0ec8f3b37a34b930c820110ced605676",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "RemoveExpired",
+                    "usr": "c:AlertEvents.cpp@N@jkx@F@RemoveExpired#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetLocalPlayer",
+                    "usr": "c:@S@idGameLocal@F@GetLocalPlayer#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Num",
+                    "usr": "c:@ST>2#T#NI@idStaticList@F@Num#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "alerts",
+                    "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "health",
+                    "usr": "c:@S@idEntity@FI@health"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "player",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetFloat",
+                    "usr": "c:@S@idDict@F@GetFloat#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idDict@F@GetString#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetFloat",
+                    "usr": "c:@S@idDict@F@GetFloat#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "visrange",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetFloat",
+                    "usr": "c:@S@idDict@F@GetFloat#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetFloat",
+                    "usr": "c:@S@idDict@F@GetFloat#*1C#S0_#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "spawnArgs",
+                    "usr": "c:@S@idEntity@FI@spawnArgs"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "actor",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "lastId",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Num",
+                    "usr": "c:@ST>2#T#NI@idStaticList@F@Num#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "alerts",
+                    "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "id",
+                    "usr": "c:@N@jkx@S@alertEvent_t@FI@id"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@ST>2#T#NI@idStaticList@F@operator[]#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "alerts",
+                    "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "lastId",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "skipIndex",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "i",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "BestAlertEvent",
+                    "usr": "c:@N@jkx@FT@>2#T#TBestAlertEvent#&1t0.0#&1t0.1#I#I#$@N@jkx@E@alertLevel_t#b#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "listener",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "alerts",
+                    "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Num",
+                    "usr": "c:@ST>2#T#NI@idStaticList@F@Num#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "alerts",
+                    "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "skipIndex",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "minimum",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "requireOwner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "best",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@ST>2#T#NI@idStaticList@F@operator[]#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "alerts",
+                    "usr": "c:AlertEvents.cpp@N@jkx@alerts"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "best",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "npc.alert-pool.sp.4",
+          "mode": "sp",
+          "label": "Sample directed light for visual response",
+          "relationship": "common",
+          "jk2": [
+            {
+              "symbol": "game/NPC_senses.cpp:G_GetLightLevel"
+            }
+          ],
+          "jk3": [
+            {
+              "symbol": "game/NPC_senses.cpp:G_GetLightLevel"
+            }
+          ],
+          "jkx": [
+            {
+              "symbol": "src/game/jkx/ai/SightGrid.cpp:DirectedLightLevel",
+              "descriptor": {
+                "file": "src/game/jkx/ai/SightGrid.cpp",
+                "function": "jk2::DirectedLightLevel",
+                "usr": "c:@N@jk2@F@DirectedLightLevel#&1$@S@idVec3#",
+                "kind": "Function",
+                "context": [],
+                "line": 64,
+                "column": 1,
+                "endLine": 110,
+                "endColumn": 2,
+                "provisional": false,
+                "fingerprint": "74c17a4ff1f16e5127e0fe9b9a34972021dc0965467683b45f6e7e72922b1c9d",
+                "structure": "8412c092f1873f32f1e92d1c70a6ff27bb8aec5181ef4e2dccbb41b8dd36a502",
+                "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                "guards": [],
+                "dependencies": [
+                  {
+                    "kind": "DeclRef",
+                    "name": "checked",
+                    "usr": "c:SightGrid.cpp@N@jk2@aN@checked"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idStr",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "GetMapName",
+                    "usr": "c:@S@idGameLocal@F@GetMapName#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "SetFileExtension",
+                    "usr": "c:@S@idStr@F@SetFileExtension#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "path",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "checked",
+                    "usr": "c:SightGrid.cpp@N@jk2@aN@checked"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "LoadGrid",
+                    "usr": "c:SightGrid.cpp@N@jk2@aN@F@LoadGrid#*1C#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "operator const char *",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "path",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Warning",
+                    "usr": "c:@S@idGameLocal@F@Warning#*1C.#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "gameLocal",
+                    "usr": "c:@gameLocal"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "c_str",
+                    "usr": "c:@S@idStr@F@c_str#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "path",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Clear",
+                    "usr": "c:@ST>1#T@idList@F@Clear#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "indices",
+                    "usr": "c:SightGrid.cpp@N@jk2@aN@indices"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Clear",
+                    "usr": "c:@ST>1#T@idList@F@Clear#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "palette",
+                    "usr": "c:SightGrid.cpp@N@jk2@aN@palette"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Num",
+                    "usr": "c:@ST>1#T@idList@F@Num#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "indices",
+                    "usr": "c:SightGrid.cpp@N@jk2@aN@indices"
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "axis",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "axis",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "ClampFloat",
+                    "usr": "c:@S@idMath"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dimensions",
+                    "usr": "c:SightGrid.cpp@N@jk2@aN@dimensions"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "axis",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@S@idVec3@F@operator[]#I#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "position",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "axis",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@S@idVec3@F@operator[]#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "origin",
+                    "usr": "c:SightGrid.cpp@N@jk2@aN@origin"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "axis",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@S@idVec3@F@operator[]#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "spacing",
+                    "usr": "c:SightGrid.cpp@N@jk2@aN@spacing"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "axis",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "base",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "axis",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "coord",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@S@idVec3@F@operator[]#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "fraction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "axis",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "coord",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "base",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "axis",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "CXXConstruct",
+                    "name": "idVec3",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "vec3_origin",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "corner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "corner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "axis",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "axis",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "corner",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "axis",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "offset",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "offset",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "dimensions",
+                    "usr": "c:SightGrid.cpp@N@jk2@aN@dimensions"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "axis",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "base",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "axis",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "high",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "weight",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "high",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@S@idVec3@F@operator[]#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "fraction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "axis",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@S@idVec3@F@operator[]#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "fraction",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "axis",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "weight",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@ST>1#T@idList@F@operator[]#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "palette",
+                    "usr": "c:SightGrid.cpp@N@jk2@aN@palette"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@ST>1#T@idList@F@operator[]#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "indices",
+                    "usr": "c:SightGrid.cpp@N@jk2@aN@indices"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "offset",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator[]",
+                    "usr": "c:@ST>1#T@idList@F@operator[]#I#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "indices",
+                    "usr": "c:SightGrid.cpp@N@jk2@aN@indices"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "offset",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "x",
+                    "usr": "c:@S@idVec3@FI@x"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "sample",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator+=",
+                    "usr": "c:@S@idVec3@F@operator+=#&1$@S@idVec3#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "colour",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator*",
+                    "usr": "c:@S@idVec3@F@operator*#f#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "sample",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "weight",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "total",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "weight",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "total",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "total",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "operator/=",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "colour",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "total",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Max",
+                    "usr": "c:@FT@>1#TMax#t0.0#S0_#S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "x",
+                    "usr": "c:@S@idVec3@FI@x"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "colour",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Max",
+                    "usr": "c:@FT@>1#TMax#t0.0#S0_#S0_#"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "y",
+                    "usr": "c:@S@idVec3@FI@y"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "colour",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "z",
+                    "usr": "c:@S@idVec3@FI@z"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "colour",
+                    "usr": ""
+                  }
+                ]
+              }
+            }
+          ]
+        }
+      ],
       "variants": {
         "jk2sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {"structure": {"result": "mixed", "notes": "Sound and sight producers share one pool. Both scans share a template. Native hull queries and the converted light grid replace renderer queries.", "evidence": "jkx-npc-source-inventory.md#sp-alert-pool", "bindings": {"game/NPC_senses.cpp:AddSoundEvent": ["src/game/jkx/ai/AlertEvents.cpp:AddAlertEvent"], "game/NPC_senses.cpp:AddSightEvent": ["src/game/jkx/ai/AlertEvents.cpp:AddAlertEvent"], "game/NPC_senses.cpp:G_CheckAlertEvents": ["src/game/jkx/ai/AlertEvents.cpp:CheckAlertEvents", "src/game/jkx/ai/AlertSenses.h:BestAlertEvent"], "game/NPC_senses.cpp:G_CheckSoundEvents": ["src/game/jkx/ai/AlertEvents.cpp:CheckAlertEvents", "src/game/jkx/ai/AlertSenses.h:BestAlertEvent"], "game/NPC_senses.cpp:G_CheckSightEvents": ["src/game/jkx/ai/AlertEvents.cpp:CheckAlertEvents", "src/game/jkx/ai/AlertSenses.h:BestAlertEvent"], "game/NPC_senses.cpp:G_GetLightLevel": ["src/game/jkx/ai/SightGrid.cpp:DirectedLightLevel"]}}, "callTree": {"result": "adapted", "notes": "Stormtrooper, default and Jedi calls reach the same selector. JKX samples directed light at investigation. The retail Academy selector also updates listener memory.", "evidence": "jkx-npc-source-inventory.md#sp-alert-pool"}, "behavior": {"result": "different", "notes": "Both senses run even when the caller requests one. The retail skip argument is a pool index. JKX converts an ID to an index instead.", "evidence": "jkx-npc-source-inventory.md#sp-alert-pool"}},
           "decisionOwner": "JKX",
-          "source": ["game/NPC_senses.cpp:G_CheckAlertEvents", "game/NPC_senses.cpp:AddSoundEvent", "game/NPC_senses.cpp:AddSightEvent", "game/NPC_senses.cpp:G_GetLightLevel"],
+          "source": ["game/NPC_senses.cpp:AddSoundEvent", "game/NPC_senses.cpp:AddSightEvent", "game/NPC_senses.cpp:G_CheckAlertEvents", "game/NPC_senses.cpp:G_CheckSoundEvents", "game/NPC_senses.cpp:G_CheckSightEvents", "game/NPC_senses.cpp:G_GetLightLevel"],
           "classification": "common",
           "notes": "N09 Equal severity favors sound across senses.",
           "status": {"senses": "implemented"},
@@ -19366,10 +21058,10 @@
           "reference": "jkx-npc-source-inventory.md"
         },
         "jk3sp": {
-          "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
+          "reconciliation": {"structure": {"result": "mixed", "notes": "Sound and sight producers share one pool. Both scans share a template. Native hull queries and the converted light grid replace renderer queries.", "evidence": "jkx-npc-source-inventory.md#sp-alert-pool", "bindings": {"game/NPC_senses.cpp:AddSoundEvent": ["src/game/jkx/ai/AlertEvents.cpp:AddAlertEvent"], "game/NPC_senses.cpp:AddSightEvent": ["src/game/jkx/ai/AlertEvents.cpp:AddAlertEvent"], "game/NPC_senses.cpp:G_CheckAlertEvents": ["src/game/jkx/ai/AlertEvents.cpp:CheckAlertEvents", "src/game/jkx/ai/AlertSenses.h:BestAlertEvent"], "game/NPC_senses.cpp:G_CheckSoundEvents": ["src/game/jkx/ai/AlertEvents.cpp:CheckAlertEvents", "src/game/jkx/ai/AlertSenses.h:BestAlertEvent"], "game/NPC_senses.cpp:G_CheckSightEvents": ["src/game/jkx/ai/AlertEvents.cpp:CheckAlertEvents", "src/game/jkx/ai/AlertSenses.h:BestAlertEvent"], "game/NPC_senses.cpp:G_RememberAlertEvent": ["src/game/jkx/ai/AlertEvents.cpp:CheckAlertEvents"], "game/NPC_senses.cpp:G_GetLightLevel": ["src/game/jkx/ai/SightGrid.cpp:DirectedLightLevel"]}}, "callTree": {"result": "adapted", "notes": "Stormtrooper, default and Jedi calls reach the same selector. JKX samples directed light at investigation. The retail Academy selector also updates listener memory.", "evidence": "jkx-npc-source-inventory.md#sp-alert-pool"}, "behavior": {"result": "different", "notes": "JKX ignores sense masks, can return the listener’s own or repeated event and omits the sound fallback after rejected sight. Sand vibration has no actor consumer.", "evidence": "jkx-npc-source-inventory.md#sp-alert-pool"}},
           "decisionOwner": "JKX",
           "ownershipPlan": {"owner": "JKX", "confidence": "Confirmed", "basis": "JKX ranks ordinary alerts for Academy listeners."},
-          "source": ["game/NPC_senses.cpp:G_CheckAlertEvents", "game/NPC_senses.cpp:AddSoundEvent", "game/NPC_senses.cpp:AddSightEvent", "game/NPC_senses.cpp:G_GetLightLevel"],
+          "source": ["game/NPC_senses.cpp:AddSoundEvent", "game/NPC_senses.cpp:AddSightEvent", "game/NPC_senses.cpp:G_CheckAlertEvents", "game/NPC_senses.cpp:G_CheckSoundEvents", "game/NPC_senses.cpp:G_CheckSightEvents", "game/NPC_senses.cpp:G_RememberAlertEvent", "game/NPC_senses.cpp:G_GetLightLevel"],
           "classification": "common",
           "notes": "Ordinary listeners share event ranking. Academy ground-only queries remain unresolved.",
           "status": {"senses": "implemented"},
