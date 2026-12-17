@@ -691,3 +691,61 @@ Mapped blocks `weapon.seeker-sp.sp.1`.
 **JK3SP** Cmd_UseSeeker_f delegates spawn clearance before consuming inventory. JKX tries four offsets with the native seeker hull and retains ownership on the spawned Academy actor. Block all offsets and check stock remains. After successful deployment compare the one-second reuse deadline and restored drone state independently from MP ownership.
 
 Academy SP g_cmds.cpp 875. JKX c17f6d932 owns use and 49bea8c3e adds persistence. Save and Restore are native continuation dependencies.
+
+### Weapon switch
+
+Mapped blocks `weapon.switch.sp.1`, `weapon.switch.sp.2`, `weapon.switch.sp.3`, `weapon.switch.mp.1`, `weapon.switch.mp.2`.
+
+**JK2SP** Outcast starts dropping then commits the slot before raising. In JKX the ideal slot is distinct from the current weapon. Weapon_Combat requests PutAway, waits for holstering and calls SetWeapon then Raise. Check an interruption before holster and another during raise. The SDK readiness tests do not guarantee Raven’s 200 and 250 ms increments.
+
+**JK3SP** Academy cycles owned weapons through CycleWeaponJK3 and checks the manual selection deadline separately. The shared holster branch consumes the ideal slot. Compare next and previous across concussion and rocket, then switch again during a raise. OpenJK changes the SP player selection check in PM_BeginWeaponChange.
+
+**JK2MP, JK3MP** JKX selection admits an owned remote without ammo. SDK catchup installs the weapon directly while ordinary selection waits for holstering. Compare a local request with snapshot catchup. Neither proves the 200 ms dropping and 250 ms raising windows are identical.
+
+SP begin 5481/8893, MP 2729/5604. The former JK2MP candidate ScheduleWeaponSwitch is inside _XENON, inherited from c54fdfc3e. The active branch at the same revision survives in upstream 9453fe45b. JKX 95a149c8e adds Academy SP selection guards. The historical multiplayer reserve check is preserved.
+
+### Weapon trigger
+
+Mapped blocks `weapon.trigger.sp.1`, `weapon.trigger.mp.1`.
+
+**JK2SP, JK3SP** Weapon_Combat drives native attack input. GetHeldWeaponInput reads alternate input and rejects dead, bound, rolling, camera-controlled and switching players. State_Idle consumes accepted input through the weapon-specific trigger. Compare an interrupted charge with an ordinary ready shot. Specialized baton and Bryar states also call the shared input gate.
+
+**JK2MP, JK3MP** An observer consumes shot deadlines instead of simulating input. Local and server idle paths can check both costs even before a requested shot and distinguish scoped input and a planted remote. Compare release at an empty reserve with a live detpack, then without one. A holdable action can still need its own veto.
+
+W02. Raven PM_Weapon SP 7936/13232 and MP 3149/6427. JKX 819bcbb43 gates held input. The MP branch in ac18a329b owns the cost check independently of Q4 weapon raising.
+
+### Weapon charge
+
+Mapped blocks `weapon.charge.mp.1`.
+
+**JK2MP, JK3MP** PM_DoChargedWeapons reasserts the firing button on release. JKX uses explicit trigger branches such as the bowcaster. HoldCharge skips repeated client frames and applies due costs to the native or custom reserve. At a drain boundary compare the strict deadline, remaining shot cost and release after a rejected tick. A single input must not spend twice. Academy pistol uses its own rule. The DEMP2 damage step is separate from the drain.
+
+Raven MP 2789/5757. OpenJK Academy removes debug prints on charge transitions. JKX 730aba246 owns the timer and 689cbb15a the rule table.
+
+### Weapon arena-filter
+
+Mapped blocks `weapon.arena-filter.mp.1`, `weapon.arena-filter.mp.2`.
+
+**JK2MP, JK3MP** InhibitEntitySpawn consults the arena hook before entity placement. The mask excludes none and the saber when checking all other slots. Saber-only suppresses ammo, seeker, shield and sentry. Compare saber bits two and three in the 16 and 19 bit masks. Verify disabled placed weapons separately from Duel medpacs and Siege powerups. Those extra retail mode branches are outside the mask check.
+
+JKX d706eb333 translates arena slots to title-specific bits. Raven MP HasSetSaberOnly 2845/9006. The active caller handles arena_pickup only.
+
+### Weapon pickup
+
+Mapped blocks `weapon.pickup.sp.1`, `weapon.pickup.mp.1`.
+
+**JK2SP, JK3SP** Pickup_Weapon and Add_Ammo2 feed a slot policy. JKX distinguishes native rocket ammo from custom reserves and rolls back a failed weapon grant. The campaign-only extra slot requires an Academy actor. Check loose rockets independently from explosive ammo that also grants a weapon. OpenJK changes Academy saber raising on pickup outside this ammo decision.
+
+**JK2MP, JK3MP** For placed weapons Raven compares ammo at giTag but credits the weapon ammoIndex. ArenaComparisonSlot reproduces this split. Team deathmatch grants the full amount. JKX rejects an already owned weapon in the server pickup path. Check a second touch with low reserves against retail eligibility before changing the rejection. A dropped weapon is a separate route.
+
+W20. SP 231/276, MP 1219/2193. JKX e4f2461e4 owns campaign grants and 2820bcb9d handles MP quantity.
+
+### Weapon depletion
+
+Mapped blocks `weapon.depletion.sp.1`, `weapon.depletion.mp.1`.
+
+**JK2SP, JK3SP** The empty event asks CG_OutOfAmmoChange to search down from the rocket launcher. JKX decodes 9 through 1 by title before optional explosives and baton. Explicit selection separately admits an owned planted remote. Test an empty pack on automatic replacement and manual reselection independently. An alternate detonation is not a request to equip a new weapon.
+
+**JK2MP, JK3MP** The multiplayer search starts at detpack. Safe switching omits explosives. JKX checks reserve minima and makes a separate Academy melee attempt before baton. Confirm the highest admitted affordable weapon wins, then repeat with a remote and zero reserve. Academy upper-slot coverage remains partial.
+
+W21. Raven SP 2465/2572 and MP 1506/1850. JKX ac18a329b and 5d31eb15b own the search and remote exception. Former candidate cgame/cg_playerstate CG_CheckAmmo (SP 20, MP 17) does not select replacements. Its SP low-ammo warning follows a disabled aggregate estimate. The MP warning body is compiled out. Keep WX04 as a separate presentation comparison.

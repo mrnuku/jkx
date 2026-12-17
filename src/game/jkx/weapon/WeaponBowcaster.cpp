@@ -50,6 +50,8 @@ void jkxWeaponBowcaster::ProcessTrigger( bool altFire ) {
 		const fireProfile_t profile = jkxWeaponFire::Profile( *owner, jkx::weapon_t::WP_BOWCASTER, false, elapsed,
 															  gameLocal.isMultiplayer ? -1 : AmmoAvailable( ) );
 		CancelTrigger( );
+		// Raven's PM_DoChargedWeapons reasserts attack on button-up. This
+		// release path calls FireShot directly after the MP drain has run.
 		const int cost = gameLocal.isMultiplayer ? 5 : profile.energyPerShot;
 		if ( AmmoAvailable( ) >= cost ) {
 			FireShot( false, profile );
