@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "Blaster.h"
+#include "BoltFlight.h"
 #include "HitLocation.h"
 #include "../../ai/AI_Manager.h"
 #include "../../Projectile.h"
@@ -348,14 +349,16 @@ void jkxBoltProjectile::Present( ) {
 		return;
 	}
 	idVec3 direction = GetPhysics( )->GetLinearVelocity( );
-	if ( direction.Normalize( ) == 0 ) {
+	const bool blaster	 = jk2::UsesBlasterImpact( this );
+	if ( blaster && !gameLocal.isMultiplayer ) {
+		direction = jkx::BoltFlightDirection( direction, GetPhysics( )->GetAxis( )[ 0 ] );
+	} else if ( direction.Normalize( ) == 0 ) {
 		visual.Clear( );
 		return;
 	}
 	const char *key = spawnArgs.GetBool( "bolt_charged" ) ? "def_bolt_charged" : "def_bolt";
-	Present( visual, entityNumber, spawnArgs.GetString( key ), spawnArgs.GetInt( "bolt_charge" ),
-			 jk2::UsesBlasterImpact( this ), gameLocal.time - spawnArgs.GetInt( "bolt_birth" ),
-			 GetPhysics( )->GetOrigin( ), direction );
+	Present( visual, entityNumber, spawnArgs.GetString( key ), spawnArgs.GetInt( "bolt_charge" ), blaster,
+			 gameLocal.time - spawnArgs.GetInt( "bolt_birth" ), GetPhysics( )->GetOrigin( ), direction );
 }
 
 void jkxBoltProjectile::Present( presentation_t &visual, int entityNumber, const char *profile, int charge,
@@ -366,6 +369,7 @@ void jkxBoltProjectile::Present( presentation_t &visual, int entityNumber, const
 	// Q4 builds _sprite in the entity's local YZ plane. Face the viewer even for remote shots.
 	idPlayer		   *viewer = gameLocal.GetLocalPlayer( );
 	const renderView_t *view   = viewer ? viewer->GetRenderView( ) : NULL;
+	// Raven shortens the tail for 75 ms after launch or a bounce to avoid clipping through the muzzle or wall.
 	const float			scale  = blaster ? 0.05f + 0.95f * idMath::ClampFloat( 0.0f, 1.0f, age / 75.0f )
 										 : idMath::ClampFloat( 0.05f, 1.0f, age / 75.0f );
 	for ( int index = 0; index < visual.layerCount; ++index ) {

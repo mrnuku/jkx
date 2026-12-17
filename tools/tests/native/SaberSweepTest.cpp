@@ -48,6 +48,7 @@ struct vector_t {
 };
 
 using idVec3 = vector_t;
+#include "../../../src/game/jkx/weapon/BoltFlight.h"
 #include "../../../src/game/jkx/weapon/SaberBodyTrace.h"
 
 struct tracer_t {
@@ -223,6 +224,13 @@ static bool CheckLockFinishers( ) {
 #include "../../../src/game/jkx/sp/Roll.h"
 
 int main( ) {
+	const idVec3 stationary = { 0, 0, 0 };
+	const idVec3 heading	= { 0, -4, 0 };
+	if ( jkx::BoltFlightDirection( { 2, 0, 0 }, heading ).x != 1.0f ||
+		 jkx::BoltFlightDirection( stationary, heading ).y != -1.0f ||
+		 jkx::BoltFlightDirection( stationary, stationary ).z != 1.0f ) {
+		return 110;
+	}
 	if ( jkx::GroundSlideOkay( 0.1f, 1, "BOTH_WALL_RUN_RIGHT", false ) ||
 		 jkx::GroundSlideOkay( 0.1f, 1, "BOTH_WALL_RUN_LEFT_STOP", true ) ||
 		 !jkx::GroundSlideOkay( 0, 1, "BOTH_WALL_RUN_LEFT", false ) ||
