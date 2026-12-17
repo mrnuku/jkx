@@ -207,6 +207,8 @@ idActor *jkxCeilingTurret::FindEnemies( ) const {
 		}
 		idActor	   *actor	 = static_cast<idActor *>( candidate );
 		const float distance = ( actor->GetPhysics( )->GetOrigin( ) - origin ).LengthSqr( );
+		// Raven turret_find_enemies keeps the current choice on a tie. A nearer
+		// candidate only replaces it after the acquisition trace clears.
 		if ( distance < bestDistance && CanSee( *actor, true ) ) {
 			target		 = actor;
 			bestDistance = distance;

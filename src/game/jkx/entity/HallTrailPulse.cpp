@@ -12,6 +12,8 @@ EVENT( EV_HallTrailTick, jkxHallTrailPulse::Event_Tick )
 END_CLASS
 
 void jkxHallTrailPulse::Start( idEntity *source, const idVec3 &origin, const idVec3 &heading ) {
+	// Raven fx_explosion_trail_use sends a moving effect source down the path.
+	// Its successive samples cause damage even without a missile impact.
 	emitter	  = source;
 	start	  = origin;
 	previous  = origin;

@@ -68,6 +68,7 @@ void rvEffect::Spawn( void ) {
 	renderEntity.shaderParms[SHADERPARM_ALPHA] = spawnArgs.GetFloat ( "_alpha", "1" );
 	renderEntity.shaderParms[SHADERPARM_BRIGHTNESS] = spawnArgs.GetFloat ( "_brightness", "1" );
 
+	// Raven SP_fx_runner allows other entities to spawn before resolving a target.
 	if ( spawnArgs.GetBool( "fx_runner" ) && spawnArgs.GetBool( "start_on" ) ) {
 		// Academy links the runner after 400 ms and fires its first pulse 200 ms later.
 		PostEventMS( &EV_Activate, 600, this );
