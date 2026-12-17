@@ -759,6 +759,8 @@ void jkxMount::ProcessMoveCommandsJK3( const rvVehiclePosition &seat ) {
 	if ( !speeder && !turbo && !( cmd.buttons & BUTTON_RUN ) ) {
 		speedMax *= 0.275f;
 	}
+	// Raven SpeederNPC reduces throttle authority while airborne. Scale the increment,
+	// not the existing speed, so leaving a ramp preserves the rider's momentum.
 	const float speedInc = spawnArgs.GetFloat( "veh_acceleration" ) * timeModifier * ( flying ? 0.4f : 1.0f );
 	const bool	pilot	 = speeder && !seat.GetDriver( )->IsType( idPlayer::Type );
 	if ( pilot && ( spawnArgs.GetBool( "pilotYield" ) || spawnArgs.GetBool( "pilotBrake" ) ) ) {
