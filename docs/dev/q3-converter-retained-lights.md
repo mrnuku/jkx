@@ -140,7 +140,7 @@ native converter, checking ownership and retaining identical images.
 ### Software vegetation wind
 
 After publishing Yavin, `convert_yavin.py --q4 <root> --academy <GameData/base> vegetation`
-can refresh just `models/vegetation.wind`. Restart the renderer after publication.
+refreshes the model registry, sprite cells, images and material declarations. Restart the renderer after publication.
 The native campaign export matches planted MD3s to their actual LWO names,
 including scaled and recovered instances. The metadata applies per model.
 Bound and moving geometry is excluded. No light grid, collision or AAS changes
@@ -156,6 +156,96 @@ and shadow passes share that snapshot. Collision queries use the rest mesh.
 Registered LWOs need their source topology. Other models retain MD5R lookup.
 Use `r_wind` (default 1), `r_windStrength` (1), `r_windSpeed` (1) and
 `r_windPeriod` (10 seconds). Zero strength selects static geometry.
+
+#### Vertical surface sprites and local wind · 2026-12-17
+
+The native Academy vegetation export reads world triangles and the winning
+retail shader definitions. It emits 512-unit cells indexed by a sibling
+`.foliage` manifest. The render world loads these independently of map
+geometry. No entity is added to gameplay, physics, area navigation or saves.
+Keep the client, game DLL and renderer modules together when staging because
+the render world now accepts local impulses.
+
+| Scene | Grass | Hanging vines | Cells |
+|---|---:|---:|---:|
+| Yavin1 | 1,133 | 158 + 113 | 47 |
+| Yavin1b | 1,872 | 0 | 69 |
+
+Placement follows Raven's vertical sprite normal test, projected triangle
+area, jittered barycentric steps, correlated size variation and vertex
+colors. The converter uses its own seeded random chart and fixed horizontal
+orientations. The two vine layers have downward signed heights. The native
+material uses an alpha-tested cutout for depth and shadows. Blended edges,
+the exact Raven random sequence and camera-facing rotation remain different.
+Range fading narrows the cutouts using squared distance and a per-card seed.
+
+- `r_surfaceSprites 0` hides the generated layers.
+- `r_surfaceSpriteDistance` defaults to 2. At 1, grass fades from 500 to
+  665 units and the two vines from 600 to 1,400 and 500 to 1,200 units.
+- `r_surfaceSpriteShadows 0` excludes these layers from shadow casting.
+- `r_windInteraction 0` disables gameplay disturbances independently of
+  ambient animation. `r_windInteractionStrength` scales them from 0 to 2.
+- `r_windTrace 1` logs incoming sources. Use `windReport` to sample refreshed
+  model and card counts, CPU time and vertex payload.
+
+Both render paths sample one world-space field. Rest anchors, signed height,
+width axis, fade seed, color and the bounded impulse records can be passed
+to a future GPU implementation. CPU snapshots borrow immutable index data.
+Each cell must retain at least one visible card before submitting geometry.
+An empty surface cannot supply a valid shadow caster cache. The range check
+uses the main camera for shadow and color views.
+
+The world keeps up to 128 disturbances. Moving bodies and vehicles update
+nearby samples keyed by entity. Blade sweeps use a distinct key per blade.
+Explosions and successful Force casts launch radial or directional pulses.
+The field checks portal connectivity and a coarse world trace to each
+affected box. Thin internal walls within one batch can still admit bending.
+Transient samples expire in simulation time and are discarded on map load.
+The effects are cosmetic. Multiplayer does not submit sources.
+
+##### Interactive foliage measurements
+
+Run `tools/tests/jkx_wind.py <Q4-root>` with `baseline` before updating the
+renderer, then `sprites` and `report --logs <baseline> <sprites>`. The
+isolated 720p Vulkan run uses four directional cascades, MSAA 8, uncapped
+rendering, muted audio and no NPCs. Each state has five alternating trials
+of 256 samples after 320 warmup frames. The original build included model
+wind. Off disables only the new sprites. Columns through No shadows show
+median milliseconds. Remaining columns describe the default 2× setting,
+including CPU and GPU shadow times sampled outside the benchmark intervals.
+
+| View | Original | Off | 1× | 2× | 3× | 2× no sprite shadows | FPS | p95 ms | p99 ms | Shadow CPU ms | Shadow GPU ms | Wind CPU µs |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| peek | 2.258 | 2.465 | 2.455 | 2.516 | 2.571 | 2.458 | 392.304 | 2.785 | 3.063 | 0.488 | 0.14 | 63.625 |
+| forest | 2.531 | 2.643 | 2.643 | 2.695 | 2.751 | 2.701 | 367.15 | 2.918 | 3.13 | 0.451 | 0.2 | 68.5 |
+| grass | 3.301 | 3.378 | 3.47 | 3.51 | 3.555 | 3.486 | 279.321 | 4.032 | 4.575 | 0.592 | 0.3 | 74.5 |
+| bank | — | 2.794 | 2.887 | 2.979 | 2.971 | 2.829 | 326.538 | 3.449 | 5.384 | 0.475 | 0.16 | 75.812 |
+
+Runs `wind-baseline-1797489248` and `wind-sprites-1797490823`. The bank is
+an extra dense view with no original-build sample. The largest original
+comparison was +11.4% at the overlook. The same build with sprites off
+was already 9.2% slower there. Background inventory work overlapped some
+measurements. The largest within-build change was +6.6% at the bank.
+Refreshed vertex payload averaged 377–468 KiB/frame at 2× before caching.
+The eight-Reborn `stress` run measured 22.903 ms versus 22.947 ms with local
+interaction enabled. Combat is live and variable in this comparison.
+
+The `shade` test freezes simulation at four Yavin1b positions and checks
+the sun pass. Before rejecting empty cells, some views produced no fresh
+maps and angular shadows. The final two runs recorded 21/21 mapped views
+per position with both sprites and shadows enabled. In the ground shot,
+5,899 pixels darkened by more than 20 levels with shadows enabled while
+changing by less than three levels between sprites hidden and sprites
+without shadows (RGB, omitting the top 60 rows and rightmost 160 columns).
+The `vines` test freezes Yavin1 before its opening can take the camera.
+
+The `interact` run recorded 229 actor submissions including a player and
+mixed-title NPCs, 118 vehicle submissions from a driven swoop, 189 blade
+samples across single, dual and staff, one rocket blast and one cast each
+of Push and Pull. These are submissions, not independent visual checks of
+every response. `windSelfTest` verifies propagation delay, direction,
+recovery, roots and rest-pose evaluation. An Outcast campaign vegetation
+scene and multiplayer interactions were not qualified.
 
 #### Yavin1b Vulkan qualification, 2026-12-17
 

@@ -4360,6 +4360,13 @@ bool jkxJedi::StartForcePower( forcePower_t power, idActor &target, int rank ) {
 	} else if ( power == FORCE_PUSH || power == FORCE_PULL ) {
 		spawnArgs.SetInt( "pushDebounce", now + 200 );
 		const bool	 pull	   = power == FORCE_PULL;
+		if ( !gameLocal.isMultiplayer && gameRenderWorld ) {
+			const idVec3 source	   = GetPhysics( )->GetAbsBounds( ).GetCenter( );
+			idVec3		 direction = target.GetPhysics( )->GetAbsBounds( ).GetCenter( ) - source;
+			direction.Normalize( );
+			gameRenderWorld->AddWindImpulse(
+				{ source, direction, float( jk2::ThrowRadius( rank ) ), 1.1f, now, -1, pull ? WIND_PULL : WIND_PUSH } );
+		}
 		ReactToProtectedThrowTargets( *this, pull, jk2::ThrowRadius( rank ) );
 		rank = jkx::AbsorbConversion( target, rank, powerDef.energyRequired );
 		if ( !rank ) {

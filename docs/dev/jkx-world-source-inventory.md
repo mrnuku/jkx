@@ -119,7 +119,9 @@ Post fuel runners reach rvEffect::Spawn and the pulse event. Orientation and sou
 
 ### Academy scenery ownership · 2026-12-16
 
-The [Academy importer](../../src/tools/q3converter/Q3Convert.cpp) retains unflagged, healthless, untargeted MD3 placements from `misc_model_breakable` when their keys describe only a static pose. See [misc_model_breakable_init](../../references/OpenJK/code/game/g_breakable.cpp#L747). On Yavin1b this restores 22 grass and two fern placements. Shader-generated surface sprites remain separate.
+The [Academy importer](../../src/tools/q3converter/Q3Convert.cpp) retains unflagged, healthless, untargeted MD3 placements from `misc_model_breakable` when their keys describe only a static pose. See [misc_model_breakable_init](../../references/OpenJK/code/game/g_breakable.cpp#L747). On Yavin1b this restores 22 grass and two fern placements. Shader-generated grass and hanging vines now use the [native sprite export](../../src/tools/q3converter/Q3Vegetation.inl) and the [shared wind renderer](../../src/renderer/Model_wind.inl). See the [rendering evidence](q3-converter-retained-lights.md#vertical-surface-sprites-and-local-wind--2026-12-17).
+
+The retail comparison is [Academy vertical sprites](../../references/OpenJK/code/rd-vanilla/tr_surfacesprites.cpp#L563). Local actor, vehicle, saber, blast and Force impulses are JKX presentation enhancements shared by the two SP campaigns. They grant no additional retail gameplay coverage. The MP variants retain their existing movement, weapon and networking decisions.
 
 For Academy world triangle soups, a complete model fit owns the visible triangles. [Brush export](../../src/tools/q3converter/Q3Map.cpp) keeps the associated hulls as collision. Yavin1b's seven desert rock surfaces previously also textured 596 brush sides. The rebuilt map has zero such sides and retains 11,672 source brush records. Fully unmatched `models/` draws are exported from their actual BSP vertices with per-surface diagnostics. The 31 Yavin1b recoveries include surface 41, the river trunk. A partially covered draw is reported and never overlaid with another complete mesh.
 

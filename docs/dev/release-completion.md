@@ -4,7 +4,7 @@ JKX candidate. The Windows development launchers now offer 4K borderless Vulkan 
 
 JKX candidate. Reconvert Yavin1b to restore sunlight inferred from the original light grid. With shadow mapping enabled, foliage casts shadows that follow the cutouts in the leaves.
 
-JKX candidate. Trees, ferns and grass sway in the wind on Yavin. Existing installations can refresh just the vegetation metadata with the Yavin converter's `vegetation` step. Use `r_wind 0` for still foliage.
+JKX candidate. Yavin now has swaying grass and hanging vines at twice the original draw distance. Moving characters, speeders, saber swings, explosions and Force Push and Pull disturb nearby vegetation. Existing installations can refresh the vegetation with the Yavin converter's `vegetation` step. Use `r_wind 0` for still foliage.
 
 JKX candidate. Disarmed NPCs in both campaigns follow the route toward dropped weapons while turning. Academy NPCs check for danger when fleeing and respect character-specific surrender rules.
 

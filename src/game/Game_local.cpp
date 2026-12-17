@@ -10,6 +10,7 @@
 #include "../framework/BuildVersion.h"
 
 #include "jkx/ai/AlertEvents.h"
+#include "jkx/sp/Vegetation.inl"
 #include "jkx/mp/Pickup.h"
 #include "jkx/mp/Player.h"
 #include "jkx/mp/ai/Bot.h"
@@ -6033,6 +6034,8 @@ TIME_THIS_SCOPE("idGameLocal::RunFrame - gameDebug.BeginFrame()");
 			}
 		}
 
+		jkx::SubmitVegetationMovement( activeEntities.Next( ) );
+
 		// remove any entities that have stopped thinking
 		if ( numEntitiesToDeactivate ) {
 			idEntity *next_ent;
@@ -9182,6 +9185,7 @@ void idGameLocal::RadiusDamage( const idVec3 &origin, idEntity *inflictor, idEnt
 	damageDef->GetInt( "damage", "20", damage );
 	damageDef->GetInt( "radius", "50", radius );
 	damageDef->GetInt( "push", va( "%d", damage * 100 ), push );
+	jkx::SubmitVegetationBlast( origin, damageDefName, damage, radius, dmgPower );
 	damageDef->GetFloat( "attackerDamageScale", "0.5", attackerDamageScale );
 	if( gameLocal.isMultiplayer ) {
 		damageDef->GetFloat( "attackerPushScale", "2", attackerPushScale );
