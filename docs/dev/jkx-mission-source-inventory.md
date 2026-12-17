@@ -743,3 +743,49 @@ Mapped blocks `mission.music.sp.1`, `mission.music.sp.2`.
 **JK2SP, JK3SP** Q3_SetMusicState resolves the authored token. JKX writes music_request on music_controller and polls the selected score profile. Death precedes cinematic override and automatic threat selection. Check a forced action state during an override and the death-to-silence transition. The automatic threat scan is a separate responsibility.
 
 JKX 747bf79d7 names the dynamic update. Academy MP Q3_SetMusicState reports unsupported, independently of native match audio.
+
+### Mission navigation
+
+Mapped blocks `mission.navigation.sp.1`.
+
+**JK2SP, JK3SP** Both SP setters can clear the goal or resolve a tag before a named entity. JKX resolves a goal, dispatches jump and noclip separately and checks arrival before requiring AAS. A goal already reached stops prior travel (fd272e0e0). Assignment is distinct from later movement success. Tag precedence and null cancellation need separate comparison.
+
+**JK3MP** Raven d71d53e g_ICARUScb.c line 4818 warns for SET_NAVGOAL. OpenJK 260c59c2 adds Q3_SetNavGoal and invokes it from the setter. The OpenJK MP extension lacks an equivalent JKX MP script dispatch. A shared NPC event does not establish a network mission entry point.
+
+### Mission animation
+
+Mapped blocks `mission.animation.sp.1`.
+
+**JK2SP, JK3SP** Q3_SetAnimUpper resolves the animation before SetUpperAnim. The JKX event passes upperOnly to PlayAnimation which checks torso availability and leg separation before ScriptedAnim. A rejected clip returns false. Compare torso playback independently from task and hold deadlines. OpenJK SP whitespace edits do not change that request.
+
+**JK3MP** Raven MP calls SetUpperAnim after a valid table lookup. The asset presence check in the comment is inactive. JKX PlayAnimation rejects multiplayer before touching the channel (6521766f1).
+
+### Mission look
+
+Mapped blocks `mission.look.sp.1`.
+
+**JK2SP, JK3SP** The look setter selects an entity independently of travel. JKX clears null or none, then rejects unresolved or self targets before passing a live destination to Event_LookAt. Check explicit clears while another native focus type owns the actor. A target name is not a permanent yaw.
+
+**JK3MP** Raven Q3_LookTarget emits a warning. OpenJK adds client validation, target resolution and assignment. The JKX event explicitly declines MP. The missing behavior belongs to the OpenJK extension only.
+
+JKX c66997244 connects Academy actors to the SP path. dc505dc90 preserves mode isolation.
+
+### Mission roff
+
+Mapped blocks `mission.roff.sp.1`, `mission.roff.sp.2`.
+
+**JK2SP, JK3SP** Play and Q3_Play initiate motion. G_LoadRoff supplies the track to G_Roff. JKX validates prebaked frame counts and a 50 ms interval, samples any active clip, then stores a fresh token and base pose. UpdateRoff interpolates offsets and completes at the last frame. No general notetrack callback runs there. Separate effect bindings cannot prove delivery of arbitrary notes.
+
+**JK3MP** Academy MP caches PLAY_ROFF, records TID_MOVE_NAV, seeds origin and angles, links the entity and requests engine playback. The SP event rejects MP. Native transform interpolation alone cannot start or complete this task.
+
+JKX bba58460e and d390d5198 cover hallway and walkway movement. The callback mapping points at the missing dispatch site. Compare the Raven notes separately from the OpenJK Academy callback edits.
+
+### Mission mover-tags
+
+Mapped blocks `mission.mover-tags.sp.1`.
+
+**JK2SP, JK3SP** TAG_GetOrigin uses TAG_Find with owner and generic fallback. OpenJK replaces strlwr with Q_strlwr for the generic key. JKX resolves a single q3_ref_tag name before validating the mover and applying native travel time. Unique tags work by construction. Same-name tags under two owners cannot be disambiguated by this lookup.
+
+**JK3MP** The Academy MP tag reader supplies ownername and searches occupied slots before trying the generic owner. JKX rejects multiplayer tagged moves and lacks the owner lookup.
+
+JKX 0beec4497 introduced tag moves. Event_MoveToTagParameter resolves the parameter only. The lookup resides in Event_MoveToTag.
