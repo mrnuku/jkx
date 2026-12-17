@@ -717,3 +717,67 @@ Mapped blocks `jedi.combat-order.sp.1`, `jedi.combat-order.sp.2`, `jedi.combat-o
 **JK3MP** Academy MP routes NPC_BehaviorSet_Jedi into its NPC default and attack chain, separate from player prediction. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
 
 M111. JKX f7ed76bd2 and 5918f2aba separate combat and retargeting. The active Academy gate is present in Raven and OpenJK. A late attack veto cannot undo an issued goal.
+
+### Jedi distance
+
+Mapped blocks `jedi.distance.sp.1`, `jedi.distance.sp.2`, `jedi.distance.sp.3`.
+
+**JK2SP, JK3SP** CombatDistance may restore the blade at taunt expiry or set a pull attack. Academy tries specials before ordinary powers. TryFootwork can still act during torso cuts. Retain the distance request when AttackDecide returns HOLD. Compare noRetreat and a committed counter before interpreting movement. Recheck with Grip beginning during this phase.
+
+**JK3MP** Academy MP 1413, 1300 and 1312 use server commands and separate retreat and advance decisions. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+SP 731/1317. OpenJK retains the Academy Heal, Protect, Absorb and Rage conditions across whitespace edits. JKX aafb2c142 and e63a82559 split special selection from movement. Check full-body reservations before issuing an advance.
+
+### Jedi attack
+
+Mapped blocks `jedi.attack.sp.1`.
+
+**JK2SP, JK3SP** AttackDecide checks the target and lock before selecting press, counter or ordinary reach. A successful 0–30 roll clears the lock win, resets the parry and sets noRetreat for 500–2000 ms. TryAttack submits the request. Compare the owning enemy spawn ID, boss rank threshold and a still-paired opponent. A press request alone cannot establish controller acceptance or attack playback.
+
+**JK3MP** Academy MP 4287 uses saber event flags, class and rank before reach and parry checks. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+Raven SP 3457/5194. Academy includes a Destroyer reach check at 32 in AttackDecide. JKX dispatches it earlier in ThinkNPC. Follow e63a82559 and 4e99eeb16 through the shared controller. Keep the ally delay discrepancy under jedi.combat-order.
+
+### Jedi style
+
+Mapped blocks `jedi.style.sp.1`, `jedi.style.sp.2`, `jedi.style.sp.3`.
+
+**JK2SP** Outcast applies authored overrides first, including Desann and Tavion. Active attacks, throws and busy weapons renew the debounce. Check a busy blade against an expired timer. Only an uncommitted move can change the active animation level immediately.
+
+**JK3SP** Academy filters the request by known styles and rank, with fixed and unrestricted cultist branches. The equipped style can extend to staff. Check an unknown style against the current one and a fixed cultist against cultist_saber_all. The shared idle draw still requests 1–3. Check Force focus separately from weapon busy.
+
+**JK3MP** Academy MP 1327/1396 uses its own style and weapon timers. Compare allowed styles independently of player input. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+SP 645/1125 and 714/1211. OpenJK retains both SP decrement bodies. JKX 4e99eeb16 filters equipment and 1882bb22a records the release deadline.
+
+### Jedi idle
+
+Mapped blocks `jedi.idle.sp.1`.
+
+**JK2SP** An ordinary HOLD enters CombatIdle. Parry, flight, chatter and aggression gate the choice. A lowering gesture reserves 5500 ms. Compare blade state, team speech and next chatter deadline for silence, voice only and gesture. Style decay has a separate owner.
+
+**JK3SP** Academy rejects Rage and recovery, scepter possession and Sith sword before spending the idle draw. Staff also restricts blade shutdown. JKX passes no equipment or Rage state to JediCombatIdle. At an eligible HOLD check whether the actor lowers the blade or speaks when Raven would return.
+
+**JK3MP** Academy MP 4223 includes a Rage gate. Its conditions do not establish SP equipment exceptions. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+Raven 3394/5118. JKX a7ae6efcb manages named deadlines. Compare the entry guards in OpenJK with the shared caller before adding any new timer.
+
+### Jedi enemy-motion
+
+Mapped blocks `jedi.enemy-motion.sp.1`.
+
+**JK2SP** The combat tail can check an opposing flip, wall move or backstab even when it withholds an attack. Actor identity and the enemy assignment filter the request. Compare an airborne wall flip at 256 units with a rear stab between 64 and 256. A movement response does not imply a counterattack.
+
+**JK3SP** Academy non-boss defenders can deliberately advance into a qualifying kick or grounded hilt bash. JKX checks flip, wall and backstab clips after requiring a reciprocal target. A multi-direction kick without reciprocal targeting can leave the defender still. Compare BOTH_A7_KICK_RL and BOTH_A7_HILT with and without the boss flag.
+
+**JK3MP** Academy MP 4865 has its own opponent movement logic and command clearing. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+Raven 4023/5361. The Academy comment explicitly calls for running into the kick. OpenJK preserves this intent. JKX bb5b7b5a8 covers the Outcast response set.
+
+### Jedi cone
+
+Mapped blocks `jedi.cone.sp.1`.
+
+**JK2SP, JK3SP** The SP missile reflection search passes a 0.3 dot threshold. JKX scans the opposing actors, filters bounds, PVS and trace, and otherwise retains the fallback. Raven assigns bestDist to dist instead of updating bestDist. This preserves the last eligible candidate. Compare two visible targets in reversed enumeration order and an occluded third.
+
+SP 2847/4411. OpenJK preserves the reversed assignment. JKX 7d05a5d0b keeps the result under the saber controller. Q4 team enumeration can differ from the Raven entity list. Academy MP only defines the search.
