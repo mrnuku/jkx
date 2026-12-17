@@ -431,3 +431,55 @@ Mapped blocks `presentation.low-ammo.mp.1`.
 **JK2MP** Outcast DrawPlayer checks ReserveKey and zero total rounds. Both Raven CG_DrawAmmoWarning bodies are compiled out. The localized empty alert is additional JKX feedback. Historical partial status covers the mod feature only.
 
 Academy has no standalone warning obligation under the same disabled body. Neither title should infer retail low-ammo thresholds from this function.
+
+### Presentation dials
+
+Mapped blocks `presentation.dials.sp.1`, `presentation.dials.sp.2`, `presentation.dials.sp.3`, `presentation.dials.mp.1`, `presentation.dials.mp.2`, `presentation.dials.mp.3`.
+
+**JK2SP** Classic dispatch passes datapad mode to Outcast. Health scales the face and the first known Force binding enables energy ticks. Inventory and spawn state supply the values. Flash and ammo warning cadence remain unqualified.
+
+**JK3SP** Academy draws layout tics and amounts then dispatches DrawAmmo for the weapon or style. A rising round count starts a 200 ms notice. Exact timing across weapon switches is unresolved.
+
+**JK2MP** DrawHUDJK2 reads the viewed MP snapshot and SaberDrawStyle, then delegates secondary indicators to DrawPlayer. The original frame routines fold into a shared drawing pass. Numeric credit excludes matching all flash intervals.
+
+**JK3MP** DrawHUDJK3 uses multiplayer Force knowledge and energy, omits personal score in Power Duel and delegates ammo and style. Converted tics cover the core meters. Retail double-ammo presentation and warning cadence remain unresolved.
+
+The 827730f22 change extends the Academy drawing path to the viewed player. Mapping CG_DrawActiveFrame here covers only the meter call.
+
+### Presentation datapad
+
+Mapped blocks `presentation.datapad.sp.1`, `presentation.datapad.sp.2`, `presentation.datapad.sp.3`.
+
+**JK2SP** Classic passes datapad mode to DrawHUDJK2. Input edges drive page and selection state through the GUI. The fourth Outcast page is available. The binding concerns navigation and populated entries, not identical coordinates.
+
+**JK3SP** Campaign title dispatch selects DrawJK3, while HandleDatapadInput skips the unsupported tab and updates selection separately. Weapon and Force entries use the Academy layout. Moves demonstrations remain blocked.
+
+Page data in 0386afd17 is distinct from input in 54e09ae3c. The Academy HUD symbol is present in OpenJK code/cgame/cg_draw.cpp. Do not assume its call is active in the original build.
+
+### Presentation reticle
+
+Mapped blocks `presentation.reticle.sp.1`, `presentation.reticle.mp.1`.
+
+**JK2SP, JK3SP** After UI, camera and weapon gates, the mount or weapon supplies the nominal shot ray. The native trace and projection precede classification. The projected position survives independent of living target color. Team, mines and protected turrets do not establish all Academy target exceptions.
+
+**JK2MP, JK3MP** Active Classic MP enters the same projection, then inspects viewed target state. A concealed or spectating player contributes neither name nor team tint. Otherwise a teammate is green and other players red. Retail per-viewer concealment and name fade remain partial.
+
+8301f1b74 anchors the shared reticle in the player include.
+
+### Presentation goggles
+
+Mapped blocks `presentation.goggles.sp.1`, `presentation.goggles.sp.2`, `presentation.goggles.sp.3`.
+
+**JK2SP, JK3SP** The console command checks inventory, cameras, vehicle, health and a lit flying saber before changing zoom ownership. The view drains in 50 ms steps and releases empty illumination. Recent charge notification fades in its final second independently of remaining power. Timing of the retail zoom overrides is outside this match.
+
+6521766f1, f18c209da and e0e4ebbb3 distinguish input, consumption and light submission. Raven CG_DrawBatteryCharge supplies the fade rationale.
+
+### Presentation picture
+
+Mapped blocks `presentation.picture.sp.1`, `presentation.picture.sp.2`, `presentation.picture.mp.1`, `presentation.picture.mp.2`.
+
+**JK2SP, JK3SP** ClassicPic resolves the material and scales around a HUD anchor. Selector text is shaped separately by the native UI glyph builder. Screen aspect and ui_hudScale adjust rectangles. The text path substitutes native measurement for fixed retail glyphs.
+
+**JK2MP, JK3MP** MP Classic dispatch shares the picture helper and the match text renderer. Widths are bounded by available space. This is primitive reuse only, without an assertion of identical fonts or an active Academy MP CG_DrawStringExt definition.
+
+a1bcf0104 supplies the rectangle helper and 827730f22 the glyph path. Academy MP exposes the string declaration in cg_local.h.

@@ -366,6 +366,8 @@ void jkxClassicHud::DrawHUDJK3( idPlayer &player, int selected, int switchTime, 
 		ClassicPic( 573, 320, 48, 48, icon );
 	}
 	const int battery = player.spawnArgs.GetInt( "battery_charge_until" ) - gameLocal.time;
+	// Raven CG_DrawBatteryCharge shows a recent recharge, independent of
+	// the amount left. Fade only during the last second of the notice.
 	if ( battery > 0 ) {
 		renderSystem->SetColor4( 1, 1, 1, Min( 1.0f, battery / 1000.0f ) );
 		ClassicPic( 605, 295, 24, 32, "jk3/classic/battery" );
