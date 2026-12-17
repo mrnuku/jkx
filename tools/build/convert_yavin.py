@@ -1148,7 +1148,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", type=Path, required=True, help="GameData/base")
-    parser.add_argument("step", choices=("score", "selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
+    parser.add_argument("step", choices=("vegetation", "score", "selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
@@ -1165,12 +1165,16 @@ def main():
         (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
         log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, args.q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, command, 1800, visible=True,
-                         cinematics=args.step in ("grid", "restore-grid"))
+                         cinematics=args.step in ("grid", "restore-grid"),
+                         render_api="vulkan" if label == "academy-vegetation" else "gl")
         print(label, PROFILE / "jkx/logs" / f"{label}.log", flush=True)
         if re.search(r"\*{3,}\s+leaked|(?:FATAL )?ERROR:|WARNING: .*jkxQ3Convert:", log, re.I):
             raise RuntimeError(f"Check {label} diagnostics")
         return log
 
+    if args.step == "vegetation":
+        publish_campaign(base, run, "vegetation", "yavin-vegetation.json")
+        return
     if args.step in ("score", "refresh", "publish") and args.map in ("yavin1", "yavin1b"):
         publish_score(base, run)
         if args.step == "score":
@@ -1340,6 +1344,8 @@ def main():
         return
     if args.step == "refresh":
         refresh_scene(args)
+        if args.map in ("yavin1", "yavin1b"):
+            publish_campaign(base, run, "vegetation", "yavin-vegetation.json")
         if args.map in ("yavin1", "yavin1b") and (RUNTIME / "jkx/maps/jk3/yavin1b.script").exists():
             publish_character_voice(base, run, "jaden_fmle")
         return
@@ -1399,6 +1405,8 @@ def main():
             publish_followup(PROFILE / "jkx", stem=args.map)
         else:
             publish(PROFILE / "jkx")
+        if args.map in ("yavin1", "yavin1b"):
+            publish_campaign(base, run, "vegetation", "yavin-vegetation.json")
         if args.map in ("yavin1", "yavin1b") and (RUNTIME / "jkx/maps/jk3/yavin1b.script").exists():
             publish_character_voice(base, run, "jaden_fmle")
         return
