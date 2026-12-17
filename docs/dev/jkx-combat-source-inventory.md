@@ -114,3 +114,25 @@ OpenJK removes the unused radius calculation in the SP point classifier. Its Aca
 **JK3MP** Academy MP also distinguishes staff, dual and special cuts. OpenJK adds handling for stale blade history. The registered contact counterpart is not a pain interrupt. Check attack phase and blade history before comparing reactions. Do not infer the SP momentum gate from a strong hit.
 
 The MP source entries are contact comparisons only. Their implementation outcomes remain open. The SP timing helper is shared by the player and Jedi wound paths.
+
+### Combat detach
+
+**JK2SP, JK3SP** CanSever checks the cut. ApplySaberDamage saves the pose before DamageAtContact can replace it. RecordLocationDamage accumulates actual health loss. The ordinary contact path needs a lethal hit and captured joints before Detach. Raven CG_Limb hides the old surface on first draw. JKX resolves a matching body and piece before substitution and copies joint transforms into the detached actor. Compare repeated cuts and incompatible model pairs without treating a missing mesh as a failed contact.
+
+**JK2MP** Outcast MP LimbThink uses a server deadline and gravity trajectory. The shared saber path has a capture and rigid-body handoff, but it does not establish a replicated playerlimb. MP outcomes stay open. Check the owning client and a remote peer for a single body substitution and consistent cleanup.
+
+**JK3MP** Academy MP selects mass and bounce by body part. OpenJK checks nonempty limb and cap names before touching NPC surfaces. The JKX rigid body uses a fixed bounce and its removal starts at rest. Do not infer remote pose ownership from a local cut. Check a head and torso on separate clients before crediting the MP path.
+
+The [damage handoff](../../src/game/jkx/weapon/SaberMoveController.cpp "ApplySaberDamage") preserves the pre-hit pose separately from the damage accumulator. The [full detachment overload](../../src/game/jkx/entity/SeveredLimb.cpp "jkxSeveredLimb::Detach@2") owns the body and piece. Capture retains the Raven unrestricted dismemberment threshold. OpenJK Academy uses debug_subdivision in the eligibility helpers. Academy modular torso descendants and the SP limb alert are separate from physical flight.
+
+### Combat death
+
+**JK2SP** Raven player_die handles both players and NPCs. Player Killed clears camera ownership, rejects a second death and records the opponent before campaign objectives, weapon release and corpse handling. Compare a second fatal callback during a scripted camera. NPC group, drop and death-pose decisions remain separate.
+
+**JK3SP** Academy also reaches ResetMovementJK3 before the repeated-death guard. Campaign-only pending objectives stay behind CampaignTitle. The native player releases its weapon and selects a death pose. OpenJK adds a pickuppable-saber branch. Check a death during a wall move with a dropped saber before treating this as full Academy item cleanup.
+
+**JK2MP** MP Killed chooses a killer and method before PlayerDeath. It uses native respawn deadlines, including overtime adjustment. Compare a direct kill and a world death during a recent push. A scored death does not establish retail flag return or drop timing.
+
+**JK3MP** Academy MP reaches the same server death hook. Raven also handles no-drop flag return, vehicle and mode-specific cases. OpenJK adds a missing-attacker guard. Check repeat damage, a carrier dying in a no-drop volume and Power Duel replacement separately. The shared respawn timer alone cannot establish those outcomes.
+
+Only the common player cleanup is mapped here. The MP scoring consumer and scripted NPC death callbacks belong to their own subsystems. This pass preserves all earlier runtime observations and adds compilation evidence only.
