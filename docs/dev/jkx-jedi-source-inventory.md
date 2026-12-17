@@ -781,3 +781,79 @@ Mapped blocks `jedi.cone.sp.1`.
 **JK2SP, JK3SP** The SP missile reflection search passes a 0.3 dot threshold. JKX scans the opposing actors, filters bounds, PVS and trace, and otherwise retains the fallback. Raven assigns bestDist to dist instead of updating bestDist. This preserves the last eligible candidate. Compare two visible targets in reversed enumeration order and an occluded third.
 
 SP 2847/4411. OpenJK preserves the reversed assignment. JKX 7d05a5d0b keeps the result under the saber controller. Q4 team enumeration can differ from the Raven entity list. Academy MP only defines the search.
+
+### Jedi quick-reaction
+
+Mapped blocks `jedi.quick-reaction.sp.1`, `jedi.quick-reaction.sp.2`.
+
+**JK2SP** QuickReactions admits Tavion, a Jedi commander or qualifying saber defense. Check rank and class together. Defense two needs hard difficulty. Defense three also works on medium.
+
+**JK3SP** Academy adds Alora and the Shadow Trooper to Tavion before the same commander and defense checks. Check each class with zero defense on easy against an ordinary Reborn. A quick reaction only bypasses the busy test.
+
+**JK3MP** Academy MP 2391 names Tavion and the Jedi commander without the two extra Academy SP classes. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+SP 1712/2724 unchanged in OpenJK. JKX 1882bb22a supplies FastParryJK3.
+
+### Jedi busy
+
+Mapped blocks `jedi.busy.sp.1`.
+
+**JK2SP, JK3SP** At a melee threat SaberBlockAt reads the live torso end time, current move and actual pose. The busy classifier combines a strong cut, spinning or special pose and broken parry. Compare 300 and 301 ms with quick reactions disabled. A plain bounce alone is not in the Raven busy set. Check the separate in-flight and missile gates before treating a busy result as rejection.
+
+**JK3MP** Academy MP 2403 reads torsoTimer, not a local animation handle. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+Raven SP 1724/2736 and OpenJK keep the strict threshold. JKX 6ba2bcec9 owns the predicate, 0c3ace3cc its live inputs.
+
+### Jedi parry-delay
+
+Mapped blocks `jedi.parry-delay.sp.1`, `jedi.parry-delay.sp.2`.
+
+**JK2SP** The Outcast skill shortcut can precede dodge duration. SetDefenseTimers only extends saberDefenseDebounce and returns early for a missile. Check Tavion on medium and a hard ordinary actor before comparing rank rolls. Compare blade parryTime separately from missile cooldown.
+
+**JK3SP** Academy uses remaining torso time for dodge or cartwheel and 50–150 ms for an airborne saber. Ordinary parries start at 400, 200 or 100 ms by skill before rank and evasion adjustments. Check a fast class and a lieutenant junior grade with draws zero and one. The hard-skill shortcut is commented out in Academy SP.
+
+**JK3MP** Academy MP 2253 has a live realistic-combat switch and a separate player debounce table. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+Raven SP 1574/2565. OpenJK removes the empty medium-speed assignment and negates the condition, still halving on a zero draw. JKX 40aa35480 and 1882bb22a separate rank scaling and title timing.
+
+### Jedi block-choice
+
+Mapped blocks `jedi.block-choice.sp.1`, `jedi.block-choice.sp.2`.
+
+**JK2SP, JK3SP** ReadIncomingSwing records samples between decisions. SaberBlockGo checks approach against the body axis before SaberBlockAt projects eye-relative height and side. A request does not resolve a contact. Compare an approaching cut, discontinuous pose and retreating tip. Academy searches multiple active blades for the closest sample. The single observed pair cannot demonstrate offhand coverage.
+
+**JK3MP** Academy MP 3091/2433 separates blade sampling and directional block selection from authoritative contacts. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+SP Jedi_SaberBlock 2328/3780 and Jedi_SaberBlockGo 1754/2872. The similar JKX name SaberBlockGo covers the approach test, not the entire Raven quadrant choice. Follow 6438c2a8f, 8d1407a5d and 0c3ace3cc.
+
+### Jedi evade
+
+Mapped blocks `jedi.evade.sp.1`.
+
+**JK2SP, JK3SP** The caller guards pairs and lock advantage, interrupts taunting on a thrown saber and tries a readable swing. EvasionSaber then weighs lightning, attack and approach against heading and aggression. Check a non-attacking approach against lightning and an incoming throw. A failed chance or direction test can legitimately leave the pose untouched. Compare Academy offhand defense while the main blade is in flight.
+
+**JK3MP** Academy MP 3328 uses its own NPC state and server timing. A player block is not this decision. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+Raven SP 2552/4058, JKX 6438c2a8f. Separate the predicted threat from the shared resolver and inspect the first changed defense request before judging damage.
+
+### Jedi flip-clearance
+
+Mapped blocks `jedi.flip-clearance.sp.1`, `jedi.flip-clearance.sp.2`.
+
+**JK2SP, JK3SP** The lateral probe chooses free space or a possible wall move. Native hull sweeps check landing support, monster clip and drops. An existing wall run can release separately. Check a free side, one wall, two obstacles and a glass landing. Academy must also compare each hilt restriction before committing the clip. Verify the rejected branch leaves the previous action intact.
+
+**JK3MP** Academy MP 1969 evaluates its own movement commands and saber restrictions. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+SP 1333/2279. OpenJK adds SFL_NO_CARTWHEELS, SFL_NO_WALL_FLIPS and SFL_NO_WALL_RUNS to the Academy release logic. JKX checks the converted flags in SaberBlockAt. Follow 33d883872 for release and a9c66a505 for native clearance.
+
+### Jedi dodge
+
+Mapped blocks `jedi.dodge.sp.1`.
+
+**JK2SP, JK3SP** The disruptor trace can skip a dodging Jedi. JKX requires ground, a saber, a valid model trace and expired dodgeMoveUntil. Low hits request a jump. Other poses schedule recovery and speed. Compare knockback and an obstructed low jump. JKX can return success without checking JumpWithClearance acceptance. Both SP difficulty and Speed rolls in the NPC branch are commented out.
+
+**JK2MP** Outcast MP g_weapon.c 444/604 calls w_force.c 4818 for a player. Check forceDodge, Sight, walker, weapon and hand state. The JKX Jedi-only cast cannot supply the MP player dodge. A valid Sight user may take a hit instead.
+
+**JK3MP** Academy MP g_weapon.c 542/745/3038 calls w_force.c 5681. The similarly named NPC_AI_Jedi.c stub is not the active definition. Compare grounded Sight and the separate mode-two rules. No MP player admission before the hit was found.
+
+SP 1151/2058. OpenJK retains the NPC skill exclusion. JKX 6438c2a8f resolves surface and joint location. Keep player Force eligibility separate from NPC motion.
