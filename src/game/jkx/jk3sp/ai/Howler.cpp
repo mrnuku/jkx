@@ -299,6 +299,8 @@ stateResult_t jkxHowler::State_Howler( const stateParms_t &parms ) {
 		Gait( move.fl.moving ? "walk" : "idle" );
 		return SRESULT_WAIT;
 	}
+	// Raven's NPC_BSHowler_Default distinguishes a failed escape from a respite.
+	// If the enemy is still in sight when flight ends, the Howler turns berserk.
 	if ( spawnArgs.GetInt( "flee" ) ) {
 		spawnArgs.SetBool( "berserk", visible );
 		if ( !visible ) {
