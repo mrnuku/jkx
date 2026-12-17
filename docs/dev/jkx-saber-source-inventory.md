@@ -2728,3 +2728,79 @@ Pit allied-contact initially reported eight strikes against seven counter increm
 The Pit edge trace at 12832 ms recorded Luke guiding his flying hilt immediately after takeoff. Outcast PM_WeaponLightsaber permits this torso action during a flip. The verifier accepts BOTH_SABERPULL only on an intervening DUEL_HILT_GUIDE for that actor and tick. Replay accepted the recorded action and rejected both a different tick and incorrect legs.
 
 The strict natural edge run did not reproduce reverse separation after the 6304 ms trade. All five paired grounded samples were level. The controlled fixture originally sampled Luke at 200 health before the skill adjustment to 250, so his first hit at 240 failed to trigger the setup. Sampling after initialization produced an 80-unit drop with Tavion below Luke at 6368 ms and a hit by Tavion at 8992 ms. This verifies recovery after controlled separation. Natural reproduction remains open.
+
+### Saber input
+
+**JK2SP, JK3SP** Weapon input enters AdvanceSaberAttack. Offense rank, active blade and mount gate the request before torso ownership and deadlines. Jedi intent enters separately. A lost torso ends the swing. A committed cut can convert to an eligible jump attack. Full PM_AdjustAttackStates precedence remains outside this weapon block.
+
+**JK2MP, JK3MP** Fire advances held moves after the network correction guard. An idle client with a released button exits before choosing a new cut. An admitted attack can continue through Successor. The weapon gate alone does not reproduce every command rewrite, roll stab and kata override.
+
+058a284f1 identifies the player boundary. Compare pinned Raven 85f5846 and d71d53e with OpenJK 260c59c2 separately. Academy MP OpenJK edits the roll and hilt-specific kata branches of PM_WeaponLightsaber. Replay a release on the first corrected ready frame and check that no new move starts.
+
+### Saber direction
+
+**JK2SP, JK3SP** SaberAttackForMovement and player input share the signed quadrant helper. Jedi intent can instead use enemy position or an authored continuation. A fresh player request seeds right before aim selection. Auto aim, an existing end quadrant and a new direction are distinct inputs.
+
+**JK2MP** AimedPlayerCut draws a neutral opening from command time. AttackBounce passes right as the neutral seed. The helper preserves a left seed, but neither a fresh neutral opening nor a bounce supplies that seed. Neutral continuation passes the end directly.
+
+**JK3MP** AimedPlayerCut opens overhead from ready. Subsequent directional requests use the same signed command helper. The Academy neutral cut agrees with PM_SaberAttackForMovement. Dual opponent substitutions still require separate comparison.
+
+78cf7d852 traces the NPC helpers. 59b8d28ff seeds the MP choice and 9fc94e01a specializes Academy. Compare neutral input from ready and from a left-ending strike with the same command time.
+
+### Saber playback
+
+**JK2SP, JK3SP** MayStart precedes clip resolution and channel binding. BindPose records the accepted move and timing. SetSaberMove alone only writes the move and chain count. Missing clips or failed binds cannot commit playback. Stationary or full-body requests can own both channels. The surrounding generic torso animation paths are only partial counterparts.
+
+**JK2MP, JK3MP** The same admission and native animator binding precede the predicted deadline. Reconciliation may replace the held pose. A rejected bind cannot become a committed attack. Overlapping higher priority animations and alternate stances still need independent interruption coverage.
+
+4dee173ce introduced shared playback. 3aa4617aa traces the counter split and 25cef6c66 the style handling. Academy SP OpenJK adds explicit hilt ready, draw and putaway choices. Check the bound clip separately from the reported move when an override exists.
+
+### Saber transition
+
+**JK2MP, JK3MP** PM_WeaponLightsaber requires a sequential attack from a transition. Successor consults Phase before the next request. Both MP predicates and Phase include LS_T1_BR__R through LS_T1_BL__L, excluding adjacent starts and returns.
+
+25cef6c66 retains the range across the Academy table expansion. The predicate alone gives no credit for the chosen successor.
+
+### Saber chain-link
+
+**JK2MP, JK3MP** PM_SaberAnimTransitionAnim resolves ready, repeat and change of direction. Successor uses the move table and Chain to connect end to start. Start and transition are mandatory follow-ups. JKX can reject a bottom request and uses chainIdle on rejection. Retail returning to ready includes an offset based on newmove. Compare actual callers before treating the offset as reachable.
+
+4dee173ce and 3aa4617aa separate table lookup from stateful admission. Compare the next two moves after an identical repeat, a bottom end and a released attack.
+
+### Saber chain-limit
+
+**JK2SP, JK3SP** Successor tests CanChain before table lookup. Academy SP checks Rage recovery, active Rage and hilt maxChain before style rules. Medium draws 2–5. Strong distinguishes absent moves from named momentum and observes the 135–215 interval. Named character exceptions remain separate.
+
+**JK2MP** PM_SaberKataDone has no move pair. Successor calls CanChain with named cuts on ordinary continuation. Raven uses a synchronized 0–1 limit for strong and 2–5 for medium. JKX uses the simulation RNG and tests named strong cuts against 2–3 plus angle.
+
+**JK3MP** Raven gates mounted continuation before style exceptions and command-synchronized limits. JKX applies campaign overrides only to Academy SP. Unrestricted dual and staff continuation and named strong momentum bounds agree on foot. JKX uses game randomness for thresholds. No vehicle continuation guard here.
+
+3aa4617aa traces the shared gate. OpenJK retains the d71d53e predicate apart from whitespace. At count one compare a named strong 90-degree turn and a 180-degree turn with identical command seed. Perturb unrelated simulation draws before replay. Track the first divergence from the prediction clock separately from 59b8d28ff bounce randomness.
+
+### Saber phase
+
+**JK2MP, JK3MP** Phase groups B1 and D1 reactions for playback. Successor handles the release edge separately. Both MP bounce predicates stop before D1 bottom. JKX includes it as recoil but returns ready on release. Parry, reflection and knockaway predicates also collapse into one guard phase.
+
+Trace the held and released D1 bottom requests separately. Phase identity alone does not establish a repeated cut.
+
+### Saber broken-state
+
+**JK2MP** PM_WeaponLightsaber checks the held move before selecting a broken response. AdvanceSaberAttack consults the predicate during dropped-hilt recovery. Raven JK2MP recognizes H1 only. JKX also includes V1. Ordinary MP clash reachability remains separate.
+
+**JK3MP** Academy checks V1 and H1 separately. The shared predicate uses their contiguous enum interval. V1_BR through H1_BL covers both inclusive ranges. This does not imply that MP can produce every pose.
+
+4998a8d37 ties this predicate to disarm recovery. Inspect both ends of each interval and the first knockaway after H1.
+
+### Saber broken-response
+
+**JK2MP, JK3MP** PM_WeaponLightsaber can reuse a broken pose or choose PM_BrokenParryForParry. The JKX MP contact loop skips the campaign break roll before pose selection. Both MP references choose H1 top for upper guard. The SP random top or bottom helper is not proof of an MP response. The compared MP branch has no such selection.
+
+72bcc0a3c and c8145321c identify the explicit bypass. Earlier JK2MP helper evidence remains historical. Force an upper guard break and check whether an H1 pose is requested before comparing its direction.
+
+### Saber bounce
+
+**JK2MP** PM_SaberInBounce classifies recoil. The actual held or released response lives in PM_WeaponLightsaber. Prediction and contact both call AttackBounce. Release chooses the return for the start quadrant. Holding preserves a changed direction or rerolls the repeated quadrant from command time.
+
+**JK3MP** PM_SaberBounceForAttack chooses B1 by start quadrant. JKX uses the same held transition or released return route as Outcast. Academy bottom and bottom-right both select B1_BR in Raven. A direct transition can skip that pose. Check the contact type before applying the difference.
+
+59b8d28ff traces the reroll and fb587ebb5 the speculative path. Compare held and released commands on the same intercepted cut and inspect the first clip. The JK2 predicate is indexed separately from its response.

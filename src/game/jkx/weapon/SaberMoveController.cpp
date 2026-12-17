@@ -1801,6 +1801,8 @@ static saberMoveName_t AttackBounce( const idPlayer &player, saberMoveName_t mov
 						  gameLocal.time, cmd.gameTime, int( cmd.forwardmove ), int( cmd.rightmove ) );
 	}
 	idRandom random( cmd.gameTime );
+	// Raven's MP PM_WeaponLightsaber avoids replaying the same cut after a bounce.
+	// Keep a new direction the player chose and reroll only the repeated quadrant.
 	while ( to == from ) {
 		random.RandomInt( );
 		to = static_cast<saberQuadrant_t>( SaberCommandIndex( random.GetSeed( ), SABER_BL ) );
