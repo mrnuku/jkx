@@ -380,3 +380,39 @@ The earlier eight-partial count predates the course results above. This review c
 Academy boarding covers immediate family selection and seat transfer. [ProcessMoveCommandsJK3](../../src/game/jkx/vehicle/Mount.cpp "jkxMount::ProcessMoveCommandsJK3") handles configurable walker commands and speeder acceleration, steering and turbo deadlines. Animal gait and unoccupied recovery have course evidence. [PilotMasterUpdate](../../src/game/jkx/jk3sp/vehicle/Pilot.inl "jkxNPC::PilotMasterUpdate") selects a seat, steers in pursuit and exits on enemy loss. Confusion adds the abandoned bike response. The later traffic tests extend pursuit evidence only.
 
 Six of eight Academy decisions and one of two Outcast decisions meet their registered outcomes. Complete profile dependencies and legacy rider inventory restoration remain partial. No campaign map or multiplayer qualification follows from the dedicated arena.
+
+## Four-way control review
+
+Source evidence only. The block IDs below use the responsibility followed by .sp.1 for mapped SP decisions. Missing MP routes have no synthetic target. Raven's Academy release d71d53e uses game/g_vehicles.c and game/bg_vehicleLoad.c in SP. The register follows OpenJK 260c59c2's C++ names for those release bodies. JK2MP 85f5846 has fixed gun control, which supplies neither a mobile driver handoff nor the Academy profile loader. No new runtime results are claimed.
+
+### Vehicle legacy
+
+**JK2SP** G_DriveATST switches class on use. JKX acquires the native seat before resetting side guns and releases it before clearing rider state. Raven restores Kyle and selects the Bryar. OpenJK changes the model copy signature. Native seat release leaves weapon restoration to the rider. Check exit with a saber selected.
+
+**JK3SP** G_DriveATST switches model on use. The JKX seat keeps the configured player behind the walker and clears mount actions after successful removal. Raven and OpenJK restore player, remove both walker weapons and select blaster or none. JKX keeps the guns on the walker. Check both inventories and the restored Jaden skin on exit.
+
+VH01 maps the toggle. The similarly named JKX DriveATST only consumes motion input after control transfers. Neither multiplayer release uses the legacy SP player swap.
+
+### Vehicle autonomous
+
+**JK2SP, JK3SP** Both SP dispatchers attack an existing enemy, optionally assigning a chase goal, then choose patrol or idle without one. RunPrePhysics delegates the autonomous tick before occupied control. JKX scans eligible targets at 250 ms intervals and calls ATSTPatrol on target loss even when scanning is off. A pending marker can still move the walker. Compare a queued marker with look_for_enemies off and on.
+
+**JK3MP** Raven NPC.c at 1303 asserts and comments out the AT-ST behavior switch. OpenJK NPC.c activates the default, patrol and hunt route to NPC_BSATST_Default. JKX has no Academy MP autonomous walker dispatch. This is a missing OpenJK path, not an active original attack. Check a networked AT-ST separately from predicting its driver.
+
+VH02 follows the mapped dispatch into [ATSTAttack](../../src/game/jkx/sp/vehicle/Walker.inl "jkxMount::ATSTAttack"). AAS routing and the opaque sight trace replace the NPC movement and visibility services. The OpenJK change is in the caller, even though Raven already supplied the attack function.
+
+### Vehicle profile
+
+**JK3SP** BG_VehicleGetIndex delegates to VEH_VehicleIndexForName. JKX resolves equipment first, then walks the vehicle blocks at conversion time. Only supported walker, speeder and Tauntaun records become definitions. Compare block names differing from filenames and verify an unsupported fighter stays outside the mount set.
+
+**JK3MP** Academy MP uses a shared vehicle index to resolve configuration for game and prediction. The SP converter does not establish a shared MP index. A converted SP definition cannot drive MP movement replay. Compare client and server profile selection when mounted prediction exists.
+
+VH03 distinguishes profile data from a network identity. Neither Outcast variant looks up Academy vehicle blocks.
+
+### Vehicle boarding
+
+**JK3SP** SP_NPC_Vehicle defaults to swoop. WriteCampaignVehicles selects a campaign definition before Spawn establishes the mount. AddDriver rejects unavailable seats before playing a side-dependent boarding clip. Targeted NPC spawners and spawn scripts are counted as deferred in conversion. Check a triggered spawn against an immediate default swoop before testing occupancy.
+
+**JK3MP** Raven codemp/game/g_spawn.c at 552 and OpenJK register SP_NPC_Vehicle. The MP spawner defaults to swoop and handles wait and delay. WriteCampaignVehicles returns immediately for MP. No mobile MP seat is created by that path. Check delayed spawn, two simultaneous driver requests and replicated occupancy once the MP spawner is implemented.
+
+The SP_ prefix on SP_NPC_Vehicle means spawn. Excluding the MP registration on the basis of that prefix would hide a missing route.
