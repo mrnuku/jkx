@@ -1555,12 +1555,14 @@ void idRenderSystemLocal::BeginFrame( int windowWidth, int windowHeight ) {
 	// modified ("shadows did not change after toggling the cvar" reports).
 	extern idCVar r_wind;
 	extern idCVar r_windStrength;
-	if ( r_wind.IsModified( ) || r_windStrength.IsModified( ) || r_shadows.IsModified( ) ||
-		 r_useShadowMap.IsModified( ) || r_useOptimizedShadows.IsModified( ) ||
+	extern idCVar r_surfaceSpriteShadows;
+	if ( r_surfaceSpriteShadows.IsModified( ) || r_wind.IsModified( ) || r_windStrength.IsModified( ) ||
+		 r_shadows.IsModified( ) || r_useShadowMap.IsModified( ) || r_useOptimizedShadows.IsModified( ) ||
 		 r_stencilTranslucentShadows.IsModified( ) || r_lod_shadows.IsModified( ) ||
 		 r_lod_shadows_percent.IsModified( ) || r_shadowMapTranslucentMoments.IsModified( ) ||
 		 r_shadowMapPointLights.IsModified( ) || r_shadowMapConservativeCasters.IsModified( ) ||
 		 r_shadowMapSkipStencilShadows.IsModified( ) ) {
+		r_surfaceSpriteShadows.ClearModified( );
 		r_wind.ClearModified( );
 		r_windStrength.ClearModified( );
 		r_shadows.ClearModified();
