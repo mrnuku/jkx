@@ -71,3 +71,46 @@ Both MP CheckArmor implementations can spend one shield point for a one-point or
 ## Outcast single-player reconciliation
 
 Outcast G_CheckForStrongAttackMomentum uses elapsed startup and remaining return time. [CheckForStrongAttackMomentum](../../src/game/jkx/ai/JediTactics.h "CheckForStrongAttackMomentum") applies the 750 ms gates to the saber wound response. Player damage still enters native pain handling. The subsequent saber branch covers only one part of PlayerPain. This is a source comparison without a new damage replay.
+
+## Four-way combat consolidation
+
+Raven release baselines are Jedi-Outcast 85f5846 and Jedi-Academy d71d53e. Compare OpenJK 260c59c2 for both campaigns and Academy MP. Outcast MP uses its release tree directly. The notes describe source inspection and proposed regression cases. No runtime or fixture results were added.
+
+Follow the incoming hit into [CalcDamagePoints](../../src/game/Player.cpp "idPlayer::CalcDamagePoints"). A valid joint may affect damage before Force mitigation. A bypass skips armor entirely. The shield result separates health damage from shield expenditure. In particular, Raven SP can debit one point in both pools. Those two values are not complementary in every branch.
+
+
+### Combat shields
+
+**JK2SP, JK3SP** CheckArmor compares stock against half maximum health. The campaign branch calls SplitShieldDamage after Force mitigation. The one-point exception precedes ordinary clamping. Above half, protection consumes the hit up to remaining stock. At equality the ordinary rule rounds 40 percent up. One point consumes one shield but still reaches health. Compare 1 and 5 damage with 50 and 51 shields at 100 maximum health.
+
+**JK2MP** Outcast MP routes to native tier armor or g_armorProtectionMP. The latter preserves at least one health damage from a positive hit. Raven permits complete absorption. Check a five-point hit with five shields under each native ruleset before changing this branch.
+
+**JK3MP** Academy MP calls CheckArmorMP. It requests half absorption for damage_baton and passes false for half reduction. The ordinary split matches. Raven halves armor expenditure after clamping for the sniper discount. This caller does not request it. Compare remaining shields and health independently on a discounted hit.
+
+The comparison covers ordinary player armor. Vehicle shield failure, AT-ST armor and class exceptions have different owners. The recovered comments at the dispatch explain the two independent MP flags and the SP one-point quirk.
+
+### Combat hit-region
+
+**JK2SP, JK3SP** Raven separates a point relative to the target from an exact model surface. Native GetDamageForLocation consumes a supplied joint. SaberDamageForTrace reads the contacted surface separately. An invalid joint keeps the base amount. The saber trace can still identify a limb when cuts are disabled. Compare one torso and one hand contact before testing cut eligibility.
+
+**JK2MP** Outcast MP G_GetHitLocation classifies an impact point. The native joint lookup needs a supplied joint. Saber contact has its own surface path. An unlocated impact cannot recover a region from position alone here. Compare a limb hit with and without a valid joint.
+
+**JK3MP** Academy MP can also use a named surface. Native joint scale, the blaster bypass and saber surface selection are separate paths. A selected region does not guarantee a damage multiplier. ApplySaberDamage uses four quarters for a multiplayer wielder. Compare the selected location separately from health loss.
+
+OpenJK removes the unused radius calculation in the SP point classifier. Its Academy SP surface filter replaces a repeated R2D2 test with R5D2. Compare those two droids separately before extending humanoid evidence to mechanical rigs.
+
+### Combat pain
+
+**JK2SP, JK3SP** Raven PlayerPain combines sound, pain animation and interrupt rules. DamageAtContact saves the old debounce before native Pain. Only a saber weapon and saber damage request ReactToSaberWound. Compare a second strike during debounce, a melee hit and a crush. Raven also considers blood damage, camera and weapon. OpenJK parenthesizes the Academy test without changing precedence.
+
+**JK2MP, JK3MP** CG_PainEvent limits voice cues to once per 500 ms and selects by remaining health at 25, 50 and 75. Native Pain sets pain_delay and calls PlayPainSound with damage. ReactToSaberWound declines MP. The actor method alone does not establish client event timing, health bands or twitch direction. Compare two nonlethal hits 499 and 500 ms apart on a remote player.
+
+### Combat momentum
+
+**JK2SP, JK3SP** Raven requires attack power above level two and a torso clip still matching the move. JKX tests matching commitment and styles 3 or 4 before the timer checks. Startup requires more than 750 ms elapsed. Return requires more than 750 ms remaining. Compare both sides of equality, a replaced torso and a powerful move outside those styles. A style number alone does not prove animation power.
+
+**JK2MP** CheckSaberDamage tests the active attack and saberAttackWound before assigning damage. JKX resolves a sweep and applies victim samples. The campaign pain interrupt exits in MP. The 750 ms SP rule is not an MP requirement. Compare attack contact and resulting reaction independently.
+
+**JK3MP** Academy MP also distinguishes staff, dual and special cuts. OpenJK adds handling for stale blade history. The registered contact counterpart is not a pain interrupt. Check attack phase and blade history before comparing reactions. Do not infer the SP momentum gate from a strong hit.
+
+The MP source entries are contact comparisons only. Their implementation outcomes remain open. The SP timing helper is shared by the player and Jedi wound paths.
