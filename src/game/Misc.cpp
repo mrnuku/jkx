@@ -2770,6 +2770,8 @@ void idStaticEntity::Event_Activate( idEntity *activator ) {
 			return;
 		}
 		idPlayer   *player		  = static_cast<idPlayer *>( activator );
+		// Raven INV_SecurityKeyCheck and INV_SecurityKeyTake must search past slots
+		// emptied by earlier uses. Look up the requested name across the whole inventory.
 		const char *inventoryName = spawnArgs.GetString( "security_inventory_name" );
 		idDict	   *item		  = inventoryName[ 0 ] != '\0' ? player->FindInventoryItem( inventoryName ) : NULL;
 		if ( item == NULL ) {
