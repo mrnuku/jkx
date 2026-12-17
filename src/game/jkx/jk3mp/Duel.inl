@@ -37,6 +37,8 @@ static void ArenaStartsJK3MP( idPlayer *player, idList<idPlayerStart *> &starts 
 		if ( starts.Num( ) ) {
 			return;
 		}
+		// Raven SelectDuelSpawnPoint retries ordinary starts when the role pool is blocked.
+		// Forget the first duel spot too. Only the first ordinary spot is a last resort.
 		first = NULL;
 	}
 	// Academy SP_info_player_start aliases ordinary starts to deathmatch.
