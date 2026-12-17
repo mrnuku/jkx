@@ -576,3 +576,55 @@ Mapped blocks `force.cast-glow.sp.1`, `force.cast-glow.mp.1`.
 **JK3MP** The same hook lacks the predicted-state bridge. Raven additionally supports a render-to-texture path. No demonstrated transition from following the hand to a fixed expanding distortion. Compare the first 200 ms against later frames.
 
 358aeedae anchors the SP reader. MP links identify the disconnected input boundary only.
+
+### Force seeing
+
+Mapped blocks `force.seeing.sp.1`, `force.seeing.mp.1`.
+
+**JK3SP** Academy toggles a timed local reveal. The actor presentation path checks the local player and active rank before requesting Sight. Twenty energy buys 5, 10 or 20 seconds. Compare expiration and hidden targets with the independent Mind Trick exclusion.
+
+**JK2MP** Outcast MP ForceSeeing checks health, early cancellation and usability. PerformImpulse restricts the Seeing command to Academy. No Outcast activation or corresponding reveal deadline.
+
+**JK3MP** Impulse 49 sets a predicted deadline. The server removes a viewer from the caster mask on active Seeing. Twenty energy buys 10, 20 or 30 seconds. Cancellation requires more than 1500 ms. Verify a second observer stays concealed.
+
+6b9bf9d5b connects prediction and per-viewer removal. Seeing is an MP power in both originals, independent of the Academy-only campaign ability.
+
+### Force protect
+
+Mapped blocks `force.protect.sp.1`.
+
+**JK3SP** Academy cancels Rage before starting Protect. Player and actor damage call the same title-gated modifier after resolving the definition. Protection excludes telefrag, suicide, explicit bypass, certain crush and lethal landing cases. Compare one-point and larger hits at each rank with and without bypass.
+
+**JK2MP, JK3MP** Both Raven MP variants cancel Rage and Absorb before starting Protect. Neither impulse nor held routing supplies a Protect activation. An allocated Academy MP level cannot reduce incoming damage. The campaign modifier explicitly requires JK3SP.
+
+The timer begins at 2f656ea6c. c8b233374 owns damage eligibility. Check simultaneous defenses separately from MP mutual exclusion.
+
+### Force absorb
+
+Mapped blocks `force.absorb.sp.1`.
+
+**JK3SP** The timed defense checks active rank on incoming throws, Lightning and Drain. A positive spend can restore energy and the residual level cannot go below zero. The damage callback treats hostile electrocution separately. Compare a zero spend against a charged attack with almost full energy.
+
+**JK2MP, JK3MP** Retail MP WP_AbsorbConversion limits conversion to Lightning, Drain, Grip, Push and Pull with active Absorb. Neither JKX MP path starts it. No MP rank reduction or conversion gain follows allocation. Applying the campaign helper directly would miss MP eligibility and cap rules.
+
+2d81aaaa9 owns residual rank. The OpenJK Academy Lightning consumer uses forcePowerMax where the release capped energy at 100.
+
+### Force rage
+
+Mapped blocks `force.rage.sp.1`.
+
+**JK3SP** Academy rejects recovery and low health, requiring 25 for a player and ten for an NPC. Starting stops Protect and Absorb. The update removes two health at rank intervals. Ticks and eligible reduced hits preserve one health. Stop subtracts unused duration from ten seconds of recovery. Compare early cancellation against natural expiry.
+
+**JK2MP, JK3MP** Raven MP checks the reactivation deadline and health before cancelling conflicting defenses. The JKX MP player has no equivalent active Rage path. No MP health ticks, boost or recovery lockout. Verify the effect on an actual attack independently of accepting a rank string.
+
+358aeedae owns the stop deadline, distinct from the player regen delay. The campaign power guard prevents leaking these modifiers into MP.
+
+### Force drain
+
+Mapped blocks `force.drain.sp.1`.
+
+**JK3SP** Academy requires 25 to initiate. A grounded, unlit close grab may be resisted. Rank one needs that grab, rank two can trace and rank three can fan after visibility checks. Transfer consumes available Force before health and postpones victim regeneration. The caster can reach 125 percent at rank three. Check interruption before the first delayed grab tick.
+
+**JK2MP, JK3MP** Raven MP uses a held attack with hand, weapon, energy and debounce gates. Damage consumes victim Force and can heal the caster. RunHeldPowers serves Grip and Lightning only. Neither MP variant supplies Drain. The SP health fallback and overheal cannot be assumed for empty MP victims.
+
+2f656ea6c owns selection and 358aeedae owns transfer. Keep the low-energy continuation check separate from the start minimum.
