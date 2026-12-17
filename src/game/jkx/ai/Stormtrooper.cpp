@@ -930,6 +930,9 @@ stateResult_t jkxStormtrooper::State_Trooper( const stateParms_t &parms ) {
 			return SRESULT_WAIT;
 		}
 	}
+	// Raven's NPC_RunBehavior sends eligible SCF_NO_GROUPS actors to the troop
+	// controller before ordinary sniper and grenadier selection. Tusken and Noghri
+	// weapons bypass that formation check even when the flag is set.
 	if ( AcademyBehavior( ) && !ForcedMarch( ) && !spawnArgs.GetBool( "force_fire" ) &&
 		 ( BobaUpdate( ) || RocketTrooperJK3( ) || TrooperThinkJK3( ) || RangedAttackJK3( ) || TuskenAttackJK3( ) ) ) {
 		return SRESULT_WAIT;

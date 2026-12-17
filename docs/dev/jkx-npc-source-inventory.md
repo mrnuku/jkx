@@ -990,3 +990,63 @@ b9e055805 retained title on placement. 8222b613e split MP control and 87ca3c616 
 **JK3MP** NPC_BSSeeker_Default also serves airborne Fett and follows the owner on fallback. No Academy MP NPC support cycle. The player holdable is a different decision.
 
 95aef4d58 traces the Academy specialist implementation. The original MP player-zero exception requires separate review against OpenJK before porting.
+
+### Npc specialist-dispatch
+
+**JK2SP** ThinkNPC retains scripted and forced orders ahead of autonomous infantry. Outcast uses class owners rather than a universal live weapon and class switch.
+
+**JK3SP** State_Trooper acquires an enemy before testing Fett, rocket, formation, ranged and Tusken in order. Forced march and scripted fire bypass this chain. The first accepted request consumes the turn. No general mechanical actor switch.
+
+**JK3MP** NPC_RunBehavior also dispatches Academy MP NPCs. Bot command generation does not implement this NPC selector.
+
+253b17a21 traces scripted takeover. The three inline specialists below use the exact State_Trooper call condition as their tracked boundary. Their included bodies have no independent non-provisional resolver target. A change inside an include still needs manual review.
+
+### Npc specialist-tusken
+
+**JK3SP** NPC_RunBehavior routes alternate rifle to sniper and normal rifle or staff to Tusken. JKX lets an ordinary ranged decision fall through to TuskenAttackJK3. Distance and unseen time feed the close weapon request. The original post-dispatch charm and taunt branches remain outside this match.
+
+2d7344133 connects the close request with Noghri routing.
+
+### Npc specialist-noghri
+
+**JK3SP** The stick bypasses formation and specialist ranged dispatch. UsesAlternateFire tests the live attack after ordinary infantry selection. Inside 48 units the stick requests close contact. This does not account for the original G_CheckCharmed after dispatch.
+
+95d93b942 distinguishes cinematic firing from this autonomous branch.
+
+### Npc specialist-sniper
+
+**JK2SP** The named Outcast default dispatches its own combat and fallback routines. Ordinary infantry shooting does not run the Academy-only specialist decision.
+
+**JK3SP** State_Trooper calls RangedAttackJK3 after formation declines. Blocked fire can request a routed combat point. Inside 128 the target approach can break scope. Beyond 256 the unscoped disruptor can request it. Target sampling and readiness gate the shot. Exact position scoring remains unverified.
+
+**JK3MP** The Academy MP NPC default is independent of human and bot firing. No MP specialist dispatch to the SP-only decision.
+
+ec66b71a4 traces blocked pursuit. 5346e3a25 distinguishes a visible target from a clear firing lane. The SP default entry bodies are unchanged in the pinned OpenJK comparison.
+
+### Npc specialist-grenadier
+
+**JK2SP** The named Outcast default dispatches its own combat and fallback routines. Ordinary infantry shooting does not run the Academy-only specialist decision.
+
+**JK3SP** State_Trooper calls RangedAttackJK3 after formation declines. Blocked fire can request a routed combat point. Clear approach below 128 permits melee unless the target has an active saber. A clear shot below 1024 horizontal units permits holding. Otherwise pursue. Exact position scoring remains unverified.
+
+**JK3MP** The Academy MP NPC default is independent of human and bot firing. No MP specialist dispatch to the SP-only decision.
+
+ec66b71a4 traces blocked pursuit. 5346e3a25 distinguishes a visible target from a clear firing lane. The SP default entry bodies are unchanged in the pinned OpenJK comparison.
+
+### Npc specialist-troop
+
+**JK3SP** NPC_IsTrooper tests SCF_NO_GROUPS positively. TrooperThinkJK3 recomputes eligibility before assigning slots. Unarmed, saber, Tusken and stick carriers bypass formation. Hazard spacing and rear flank orders use the live roster.
+
+369209724 establishes the flag rule and d06efde7f adds reserved flank points. OpenJK retains the positive gate.
+
+### Npc specialist-rocket
+
+**JK3SP** RocketTrooperJK3 declines disarmed and riding-goal actors. Grounded officers start flight. Without jet time CheckJetJump can yield back to infantry. Airborne hidden targets beyond 256 horizontal units can request pursuit. This covers the transition and leaves full patrol equivalence open.
+
+4f637774a separates air pursuit from ground routing. d54677cdc handles blocked flight.
+
+### Npc specialist-bounty
+
+**JK3SP** Boba_Update precedes surrender, flight and ground selection in Raven. BobaUpdate runs before rocket and formation decisions in JKX. Below one tenth health a routed escape can arm bobaFlee. Active flame requires the torso state. The original airborne Seeker fallback is not a separate JKX NPC controller.
+
+a9399f8d4 links flame to posed attachments. e67bfe263 covers knockdown handling. OpenJK supplies explicit trace arguments while retaining the source update order.
