@@ -93,16 +93,44 @@ def main():
             commands.append(f'screenshot "screenshots/{label}-{seconds}.png"')
     if args.mode not in ("kejim", "transport"):
         commands.append("testMission q3_combat_actor_spawner_616_actor")
-    commands += ["echo OPENING_END", "quit", ""]
+    commands.append("echo OPENING_END")
+    probe = None
+    if args.mode in ("kejim", "transport"):
+        cue = "jk2/kejim_post_cue_2" if args.mode == "kejim" else "jk3/yavin1_cue_22"
+        if args.mode == "kejim":
+            script = (RUNTIME / "jkx/maps/jk2/kejim_post.script").read_text(encoding="utf-8")
+            direct = 'owner.startSoundShader( "sound/jk2/kejim_post_cue_106", 1 );'
+            if direct not in script or "if ( jkxWaitVoice ) { sys.wait( owner.startSoundShader" not in script:
+                raise RuntimeError("Refresh Kejim Post script. Direct speech and joined voice tasks differ.")
+        probe = cfg.with_name("check_speech.script")
+        commands += ["timescale 1", "wait 10", f"testMission call checkSpeech configs/{probe.name}",
+                     "wait 10", "timescale 2", "wait 10", "testMission call checkSpeech", "wait 10", "timescale 1"]
+    commands += ["quit", ""]
     with cfg.open("x", encoding="ascii") as output:
         output.write("\n".join(commands))
     try:
+        if probe:
+            with probe.open("x", encoding="ascii") as output:
+                output.write('void checkSpeech() { entity actor = sys.getEntity("player1"); '
+                             f'float seconds = actor.startSoundShader("sound/{cue}", 1); '
+                             'sys.println("VOICE_PROBE " + seconds); }\n')
         (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
-        log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, args.q4.resolve(strict=True),
-                         PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, launch + ["+exec", "configs/" + cfg.name],
-                         720, cinematics=bool(args.route) or args.mode != "skip", visible=True)
+        try:
+            log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, args.q4.resolve(strict=True),
+                             PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, launch + ["+exec", "configs/" + cfg.name],
+                             720, cinematics=bool(args.route) or args.mode != "skip", visible=True, render_api="vulkan")
+        finally:
+            if probe:
+                probe.unlink(missing_ok=True)
     finally:
         cfg.unlink(missing_ok=True)
+    if probe:
+        log, _, tail = log.partition("OPENING_END")
+        lengths = [float(v) for v in re.findall(r"^VOICE_PROBE ([\d.]+)", tail, re.M)]
+        if len(lengths) != 2 or lengths[0] <= 0 or lengths[1] != 0 or "ERROR:" in tail:
+            raise RuntimeError(f"Expected normal and skipped voice durations, got {lengths}")
+        print("Voice seconds at 1x and 2x", lengths)
+        log += "OPENING_END"
     maps = re.findall(r"^Map: (\S+)", log, re.M)
     movies = re.findall(r"JKX_VIDEO_(?:START|SKIPPED) name=(\w+)", log)
     failed = sorted(set(re.findall(r"JKX actor spawner '([^']+)' cannot spawn", log)))
