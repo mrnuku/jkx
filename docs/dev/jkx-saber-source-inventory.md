@@ -3043,3 +3043,91 @@ JKX c8145321c and 2563f35e6 implement Academy timing. OpenJK G_GetAttackDamage p
 **JK3MP** Academy CheckSaberDamage consults G_PowerLevelForSaberAnim for the attacking hilt and the defender. SubmitBlade selects SaberPowerJK3 only for Academy SP. The MP damage ramp is separate from clash strength. Audit per-hilt attacking and defending bonuses before sharing that rule.
 
 Outcast MP passes saberAnimLevel directly. See Academy d71d53e codemp/game/w_saber.c lines 3820 and 4635 for the two power consumers.
+
+### Saber throw
+
+**JK2SP, JK3SP** LaunchSaber checks a fresh alternate input, equipment, optics, hand clearance, rank and 20 energy. RunThrownSaber owns subsequent movement. Academy also rejects competing kata input. Compare script locks and alternate control schemes independently of ordinary launch.
+
+**JK2MP, JK3MP** RunSaberThrow checks hand and power ownership then launches at 400 units per second. saberFirstThrown is the subsequent think callback. JKX shares the 20-point debit and adds an Academy mask gate. Active optics rejection remains unconfirmed in this path.
+
+JKX 6aba22d4c addresses competing Academy attack input. d7d1675e4 changes MP hilt availability. Neither establishes optical exclusion for MP.
+
+### Saber catch
+
+**JK2SP, JK3SP** Within 16 units the player checks start solid, clearance and broken parry before clearing flight and extending the blade. Test obstructed catches separately from expiration of a loose hilt. Clearing the presentation alone does not grant a catch.
+
+**JK2MP, JK3MP** The returning state catches within 32 units and delays another throw by 300 ms. Presentation reconciles a predicted turn before removing the flying model. Compare a short out-and-back between snapshots against the catch deadline.
+
+JKX aa06de461 relocates flight audio. cc223e284 preserves short network turns.
+
+### Saber return
+
+**JK2SP, JK3SP** ReturnSaber changes outbound state unless the parry is broken. The flight loop owns the collision budget and drops the hilt on exhaustion. The player starts with 300 bounces. Compare a returning obstruction with an ordinary brush hit and a disarm.
+
+OpenJK expresses Academy returnDamage as SFL_RETURN_DAMAGE. Neither MP saberMoveBack candidate implements SP bounce exhaustion.
+
+### Saber throw-target
+
+**JK2SP, JK3SP** ThrowTarget sends only rank three through enemy selection. The preferred target precedes a PVS search within 400 units with origin and head visibility checks. Check an occluded head, distant rear targets and the aim fallback. Lower ranks do not acquire this way.
+
+JKX bb5b7b5a8 introduced this player path. Both MP saberFirstThrown candidates use the owner aim trace.
+
+### Saber bolt-guard
+
+**JK2SP, JK3SP** Projectile collision dispatches player hits to DeflectBolt and AI hits to TrySaberBoltParry. The player can enter through manual guard or physical blade contact. A collider hit can bypass the manual wide-ready requirement. Compare missile eligibility and preemptive animation separately from direction selection.
+
+**JK2MP, JK3MP** Server bolt collision reaches DeflectBolt for player contacts. Held guard contact is independent of thrown saber body defense. Check the multiplayer defense rank, shooter attribution and weapon exclusions against the retail missile handler. The campaign direction helper alone does not prove MP equivalence.
+
+JKX 964b42caf concerns the manual guard window. It does not account for the complete missile scan.
+
+### Saber flight-hit
+
+**JK2MP, JK3MP** The command path passes a directly touched entity or scans clients within 50 units, reduced to 30 on the near return. Sight precedes block or damage. Clients predict the turn only. The server spends a 500 ms wound interval and deals 30 on an unblocked client. Check touch ordering against a second nearby client. Academy also handles non-client objects and thrown knockdown.
+
+JKX 3cca1c450 added moving reach. Raven explains the proximity approximation in saberCheckRadiusDamage. Academy has no server Ghoul2 instance for the hilt.
+
+### Saber flight-guard
+
+**JK2MP, JK3MP** The server requests SaberBlockMove with thrown true and zero strength, then requires actual blade reaction playback. Defense ranks reduce facing thresholds by 0.25 for a throw. Compare a busy defender, an absent hilt and the Academy thrown knockdown branch.
+
+JKX 876b2e7d1 connects replay deadlines and thrown defense.
+
+### Saber flight-steering
+
+**JK2MP** Rank two and three steer at 500 after strict 400 and 100 ms deadlines. Release after 500 ms or age over six seconds recalls the hilt. The shared return uses 700 or 1200 with rank three attack held. Check strict equality and the range gate independently.
+
+**JK3MP** Academy preserves outbound cadence but returns at 900 for rank three and 700 otherwise, updating after zero or 50 ms respectively. JKX retains Outcast attack-dependent return and lacks reductions of 100, 150 and 200 below 256, 128 and 64 units. Compare the final approach before the catch.
+
+OpenJK changes the saberMoveBack trace interface and uses a flag for return damage. The speed split is already present in Raven. JKX 802191c94 introduced the prediction path.
+
+### Saber hilt-impact
+
+**JK2SP, JK3SP** Breakables over 50 health take 20 unless glass. Other breakables take twice remaining health. Player impacts also emit sight and sound alerts. Compare a hard surface, glass and surviving brush before equating impact with a return.
+
+**JK2MP, JK3MP** Outbound hull contact starts the turn and supplies the touched slot for the damage pass. Compare world collisions and Academy gravity after deflection. The client list cannot represent every breakable.
+
+JKX 3bb0030ce routes SP alerts through the shared pool.
+
+### Saber flight-reflect
+
+**JK2SP, JK3SP** The flight pass checks missiles against moving geometry separately from a held guard. Compare missile exclusions, multiple candidates and owner transfer independently of a hilt impact.
+
+**JK2MP, JK3MP** WP_SaberPositionUpdate alone does not establish reflection. G_MissileImpact handles CONTENTS_LIGHTSABER and the returning proxy carries those contents. JKX projects network flight for display. No matching remote collision guard was found in the held bolt path.
+
+Compare Outcast 85f5846 g_missile.c line 432 and Academy d71d53e line 555. A direct saber hit can bypass the ordinary block deadline.
+
+### Saber disarm
+
+**JK2SP, JK3SP** Loss uses the hand as origin and passes velocity to DropHilt. A knocked-away throw instead starts at its current position. Check orientation before the first throw and again after catching. Academy equipment exceptions still need comparison.
+
+**JK3MP** Academy saberKnockOutOfHand initiates a loose saber separate from saberBackToOwner. The MP held-drop gate rejects this transition. Ordinary return cannot model a disarm.
+
+JKX e79f71eaa sets initial orientation and 2fb910183 retains caught orientation. Outcast MP saberBackToOwner is not a disarm. OpenJK removed optional immersion feedback from the SP drop.
+
+### Saber recall
+
+**JK2SP, JK3SP** The player checks broken parry before timeout, attack recall or overlap pickup. A blocked pull must leave the hilt loose. Check the settled timer beyond 15 seconds separately from directed recall and physical pickup.
+
+**JK3MP** Academy DownedSaberThink waits for the knock deadline and attack before reactivation. JKX flight has no corresponding downed state. Neither a normal catch nor steering is a recall.
+
+Outcast MP saberBackToOwner has no downed recall. OpenJK removed the optional immersion event from Academy SP WP_SaberPull.
