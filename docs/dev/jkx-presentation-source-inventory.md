@@ -311,3 +311,9 @@ The old female voice receipt validated its own files after ICARUS renumbered sam
 ### Academy SP style display · 2026-12-16
 
 The Classic HUD now reads the same equipped style as WeaponSaber via SaberStyleJK3. CG_DrawSaberStyle groups dual and staff with medium and Tavion with fast. MP still reads the viewed player's snapshot. Yavin1b Vulkan qualification deliberately set Outcast saberStyle to 3. The starting single saber displayed the yellow medium arc during the first tree encounter. The session also resolved both sound and lip sync to yavin1b_cue_7_fmle. Audio output was muted.
+
+### SP Bryar flight
+
+Jedi-Outcast@85f5846 and Jedi-Academy@d71d53e code/cgame/FX_BryarPistol.cpp 19–54 and 86–121 retain the same decisions at OpenJK@260c59c2. CG_Missile (original cg_ents.cpp 1010–1122 and 1065–1191) dispatches on the firing mode. OpenJK's Academy vehicle path does not control on-foot bolts.
+
+[Launch](../../src/game/jkx/weapon/BoltProjectile.cpp "jkxBoltProjectile::Launch") picks the NPC primary profile by owner. Reflection restarts the 75 ms shortened tail. Alternate shots use the regular shot plus one additive effect per extra charge. The native charged profile includes the first pair of extra layers, then ReadLayers duplicates that pair for charges three through five. Q4 submits persistent sprites and beams instead of replaying the scheduler. At 95d93b942 a launched bolt with zero velocity clears its visuals. Raven falls back to the snapshot trajectory and then up. This review concerns decision order, not pixel or emitted-light equivalence.
