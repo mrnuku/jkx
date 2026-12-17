@@ -370,3 +370,63 @@ WP_InitForcePowers and WP_SpawnInitForcePowers separate rank admission from tran
 Outcast ForceSpeed rejects another activation during the timed effect. [ForceSpeed](../../src/game/jkx/gamesys/PlayerForce.inl "idPlayer::ForceSpeed") reserves early cancellation for Academy. Movement and time scaling revert once the deadline expires. Exact equality at a simulation tick remains untested.
 
 PM_CheckForceUseButton reads the selection while held. JKX latches it on press and clears it on release, so a change during a hold can differ. Jedi jump clearance uses charged launch velocity but does not establish full player ForceJumpCharge equivalence. No new runtime observations.
+
+## Force source consolidation across four variants
+
+Raven Outcast 85f5846 and Academy d71d53e are the original references. OpenJK 260c59c2 covers both campaigns and Academy multiplayer. JKX git log -L identifies the decisions below. The checks described here are for later qualification. This pass used source comparison and compilation only.
+
+### Force academy-allocation
+
+Mapped blocks `force.academy-allocation.mp.1`, `force.academy-allocation.mp.2`.
+
+**JK3MP** Academy SpawnToPoint runs the loadout adapter before choosing sabers. The adapter applies server rank, team alignment, free saber and disabled powers before publishing per-power spawn keys. The legalizer removes incompatible ranks, reduces overspend, then restores free levels and saber dependencies. Exhaustion order on malformed strings remains unqualified.
+
+443ba3550 owns the budget and 8d42b69b1 the adapter. Raven WP_InitForcePowers defaults zero rank. OpenJK also handles negative and out-of-range values. JKX follows the later guard. Compare ranks −1, 0, 7 and 8 independently of the zero-index cost table.
+
+### Force heal
+
+Mapped blocks `force.heal.sp.1`, `force.heal.sp.2`, `force.heal.mp.1`.
+
+**JK2SP** Outcast starts meditation at rank one and extinguishes the saber before the pose. JKX checks recent damage and attack buttons, then queues healing. Raven heals rank three immediately up to energy, cap and missing health. JKX still pays per pulse every 50 ms at rank three or 200 ms otherwise. Check an interruption after the first pulse.
+
+**JK3SP** Academy checks weapon time except with no weapon and scales healing by difficulty. JKX checks buttons and recent damage, then uses HealAmountJK3 in the periodic update. The rank-three instant branch also becomes interruptible pulses. FP_MaxForceHeal has a separate NPC ceiling. Do not generalize the player result.
+
+**JK2MP** Impulse 57 pays on both simulations and only authority adds health. Ranks give 10, 25 or 50 capped by missing health for 25 energy. Verify independent usable-state restrictions.
+
+**JK3MP** The same impulse still calls the Outcast cost and amount table for Academy. Raven and OpenJK give 5, 10 or 25 for 65, 60 or 50 energy. JKX gives 10, 25 or 50 for 25. Check each cost boundary with at least 50 missing health.
+
+JKX 2f656ea6c and 358aeedae split initiation and ticking. Raven ForceHeal explains why a meditation must stop an unfinished saber action. MP 7d6d8b9c1 is the shared award site. Compare each game/w_force.c ForceHeal with game/bg_pmove.c forcePowerNeeded.
+
+### Force speed
+
+Mapped blocks `force.speed.sp.2`, `force.speed.mp.1`.
+
+**JK2SP** Outcast checks paired state, rank, expiration and cost before writing the scaled deadline and regen delay. An active cast cannot restart through this entry.
+
+**JK3SP** Academy tests cancellation before charging. A new cast records start and a 500 or 1500 ms minimum according to other campaign powers. Check equality and the first millisecond after deactivation, including a depleted caster.
+
+**JK2MP** Impulse 56 shares activation and replay. BeginMove clears expired speed. Rank duration is 10, 15 or 20 seconds. An active cast may cancel strictly after 1500 ms even with less than 50 energy.
+
+**JK3MP** Academy uses the same 50-energy activation and strict cancellation deadline. Durations agree with WP_ForcePowerStart. The Raven Siege objective-item prohibition is absent in this shared helper.
+
+cfa021dbd locates the replayable rule. SP stores scaled game time separately.
+
+### Force team-heal
+
+Mapped blocks `force.team-heal.mp.1`.
+
+**JK2MP** Raven dispatches this team power. JKX PerformImpulse admits only Academy for the team pair. Outcast teammates receive no health from this path.
+
+**JK3MP** The server filters teammates by instance, life, capacity, radius and PVS. The accepted count sets the award before any debit. Restore health up to its cap and set a two-second cooldown. Confirm no charge for zero recipients and check multi-recipient event feedback separately.
+
+5b35a8b29 owns both recipient passes. Raven defers spending until someone can benefit. The original batched recipient event is separate from changing resources.
+
+### Force team-energy
+
+Mapped blocks `force.team-energy.mp.1`.
+
+**JK2MP** Raven dispatches this team power. JKX PerformImpulse admits only Academy for the team pair. Outcast teammates receive no Force from this path.
+
+**JK3MP** The server filters teammates by instance, life, capacity, radius and PVS. The accepted count sets the award before any debit. Restore Force up to its cap and set a two-second cooldown. Confirm no charge for zero recipients and check multi-recipient event feedback separately.
+
+5b35a8b29 owns both recipient passes. Raven defers spending until someone can benefit. The original batched recipient event is separate from changing resources.

@@ -135,6 +135,8 @@ void idPlayer::ForceHeal( ) {
 		 health < inventory.maxHealth && energy >= JK2_FORCE_HEAL_MIN_ENERGY &&
 		 ( usercmd.buttons & ( BUTTON_ATTACK | BUTTON_ZOOM ) ) == 0 &&
 		 ( lastDmgTime == 0 || gameLocal.time - lastDmgTime >= 500 ) ) {
+		// Raven ForceHeal makes the first rank a meditation. Extinguish the
+		// saber before the pose so an unfinished saber move cannot play through it.
 		if ( spawnArgs.GetInt( "force_heal_level" ) == 1 ) {
 			if ( weapon && weapon->IsType( jkxWeaponSaber::Type ) ) {
 				static_cast<jkxWeaponSaber *>( weapon )->ExtinguishForMeditation( );
