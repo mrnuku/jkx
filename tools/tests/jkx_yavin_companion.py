@@ -26,6 +26,13 @@ void inspectHowlers() {
 """
 
 
+def check_howler_origin():
+    cast = (RUNTIME / "jkx/def/jk3_yavin1b_cast.def").read_text(encoding="utf-8")
+    model = re.search(r"\bmodel\s+y1b_howler_model\s*\{([^}]*)\}", cast)
+    if not model or not re.search(r"\boffset\s*\(\s*0\s+0\s+24\s*\)", model[1]):
+        raise ValueError("Howler model must place Academy's actor origin 24 units above the Q4 hull floor")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
@@ -42,6 +49,7 @@ def main():
                 "wait 15", "saveGame rosh_check", "wait 30", "loadGame rosh_check", "waitMsec 2000",
                 "testMission " + ACTOR, "testMission call inspectCompanion", "wait 15"]
     if args.howlers:
+        check_howler_origin()
         inspect = "testMission call inspectHowlers"
         actor = "q3_combat_actor_spawner_194_actor"
         commands = commands[:3] + [
