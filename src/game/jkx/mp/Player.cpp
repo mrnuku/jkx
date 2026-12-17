@@ -1869,6 +1869,8 @@ bool jkxMultiplayerPlayer::PickupBinoculars( ) {
 }
 
 void jkxMultiplayerPlayer::UseBinoculars( ) {
+	// Raven's ItemUse_Binoculars checks readiness so a second use cannot
+	// restore zoom mid-switch. Academy keeps this guard even with a saber.
 	const bool ready = health > 0 && !spectating && !IsInVehicle( ) && weapon && weapon->IsReady( ) &&
 					   GetCurrentWeapon( ) == GetIdealWeapon( ) && gameLocal.time >= weapon->GetNextAttackTime( ) &&
 					   NetworkChargeStart( weapon ) < 0;
