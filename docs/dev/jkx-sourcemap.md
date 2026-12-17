@@ -124,7 +124,7 @@ Count each registered outcome once, including partial work. Q4 owns inherited de
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 26 | 17 | 298 | 0 | 38 | 17 | 0 | 12.6% |
 | JK2MP | 35 | 11 | 164 | 18 | 74 | 8 | 3 | 21.9% |
-| JK3SP | 20 | 19 | 266 | 2 | 145 | 19 | 0 | 12.8% |
+| JK3SP | 18 | 21 | 266 | 2 | 145 | 21 | 0 | 12.8% |
 | JK3MP | 23 | 15 | 103 | 9 | 326 | 15 | 0 | 27.0% |
 
 Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+JKX / JKX counts. A dash means no attributed outcomes.
@@ -139,7 +139,7 @@ Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+
 | [Modes](jkx-modes-source-inventory.md) | — | 2 / 1 / 1 | — | 0 / 11 / 7 |
 | [Network](jkx-network-source-inventory.md) | — | 4 / 2 / 4 | — | 2 / 1 / 4 |
 | [Npc](jkx-npc-source-inventory.md) | 0 / 1 / 52 | 0 / 0 / 1 | 0 / 0 / 37 | — |
-| [Player](jkx-player-source-inventory.md) | 15 / 5 / 11 | 18 / 2 / 7 | 14 / 4 / 16 | 17 / 0 / 7 |
+| [Player](jkx-player-source-inventory.md) | 15 / 5 / 11 | 18 / 2 / 7 | 12 / 6 / 16 | 17 / 0 / 7 |
 | [Presentation](jkx-presentation-source-inventory.md) | 1 / 0 / 14 | 0 / 0 / 22 | 0 / 0 / 11 | 0 / 0 / 15 |
 | [Saber](jkx-saber-source-inventory.md) | 0 / 0 / 58 | 0 / 0 / 49 | 0 / 0 / 40 | 0 / 0 / 10 |
 | [Systems](jkx-systems-source-inventory.md) | 3 / 3 / 1 | 2 / 0 / 0 | 1 / 3 / 0 | — |
@@ -160,9 +160,9 @@ One plan per applicable responsibility. Confirmed requires a matching observed p
 
 28 explicit mappings Â· 15 whole function Â· 13 partial function Â· 26 common Â· 2 specialized.
 
-2,504 indexed symbols Â· 49,601 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+2,504 indexed symbols Â· 49,603 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-40 unchanged | 14 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+39 unchanged | 15 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 

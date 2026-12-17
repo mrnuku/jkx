@@ -13397,6 +13397,7 @@ void idPlayer::Move( void ) {
 	const bool				   wasGrounded = campaign ? movement.grounded : physicsObj.HasGroundContacts( );
 	if ( campaign ) {
 		if ( noclip || spectating || health <= 0 || IsInVehicle( ) ) {
+			spawnArgs.Delete( "shallow_step" );
 			spawnArgs.SetBool( "fall_tracking", false );
 		} else if ( wasGrounded || physicsObj.OnLadder( ) || physicsObj.GetWaterLevel( ) == WATERLEVEL_HEAD ) {
 			spawnArgs.SetFloat( "fall_departure", oldOrigin * -physicsObj.GetGravityNormal( ) );
@@ -13572,6 +13573,22 @@ void idPlayer::Move( void ) {
 	}
 	if ( campaign && gameLocal.isNewFrame && !noclip && !spectating && health > 0 ) {
 		const bool grounded = physicsObj.HasWalkableSupport( );
+		// Both SP versions of PM_GroundTraceMissed keep the gait over shallow drops.
+		// Probe the player hull without changing Q4's support or movement result.
+		if ( !grounded && ( wasGrounded || spawnArgs.GetBool( "shallow_step" ) ) ) {
+			bool shallow = false;
+			if ( !physicsObj.HasJumped( ) && !spawnArgs.FindKey( "jump_pose" ) &&
+				 !spawnArgs.FindKey( "takeoff_until" ) ) {
+				trace_t floor;
+				physicsObj.ClipTranslation( floor, physicsObj.GetGravityNormal( ) * 64.0f, NULL );
+				// Keep an existing gait over stairs. A stationary actor dropped
+				// beyond stepping distance has no gait to preserve.
+				const bool moving = PlayerGaitActive( usercmd, physicsObj.GetLinearVelocity( ) );
+				shallow =
+					floor.fraction < 1.0f && ( moving || floor.fraction * 64.0f <= physicsObj.GetMaxStepHeight( ) );
+			}
+			spawnArgs.SetBool( "shallow_step", shallow );
+		}
 		if ( wasGrounded ) {
 			spawnArgs.SetInt( "last_ground", gameLocal.time );
 			if ( !grounded ) {
@@ -13584,7 +13601,7 @@ void idPlayer::Move( void ) {
 					spawnArgs.SetInt( "takeoff_until", gameLocal.time + animator.AnimLength( clip ) );
 				}
 			}
-		} else if ( grounded ) {
+		} else if ( grounded && !spawnArgs.GetBool( "shallow_step" ) ) {
 			const int direction = JK2MoveDirectionIndex( spawnArgs, "air_direction" );
 			jkx::LandFromJump( *this, direction );
 			if ( rollAllowed && physicsObj.IsCrouching( ) && usercmd.upmove < 0 &&
@@ -13686,13 +13703,16 @@ void idPlayer::Move( void ) {
 
 // RAVEN BEGIN
 // abahr: don't crashland while no clipping.
-	if ( !noclip && ( !campaign || ( !wasGrounded && !spectating && health > 0 && !IsInVehicle( ) ) ) ) {
+	if ( !noclip && ( !campaign || ( !wasGrounded && physicsObj.HasWalkableSupport( ) && !spectating && health > 0 &&
+									 !IsInVehicle( ) ) ) ) {
 		CrashLand( oldOrigin, oldVelocity, landingRoll );
 	} else if ( campaign ) {
 		pfl.softLanding = false;
 		pfl.hardLanding = false;
 	}
-	if ( campaign && ( noclip || physicsObj.HasGroundContacts( ) || physicsObj.GetWaterLevel( ) == WATERLEVEL_HEAD ) ) {
+	if ( campaign &&
+		 ( noclip || physicsObj.HasWalkableSupport( ) || physicsObj.GetWaterLevel( ) == WATERLEVEL_HEAD ) ) {
+		spawnArgs.Delete( "shallow_step" );
 		spawnArgs.SetBool( "fall_tracking", false );
 	}
 }
@@ -14313,8 +14333,13 @@ void idPlayer::Think( void ) {
 		return;
 	}
 
- 	// clear the ik before we do anything else so the skeleton doesn't get updated twice
- 	walkIK.ClearJointMods();
+	// Clear the previous pose before sampling this frame. Losing the gait or
+	// support in UpdateAnimationControllers still resets the IK history.
+	if ( !gameLocal.isMultiplayer && spawnArgs.GetBool( "terrain_foot_placement" ) ) {
+		walkIK.ClearPose( );
+	} else {
+		walkIK.ClearJointMods( );
+	}
 
 	// if this is the very first frame of the map, set the delta view angles
 	// based on the usercmd angles
@@ -16061,6 +16086,7 @@ void idPlayer::Teleport( const idVec3 &origin, const idAngles &angles, idEntity 
 	jkx::ResetMovementJK3( *this );
 	jkxSaberMoveController::Discontinuity( *this );
 	if ( IsJK2ForceWorld( ) ) {
+		spawnArgs.Delete( "shallow_step" );
 		spawnArgs.SetBool( "fall_tracking", false );
 		spawnArgs.Delete( "jump_start_height" );
 		spawnArgs.Delete( "jump_extend" );

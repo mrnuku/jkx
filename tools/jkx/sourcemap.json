@@ -12270,14 +12270,18 @@
             "game/bg_pmove.cpp:PM_Footsteps"
           ],
           "classification": "native",
-          "notes": "Native bob cycle advances stride. Whole-clip Yavin checks do not qualify every footstep cue.",
+          "notes": "Academy gait events drive dry and shallow water steps for Jaden. Deep wading, additional dry materials and non-gait events remain unqualified.",
           "status": {
             "cycle": "implemented",
             "audio": "partial"
           },
-          "reference": "jkx-player-source-inventory.md#academy-runtime-ownership",
+          "reference": "jkx-player-source-inventory.md#terrain-gait-and-academy-footfalls",
           "owner": "src/game/Player.cpp:idPlayer::BobCycle",
-          "decisionOwner": "Q4"
+          "decisionOwner": "Q4+JKX",
+          "boundary": {
+            "intent": "intentional",
+            "reason": "Q4 advances stride and services frame commands. JKX imports Academy gait frames and selects sounds from the player's gait and water depth."
+          }
         },
         "jk3mp": {
           "reconciliation": {"structure":"pending","callTree":"pending","behavior":"pending"},
