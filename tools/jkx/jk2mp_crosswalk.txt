@@ -34,8 +34,8 @@ PM_Use U - Check debounced use versus Q4 interaction.
 PM_RunningAnim U - Check locomotion classification on remote actors.
 PM_Footsteps P q.BobCycle Eight-bit stride advances. Q4 resets bob on release even while MP leg animation coasts. Water audio remains open.
 PM_WaterEvents U - Check enter, leave, submerge and resurface events.
-PM_BeginWeaponChange P q.ScheduleWeaponSwitch Selection enters Q4 weapon lowering. JK2 timers and restrictions need matching.
-PM_FinishWeaponChange P q.UpdateWeapon Q4 raise and ready plus JKX selection acknowledgement. Exact switch windows open.
+PM_BeginWeaponChange P q.Weapon_Combat A changed ideal slot requests PutAway. The retail 200 ms dropping timer remains open.
+PM_FinishWeaponChange P q.Weapon_Combat The holstered weapon hands off to SetWeapon and Raise. Compare the 250 ms retail raise.
 PM_DoChargedWeapons P m.HoldCharge Charge steps and release costs implemented. All cancellation paths unproven.
 PM_ItemUsable P m.UseSentry Sentry clearance, medpack and binocular gates exist. Seeker and shield ownership now checked on the server. Client feedback pending.
 PM_Weapon P q.Weapon_Combat Shared player input drives weapon execution. Remaining holdables and mode gates incomplete.
