@@ -8,6 +8,7 @@ static idCVar r_windSpeed( "r_windSpeed", "1", CVAR_RENDERER | CVAR_FLOAT, "Vege
 static idCVar r_windPeriod( "r_windPeriod", "10", CVAR_RENDERER | CVAR_FLOAT, "Wind rotation period in seconds", 1.0f,
 							120.0f );
 
+static idCVar r_windFullRate( "r_windFullRate", "0", CVAR_RENDERER | CVAR_BOOL, "Sample wind at every new view time" );
 static idCVar r_windTrace( "r_windTrace", "0", CVAR_RENDERER | CVAR_BOOL, "Trace local vegetation sources" );
 static idCVar r_windInteraction( "r_windInteraction", "1", CVAR_RENDERER | CVAR_BOOL, "Local vegetation disturbances" );
 static idCVar r_windInteractionStrength( "r_windInteractionStrength", "1", CVAR_RENDERER | CVAR_FLOAT,
@@ -180,6 +181,9 @@ public:
 // Keep a single pose across the depth, shadow and color passes. Stagger the
 // 32 ms sampling windows so updating one tree never invalidates the forest.
 int WindSample( const renderEntity_t *ent, const viewDef_t *view, bool grouped = false ) {
+	if ( r_windFullRate.GetBool( ) ) {
+		return WindTime( view );
+	}
 	return ( WindTime( view ) + ( grouped ? 0 : ent->entityNum & 31 ) ) / 32;
 }
 
