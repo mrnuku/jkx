@@ -447,3 +447,78 @@ The SP decision uses actor state and a gravity-relative launch height. MP stores
 **JK2MP** The multiplayer caller cannot enter either campaign TryRoll site. Raven checks 64 units against solid contents. The crouch command lacks that roll admission. No SP live-target exemption exists in this branch.
 
 **JK3MP** The campaign gate also excludes Academy MP. Raven clears saberMove on a successful 64-unit trace. OpenJK adds SFL_NO_ROLLS checks on both sabers. A clear route cannot produce that predicted roll. Compare a blocked route and a restricted offhand before sharing any SP rules.
+
+## Player animation, recovery and identity
+
+Review the source of the decision separately from the owner of the last visible pose. A movement flag clearing, a clip starting and a joint override releasing are independent events. The original comments recovered here are paraphrases, including Raven's distinction between the local player and an NPC standing in for that player.
+
+
+### Player touchdown
+
+**JK2SP** Raven PM_CrashLand selects impact response and PM_GetLandingAnim selects a pose. LandFromJump records a clip deadline and clears jump ownership. The wall-run tail can outlive support. Check an early raised landing while a weapon owns the torso.
+
+**JK3SP** Academy handles rolls and special landing clips. LandFromJump recognizes the long-leap prefix before ordinary directional recovery. Compare a short step, a leap and a rolling impact. Keep surface damage flags separate from the pose deadline.
+
+**JK2MP, JK3MP** EndMove clears jumping and levitating on walkable support. CrashLand handles impact and BodyLegClip chooses grounded locomotion. Clearing jump state does not guarantee the full-body versus legs-only PM_CrashLand choice. Compare touchdown during fire and an idle landing.
+
+### Player stride
+
+**JK2SP** SP PM_Footsteps returns to stance when lateral input ends. PlayerGaitActive gives that priority over residual velocity. FootStep delegates to idActor. The bob counter and AI hearing do not prove an audible footfall. Compare dry, shallow and deep surfaces on release.
+
+**JK3SP** Academy SP uses the campaign stop rule and checks support, health and vehicle ownership before a step cue. FootStep rejects a second cue at the same game time. This avoids duplicate commands from synchronized channels. Deep-water cadence and other rigs still need separate observations.
+
+**JK2MP, JK3MP** MP PM_Footsteps retains the gait while coasting at five units per second or faster. BodyLegClip keeps the preceding walk or run even when BobCycle resets. Check command release just above and below five. The continued leg pose is not evidence that the remote sound phase matches.
+
+### Player animation-loop
+
+**JK2SP, JK3SP** G_ParseAnimationFile reads loopFrames. PM_SetAnim controls admission and restart. SetLibraryAnim records loop metadata and ConvertTimeToFrame wraps the sample pair. A zero suffix loops the entire clip. A positive suffix returns to numFrames minus the clamped suffix after one lead-in. Compare the last-to-first blend for eager and lazy loads.
+
+**JK2MP, JK3MP** PM_SetAnim selects channels. Client playback, not that setter, determines which frames repeat. JKX preserves sourceLoopFrames when attaching a library clip. Whole-cycle observations do not cover a positive suffix. Compare a nonzero lead-in on both predicted and remote actors.
+
+### Player ground-ik
+
+**JK2SP, JK3SP** BG_G2SetBoneAngles writes a valid bone. Native UpdateAnimationControllers checks the effective full-body or leg gait, contact and cinematic, bind, vehicle and ragdoll ownership. The registered release decision has a native owner. Verify the last planted foot clears on takeover. This is not a one-to-one Ghoul2 controller.
+
+**JK2MP, JK3MP** CG_G2SetBoneAngles deliberately applies angles immediately so attachments stay current. OpenJK codemp routes this through trap. Q4 clears walk IK when its pose guard fails. A joint setter alone does not establish a retail foot-placement release rule. MP rig participation stays open until a matching caller and an enabled rig are identified.
+
+### Player mover-push
+
+**JK2SP, JK3SP** Raven G_RunMover advances a pusher and its occupants. The native monster hull has already moved by the time SetPushed notices dormancy. The JKX guard clears pushVelocity because a sleeping actor skips Evaluate. Test one platform displacement across sleep and wake. This mapping concerns carried actors, not player input.
+
+### Player look
+
+**JK2SP, JK3SP** G_ChooseLookEnemy rates candidates. Campaign AdjustSaberAttackStates calls UpdatePlayerLookEnemy before parry recovery. A paired action delays reselection and a backstab retains the current target. Check two visible candidates after the one-second delay. Visibility, aim and speech weighting are not fully reconciled.
+
+**JK2MP** Outcast MP CG_G2PlayerAngles derives presentation from view and movement. It is not the SP enemy selector. No equivalent autonomous target choice established. Trace remote yaw separately before assigning this responsibility.
+
+**JK3MP** Academy MP CG_G2PlayerAngles consumes a replicated lookTarget and sets lookTime for another second. No counterpart was established for that target input. The SP selection code cannot supply network gaze.
+
+### Player get-up
+
+**JK2SP** UpdateParryFall tests standing clearance before KnockdownRecovery selects a crouched, normal or Force-assisted rise. Compare backward and forward falls under a low ceiling. Recovery of a parry fall alone cannot establish every PM_InKnockDown state.
+
+**JK3SP** Academy PM_GettingUpFromKnockDown includes special thrown and released poses. The shared recovery helper operates on the recorded parry fall. Test a released victim independently of saber knockdown. General pose eligibility remains open.
+
+**JK2MP** After the deadline, WP_ForcePowersUpdate and UpdateKnockdown prioritize nonzero upmove with levitation above rank one over quickerGetup. Force recovery requests 300 vertical speed for an 800 ms pose. Quick recovery requests 200 and 600 ms. Compare equality at the deadline.
+
+**JK3MP** Academy checks death and G_SpecialRollGetup before the automatic fallback more than four seconds after expiry. BeginMove invokes the Outcast UpdateKnockdown helper for both variants. Academy can rise too early and miss a roll recovery. Its fallback Force pose lasts 500 ms without the Outcast 300-unit impulse. Compare no input, side roll and held upmove across expiry.
+
+### Player academy-appearance
+
+**JK3SP** G_InitPlayerFromCvars separates the actual player from an NPC representing Jaden. JKX reads saved parts or the current player before resolving the model, voice and skin. A model change is rejected for incompatible joint counts or during a cinematic. OpenJK adds model_default handling. Inspect invalid skin requests separately from a saved character restore.
+
+### Player network-appearance
+
+**JK2MP** UpdateModelSetup routes JKX players to SetupGameModelJK3MP and returns. Its variant gate rejects Outcast MP. Human model and team_model requests have no retail handler. Converted bot identities do not address this gap.
+
+**JK3MP** ClientUserinfoChanged and SetupGameGhoul2Model feed the MP presentation path. UpdateModelSetup delegates to SetupGameModelJK3MP. PlayerBodyJK3MP accepts roster models and a limited suffix set. Team skin selection takes precedence and an unknown suffix falls back to Kyle. Check a custom skin independently from a valid team model.
+
+Resolverator located the [Academy body lookup](../../src/game/jkx/jk3mp/Character.inl "PlayerBodyJK3MP") and [SDK caller](../../src/game/Player.cpp "idPlayer::UpdateModelSetup"). The inline [model installer](../../src/game/jkx/jk3mp/Character.inl "jkxMultiplayerPlayer::SetupGameModelJK3MP") remains a source link because standalone block lookup did not return a stable method descriptor.
+
+## Player review scope
+
+The four-way review covers the 33 registered Player responsibilities, with 76 mapped blocks across 59 distinct JKX and SDK targets. The pinned references contribute 41 Outcast SP, 39 Outcast MP, 48 Academy SP and 40 Academy MP functions, counting a function once per variant. Compilation is the only new test evidence. Prior runtime observations retain their original scope.
+
+Read a missing mapping as a missing counterpart for the specific registered route. For example, Outcast MP CG_G2PlayerAngles orients the body from view and movement. It does not establish an automatic enemy selector. Academy MP consumes an explicit target. Neither case justifies enabling the campaign selector in multiplayer. Likewise, the missing SP flight route concerns player control, not the specialist NPC jetpack or vehicle implementations.
+
+For a correction pass, isolate [Academy MP recovery](#player-get-up), [MP rolls](#player-roll) and [Siege acceleration](#player-acceleration) from the two shared native decisions about [water exit intent](#player-water-exit) and [solid overlap](#player-unstick). Preserve the current Q4 hull origin and contact resolution when comparing these branches. The campaign-only traversal entry does not qualify Academy MP wall rebounds.
