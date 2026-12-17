@@ -2907,3 +2907,73 @@ These are source findings. The checks below have not been played in this pass.
 | `saber.strong-leap.mp.1` | JK3MP | Repeat with strong from ready and during a cut. Record acceptance and Force debit separately from the launch vector. |
 | `saber.rear.mp.1` | JK3MP | With a client behind the player and no backflip request, compare staff stab versus a sweep. |
 | `saber.strong-leap.sp.1` | JK3SP | Inspect AdjustAttackJK3 manually when the included function changes. Its upmove consumption and jumpAttackFrame write precede the tracked selector. |
+
+### Saber lock-entry
+
+**JK2SP, JK3SP** ResolveContacts admits grounded enemies at 8 to 80 units with at most 18 units of height difference. Both clips must resolve before commitment. The first hull takes half the spacing error and the partner takes the traced remainder. Test obstruction on the first side and loss of either clip.
+
+**JK2MP, JK3MP** The server checks the locking switch, duel mode and 16-unit height gate before pairing. The duel gate supplies false for the private route. Check mutual private duels and Academy Power Duel admission independently of ordinary tournament play.
+
+JKX block history places the spacing correction in f59ccc0ec and paired Academy SP style selection in a0022ba57. Academy checks primary lockability. OpenJK also checks the active second hilt and existing lock animation. Those vetoes remain unconfirmed in JKX. The paired Academy style path requires two Academy SP actors. MP still uses legacy clips.
+
+### Saber lock-pose
+
+**JK2SP, JK3SP** The contest owner sets torso and leg frames and aligns the participants during the hold. Q4 channel frames are zero based. Check opposite frame directions after restoration for paired Academy styles.
+
+**JK2MP, JK3MP** Raven stores saberLockFrame. JKX projects pending local input onto the replicated pose. Verify correction after rejected taps. Academy paired MP orientation is outstanding.
+
+### Saber lock-pressure
+
+**JK2SP** The lower entity advances the pair once per frame using attack edges or NPC input. Luke and Desann start at five. Other fighters depend on offense and difficulty. Check the Rage and recovery adjustment added in b676d69ca.
+
+**JK3SP** The pair samples input before evaluating the last 500 ms of the contest. Academy combines active hilt bonuses, grip and actor modifiers before halving rounded up. JKX retains the unhalved Outcast calculation. Compare identical attack edges with two active hilts.
+
+**JK2MP** ClientThink_real counts three presses per advance. PM_SaberLocked then applies offense plus one. JKX predicts the tap threshold and resolves on the server. Compare both clients at the third tap and deadline.
+
+**JK3MP** ClientThink_real weights a press by style or Rage, recovery, hilt bonuses and optional randomness. One hit buys an advance. JKX spends three taps as in Outcast. A single heavy press can advance retail before JKX even when the frame step agrees.
+
+Compare 85f5846 CODE-mp/game/g_active.c line 1351 and d71d53e codemp/game/g_active.c line 2930. JKX history 01ea591e9 and bd5b569d1 ties input accumulation to predicted presentation. Changing only frame playback would leave the server threshold intact.
+
+### Saber lock-release
+
+**JK2SP, JK3SP** BreakSaberLock distinguishes draw, stalemate and victory and clears linked histories. Paired styles bypass the ordinary finisher. Check death and hidden partners without clearing unrelated animation ownership.
+
+**JK2MP, JK3MP** The server releases both participants and schedules the break pose and displacement. JKX df2c68326 provides the release table. Academy super breaks compare strength plus hits against zero in Raven and a random two to four in OpenJK. Neither choice follows from the Outcast table.
+
+### Saber knockdown
+
+**JK2SP, JK3SP** After an eligible upper parry or lower broken guard, the decision precedes actor-specific clip selection. JKX d87daab9c varies odds with style and disarm and chooses knockdown four when crouched, one otherwise. Check Academy super-break immunity.
+
+Neither MP CheckSaberDamage candidate establishes this body fall. Academy saberCheckKnockdown_BrokenParry concerns the hilt.
+
+### Saber knockaway
+
+**JK2SP, JK3SP** The parry offset supplies the K1 response and the attack start supplies the opposing V1 move. JKX 9019548bf requires both clips. Compare a special attack and a missing defender clip.
+
+**JK3MP** Academy MP can pair K1 with V1. ResolveContacts skips this campaign response in multiplayer. No equivalent pairing found in the bounce route.
+
+The SP WP_SaberKnockaway candidate drops a flying hilt. Its connection to hilt loss is indirect and gives no credit for K1. Outcast MP selects a bounce.
+
+### Saber deflect
+
+**JK2SP, JK3SP** The angular test samples blade motion at contact before binding recoil. JKX aac7580d4 projects onto facing right and vertical at absolute dot 0.25 or higher. Check the top fallback and weak guard below threshold.
+
+**JK3MP** Academy MP evaluates animation quadrants and power after checking ready state and blade freshness. The bounce path lacks the angular selection and 500 ms sample veto.
+
+Outcast MP CheckSaberDamage requests a bounce without this angular decision.
+
+### Saber parry
+
+**JK2SP, JK3SP** Guard selection filters by facing above 0.2 unless the body path applies, then cancels intercepted damage per victim. Check Academy healing, cinematic and super-break exceptions independently of predicted evasion.
+
+**JK2MP, JK3MP** The server considers body before blade interceptions and resolves competing attackers before selecting the guard move. Confirm simultaneous outgoing cuts and competing contacts separately from client defensive intent.
+
+JKX block history 4a15a0b33, 876b2e7d1 and c8145321c separates contact arbitration from the earlier threat estimate.
+
+### Saber disarm-velocity
+
+**JK2SP, JK3SP** The cut uses the attacker view basis and end minus start plus twice forward. Knockaway instead uses the defender block quadrant. JKX 7c4f9f20d and ed8e48c33 distinguish the recipient and scale the blocked release by 250. Check reversed roles independently of lock release.
+
+**JK3MP** Academy CheckSaberDamage can reach saberCheckKnockdown_BrokenParry and pass a motion delta to saberKnockOutOfHand. The JKX held-drop gate excludes multiplayer. Retail tests power and disarm bonuses and floors nonzero impulse magnitude at 20.
+
+Outcast MP lacks this dropped guard path. See Academy d71d53e w_saber.c around line 6336.

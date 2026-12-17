@@ -2825,6 +2825,8 @@ bool jkxSaberMoveController::BeginSaberLock( idActor &a, idActor &b, saberMoveNa
 			actor.IsType( idPlayer::Type ) && ( static_cast<idPlayer &>( actor ).usercmd.buttons & BUTTON_ATTACK );
 		idVec3		   towardPeer = actors[ 1 - i ]->GetPhysics( )->GetOrigin( ) - actor.GetPhysics( )->GetOrigin( );
 		const float	   remaining  = towardPeer.Normalize( );
+		// Raven's WP_SabersCheckLock2 splits the initial error in half. The first hull
+		// can hit a wall, so the second fighter takes the entire remaining correction.
 		const float	   travel	  = i ? remaining - ideal : ( distance - ideal ) * 0.5f;
 		const idAngles facing( i ? -pitch : pitch, ( i ? -direction : direction ).ToYaw( ), 0 );
 		AlignLock( actor, *actors[ 1 - i ], towardPeer, travel, facing );
