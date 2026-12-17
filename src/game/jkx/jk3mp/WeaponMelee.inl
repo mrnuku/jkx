@@ -50,6 +50,8 @@ void jkxWeaponMelee::FireMeleeJK3MP( bool alternate ) {
 	}
 	idEntity *hit = trace.fraction < 1.0f ? gameLocal.GetTraceEntity( trace ) : NULL;
 	if ( hit && hit->fl.takedamage ) {
+		// Raven WP_FireMelee rewards the second right hook. The swing, rather than
+		// the trigger button, selects the higher damage.
 		hit->Damage( owner, owner, axis[ 0 ], "damage_arena_punch", punch == 2 ? 12.0f : 10.0f, INVALID_JOINT );
 	}
 }
