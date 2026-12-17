@@ -572,3 +572,11 @@ Outcast NPC_RunBehavior prioritizes cinematic orders, emplacements, saber use an
 [EnemyInSaberDuel](../../src/game/jkx/ai/NPC_Weapon.cpp "jkxNPC::EnemyInSaberDuel") checks the target and opponent before mobile fire. A matching mounted gate remains unresolved. Squad speech uses voice_next, a team deadline and active speech checks. Ground droids remember the attacker and handle shock. The R5 pain branch still needs comparison. Unseen probe pursuit uses a reachable AAS path and stops on a failed query.
 
 N22 has an active retail caller in player_die even though the direct die-function assignment is commented out. Interrogator_die switches to walking and sets downward velocity. [OnDeath](../../src/game/jkx/ai/Interrogator.cpp "jkxInterrogator::OnDeath") instead clears collision, hides the actor and schedules removal after the sound. Death presentation exists but the falling phase differs. All findings here are source observations.
+
+### SP alert pool
+
+Jedi-Outcast@85f5846 code/game/NPC_senses.cpp lines 339–531, 580–659 and Jedi-Academy@d71d53e lines 422–676, 740–826. Both retain 32 events for 200 ms, prefer later entries at equal severity within a sense, and give hearing ties across senses. Distance gates eligibility without breaking ties. Sound only needs a trace when requested. JKX stores that bit separately from added light. Native Q4 eye traces and directed grid light at investigation replace the retail queries.
+
+Outcast ignores the two sense switches and compares ignoreAlert with the loop index even though patrol passes lastAlertID. Academy compares IDs, honors the switches, and tries hearing when the stronger sight is self-generated or already remembered. Only accepted events update lastAlertID. The ordinary sleeper requests sight and the sleeping stormtrooper requests sound. OpenJK@260c59c2 preserves these choices. Its portable NaN assertions and qfalse spelling have no selection effect.
+
+At e5d25f5e0 JKX resolves an ID for both games, always queries both senses and remembers only in selected callers. Academy ground-only vibration belongs to the absent Sand Creature listener (AI_SandCreature.cpp). NAV::RegisterDangerSense requires a danger-aware route consumer beyond ordinary Q4 AAS. No ground or danger behavior is credited here.
