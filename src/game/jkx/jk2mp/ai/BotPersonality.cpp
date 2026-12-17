@@ -68,6 +68,7 @@ static const char *ClientName( int slot ) {
 }
 
 bool jkxBotPersonality::PassLovedOneCheck( int slot, int other ) {
+	// Raven's PassLovedOneCheck suspends friendships in duels. A bot must fight its assigned opponent.
 	if ( ( gameLocal.gameType == GAME_DUEL && gameLocal.GameVariant( ) == jkx::gameVariant_t::JK3MP ) ||
 		 !bot_attachments.GetBool( ) || !botManager.IsBot( other ) ) {
 		return true;
