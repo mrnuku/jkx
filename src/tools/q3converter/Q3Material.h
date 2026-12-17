@@ -214,6 +214,7 @@ struct materialSettings_t {
 	bool brushBlendWeights	 = false;
 	bool vertexAlphaIsOpaque = false;
 	bool vertexColorIsWhite	 = false;
+	const float *brushVertexLight	 = NULL;
 	// First-person weapon receivers ignore local actor shadows without hiding world casters.
 	bool noSelfShadow = false;
 };

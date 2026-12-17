@@ -1568,6 +1568,18 @@ bool PlanMaterial( const shaderView_t &source, int shader, const materialSetting
 			 base.alphaTest == MATERIAL_ALPHA_NONE && !base.depthWrite ) {
 			base.vertexColor = false;
 		}
+		// Translucent backdrops use an ambient pass. Their image supplies the
+		// leaf coverage when the BSP proves that vertex alpha is fully opaque.
+		if ( kept == 1 && plan.sourceOnlyVertexLighting && settings.vertexAlphaIsOpaque && settings.brushVertexLight &&
+			 base.sourceVertexLighting && base.blend == MATERIAL_ALPHA && !base.depthWrite &&
+			 base.alphaTest == MATERIAL_ALPHA_NONE && !base.constantRgb ) {
+			base.vertexColor = false;
+			base.constantRgb = true;
+			for ( int channel = 0; channel < 3; ++channel ) {
+				base.color[ channel ] = settings.brushVertexLight[ channel ];
+			}
+			++plan.approximations;
+		}
 	}
 	if ( MaterialImageCount( plan ) < 0 ) {
 		plan.stages.Clear( );
