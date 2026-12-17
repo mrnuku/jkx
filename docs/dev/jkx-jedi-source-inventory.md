@@ -923,3 +923,69 @@ Mapped blocks `jedi.pain.sp.1`, `jedi.pain.sp.2`.
 **JK3MP** Academy MP 5306/207 writes the NPC defense deadline and selects pain on server state. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
 
 Raven SP 4456/5968 and 200/205. OpenJK retains the Academy Force response branches. JKX 522ec2546 gates entry and 1e5fe885a handles title-specific class recognition.
+
+### Jedi spawn
+
+Mapped blocks `jedi.spawn.sp.1`, `jedi.spawn.sp.2`.
+
+**JK2SP** Raven spawn wrappers choose a type before SP_NPC_spawner. JKX emits named definitions and initializes opening style, hilt and actor clocks at Spawn. Compare explicit types with absent types and conflicting Reborn flags. Conversion of a named profile alone cannot reproduce random fallback selection.
+
+**JK3SP** Academy imports registered roles, resolves the authored class, then chooses a hilt by effective actor title. The roles include Luke, Tavion, Desann and Reborn variants but omit both Shadow Trooper defaults. Check a flag-four student, an explicit Reborn and an untyped Shadow Trooper separately. A fixed role list cannot establish the authored random choice.
+
+**JK3MP** Academy MP g_spawn.c 556/591 registers Luke and Shadow Trooper. NPC_spawn.c uses its own profile selection and spawner. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+Raven SP_NPC_Jedi 1893/2497. OpenJK replaces the Academy student sequence with bounded random selection. JKX 25fe07593 exports Outcast duelists. Academy 3f9abcee3 and b2dc1b57d resolve roles and definitions. Compare the roster before crediting NPC placement.
+
+### Jedi shadow-assets
+
+Mapped blocks `jedi.shadow-assets.sp.1`, `jedi.shadow-assets.sp.2`.
+
+**JK2SP** Outcast exports both shadow variants. Event_PostSpawn resolves ammo_force and starts cloaking for a recognized class. Compare both converted variants and their death drop. Registration and actual pickup spawning are distinct.
+
+**JK3SP** Academy Duelists emits cloak samples for saboteurs. Event_PostSpawn can resolve ammo_force for an actor of the right class but the Academy role list lacks the Shadow Trooper pair. A saboteur sound binding cannot establish a spawnable shadow model. Check both class aliases and their material and voice dependencies before qualifying an Academy drop.
+
+**JK3MP** Academy MP 103 uses BG_FindItemForAmmo. NPC_spawn.c 3435 and 4018 call the precache. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+SP precache 79/94. OpenJK keeps these dependencies. JKX ebad55ba2 resolves the item and OnDeath owns release. Prior model preparation and the actual Raven precache have different boundaries.
+
+### Jedi cloak
+
+Mapped blocks `jedi.cloak.sp.1`, `jedi.cloak.sp.2`.
+
+**JK2SP** An active or flying saber, death, Grip or live pain timer breaks cloak. SetCloaked ignores repeated requests and writes a 2000 ms transition on either edge. At exact pain expiry neither strict inequality changes state. Compare an already cloaked actor, a repeated call and a death interruption.
+
+**JK3SP** Academy also checks the shadowtrooper type prefix and rejects active Drain. JKX only checks the class, uses the Outcast sound paths and tests Grip without the Drain exclusion. Under Drain a shadow actor could stay hidden or recloak early. Check a matching class with a different type, then Drain alone with an inactive blade. The Academy profile is still a dependency.
+
+**JK3MP** Academy MP 799/835 toggles FL_NOTARGET, tests saberHolstered and leaves the Grip and Drain tests commented out. Do not copy the SP transition deadline to MP. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+SP 145/174 and 556/585. OpenJK preserves the Academy Drain guard. JKX df8ef1b09 owns state and 63f8aa381 gates the transition.
+
+### Jedi resistance-cue
+
+Retained block `jedi.resistance-cue.sp.1`.
+
+**JK2SP, JK3SP** An accepted resistance pose may reserve a voice slot even on the no-penalty path. The actor gate is strict and successful admission consumes 3000 ms even if the native channel is busy. Check equality, one millisecond after expiry and a missing pose. Compare the separate retail player branch before treating this NPC implementation as complete.
+
+**JK3MP** Academy MP 137 is invoked from the throw resistance path at 269. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+Raven SP 111/151 unchanged in OpenJK. JKX 5e4f5aa36 combines playback with the resistance pose and motion penalty. The cue does not decide the physical counter.
+
+### Jedi deflect-cue
+
+Retained block `jedi.deflect-cue.sp.1`.
+
+**JK2SP, JK3SP** Blade and thrown-saber contacts request a line. A living NPC past its speech deadline draws one of three deflect events and reserves 3000 ms. Compare simultaneous requests with an occupied voice channel. One reaction does not establish that every retail hit-owner path emits the cue.
+
+SP 124/164, retained in OpenJK. JKX ef7bca9d1 centralizes the timer. Academy MP only defines the helper. Keep its lack of callers distinct from the resisted push and confusion callbacks.
+
+### Jedi confusion-cue
+
+Mapped blocks `jedi.confusion-cue.sp.1`.
+
+**JK2SP** Raven Outcast chooses CONFUSE1 or CONFUSE2 for living actors. OpenJK changes Tavion and Desann to three confusion lines and chooses taunt or gloat for others. JKX follows that later selection before checking the voice channel. With fixed draws compare an ordinary Reborn and Desann. An ordinary actor now consumes a category draw and can deliver a taunt instead of confusion.
+
+**JK3SP** Raven Academy and OpenJK add Alora to the confusion group. JKX recognizes Tavion and Desann only when the saber resistance path reaches ResistMindTrick. Alora can draw a taunt or gloat instead. Compare the cue and draw count with the no_mind_trick early return disabled and with a busy channel.
+
+**JK3MP** Academy MP w_force.c 2681 calls the NPC helper at 163. Its named list omits Alora. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
+
+SP 137/177. JKX 79a157302 owns the line choice. PlayerForce.inl can divert a higher-level request into remote view first. Keep the intentional OpenJK Outcast baseline distinct from the Academy class omission.
