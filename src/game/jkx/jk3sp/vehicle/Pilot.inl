@@ -507,6 +507,8 @@ bool jkxNPC::PilotMasterUpdate( ) {
 			best	= distance;
 		}
 	}
+	// Raven Pilot_MasterUpdate yields to normal combat when no ride is available.
+	// Release only the old approach goal. An unrelated movement order may still be active.
 	if ( !closest ) {
 		if ( previous && move.goalEntity == previous.GetEntity( ) ) {
 			StopMove( MOVE_STATUS_DONE );
