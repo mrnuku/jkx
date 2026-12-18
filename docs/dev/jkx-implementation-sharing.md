@@ -85,3 +85,9 @@ The MP overlap review follows live clangd ranges at `7b8015bef` on 2026-12-18. E
 - Both bot controllers scan, prioritize commands and limit turns. Outcast uses its simple throw branch. Academy selects stance and guard in `SaberCombatHandlingJK3` and extends bot userinfo with hilts, colors and Force choices (`1a8d7ea07`, `1b686ad6b`).
 - The match loop checks ordinary limits and ties in both titles. Power Duel termination and the casual Duel score adjustment are Academy decisions (`3e60a72df`, `b4001b700`).
 - Native flag handling admits either title under the flag game type. Only the Academy converter advertises CTF here. Shared runtime handling does not establish a playable Outcast CTF map or the Academy pickup bonus in Outcast.
+
+## Multiplayer presentation
+
+- The MP client pickup event drives both arena notification paths. Campaign arsenal feedback has separate writes. The retained auto-switch preference is available across modes.
+- BSE segment timing also serves SP explosions. The narrower smoke-puff comparison tracks MP thermal sprites, even though campaigns use the same particle facilities.
+- The demo library can enumerate campaign captures alongside multiplayer recordings. The MP review follows network entries through selection and playback. It grants no additional SP responsibility.
