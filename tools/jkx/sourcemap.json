@@ -11778,6 +11778,2645 @@
       "responsibility": "force.lifecycle",
       "caller": "ForcePowerStartJK3, AbsorbConversion and ForceDamage",
       "decision": "Resolve Academy sound declarations and submit only available cues."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/ArenaPickup.cpp:jkxArenaPickup::ClientPredictionThink",
+          "commit": "2fcc17863d15",
+          "digest": "a5a34f5c457a32df8813c0a4dadb8be0dd978afcfd74761361c48bb6b3909132"
+        }
+      ],
+      "responsibility": "presentation.pickup-pose",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "idItem virtual client prediction",
+      "decision": "Q4 item update plus optional two-pose diagnostic sampling after warmup. No CG_Item gameplay credit."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/ArenaPickup.cpp:jkxArenaPickup::GetPhysicsToVisualTransform",
+          "commit": "9572ac7b8c01",
+          "digest": "77737b2f8eac4ef9c631e6c0fe52fc4dfa0ce7684ece1aaa20eca44d0a24babc"
+        },
+        {
+          "target": "src/game/jkx/jk2mp/ArenaPickup.cpp:jkxArenaPickup::Spawn",
+          "commit": "9572ac7b8c01",
+          "digest": "3ef9e41cdd6a2bdbb048ac3e5558c5b59a03413be6110b28e4516e70ff39386c"
+        }
+      ],
+      "responsibility": "presentation.pickup-pose",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "idItem Spawn and physics-to-visual hooks",
+      "decision": "CG_Item and FinishSpawningItem adaptation. Weapons and Force Boon bob and rotate while other pickups retain static offsets. Spawn flag 1 preserves suspension."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/ArenaPickup.cpp:jkxArenaPickup::GiveToPlayer",
+          "commit": "5e7f26a1b5cf",
+          "digest": "d9dd9612acb72b959a1e7df14d9bc91f58e5f46ebec51cb57c9dcea9cb9d6f1e"
+        }
+      ],
+      "responsibility": "weapon.pickup",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "idItem::Pickup",
+      "decision": "Forward arena grants only through the specialized MP player, the JKX boundary for Touch_Item."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/BotRoute.cpp:CheckForFunc",
+          "commit": "5b921bcd19e3",
+          "digest": "466e9fe4ee1d25fbca0fa4eb9be266949f4ebc4ee376e8f4c0f7bd9a820bb5c6"
+        }
+      ],
+      "responsibility": "bots.progress",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "UpdateMoverWait",
+      "decision": "CheckForFunc probes 64 down for ordinary or binary Q4 movers before waiting at the authored point."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/BotRoute.cpp:SetWaypoint",
+          "commit": "5b921bcd19e3",
+          "digest": "98eac1d60393fd43fb8624b517e0975a9ee00f913abeaf606f857cdb449467e2"
+        }
+      ],
+      "responsibility": "bots.progress",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "UpdateDestination and UpdateCamp",
+      "decision": "Switching current waypoint refreshes the 10s travel and 1.5s visibility deadlines used by StandardBotAI."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/BotRoute.cpp:TrailTitle",
+          "commit": "efaf91ff9afc",
+          "digest": "5874ccf14147249150e33d5cdd4513656c49df8ab9747ece3e4ce295d72cb957"
+        }
+      ],
+      "responsibility": "bots.route-load",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "LoadPathData",
+      "decision": "Title label for waypoint diagnostics only, no route policy."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/BotRoute.cpp:WPOrgVisible",
+          "commit": "5b921bcd19e3",
+          "digest": "ae4240a7ae9b8edd7fd343a08b04357896e95d6b4a83854086cf55a45dde58a5"
+        }
+      ],
+      "responsibility": "bots.progress",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "UpdateDestination and EscapeHazard",
+      "decision": "WPOrgVisible consumes the native waypoint trace and shield obstruction for destination and escape decisions."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/BotRoute.cpp:jkxBotRoute::Clear",
+          "commit": "e63e3248a088",
+          "digest": "ecfdef250d3282919cb83609dc48f463c59d9944eb5efb76077cafe062b1cdb4"
+        },
+        {
+          "target": "src/game/jkx/jk2mp/BotRoute.cpp:jkxBotRoute::Reset",
+          "commit": "e63e3248a088",
+          "digest": "472a32117c2237cbd9e4bb72d31acadf8fef737f02e9054fe43838f7cfaca5ac"
+        }
+      ],
+      "responsibility": "bots.reset",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "rvBotManager::OnMapShutdown, LoadPathData and rvBot::OnSpawn",
+      "decision": "Clear map trail data and reset per-slot navigation on spawn, bridging Raven bot-state lifetime to Q4 bot slots."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/BotRoute.cpp:jkxBotRoute::IsCamping",
+          "commit": "ffa6ce147da2",
+          "digest": "2be4e3a1eda64016254cb650f4a86f8d76f816aa5769b3aec7bf445ff22a7165"
+        }
+      ],
+      "responsibility": "bots.camp-hold",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "UseForce and rvBot::Think",
+      "decision": "A live camp waypoint and unexpired deadline govern stationary behavior and low-rank healing."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/BotRoute.cpp:jkxBotRoute::IsRouteLift",
+          "commit": "27cd66d3ceea",
+          "digest": "0d57a53b3a7896eca7830d7bb4df22ed9a8311c60529606ec39e9f0a1182219e"
+        },
+        {
+          "target": "src/game/jkx/jk2mp/ai/BotTactics.h:WaypointOverStop",
+          "commit": "27cd66d3ceea",
+          "digest": "1a9a17a46717302e7c380867e09b9357028a5a52db5ef103b7afe8d7f189caea"
+        }
+      ],
+      "responsibility": "bots.progress",
+      "variants": [
+        "jk3mp"
+      ],
+      "kind": "mixed",
+      "caller": "GatherHazards in navmesh construction",
+      "decision": "Academy navigation adaptation. Recognize non-crushing binary lifts with at least 64 units of travel and WAITFORFUNC points less than 64 units above stops so they escape damaging-floor classification."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/ForcePowers.h:GripDuration",
+          "commit": "dddb2faed951",
+          "digest": "180bb2b53bf0eb55b89d285e50f2e8ebc957f64ceca69b4513326151d1485f12"
+        }
+      ],
+      "responsibility": "force.grip",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ForceGrip",
+      "decision": "w_force hold duration is five seconds at rank one and four at higher ranks."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/ForcePowers.h:GripTransportSpeed",
+          "commit": "dddb2faed951",
+          "digest": "08c366e559f05f6572f294cc598c9db54fa54c118fd027e65236657f8c488d77"
+        }
+      ],
+      "responsibility": "force.grip",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "DoGripAction",
+      "decision": "Rank-three transport steps through 8, 128, 256, 512 and 700 speed according to target separation at 16, 64, 128 and 200 units."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/ForcePowers.h:KnockedDown",
+          "commit": "7f00cf001cc1",
+          "digest": "96d1d3cf2270def4d2c524b122ebe46e83f8009ba9a6c9e97eb412e0c9549353"
+        }
+      ],
+      "responsibility": "player.get-up",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "UpdateKnockdown",
+      "decision": "Treat get-up phases as knockdown restrictions until recovery, including Force-assisted get-up."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/ForcePowers.h:LightningTarget",
+          "commit": "e262cb79084d",
+          "digest": "c927c1aa208f633ec37bac3c229bc93abfc2d08833075497a79b062fbba08446"
+        }
+      ],
+      "responsibility": "force.lightning",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ForceShootLightning",
+      "decision": "Use nearest bounds distance under 300 and a forward cone dot threshold of 0.5 for the lightning fan."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/ForcePowers.h:MindTrickBit",
+          "commit": "76d54c8b64d4",
+          "digest": "71f26d524659d19cadc90e8b0c6a2c7cc7b83c8c2372c2959bc1add1c96a479c"
+        },
+        {
+          "target": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::UpdateMindTrickVisibility",
+          "commit": "38a6aae20df3",
+          "digest": "93c2a27af18f60a82beae66999e7fc0dc880e6e0ccf8b6ae0b5ad08f3d7b610e"
+        }
+      ],
+      "responsibility": "force.trick",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "idPlayer::UpdateMultiplayerVisibilityEffects and ScanForEnemies",
+      "decision": "A 32-slot target bit hides the affected view of the caster and weapon and informs bot perception. This is the native client-slot adaptation of the retail trick masks."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/ForcePowers.h:MindTrickDuration",
+          "commit": "76d54c8b64d4",
+          "digest": "9ea9463bad883177409d8b07b7db56f6e3dd7fecede9c928b98f552469182681"
+        }
+      ],
+      "responsibility": "force.trick",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ForceTelepathy",
+      "decision": "Set trick lifetime to 20, 25 or 30 seconds from the selected rank."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/ForcePowers.h:RunLightning",
+          "commit": "e262cb79084d",
+          "digest": "3dcf4373fa6bf4d47f170927bc1569d7a656b0b49a37db654ab7629179e9218d"
+        }
+      ],
+      "responsibility": "force.lightning",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "RunHeldPowers",
+      "decision": "Charge opening and active ticks, refresh the 500ms hold above rank one and apply rank-dependent 3000/1500ms recovery."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/ForcePowers.h:SpeedActive",
+          "commit": "cfa021dbdb65",
+          "digest": "f7624a683e468d969f3fe669aa0c71dd7016c8d75419109cff72823ce9485eb7"
+        }
+      ],
+      "responsibility": "force.speed",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "ForceSpeed",
+      "decision": "Keep speed active through its deadline, expiring only after it."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/ForcePowers.h:ThrowDuration",
+          "commit": "2ace422779ec",
+          "digest": "02f384977c32dbccc7b6a1ca4b0b9b4a4bd6094aae750539be521f7792e256e0"
+        },
+        {
+          "target": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::StartThrowGesture",
+          "commit": "2ace422779ec",
+          "digest": "37d5735082e71e861375f71547c419705425bdb658f1ad0326a87dbb710573a4"
+        }
+      ],
+      "responsibility": "force.throw",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ForceThrow and ApplyThrow",
+      "decision": "Pull gestures last 400ms and push 1000ms. Readiness follows the gesture by 200ms."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/ForcePowers.h:ThrowSpeed",
+          "commit": "2ace422779ec",
+          "digest": "abb888be09ccc17290ba129594684631dbd498cdd1d677a21b4ffeef87eff98f"
+        }
+      ],
+      "responsibility": "force.throw",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ApplyThrow",
+      "decision": "Scale throw speed from rank times 256 and attenuate for resistance and range with a 16 minimum."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/ForcePowers.h:TossQuantity",
+          "commit": "0bc06fe402f3",
+          "digest": "b747d45710ee84e35dbc89937996506b74fc51698a5d57a68c21a5cf23b52a56"
+        }
+      ],
+      "responsibility": "weapon.pull-disarm",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "TossClientWeapon and RemoveOnToss",
+      "decision": "Limit the disarmed drop to available reserves and the class quantity, 100 normally, four thermals or three for other explosive pickups."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/Movement.h:CanDismount",
+          "commit": "6ba1c12a9878",
+          "digest": "4510520b8462b0c9da7639b57914d17efc3c490a928df1cc2f46aa75c6875414"
+        }
+      ],
+      "responsibility": "player.wall-facing",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "AdjustAngleForWallRun",
+      "decision": "Reject dismount unless both elapsed and remaining wall-run time exceed 400ms."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/Movement.h:ConsumeImpulseEdge",
+          "commit": "01ea591e93e3",
+          "digest": "124d44af2aeb863a9fe936666abaa571b0726c6ab4fb309a806dad4fa17faca4"
+        },
+        {
+          "target": "src/game/jkx/mp/Player.h:ConsumeImpulse",
+          "commit": "01ea591e93e3",
+          "digest": "f8de9944182f45f793dd7c34e95df334e582f71d715c6aeb088b13466b41fd2e"
+        }
+      ],
+      "responsibility": "network.command-events",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "mixed",
+      "caller": "idPlayer::LocalClientPredictionThink",
+      "decision": "Consume the toggled impulse sequence once per accepted command so replay does not repeat local action edges."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/Movement.h:DrainJump",
+          "commit": "6ba1c12a9878",
+          "digest": "e76f5cdcfb4d7b9a69fe7844e4985316c0cc6cdafeac0b3ecbfcb35d0e261883"
+        },
+        {
+          "target": "src/game/jkx/jk2mp/Movement.h:ForceJumpVelocity",
+          "commit": "1a39ed21c792",
+          "digest": "62413268a5764f994ea40daa8ecc8ffd6ad23060439c56f50f7015c8ef52488f"
+        }
+      ],
+      "responsibility": "player.force-jump",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "BeginMove",
+      "decision": "Follow PM_CheckJump rank heights of 96/192/384, five-point drain every 200ms at rank one or 300ms above it and release cutoff beyond 32 units using Q4 movement ticks."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/Movement.h:GroundJump",
+          "commit": "6ba1c12a9878",
+          "digest": "c99f903fdadeb00e6f23606e27957756f87396523164a243f21729d26a0cd9ee"
+        }
+      ],
+      "responsibility": "player.force-jump",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "CheckGroundJump",
+      "decision": "Check higher-rank directional wall opportunities before falling back to the backflip branch."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/Movement.h:JumpForDirection",
+          "commit": "abc7b9e54906",
+          "digest": "52216fc817070cec15519fc6cb966baffa376db5ff1d3af0a85a306cb904865f"
+        }
+      ],
+      "responsibility": "player.force-jump",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "BeginMove",
+      "decision": "Choose jump direction from forward input before side input and use the 150 speed cutoff as fallback."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/Movement.h:JumpClip",
+          "commit": "abc7b9e54906",
+          "digest": "7b1481904c6d3678eba15c42e6f994837e13d24f90810887f9ff5dafd4530d43"
+        },
+        {
+          "target": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::JumpPose",
+          "commit": "abc7b9e54906",
+          "digest": "2cc59525111139104ab77dcc8c458618bdad8073792cd442caf0e63f65f0bbd5"
+        },
+        {
+          "target": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::StartJumpMove",
+          "commit": "abc7b9e54906",
+          "digest": "ad10f8fbf77cf659bf975c1541e97d378cc860bc89376d065e1dcde8ac151372"
+        }
+      ],
+      "responsibility": "player.network-animation",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "CheckGroundJump and UpdateAnimState",
+      "decision": "Bind the selected jump clip for its duration, preserving busy torso ownership. Ordinary blends use 150ms while wall and backflip launches cut in immediately."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/Movement.h:Update",
+          "commit": "ed0eed0b7427",
+          "digest": "3c071a5a1664b4d8372b9da5434651fd0087b979d9bb96d7ad720d55a4aa0044"
+        },
+        {
+          "target": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::RejectFirstInput",
+          "commit": "ed0eed0b7427",
+          "digest": "7e182b600ffee856d8b2df2b59ef14ed1cd965a9b625d600c9d4ee46f27050e4"
+        }
+      ],
+      "responsibility": "network.command-replay",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "BeginMove",
+      "decision": "Optional rejection fixture vetoes the first input until release to test prediction correction. This is diagnostic plumbing."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/PortableShield.cpp:jkxPortableShield::BuildField",
+          "commit": "174c3f3983ae",
+          "digest": "153be405d8b56cf390ae96cf738814c834b2684c3101dd9ad00107741fd9a7d9"
+        },
+        {
+          "target": "src/game/jkx/jk2mp/PortableShield.cpp:jkxPortableShield::ClientPredictionThink",
+          "commit": "174c3f3983ae",
+          "digest": "42e22d1425d3d70c6ecadfa779ac6adbbc4e927dedaab01a7005bfab61845df6"
+        },
+        {
+          "target": "src/game/jkx/jk2mp/PortableShield.cpp:jkxPortableShield::~jkxPortableShield",
+          "commit": "174c3f3983ae",
+          "digest": "a189b9ab8b5888dc31f77b3ac43251d605a2aa47e0f8a14cf411f30f90e42c6a"
+        }
+      ],
+      "responsibility": "weapon.portable-shield",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "CreateShield, ReadFromSnapshot and entity lifecycle",
+      "decision": "Build native clip geometry and a client render quad for the deployed field, update the local view and release resources on destruction."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/PortableShield.cpp:jkxPortableShield::CreateShield",
+          "commit": "174c3f3983ae",
+          "digest": "996e47685d191a0df5cb2c072d23fd76a35fcc9a97d4d52b6d096175ca6a55f7"
+        }
+      ],
+      "responsibility": "weapon.portable-shield",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "jkxPortableShield::Think",
+      "decision": "Measure the deployable field with 254 vertical units and up to 255 on either side, using native obstruction traces."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/PortableShield.cpp:jkxPortableShield::Killed",
+          "commit": "174c3f3983ae",
+          "digest": "eebaea15061f5a270f7366c49adf87d7f828072b7be6277fbf685ac43ffa7004"
+        }
+      ],
+      "responsibility": "weapon.portable-shield",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "idEntity::ApplyDamage via Killed",
+      "decision": "Schedule destroyed shield removal after 100ms."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/PortableShield.cpp:jkxPortableShield::Place",
+          "commit": "174c3f3983ae",
+          "digest": "fbaf8dc4d3a1540fc940287540e5b1526a2f4202e2132f7d4d172c1cba54ddfd"
+        },
+        {
+          "target": "src/game/jkx/jk2mp/PortableShield.cpp:jkxPortableShield::Spawn",
+          "commit": "174c3f3983ae",
+          "digest": "236be55e0c6d527db54b8e61eca07a89249afa9c465c5701ba331057f54d7daa"
+        }
+      ],
+      "responsibility": "weapon.portable-shield",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ApplyImpulseCommand and Spawn",
+      "decision": "Require a mostly clear 64-unit placement probe then find support within 4096 below. Start hidden with 250 health and delay field creation by 500ms."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/PortableShield.cpp:jkxPortableShield::ReadFromSnapshot",
+          "commit": "174c3f3983ae",
+          "digest": "0b89c1694f4c6b55c657c14b1dfe9575b19f1a428205670d6f0ce73347f43904"
+        },
+        {
+          "target": "src/game/jkx/jk2mp/PortableShield.cpp:jkxPortableShield::WriteToSnapshot",
+          "commit": "174c3f3983ae",
+          "digest": "3a21448ed643188888922f0296d80dd4dd1d00c1f0cec12b0a34d13c80e1c4db"
+        }
+      ],
+      "responsibility": "weapon.portable-shield",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "Q4 entity snapshot hooks for jkxPortableShield",
+      "decision": "Replicate field transform, dimensions and solidity and suppress empty geometry on receive."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/PortableShield.cpp:jkxPortableShield::SetSolid",
+          "commit": "174c3f3983ae",
+          "digest": "b693ce7af01355b7d14feeb1521a4e4a2e5ce09f257885951fefdf9297cfe397"
+        },
+        {
+          "target": "src/game/jkx/jk2mp/PortableShield.cpp:jkxPortableShield::Think",
+          "commit": "174c3f3983ae",
+          "digest": "011677cfea91a76ea3b4825441d4964fc68b99b0cf01604c79aee47223301ed1"
+        }
+      ],
+      "responsibility": "weapon.portable-shield",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "jkxPortableShield::Think",
+      "decision": "Toggle solidity for crossing and retry when blocked. Drain ten health per visible second or one per 200ms retry."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/PortableShield.h:IsOwner",
+          "commit": "5b921bcd19e3",
+          "digest": "d4676d4b9ca2719559661c713fcc820537284283bde2e43d41dcc4f446d0009b"
+        }
+      ],
+      "responsibility": "bots.progress",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "TraceWaypoint",
+      "decision": "Identify the shield owner during route traces so hostile interception uses actual deployment ownership."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/SaberAttack.h:NeutralSaberAttack",
+          "commit": "59b8d28ffc65",
+          "digest": "2ca9bb9196ecc96b608e65486fe301f58aeb5cbf6e25523ed1e152d5d4d3f96b"
+        }
+      ],
+      "responsibility": "saber.direction",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "AimedPlayerCut",
+      "decision": "Select a basic neutral cut from the command seed so peers agree independently of global RNG."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/SaberAttack.h:SaberFlipSpeed",
+          "commit": "5f6d58beaf9e",
+          "digest": "a6874e6efd74060c7167c7f24848eded0b6b1707c2c7bc0f833dc9e947c06774"
+        }
+      ],
+      "responsibility": "saber.flip",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "SelectSpecial",
+      "decision": "Scale flip ascent by target height delta at 1.5 over 400 and cap to 200–400."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/SaberContact.h:DuelLockLead",
+          "commit": "bd5b569d145e",
+          "digest": "e93b5a2f5ec91b23171444ea4aa3d2c83e58dd53faa127fb0dc3598c6d1a2331"
+        },
+        {
+          "target": "src/game/jkx/jk2mp/SaberContact.h:DuelLockOpponent",
+          "commit": "bd5b569d145e",
+          "digest": "b8c6cbf1487c4ffa75474873edf5d9cc1c1aefa927ffa2b2bf3102c5ccac1478"
+        }
+      ],
+      "responsibility": "saber.lock-entry",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ResolveContacts",
+      "decision": "Prioritize top, diagonal and horizontal lead cuts and test compatible opponent cuts or guards, with top and wide exceptions."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/SaberContact.h:DuelLoss",
+          "commit": "df2c68326c3d",
+          "digest": "27a901b0c22df5634413b703c185062097c85f0746bfac83f144376f031c00b1"
+        }
+      ],
+      "responsibility": "saber.lock-release",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "UpdateSaberLock",
+      "decision": "Use directional loser results 6 or 7 for circular poses and knockdown otherwise."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/SaberContact.h:LockTapTime",
+          "commit": "92309b32e5b5",
+          "digest": "7b3e2d6238a26ce1f10ff6618fa37c9b11acdc06d1fe4de35b06801bf10e1fcd"
+        },
+        {
+          "target": "src/game/jkx/jk2mp/SaberContact.h:PredictLockBreak",
+          "commit": "c189082b2775",
+          "digest": "78cafb3e7b2fc78854d7880458018e12aceccf670d55c80a78a21577098a8f80"
+        }
+      ],
+      "responsibility": "saber.lock-pressure",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "PredictLockPose",
+      "decision": "Slot order resolves simultaneous taps. Advance once per replay tick from the snapshot with tap and push pressure until a break or deadline."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/SaberContact.h:NeedsGuardSweep",
+          "commit": "fb587ebb5395",
+          "digest": "675037c5f129955e18a0a66408452d877cc14c0b1d76dec6ad2fa3146f3446fa"
+        }
+      ],
+      "responsibility": "saber.intercept",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "HeldGuardsMeet",
+      "decision": "Sweep at separation of twice four plus twice skill, or above six in realistic combat."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/SaberContact.h:Replay",
+          "commit": "876b2e7d14ed",
+          "digest": "f8544d1bb560686814c6ca9c580433e056184e743ed910f76168dbb0a68ee48c"
+        }
+      ],
+      "responsibility": "network.command-replay",
+      "variants": [
+        "jk2mp"
+      ],
+      "kind": "decision",
+      "caller": "ReplaySaberWounds",
+      "decision": "Replay Outcast contact damage and block clocks. Academy instead uses RecordSaberWoundJK3MP."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/SaberContact.h:SaberBlockUntil",
+          "commit": "4a15a0b3313f",
+          "digest": "afc86dbc9e67e97cde97529aef7892bed27b6686460cd5ede202235ed51a87a3"
+        }
+      ],
+      "responsibility": "saber.contact",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ReplaySaberWounds",
+      "decision": "Recoil reserves 350ms less 100ms per defense rank, shared across the two MP wound policies."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/SaberContact.h:SaberBounceReturn",
+          "commit": "94fc24a2b7d5",
+          "digest": "1613b90e4116de65ed7223076d975fad2666a4238fa44fa498ef1387616951d2"
+        }
+      ],
+      "responsibility": "saber.bounce",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "AttackBounce and ReplayBladeContact",
+      "decision": "The start quadrant determines the matching return when attack is released. Top returns via the lower-left cut."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/SaberContact.h:SaberClashWound",
+          "commit": "72bcc0a3c285",
+          "digest": "2a3219a4982b410f22062193d47556e3ea91e1635d9ae70b90efb42441115366"
+        },
+        {
+          "target": "src/game/jkx/mp/Player.h:AcceptSaberClash",
+          "commit": "72bcc0a3c285",
+          "digest": "e87c5aa8d76b78c7bb6da76439ef9e2e648b3ae83c6e1084314d3b568e8c00c2"
+        }
+      ],
+      "responsibility": "saber.contact",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ResolveContacts",
+      "decision": "A clash records a wound only above five damage and when defense does not exceed attack style, then applies title-specific wound clocks."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/SaberContact.h:SaberDefenseCheck",
+          "commit": "94fc24a2b7d5",
+          "digest": "5030d5d2adddbd9c87590fb389ff3e951b2c611050136ced05a9cd3ec3900826"
+        }
+      ],
+      "responsibility": "saber.parry",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "SaberBlockMove",
+      "decision": "Server uses one-based draws and defense rank. Strong requires rank three and a draw of at least three. Medium conditionally draws for rank two."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/SaberContact.h:SaberLegCommand",
+          "commit": "2c0076f207a8",
+          "digest": "39691b8678bd98ffe35930c005a7e4b0946f8928f8ac5450a23e04ebcb5b8be2"
+        },
+        {
+          "target": "src/game/jkx/jk2mp/SaberContact.h:SaberStrikeTick",
+          "commit": "bcdaaf486444",
+          "digest": "cc3617fc99f20035847a8822aff574b1f154aff35daa028d2a1bb83cded556e8"
+        }
+      ],
+      "responsibility": "network.remote-pose",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "RemoteStrikeReleasesLegs and AdvanceRemoteWindup",
+      "decision": "Align remote strikes with command ticks, releasing legs during partial windups or at strike for full-body windups."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/SaberContact.h:SaberLockChance",
+          "commit": "714347309080",
+          "digest": "6904bddf57e646ebc09a51fbff341e96a14f50c93c4d917dd48f07a4a1216fad"
+        }
+      ],
+      "responsibility": "saber.lock-entry",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ResolveContacts",
+      "decision": "Roll eight in ten normally and two in ten on body parry, with an additional high-chance attempt when opposing offense exceeds offense by more than one."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/SaberContact.h:SaberLockDistance",
+          "commit": "bd5b569d145e",
+          "digest": "1d69e92f0808eb4616052807227e33a3efb75e3e52e051ec551350b3a607f0a7"
+        },
+        {
+          "target": "src/game/jkx/mp/Player.h:CanLockSaber",
+          "commit": "bd5b569d145e",
+          "digest": "b85b81774bac1fc4de6382153b95d14adc299d46803331bde95fae48fd9d8056"
+        }
+      ],
+      "responsibility": "saber.lock-entry",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "BeginSaberLock and UpdateSaberLock",
+      "decision": "Require 8–80 separation and reject incompatible states including crouch, levitation, saber flight and held powers."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/SaberContact.h:SaberLockTrace",
+          "commit": "714347309080",
+          "digest": "80fe21cb46382f03ac9ad86089a3466bb355965a1008e4eb98ccad464781d40f"
+        }
+      ],
+      "responsibility": "saber.lock-entry",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ResolveContacts",
+      "decision": "Only contacts above five damage may start a lock and reciprocal eligible hits get a single attempt."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/SaberContact.h:SaberRecoveryCorrection",
+          "commit": "683c78ed63cf",
+          "digest": "f709bbe44e04d34df252e202edf1cfad430a31fee9257e15b4fb881675ecfc28"
+        },
+        {
+          "target": "src/game/jkx/jk2mp/SaberContact.h:SaberStrikeCorrection",
+          "commit": "f838ac90f6eb",
+          "digest": "54331675d3d5403a082e684ce77be7b6f47c433a9de3f45dcd7130d77a7415d4"
+        }
+      ],
+      "responsibility": "network.command-replay",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "jkxWeaponSaber::ReadHeldMove",
+      "decision": "Recognize overlapping returns and transitions, including an earlier authoritative start within the current strike, before replacing local recovery."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/SaberContact.h:SaberReplayIntercept",
+          "commit": "fb587ebb5395",
+          "digest": "bb32f632b27e586ffcf83f6175cbc452f8ed6aba6a77461ec66074d2b5a20598"
+        },
+        {
+          "target": "src/game/jkx/jk2mp/SaberContact.h:SaberSweepContinuous",
+          "commit": "6c0652488f58",
+          "digest": "8fa151b073c2cf8a8ac5d2d3a67ab88fb1a77d060317dd5d1291792d5c7f5858"
+        }
+      ],
+      "responsibility": "network.command-replay",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ReplayBladeContact",
+      "decision": "Reconstruct a sweep only on consecutive post-snapshot samples. Accept an earlier guard against a previous miss or at or before body impact."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/SaberContact.h:SaberReplayOwnsCut",
+          "commit": "fb587ebb5395",
+          "digest": "b4fd923788b2a19edec7b3d1390e246f144fc4aba2e23524a2e45d99755c03d2"
+        }
+      ],
+      "responsibility": "network.command-replay",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ReplayReleasedCut",
+      "decision": "Require a matching basic strike and timestamp or its attributable pre-recovery tick before revisiting contact."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/SaberContact.h:SaberWoundUntil",
+          "commit": "4a15a0b3313f",
+          "digest": "088411830931edeae950ae7319415196da71846d00b1c29588c9bdc1e3abb5cc"
+        }
+      ],
+      "responsibility": "saber.contact",
+      "variants": [
+        "jk2mp"
+      ],
+      "kind": "decision",
+      "caller": "Replay and RecordSaberWound",
+      "decision": "Outcast wound delay is 100ms for a hit and 300ms when blocked. Academy keeps separate clocks."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/SaberContact.h:UnblockableCut",
+          "commit": "94fc24a2b7d5",
+          "digest": "e0005dd1f2c6924d430e69c191dc3604ac45bd57ee0946be01cea9f88681bbd6"
+        }
+      ],
+      "responsibility": "saber.parry",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "SaberBodyDamage and CheckBodyParry",
+      "decision": "Exclude the rear cuts, backstab and overhead leap from ordinary blocking."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/SaberThrow.h:Launch",
+          "commit": "802191c94ea6",
+          "digest": "c730328861c4ffe2835f1303dd93f872f5b08905df22b25d706db1ef446eac82"
+        }
+      ],
+      "responsibility": "saber.throw",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "RunSaberThrow",
+      "decision": "Require an inactive saber flight, ranks one to three, 20 energy and a passed throw delay. First steering is 100ms after launch."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/SaberThrow.h:Return",
+          "commit": "802191c94ea6",
+          "digest": "fa3befdd15d1b603fb329c73bf2085ab3396f3e2c32133ca52a8c500afccfe1a"
+        },
+        {
+          "target": "src/game/jkx/mp/Player.h:BeginReturn",
+          "commit": "802191c94ea6",
+          "digest": "94e09629eca88a3edfb4bd0c853bbe5d4d9e458892e4fcb5e66040284edcca8d"
+        }
+      ],
+      "responsibility": "saber.flight-steering",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "RunSaberThrow",
+      "decision": "Commit the turn position and time, mark returning and stop outbound steering."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/SaberThrow.h:SaberBlockFacing",
+          "commit": "802191c94ea6",
+          "digest": "446e2b9f4048bad94e679917754c5e3eaceca7fc2e0c688cd74fdd9f763e0a53"
+        }
+      ],
+      "responsibility": "saber.flight-guard",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "SaberBlockMove",
+      "decision": "Guard facing must exceed 0.9, 0.6 or 0.05 by rank, relaxed by 0.25 against a thrown saber."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/Scope.h:Update",
+          "commit": "7d34fdc76798",
+          "digest": "c7bae6133863b26b2af34365501897350f3c3786487051f3fe520da9ba9ee651"
+        }
+      ],
+      "responsibility": "weapon.disruptor",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ScopeZoom",
+      "decision": "Translate alternate-fire edges to scope entry and release lock with a 50ms gate and movement cancellation."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/SeekerDrone.cpp:jkxSeekerDrone::ClientPredictionThink",
+          "commit": "5c635126c774",
+          "digest": "9702f3e789b6fd908e72eed34af4aea77e49ba6394f7ae2d93423b5a7cf236ed"
+        },
+        {
+          "target": "src/game/jkx/jk2mp/SeekerDrone.cpp:jkxSeekerDrone::Spawn",
+          "commit": "5c635126c774",
+          "digest": "b1cd9319d2501d6dbd8de74102bfc99bbd86e25448dc5961c0c4ae7d07e0d6cd"
+        },
+        {
+          "target": "src/game/jkx/jk2mp/SeekerDrone.cpp:jkxSeekerDrone::UpdateOrbit",
+          "commit": "5c635126c774",
+          "digest": "957f9c85569dba9b48c24e5723d9ee4ee653902e25cbe4de745314ea63603b0c"
+        }
+      ],
+      "responsibility": "weapon.seeker",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "Spawn, Think and ClientPredictionThink",
+      "decision": "Present a non-solid drone orbiting the live owner at radius 20. Hide on expiry or owner loss."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/SeekerDrone.cpp:jkxSeekerDrone::ReadFromSnapshot",
+          "commit": "5c635126c774",
+          "digest": "48e6cb451eb51a86d7ad7e8da7f0281e16234d9880768f37a58017fb6f58e119"
+        },
+        {
+          "target": "src/game/jkx/jk2mp/SeekerDrone.cpp:jkxSeekerDrone::WriteToSnapshot",
+          "commit": "5c635126c774",
+          "digest": "e3b4db8a1d92e774e235021e3f0387b96cf75ea5fb48375b01ce3f1ee94d1391"
+        }
+      ],
+      "responsibility": "weapon.seeker",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "jkxSeekerDrone snapshot hooks",
+      "decision": "Recreate the orbit from owner spawn ID and expiry instead of streaming a separate flight path."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/ai/BotPersonality.cpp:ClientName",
+          "commit": "0a4ae8e64168",
+          "digest": "ad8f43919dfe3de3d7cbe3c6bbd3a48b283d1453c1a64b1b51294f03349a95da"
+        }
+      ],
+      "responsibility": "bots.attachment",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "PassLovedOneCheck and BotDoChat",
+      "decision": "Use Q4 client ui_name for Raven personality relationships and chat substitutions."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/ai/BotPersonality.cpp:jkxBotPersonality::ApplyForceRanks",
+          "commit": "f589e822e940",
+          "digest": "634c9420ac1fdeceeb5baf0993b8f32681ba88a68acb89cfc668af582b05772c"
+        }
+      ],
+      "responsibility": "bots.roster",
+      "variants": [
+        "jk2mp"
+      ],
+      "kind": "decision",
+      "caller": "SpawnToPoint",
+      "decision": "Validate 22-character bot forceinfo and 18 rank digits. Apply only supported power and saber keys to the Outcast server bot."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/ai/BotPersonality.cpp:jkxBotPersonality::ForClient",
+          "commit": "0a4ae8e64168",
+          "digest": "a0326313f849ef8dfded09e58b1418e6929cef7a691620cfda5ecc362248fe25"
+        }
+      ],
+      "responsibility": "bots.roster",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "StandardBotAI and BotDoChat",
+      "decision": "Maintain per-client personality slots bounded by MAX_CLIENTS."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/ai/BotPersonality.h:AimDivisor",
+          "commit": "0a4ae8e64168",
+          "digest": "0920a1a9b0037232af7facb2a2edf0f1d620106fde8bf4bafd48dfc40c810600"
+        }
+      ],
+      "responsibility": "bots.aim",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "StandardBotAI",
+      "decision": "Only a matching revenge target above hate level one divides aim error by that level."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/ai/BotTactics.h:BotDestinationDeadline",
+          "commit": "1d447173f4fb",
+          "digest": "d2cac1f95ec33ad54c03db87cad6c74ad19d270eb6c4e6ae4e4f7ac14ed11200"
+        },
+        {
+          "target": "src/game/jkx/jk2mp/ai/BotTactics.h:BotMayGrabDestination",
+          "commit": "e63e3248a088",
+          "digest": "9c125ae720469da6f2890c3bdadb1da1e76d09a36d945e3608c4d23c342b7c77"
+        },
+        {
+          "target": "src/game/jkx/jk2mp/ai/BotTactics.h:BotTouchesDestination",
+          "commit": "e63e3248a088",
+          "digest": "9f6f8141d81103d7efe8b69625e72f46476086a320ec5d76d590ffc9f94ef29b"
+        }
+      ],
+      "responsibility": "bots.progress",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "DropWaypoint, UpdateDestination and UpdateCamp",
+      "decision": "Grab strictly after the deadline and recognize arrival within 32 units. Defer 3500ms normally, 500ms during escape or 10s on blocked trails."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/ai/BotTactics.h:BotMayHeal",
+          "commit": "ffa6ce147da2",
+          "digest": "665fed5f5c356ba4e6cac3021be7e68f1847432143a0a783335ae73b2ac21a77"
+        }
+      ],
+      "responsibility": "bots.duel",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "UseForce",
+      "decision": "Consider healing below 50 health and above 25 energy. Rank one additionally needs camping without an enemy."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/ai/BotTactics.h:BotWeaponCanLead",
+          "commit": "100ea4f88d14",
+          "digest": "695b18be791540162c1968174b41fc6f8b42305ccb7e02b4a6e81f8ead9ccc1d"
+        }
+      ],
+      "responsibility": "bots.aim",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "StandardBotAI",
+      "decision": "Select weapon-specific lead coefficients from 0.35 to 0.7 with zero lead for unlisted slots."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/ai/BotTactics.h:CampDeadline",
+          "commit": "ffa6ce147da2",
+          "digest": "ace8362d3b89021c10c1ef1f9a18dfd4374569bb9cc81629f4f347339cf1ae35"
+        },
+        {
+          "target": "src/game/jkx/jk2mp/ai/BotTactics.h:CampPose",
+          "commit": "ffa6ce147da2",
+          "digest": "b79a19ddfb463e0b40bf148eca15c0271e4235cb3bf52179b26dc6756b32e357"
+        },
+        {
+          "target": "src/game/jkx/jk2mp/ai/BotTactics.h:CanCampWithWeapon",
+          "commit": "ffa6ce147da2",
+          "digest": "af9d69815efd98901ed798a97a1c0c144b23afc71b9f9d888fceaa21f18d7906"
+        },
+        {
+          "target": "src/game/jkx/jk2mp/ai/BotTactics.h:ContinueCamping",
+          "commit": "ffa6ce147da2",
+          "digest": "5620fb7bf593aafbd4fbb7b0b8e6f942bc6abb70cbe666fc44a0303c362686c7"
+        }
+      ],
+      "responsibility": "bots.camp-hold",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "UpdateCamp",
+      "decision": "Require a positive previous index, eligible gun and camper personality with retreat or camper level two. Select standing or crouch flags, time out after 30s plus draw and break on sight. No CTF defender exception here."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/ai/BotTactics.h:DangerInRange",
+          "commit": "1d447173f4fb",
+          "digest": "f24c6e1c3ee436310289c8e1b0b347b874e64b7e6c274a277ffb19d9c3f4ebcd"
+        },
+        {
+          "target": "src/game/jkx/jk2mp/ai/BotTactics.h:MayScanDanger",
+          "commit": "1d447173f4fb",
+          "digest": "6cdaae1ddeaca026e47aa3116227b3f8bc24e32135c9ae125d401b25f9460e59"
+        }
+      ],
+      "responsibility": "bots.progress",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "GetNearestBadThing and EscapeHazard",
+      "decision": "Wait more than four seconds between danger direction scans and halve effective range outside the full-range category."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/ai/BotTactics.h:NextWaypoint",
+          "commit": "f548ef5b1e65",
+          "digest": "ee2a9a8beafc2976402658103df89c5625a3bb550282f9e36ba72f48477ca491"
+        }
+      ],
+      "responsibility": "bots.progress",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "UpdateDestination and UpdateCamp",
+      "decision": "Walk authored indices forward or backward and invalidate beyond either trail endpoint."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk2mp/hud/ClassicHud.cpp:HasHoldable",
+          "commit": "78e4739de85d",
+          "digest": "2b41ccc29ae787964b2effb7f4236a89d053551b04fc763209ba15759e6c4173"
+        }
+      ],
+      "responsibility": "presentation.mp-holdables",
+      "variants": [
+        "jk2mp"
+      ],
+      "kind": "support",
+      "caller": "InventoryCommand and DrawPlayer",
+      "decision": "Expose possession for the three supported Outcast selector slots."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3mp/Deployment.h:LimitDeploymentsJK3",
+          "commit": "e5ec6017812e",
+          "digest": "5ca646b89eb23d60781aa47fc3777d441678b783dab4b1a71a73f79d11698278"
+        }
+      ],
+      "responsibility": "weapon.mine",
+      "variants": [
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "jkxDeployedCharge::Launch",
+      "decision": "Academy deployment cap always applies to mines, but cheats exempt detpacks."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3mp/Deployment.h:ProximityExpiredJK3",
+          "commit": "e5ec6017812e",
+          "digest": "bbeb6509e22076ef3afcb3b2683758ddb8e03157069bb4191ce9f298bf7d4b04"
+        },
+        {
+          "target": "src/game/jkx/jk3mp/Deployment.h:TrapActivationJK3",
+          "commit": "e5ec6017812e",
+          "digest": "f5bfcaee9ec9b10aaeb09330f507e3a3eadadd16a6d97a9ca4ee46e9ad479769"
+        },
+        {
+          "target": "src/game/jkx/jk3mp/Deployment.h:TriggersProximityJK3",
+          "commit": "e5ec6017812e",
+          "digest": "0e71626f20064f08db5a371e675c31cc12aef0eb92e2b3d227866c1151cf1d87"
+        }
+      ],
+      "responsibility": "weapon.mine",
+      "variants": [
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "Collide and CheckProximity",
+      "decision": "Academy arm time is 1s or 2s for proximity. Proximity expires after 30s, triggers strictly inside 128 units and ignores allies unless friendly fire is enabled."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3mp/DuelResult.h:DuelWinLimitReached",
+          "commit": "e876e9852ef5",
+          "digest": "fef49d710188f310249938bba1336b0a2e8428208c00e3374de9b949b62d7804"
+        },
+        {
+          "target": "src/game/jkx/jk3mp/DuelResult.inl:CasualDuelJK3MP",
+          "commit": "e876e9852ef5",
+          "digest": "62bd9638d6d0dfeb903c545e995c8acd1c04fa8c050b57596383bc3eff28516b"
+        }
+      ],
+      "responsibility": "modes.duel-limit",
+      "variants": [
+        "jk3mp"
+      ],
+      "kind": "mixed",
+      "caller": "DuelLimitHit and rvGameState::Run",
+      "decision": "Check the positive win limit in the Academy casual duel path while preserving Q4 managed match ownership."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3mp/DuelTeam.inl:jkxMultiplayerPlayer::DuelTeamCommand",
+          "commit": "a14824e7924f",
+          "digest": "710e73e41b468168106ae3dea13dd5a0fffbc558ea572d705f55b2d079469f67"
+        },
+        {
+          "target": "src/game/jkx/jk3mp/DuelTeam.inl:jkxMultiplayerPlayer::ServerReceiveEvent",
+          "commit": "a14824e7924f",
+          "digest": "a7556d6e58ec63da2390614faa82f433f144e4e6c2af114acc33d78081a698ba"
+        }
+      ],
+      "responsibility": "modes.power-duel-switch",
+      "variants": [
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "duelteam command and ServerReceiveEvent",
+      "decision": "Adapt Cmd_DuelTeam_f to free, single and double requests. Require Power Duel and exactly one uncorrupted request byte before forwarding remote role changes to server validation."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3mp/ForceLoadout.inl:WriteForceLoadoutJK3",
+          "commit": "443ba3550e7d",
+          "digest": "a0f82f95a784f86d0bed85be9f6eb669ce61926cd4a7525aededd95edd854255"
+        }
+      ],
+      "responsibility": "network.snapshot",
+      "variants": [
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "WriteToSnapshot",
+      "decision": "Encode Academy Force side in one bit and two bits per rank, independent of the Outcast payload."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3mp/ForceLoadout.inl:jkxMultiplayerPlayer::HasForcePowersJK3MP",
+          "commit": "827730f2258c",
+          "digest": "45d905803af24f3ec21ecdf89c760279f66cd53259ec59eef80c212d24e31532"
+        }
+      ],
+      "responsibility": "presentation.dials",
+      "variants": [
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "DrawHUDJK3",
+      "decision": "Show the Force display if any configured Academy power has rank, including levitation."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3mp/PowerDuel.h:Add",
+          "commit": "49db9deb8620",
+          "digest": "b1432d7beff1b995c9fa36a9ad83d65f175a94a34610958fcb12a307ddcf3427"
+        },
+        {
+          "target": "src/game/jkx/jk3mp/PowerDuel.h:Complete",
+          "commit": "49db9deb8620",
+          "digest": "0bbd46fe199e49b6c0cbfc1133ede30967f903595232a0e334d448bd22732422"
+        }
+      ],
+      "responsibility": "modes.power-duel",
+      "variants": [
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "NextPowerDuelPlayer",
+      "decision": "Count only lone and double roles, requiring at least one lone and two doubles for a complete group."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3mp/SaberLoadout.inl:BindPlayerSabers",
+          "commit": "edc7b8d5cb92",
+          "digest": "f24e9b6ead8ed70b3d0b491d1f79e7721113293667fc287ef8a88abf5984d949"
+        },
+        {
+          "target": "src/game/jkx/jk3mp/SaberLoadout.inl:PlayerHilt",
+          "commit": "edc7b8d5cb92",
+          "digest": "16c45ff7daedd1f3ef162b8953782f8e32a7a40c7428dc150413abd0acd67e22"
+        },
+        {
+          "target": "src/game/jkx/jk3mp/SaberLoadout.inl:SaberColorMP",
+          "commit": "edc7b8d5cb92",
+          "digest": "38622a6a70dd1a167f6a516aa92c551277d33c1d1314e94c1163e280aaa16458"
+        },
+        {
+          "target": "src/game/jkx/jk3mp/SaberLoadout.inl:SpawnSabersJK3MP",
+          "commit": "edc7b8d5cb92",
+          "digest": "f3ff9c551326c59c2ca57de7e51581bffc4f6dcfe4c1a44ce0632ba23a53fc08"
+        }
+      ],
+      "responsibility": "saber.mp-loadout",
+      "variants": [
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "SpawnToPoint and SpawnSabersJK3MP",
+      "decision": "Resolve Academy userinfo against 15 hilt slots, reject two-handed offhands, default unknown hilts to slot one and force team colors. Bind changed valid pairs and choose single, dual or staff."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3mp/SaberLoadout.inl:CyclePairedSaber",
+          "commit": "d7d1675e47ed",
+          "digest": "89eaff5bf5607ef71cf542967786cfd0876152a400832c0aaf6c003117620f88"
+        },
+        {
+          "target": "src/game/jkx/jk3mp/SaberLoadout.inl:PairedStyleJK3MP",
+          "commit": "d7d1675e47ed",
+          "digest": "e384c65f235657d00f87bd878840b48765f8c9c2f2e1f5c173ece5de7bcb0725"
+        },
+        {
+          "target": "src/game/jkx/jk3mp/SaberLoadout.inl:SecondBladeActive",
+          "commit": "d7d1675e47ed",
+          "digest": "bb8dfc3d4cc2f8655f7dd18c81e5e008b2e0b491f017ca229620dc52b1bee272"
+        },
+        {
+          "target": "src/game/jkx/jk3mp/SaberLoadout.inl:SetSecondBlade",
+          "commit": "d7d1675e47ed",
+          "digest": "cda7ff68031da76d0935eb775ae633f1e5c7d20f3000ff51d3c709809e58d684"
+        }
+      ],
+      "responsibility": "saber.style-cycle",
+      "variants": [
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ApplyImpulseCommand",
+      "decision": "Toggle the paired blade mask and queue fast for a lone dual hilt or medium for a half-staff. Prevent staff reactivation in flight and hold its style while busy."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3mp/Siege.h:SiegeJK3MP",
+          "commit": "517e36b5f0d2",
+          "digest": "c2a45309a292d207afeb338644eecde8eadc547935d5c4f54f2de3353a819f65"
+        }
+      ],
+      "responsibility": "modes.siege-round",
+      "variants": [
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "jkxSiegeBrush::Damage and SelectRandomTeamSpawnPoint",
+      "decision": "Identify Siege through Academy TDM plus the map declaration, retaining native game-type IDs."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3mp/Siege.h:SiegeSpawnRole",
+          "commit": "517e36b5f0d2",
+          "digest": "8d44630a1b01115b6265e32fb678cd837dbf2a6960a13bd2d365ee0d35fbcf64"
+        }
+      ],
+      "responsibility": "modes.siege-round",
+      "variants": [
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "SelectRandomTeamSpawnPoint",
+      "decision": "Translate Marine to siege team one and the other team to two for native spawn lookup."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3mp/SiegeBrush.cpp:jkxSiegeBrush::Damage",
+          "commit": "d18648548df1",
+          "digest": "ccbd9e69785f0e5cf1af553e1482c71dabe99911803369255b9d19eb477e0fbd"
+        }
+      ],
+      "responsibility": "modes.siege-brush-damage",
+      "variants": [
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "Damage virtual on jkxSiegeBrush",
+      "decision": "Gate authoritative Siege damage on teamnodmg and the heavy filter before native idEntity damage handling."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3mp/SiegeBrush.cpp:jkxSiegeBrush::Killed",
+          "commit": "d18648548df1",
+          "digest": "3875c999bb97954eb2709c5a3d91e3874665df6bc2d9591968b13479937b43ce"
+        }
+      ],
+      "responsibility": "world.breakable-brush",
+      "variants": [
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "idEntity::ApplyDamage via Killed",
+      "decision": "Forward the attacker to Siege brush Die on native lethal damage."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3mp/SiegeBrush.cpp:jkxSiegeBrush::ReadFromSnapshot",
+          "commit": "d18648548df1",
+          "digest": "65f00ac28bddf8817c214868cf4520c3c2a84dddfcde06c734e031d7e7432048"
+        },
+        {
+          "target": "src/game/jkx/jk3mp/SiegeBrush.cpp:jkxSiegeBrush::WriteToSnapshot",
+          "commit": "d18648548df1",
+          "digest": "3f90b28b7ba1abe69c2a7e14f033a926da58ab34543b0664a8eaf73ba2016e65"
+        }
+      ],
+      "responsibility": "world.breakable-brush",
+      "variants": [
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "jkxSiegeBrush snapshot hooks",
+      "decision": "Transmit nonnegative 16-bit health and the hidden bit. Apply SetBroken on the visible to hidden transition only."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3mp/SiegeTarget.cpp:jkxSiegeTarget::Spawn",
+          "commit": "09d498f34f4a",
+          "digest": "f531bfb02d039bc9a8680978562920c960ebecc7a700b7e6eeadd03ca5dcc783"
+        }
+      ],
+      "responsibility": "modes.siege-round",
+      "variants": [
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "jkxSiegeTarget entity spawn",
+      "decision": "Initialize radar visibility from startOffRadar and remaining activations from count, defaulting to -1."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3mp/Telepathy.h:MindTrickRadiusJK3MP",
+          "commit": "c4da0e8735be",
+          "digest": "f1769833c673ac87799e98ca28fbdce0ac262706bd4403ecf21c44cf6bd793e6"
+        }
+      ],
+      "responsibility": "force.trick",
+      "variants": [
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ForceTelepathy",
+      "decision": "Academy doubles the 512-unit trick radius at rank three."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/jk3mp/WeaponMelee.inl:jkxWeaponMelee::ActivePunch",
+          "commit": "39664b0c2527",
+          "digest": "99a81bb3b80ce3617e600fbd34f73bd871af01fe1f83a4a328d148398495629e"
+        },
+        {
+          "target": "src/game/jkx/jk3mp/WeaponMelee.inl:jkxWeaponMelee::ReceivePunch",
+          "commit": "39664b0c2527",
+          "digest": "433c329d1dc9e849fc2810ac3c9fa96a060e8343a3d0534a1f0234789a08032e"
+        }
+      ],
+      "responsibility": "weapon.academy-mp-punch",
+      "variants": [
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "FireMeleeJK3MP and weapon snapshots",
+      "decision": "Replicate only the current punch before its attack deadline and avoid restarting an identical punch and deadline. Set the appropriate BOTH_MELEE clip and phase."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/BoltPrediction.cpp:jkxBoltPrediction::Clear",
+          "commit": "4a0a30f50d76",
+          "digest": "c0241c127346635f08ff178d5490ffcb15eaff370c89b706410dd9ac5c7546eb"
+        },
+        {
+          "target": "src/game/jkx/mp/BoltPrediction.cpp:jkxBoltPrediction::~jkxBoltPrediction",
+          "commit": "4a0a30f50d76",
+          "digest": "bac53ea941633669cb71649e4d5de3771ad6cf9d4e9c6fc9095c4505d193510a"
+        }
+      ],
+      "responsibility": "presentation.bolt-flight",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "SpawnToPoint and predicted bolt destruction",
+      "decision": "Discard predicted local bolt presentation on lifetime reset and destruction. No corresponding damage authority."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/Charge.h:AutoSwitchCandidate",
+          "commit": "730aba2467c3",
+          "digest": "119ae842cfe9da1c267a1faca644e421c996cf66be9a21713f2cf4ec5721043f"
+        }
+      ],
+      "responsibility": "weapon.depletion",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "OutOfAmmoChange",
+      "decision": "Filter automatic replacements in the safe-switch path to avoid high-risk explosive choices."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/Charge.h:Release",
+          "commit": "4a3079eed213",
+          "digest": "faff29a1960c6484b742eb5c988954931c652fa47523110ab45d889717f6605e"
+        }
+      ],
+      "responsibility": "weapon.thermal",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "jkxWeaponThermal attack state",
+      "decision": "Automatically release only after holding longer than 5000ms in MP."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/Charge.h:ShotCost",
+          "commit": "730aba2467c3",
+          "digest": "730e348a157955f9cf4b1e980f2a61774dd2d38f43874712d352b8d2927752e9"
+        },
+        {
+          "target": "src/game/jkx/mp/Charge.h:WeaponSelectable",
+          "commit": "ac18a329b397",
+          "digest": "ff6004127a3bc930bcf9733fc6221f764ea9ab2fa76e8ba39ffecbe48101d150"
+        }
+      ],
+      "responsibility": "weapon.depletion",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "MinimumAmmo and State_Idle",
+      "decision": "Honor title-specific fire and charge costs. Thermal and mine cost one, detpack alt costs zero and a planted pack remains selectable without reserve."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/ForceLoadout.h:FreeForceLevel",
+          "commit": "443ba3550e7d",
+          "digest": "958bc06e02d1e16c86fd9a0660fae76fcd9a2b4ea4cab349ee03232a1d76e418"
+        }
+      ],
+      "responsibility": "force.academy-allocation",
+      "variants": [
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "LegalizedForcePowers",
+      "decision": "Academy grants levitation rank one plus offense and defense rank one if free saber is enabled."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/Holdable.h:BinocularWeaponAllowed",
+          "commit": "819742df69d2",
+          "digest": "3e5bdfe02760b4ecb875a2b099b0603fcf29aac7a556360ed1c56222815a0230"
+        }
+      ],
+      "responsibility": "weapon.binoculars",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "CanUseBinoculars",
+      "decision": "Academy permits binoculars with the saber where Outcast rejects it."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/Pickup.h:ArenaPickupQuantity",
+          "commit": "afa30a89e265",
+          "digest": "918a77f09a0e55d71dde98701d9cc0d6c8e1f77b7fd073ad918495b2af3dc1c6"
+        },
+        {
+          "target": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ArenaItemSlot",
+          "commit": "afa30a89e265",
+          "digest": "7de407747f27b02a397eda632372e3f72d3c476dd93a8f5a97ab96b621c21c47"
+        }
+      ],
+      "responsibility": "weapon.pickup",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "PickupArenaItem and BotHasAssociated",
+      "decision": "Map arena weapon names to inventory slots and default grants to four thermals, three for slots 8, 10 and 11 or 100 otherwise."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/Pickup.h:ArenaWeaponTag",
+          "commit": "d706eb333f2e",
+          "digest": "69352393e1c60606cc51c71031ac935b8e453b95a1c893dfb10832f0188c6af6"
+        },
+        {
+          "target": "src/game/jkx/mp/Player.cpp:ArenaWeaponMask",
+          "commit": "d706eb333f2e",
+          "digest": "f0147e82bafc1f5978a7f92be942bffe22f9f9d03c7f7f5b47d80f157ee56c17"
+        }
+      ],
+      "responsibility": "weapon.arena-filter",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ArenaWeaponDisabled and InitForcePowersJK3",
+      "decision": "Use the duel disable mask for Duel and Tourney, otherwise the ordinary mask. Translate native slots to retail tags with the Academy offset."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/Player.cpp:GripTeammateBlocked",
+          "commit": "9f550f5d6077",
+          "digest": "562a8bf7be0f41a9baf17fea5754bcf3d9ad8739e42109ad72ce281f42812492"
+        }
+      ],
+      "responsibility": "force.grip",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ForceGrip",
+      "decision": "Retain the teammate veto except when Academy team damage permits gripping an ally."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/Player.cpp:NetworkChargeStart",
+          "commit": "b85cb8499804",
+          "digest": "069b3f435e3de5b054aab87234808a0032ba399073201812066fd1dd88d628fe"
+        }
+      ],
+      "responsibility": "network.snapshot",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "Weapon charge snapshot hooks",
+      "decision": "Read native JKX weapon charge start when available and fall back to rvWeapon timing for ordinary weapons."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/Player.cpp:WallTrace",
+          "commit": "6ba1c12a9878",
+          "digest": "fd70890e7919ce30cae779c35b379d279f4dfa9618849e60119b877eaf911466"
+        }
+      ],
+      "responsibility": "player.wall-facing",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "CheckGroundJump and AdjustAngleForWallRun",
+      "decision": "Use a 15-unit half-width hull from 24 to 48 above the feet for native wall contact probes."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/Player.cpp:jkx::predictionState_t::Read",
+          "commit": "802191c94ea6",
+          "digest": "1bea82ac2703fc4f1c807154bc44de7ca82a68bcae58e50cecaabf4a23b721fd"
+        },
+        {
+          "target": "src/game/jkx/mp/Player.cpp:jkx::predictionState_t::Write",
+          "commit": "802191c94ea6",
+          "digest": "f7e32dbe311f4e06e25a52c5c46fc1a5eccfc2a14c713f1cee328629d1540533"
+        },
+        {
+          "target": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::WriteToSnapshot",
+          "commit": "39664b0c2527",
+          "digest": "af5a6d320d83c39a8168667e16fd83abd1bd8e8ca5034128eadebec4f3d0c55c"
+        }
+      ],
+      "responsibility": "network.snapshot",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "jkxMultiplayerPlayer player snapshot hooks",
+      "decision": "Round-trip jump, power, impulse, scope, holdable and style deadlines through Q4 delta snapshots. Preserve split gesture bits and gate Seeing and additional loadout state by Academy."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::AcknowledgeSaberSelection",
+          "commit": "c523ff8e23d9",
+          "digest": "53e0c422be7488ea9cd8b3aa85f423b5aded8be2429b9b54991e97a62ef278d2"
+        },
+        {
+          "target": "src/game/jkx/mp/Player.h:PredictBladeState",
+          "commit": "c523ff8e23d9",
+          "digest": "9537d20f7049f969a1813f9c736e309d4c4ef2cf89fe73dbdec6366959dcc64f"
+        }
+      ],
+      "responsibility": "saber.mp-toggle",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "PerformImpulse and ToggleSaber",
+      "decision": "Stamp the local blade command, sequence selection only on fresh local frames and advance authoritative acknowledgment for snapshot correction."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::AimedPlayer",
+          "commit": "38a6aae20df3",
+          "digest": "818d4011830477f0f0d2dac93ee2323f31ff7f4efa1a7ee323cad4100e22bc0b"
+        },
+        {
+          "target": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::CommandEyePosition",
+          "commit": "76d54c8b64d4",
+          "digest": "6c0b90e46de2e6368768f2335382e451e56ae4edd70422e0666003ac03f55cf6"
+        }
+      ],
+      "responsibility": "force.eligibility",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ForceThrow, ForceGrip and ForceTelepathy",
+      "decision": "Aim from physics origin plus eye height rather than rendered smoothing. Accept only another live non-spectating player in the same game instance."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::CanSaberJump",
+          "commit": "5f6d58beaf9e",
+          "digest": "d918c12868a6364a5c4e7ff0489629830abe45f3a59b28dbbf7c6b0007132888"
+        }
+      ],
+      "responsibility": "saber.flip",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "SelectSpecial",
+      "decision": "Reject saber jumps during another acrobatic move, knockdown, thrown saber, lift, death or spectating."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::CanThrow",
+          "commit": "2ace422779ec",
+          "digest": "3086e1200cffcba288069f9d18cdb78540c6148588fc464800692f7796191bd1"
+        }
+      ],
+      "responsibility": "force.throw",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ApplyImpulseCommand",
+      "decision": "Require 20 Force points and ready throw, hand and weapon deadlines without active grip or lightning."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ClearLightning",
+          "commit": "1d370b52f9eb",
+          "digest": "d2167e9aecc759e514b9406ef0e6da02fde6876b9bf52bc6ab521fe2e5707356"
+        },
+        {
+          "target": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::Present",
+          "commit": "1d370b52f9eb",
+          "digest": "13f1b626e6670d44f1223100500a4fe2071ea52e45dfe6668d6d5ab7506ab14b"
+        },
+        {
+          "target": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::~jkxMultiplayerPlayer",
+          "commit": "1d370b52f9eb",
+          "digest": "32ecfd454fa71f2e4edfe977f7c933c52c257275ea50e7e12ebfdb4aa7c28831"
+        }
+      ],
+      "responsibility": "force.lightning",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "Player Present and destruction",
+      "decision": "Present lightning only once per rendered frame. Start the cue on transition and release the native arc light on expiry, concealment, spectator state, death or destruction."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ForceHandPose",
+          "commit": "2ace422779ec",
+          "digest": "b2978f4a3c44b9accf4a71d6cb48813c5aa6524d8f03bb67655e76b33570e3e8"
+        },
+        {
+          "target": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::GestureTime",
+          "commit": "2ace422779ec",
+          "digest": "c89bffe1308c2eff76cc9a4d9814e2b9be24073af258d9cdcc3eda2bf80ee99f"
+        }
+      ],
+      "responsibility": "player.network-animation",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "UpdateAnimState and Present",
+      "decision": "Use the observed snapshot clock for incoming hand gestures and remote actors. Grip or lightning hold overrides ordinary gestures, with explicit knockdown and get-up deadline treatment."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::KnockDown",
+          "commit": "df2c68326c3d",
+          "digest": "4af94e49d647a72937b86bf58840414bea89fa0ff48cf929ce6698e474bcb9a6"
+        }
+      ],
+      "responsibility": "player.get-up",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ForceKickFlip and ReleaseDuel",
+      "decision": "Set the common knockdown hand state through a 1100ms recovery deadline."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::PickupBinoculars",
+          "commit": "f18c209da91b",
+          "digest": "74657afb787ca86ca82b27c3e3586a2610b7e89c110545f52f2cfc430723bb44"
+        },
+        {
+          "target": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::PickupMedPack",
+          "commit": "c6e43600fa2f",
+          "digest": "cbe546be51ab02606e029bd2946b44d254e54b26e9acccd5cd8abc7c5f215f7e"
+        },
+        {
+          "target": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::PickupSentry",
+          "commit": "8222b613e3f5",
+          "digest": "af921e7afe4a894d46a0690632f1921888860ee08e7e1f9cb92970240a7a79d3"
+        }
+      ],
+      "responsibility": "weapon.mp-holdable-grant",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "idItem::GiveToPlayer and PickupArenaItem",
+      "decision": "Grant binoculars, medpac or sentry only on the server to live non-spectators. Reject duplicate inventory bits independently of prior deployment."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::PresentBinoculars",
+          "commit": "f18c209da91b",
+          "digest": "a905da9791622a32e779b0431239653fcaf897add3c8b292731beb272b7a6a6e"
+        }
+      ],
+      "responsibility": "weapon.binoculars",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ScopeZoom",
+      "decision": "Translate the predicted binocular toggle to native FOV 40 on entry and a 100ms restoration on exit."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::PresentShock",
+          "commit": "9df065ccc8e8",
+          "digest": "73f05ee4f34c095ddbbcfee135ef376086fc0f7416ccab7d043c0dd92b1ce7db"
+        }
+      ],
+      "responsibility": "force.lightning",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "Present",
+      "decision": "Seed shock presentation by frame, slot and life and clear the presentation deadline after electrification ends."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::SaberBusy",
+          "commit": "b9b6668de4ac",
+          "digest": "04fd7bcf03018384152734859f449612b4aaeb6c27537aa8b8b8af2c6fe79480"
+        }
+      ],
+      "responsibility": "saber.throw",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "RunSaberThrow",
+      "decision": "Keep the saber busy during flight, attack cooldown or any bound phase even when the previous deadline expires before the next phase binds."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::SentryExplosion",
+          "commit": "87ca3c616280",
+          "digest": "2e50aac64493f7925551f4a98e7575db3013c33a4570d4451a10fddcbecbb1ea"
+        }
+      ],
+      "responsibility": "weapon.sentry",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ClientReceiveEvent",
+      "decision": "Suppress repeated sentry explosions by spawn ID and present native effect and sound at the replicated position."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::SetWeaponReserve",
+          "commit": "0bc06fe402f3",
+          "digest": "f99e4b8c52f3331b579359ab0916507f3c15e58bd2a99c7a6daa987a41d89ac8"
+        },
+        {
+          "target": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::WeaponReserve",
+          "commit": "0bc06fe402f3",
+          "digest": "b4177ad3c4efd00568ecc8310db02d7d9382b0112d7a2aade2f5e07713e33815"
+        }
+      ],
+      "responsibility": "weapon.pickup",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "SpawnToPoint, PickupArenaItem and BotHasAssociated",
+      "decision": "Read and write slots one and eight through native inventory ammo classes and other MP reserves through the arsenal spawn keys."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::Spawn",
+          "commit": "c3de26e9d958",
+          "digest": "8f7211fc6eb852f882a6fe43f7c9493d81d0bd81912abe948cd1aa9a943f099a"
+        }
+      ],
+      "responsibility": "bots.roster",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "jkxMultiplayerPlayer::Spawn",
+      "decision": "Resolve voice declarations for player_bot_ models, copy snd_ entries and warn on missing profiles. This applies to the Academy-prefixed bot model names too."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/Player.h:BotState",
+          "commit": "0fb5847c4144",
+          "digest": "a8501edf74ee69d00b7a6df753794704e2ba1b085c8c52c6a875dcde677c53e6"
+        },
+        {
+          "target": "src/game/jkx/mp/Player.h:HasForceBoon",
+          "commit": "0fb5847c4144",
+          "digest": "a68cc988488c085f2d053c40e3934e82aceb4437be077cbe12811ac3e461eb2a"
+        },
+        {
+          "target": "src/game/jkx/mp/Player.h:HasPortableShield",
+          "commit": "174c3f3983ae",
+          "digest": "19724997a2149745d8b884a7e860ec3d9f9a7178a2341262c9519fc0a1313e45"
+        },
+        {
+          "target": "src/game/jkx/mp/Player.h:HasSeeker",
+          "commit": "5c635126c774",
+          "digest": "0808b6a8673cdc5e2857126958662d4561360551fa64e75a7881c836bb36fbfc"
+        },
+        {
+          "target": "src/game/jkx/mp/Player.h:SeekerActive",
+          "commit": "b6bee9ea61e3",
+          "digest": "e034880bb9b3bc8e11dd0056c430a9ed738119a76728f0d4ec409583e5b26702"
+        }
+      ],
+      "responsibility": "bots.goal-items",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "BotHasAssociated",
+      "decision": "Consult current player inventory for shield and seeker possession and distinguish active Force Boon and drone deadlines for item pursuit."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/Player.h:HasDetPackPlanted",
+          "commit": "5d31eb15bd45",
+          "digest": "14f9e0a9d976c3a8d01ca26abe07a4bc277e2e4ebea9bc31afd3fb9f9f29ee14"
+        }
+      ],
+      "responsibility": "weapon.depletion",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "HasDetPacks",
+      "decision": "Expose replicated planted-pack state to selection checks even when reserve ammo is exhausted."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/Player.h:RecordSaberGuard",
+          "commit": "94fc24a2b7d5",
+          "digest": "fe9a37370dbc851756068cbd8568ea151005820631ddfc755fd3a7148a692db0"
+        }
+      ],
+      "responsibility": "player.network-animation",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "PlayBladeReaction and WriteToSnapshot",
+      "decision": "Store the actual guard clip and reaction time for remote pose reconstruction."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/Player.h:RecordSaberWound",
+          "commit": "876b2e7d14ed",
+          "digest": "d8d76b94a56052882fd3737ca475042127b32e5b880b72e87849d8a588125756"
+        }
+      ],
+      "responsibility": "saber.contact",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "PrepareDuelDamage and ReplaySaberWounds",
+      "decision": "Record pending client contact fraction before recoil updates. Academy tracks differentiated wounds while Outcast selects the blocked or hit deadline."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/Player.h:SaberDrawStyle",
+          "commit": "b9b6668de4ac",
+          "digest": "9fabaabaf25b46fd5effeb1fd967bc773423fa80c8c57182f4570c8e1b9f5498"
+        },
+        {
+          "target": "src/game/jkx/mp/SaberStyle.h:DrawLevel",
+          "commit": "b9b6668de4ac",
+          "digest": "6899f43278ef010dd9b4dc6bab25b3cedef8145431af17fad91529084b76d312"
+        }
+      ],
+      "responsibility": "saber.style-cycle",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "DrawHUDJK2 and jkxHudState",
+      "decision": "Display the queued style before the committed level so a deferred style change is visible."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/Player.h:SaberFlight",
+          "commit": "802191c94ea6",
+          "digest": "2781762a57341ef5f366f5ad3db74197dbc6746c0eeee08282d9616ee93f6d5b"
+        }
+      ],
+      "responsibility": "saber.flight-steering",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "PresentNetworkFlight",
+      "decision": "Expose the prediction-owned trajectory for presentation without advancing the saber a second time."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/Player.h:SaberTraceDamage",
+          "commit": "ee453430345c",
+          "digest": "313ac8fec596318b26becffc7687b48a3421bf0339655839b839f5cff2e00a1a"
+        }
+      ],
+      "responsibility": "saber.contact",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "jkxSaberMoveController::SubmitBlade",
+      "decision": "Dispatch damage to Academy phase-aware or Outcast wound policy. Keep a bounded local sweep history including the last endpoints and attack release to reconcile contacts."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/Player.h:ScopeLocked",
+          "commit": "7d34fdc76798",
+          "digest": "f5fcd4737ad1aaf46d3d37d1c9aa709cd152ede73cee0f4c767d5881f0e5033e"
+        }
+      ],
+      "responsibility": "weapon.disruptor",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "ProcessTrigger",
+      "decision": "Expose the predicted zoom lock to the disruptor firing gate."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/PlayerDefinition.h:MultiplayerPlayerDefinition",
+          "commit": "40d99a47667d",
+          "digest": "65ca8bc032ad8db75826d27182e75ebf90e1c54b9f2892267ea2d7847260580e"
+        }
+      ],
+      "responsibility": "modes.respawn",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "SpawnToPoint",
+      "decision": "Resolve player_academy_mp or player_outcast_mp from the runtime variant and preserve player_marine_mp for native fallback."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/PlayerDefinition.h:SpawnWeaponSlot",
+          "commit": "40d99a47667d",
+          "digest": "5540cd6cacb7760681f97e76711deb71298a97f164fd795ea3712341e5732767"
+        },
+        {
+          "target": "src/game/jkx/mp/PlayerDefinition.h:StartWithBryar",
+          "commit": "40d99a47667d",
+          "digest": "e2abbd135e67a912e175bb1b2424e9fa236e76da69a57e39beaaaca493af6559"
+        }
+      ],
+      "responsibility": "modes.respawn",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "SpawnToPoint",
+      "decision": "Academy prefers saber then Bryar and shifts the disabled pistol bit to four. Outcast prefers Bryar using bit three. Both fall back to slot 12 without either."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/RocketLock.h:Retain",
+          "commit": "24bac7ff03d5",
+          "digest": "05c92c0f2b53f823fe4ac6b9242eb1b8a1bd10d47f6a6ecc8573ab22449bef95"
+        }
+      ],
+      "responsibility": "weapon.rocket",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "UpdateRocketLockMP",
+      "decision": "Retain target lock for up to and including 500ms after sight loss."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/SaberStyle.h:Cycle",
+          "commit": "b9b6668de4ac",
+          "digest": "355c353b683fe1ee010e1c990d2b166b82408ae5f2fc87692eda270dc89b16c1"
+        },
+        {
+          "target": "src/game/jkx/mp/SaberStyle.h:Update",
+          "commit": "b9b6668de4ac",
+          "digest": "7c72be2957b18df22160923efc2ae419eeb86b7d6e3a774cfeb786e308f6f581"
+        }
+      ],
+      "responsibility": "saber.style-cycle",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ApplyImpulseCommand and Cycle",
+      "decision": "Advance from the queued or active level, wrap at offense rank, reject untrained cycling and commit the pending style only when free."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/SaberStyle.h:SpawnSaberStyleJK3MP",
+          "commit": "44bce91d90e3",
+          "digest": "8ea41cf821e152c0b227c63a32febe6ed4ca511d08a98b3ecdb4c4a0b7c42cb8"
+        }
+      ],
+      "responsibility": "saber.style-cycle",
+      "variants": [
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "SpawnSabersJK3MP",
+      "decision": "Clamp previous single style to Academy offense and default invalid preferences to fast."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/Seeing.h:SeeingDuration",
+          "commit": "6b9bf9d5b3f1",
+          "digest": "833780d2be62236c45966a481b207daf8b2ab5b44a2185df491ead8244f346d4"
+        }
+      ],
+      "responsibility": "force.seeing",
+      "variants": [
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ForceSeeingJK3MP",
+      "decision": "Grant ten seconds per trained Academy rank, zero outside one through three."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/TeamForce.h:CanUseTeamPower",
+          "commit": "5b35a8b294f3",
+          "digest": "9fa2d4e53b1a548d0a510a5bd8d57d21fb80b6c21679da986b32a6118d35eb52"
+        },
+        {
+          "target": "src/game/jkx/mp/TeamForce.h:TeamPowerCost",
+          "commit": "5b35a8b294f3",
+          "digest": "aa66b67b4e35ae0887e773a8f50fb4d7666b84af71061b7ac11953adb0a9657c"
+        },
+        {
+          "target": "src/game/jkx/mp/TeamForce.h:TeamPowerRadius",
+          "commit": "5b35a8b294f3",
+          "digest": "fca5ce8f4dfb7fa15afac48cd5dfb856479d1f127cd09bb491d66aa746557ee4"
+        }
+      ],
+      "responsibility": "force.team-power-scaling",
+      "variants": [
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ForceTeamPower and BotTeamPowerJK3",
+      "decision": "Both team powers require the passed deadline and a legal rank. Pay 50/33/25 by rank and search 256/384/512 units. This path is active only in Academy."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/TeamForce.h:TeamPowerAmount",
+          "commit": "5b35a8b294f3",
+          "digest": "9a4fd2a56f6b8222cada98b4d889b59c4550d73b2fca259e31a4c5b67d4338d6"
+        }
+      ],
+      "responsibility": "force.team-power-scaling",
+      "variants": [
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "ForceTeamPower",
+      "decision": "Scale the team heal or energy award by recipient count rather than rank. One gets 50, two get 33 each and larger groups get 25 each."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/ai/Bot.cpp:ProfileKey",
+          "commit": "bb1855eaf442",
+          "digest": "f4dfada705aaea0dc4e435a449d11a35dac258d20d766183e8e79ee617d34f32"
+        },
+        {
+          "target": "src/game/jkx/mp/ai/Bot.cpp:jkxBot::FindProfile",
+          "commit": "dcd9d6ca9527",
+          "digest": "5e57cc2683400b7cee0e1fc22f8df29b9d503a1ecfd25402e6a2f11ec4da65f8"
+        },
+        {
+          "target": "src/game/jkx/mp/ai/Bot.cpp:jkxBot::PlayerDefinition",
+          "commit": "bb1855eaf442",
+          "digest": "3127ba6db4e1dfac8ebb15bd80a0d52e15c510ae833ea1d24bfc8a7c9fadbcfe"
+        },
+        {
+          "target": "src/game/jkx/mp/ai/Bot.cpp:jkxBot::UsesRoster",
+          "commit": "bb1855eaf442",
+          "digest": "770b1281052a1322277cf8bc947f94701083af38cbb432ae024ba715672af056"
+        }
+      ],
+      "responsibility": "bots.roster",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "SelectProfile, SpawnPlayer and UsesArenaCommands",
+      "decision": "Limit retail roster lookup to JK MP sessions. Resolve title-specific bot and player declarations and normalize spaces only for Academy."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/ai/Bot.cpp:SaberFloor",
+          "commit": "1a8d7ea0766b",
+          "digest": "613eff693e27aa4e08dfd51cc5840b9a1a883d9e162f5203534fc7c59066a2a9"
+        }
+      ],
+      "responsibility": "bots.duel",
+      "variants": [
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "SaberCombatHandlingJK3",
+      "decision": "Trace a 30 by 30 by 56 hull down 4096 for Academy saber footwork and reject empty or immediate hits before adding the 24-unit floor offset."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/ai/Bot.cpp:jkxBot::ForClient",
+          "commit": "6cce1ca4d622",
+          "digest": "330511b5d27346905d59336dd0908d40a98f262938850e012e9a243b162ee142"
+        }
+      ],
+      "responsibility": "bots.frame",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "rvBot::Think",
+      "decision": "Provide a distinct bounded JKX command owner per native client slot."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/ai/Bot.cpp:jkxBot::UsesRoutes",
+          "commit": "efaf91ff9afc",
+          "digest": "434887d68fe1dd4a57e4719d71c875c46309c7e7ac4da236974f2573aa9fbbca"
+        }
+      ],
+      "responsibility": "bots.route-load",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "EnsureNavMesh and bot map initialization",
+      "decision": "Enable authored routes for Outcast even outside its arena command path. Academy follows arena command eligibility including Team, CTF and Duel."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/mp/hud/ClassicHud.cpp:RedTeam",
+          "commit": "827730f2258c",
+          "digest": "cbdb06dcec52c25362e826114e68d72a279c9329040ffc40f42f9d3b4ee8449c"
+        }
+      ],
+      "responsibility": "presentation.match-board",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "DrawMatch and DrawScoreboard",
+      "decision": "Interpret team zero as red for Academy and one for Outcast when drawing team standings."
     }
   ],
   "responsibilities": [
