@@ -646,8 +646,10 @@ Model capability determines valid joints and animation consumers independently o
 
 - **JK2SP** · applies · G_SetG2PlayerModelInfo checks G_StandardHumanoid when setting up Kyle and alternate models. `game/g_client.cpp:G_SetG2PlayerModel`, `game/g_client.cpp:G_StandardHumanoid`, `game/g_client.cpp:G_SetSkin`, `game/g_client.cpp:G_SetG2PlayerModelInfo`
 - **JK2MP** · applies · CG_RegisterClientModelname checks the model animation path against _humanoid/animation.cfg before accepting the client rig. `cgame/cg_players.c:CG_RegisterClientModelname`
+  - JKX `bfbc90e79` · partial · ExportBotRoster binds roster GLMs through _humanoid.gla, requires a .q3anims file and emits torso and leg channels inheriting kyle_saber_style_model (87021d5d5). Human player_outcast_mp inherits Kyle. UpdateModelSetup skips arbitrary Outcast client model registration and retail required-clip fallback. `player.humanoid-binding.mp.decision`
 - **JK3SP** · applies · G_StandardHumanoid gates bindings in G_SetG2PlayerModelInfo and slope pose selection. `game/g_client.cpp:G_StandardHumanoid`
-- **JK3MP** · applies · CG_RegisterClientModelname validates humanoid player media. CG_G2AnimEntModelLoad resolves a separate animation index for NPC models. `cgame/cg_players.c:CG_G2AnimEntModelLoad`
+- **JK3MP** · applies · CG_RegisterClientModelname validates humanoid player media. CG_G2AnimEntModelLoad resolves a separate animation index for NPC models. `cgame/cg_players.c:CG_RegisterClientModelname`, `cgame/cg_players.c:CG_G2AnimEntModelLoad`
+  - JKX `bfbc90e79` · partial · UpdateModelSetup resolves roster bodies and team skins. SetupGameModelJK3MP rejects missing voice, mesh or mismatched joint counts, names and parents before SetModel (571fe5c9d). This covers player and bot substitutions, separate from CG_G2AnimEntModelLoad selecting independent NPC animation libraries. Resolverator locates Character.inl at line 35 but returns no stable block for the validation body. Keep its three review axes pending. Also supports `player.network-appearance`. `player.humanoid-binding.mp.dispatch`
 
 Discovery evidence in [client rig discovery](jkx-combat-source-inventory.md#client-rig-discovery).
 
@@ -687,6 +689,7 @@ The airborne legs request depends on velocity in view space and existing Force j
 - **JK2MP** · excluded · Outcast MP lacks the Academy jetpack holdable and PM_JETPACK mode.
 - **JK3SP** · applies · PM_JetPackAnim compares lateral and forward speed while protecting a current Force jump. `game/bg_pmove.cpp:PM_JetPackAnim`
 - **JK3MP** · applies · PmoveSingle handles PM_JETPACK directly. Right and left commands take precedence over forward and back when continuing the airborne legs pose. `game/bg_pmove.c:PmoveSingle`
+  - JKX `bfbc90e79` · blocked · Retail g_active selects PM_JETPACK and PmoveSingle continues lateral-first flight poses. PlayerAnimation instead calls JumpPose for timed predicted jumpMove clips (abc7b9e54). The MP command and prediction state lack an active jetpack mode to drive sustained directional poses. Campaign rocket troopers are separate.
 
 Discovery evidence in [native movement discovery](jkx-player-source-inventory.md#native-movement-discovery).
 
