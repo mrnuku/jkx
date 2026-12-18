@@ -291,7 +291,7 @@ def require_bindings(register):
     for parent in register["responsibilities"]:
         for variant, row in parent["variants"].items():
             positive = [axis for axis, value in row["reconciliation"].items()
-                        if isinstance(value, dict) and value["result"] not in {"excluded", "missing"}]
+                        if isinstance(value, dict) and value["result"] not in {"excluded", "missing", "blocked"}]
             if not positive:
                 continue
             links = [link for link in parent.get("blockMap", [])
@@ -309,6 +309,17 @@ def prepare(sm, register, index):
     current = effective(register, report)
     current["_candidates"] = generate(sm, current, index)
     return current
+
+
+def unmapped_review(row):
+    if row.get("owner"):
+        return "pending"
+    review = row["reconciliation"]
+    if "pending" in review.values() or not set(row["status"].values()) <= {"missing", "blocked"}:
+        return "pending"
+    if "blocked" in row["status"].values():
+        return "blocked"
+    return "missing"
 
 
 def summary(register):
@@ -342,6 +353,16 @@ def summary(register):
                      ("explicit", "candidate", "ambiguous", "unmapped", "excluded")) + " |")
     lines += ["", "Each row counts responsibilities once. An explicit range can cover only part of one decision. "
               "Candidates include owner-only suggestions. No candidate changes implementation or review scores.", ""]
+    lines += ["### Unmapped review", "",
+              "The three columns partition the unmapped total above. Pending means at least one axis still needs "
+              "review. Reviewed rows with any blocked outcome count once under blocked. Neither category of "
+              "completed review gives implementation credit.", "",
+              "| Variant | Reviewed missing | Reviewed blocked | Pending |", "|---|---:|---:|---:|"]
+    for variant in sorted(candidates["summary"]):
+        counts = Counter(row["review"] for row in candidates["rows"]
+                         if row["variant"] == variant and row["state"] == "unmapped")
+        lines.append(f'| {variant} | {counts["missing"]} | {counts["blocked"]} | {counts["pending"]} |')
+    lines.append("")
     for item in report["affected"]:
         lines.append(f'- {item["variant"]} {item["id"]} · pending {", ".join(item["axes"])} '
                      f'via {" → ".join(item["chain"])} · runtime requalification required')

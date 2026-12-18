@@ -71,10 +71,12 @@ def generate(sm, register, index):
     locations = {}
     wanted = defaultdict(set)
     rows = []
+    reviews = {}
     for parent in register["responsibilities"]:
         for v, record in parent["variants"].items():
             sources = [sm.retail_root(v, name) + name for name in record.get("source", [])]
             owner = record.get("owner")
+            reviews[parent["id"], v] = record
             explicit = [m["id"] for m in parent.get("blockMap", []) if v[:3] in m and v.endswith(m["mode"])
                         and v in m.get("variants", [v])]
             for symbol in sources + ([owner] if owner else []):
@@ -103,6 +105,8 @@ def generate(sm, register, index):
         status = ("excluded" if row["excluded"] else "explicit" if row["explicit"] else
                   "unmapped" if not targets else "ambiguous" if tied else "candidate")
         row["state"] = status
+        if status == "unmapped":
+            row["review"] = blocks.unmapped_review(reviews[row["id"], row["variant"]])
         summary[row["variant"]][status] += 1
     lookup = {(r["id"], r["variant"]): r for r in rows}
     for row in rows:

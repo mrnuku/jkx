@@ -277,6 +277,9 @@ def reconciliation(row, index, label):
             results[axis] = entry
             continue
         allowed = {"excluded"} if "excluded" in row else AXES[axis]
+        if not row.get("owner") and "blocked" in row.get("status", {}).values() and (
+                set(row["status"].values()) <= {"blocked", "missing"}):
+            allowed = allowed | {"blocked"}
         require(isinstance(entry, dict) and entry.get("result") in allowed, f"Invalid {axis} result {label}")
         fields = {"result", "notes", "evidence"}
         if axis == "structure" and "excluded" not in row:
@@ -294,7 +297,8 @@ def reconciliation(row, index, label):
             merged = len(targets) > len(set(targets))
             shape = ("missing" if not targets else "mixed" if (split and merged) or not all(bindings.values())
                      else "split" if split else "merged" if merged else "direct")
-            require(entry["result"] == shape or (entry["result"] == "native" and all(bindings.values())),
+            require(entry["result"] == shape or (entry["result"] == "native" and all(bindings.values()))
+                    or (entry["result"] == "blocked" and not targets),
                     f"Binding shape mismatch {label}")
         require(entry.keys() == fields and isinstance(entry["notes"], str) and entry["notes"].strip()
                 and isinstance(entry["evidence"], str) and "#" in entry["evidence"], f"Missing {axis} evidence {label}")
@@ -553,9 +557,12 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
                   "Each axis starts as `pending`. Replace only reviewed axes with an object containing "
                   "`result`, `notes` and an `evidence` report heading (file.md#anchor). "
                   "For excluded rows confirm the exclusion with result `excluded`. Reopen a review by resetting "
-                  "that axis to `pending`.", "",
+                  "that axis to `pending`. For an ownerless blocked outcome, use `blocked` only on axes with "
+                  "an evidenced dependency preventing comparison. Identify the dependency and the unavailable "
+                  "decision in the notes. Leave uninvestigated axes pending.", "",
                   "- **Structure** adds `bindings` mapping every source symbol to an array of resolved JKX or SDK "
-                  "symbols. Use direct, split, merged, mixed, native or missing. An empty array records a missing path.",
+                  "symbols. Use direct, split, merged, mixed, native or missing. Empty arrays on a blocked structure "
+                  "record unavailable bindings without asserting absence.",
                   "- **Call tree** records matched, adapted, different or missing. Compare ordered calls, title dispatch, "
                   "early returns and state changes against the release and clean OpenJK.",
                   "- **Behavior** records matched, partial, different or missing. Account for each outcome and distinguish "
