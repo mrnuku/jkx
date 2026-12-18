@@ -1278,12 +1278,16 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review jedi-destroyer
 
-- **JK3SP** · Commit the Cultist Destroyer to a terminal attack · implemented · `src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::DestroyerAttackJK3`. ThinkNPC sends an equipped Destroyer into continuous Rage, chases outside commitment range and disables damage on the Rage clip. InSpecialMoveJK3 resolves its guarded terminal event once at expiry. The primary owner lacks a confirmed clangd block. [Prior evidence](#reverse-jedi-destroyer)
+- **JK3SP** · Commit the Cultist Destroyer to a terminal attack · implemented · `src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::DestroyerAttackJK3`. ThinkNPC sends an equipped Destroyer into continuous Rage, chases outside commitment range and disables damage on the Rage clip. InSpecialMoveJK3 resolves its guarded terminal event once at expiry. Bound through `jedi.destroyer.sp.inline`. [Prior evidence](#reverse-jedi-destroyer)
+  - JK3SP · mixed · adapted. ThinkNPC dispatches a Destroyer before ordinary dueling. DestroyerAttackJK3 starts Rage, approaches and disables damage on commitment. InSpecialMoveJK3 delegates the guarded terminal event to DestroyerFinishJK3.
+  - `Jedi_CultistDestroyer → CultistDestroyer / Jedi_CombatDistance → DestroyerAttackJK3 / Jedi_AttackDecide → DestroyerAttackJK3 / Jedi_InSpecialMove → InSpecialMoveJK3, DestroyerFinishJK3`
 - **JK3MP** · Commit the Cultist Destroyer to a terminal attack · blocked. Campaign NPC activation rejects MP. No server Cultist Destroyer enters a terminal Rage state through the bot command path. [Prior evidence](#reverse-jedi-destroyer)
 
 ### Review jedi-kyle-grab
 
-- **JK3SP** · Gate boss Kyle's grab attempt by actor state and opponent reach · implemented · `src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::TrySpecialJK3`. CombatDistance calls TrySpecialJK3 (105c97c93) for grounded boss Kyle, gating grab by reach, opponent eligibility, attack deadline and chance. InSpecialMoveJK3 checks hand contact again before pairing. The primary owner lacks a confirmed clangd block. [Prior evidence](#reverse-jedi-kyle-grab)
+- **JK3SP** · Gate boss Kyle's grab attempt by actor state and opponent reach · implemented · `src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::TrySpecialJK3`. CombatDistance calls TrySpecialJK3 (105c97c93) for grounded boss Kyle, gating grab by reach, opponent eligibility, attack deadline and chance. InSpecialMoveJK3 checks hand contact again before pairing. Bound through `jedi.kyle-grab.sp.inline`. [Prior evidence](#reverse-jedi-kyle-grab)
+  - JK3SP · direct · adapted. CombatDistance checks taunt and Grip before TrySpecialJK3. Ground, reach, deadline and chance gate the attempt. KyleCanDoGrab checks the victim again at hand contact.
+  - `Kyle_CanDoGrab → KyleCanDoGrab / Kyle_TryGrab → TrySpecialJK3 / Jedi_CombatDistance → CombatDistance`
 
 ### Review jedi-power-arbitration
 
@@ -1305,11 +1309,15 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review jedi-scepter-contact
 
-- **JK3SP** · Resolve Tavion's autonomous Scepter contact during the held attack · partial · `src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::ScepterDamageJK3`. InSpecialMoveJK3 schedules ScepterDamageJK3 on active hold frames from the offhand flash socket. The native trace and behavior cadence do not establish all retail sampling and hit windows. The primary owner lacks a confirmed clangd block. [Prior evidence](#reverse-jedi-scepter-contact)
+- **JK3SP** · Resolve Tavion's autonomous Scepter contact during the held attack · partial · `src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::ScepterDamageJK3`. InSpecialMoveJK3 schedules ScepterDamageJK3 on active hold frames from the offhand flash socket. The native trace and behavior cadence do not establish all retail sampling and hit windows. Bound through `jedi.scepter-contact.sp.inline`. [Prior evidence](#reverse-jedi-scepter-contact)
+  - JK3SP · direct · adapted. InSpecialMoveJK3 dispatches slam and hold separately. ScepterDamageJK3 samples the offhand flash using a native trace. Full timing equivalence remains unverified.
+  - `Tavion_ScepterDamage → ScepterDamageJK3 / Jedi_InSpecialMove → InSpecialMoveJK3`
 
 ### Review jedi-special-phase
 
-- **JK3SP** · Let committed special animations preempt ordinary duel decisions · partial · `src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::InSpecialMoveJK3`. ThinkNPC checks InSpecialMoveJK3 before ordinary dueling, holding committed grabs, Scepter phases and Destroyer attacks. This registry does not establish every authored special-animation branch. The primary owner lacks a confirmed clangd block. [Prior evidence](#reverse-jedi-special-phase)
+- **JK3SP** · Let committed special animations preempt ordinary duel decisions · partial · `src/game/jkx/jk3sp/ai/JediSpecial.inl:jkxJedi::InSpecialMoveJK3`. ThinkNPC checks InSpecialMoveJK3 before ordinary dueling, holding committed grabs, Scepter phases and Destroyer attacks. This registry does not establish every authored special-animation branch. Bound through `jedi.special-phase.sp.inline`. [Prior evidence](#reverse-jedi-special-phase)
+  - JK3SP · direct · adapted. ThinkNPC tests an existing special before tactical arbitration. InSpecialMoveJK3 holds the active phase or releases interrupted ownership. Other retail special animations remain outside the verified subset.
+  - `Jedi_InSpecialMove → InSpecialMoveJK3 / NPC_BSJedi_Default → ThinkNPC`
 - **JK3MP** · Let committed special animations preempt ordinary duel decisions · blocked. Server NPC special-animation takeover requires an active Jedi NPC. Multiplayer saber command restrictions cannot run NPC_BSJedi_Default. [Prior evidence](#reverse-jedi-special-phase)
 
 ### Review jedi-support-jump
