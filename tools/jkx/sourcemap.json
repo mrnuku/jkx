@@ -9565,24 +9565,13 @@
             {
               "symbol": "src/tools/q3converter/Q3Map.cpp:WriteCollisionMap",
               "descriptor": {
-                "file": "src/tools/q3converter/Q3Map.cpp",
-                "function": "q3converter::WriteCollisionMap",
-                "usr": "c:@N@q3converter@F@WriteCollisionMap#&1$@N@q3converter@S@bspView_t#I#&$@S@idFile#&1$@N@q3converter@S@mapSettings_t#&$@N@q3converter@S@mapReport_t#",
-                "kind": "For",
+                "after": "ca2421f7bd7ea064f7f41c4db17a4f5d78cc1c749ae0e58a3e9a75e398819e09",
+                "before": "e27c426aaef13613a7615f2a6f6f463e959537bacec1f7f340a41414eed80796",
+                "column": 2,
                 "context": [
                   "Function",
                   "Compound"
                 ],
-                "line": 3919,
-                "column": 2,
-                "endLine": 3996,
-                "endColumn": 3,
-                "provisional": false,
-                "fingerprint": "bb00a57a20762b838ca08a851e969f82dc2a48eeb1c528d0b2eec8516eb46f3c",
-                "structure": "e6428e5505ec1eed9d33693d45086dd49532070c11e2a78b5067ff718fe7222c",
-                "before": "e27c426aaef13613a7615f2a6f6f463e959537bacec1f7f340a41414eed80796",
-                "after": "ca2421f7bd7ea064f7f41c4db17a4f5d78cc1c749ae0e58a3e9a75e398819e09",
-                "guards": [],
                 "dependencies": [
                   {
                     "kind": "DeclRef",
@@ -9902,6 +9891,121 @@
                   {
                     "kind": "DeclRef",
                     "name": "start",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "academyScene",
+                    "usr": "c:@N@q3converter@S@mapSettings_t@FI@academyScene"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "settings",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "multiplayerArena",
+                    "usr": "c:@N@q3converter@S@mapSettings_t@FI@multiplayerArena"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "settings",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Scalar",
+                    "usr": "c:@N@q3converter@S@entityView_t@F@Scalar#I#*1C#&f#&b#1"
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "entities",
+                    "usr": "c:@N@q3converter@S@mapSettings_t@FI@entities"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "settings",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "sourceEntity",
+                    "usr": "c:@N@q3converter@S@mapStart_t@FI@sourceEntity"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "start",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "flags",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "found",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "found",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "flags",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "flags",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "flags",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "flags",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "error",
+                    "usr": "c:@N@q3converter@S@mapReport_t@FI@error"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "report",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "MAP_BAD_INPUT",
+                    "usr": "c:@N@q3converter@E@mapError_t@MAP_BAD_INPUT"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "found",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "flags",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "Member",
+                    "name": "Text",
+                    "usr": "c:Q3Map.cpp@N@q3converter@aN@S@mapWriter_t@F@Text#*1C#"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "out",
                     "usr": ""
                   },
                   {
@@ -10359,8 +10463,839 @@
                     "name": "report",
                     "usr": ""
                   }
-                ]
+                ],
+                "endColumn": 3,
+                "endLine": 4008,
+                "file": "src/tools/q3converter/Q3Map.cpp",
+                "fingerprint": "eb78065473a0aa4afbda6015fe1d81e2cc69dc75218ec1b29a9f0b80b8ba1f52",
+                "function": "q3converter::WriteCollisionMap",
+                "guards": [],
+                "kind": "For",
+                "line": 3919,
+                "provisional": false,
+                "structure": "966a154840a24cfaa31473d904782a59fe5c2d9d1a2bbea7ba461273249a7d17",
+                "usr": "c:@N@q3converter@F@WriteCollisionMap#&1$@N@q3converter@S@bspView_t#I#&$@S@idFile#&1$@N@q3converter@S@mapSettings_t#&$@N@q3converter@S@mapReport_t#"
               }
+            }
+          ],
+          "history": [
+            {
+              "notes": "Reviewed 7d990b519. New KEEP_PREV read is campaign-only. Multiplayer start classes, team activation and group output remain unchanged in the native RBSP fixture.",
+              "evidence": "jkx-modes-source-inventory.md#siege-spawn-groups",
+              "impacts": [
+                {
+                  "axes": [
+                    "behavior",
+                    "callTree",
+                    "structure"
+                  ],
+                  "chain": [
+                    "modes.siege-round.mp.8"
+                  ],
+                  "id": "modes.siege-round",
+                  "runtime": true,
+                  "variant": "jk3mp"
+                }
+              ],
+              "previous": [
+                {
+                  "file": "src/tools/q3converter/Q3Map.cpp",
+                  "function": "q3converter::WriteCollisionMap",
+                  "usr": "c:@N@q3converter@F@WriteCollisionMap#&1$@N@q3converter@S@bspView_t#I#&$@S@idFile#&1$@N@q3converter@S@mapSettings_t#&$@N@q3converter@S@mapReport_t#",
+                  "kind": "For",
+                  "context": [
+                    "Function",
+                    "Compound"
+                  ],
+                  "line": 3919,
+                  "column": 2,
+                  "endLine": 3996,
+                  "endColumn": 3,
+                  "provisional": false,
+                  "fingerprint": "bb00a57a20762b838ca08a851e969f82dc2a48eeb1c528d0b2eec8516eb46f3c",
+                  "structure": "e6428e5505ec1eed9d33693d45086dd49532070c11e2a78b5067ff718fe7222c",
+                  "before": "e27c426aaef13613a7615f2a6f6f463e959537bacec1f7f340a41414eed80796",
+                  "after": "ca2421f7bd7ea064f7f41c4db17a4f5d78cc1c749ae0e58a3e9a75e398819e09",
+                  "guards": [],
+                  "dependencies": [
+                    {
+                      "kind": "DeclRef",
+                      "name": "i",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "startCount",
+                      "usr": "c:@N@q3converter@S@mapSettings_t@FI@startCount"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "settings",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "i",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "Poll",
+                      "usr": "c:Q3Map.cpp@N@q3converter@aN@F@Poll#&1$@N@q3converter@S@mapSettings_t#&$@N@q3converter@S@mapReport_t#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "settings",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "report",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "starts",
+                      "usr": "c:@N@q3converter@S@mapSettings_t@FI@starts"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "settings",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "i",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "PlayerStartClass",
+                      "usr": "c:@N@q3converter@F@PlayerStartClass#&1$@N@q3converter@S@entityView_t#I#b#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "entities",
+                      "usr": "c:@N@q3converter@S@mapSettings_t@FI@entities"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "settings",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "sourceEntity",
+                      "usr": "c:@N@q3converter@S@mapStart_t@FI@sourceEntity"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "start",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "academyScene",
+                      "usr": "c:@N@q3converter@S@mapSettings_t@FI@academyScene"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "settings",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "multiplayerArena",
+                      "usr": "c:@N@q3converter@S@mapSettings_t@FI@multiplayerArena"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "settings",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "classname",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "error",
+                      "usr": "c:@N@q3converter@S@mapReport_t@FI@error"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "report",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "MAP_BAD_INPUT",
+                      "usr": "c:@N@q3converter@E@mapError_t@MAP_BAD_INPUT"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Text",
+                      "usr": "c:Q3Map.cpp@N@q3converter@aN@S@mapWriter_t@F@Text#*1C#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "out",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "Icmp",
+                      "usr": "c:@S@idStr"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "classname",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "siegeRed",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "Icmp",
+                      "usr": "c:@S@idStr"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "classname",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "siegeStart",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "Icmpn",
+                      "usr": "c:@S@idStr"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "classname",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Text",
+                      "usr": "c:Q3Map.cpp@N@q3converter@aN@S@mapWriter_t@F@Text#*1C#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "out",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "teamStart",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "classname",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "teamStart",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Text",
+                      "usr": "c:Q3Map.cpp@N@q3converter@aN@S@mapWriter_t@F@Text#*1C#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "out",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Text",
+                      "usr": "c:Q3Map.cpp@N@q3converter@aN@S@mapWriter_t@F@Text#*1C#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "out",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "siegeStart",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "siegeRed",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "classname",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Text",
+                      "usr": "c:Q3Map.cpp@N@q3converter@aN@S@mapWriter_t@F@Text#*1C#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "out",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Text",
+                      "usr": "c:Q3Map.cpp@N@q3converter@aN@S@mapWriter_t@F@Text#*1C#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "out",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "classname",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Text",
+                      "usr": "c:Q3Map.cpp@N@q3converter@aN@S@mapWriter_t@F@Text#*1C#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "out",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Text",
+                      "usr": "c:Q3Map.cpp@N@q3converter@aN@S@mapWriter_t@F@Text#*1C#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "out",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Integer",
+                      "usr": "c:Q3Map.cpp@N@q3converter@aN@S@mapWriter_t@F@Integer#I#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "out",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "sourceEntity",
+                      "usr": "c:@N@q3converter@S@mapStart_t@FI@sourceEntity"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "start",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Text",
+                      "usr": "c:Q3Map.cpp@N@q3converter@aN@S@mapWriter_t@F@Text#*1C#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "out",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Integer",
+                      "usr": "c:Q3Map.cpp@N@q3converter@aN@S@mapWriter_t@F@Integer#I#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "out",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "sourceEntity",
+                      "usr": "c:@N@q3converter@S@mapStart_t@FI@sourceEntity"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "start",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "siegeStart",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Scalar",
+                      "usr": "c:@N@q3converter@S@entityView_t@F@Scalar#I#*1C#&f#&b#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "entities",
+                      "usr": "c:@N@q3converter@S@mapSettings_t@FI@entities"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "settings",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "sourceEntity",
+                      "usr": "c:@N@q3converter@S@mapStart_t@FI@sourceEntity"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "start",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "disabled",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "found",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "error",
+                      "usr": "c:@N@q3converter@S@mapReport_t@FI@error"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "report",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "MAP_BAD_INPUT",
+                      "usr": "c:@N@q3converter@E@mapError_t@MAP_BAD_INPUT"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "found",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "disabled",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "disabled",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Text",
+                      "usr": "c:Q3Map.cpp@N@q3converter@aN@S@mapWriter_t@F@Text#*1C#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "out",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnGroup",
+                      "usr": "c:@N@q3converter@S@mapStart_t@FI@spawnGroup"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "start",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Text",
+                      "usr": "c:Q3Map.cpp@N@q3converter@aN@S@mapWriter_t@F@Text#*1C#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "out",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Text",
+                      "usr": "c:Q3Map.cpp@N@q3converter@aN@S@mapWriter_t@F@Text#*1C#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "out",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnGroup",
+                      "usr": "c:@N@q3converter@S@mapStart_t@FI@spawnGroup"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "start",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "academyScene",
+                      "usr": "c:@N@q3converter@S@mapSettings_t@FI@academyScene"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "settings",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "multiplayerArena",
+                      "usr": "c:@N@q3converter@S@mapSettings_t@FI@multiplayerArena"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "settings",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "teamStart",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "restrictions",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Scalar",
+                      "usr": "c:@N@q3converter@S@entityView_t@F@Scalar#I#*1C#&f#&b#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "entities",
+                      "usr": "c:@N@q3converter@S@mapSettings_t@FI@entities"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "settings",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "sourceEntity",
+                      "usr": "c:@N@q3converter@S@mapStart_t@FI@sourceEntity"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "start",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "key",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "value",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "found",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "error",
+                      "usr": "c:@N@q3converter@S@mapReport_t@FI@error"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "report",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "MAP_BAD_INPUT",
+                      "usr": "c:@N@q3converter@E@mapError_t@MAP_BAD_INPUT"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "found",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "value",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "value",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Text",
+                      "usr": "c:Q3Map.cpp@N@q3converter@aN@S@mapWriter_t@F@Text#*1C#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "out",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Text",
+                      "usr": "c:Q3Map.cpp@N@q3converter@aN@S@mapWriter_t@F@Text#*1C#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "out",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "key",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Text",
+                      "usr": "c:Q3Map.cpp@N@q3converter@aN@S@mapWriter_t@F@Text#*1C#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "out",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Text",
+                      "usr": "c:Q3Map.cpp@N@q3converter@aN@S@mapWriter_t@F@Text#*1C#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "out",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "axis",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "axis",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "axis",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Text",
+                      "usr": "c:Q3Map.cpp@N@q3converter@aN@S@mapWriter_t@F@Text#*1C#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "out",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Scalar",
+                      "usr": "c:Q3Map.cpp@N@q3converter@aN@S@mapWriter_t@F@Scalar#f#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "out",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "origin",
+                      "usr": "c:@N@q3converter@S@mapStart_t@FI@origin"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "start",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "axis",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Text",
+                      "usr": "c:Q3Map.cpp@N@q3converter@aN@S@mapWriter_t@F@Text#*1C#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "out",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "axis",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "axis",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "axis",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Text",
+                      "usr": "c:Q3Map.cpp@N@q3converter@aN@S@mapWriter_t@F@Text#*1C#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "out",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Scalar",
+                      "usr": "c:Q3Map.cpp@N@q3converter@aN@S@mapWriter_t@F@Scalar#f#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "out",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "rotation",
+                      "usr": "c:@N@q3converter@S@mapStart_t@FI@rotation"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "start",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "axis",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "jk2Campaign",
+                      "usr": "c:@N@q3converter@S@mapSettings_t@FI@jk2Campaign"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "settings",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "academyScene",
+                      "usr": "c:@N@q3converter@S@mapSettings_t@FI@academyScene"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "settings",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "campaignTarget",
+                      "usr": "c:@N@q3converter@S@mapStart_t@FI@campaignTarget"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "start",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Text",
+                      "usr": "c:Q3Map.cpp@N@q3converter@aN@S@mapWriter_t@F@Text#*1C#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "out",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Text",
+                      "usr": "c:Q3Map.cpp@N@q3converter@aN@S@mapWriter_t@F@Text#*1C#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "out",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "campaignTarget",
+                      "usr": "c:@N@q3converter@S@mapStart_t@FI@campaignTarget"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "start",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Text",
+                      "usr": "c:Q3Map.cpp@N@q3converter@aN@S@mapWriter_t@F@Text#*1C#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "out",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "playerStarts",
+                      "usr": "c:@N@q3converter@S@mapReport_t@FI@playerStarts"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "report",
+                      "usr": ""
+                    }
+                  ]
+                }
+              ]
             }
           ]
         },
