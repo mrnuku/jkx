@@ -44577,7 +44577,6 @@
         "jk2mp/cgame/cg_players.c:CG_CopyClientInfoModel",
         "jk2mp/cgame/cg_players.c:CG_LoadClientInfo",
         "jk2mp/cgame/cg_players.c:CG_NewClientInfo",
-        "jk2mp/cgame/cg_players.c:CG_RegisterClientModelname",
         "jk3mp/cgame/cg_players.c:CG_ColorFromInt",
         "jk3mp/cgame/cg_players.c:CG_ColorFromString",
         "jk3mp/cgame/cg_players.c:CG_CopyClientInfoModel",
@@ -55043,7 +55042,6 @@
         "jk2sp/game/g_navigator.cpp:CNavigator::AddFailedNode",
         "jk2sp/game/g_navigator.cpp:CNavigator::CheckAllFailedEdges",
         "jk2sp/game/g_navigator.cpp:CNavigator::CheckBlockedEdges",
-        "jk2sp/game/g_navigator.cpp:CNavigator::CheckFailedEdge",
         "jk2sp/game/g_navigator.cpp:CNavigator::CheckFailedNodes",
         "jk2sp/game/g_navigator.cpp:CNavigator::ClearAllFailedEdges",
         "jk2sp/game/g_navigator.cpp:CNavigator::ClearFailedEdge",
@@ -56468,6 +56466,24 @@
       "evidence": "jkx-presentation-source-inventory.md#scope-presentation-client-notetrack",
       "definitions": [
         "jk3sp/cgame/cg_ents.cpp:CG_ROFF_NotetrackCallback"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "npc.route-clearance",
+      "reason": "G_RunFrame polls failed edges. CheckFailedEdge retries a hull test after the deadline and allows the graph to recover without a scripted removal notification. Also supports npc.route-clearance. Cache failed nodes and edges and recheck traversal before permitting reuse.",
+      "evidence": "jkx-npc-source-inventory.md#scope-npc-route-clearance",
+      "definitions": [
+        "jk2sp/game/g_navigator.cpp:CNavigator::CheckFailedEdge"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "parent": "player.humanoid-binding",
+      "reason": "CG_RegisterClientModelname checks the model animation path against _humanoid/animation.cfg before accepting the client rig. Also supports player.network-appearance. Decode client skin and color choices, apply surface overrides and register or reuse the requested multiplayer model.",
+      "evidence": "jkx-player-source-inventory.md#scope-player-humanoid-binding",
+      "definitions": [
+        "jk2mp/cgame/cg_players.c:CG_RegisterClientModelname"
       ]
     }
   ],
@@ -1006013,9 +1006029,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Trace the original waypoint blocker removal path for an equivalent graph update.",
+          "source": [
+            "game/g_navigator.cpp:CNavigator::CheckFailedEdge"
+          ],
+          "notes": "G_RunFrame polls failed edges. CheckFailedEdge retries a hull test after the deadline and allows the graph to recover without a scripted removal notification.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1006053,9 +1006070,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check the MP navigator boundary for equivalent removal notifications.",
+          "source": [
+            "game/g_main.c:G_RunFrame"
+          ],
+          "notes": "G_RunFrame calls Nav_CheckAllFailedEdges. The server navigator checks PVS and traces the edge with the actor hull before clearing a failure.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1006078,13 +1006096,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check whether Outcast persists danger per route beyond the local alert interval.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The navigator retries failed edges and nodes. Alert events do not accumulate a per-actor danger cost on route segments."
         },
         "jk2mp": {
           "reference": "jkx-npc-source-inventory.md#scope-npc-route-danger",
@@ -1006118,13 +1006130,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Trace MP path cost consumers for retained danger per actor.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The server tracks failed edges. dangerTime feeds enemy awareness after hostile actions and does not decay a route cost for individual actors."
         }
       }
     },
@@ -1006255,9 +1006261,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Compare the SP reflection direction and ownership branches with MP deflection before merging.",
+          "source": [
+            "game/g_missile.cpp:G_ReflectMissile"
+          ],
+          "notes": "G_MissileImpact calls G_ReflectMissile. After choosing a return direction the latter preserves the original shooter and transfers eligible projectiles to the reflector. Guard selection remains under saber.bolt-guard.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1006286,9 +1006293,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Compare the SP reflection direction and ownership branches with MP deflection before merging.",
+          "source": [
+            "game/g_missile.cpp:G_ReflectMissile"
+          ],
+          "notes": "G_MissileImpact calls G_ReflectMissile. After choosing a return direction the latter preserves the original shooter and transfers eligible projectiles to the reflector. Guard selection remains under saber.bolt-guard.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1007067,13 +1007075,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Verify campaign deployable placement and item retention on failed traces.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Campaign inventory supports sentry deployment and shield replenishment. There is no portable barrier item with a placement trace or failed-use refund."
         },
         "jk2mp": {
           "reference": "jkx-weapon-source-inventory.md#scope-weapon-portable-shield",
@@ -1007098,13 +1007100,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Verify campaign deployable placement and item retention on failed traces.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Campaign inventory supports sentry deployment and shield replenishment. There is no portable barrier item with a placement trace or failed-use refund."
         },
         "jk3mp": {
           "reference": "jkx-weapon-source-inventory.md#scope-weapon-portable-shield",
@@ -1009733,9 +1009729,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check the fixed MP skeleton contract and client model validation before sharing the SP capability decision.",
+          "source": [
+            "cgame/cg_players.c:CG_RegisterClientModelname"
+          ],
+          "notes": "CG_RegisterClientModelname checks the model animation path against _humanoid/animation.cfg before accepting the client rig.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1009764,9 +1009761,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check player and NPC local animation indices against multiplayer rig acceptance.",
+          "source": [
+            "cgame/cg_players.c:CG_G2AnimEntModelLoad"
+          ],
+          "notes": "CG_RegisterClientModelname validates humanoid player media. CG_G2AnimEntModelLoad resolves a separate animation index for NPC models.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1009805,13 +1009803,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Verify if client rendering adds timed idle changes outside the movement idle pose.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The movement pose and client lerp frames do not schedule an alternate standing clip from elapsed inactivity."
         },
         "jk3sp": {
           "reference": "jkx-player-source-inventory.md#scope-player-idle-variation",
@@ -1009878,13 +1009870,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check pickup-directed client gaze separately from CG_G2PlayerAngles view orientation.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "CG_G2PlayerAngles orients the model from player angles. There is no pickup scan feeding a gaze target."
         },
         "jk3sp": {
           "reference": "jkx-player-source-inventory.md#scope-player-item-gaze",
@@ -1009909,13 +1009895,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check whether MP look-target handling admits nearby items without an explicit assignment.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Q3_LookTarget and NPC_TempLookTarget assign explicit targets. Replicating those targets does not select a nearby pickup for the player."
         }
       }
     },
@@ -1009968,9 +1009948,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "PM_GroundTraceMissed skips the normal freefall change for PM_JETPACK. Verify any directional animation consumer beyond flame attachment.",
+          "source": [
+            "game/bg_pmove.c:PmoveSingle"
+          ],
+          "notes": "PmoveSingle handles PM_JETPACK directly. Right and left commands take precedence over forward and back when continuing the airborne legs pose.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1010070,13 +1010051,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Verify a use-plus-strafe lean path before mapping MP use commands to SP lean.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The movement command path has no player lean offset or use-plus-strafe admission gate. Lateral input does not interrupt a dodge to enter the campaign lean state."
         },
         "jk3sp": {
           "reference": "jkx-player-source-inventory.md#scope-player-lean-eligibility",
@@ -1010101,13 +1010076,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check the movement and saber view paths for a player-controlled lean admission rule.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The movement command path has no player lean offset or use-plus-strafe admission gate. Lateral input does not interrupt a dodge to enter the campaign lean state."
         }
       }
     },
@@ -1010244,13 +1010213,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check whether SP speech taunts offer a player gesture command or only event-driven chatter.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "The taunt command calls G_Taunt and PM_TorsoAnimation consumes the 100 ms request. This gesture is already assigned to player.campaign-taunt."
         },
         "jk2mp": {
           "reference": "jkx-player-source-inventory.md#scope-player-mp-taunt",
@@ -1010453,13 +1010416,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check whether any caller synthesizes command input beyond ordinary MP knockback.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Damage and Force impulses modify velocity. Client movement has no separate push vector that it projects into forward and lateral command bytes."
         },
         "jk3sp": {
           "reference": "jkx-player-source-inventory.md#scope-player-push-command",
@@ -1010526,13 +1010483,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check client-side slope compensation independently of the absence of the SP movement helper.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Neither standing animation selection nor client leg orientation steps through the campaign slope pose series and back to level."
         },
         "jk3sp": {
           "reference": "jkx-player-source-inventory.md#scope-player-slope-poses",
@@ -1010974,9 +1010925,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check SP fighter and flier movement for runtime hull rotation beyond assigning initial dimensions.",
+          "source": [
+            "game/FighterNPC.cpp:BG_FighterUpdate"
+          ],
+          "notes": "Fighter Update passes the parent mins and maxs to BG_FighterUpdate for the landing probe. This is the static bounds path. G_VehicleTrace forwards those extents without the MP orientation adjustment.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1011031,13 +1010983,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "The Outcast MP mover uses targetname and health for activation. Check remote unlock equivalents before excluding the group rule.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Named and shootable doors use target activation or health. Use_BinaryMover changes movement state without clearing a linked lock flag."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#scope-world-door-unlock",
@@ -1011178,13 +1011124,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Verify whether any moving MP model owns equivalent player-directed flyby fire.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Path-corner trains and moving models lack the scripted TieFighterThink bank and opportunistic fire decision. Pilot commands are a separate operation."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#scope-world-fighter-flyby",
@@ -1011209,13 +1011149,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check map-driven fighter passes separately from pilot-controlled Academy vehicles.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Path-corner trains and moving models lack the scripted TieFighterThink bank and opportunistic fire decision. Pilot commands are a separate operation."
         }
       }
     },
@@ -1011368,13 +1011302,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "G_SetOrigin sets position. Verify any NPC caller invalidating cached waypoints separately.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "G_SetOrigin writes the new position. G_RunFrame ages cached waypoints by noWaypointTime and navigation goal changes invalidate their own markers independently of origin reassignment."
         },
         "jk2mp": {
           "reference": "jkx-world-source-inventory.md#scope-world-npc-relocation",
@@ -1011408,13 +1011336,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check NPC relocation callers outside the native origin setter for waypoint invalidation.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "G_SetOrigin writes the new position. G_RunFrame ages cached waypoints by noWaypointTime and navigation goal changes invalidate their own markers independently of origin reassignment."
         }
       }
     },
@@ -1011581,13 +1011503,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check Outcast train scheduling for independently timed passing sounds before mapping rail traffic.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Reached_Train advances through authored path corners and waits. It does not schedule independent rail passes or gate exterior passing sounds."
         },
         "jk2mp": {
           "reference": "jkx-world-source-inventory.md#scope-world-rail-schedule",
@@ -1011596,13 +1011512,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check MP path-corner trains for the same exterior sound gate.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Reached_Train advances through authored path corners and waits. It does not schedule independent rail passes or gate exterior passing sounds."
         },
         "jk3sp": {
           "reference": "jkx-world-source-inventory.md#scope-world-rail-schedule",
@@ -1011628,13 +1011538,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Check multiplayer train actors for autonomous rail scheduling beyond ordinary path following.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "Reached_Train advances through authored path corners and waits. It does not schedule independent rail passes or gate exterior passing sounds."
         }
       }
     },
@@ -1014544,13 +1014448,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Academy MP has NPCs but ForceGrip and ForcePowerUsableOn alone do not establish an equivalent class immunity table.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "ForceGrip calls ForcePowerUsableOn, which rejects vehicles and Siege NPCs. The Galak and droid switch in direct NPC mind trick handling does not gate Grip. General eligibility is covered by force.eligibility."
         }
       }
     },
@@ -1015606,13 +1015504,7 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "NPC_ApplyScriptFlags and NPC_BSSniper_Attack set up attacks, but a specific NPC release through PM_DoChargedWeapons after interruption remains untraced.",
-          "classification": "unresolved",
-          "status": {
-            "rule": "open"
-          }
+          "excluded": "PM_Weapon calls PM_DoChargedWeapons. On release the shared command path reasserts the attack bit without the SP NPC script-flag check. MP charging belongs to weapon.charge."
         }
       }
     },
@@ -1016315,9 +1016207,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Engine definition outside the gameplay index. S_UpdateBackgroundTrack updates the outgoing fade alongside current Outcast music.",
+          "source": [
+            "client/snd_dma.cpp:S_UpdateBackgroundTrack",
+            "client/snd_dma.cpp:S_UpdateBackgroundTrack_Actual"
+          ],
+          "notes": "OpenJK builds the client mixer for both campaigns. S_UpdateBackgroundTrack updates the active and outgoing tracks and the inner update applies the fade volume.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1016339,9 +1016233,11 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Engine definition outside the gameplay index. S_UpdateBackgroundTrack_Actual applies iXFadeVolume to Academy dynamic tracks.",
+          "source": [
+            "client/snd_dma.cpp:S_UpdateBackgroundTrack",
+            "client/snd_dma.cpp:S_UpdateBackgroundTrack_Actual"
+          ],
+          "notes": "OpenJK builds the client mixer for both campaigns. S_UpdateBackgroundTrack updates the active and outgoing tracks and the inner update applies the fade volume.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1016373,9 +1016269,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Engine definition outside the gameplay index. The shared SP sound engine tests exit markers in Music_AllowedToTransition for Outcast tracks.",
+          "source": [
+            "client/snd_music.cpp:Music_AllowedToTransition"
+          ],
+          "notes": "The shared SP music engine tests elapsed playback against authored exits and returns the transition and destination entry time.",
           "classification": "unresolved",
           "status": {
             "rule": "open"
@@ -1016397,9 +1016294,10 @@
             "callTree": "pending",
             "behavior": "pending"
           },
-          "scopePending": true,
-          "source": [],
-          "notes": "Engine definition outside the gameplay index. Music_AllowedToTransition selects the exit and next entry point for Academy tracks.",
+          "source": [
+            "client/snd_music.cpp:Music_AllowedToTransition"
+          ],
+          "notes": "The shared SP music engine tests elapsed playback against authored exits and returns the transition and destination entry time.",
           "classification": "unresolved",
           "status": {
             "rule": "open"

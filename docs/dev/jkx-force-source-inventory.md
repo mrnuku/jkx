@@ -644,7 +644,7 @@ CanHoldJK3 gates both Grip and Drain before attachment. The class list changes a
 - **JK2SP** · applies · ForceGrip rejects armored Galak and large actors and branches for droids. Outcast lacks Academy Drain grabs. `game/wp_saber.cpp:ForceGrip`
 - **JK2MP** · excluded · Outcast MP ForceGrip uses client target and resistance rules without the campaign class table.
 - **JK3SP** · applies · ForceGrip and ForceDrain2 filter armored and monster classes. FP_ForceDrainGrippableEnt further restricts Drain victims. `game/wp_saber.cpp:ForceGrip`, `game/wp_saber.cpp:ForceDrain2`, `game/wp_saber.cpp:FP_ForceDrainGrippableEnt`
-- **JK3MP** · uncertain · Academy MP has NPCs but ForceGrip and ForcePowerUsableOn alone do not establish an equivalent class immunity table.
+- **JK3MP** · excluded · ForceGrip calls ForcePowerUsableOn, which rejects vehicles and Siege NPCs. The Galak and droid switch in direct NPC mind trick handling does not gate Grip. General eligibility is covered by force.eligibility.
 
 JKX caller evidence in `reverseDiscovery` under `force.hold-immunity` covers `jk3sp`.
 

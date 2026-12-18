@@ -3232,9 +3232,9 @@ Discovery evidence in [client rig discovery](jkx-combat-source-inventory.md#clie
 
 Deflection and targeted reflection have different velocity selection rules.
 
-- **JK2SP** · uncertain · Compare the SP reflection direction and ownership branches with MP deflection before merging.
+- **JK2SP** · applies · G_MissileImpact calls G_ReflectMissile. After choosing a return direction the latter preserves the original shooter and transfers eligible projectiles to the reflector. Guard selection remains under saber.bolt-guard. `game/g_missile.cpp:G_ReflectMissile`
 - **JK2MP** · applies · Deflection redirects velocity and changes owner under weapon-specific exceptions. Flight reflection is only one possible caller. `game/g_missile.c:G_DeflectMissile`
-- **JK3SP** · uncertain · Compare the SP reflection direction and ownership branches with MP deflection before merging.
+- **JK3SP** · applies · G_MissileImpact calls G_ReflectMissile. After choosing a return direction the latter preserves the original shooter and transfers eligible projectiles to the reflector. Guard selection remains under saber.bolt-guard. `game/g_missile.cpp:G_ReflectMissile`
 - **JK3MP** · applies · Deflection redirects velocity and changes owner under weapon-specific exceptions. Flight reflection is only one possible caller. `game/g_missile.c:G_DeflectMissile`
 
 Discovery evidence in [native mover and object discovery](jkx-player-source-inventory.md#native-mover-and-object-discovery).

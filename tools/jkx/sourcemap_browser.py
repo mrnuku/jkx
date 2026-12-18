@@ -30,7 +30,7 @@ def archive(repo, revision, root):
     for line in listing:
         meta, name = line.split(b"\t", 1)
         path = name.decode().split("/", 1)[1]
-        if (path.split("/")[0].lower() in {"game", "cgame", "icarus", "ui", "botlib"}
+        if ((path in inv.SCORE or path.split("/")[0].lower() in {"game", "cgame", "icarus", "ui", "botlib"})
                 and Path(path).suffix.lower() in {".cpp", ".c", ".inl", ".hpp", ".h"}):
             files.append((path, meta.split()[2]))
     if not files:
@@ -59,6 +59,8 @@ def parse(path, source):
         decl = node.child_by_field_name("declarator")
         body = node.child_by_field_name("body")
         name = inv.symbol(decl)
+        if path in inv.SCORE and name not in inv.SCORE[path]:
+            continue
         if not name or name == "if" or not decl:
             continue
         if not body:
@@ -246,7 +248,7 @@ def catalog(variant, repo, local, code):
     blobs = dict(archive(repo, revision, root) if variant == "jk2mp" else
                  archive("references/OpenJK", OPENJK, base_dir.name))
     if variant == "jk2sp":
-        shared = {item["path"] for item in local} & sourcemap.SHARED_UI
+        shared = {item["path"] for item in local} & sourcemap.SHARED_SP
         if shared:
             blobs.update((path, data) for path, data in archive("references/OpenJK", OPENJK, "code")
                          if path in shared)

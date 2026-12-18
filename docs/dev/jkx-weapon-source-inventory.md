@@ -930,9 +930,9 @@ Discovery evidence in [native active equipment discovery](jkx-player-source-inve
 
 A blocked deployment can affect whether the inventory item is consumed.
 
-- **JK2SP** · uncertain · Verify campaign deployable placement and item retention on failed traces.
+- **JK2SP** · excluded · Campaign inventory supports sentry deployment and shield replenishment. There is no portable barrier item with a placement trace or failed-use refund.
 - **JK2MP** · applies · Delegate shield placement to the deployment path. Compare blocked placement and retention on failure. `game/g_items.c:ItemUse_Shield`
-- **JK3SP** · uncertain · Verify campaign deployable placement and item retention on failed traces.
+- **JK3SP** · excluded · Campaign inventory supports sentry deployment and shield replenishment. There is no portable barrier item with a placement trace or failed-use refund.
 - **JK3MP** · applies · Delegate shield placement to the deployment path. Compare blocked placement and retention on failure. `game/g_items.c:ItemUse_Shield`
 
 Discovery evidence in [native active equipment discovery](jkx-player-source-inventory.md#native-active-equipment-discovery).
@@ -1013,7 +1013,7 @@ CancelWeaponCharge removes the pending native event and presentation. Event_Weap
 - **JK2SP** · applies · PM_DoChargedWeapons checks NPC SCF_ALT_FIRE before release and CG_Player consumes charging state. Retail progression is per command rather than a delayed Q4 event. `game/bg_pmove.cpp:PM_DoChargedWeapons`, `game/bg_pmove.cpp:PM_Weapon`, `cgame/cg_players.cpp:CG_Player`
 - **JK2MP** · excluded · Outcast MP bots submit client fire buttons without the independent campaign NPC attack scheduler.
 - **JK3SP** · applies · PM_DoChargedWeapons also tests NPC script flags and CG_Player draws charge presentation from current weapon state. `game/bg_pmove.cpp:PM_DoChargedWeapons`, `game/bg_pmove.cpp:PM_Weapon`, `cgame/cg_players.cpp:CG_Player`
-- **JK3MP** · uncertain · NPC_ApplyScriptFlags and NPC_BSSniper_Attack set up attacks, but a specific NPC release through PM_DoChargedWeapons after interruption remains untraced.
+- **JK3MP** · excluded · PM_Weapon calls PM_DoChargedWeapons. On release the shared command path reasserts the attack bit without the SP NPC script-flag check. MP charging belongs to weapon.charge.
 
 JKX caller evidence in `reverseDiscovery` under `weapon.npc-charge` covers `jk2sp`, `jk3sp`.
 
