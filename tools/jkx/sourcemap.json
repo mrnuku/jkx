@@ -1721,6 +1721,24 @@
         "parent": "npc.search",
         "reason": "The waypoint edge count supplies traversal candidates. Q4 AAS uses its own graph.",
         "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/g_inventory.cpp:INV_GoodieKeyCheck": {
+        "disposition": "new",
+        "reason": "The mover checks inventory before consuming the key and clearing the lock. Granting the pickup alone cannot establish this.",
+        "evidence": "jkx-weapon-source-inventory.md#equipment-utility-discovery",
+        "proposal": "world.goodie-unlock"
+      },
+      "game/bg_pangles.cpp:PM_AdjustAnglesToGripper": {
+        "disposition": "supporting",
+        "reason": "Rewrite pitch and yaw toward the enemy even when a view entity owns the camera.",
+        "evidence": "jkx-weapon-source-inventory.md#equipment-utility-discovery",
+        "parent": "force.grip"
+      },
+      "game/wp_demp2.cpp:DEMP2_AltDetonate": {
+        "disposition": "supporting",
+        "reason": "Stop the charged bolt, emit the impact and start the expanding damage pulse.",
+        "evidence": "jkx-weapon-source-inventory.md#equipment-utility-discovery",
+        "parent": "weapon.demp"
       }
     },
     "jk2mp": {
@@ -3210,6 +3228,12 @@
         "proposal": "vehicle.mp-walker-boxes",
         "reason": "Review independent MP walker head and leg collision entities and their lifecycle.",
         "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/w_force.c:G_PreDefSound": {
+        "disposition": "supporting",
+        "reason": "Encode a predefined sound and origin as a transient multiplayer event.",
+        "evidence": "jkx-weapon-source-inventory.md#equipment-utility-discovery",
+        "parent": "presentation.effect-sound"
       }
     },
     "jk3sp": {
@@ -5213,6 +5237,77 @@
         "parent": "npc.specialist-rocket",
         "reason": "The shared jet shutdown dispatch selects the matching flight owner for rocket troopers and Boba.",
         "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/g_inventory.cpp:INV_GoodieKeyCheck": {
+        "disposition": "new",
+        "reason": "The mover checks inventory before consuming the key and clearing the lock. Granting the pickup alone cannot establish this.",
+        "evidence": "jkx-weapon-source-inventory.md#equipment-utility-discovery",
+        "proposal": "world.goodie-unlock"
+      },
+      "game/bg_pangles.cpp:G_OkayToLean": {
+        "disposition": "new",
+        "reason": "Gate stationary grounded lean by input and recovery. View and saber callers disagree about permitting dodge interruption.",
+        "evidence": "jkx-weapon-source-inventory.md#equipment-utility-discovery",
+        "proposal": "player.lean-eligibility"
+      },
+      "game/bg_pangles.cpp:PM_IKUpdate": {
+        "disposition": "excluded",
+        "reason": "Only caller is disabled in bg_pangles.cpp while ragdoll changes are pending.",
+        "evidence": "jkx-weapon-source-inventory.md#equipment-utility-discovery"
+      },
+      "game/wp_saberLoad.cpp:WP_BreakSaber": {
+        "disposition": "new",
+        "reason": "Replace a qualified NPC hilt after blade damage to the weapon surface. A broken parry is a different result.",
+        "evidence": "jkx-weapon-source-inventory.md#equipment-utility-discovery",
+        "proposal": "saber.hilt-break"
+      },
+      "game/bg_pangles.cpp:PM_AdjustAnglesToGripper": {
+        "disposition": "supporting",
+        "reason": "Rewrite pitch and yaw toward the enemy even when a view entity owns the camera.",
+        "evidence": "jkx-weapon-source-inventory.md#equipment-utility-discovery",
+        "parent": "force.grip"
+      },
+      "game/wp_demp2.cpp:DEMP2_AltDetonate": {
+        "disposition": "supporting",
+        "reason": "Stop the charged bolt, emit the impact and start the expanding damage pulse.",
+        "evidence": "jkx-weapon-source-inventory.md#equipment-utility-discovery",
+        "parent": "weapon.demp"
+      },
+      "game/g_emplaced.cpp:G_UpdateEmplacedWeaponData": {
+        "disposition": "supporting",
+        "reason": "Update the mounted weapon and actor attachment data for the chair or E-Web.",
+        "evidence": "jkx-weapon-source-inventory.md#equipment-utility-discovery",
+        "parent": "world.emplacement"
+      },
+      "game/g_target.cpp:set_mission_stats_cvars": {
+        "disposition": "supporting",
+        "reason": "Deliver mission statistics to the selection interface.",
+        "evidence": "jkx-weapon-source-inventory.md#equipment-utility-discovery",
+        "parent": "mission.selection"
+      },
+      "game/wp_saber.cpp:WP_DoingMoronicForcedAnimationForForcePowers": {
+        "disposition": "supporting",
+        "reason": "Query forced Force animations in the missile defense path.",
+        "evidence": "jkx-weapon-source-inventory.md#equipment-utility-discovery",
+        "parent": "saber.bolt-guard"
+      },
+      "game/wp_saber.cpp:WP_SaberAddG2SaberModels": {
+        "disposition": "supporting",
+        "reason": "Omit thrown primary and restrict secondary hand models while riding.",
+        "evidence": "jkx-weapon-source-inventory.md#equipment-utility-discovery",
+        "parent": "saber.mount"
+      },
+      "game/wp_saber.cpp:WP_StopForceHealEffects": {
+        "disposition": "supporting",
+        "reason": "End chest effects on healing cleanup or death.",
+        "evidence": "jkx-weapon-source-inventory.md#equipment-utility-discovery",
+        "parent": "force.heal"
+      },
+      "game/wp_saberLoad.cpp:WP_SaberParseParms": {
+        "disposition": "new",
+        "reason": "Resolve named saber blocks with defaults, color preservation and keyword dispatch.",
+        "evidence": "jkx-weapon-source-inventory.md#equipment-utility-discovery",
+        "proposal": "saber.profile-parse"
       }
     },
     "jk3mp": {
@@ -7292,6 +7387,42 @@
         "proposal": "vehicle.mp-walker-boxes",
         "reason": "Review independent MP walker head and leg collision entities and their lifecycle.",
         "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/w_force.c:G_PreDefSound": {
+        "disposition": "supporting",
+        "reason": "Encode a predefined sound and origin as a transient multiplayer event.",
+        "evidence": "jkx-weapon-source-inventory.md#equipment-utility-discovery",
+        "parent": "presentation.effect-sound"
+      },
+      "game/bg_saberLoad.c:WP_SaberStyleValidForSaber": {
+        "disposition": "supporting",
+        "reason": "Check forbidden styles for the active hilt configuration.",
+        "evidence": "jkx-weapon-source-inventory.md#equipment-utility-discovery",
+        "parent": "saber.style-cycle"
+      },
+      "game/bg_saberLoad.c:WP_UseFirstValidSaberStyle": {
+        "disposition": "supporting",
+        "reason": "Repair invalid style selection after considering holstered blades.",
+        "evidence": "jkx-weapon-source-inventory.md#equipment-utility-discovery",
+        "parent": "saber.style-cycle"
+      },
+      "game/w_force.c:WP_HasForcePowers": {
+        "disposition": "new",
+        "reason": "Ignore rank-one levitation when classifying a Jedi versus a mercenary.",
+        "evidence": "jkx-weapon-source-inventory.md#equipment-utility-discovery",
+        "proposal": "modes.force-team-eligibility"
+      },
+      "game/w_saber.c:UpdateClientRenderBolts": {
+        "disposition": "supporting",
+        "reason": "Sample body attachment locations with an origin fallback.",
+        "evidence": "jkx-weapon-source-inventory.md#equipment-utility-discovery",
+        "parent": "combat.hit-region"
+      },
+      "game/w_saber.c:saberCheckKnockdown_DuelLoss": {
+        "disposition": "supporting",
+        "reason": "Validate recent saber movement before disarming the losing duelist.",
+        "evidence": "jkx-weapon-source-inventory.md#equipment-utility-discovery",
+        "parent": "saber.disarm-velocity"
       }
     }
   },
