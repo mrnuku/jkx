@@ -31661,14 +31661,14 @@
       ]
     },
     {
-      "disposition": "supporting",
+      "disposition": "new",
       "reason": "Display icons for the carried holocron power bit set.",
       "evidence": "jkx-presentation-source-inventory.md#retail-first-presentation",
       "definitions": [
         "jk2mp/cgame/cg_draw.c:CG_DrawHolocronIcons",
         "jk3mp/cgame/cg_draw.c:CG_DrawHolocronIcons"
       ],
-      "parent": "modes.holocron"
+      "proposal": "presentation.holocron-icons"
     },
     {
       "disposition": "new",
@@ -32202,7 +32202,7 @@
       "proposal": "presentation.world-speaker"
     },
     {
-      "disposition": "supporting",
+      "disposition": "new",
       "reason": "Dispatch the active portable shield model and draw its oriented surface using the stored team and dimensions.",
       "evidence": "jkx-presentation-source-inventory.md#retail-first-presentation",
       "definitions": [
@@ -32213,7 +32213,7 @@
         "jk3mp/cgame/cg_ents.c:FX_AddOrientedLine",
         "jk3mp/cgame/cg_ents.c:FX_DrawPortableShield"
       ],
-      "parent": "weapon.portable-shield"
+      "proposal": "presentation.shield-surface"
     },
     {
       "disposition": "supporting",
@@ -32303,14 +32303,14 @@
       "proposal": "presentation.obituary"
     },
     {
-      "disposition": "supporting",
+      "disposition": "new",
       "reason": "Restore a severed limb and hide the matching cap surfaces on reattachment.",
       "evidence": "jkx-presentation-source-inventory.md#retail-first-presentation",
       "definitions": [
         "jk2mp/cgame/cg_event.c:CG_ReattachLimb",
         "jk3mp/cgame/cg_event.c:CG_ReattachLimb"
       ],
-      "parent": "combat.detach"
+      "proposal": "combat.reattach"
     },
     {
       "disposition": "supporting",
@@ -32961,7 +32961,7 @@
       "parent": "presentation.proportional-text"
     },
     {
-      "disposition": "supporting",
+      "disposition": "new",
       "reason": "Build lightning arcs between actor endpoints separately from accepting a damaging hit.",
       "evidence": "jkx-presentation-source-inventory.md#retail-first-presentation",
       "definitions": [
@@ -32969,7 +32969,7 @@
         "jk2sp/cgame/cg_players.cpp:CG_LightningBolt",
         "jk3mp/cgame/cg_players.c:CG_AddLightningBeam"
       ],
-      "parent": "force.lightning"
+      "proposal": "presentation.lightning-arcs"
     },
     {
       "disposition": "new",
@@ -33068,7 +33068,7 @@
       "parent": "presentation.shield-impact"
     },
     {
-      "disposition": "supporting",
+      "disposition": "new",
       "reason": "Identify moving clips and select actor or surface footstep sounds for the animation event.",
       "evidence": "jkx-presentation-source-inventory.md#retail-first-presentation",
       "definitions": [
@@ -33080,7 +33080,7 @@
         "jk3sp/cgame/cg_players.cpp:CG_PlayerFootsteps",
         "jk3sp/cgame/cg_players.cpp:_PlayerFootStep"
       ],
-      "parent": "player.stride"
+      "proposal": "presentation.footstep-material"
     },
     {
       "disposition": "supporting",
@@ -34402,7 +34402,7 @@
       "proposal": "presentation.weapon-pose"
     },
     {
-      "disposition": "supporting",
+      "disposition": "new",
       "reason": "Filter unavailable slots and honor equipped, followed or mounted restrictions in direct and cycling commands.",
       "evidence": "jkx-presentation-source-inventory.md#retail-first-presentation",
       "definitions": [
@@ -34426,7 +34426,7 @@
         "jk3sp/cgame/cg_weapons.cpp:CG_WeaponSelectable",
         "jk3sp/cgame/cg_weapons.cpp:CG_Weapon_f"
       ],
-      "parent": "weapon.switch"
+      "proposal": "weapon.slot-eligibility"
     },
     {
       "disposition": "new",
@@ -36641,14 +36641,14 @@
       "proposal": "presentation.locked-weapon-voice"
     },
     {
-      "disposition": "supporting",
+      "disposition": "new",
       "reason": "Alternate the player-controlled walker between main and side weapon.",
       "evidence": "jkx-presentation-source-inventory.md#retail-first-presentation",
       "definitions": [
         "jk2sp/cgame/cg_weapons.cpp:CG_ToggleATSTWeapon",
         "jk3sp/cgame/cg_weapons.cpp:CG_ToggleATSTWeapon"
       ],
-      "parent": "vehicle.legacy"
+      "proposal": "vehicle.walker-weapon-switch"
     },
     {
       "disposition": "supporting",
@@ -37327,13 +37327,13 @@
       "parent": "presentation.moving-loops"
     },
     {
-      "disposition": "supporting",
+      "disposition": "new",
       "reason": "Handle a server Force rank change and its optional team or menu request.",
       "evidence": "jkx-presentation-source-inventory.md#retail-first-presentation",
       "definitions": [
         "jk3mp/cgame/cg_servercmds.c:CG_NewForceRank_f"
       ],
-      "parent": "force.academy-allocation"
+      "proposal": "presentation.force-rank-event"
     },
     {
       "disposition": "supporting",
@@ -37736,14 +37736,14 @@
       ]
     },
     {
-      "disposition": "supporting",
+      "disposition": "new",
       "reason": "Select Force-visible actors and add a reveal shell independently of body model registration.",
       "evidence": "jkx-presentation-source-inventory.md#retail-first-presentation",
       "definitions": [
         "jk3sp/cgame/cg_players.cpp:CG_AddForceSightShell",
         "jk3sp/cgame/cg_players.cpp:CG_PlayerCanSeeCent"
       ],
-      "parent": "force.seeing"
+      "proposal": "presentation.sight-reveal"
     },
     {
       "disposition": "new",

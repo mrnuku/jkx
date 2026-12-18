@@ -25,10 +25,10 @@ Discovery counts eligible retail definitions with a reviewed mapping, a supporti
 
 | Variant | Eligible | Mapped | Supporting | Native | Excluded | New | Unresolved | Discovery |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| JK2SP | 3,504 | 670 | 415 | 35 | 218 | 329 | 1,837 | 38.2% |
-| JK2MP | 3,382 | 459 | 269 | 50 | 688 | 601 | 1,315 | 43.3% |
-| JK3SP | 4,675 | 760 | 571 | 34 | 306 | 717 | 2,287 | 35.7% |
-| JK3MP | 6,006 | 782 | 455 | 48 | 792 | 734 | 3,195 | 34.6% |
+| JK2SP | 3,504 | 670 | 408 | 35 | 218 | 336 | 1,837 | 38.0% |
+| JK2MP | 3,382 | 459 | 255 | 50 | 688 | 615 | 1,315 | 42.9% |
+| JK3SP | 4,675 | 760 | 563 | 34 | 306 | 725 | 2,287 | 35.6% |
+| JK3MP | 6,006 | 782 | 440 | 48 | 792 | 749 | 3,195 | 34.3% |
 
 ### Consolidated proposals
 
@@ -61,14 +61,14 @@ Each independent responsibility counts once per variant. Pending scope stays in 
 
 ### Pending source review
 
-The first two columns count unexamined definitions. Native and mixed leads come from related definitions or callers. Documented dependencies and proposals stay pending even when a caller changes. The register contains 213 distinct proposal IDs. Several definitions can support one proposal. No pending entry earns gameplay credit.
+The first two columns count unexamined definitions. Native and mixed leads come from related definitions or callers. Documented dependencies and proposals stay pending even when a caller changes. The register contains 222 distinct proposal IDs. Several definitions can support one proposal. No pending entry earns gameplay credit.
 
 | Variant | Native or mixed leads | Other leads | Proposal definitions | Documented dependencies |
 |---|---:|---:|---:|---:|
-| JK2SP | 0 | 1,818 | 329 | 19 |
-| JK2MP | 0 | 1,221 | 601 | 94 |
-| JK3SP | 0 | 2,268 | 717 | 19 |
-| JK3MP | 1 | 3,132 | 734 | 62 |
+| JK2SP | 0 | 1,818 | 336 | 19 |
+| JK2MP | 0 | 1,221 | 615 | 94 |
+| JK3SP | 0 | 2,268 | 725 | 19 |
+| JK3MP | 1 | 3,132 | 749 | 62 |
 
 ### Retail-first proposals
 
@@ -76,11 +76,13 @@ Counts use the proposed decision's subsystem. A proposal with definitions in sev
 
 | Subsystem | JK2SP | JK2MP | JK3SP | JK3MP | Distinct IDs |
 |---|---:|---:|---:|---:|---:|
+| combat | 0 | 1 | 0 | 1 | 1 |
 | world | 1 | 1 | 3 | 1 | 3 |
-| presentation | 80 | 112 | 116 | 140 | 193 |
+| presentation | 81 | 116 | 118 | 145 | 199 |
 | systems | 3 | 0 | 3 | 2 | 3 |
+| weapon | 1 | 1 | 1 | 1 | 1 |
 | modes | 0 | 4 | 0 | 8 | 10 |
-| vehicle | 0 | 0 | 4 | 4 | 4 |
+| vehicle | 1 | 0 | 5 | 4 | 5 |
 
 ### Registered progress by subsystem
 
@@ -91,7 +93,7 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 | Player | 70.4% · 60.4% · 0.0% | 57.1% · 40.0% · 0.0% | 53.5% · 45.9% · 0.0% | 47.8% · 32.7% · 0.0% |
 | Combat | 66.7% · 40.0% · 0.0% | 60.7% · 7.7% · 0.0% | 65.2% · 18.8% · 0.0% | 60.5% · 13.3% · 0.0% |
 | World | 22.3% · 45.8% · 0.0% | 24.4% · 5.7% · 0.0% | 20.6% · 18.0% · 0.0% | 20.4% · 12.5% · 0.0% |
-| Presentation | 59.8% · 29.5% · 0.0% | 66.2% · 11.5% · 0.0% | 62.8% · 18.0% · 0.0% | 72.7% · 4.7% · 0.0% |
+| Presentation | 58.9% · 29.5% · 0.0% | 64.2% · 11.5% · 0.0% | 61.9% · 18.0% · 0.0% | 71.0% · 4.7% · 0.0% |
 | Systems | 74.8% · 52.9% · 0.0% | 53.8% · 40.0% · 0.0% | 41.3% · 41.2% · 0.0% | 50.4% · 40.0% · 0.0% |
 | Npc | 20.2% · 50.5% · 0.0% | N/A · 50.0% · 0.0% | 20.6% · 35.1% · 0.0% | 27.0% · 0.0% · N/A |
 | Jedi | 98.2% · 84.8% · 0.0% | N/A · 0.0% · N/A | 70.2% · 38.0% · 0.0% | N/A · 0.0% · N/A |
@@ -103,7 +105,7 @@ Cells show **discovery · implementation · runtime verification**. Discovery us
 | Modes | 40.0% · 0.0% · N/A | 56.1% · 12.5% · 0.0% | 40.0% · 0.0% · N/A | 60.0% · 20.0% · 0.0% |
 | Bots | N/A · N/A · N/A | 8.3% · 25.7% · 0.0% | N/A · N/A · N/A | 8.3% · 16.7% · 0.0% |
 | Vehicle | 10.0% · 50.0% · 0.0% | N/A · 0.0% · N/A | 13.7% · 40.0% · 0.0% | 11.5% · 0.0% · N/A |
-| All | 38.2% · 57.3% · 0.0% | 43.3% · 32.6% · 0.0% | 35.7% · 40.4% · 0.0% | 34.6% · 13.9% · 0.0% |
+| All | 38.0% · 57.3% · 0.0% | 42.9% · 32.6% · 0.0% | 35.6% · 40.4% · 0.0% | 34.3% · 13.9% · 0.0% |
 
 ## JKX reverse discovery
 
