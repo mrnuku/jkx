@@ -220,6 +220,12 @@ Range fading narrows the cutouts using squared distance and a per-card seed.
   ambient animation. `r_windInteractionStrength` scales them from 0 to 2.
 - `r_windTrace 1` logs incoming sources. Use `windReport` to sample refreshed
   model and card counts, CPU time and vertex payload.
+- `windReport cells` checks the world origin and optional color overrides on
+  each procedural foliage entity. Both `displaced` and `tinted` should be zero.
+  Cards already store world positions and vertex colors. The vector default
+  constructors leave components unwritten, so the loader explicitly clears
+  the origin, outline, rim light, bright skin and flat diffuse overrides.
+  The wind preview includes the Yavin1b shuttle bank to check visible grass.
 
 Both render paths sample one world-space field. Rest anchors, signed height,
 width axis, fade seed, color and the bounded impulse records can be passed
