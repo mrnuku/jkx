@@ -465,3 +465,96 @@ Both retail range helpers feed retreat and separation. Academy adds unarmed mele
 Resolverator traced [CTFTakesPriority](../../src/game/jkx/jk2mp/BotRoute.cpp "jkxBotRoute::CTFTakesPriority") to rvBot::Think. The shared policy consumes native flag state, chooses a role, allows early weapon collection and refreshes the waypoint on changes. Compare Outcast attack, recovery and escort destinations independently of Academy. Both retail CTF and CTY defenders can satisfy the camper disposition test without retreat. JKX CampPose receives personality and retreat only. Test a normal camper defending a marked point with a ranged weapon while healthy.
 
 Both MP `JMTakesPriority` paths direct nonmasters to the Master or dropped saber. Outcast Saga and Academy Siege each arbitrate objectives after initial weapon collection. Neither SP companion orders nor Q4 flag roles supply these objective identities. Keep the three proposals separate pending mode state, authored destinations and team-order tests. Siege automatic population remains suppressed. These are source findings only.
+
+## Consolidated discovery scope
+
+### Scope bots-delayed-entry
+
+**Start queued bots at their deadlines and cancel disconnected slots** · `bots.delayed-entry`
+
+Resolverator traces rvBotManager::AddBot from CheckMinPlayers and Cmd_AddBot_f. bots.join covers admission, but timing a later ClientBegin and removing stale starts change when occupied slots enter play.
+
+- **JK2SP** · excluded · Outcast campaign NPC spawners never enqueue bot client slots.
+- **JK2MP** · applies · BotAIStartFrame polls G_CheckBotSpawn after allocation. ClientDisconnect removes queued entries. `game/g_bot.c:G_CheckBotSpawn`, `game/g_bot.c:G_RemoveQueuedBotBegin`
+- **JK3SP** · excluded · Academy campaign companions spawn as NPCs without a multiplayer ClientBegin queue.
+- **JK3MP** · applies · G_CheckBotSpawn also checks pending ClientBegin after minimum-player polling, including manually queued bots. `game/g_bot.c:G_CheckBotSpawn`, `game/g_bot.c:G_RemoveQueuedBotBegin`
+
+Discovery evidence in [server cadence and population leads](jkx-bots-source-inventory.md#server-cadence-and-population-leads).
+
+### Scope bots-guard-camp
+
+**Permit flag defenders to camp without retreating** · `bots.guard-camp`
+
+Both ai_main implementations test guard duty at the camp waypoint. JKX CampPose receives retreat and personality but no defender role. bots.idle scores destinations before arrival.
+
+- **JK2SP** · excluded · Outcast NPC combat points lack competitive flag roles.
+- **JK2MP** · applies · BotCTFGuardDuty tests CTF or CTY and CTFSTATE_DEFENDER before the waypoint camp check. `game/ai_main.c:BotCTFGuardDuty`
+- **JK3SP** · excluded · Academy SP sentries do not receive CTFSTATE_DEFENDER orders.
+- **JK3MP** · applies · The CTFSTATE_DEFENDER exception in BotCTFGuardDuty still requires a camp flag and eligible camper. `game/ai_main.c:BotCTFGuardDuty`
+
+Discovery evidence in [objective priority leads](jkx-bots-source-inventory.md#objective-priority-leads).
+
+### Scope bots-master-pursuit
+
+**Chase the Master or the unclaimed saber** · `bots.master-pursuit`
+
+JMTakesPriority changes bot destinations after objective checks. modes.jedi-master manages possession and powers, not the pursuing bot goal.
+
+- **JK2SP** · excluded · Outcast SP saber pickups have no competitive Master holder.
+- **JK2MP** · applies · Outcast checks JMTakesPriority after Saga orders when no hazard has priority. `game/ai_main.c:JMTakesPriority`
+- **JK3SP** · excluded · Academy campaign Jedi are NPC classes without GT_JEDIMASTER ownership.
+- **JK3MP** · applies · Academy checks JMTakesPriority after Siege goals and selects the holder or saber destination. `game/ai_main.c:JMTakesPriority`
+
+Discovery evidence in [objective priority leads](jkx-bots-source-inventory.md#objective-priority-leads).
+
+### Scope bots-outcast-ctf
+
+**Prioritize Outcast flag assignments against combat** · `bots.outcast-ctf`
+
+Outcast CTFTakesPriority chooses an AI goal before ordinary routing. bots.academy-ctf explicitly scopes its commander and priority outcomes to Academy. modes.ctf handles actual flag events.
+
+- **JK2SP** · excluded · Outcast SP allies lack competitive flag assignments.
+- **JK2MP** · applies · CTFTakesPriority consumes flag locations and role state to redirect the Outcast bot before ordinary objectives. `game/ai_main.c:CTFTakesPriority`
+- **JK3SP** · excluded · Academy SP follow orders have no flag-carrier role.
+- **JK3MP** · excluded · Academy CTFTakesPriority and CommanderBotCTFAI are already scoped to bots.academy-ctf.
+
+Discovery evidence in [objective priority leads](jkx-bots-source-inventory.md#objective-priority-leads).
+
+### Scope bots-retreat
+
+**Select and hold a retreat destination under threat** · `bots.retreat`
+
+JKX BotIsAChickenWuss and RetreatToItem affect route choice and camping. bots.progress handles reaching or losing the selected route. Hold result 2 suppresses direction oscillation.
+
+- **JK2SP** · excluded · Outcast NPC fleeing does not use a bot waypoint retreat deadline.
+- **JK2MP** · applies · Outcast checks the map veto, Master exception, hold deadline, health and weapon range. `game/ai_main.c:BotIsAChickenWuss`
+- **JK3SP** · excluded · Academy NPC escape scoring runs outside BotIsAChickenWuss.
+- **JK3MP** · applies · Academy adds the carrier and active Rage vetoes to BotIsAChickenWuss before normal retreat. `game/ai_main.c:BotIsAChickenWuss`
+
+Discovery evidence in [route and threat leads](jkx-bots-source-inventory.md#route-and-threat-leads).
+
+### Scope bots-saga-orders
+
+**Assign Outcast Saga attack and defense goals** · `bots.saga-orders`
+
+SagaTakesPriority permits an early Bryar weapon search before choosing Saga objectives. bots.goal-items only associates items with waypoints. The source branch does not establish available Saga maps.
+
+- **JK2SP** · excluded · Outcast scripted objectives have no GT_SAGA bot orders.
+- **JK2MP** · applies · GT_SAGA permits SagaTakesPriority before Jedi Master and ordinary destination checks. `game/ai_main.c:SagaTakesPriority`
+- **JK3SP** · excluded · Academy campaign progression lacks Saga waypoint roles.
+- **JK3MP** · excluded · Academy substitutes GT_SIEGE objectives via SiegeTakesPriority.
+
+Discovery evidence in [objective priority leads](jkx-bots-source-inventory.md#objective-priority-leads).
+
+### Scope bots-siege-orders
+
+**Assign Academy Siege attack and defense goals** · `bots.siege-orders`
+
+SiegeTakesPriority changes bot objectives after initial weapon gathering. modes.siege-round decides round progress. Disabled automatic population and absent retail routes constrain qualification.
+
+- **JK2SP** · excluded · Outcast campaign objectives do not use Siege teams.
+- **JK2MP** · excluded · Outcast uses GT_SAGA objective flags in SagaTakesPriority.
+- **JK3SP** · excluded · Academy campaign mission targets bypass SiegeTakesPriority.
+- **JK3MP** · applies · GT_SIEGE allows SiegeTakesPriority in the destination pass even though automatic bot population is suppressed. `game/ai_main.c:SiegeTakesPriority`
+
+Discovery evidence in [objective priority leads](jkx-bots-source-inventory.md#objective-priority-leads).
