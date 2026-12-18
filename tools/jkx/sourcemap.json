@@ -215,6 +215,312 @@
         "reason": "Retrieve a brush sound from the authored set and stage.",
         "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
         "proposal": "presentation.brush-sound-stage"
+      },
+      "game/g_mover.cpp:MatchTeam": {
+        "disposition": "native",
+        "owner": "src/game/Mover.cpp:idMover_Binary::MatchActivateTeam",
+        "reason": "Forward one state and start time down the activation chain.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_mover.cpp:SetMoverState": {
+        "disposition": "native",
+        "owner": "src/game/Mover.cpp:idMover_Binary::SetMoverState",
+        "reason": "Select a stationary endpoint or timed travel in either direction. Q4 supplies parametric motion.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_mover.cpp:InitMover": {
+        "disposition": "supporting",
+        "parent": "world.binary-mover",
+        "reason": "Initialize endpoints and travel duration before reversal. Secondary models and constant lighting require separate import checks.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_mover.cpp:CalcTeamDoorCenter": {
+        "disposition": "supporting",
+        "parent": "world.binary-mover",
+        "reason": "Compute a sound origin from paired door bounds. Verify native master placement against asymmetric door pairs.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_mover.cpp:G_PlayDoorLoopSound": {
+        "disposition": "supporting",
+        "parent": "world.binary-mover",
+        "reason": "Supply the travel loop for the current phase. JKX adds snd_move handling to the native master.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_mover.cpp:G_PlayDoorSound": {
+        "disposition": "supporting",
+        "parent": "world.binary-mover",
+        "reason": "Select the phase sound on a door transition. MP event transport and SP sound-set lookup differ.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_mover.cpp:UnLockDoors": {
+        "disposition": "new",
+        "proposal": "world.door-unlock",
+        "reason": "Unlock every linked door and clear non-toggle target names. Native locking alone cannot establish target and frame changes.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_object.cpp:G_BounceObject": {
+        "disposition": "supporting",
+        "parent": "world.loose-object",
+        "reason": "Respond to contact during detached motion. Q4 uses rigid impulses rather than the retail trajectory bounce factor.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_object.cpp:G_StopObjectMoving": {
+        "disposition": "supporting",
+        "parent": "world.loose-object",
+        "reason": "Stop translation at the current position. Native rigid rest also clears angular momentum.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_object.cpp:G_RunObject": {
+        "disposition": "new",
+        "proposal": "world.object-trajectory",
+        "reason": "Per-frame gravity, owner filtering and blocked movement extend beyond the initial handoff of detached limbs.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_missile.cpp:G_RunStuckMissile": {
+        "disposition": "new",
+        "proposal": "weapon.stuck-support",
+        "reason": "A damageable embedded missile can be destroyed by translating or rotating support. Compare a moving door and a stationary wall.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_missile.cpp:G_MissileBounceEffect": {
+        "disposition": "new",
+        "proposal": "weapon.ricochet-fx",
+        "reason": "Weapon-specific bounce and reflection effects can fire before termination. Distinguish wall and blade impacts.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_missile.cpp:G_MissileReflectEffect": {
+        "disposition": "new",
+        "proposal": "weapon.ricochet-fx",
+        "reason": "Weapon-specific bounce and reflection effects can fire before termination. Distinguish wall and blade impacts.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_missile.cpp:G_MissileAddAlerts": {
+        "disposition": "supporting",
+        "parent": "npc.alert-pool",
+        "reason": "Supply sound and sight events for nearby missiles. Thermal urgency differs by title.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_missile.cpp:G_MissileImpacted": {
+        "disposition": "supporting",
+        "parent": "weapon.missile-impact",
+        "reason": "Apply damage to the hit actor along the evaluated missile trajectory.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_missile.cpp:G_MissileStick": {
+        "disposition": "supporting",
+        "parent": "weapon.missile-impact",
+        "reason": "Test NPCs and breakable targets before committing an adhesive hit.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_missile.cpp:G_RollMissile": {
+        "disposition": "new",
+        "proposal": "weapon.rolling-missile",
+        "reason": "Rolling contact projects velocity onto multiple planes. Check slopes and corners separately from free flight.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/bg_pmove.cpp:Pmove": {
+        "disposition": "new",
+        "proposal": "player.command-sequence",
+        "reason": "SP command ordering includes attack adjustment, respawn release, movement and weapon processing. Academy also handles vehicle input and clears the bumped flag.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_AddEvent": {
+        "disposition": "new",
+        "proposal": "player.local-events",
+        "reason": "Add a parameterless event to the SP player-state stream. Audit delivery outside the MP prediction ring.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_SetMovementDir": {
+        "disposition": "new",
+        "proposal": "player.direction-octant",
+        "reason": "Map directional input to eight facing offsets and remap lateral directions on release. Native velocity integration does not decide the pose.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_AdjustStandAnimForSlope": {
+        "disposition": "new",
+        "proposal": "player.slope-poses",
+        "reason": "Choose or unwind discrete slope poses using foot height difference and deadlines. Q4 continuous IK cannot prove stepwise transition parity.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_FootSlopeTrace": {
+        "disposition": "native",
+        "owner": "src/game/IK.cpp:idIK_Walk::Evaluate",
+        "reason": "Probe each foot to measure local support on IK-enabled rigs. Authored slope pose choice remains separate.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_FootstepForSurface": {
+        "disposition": "supporting",
+        "parent": "player.stride",
+        "reason": "Translate surface flags to footsteps including suppressed steps. Native surface sounds need a no-steps check.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_SwimmingAnim": {
+        "disposition": "supporting",
+        "parent": "player.swim",
+        "reason": "Recognize or choose floating and swimming poses. Academy adds backward swimming to the set.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_SwimFloatAnim": {
+        "disposition": "supporting",
+        "parent": "player.swim",
+        "reason": "Recognize or choose floating and swimming poses. Academy adds backward swimming to the set.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_CrashLandDelta": {
+        "disposition": "supporting",
+        "parent": "player.touchdown",
+        "reason": "Compute impact severity from vertical speed and immersion. Check waist-deep Academy scaling against the active two-argument helper.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_DamageForDelta": {
+        "disposition": "supporting",
+        "parent": "player.touchdown",
+        "reason": "Convert impact severity to damage with actor exceptions. A player landing cannot verify NPC immunity.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_SetWaterLevelAtPoint": {
+        "disposition": "supporting",
+        "parent": "player.swim",
+        "reason": "Sample foot, middle and upper contents. The native current-position probe does not cover speculative landing points.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_FallToDeath": {
+        "disposition": "new",
+        "proposal": "player.fatal-fall",
+        "reason": "Anticipate lethal falls before impact. Academy rocket specialists can attempt flight before the death pose.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_ClientImpact": {
+        "disposition": "new",
+        "proposal": "player.collision-impact",
+        "reason": "Evaluate the contacted entity and impact side effects before continuing the slide. Plane clipping does not decide target damage.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_RunningAnim": {
+        "disposition": "supporting",
+        "parent": "player.stride",
+        "reason": "Recognize running clips including title-specific backward and Academy staff or dual variants.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_InRoll": {
+        "disposition": "supporting",
+        "parent": "player.roll",
+        "reason": "Distinguish roll clip membership, positive remaining hold and completion. Academy includes rolling recoveries in the active set.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_FlippingAnim": {
+        "disposition": "supporting",
+        "parent": "player.force-jump",
+        "reason": "Classify directional and special airborne poses when checking interruption and recovery.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_JumpingAnim": {
+        "disposition": "supporting",
+        "parent": "player.force-jump",
+        "reason": "Classify directional and special airborne poses when checking interruption and recovery.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.cpp:PM_InCartwheel": {
+        "disposition": "supporting",
+        "parent": "player.force-jump",
+        "reason": "Identify cartwheel and aerial clips for acrobatic eligibility.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.cpp:PM_InDeathAnim": {
+        "disposition": "supporting",
+        "parent": "combat.death",
+        "reason": "Recognize a death animation before selecting another airborne pose.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_InGetUp": {
+        "disposition": "supporting",
+        "parent": "player.get-up",
+        "reason": "Test knockdown or get-up membership and the availability of the required recovery clips.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_LandingAnim": {
+        "disposition": "supporting",
+        "parent": "player.touchdown",
+        "reason": "Classify landing poses before replacing them with ordinary locomotion.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_PainAnim": {
+        "disposition": "supporting",
+        "parent": "combat.pain",
+        "reason": "Recognize the current pain pose when arbitrating interruption.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_CrouchAnim": {
+        "disposition": "supporting",
+        "parent": "player.duck",
+        "reason": "Classify a crouched or seated animation separately from physical hull height.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.cpp:PM_HasAnimation": {
+        "disposition": "native",
+        "owner": "src/game/anim/Anim_Blend.cpp:idAnimator::GetAnim@2",
+        "reason": "Check the active model library for the requested clip before committing a pose. Q4 uses names and zero for failed lookup.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.cpp:PM_SetLegsAnimTimer": {
+        "disposition": "new",
+        "proposal": "player.channel-holds",
+        "reason": "Leg and torso holds govern replacement and completion. The SP script task release differs from MP timer and restart handling.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.cpp:PM_SetTorsoAnimTimer": {
+        "disposition": "new",
+        "proposal": "player.channel-holds",
+        "reason": "Leg and torso holds govern replacement and completion. The SP script task release differs from MP timer and restart handling.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_InSaberAnim": {
+        "disposition": "supporting",
+        "parent": "saber.playback",
+        "reason": "Recognize saber and spinning clips before changing animation ownership.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_SpinningAnim": {
+        "disposition": "supporting",
+        "parent": "saber.playback",
+        "reason": "Recognize saber and spinning clips before changing animation ownership.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.cpp:PM_InOnGroundAnim": {
+        "disposition": "supporting",
+        "parent": "combat.death",
+        "reason": "Distinguish a grounded corpse or fallen pose from a standing death. The animation category alone cannot establish physical ground contact.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:FlyingCreature": {
+        "disposition": "supporting",
+        "parent": "player.support",
+        "reason": "Custom gravity and nonpositive gravity identify a flying creature before fall logic. This is separate from movement by flight physics.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_ControlledByPlayer": {
+        "disposition": "supporting",
+        "parent": "player.commands",
+        "reason": "Delegate control ownership to G_ControlledByPlayer before applying command restrictions.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_DodgeAnim": {
+        "disposition": "supporting",
+        "parent": "jedi.dodge",
+        "reason": "Identify an active dodge or the Academy hold variant before replacing its pose.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_ForceAnim": {
+        "disposition": "supporting",
+        "parent": "player.commands",
+        "reason": "Recognize ongoing Force animations during movement restrictions. This predicate does not activate a power.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.cpp:PM_PickAnim": {
+        "disposition": "supporting",
+        "parent": "combat.death",
+        "reason": "Choose a random available animation with bounded retries. Native name lookup alone does not reproduce random selection.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
       }
     },
     "jk2mp": {
@@ -526,6 +832,168 @@
         "reason": "Advance and submit client particles. Validate active particle families independently.",
         "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
         "parent": "presentation.effect-player"
+      },
+      "game/g_mover.c:G_RunMover": {
+        "disposition": "native",
+        "owner": "src/game/Entity.cpp:idEntity::RunPhysics",
+        "reason": "Only the team leader advances moving parts. Q4 schedules entity events separately from the team physics pass.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_mover.c:MatchTeam": {
+        "disposition": "native",
+        "owner": "src/game/Mover.cpp:idMover_Binary::MatchActivateTeam",
+        "reason": "Forward one state and start time down the activation chain.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_mover.c:SetMoverState": {
+        "disposition": "native",
+        "owner": "src/game/Mover.cpp:idMover_Binary::SetMoverState",
+        "reason": "Select a stationary endpoint or timed travel in either direction. Q4 supplies parametric motion.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_mover.c:InitMover": {
+        "disposition": "supporting",
+        "parent": "world.binary-mover",
+        "reason": "Initialize endpoints and travel duration before reversal. Secondary models and constant lighting require separate import checks.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_object.c:G_StopObjectMoving": {
+        "disposition": "supporting",
+        "parent": "world.loose-object",
+        "reason": "Stop translation at the current position. Native rigid rest also clears angular momentum.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_object.c:pitch_roll_for_slope": {
+        "disposition": "new",
+        "proposal": "world.object-slope",
+        "reason": "Slope-dependent pitch, roll and bounds need a separate check against physical settling.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_missile.c:G_BounceMissile": {
+        "disposition": "supporting",
+        "parent": "weapon.missile-impact",
+        "reason": "Reflect the incident velocity at trace time with weapon-specific damping and stop conditions. Native collision alone cannot prove matching thresholds.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_missile.c:G_RunStuckMissile": {
+        "disposition": "new",
+        "proposal": "weapon.stuck-support",
+        "reason": "A damageable embedded missile can be destroyed by translating or rotating support. Compare a moving door and a stationary wall.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_missile.c:G_DeflectMissile": {
+        "disposition": "new",
+        "proposal": "saber.missile-deflection",
+        "reason": "Deflection redirects velocity and changes owner under weapon-specific exceptions. Flight reflection is only one possible caller.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/bg_pmove.c:PM_SetMovementDir": {
+        "disposition": "new",
+        "proposal": "player.direction-octant",
+        "reason": "Map directional input to eight facing offsets and remap lateral directions on release. Native velocity integration does not decide the pose.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.c:PM_FootstepForSurface": {
+        "disposition": "supporting",
+        "parent": "player.stride",
+        "reason": "Translate surface flags to footsteps including suppressed steps. Native surface sounds need a no-steps check.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.c:PM_RunningAnim": {
+        "disposition": "supporting",
+        "parent": "player.stride",
+        "reason": "Recognize running clips including title-specific backward and Academy staff or dual variants.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:BG_InRoll": {
+        "disposition": "supporting",
+        "parent": "player.roll",
+        "reason": "Distinguish roll clip membership, positive remaining hold and completion. Academy includes rolling recoveries in the active set.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:PM_InRollComplete": {
+        "disposition": "supporting",
+        "parent": "player.roll",
+        "reason": "Distinguish roll clip membership, positive remaining hold and completion. Academy includes rolling recoveries in the active set.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:PM_LandingAnim": {
+        "disposition": "supporting",
+        "parent": "player.touchdown",
+        "reason": "Classify landing poses before replacing them with ordinary locomotion.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:PM_PainAnim": {
+        "disposition": "supporting",
+        "parent": "combat.pain",
+        "reason": "Recognize the current pain pose when arbitrating interruption.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:PM_SetLegsAnimTimer": {
+        "disposition": "new",
+        "proposal": "player.channel-holds",
+        "reason": "Leg and torso holds govern replacement and completion. The SP script task release differs from MP timer and restart handling.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:PM_SetTorsoAnimTimer": {
+        "disposition": "new",
+        "proposal": "player.channel-holds",
+        "reason": "Leg and torso holds govern replacement and completion. The SP script task release differs from MP timer and restart handling.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:PM_ContinueLegsAnim": {
+        "disposition": "new",
+        "proposal": "player.channel-holds",
+        "reason": "Leg and torso holds govern replacement and completion. The SP script task release differs from MP timer and restart handling.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:PM_ForceLegsAnim": {
+        "disposition": "new",
+        "proposal": "player.channel-holds",
+        "reason": "Leg and torso holds govern replacement and completion. The SP script task release differs from MP timer and restart handling.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:PM_StartTorsoAnim": {
+        "disposition": "new",
+        "proposal": "player.channel-holds",
+        "reason": "Leg and torso holds govern replacement and completion. The SP script task release differs from MP timer and restart handling.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:BG_InSpecialJump": {
+        "disposition": "supporting",
+        "parent": "saber.special-pose",
+        "reason": "Identify a protected special jump before replacing the legs animation.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:PM_InSaberAnim": {
+        "disposition": "supporting",
+        "parent": "saber.playback",
+        "reason": "Recognize saber and spinning clips before changing animation ownership.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:BG_SpinningSaberAnim": {
+        "disposition": "supporting",
+        "parent": "saber.playback",
+        "reason": "Recognize saber and spinning clips before changing animation ownership.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:BG_SaberInAttack": {
+        "disposition": "supporting",
+        "parent": "saber.phase",
+        "reason": "Distinguish ordinary attack moves from special attacks before combat arbitration.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:BG_SaberInSpecial": {
+        "disposition": "supporting",
+        "parent": "saber.phase",
+        "reason": "Distinguish ordinary attack moves from special attacks before combat arbitration.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:PM_InOnGroundAnim": {
+        "disposition": "supporting",
+        "parent": "combat.death",
+        "reason": "Distinguish a grounded corpse or fallen pose from a standing death. The animation category alone cannot establish physical ground contact.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
       }
     },
     "jk3sp": {
@@ -754,6 +1222,414 @@
         "reason": "Retrieve a brush sound from the authored set and stage.",
         "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
         "proposal": "presentation.brush-sound-stage"
+      },
+      "game/g_mover.cpp:MatchTeam": {
+        "disposition": "native",
+        "owner": "src/game/Mover.cpp:idMover_Binary::MatchActivateTeam",
+        "reason": "Forward one state and start time down the activation chain.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_mover.cpp:SetMoverState": {
+        "disposition": "native",
+        "owner": "src/game/Mover.cpp:idMover_Binary::SetMoverState",
+        "reason": "Select a stationary endpoint or timed travel in either direction. Q4 supplies parametric motion.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_mover.cpp:InitMover": {
+        "disposition": "supporting",
+        "parent": "world.binary-mover",
+        "reason": "Initialize endpoints and travel duration before reversal. Secondary models and constant lighting require separate import checks.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_mover.cpp:CalcTeamDoorCenter": {
+        "disposition": "supporting",
+        "parent": "world.binary-mover",
+        "reason": "Compute a sound origin from paired door bounds. Verify native master placement against asymmetric door pairs.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_mover.cpp:G_PlayDoorLoopSound": {
+        "disposition": "supporting",
+        "parent": "world.binary-mover",
+        "reason": "Supply the travel loop for the current phase. JKX adds snd_move handling to the native master.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_mover.cpp:G_PlayDoorSound": {
+        "disposition": "supporting",
+        "parent": "world.binary-mover",
+        "reason": "Select the phase sound on a door transition. MP event transport and SP sound-set lookup differ.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_mover.cpp:UnLockDoors": {
+        "disposition": "new",
+        "proposal": "world.door-unlock",
+        "reason": "Unlock every linked door and clear non-toggle target names. Native locking alone cannot establish target and frame changes.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_object.cpp:G_BounceObject": {
+        "disposition": "supporting",
+        "parent": "world.loose-object",
+        "reason": "Respond to contact during detached motion. Q4 uses rigid impulses rather than the retail trajectory bounce factor.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_object.cpp:G_StopObjectMoving": {
+        "disposition": "supporting",
+        "parent": "world.loose-object",
+        "reason": "Stop translation at the current position. Native rigid rest also clears angular momentum.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_object.cpp:G_RunObject": {
+        "disposition": "new",
+        "proposal": "world.object-trajectory",
+        "reason": "Per-frame gravity, owner filtering and blocked movement extend beyond the initial handoff of detached limbs.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_missile.cpp:G_RunStuckMissile": {
+        "disposition": "new",
+        "proposal": "weapon.stuck-support",
+        "reason": "A damageable embedded missile can be destroyed by translating or rotating support. Compare a moving door and a stationary wall.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_missile.cpp:G_MissileBounceEffect": {
+        "disposition": "new",
+        "proposal": "weapon.ricochet-fx",
+        "reason": "Weapon-specific bounce and reflection effects can fire before termination. Distinguish wall and blade impacts.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_missile.cpp:G_MissileReflectEffect": {
+        "disposition": "new",
+        "proposal": "weapon.ricochet-fx",
+        "reason": "Weapon-specific bounce and reflection effects can fire before termination. Distinguish wall and blade impacts.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_missile.cpp:G_MissileAddAlerts": {
+        "disposition": "supporting",
+        "parent": "npc.alert-pool",
+        "reason": "Supply sound and sight events for nearby missiles. Thermal urgency differs by title.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_missile.cpp:G_MissileImpacted": {
+        "disposition": "supporting",
+        "parent": "weapon.missile-impact",
+        "reason": "Apply damage to the hit actor along the evaluated missile trajectory.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_missile.cpp:G_MissileStick": {
+        "disposition": "supporting",
+        "parent": "weapon.missile-impact",
+        "reason": "Test NPCs and breakable targets before committing an adhesive hit.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_missile.cpp:G_RollMissile": {
+        "disposition": "new",
+        "proposal": "weapon.rolling-missile",
+        "reason": "Rolling contact projects velocity onto multiple planes. Check slopes and corners separately from free flight.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/bg_pmove.cpp:Pmove": {
+        "disposition": "new",
+        "proposal": "player.command-sequence",
+        "reason": "SP command ordering includes attack adjustment, respawn release, movement and weapon processing. Academy also handles vehicle input and clears the bumped flag.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_AddEvent": {
+        "disposition": "new",
+        "proposal": "player.local-events",
+        "reason": "Add a parameterless event to the SP player-state stream. Audit delivery outside the MP prediction ring.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_SetMovementDir": {
+        "disposition": "new",
+        "proposal": "player.direction-octant",
+        "reason": "Map directional input to eight facing offsets and remap lateral directions on release. Native velocity integration does not decide the pose.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_AdjustStandAnimForSlope": {
+        "disposition": "new",
+        "proposal": "player.slope-poses",
+        "reason": "Choose or unwind discrete slope poses using foot height difference and deadlines. Q4 continuous IK cannot prove stepwise transition parity.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_FootSlopeTrace": {
+        "disposition": "native",
+        "owner": "src/game/IK.cpp:idIK_Walk::Evaluate",
+        "reason": "Probe each foot to measure local support on IK-enabled rigs. Authored slope pose choice remains separate.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_SwimmingAnim": {
+        "disposition": "supporting",
+        "parent": "player.swim",
+        "reason": "Recognize or choose floating and swimming poses. Academy adds backward swimming to the set.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_SwimFloatAnim": {
+        "disposition": "supporting",
+        "parent": "player.swim",
+        "reason": "Recognize or choose floating and swimming poses. Academy adds backward swimming to the set.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_CrashLandDelta": {
+        "disposition": "supporting",
+        "parent": "player.touchdown",
+        "reason": "Compute impact severity from vertical speed and immersion. Check waist-deep Academy scaling against the active two-argument helper.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_DamageForDelta": {
+        "disposition": "supporting",
+        "parent": "player.touchdown",
+        "reason": "Convert impact severity to damage with actor exceptions. A player landing cannot verify NPC immunity.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_SetWaterLevelAtPoint": {
+        "disposition": "supporting",
+        "parent": "player.swim",
+        "reason": "Sample foot, middle and upper contents. The native current-position probe does not cover speculative landing points.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_FallToDeath": {
+        "disposition": "new",
+        "proposal": "player.fatal-fall",
+        "reason": "Anticipate lethal falls before impact. Academy rocket specialists can attempt flight before the death pose.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_RocketeersAvoidDangerousFalls": {
+        "disposition": "new",
+        "proposal": "player.fatal-fall",
+        "reason": "Anticipate lethal falls before impact. Academy rocket specialists can attempt flight before the death pose.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_ClientImpact": {
+        "disposition": "new",
+        "proposal": "player.collision-impact",
+        "reason": "Evaluate the contacted entity and impact side effects before continuing the slide. Plane clipping does not decide target damage.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_CrashLandEffect": {
+        "disposition": "new",
+        "proposal": "presentation.landing-fx",
+        "reason": "Gate hard landing effects on vertical speed and dry contact independently of damage.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.cpp:PM_CanRollFromSoulCal": {
+        "disposition": "new",
+        "proposal": "player.soulcal-roll",
+        "reason": "The staff spin permits a roll only with more than 250 and fewer than 700 milliseconds left.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_RunningAnim": {
+        "disposition": "supporting",
+        "parent": "player.stride",
+        "reason": "Recognize running clips including title-specific backward and Academy staff or dual variants.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_InRoll": {
+        "disposition": "supporting",
+        "parent": "player.roll",
+        "reason": "Distinguish roll clip membership, positive remaining hold and completion. Academy includes rolling recoveries in the active set.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_InRollIgnoreTimer": {
+        "disposition": "supporting",
+        "parent": "player.roll",
+        "reason": "Distinguish roll clip membership, positive remaining hold and completion. Academy includes rolling recoveries in the active set.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_FlippingAnim": {
+        "disposition": "supporting",
+        "parent": "player.force-jump",
+        "reason": "Classify directional and special airborne poses when checking interruption and recovery.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_JumpingAnim": {
+        "disposition": "supporting",
+        "parent": "player.force-jump",
+        "reason": "Classify directional and special airborne poses when checking interruption and recovery.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.cpp:PM_InCartwheel": {
+        "disposition": "supporting",
+        "parent": "player.force-jump",
+        "reason": "Identify cartwheel and aerial clips for acrobatic eligibility.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.cpp:PM_InDeathAnim": {
+        "disposition": "supporting",
+        "parent": "combat.death",
+        "reason": "Recognize a death animation before selecting another airborne pose.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_InGetUp": {
+        "disposition": "supporting",
+        "parent": "player.get-up",
+        "reason": "Test knockdown or get-up membership and the availability of the required recovery clips.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.cpp:PM_KnockDownAnimExtended": {
+        "disposition": "supporting",
+        "parent": "player.get-up",
+        "reason": "Test knockdown or get-up membership and the availability of the required recovery clips.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.cpp:G_HasKnockdownAnims": {
+        "disposition": "supporting",
+        "parent": "player.get-up",
+        "reason": "Test knockdown or get-up membership and the availability of the required recovery clips.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_LandingAnim": {
+        "disposition": "supporting",
+        "parent": "player.touchdown",
+        "reason": "Classify landing poses before replacing them with ordinary locomotion.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_PainAnim": {
+        "disposition": "supporting",
+        "parent": "combat.pain",
+        "reason": "Recognize the current pain pose when arbitrating interruption.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_CrouchAnim": {
+        "disposition": "supporting",
+        "parent": "player.duck",
+        "reason": "Classify a crouched or seated animation separately from physical hull height.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_InReboundHold": {
+        "disposition": "supporting",
+        "parent": "player.academy-traversal",
+        "reason": "Distinguish directional wall holds from active rebounds during the wall sequence.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_InReboundJump": {
+        "disposition": "supporting",
+        "parent": "player.academy-traversal",
+        "reason": "Distinguish directional wall holds from active rebounds during the wall sequence.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.cpp:PM_HasAnimation": {
+        "disposition": "native",
+        "owner": "src/game/anim/Anim_Blend.cpp:idAnimator::GetAnim@2",
+        "reason": "Check the active model library for the requested clip before committing a pose. Q4 uses names and zero for failed lookup.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.cpp:PM_SetLegsAnimTimer": {
+        "disposition": "new",
+        "proposal": "player.channel-holds",
+        "reason": "Leg and torso holds govern replacement and completion. The SP script task release differs from MP timer and restart handling.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.cpp:PM_SetTorsoAnimTimer": {
+        "disposition": "new",
+        "proposal": "player.channel-holds",
+        "reason": "Leg and torso holds govern replacement and completion. The SP script task release differs from MP timer and restart handling.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_InSaberAnim": {
+        "disposition": "supporting",
+        "parent": "saber.playback",
+        "reason": "Recognize saber and spinning clips before changing animation ownership.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_SpinningAnim": {
+        "disposition": "supporting",
+        "parent": "saber.playback",
+        "reason": "Recognize saber and spinning clips before changing animation ownership.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_RidingVehicle": {
+        "disposition": "supporting",
+        "parent": "vehicle.boarding",
+        "reason": "Query an existing rider association before modifying the mounted command.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.cpp:PM_InOnGroundAnim": {
+        "disposition": "supporting",
+        "parent": "combat.death",
+        "reason": "Distinguish a grounded corpse or fallen pose from a standing death. The animation category alone cannot establish physical ground contact.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:BG_UnrestrainedPitchRoll": {
+        "disposition": "new",
+        "proposal": "vehicle.fighter-turn",
+        "reason": "The pitch and yaw overrides depend on fighter control and speed. SP unrestrained pitch returns false while MP checks alternate control.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:BG_VehicleTurnRateForSpeed": {
+        "disposition": "new",
+        "proposal": "vehicle.fighter-turn",
+        "reason": "The pitch and yaw overrides depend on fighter control and speed. SP unrestrained pitch returns false while MP checks alternate control.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:FlyingCreature": {
+        "disposition": "supporting",
+        "parent": "player.support",
+        "reason": "Custom gravity and nonpositive gravity identify a flying creature before fall logic. This is separate from movement by flight physics.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_ControlledByPlayer": {
+        "disposition": "supporting",
+        "parent": "player.commands",
+        "reason": "Delegate control ownership to G_ControlledByPlayer before applying command restrictions.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_DodgeAnim": {
+        "disposition": "supporting",
+        "parent": "jedi.dodge",
+        "reason": "Identify an active dodge or the Academy hold variant before replacing its pose.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_DodgeHoldAnim": {
+        "disposition": "supporting",
+        "parent": "jedi.dodge",
+        "reason": "Identify an active dodge or the Academy hold variant before replacing its pose.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_ForceAnim": {
+        "disposition": "supporting",
+        "parent": "player.commands",
+        "reason": "Recognize ongoing Force animations during movement restrictions. This predicate does not activate a power.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.cpp:PM_LockedAnim": {
+        "disposition": "new",
+        "proposal": "player.paired-holds",
+        "reason": "Distinguish attacker and victim animation locks from ordinary movement and weapon holds.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.cpp:PM_InAirKickingAnim": {
+        "disposition": "supporting",
+        "parent": "saber.playback",
+        "reason": "Identify a protected kick pose. Academy SP also tests airborne kicks separately.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.cpp:PM_KickingAnim": {
+        "disposition": "supporting",
+        "parent": "saber.playback",
+        "reason": "Identify a protected kick pose. Academy SP also tests airborne kicks separately.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.cpp:PM_PickAnim": {
+        "disposition": "supporting",
+        "parent": "combat.death",
+        "reason": "Choose a random available animation with bounded retries. Native name lookup alone does not reproduce random selection.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_JetPackAnim": {
+        "disposition": "new",
+        "proposal": "player.jetpack-pose",
+        "reason": "Resolve flight pose from view and motion while retaining an active Force jump.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_SaberDrawPutawayAnim": {
+        "disposition": "supporting",
+        "parent": "saber.playback",
+        "reason": "Distinguish draw and putaway transitions from active style stances before replacing a channel.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.cpp:PM_SaberStanceAnim": {
+        "disposition": "supporting",
+        "parent": "saber.playback",
+        "reason": "Distinguish draw and putaway transitions from active style stances before replacing a channel.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
       }
     },
     "jk3mp": {
@@ -1112,6 +1988,347 @@
         "reason": "Select one or more destruction effects by material and size independently of brush removal.",
         "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
         "proposal": "presentation.break-effects"
+      },
+      "game/g_mover.c:G_RunMover": {
+        "disposition": "native",
+        "owner": "src/game/Entity.cpp:idEntity::RunPhysics",
+        "reason": "Only the team leader advances moving parts. Q4 schedules entity events separately from the team physics pass.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_mover.c:MatchTeam": {
+        "disposition": "native",
+        "owner": "src/game/Mover.cpp:idMover_Binary::MatchActivateTeam",
+        "reason": "Forward one state and start time down the activation chain.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_mover.c:SetMoverState": {
+        "disposition": "native",
+        "owner": "src/game/Mover.cpp:idMover_Binary::SetMoverState",
+        "reason": "Select a stationary endpoint or timed travel in either direction. Q4 supplies parametric motion.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_mover.c:InitMover": {
+        "disposition": "supporting",
+        "parent": "world.binary-mover",
+        "reason": "Initialize endpoints and travel duration before reversal. Secondary models and constant lighting require separate import checks.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_mover.c:CalcTeamDoorCenter": {
+        "disposition": "supporting",
+        "parent": "world.binary-mover",
+        "reason": "Compute a sound origin from paired door bounds. Verify native master placement against asymmetric door pairs.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_mover.c:G_PlayDoorLoopSound": {
+        "disposition": "supporting",
+        "parent": "world.binary-mover",
+        "reason": "Supply the travel loop for the current phase. JKX adds snd_move handling to the native master.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_mover.c:G_PlayDoorSound": {
+        "disposition": "supporting",
+        "parent": "world.binary-mover",
+        "reason": "Select the phase sound on a door transition. MP event transport and SP sound-set lookup differ.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_mover.c:UnLockDoors": {
+        "disposition": "new",
+        "proposal": "world.door-unlock",
+        "reason": "Unlock every linked door and clear non-toggle target names. Native locking alone cannot establish target and frame changes.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_object.c:G_BounceObject": {
+        "disposition": "supporting",
+        "parent": "world.loose-object",
+        "reason": "Respond to contact during detached motion. Q4 uses rigid impulses rather than the retail trajectory bounce factor.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_object.c:G_StopObjectMoving": {
+        "disposition": "supporting",
+        "parent": "world.loose-object",
+        "reason": "Stop translation at the current position. Native rigid rest also clears angular momentum.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_object.c:G_RunObject": {
+        "disposition": "new",
+        "proposal": "world.object-trajectory",
+        "reason": "Per-frame gravity, owner filtering and blocked movement extend beyond the initial handoff of detached limbs.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_missile.c:G_BounceMissile": {
+        "disposition": "supporting",
+        "parent": "weapon.missile-impact",
+        "reason": "Reflect the incident velocity at trace time with weapon-specific damping and stop conditions. Native collision alone cannot prove matching thresholds.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_missile.c:G_RunStuckMissile": {
+        "disposition": "new",
+        "proposal": "weapon.stuck-support",
+        "reason": "A damageable embedded missile can be destroyed by translating or rotating support. Compare a moving door and a stationary wall.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_missile.c:G_MissileBounceEffect": {
+        "disposition": "new",
+        "proposal": "weapon.ricochet-fx",
+        "reason": "Weapon-specific bounce and reflection effects can fire before termination. Distinguish wall and blade impacts.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/g_missile.c:G_DeflectMissile": {
+        "disposition": "new",
+        "proposal": "saber.missile-deflection",
+        "reason": "Deflection redirects velocity and changes owner under weapon-specific exceptions. Flight reflection is only one possible caller.",
+        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
+      },
+      "game/bg_pmove.c:PM_SetMovementDir": {
+        "disposition": "new",
+        "proposal": "player.direction-octant",
+        "reason": "Map directional input to eight facing offsets and remap lateral directions on release. Native velocity integration does not decide the pose.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.c:PM_AdjustStandAnimForSlope": {
+        "disposition": "new",
+        "proposal": "player.slope-poses",
+        "reason": "Choose or unwind discrete slope poses using foot height difference and deadlines. Q4 continuous IK cannot prove stepwise transition parity.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.c:PM_LegsSlopeBackTransition": {
+        "disposition": "new",
+        "proposal": "player.slope-poses",
+        "reason": "Choose or unwind discrete slope poses using foot height difference and deadlines. Q4 continuous IK cannot prove stepwise transition parity.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.c:PM_FootSlopeTrace": {
+        "disposition": "native",
+        "owner": "src/game/IK.cpp:idIK_Walk::Evaluate",
+        "reason": "Probe each foot to measure local support on IK-enabled rigs. Authored slope pose choice remains separate.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.c:PM_FootstepForSurface": {
+        "disposition": "supporting",
+        "parent": "player.stride",
+        "reason": "Translate surface flags to footsteps including suppressed steps. Native surface sounds need a no-steps check.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.c:PM_SwimmingAnim": {
+        "disposition": "supporting",
+        "parent": "player.swim",
+        "reason": "Recognize or choose floating and swimming poses. Academy adds backward swimming to the set.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_slidemove.c:PM_ClientImpact": {
+        "disposition": "new",
+        "proposal": "player.collision-impact",
+        "reason": "Evaluate the contacted entity and impact side effects before continuing the slide. Plane clipping does not decide target damage.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_slidemove.c:PM_GroundSlideOkay": {
+        "disposition": "supporting",
+        "parent": "player.slide",
+        "reason": "Check whether rising wall maneuvers may accept an upward plane during slide resolution.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.c:PM_CanStand": {
+        "disposition": "supporting",
+        "parent": "player.duck",
+        "reason": "Test headroom for standing. Native standing hull checks do not prove all Academy support probes.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.c:PM_CheckDualForwardJumpDuck": {
+        "disposition": "new",
+        "proposal": "player.jump-attack-hull",
+        "reason": "Temporarily resize the hull during BOTH_JUMPATTACK6 and restore the minimum bounds only with clearance.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.c:PM_CheckFixMins": {
+        "disposition": "new",
+        "proposal": "player.jump-attack-hull",
+        "reason": "Temporarily resize the hull during BOTH_JUMPATTACK6 and restore the minimum bounds only with clearance.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.c:PM_CrashLandEffect": {
+        "disposition": "new",
+        "proposal": "presentation.landing-fx",
+        "reason": "Gate hard landing effects on vertical speed and dry contact independently of damage.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:PM_CanRollFromSoulCal": {
+        "disposition": "new",
+        "proposal": "player.soulcal-roll",
+        "reason": "The staff spin permits a roll only with more than 250 and fewer than 700 milliseconds left.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.c:PM_RunningAnim": {
+        "disposition": "supporting",
+        "parent": "player.stride",
+        "reason": "Recognize running clips including title-specific backward and Academy staff or dual variants.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:BG_InRoll": {
+        "disposition": "supporting",
+        "parent": "player.roll",
+        "reason": "Distinguish roll clip membership, positive remaining hold and completion. Academy includes rolling recoveries in the active set.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:PM_InRollComplete": {
+        "disposition": "supporting",
+        "parent": "player.roll",
+        "reason": "Distinguish roll clip membership, positive remaining hold and completion. Academy includes rolling recoveries in the active set.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:PM_InCartwheel": {
+        "disposition": "supporting",
+        "parent": "player.force-jump",
+        "reason": "Identify cartwheel and aerial clips for acrobatic eligibility.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:PM_LandingAnim": {
+        "disposition": "supporting",
+        "parent": "player.touchdown",
+        "reason": "Classify landing poses before replacing them with ordinary locomotion.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:PM_PainAnim": {
+        "disposition": "supporting",
+        "parent": "combat.pain",
+        "reason": "Recognize the current pain pose when arbitrating interruption.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:PM_SetLegsAnimTimer": {
+        "disposition": "new",
+        "proposal": "player.channel-holds",
+        "reason": "Leg and torso holds govern replacement and completion. The SP script task release differs from MP timer and restart handling.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:PM_SetTorsoAnimTimer": {
+        "disposition": "new",
+        "proposal": "player.channel-holds",
+        "reason": "Leg and torso holds govern replacement and completion. The SP script task release differs from MP timer and restart handling.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:PM_ContinueLegsAnim": {
+        "disposition": "new",
+        "proposal": "player.channel-holds",
+        "reason": "Leg and torso holds govern replacement and completion. The SP script task release differs from MP timer and restart handling.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:PM_ForceLegsAnim": {
+        "disposition": "new",
+        "proposal": "player.channel-holds",
+        "reason": "Leg and torso holds govern replacement and completion. The SP script task release differs from MP timer and restart handling.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:PM_StartTorsoAnim": {
+        "disposition": "new",
+        "proposal": "player.channel-holds",
+        "reason": "Leg and torso holds govern replacement and completion. The SP script task release differs from MP timer and restart handling.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:BG_SetAnim": {
+        "disposition": "new",
+        "proposal": "player.channel-holds",
+        "reason": "Leg and torso holds govern replacement and completion. The SP script task release differs from MP timer and restart handling.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:BG_InSpecialJump": {
+        "disposition": "supporting",
+        "parent": "saber.special-pose",
+        "reason": "Identify a protected special jump before replacing the legs animation.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:PM_InSaberAnim": {
+        "disposition": "supporting",
+        "parent": "saber.playback",
+        "reason": "Recognize saber and spinning clips before changing animation ownership.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:BG_SpinningSaberAnim": {
+        "disposition": "supporting",
+        "parent": "saber.playback",
+        "reason": "Recognize saber and spinning clips before changing animation ownership.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:BG_SaberInAttack": {
+        "disposition": "supporting",
+        "parent": "saber.phase",
+        "reason": "Distinguish ordinary attack moves from special attacks before combat arbitration.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.c:BG_ClearRocketLock": {
+        "disposition": "supporting",
+        "parent": "weapon.rocket",
+        "reason": "Reset target index and acquisition timestamps before a new guided shot.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.c:PM_IsRocketTrooper": {
+        "disposition": "excluded",
+        "reason": "The Academy MP predicate always returns false and supplies no independent rocket-trooper behavior.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:PM_InOnGroundAnim": {
+        "disposition": "supporting",
+        "parent": "combat.death",
+        "reason": "Distinguish a grounded corpse or fallen pose from a standing death. The animation category alone cannot establish physical ground contact.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.c:BG_UnrestrainedPitchRoll": {
+        "disposition": "new",
+        "proposal": "vehicle.fighter-turn",
+        "reason": "The pitch and yaw overrides depend on fighter control and speed. SP unrestrained pitch returns false while MP checks alternate control.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.c:BG_VehicleTurnRateForSpeed": {
+        "disposition": "new",
+        "proposal": "vehicle.fighter-turn",
+        "reason": "The pitch and yaw overrides depend on fighter control and speed. SP unrestrained pitch returns false while MP checks alternate control.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:BG_InGrappleMove": {
+        "disposition": "new",
+        "proposal": "player.paired-holds",
+        "reason": "Distinguish attacker and victim animation locks from ordinary movement and weapon holds.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:BG_InReboundHold": {
+        "disposition": "supporting",
+        "parent": "player.force-jump",
+        "reason": "Identify the four directional wall holds separately from release and landing.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_panimate.c:BG_KickingAnim": {
+        "disposition": "supporting",
+        "parent": "saber.playback",
+        "reason": "Identify a protected kick pose. Academy SP also tests airborne kicks separately.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.c:BG_VehicleAdjustBBoxForOrientation": {
+        "disposition": "new",
+        "proposal": "vehicle.oriented-hull",
+        "reason": "Recompute vehicle bounds from orientation and profile dimensions before movement.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_slidemove.c:PM_VehicleImpact": {
+        "disposition": "new",
+        "proposal": "vehicle.mp-impact",
+        "reason": "Resolve multiplayer vehicle impact from speed and mass with vehicle-specific exemptions.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.c:BG_AreRunWalkAnimsFixed": {
+        "disposition": "new",
+        "proposal": "player.mp-runwalk-fix",
+        "reason": "The server setting and client configuration string must agree on run and walk clip corrections.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.c:BG_KnockDownable": {
+        "disposition": "supporting",
+        "parent": "force.throw",
+        "reason": "Reject knockdown for mounted, emplaced and otherwise ineligible victims.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/bg_pmove.c:BG_SabersOff": {
+        "disposition": "supporting",
+        "parent": "saber.stance",
+        "reason": "Dual and staff require the second holster state to count as fully off.",
+        "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
       }
     }
   },
