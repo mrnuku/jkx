@@ -444,14 +444,14 @@ The campaign build contains `JK2_MODE` branches in the shared UI source. Trace t
 - supporting `systems.save` · JK2SP × 1, JK3SP × 1 · `TIMER_GetCount`. Count the active timer records for the campaign archive before writing per-entity deadlines.
 - new `systems.save-eligibility` · JK2SP × 1, JK3SP × 1 · `GameAllowedToSaveHere`. Reject a campaign save while a camera owns the scene or the deferred player kill timer is active.
 - excluded · JK3SP × 2 · `copy_retail_gclient_to_current`, `saberInfoRetail_t::sg_export`. OpenJK old-format compatibility adapts retail archive structures. JKX keeps a versioned save boundary without legacy migration.
-- supporting `systems.save` · JK2SP × 35, JK3SP × 35 · `EnumerateField`, `sg_export@2`, `sg_import@9`. Pack and restore field references, strings, actor state or skeletal data through the campaign archive. Save eligibility is separate.
+- supporting `systems.save` · JK2SP × 39, JK3SP × 53 · `EnumerateField`, `sg_export@2`, `sg_import@9`. Pack and restore field references, strings, actor state or skeletal data through the campaign archive. Save eligibility is separate.
 - excluded · JK2SP × 17, JK3SP × 19 · `Alloc`, `Free`, `~CGhoul2Info_v`. Ghoul2 storage constructors, indexing and buffer lifetime are backend details. Bone choice, enabled surfaces and attachment placement remain gameplay-facing.
 - new `presentation.postgame-record` · JK2MP × 1 · `UpdateTournamentInfo`. Assemble the Outcast postgame result and score details at intermission. Compare with the UI postgame consumer before assigning ownership.
 - excluded · JK2MP × 6, JK3MP × 6 · `G_LogWeaponFire`, `G_LogWeaponOutput`, `G_LogWeaponPowerup`. Conditional weapon usage accounting writes the server statistics log. Shot acceptance, ammunition and pickup effects are owned by the active commands.
 - unresolved · JK2MP × 22, JK3MP × 21 · `CalculateAwards`, `CalculateTeamInterceptor`, `GetWorstEnemyForClient`. Trace external consumers of the award counters before adding match rewards. Outcast retains CalculateAwards without a verified live caller and the Academy aggregate is behind a disabled preprocessor branch.
 - excluded · JK2MP × 25 · `COM_BeginParseSession`, `GetIDForString`, `SkipWhitespace`. Legacy lexical readers, path splitting, ID lookup and info-string encoding support module data interchange. Consumers own accepted values and defaults.
 - excluded · JK2MP × 13 · `Com_sprintf`, `Q_strcat`, `Q_strupr`. Case folding, string formatting and character predicates implement shared C runtime services.
-- excluded · JK2MP × 48, JK3MP × 2 · `AddPointToBounds`, `PlaneFromPoints`, `tri_tri_intersect`. Vector arithmetic, angle normalization, packing and low-level plane or triangle predicates supply numeric primitives. Collision acceptance and movement thresholds remain at the query callers.
+- excluded · JK2MP × 58, JK3MP × 2 · `AddPointToBounds`, `PlaneFromPoints`, `tri_tri_intersect`. Vector arithmetic, angle normalization, packing and low-level plane or triangle predicates supply numeric primitives. Collision acceptance and movement thresholds remain at the query callers.
 
 ### Retail first encounters
 
