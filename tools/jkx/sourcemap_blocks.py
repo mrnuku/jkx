@@ -145,12 +145,22 @@ def inspect_targets(register, index):
         else:
             file, line = old["file"], None
         key = (target["symbol"], old.get("width"))
-        tasks[key] = dict(operation="block-list", file=file, line=line, width=old.get("width"))
+        # A whole function needs one dependency walk. Enumerating every nested
+        # branch of the campaign importer can exceed the service timeout.
+        # Keep the full search if any mapping needs a nested selection.
+        if line and old["kind"] in {"Function", "CXXMethod", "CXXDestructor"} and not old["context"]:
+            tasks.setdefault(key, dict(operation="block-at", file=file, line=line, column=old["column"]))
+        else:
+            tasks[key] = dict(operation="block-list", file=file, line=line, width=old.get("width"))
     results = {}
     keys = list(tasks)
     for i in range(0, len(keys), 16):
         group = keys[i:i+16]
         results.update(zip(group, query([tasks[k] for k in group]), strict=True))
+    for key, task in tasks.items():
+        if task["operation"] == "block-at" and results[key] == []:
+            # The declaration may have moved horizontally since review.
+            results[key], = query([dict(operation="block-list", file=task["file"], line=task["line"])])
     report = {}
     for identity, target in endpoints:
         choices = results[target["symbol"], target["descriptor"].get("width")]
