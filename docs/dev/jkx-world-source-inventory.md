@@ -2,6 +2,12 @@
 
 [Gameplay inventory](jkx-sourcemap.md#subsystems) · [SP evidence](jkx-sp-sourcemap.md)
 
+## Push and teleport volumes
+
+The retail trigger files in [Outcast SP](../../references/OpenJK/codeJK2/game/g_trigger.cpp#L608), [Outcast MP](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_trigger.c#L209), [Academy SP](../../references/OpenJK/code/game/g_trigger.cpp#L635) and [Academy MP](../../references/OpenJK/codemp/game/g_trigger.c#L922) distinguish push and teleport volumes from generic script touches. `AimAtTarget` computes launch velocity. MP includes `BG_TouchJumpPad` for player movement. Teleports select destinations and gate touches, including spectator-only volumes in MP and dead actor restrictions in SP.
+
+The native converter's trigger dispatch in `Q3Convert.cpp` handles once, multiple and hurt volumes. No equivalent class import was found for `trigger_push` or `trigger_teleport`. The authored routes can therefore lose their launch or transfer. Runtime equivalence remains open for both. The discovery queue separately proposes `Touch_DoorTrigger` because accepting a door touch precedes the existing binary mover decisions.
+
 Source comparison against OpenJK 260c59c2. Read each row from the retail decision to the JKX owner. Runtime status is recorded separately.
 
 | ID | Outcast SP | JKX | State and execution |
