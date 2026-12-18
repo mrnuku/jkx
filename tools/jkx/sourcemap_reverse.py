@@ -202,7 +202,26 @@ def inventory(sm, register, index):
     return rows
 
 
-def summary(sm, rows, detailed=False):
+def scope_summary(sm, register):
+    history = register.get("reverseConsolidation", {})
+    independent = [p for p in register["responsibilities"]
+                   if p["id"] in history and history[p["id"]]["target"] == p["id"]]
+    if not independent:
+        return []
+    lines = ["Each independent JKX proposal has one retail scope decision per variant. "
+             "A source identifies where to compare behavior. Pending scope remains open.", "",
+             "| Variant | Source identified | Excluded | Pending scope | Pending comparisons |",
+             "|---|---:|---:|---:|---|"]
+    for variant in sm.ROOTS:
+        scopes = {p["id"]: p["variants"][variant] for p in independent}
+        located = sum(bool(v.get("source")) for v in scopes.values())
+        excluded = sum("excluded" in v for v in scopes.values())
+        pending = [f"[`{key}`]({row['reference']})" for key, row in sorted(scopes.items()) if row.get("scopePending")]
+        lines.append(f"| {variant.upper()} | {located} | {excluded} | {len(pending)} | {', '.join(pending) or '—'} |")
+    return lines + [""]
+
+
+def summary(sm, rows, detailed=False, register=None):
     if not rows:
         return []
     linked = sum(bool(r["links"]) for r in rows.values())
@@ -237,6 +256,8 @@ def summary(sm, rows, detailed=False):
             lines.extend([f"Of {len(resolved)} consolidated JKX proposals, {independent} have independent scope, "
                           f"{len(resolved) - independent - extensions} join another responsibility and "
                           f"{extensions} are unscored JKX extensions. Scope review grants no implementation credit.", ""])
+            if register is not None:
+                lines.extend(scope_summary(sm, register))
         counts = [len({d["target"] for d in reviews if d["kind"] == kind}) for kind in KINDS]
         lines.extend([f"Across titles, {counts[0]:,} functions supply JKX decisions, {counts[1]:,} support them, "
                       f"{counts[2]:,} involve mixed policy and {counts[3]:,} need further investigation. "

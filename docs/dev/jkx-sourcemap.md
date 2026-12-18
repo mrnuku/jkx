@@ -108,6 +108,15 @@ Run `--discover-jkx` for the local function inventory, Git line attribution and 
 
 Of 100 consolidated JKX proposals, 81 have independent scope, 12 join another responsibility and 7 are unscored JKX extensions. Scope review grants no implementation credit.
 
+Each independent JKX proposal has one retail scope decision per variant. A source identifies where to compare behavior. Pending scope remains open.
+
+| Variant | Source identified | Excluded | Pending scope | Pending comparisons |
+|---|---:|---:|---:|---|
+| JK2SP | 52 | 27 | 2 | [`mission.score-crossfade`](jkx-mission-source-inventory.md#reverse-mission-score-crossfade), [`mission.score-exit`](jkx-mission-source-inventory.md#reverse-mission-score-exit) |
+| JK2MP | 20 | 61 | 0 | — |
+| JK3SP | 72 | 7 | 2 | [`mission.score-crossfade`](jkx-mission-source-inventory.md#reverse-mission-score-crossfade), [`mission.score-exit`](jkx-mission-source-inventory.md#reverse-mission-score-exit) |
+| JK3MP | 53 | 26 | 2 | [`force.hold-immunity`](jkx-force-source-inventory.md#reverse-force-hold-immunity), [`weapon.npc-charge`](jkx-weapon-source-inventory.md#reverse-weapon-npc-charge) |
+
 Across titles, 1,044 functions supply JKX decisions, 466 support them, 113 involve mixed policy and 11 need further investigation. Pending entries without a known variant contribute only to the overall count. Linked functions can also have reverse findings.
 
 JKX decisions touch 296 registered responsibilities and 0 proposals outside the scored register. Each row counts distinct JKX decision functions. Proposal names use the subsystem prefix in the first column.

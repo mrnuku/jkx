@@ -108,6 +108,20 @@ class ReverseTest(unittest.TestCase):
             with patch.dict(self.review, variants=["jk3mp"]), self.assertRaises(ValueError):
                 self.rows()
 
+    def test_variant_scopes_exclude_aliases_and_extensions(self):
+        self.data["reverseConsolidation"] = {
+            "player.jump": {"target": "player.jump"},
+            "player.alias": {"target": "player.jump"},
+            "player.wind": {"target": "extension"},
+        }
+        self.parent["variants"].update(jk2sp={"source": ["game/jump.cpp:Jump"]},
+                                       jk2mp={"excluded": "No caller."},
+                                       jk3sp={"scopePending": True, "reference": "report.md#scope"})
+        lines = reverse.scope_summary(sm, self.data)
+        self.assertIn("| JK2SP | 1 | 0 | 0 | — |", lines)
+        self.assertIn("| JK3MP | 0 | 1 | 0 | — |", lines)
+        self.assertIn("| JK3SP | 0 | 0 | 1 | [`player.jump`](report.md#scope) |", lines)
+
     def test_mass_changes_and_blame_order(self):
         self.data["reverseDiscovery"] = []
         rows = self.rows()

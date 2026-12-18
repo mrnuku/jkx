@@ -456,7 +456,7 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
                   ", ".join(str(sum(state == 'X' for _, state in records[v].values())) for v in ROOTS) + ".", "",
                   *discovery.summary(sys.modules[__name__], register, found, getattr(index, "calls", None)), "",
                   *reverse.summary(sys.modules[__name__], reverse.inventory(sys.modules[__name__], register, index),
-                                   detailed=detailed),
+                                   detailed=detailed, register=register),
                   "## Subsystems", "",
                   "Each cell shows raw citations · reviewed / eligible definitions by primary source file · implemented / "
                   "registered outcome weight by responsibility. A dash means no budget registered. "
@@ -675,7 +675,7 @@ def main():
         reverse.provenance(rows, register)
         blocks.write_local("jkx.json", rows)
         publish(blocks.OUT / "jkx.md", reverse.queue(rows), True)
-        print(*reverse.summary(sys.modules[__name__], rows), sep="\n")
+        print(*reverse.summary(sys.modules[__name__], rows, register=register), sep="\n")
         return
     if args.discover:
         found = {}
