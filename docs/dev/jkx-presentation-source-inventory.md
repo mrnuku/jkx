@@ -1752,3 +1752,2670 @@ These definitions already had candidate assignments. The findings below confirm 
 - mapped `presentation.static-visibility` · JK3MP × 1 · `CG_DrawMiscStaticModels`. CG_DrawActive invokes the miscellaneous static-model pass with optional radius tests and R_InPVS filtering before scene submission. The registered retail relationship is unresolved.
 - mapped `presentation.brush-sound-stage` · JK3MP × 1 · `trap_AS_GetBModelSound`. TranslateSyscalls binds AS_GetBModelSound. CG_EntityEvent supplies eventParm and CG_PlayDoorLoopSound supplies CG_BMS_MID. Scope is the stage lookup transport, not stage selection by the trap. The registered retail relationship is unresolved.
 - mapped `presentation.ambient-sets` · JK3MP × 1 · `trap_S_UpdateAmbientSet`. TranslateSyscalls binds S_UpdateAmbientSet. The cg_view call supplies CS_AMBIENT_SET and cg.refdef.vieworg. The trap forwards the selected set and listener position. The registered retail relationship is unresolved.
+
+## Retail-first scope review
+
+### Scope presentation-action-camera
+
+**Frame special attacks in third person** · `presentation.action-camera`
+
+CalculateRenderView selects a camera. Special-move framing can still reject the action angle.
+
+- **JK2SP** · uncertain · inspect CG_CalcViewValues and camera overrides to establish whether it can frame special attacks in third person.
+- **JK2MP** · uncertain · inspect CG_CalcViewValues and camera overrides to establish whether it can frame special attacks in third person.
+- **JK3SP** · uncertain · inspect CG_CalcViewValues and camera overrides to establish whether it can frame special attacks in third person.
+- **JK3MP** · applies · CG_ThirdPersonActionCam - Try the Academy third-person action framing before falling back to ordinary chase positioning. `cgame/cg_view.c:CG_ThirdPersonActionCam`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-action-timer
+
+**Display a timed local action bar** · `presentation.action-timer`
+
+DrawMatch has match deadlines. Local action intervals expire independently.
+
+- **JK2SP** · uncertain · check CG_Draw2D for a timed action event independent of weapon charge.
+- **JK2MP** · uncertain · check CG_Draw2D for a timed action event independent of weapon charge.
+- **JK3SP** · uncertain · check CG_Draw2D for a timed action event independent of weapon charge.
+- **JK3MP** · applies · CG_DrawGenericTimerBar - Draw the current timed action fraction using the duration supplied with the local timing event. `cgame/cg_draw.c:CG_DrawGenericTimerBar`, `cgame/cg_event.c:CG_LocalTimingBar`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-actor-face
+
+**Select speech and blink facial poses** · `presentation.actor-face`
+
+UpdateAnimation drives channels. A facial request differs from skeletal binding.
+
+- **JK2SP** · applies · CG_G2PlayerHeadAnims - Select talking, blink or death face animation from voice volume and actor condition. Legacy head extensions can switch skins. `cgame/cg_players.cpp:CG_G2PlayerHeadAnims`, `cgame/cg_players.cpp:CG_G2SetHeadAnim`, `cgame/cg_players.cpp:CG_G2SetHeadBlink`, `cgame/cg_players.cpp:CG_PlayerHeadExtension`
+- **JK2MP** · uncertain · inspect CG_Player and model attachment paths to establish whether it can select speech and blink facial poses.
+- **JK3SP** · applies · CG_G2PlayerHeadAnims - Select talking, blink or death face animation from voice volume and actor condition. Legacy head extensions can switch skins. `cgame/cg_players.cpp:CG_G2PlayerHeadAnims`, `cgame/cg_players.cpp:CG_G2SetHeadAnim`, `cgame/cg_players.cpp:CG_G2SetHeadBlink`
+- **JK3MP** · applies · CG_G2PlayerHeadAnims - Select talking, blink or death face animation from voice volume and actor condition. Legacy head extensions can switch skins. `cgame/cg_players.c:CG_G2PlayerHeadAnims`, `cgame/cg_players.c:CG_G2SetHeadAnim`, `cgame/cg_players.c:CG_G2SetHeadBlink`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-actor-icons
+
+**Place player status sprites** · `presentation.actor-icons`
+
+Classic reticle classification is independent of overhead team and talk sprites.
+
+- **JK2SP** · uncertain · inspect CG_Player and model attachment paths to establish whether it can place player status sprites.
+- **JK2MP** · applies · CG_PlayerFloatSprite - Select and color floating player status icons independently of the target reticle. `cgame/cg_players.c:CG_PlayerFloatSprite`
+- **JK3SP** · uncertain · inspect CG_Player and model attachment paths to establish whether it can place player status sprites.
+- **JK3MP** · applies · CG_PlayerFloatSprite - Select and color floating player status icons independently of the target reticle. `cgame/cg_players.c:CG_PlayerFloatSprite`, `cgame/cg_players.c:CG_PlayerSprites`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-actor-lerp
+
+**Seed and advance actor animation interpolation** · `presentation.actor-lerp`
+
+UpdateAnimation consumes clips. Resetting lerp state and advancing frames differ from network pose selection.
+
+- **JK2SP** · applies · CG_PlayerAnimation - Reset interpolated pose on discontinuity, identify sequences needing frame playback and advance visible player frames. `cgame/cg_players.cpp:CG_ClearLerpFrame`, `cgame/cg_players.cpp:CG_PlayerAnimation`, `cgame/cg_players.cpp:CG_ResetPlayerEntity`, `cgame/cg_players.cpp:CG_RunLerpFrame`, `cgame/cg_players.cpp:CG_SetLerpFrameAnimation`
+- **JK2MP** · applies · CG_PlayerAnimation - Reset interpolated pose on discontinuity, identify sequences needing frame playback and advance visible player frames. `cgame/cg_players.c:CG_ClearLerpFrame`, `cgame/cg_players.c:CG_FirstAnimFrame`, `cgame/cg_players.c:CG_NeedAnimSequence`, `cgame/cg_players.c:CG_PlayerAnimation`, `cgame/cg_players.c:CG_ResetPlayerEntity`, `cgame/cg_players.c:CG_RunLerpFrame`, `cgame/cg_players.c:CG_SetLerpFrameAnimation`
+- **JK3SP** · applies · CG_PlayerAnimation - Reset interpolated pose on discontinuity, identify sequences needing frame playback and advance visible player frames. `cgame/cg_players.cpp:CG_ClearLerpFrame`, `cgame/cg_players.cpp:CG_PlayerAnimation`, `cgame/cg_players.cpp:CG_ResetPlayerEntity`, `cgame/cg_players.cpp:CG_RunLerpFrame`, `cgame/cg_players.cpp:CG_SetLerpFrameAnimation`
+- **JK3MP** · applies · CG_PlayerAnimation - Reset interpolated pose on discontinuity, identify sequences needing frame playback and advance visible player frames. `cgame/cg_players.c:CG_ClearLerpFrame`, `cgame/cg_players.c:CG_FirstAnimFrame`, `cgame/cg_players.c:CG_PlayerAnimation`, `cgame/cg_players.c:CG_ResetPlayerEntity`, `cgame/cg_players.c:CG_RunLerpFrame`, `cgame/cg_players.c:CG_SetLerpFrameAnimation`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-actor-radius
+
+**Choose the render radius for an entity** · `presentation.actor-radius`
+
+idEntity::Present submits bounds. Radius selection precedes culling.
+
+- **JK2SP** · uncertain · compare class bounds before entity culling.
+- **JK2MP** · uncertain · compare class bounds before entity culling.
+- **JK3SP** · uncertain · compare class bounds before entity culling.
+- **JK3MP** · applies · CG_RadiusForCent - Select an actor culling radius from NPC class and vehicle geometry for scene submission. `cgame/cg_players.c:CG_RadiusForCent`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-actor-shadow
+
+**Choose actor shadow projection** · `presentation.actor-shadow`
+
+Present submits entity geometry. Shadow eligibility differs from visibility of the model.
+
+- **JK2SP** · applies · CG_PlayerShadow - Trace ground beneath a character and place its projected shadow when shadow rendering is active. `cgame/cg_players.cpp:CG_PlayerShadow`, `cgame/cg_players.cpp:_PlayerShadow`
+- **JK2MP** · applies · CG_PlayerShadow - Trace ground beneath a character and place its projected shadow when shadow rendering is active. `cgame/cg_players.c:CG_PlayerShadow`
+- **JK3SP** · applies · CG_PlayerShadow - Trace ground beneath a character and place its projected shadow when shadow rendering is active. `cgame/cg_players.cpp:CG_PlayerShadow`, `cgame/cg_players.cpp:_PlayerShadow`
+- **JK3MP** · applies · CG_PlayerShadow - Trace ground beneath a character and place its projected shadow when shadow rendering is active. `cgame/cg_players.c:CG_PlayerShadow`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-actor-shock
+
+**Attach electric arcs to the victim** · `presentation.actor-shock`
+
+Force presentation on a struck model differs from tracing lightning or casting hand glow.
+
+- **JK2SP** · applies · CG_ForceElectrocution - Sample candidate skeleton bolts for visible electric arcs over a shocked actor, outside cast targeting. `cgame/cg_players.cpp:CG_ForceElectrocution`
+- **JK2MP** · uncertain · inspect CG_Player and model attachment paths to establish whether it can attach electric arcs to the victim.
+- **JK3SP** · applies · CG_ForceElectrocution - Sample candidate skeleton bolts for visible electric arcs over a shocked actor, outside cast targeting. `cgame/cg_players.cpp:CG_ForceElectrocution`
+- **JK3MP** · applies · CG_ForceElectrocution - Sample candidate skeleton bolts for visible electric arcs over a shocked actor, outside cast targeting. `cgame/cg_players.c:CG_ForceElectrocution`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-actor-splash
+
+**Place a wake at the water surface** · `presentation.actor-splash`
+
+Actor water contact drives a wake independently of footstep sounds and dry landing effects.
+
+- **JK2SP** · applies · CG_PlayerSplash - Detect the liquid boundary between feet and body and place the visible surface ripple. `cgame/cg_players.cpp:CG_PlayerSplash`, `cgame/cg_players.cpp:_PlayerSplash`
+- **JK2MP** · applies · CG_PlayerSplash - Detect the liquid boundary between feet and body and place the visible surface ripple. `cgame/cg_players.c:CG_PlayerSplash`
+- **JK3SP** · applies · CG_PlayerSplash - Detect the liquid boundary between feet and body and place the visible surface ripple. `cgame/cg_players.cpp:CG_PlayerSplash`, `cgame/cg_players.cpp:_PlayerSplash`
+- **JK3MP** · applies · CG_PlayerSplash - Detect the liquid boundary between feet and body and place the visible surface ripple. `cgame/cg_players.c:CG_PlayerSplash`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-animated-prop
+
+**Initialize and update animated map props** · `presentation.animated-prop`
+
+UpdateAnimation is shared. Prop frame ranges differ from actor actions.
+
+- **JK2SP** · uncertain · trace animated generic models through CG_AddCEntity.
+- **JK2MP** · uncertain · trace animated generic models through CG_AddCEntity.
+- **JK3SP** · uncertain · trace animated generic models through CG_AddCEntity.
+- **JK3MP** · applies · CG_G2AnimEntModelLoad - Bind configstring models to animated nonplayer entities and update visible skeletal pose from entity state. `cgame/cg_players.c:CG_G2AnimEntModelLoad`, `cgame/cg_players.c:CG_G2Animated`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-animation-cues
+
+**Resolve frame-triggered animation cues** · `presentation.animation-cues`
+
+Q4 frame commands deliver sounds. Clip event selection precedes surface-specific footsteps.
+
+- **JK2SP** · applies · CGG2_AnimSounds - Resolve frame-triggered animation cues. `cgame/cg_players.cpp:CGG2_AnimSounds`, `cgame/cg_players.cpp:CG_ClearAnimSndCache`, `cgame/cg_players.cpp:CG_ParseAnimationSndFile`, `cgame/cg_players.cpp:CG_PlayerAnimSounds`, `cgame/cg_players.cpp:ParseAnimationSndBlock`, `cgame/cg_players.cpp:ValidAnimFileIndex`
+- **JK2MP** · uncertain · inspect CG_Player and model attachment paths to establish whether it can resolve frame-triggered animation cues.
+- **JK3SP** · applies · CGG2_AnimEvents - Resolve frame-triggered animation cues. `cgame/cg_players.cpp:CGG2_AnimEvents`, `cgame/cg_players.cpp:CG_ClearAnimEvtCache`, `cgame/cg_players.cpp:CG_PlayerAnimEventDo`, `cgame/cg_players.cpp:CG_PlayerAnimEvents`, `cgame/cg_players.cpp:ValidAnimFileIndex`
+- **JK3MP** · applies · CG_G2EvIndexForModel - Resolve frame-triggered animation cues. `cgame/cg_players.c:CG_CacheG2AnimInfo`, `cgame/cg_players.c:CG_G2EvIndexForModel`, `cgame/cg_players.c:CG_PlayerAnimEventDo`, `cgame/cg_players.c:CG_PlayerAnimEvents`, `cgame/cg_players.c:CG_TriggerAnimSounds`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-arena-list
+
+**Filter selectable arenas by game type** · `presentation.arena-list`
+
+Q4 match menus select maps independently of server discovery and bot selection.
+
+- **JK2SP** · excluded · campaign level selection does not filter multiplayer arenas.
+- **JK2MP** · applies · UI_LoadArenas - Load arena metadata and filter, select or preview maps by supported game type. `ui/ui_gameinfo.c:UI_LoadArenas`, `ui/ui_gameinfo.c:UI_LoadArenasFromFile`, `ui/ui_gameinfo.c:UI_ParseInfos`, `ui/ui_main.c:MapList_Parse`, `ui/ui_main.c:UI_DrawAllMapsSelection`, `ui/ui_main.c:UI_DrawMapPreview`, `ui/ui_main.c:UI_DrawMapTimeToBeat`, `ui/ui_main.c:UI_DrawNetMapPreview`, `ui/ui_main.c:UI_DrawTier`, `ui/ui_main.c:UI_DrawTierMap`, `ui/ui_main.c:UI_DrawTierMapName`, `ui/ui_main.c:UI_EnglishMapName`, `ui/ui_main.c:UI_MapCountByGameType`, `ui/ui_main.c:UI_ParseGameInfo`, `ui/ui_main.c:UI_SelectedMap`, `ui/ui_main.c:UI_SetNextMap`
+- **JK3SP** · excluded · campaign level selection does not filter multiplayer arenas.
+- **JK3MP** · applies · UI_LoadArenas - Load arena metadata and filter, select or preview maps by supported game type. `ui/ui_gameinfo.c:UI_LoadArenas`, `ui/ui_gameinfo.c:UI_LoadArenasFromFile`, `ui/ui_gameinfo.c:UI_ParseInfos`, `ui/ui_main.c:MapList_Parse`, `ui/ui_main.c:UI_DrawAllMapsSelection`, `ui/ui_main.c:UI_DrawMapPreview`, `ui/ui_main.c:UI_DrawNetMapPreview`, `ui/ui_main.c:UI_DrawTier`, `ui/ui_main.c:UI_DrawTierMap`, `ui/ui_main.c:UI_DrawTierMapName`, `ui/ui_main.c:UI_EnglishMapName`, `ui/ui_main.c:UI_MapCountByGameType`, `ui/ui_main.c:UI_ParseGameInfo`, `ui/ui_main.c:UI_SelectedMap`, `ui/ui_main.c:UI_SetNextMap`
+
+Discovery evidence in [menu compilation and tier scope](jkx-systems-source-inventory.md#menu-compilation-and-tier-scope), [retail first frontend](jkx-systems-source-inventory.md#retail-first-frontend).
+
+### Scope presentation-attack-camera
+
+**Adjust camera distance and orbit for leg moves** · `presentation.attack-camera`
+
+CalculateRenderView handles view ownership. Clip-driven pullback differs from MP special camera fallback.
+
+- **JK2SP** · uncertain · inspect CG_CalcViewValues and camera overrides to establish whether it can adjust camera distance and orbit for leg moves.
+- **JK2MP** · uncertain · inspect CG_CalcViewValues and camera overrides to establish whether it can adjust camera distance and orbit for leg moves.
+- **JK3SP** · applies · G_CamCircleForLegsAnim - G_CheckClampUcmd adjusts camera orbit or pullback according to active leg animation. `game/g_active.cpp:G_CamCircleForLegsAnim`, `game/g_active.cpp:G_CamPullBackForLegsAnim`
+- **JK3MP** · uncertain · inspect CG_CalcViewValues and camera overrides to establish whether it can adjust camera distance and orbit for leg moves.
+
+Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
+
+### Scope presentation-auto-switch
+
+**Configure pickup auto-switch preference** · `presentation.auto-switch`
+
+Menu preference persists independently of weapon switch acceptance.
+
+- **JK2SP** · uncertain · inspect weapon preferences for a controllable pickup-switch setting.
+- **JK2MP** · applies · UI_AutoSwitch_HandleKey - Cycle the weapon auto-switch preference and present its current value. `ui/ui_main.c:UI_AutoSwitch_HandleKey`, `ui/ui_main.c:UI_DrawAutoSwitch`
+- **JK3SP** · uncertain · inspect weapon preferences for a controllable pickup-switch setting.
+- **JK3MP** · applies · UI_AutoSwitch_HandleKey - Cycle the weapon auto-switch preference and present its current value. `ui/ui_main.c:UI_AutoSwitch_HandleKey`, `ui/ui_main.c:UI_DrawAutoSwitch`
+
+Discovery evidence in [retail first frontend](jkx-systems-source-inventory.md#retail-first-frontend).
+
+### Scope presentation-beam-render
+
+**Submit an entity beam from its endpoints** · `presentation.beam-render`
+
+Present supplies render state. Persistent beam entities differ from transient effects and weapon traces.
+
+- **JK2SP** · applies · CG_Beam - Render beam endpoints from entity state independently of the server beam damage trace. `cgame/cg_ents.cpp:CG_Beam`
+- **JK2MP** · applies · CG_Beam - Render beam endpoints from entity state independently of the server beam damage trace. `cgame/cg_ents.c:CG_Beam`
+- **JK3SP** · applies · CG_Beam - Render beam endpoints from entity state independently of the server beam damage trace. `cgame/cg_ents.cpp:CG_Beam`
+- **JK3MP** · applies · CG_Beam - Render beam endpoints from entity state independently of the server beam damage trace. `cgame/cg_ents.c:CG_Beam`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-blood-effects
+
+**Gate gibs on the blood setting** · `presentation.blood-effects`
+
+Death event presentation differs from JKX damage or limb severance.
+
+- **JK2SP** · uncertain · check EV_GIB_PLAYER delivery and client blood settings.
+- **JK2MP** · applies · CG_GibPlayer - Select blood puffs and player gib feedback subject to client violence settings. `cgame/cg_effects.c:CG_GibPlayer`
+- **JK3SP** · uncertain · check EV_GIB_PLAYER delivery and client blood settings.
+- **JK3MP** · uncertain · check EV_GIB_PLAYER delivery and client blood settings.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-bolt-surface-removal
+
+**Retire an attached model surface** · `presentation.bolt-surface-removal`
+
+Surface lifetime belongs to model presentation, apart from damage registration and bolt placement.
+
+- **JK2SP** · applies · G_SetBoltSurfaceRemoval - Attachment removal updates model surface visibility separately from the damage decision. `game/g_utils.cpp:G_SetBoltSurfaceRemoval`, `game/g_utils.cpp:removeBoltSurface`
+- **JK2MP** · uncertain · inspect CG_Player and model attachment paths to establish whether it can retire an attached model surface.
+- **JK3SP** · applies · G_SetBoltSurfaceRemoval - Attachment removal updates model surface visibility separately from the damage decision. `game/g_utils.cpp:G_SetBoltSurfaceRemoval`, `game/g_utils.cpp:removeBoltSurface`
+- **JK3MP** · uncertain · inspect CG_Player and model attachment paths to establish whether it can retire an attached model surface.
+
+Discovery evidence in [retail first lifecycle](jkx-systems-source-inventory.md#retail-first-lifecycle).
+
+### Scope presentation-bot-list
+
+**Resolve selectable bots by name or number** · `presentation.bot-list`
+
+Menu roster indexing differs from rvBotManager allocating a client.
+
+- **JK2SP** · excluded · campaign NPCs do not occupy bot roster slots.
+- **JK2MP** · applies · UI_GetBotInfoByName - Resolve bot names and roster entries for the selected slot and difficulty before adding participants. `ui/ui_gameinfo.c:UI_GetBotInfoByName`, `ui/ui_gameinfo.c:UI_GetBotInfoByNumber`, `ui/ui_gameinfo.c:UI_GetBotNameByNumber`, `ui/ui_gameinfo.c:UI_GetNumBots`, `ui/ui_gameinfo.c:UI_LoadBots`, `ui/ui_gameinfo.c:UI_LoadBotsFromFile`, `ui/ui_main.c:UI_AIFromName`, `ui/ui_main.c:UI_BotName_HandleKey`, `ui/ui_main.c:UI_BotSkill_HandleKey`, `ui/ui_main.c:UI_DrawBotName`, `ui/ui_main.c:UI_DrawBotSkill`
+- **JK3SP** · excluded · campaign NPCs do not occupy bot roster slots.
+- **JK3MP** · applies · UI_GetBotInfoByName - Resolve bot names and roster entries for the selected slot and difficulty before adding participants. `ui/ui_gameinfo.c:UI_GetBotInfoByName`, `ui/ui_gameinfo.c:UI_GetBotInfoByNumber`, `ui/ui_gameinfo.c:UI_GetBotNameByNumber`, `ui/ui_gameinfo.c:UI_GetNumBots`, `ui/ui_gameinfo.c:UI_LoadBots`, `ui/ui_gameinfo.c:UI_LoadBotsFromFile`, `ui/ui_main.c:UI_AIFromName`, `ui/ui_main.c:UI_BotName_HandleKey`, `ui/ui_main.c:UI_BotSkill_HandleKey`, `ui/ui_main.c:UI_DrawBotName`, `ui/ui_main.c:UI_DrawBotSkill`, `ui/ui_main.c:UI_SetBotButton`, `ui/ui_main.c:UpdateBotButtons`
+
+Discovery evidence in [retail first frontend](jkx-systems-source-inventory.md#retail-first-frontend).
+
+### Scope presentation-breath-puff
+
+**Emit visible breath under actor conditions** · `presentation.breath-puff`
+
+Actor-local timed breath differs from general smoke emission in BSE.
+
+- **JK2SP** · uncertain · inspect CG_Player and model attachment paths to establish whether it can emit visible breath under actor conditions.
+- **JK2MP** · uncertain · inspect CG_Player and model attachment paths to establish whether it can emit visible breath under actor conditions.
+- **JK3SP** · applies · CG_BreathPuffs - Gate visible breath by actor and cooldown before creating the short-lived puff. `cgame/cg_players.cpp:CG_BreathPuffs`
+- **JK3MP** · uncertain · inspect CG_Player and model attachment paths to establish whether it can emit visible breath under actor conditions.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-camera-shake
+
+**Broadcast local camera shake** · `presentation.camera-shake`
+
+Server routing of intensity and duration precedes client screen effects and differs from mission.shake.
+
+- **JK2SP** · uncertain · compare scripted camera shake with an area broadcast of shake intensity.
+- **JK2MP** · applies · G_ScreenShake - Emit shake intensity and duration for affected views independently of damage. `game/g_utils.c:G_ScreenShake`
+- **JK3SP** · uncertain · compare scripted camera shake with an area broadcast of shake intensity.
+- **JK3MP** · applies · G_ScreenShake - Emit shake intensity and duration for affected views independently of damage. `game/g_utils.c:G_ScreenShake`
+
+Discovery evidence in [retail first lifecycle](jkx-systems-source-inventory.md#retail-first-lifecycle).
+
+### Scope presentation-campaign-active-powers
+
+**Draw campaign power activity** · `presentation.campaign-active-powers`
+
+DrawHUDJK3 owns SP state. MP active-powers reads a separately followed player.
+
+- **JK2SP** · uncertain · inspect CG_Draw2D and actor submission to establish whether it can draw campaign power activity.
+- **JK2MP** · excluded · MP viewed-player activity belongs to active-powers.
+- **JK3SP** · applies · CG_DrawActivePowers - Render Academy campaign power icons from the current actor state independently of MP spectating. `cgame/cg_draw.cpp:CG_DrawActivePowers`
+- **JK3MP** · excluded · MP viewed-player activity belongs to active-powers.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-campaign-ammo-warning
+
+**Trigger campaign ammunition warnings** · `presentation.campaign-ammo-warning`
+
+Player-state threshold checks precede Classic drawing. MP low-ammo has separate visibility rules.
+
+- **JK2SP** · applies · CG_DrawAmmoWarning - Show the warning for the current campaign ammo threshold if the warning setting permits it. `cgame/cg_draw.cpp:CG_DrawAmmoWarning`, `cgame/cg_playerstate.cpp:CG_CheckAmmo`
+- **JK2MP** · excluded · network warning eligibility belongs to low-ammo.
+- **JK3SP** · applies · CG_DrawAmmoWarning - Show the warning for the current campaign ammo threshold if the warning setting permits it. `cgame/cg_draw.cpp:CG_DrawAmmoWarning`, `cgame/cg_playerstate.cpp:CG_CheckAmmo`
+- **JK3MP** · excluded · network warning eligibility belongs to low-ammo.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-campaign-binocular-toggle
+
+**Arbitrate campaign binocular toggling** · `presentation.campaign-binocular-toggle`
+
+Camera and existing zoom gate the SP command independently of MP inventory ownership.
+
+- **JK2SP** · applies · CG_ToggleBinoculars - Reject player binocular toggling during cameras and resolve previous zoom. `cgame/cg_consolecmds.cpp:CG_ToggleBinoculars`
+- **JK2MP** · excluded · holdable activation belongs to weapon.binoculars.
+- **JK3SP** · applies · CG_ToggleBinoculars - Reject player binocular toggling during cameras and resolve previous zoom. `cgame/cg_consolecmds.cpp:CG_ToggleBinoculars`
+- **JK3MP** · excluded · holdable activation belongs to weapon.binoculars.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-campaign-item-pose
+
+**Orient world pickups in campaign play** · `presentation.campaign-item-pose`
+
+World pickup motion differs from restoring a network weapon pose in pickup-pose.
+
+- **JK2SP** · applies · CG_Item - Render campaign pickup transforms and item models. MP simple-item rebuilding is a separate outcome. `cgame/cg_ents.cpp:CG_Item`
+- **JK2MP** · excluded · network item transforms belong to pickup-pose.
+- **JK3SP** · applies · CG_Item - Render campaign pickup transforms and item models. MP simple-item rebuilding is a separate outcome. `cgame/cg_ents.cpp:CG_Item`
+- **JK3MP** · excluded · network item transforms belong to pickup-pose.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-campaign-model-media
+
+**Register campaign character render media** · `presentation.campaign-model-media`
+
+Model and skin assignment precedes animator binding and differs from MP deferred loading.
+
+- **JK2SP** · applies · CG_RegisterClientModelname - Register head, body, skin and client render information for single-player campaign characters. `cgame/cg_main.cpp:CG_RegisterClientModelname`, `cgame/cg_main.cpp:CG_RegisterClientModels`, `cgame/cg_main.cpp:CG_RegisterClientRenderInfo`, `cgame/cg_main.cpp:CG_RegisterClientSkin`, `cgame/cg_players.cpp:CG_NewClientinfo`
+- **JK2MP** · excluded · replicated client model loading follows userinfo.
+- **JK3SP** · applies · CG_RegisterClientModelname - Register head, body, skin and client render information for single-player campaign characters. `cgame/cg_main.cpp:CG_RegisterClientModelname`, `cgame/cg_main.cpp:CG_RegisterClientModels`, `cgame/cg_main.cpp:CG_RegisterClientRenderInfo`, `cgame/cg_main.cpp:CG_RegisterClientSkin`, `cgame/cg_players.cpp:CG_NewClientinfo`
+- **JK3MP** · excluded · replicated client model loading follows userinfo.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-campaign-result
+
+**Select mission failure and intermission screens** · `presentation.campaign-result`
+
+Campaign result dispatch differs from loading statistics or a ranked DrawScoreboard.
+
+- **JK2SP** · applies · CG_DrawIntermission - Show the campaign scoreboard on intermission instead of normal HUD drawing. `cgame/cg_draw.cpp:CG_DrawIntermission`, `cgame/cg_scoreboard.cpp:CG_DrawScoreboard`, `cgame/cg_scoreboard.cpp:CG_MissionFailed`
+- **JK2MP** · excluded · network intermission belongs to match-board.
+- **JK3SP** · applies · CG_DrawIntermission - Show the campaign scoreboard on intermission instead of normal HUD drawing. `cgame/cg_draw.cpp:CG_DrawIntermission`, `cgame/cg_scoreboard.cpp:CG_DrawScoreboard`, `cgame/cg_scoreboard.cpp:CG_MissionFailed`
+- **JK3MP** · excluded · network intermission belongs to match-board.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-campaign-rocket-lock
+
+**Scan and display campaign rocket locks** · `presentation.campaign-rocket-lock`
+
+SP target acquisition and retention precede the ring display. MP reads replicated lock state.
+
+- **JK2SP** · applies · CG_RunRocketLocking - Collect the campaign rocket target and dwell, then draw the acquisition sequence without network lock state. `cgame/cg_draw.cpp:CG_DrawRocketLocking`, `cgame/cg_draw.cpp:CG_RunRocketLocking`, `cgame/cg_draw.cpp:CG_ScanForRocketLock`
+- **JK2MP** · excluded · replicated lock timing belongs to rocket-lock.
+- **JK3SP** · applies · CG_RunRocketLocking - Collect the campaign rocket target and dwell, then draw the acquisition sequence without network lock state. `cgame/cg_draw.cpp:CG_DrawRocketLocking`, `cgame/cg_draw.cpp:CG_RunRocketLocking`, `cgame/cg_draw.cpp:CG_ScanForRocketLock`
+- **JK3MP** · excluded · replicated lock timing belongs to rocket-lock.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-center-print
+
+**Time centered messages** · `presentation.center-print`
+
+Position and expiration differ from DrawMatch chat history or console printing.
+
+- **JK2SP** · applies · CG_CenterPrint - Set and draw a campaign center message within its lifetime. `cgame/cg_servercmds.cpp:CG_CenterPrint_f`, `cgame/cg_text.cpp:CG_CenterPrint`, `cgame/cg_text.cpp:CG_DrawCenterString`
+- **JK2MP** · applies · CG_CenterPrint - Store text and duration and fade the centered message independently of chat. `cgame/cg_draw.c:CG_CenterPrint`, `cgame/cg_draw.c:CG_DrawCenterString`
+- **JK3SP** · applies · CG_CenterPrint - Set and draw a campaign center message within its lifetime. `cgame/cg_servercmds.cpp:CG_CenterPrint_f`, `cgame/cg_text.cpp:CG_CenterPrint`, `cgame/cg_text.cpp:CG_DrawCenterString`
+- **JK3MP** · applies · CG_CenterPrint - Store text and duration and fade the centered message independently of chat. `cgame/cg_draw.c:CG_CenterPrint`, `cgame/cg_draw.c:CG_DrawCenterString`, `cgame/cg_servercmds.c:CG_CenterPrintSE_f`, `cgame/cg_servercmds.c:CG_CenterPrint_f`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-character-choice
+
+**Build character and skin choices** · `presentation.character-choice`
+
+Menu filtering and appearance settings precede character validation and remote model application.
+
+- **JK2SP** · uncertain · check campaign UI callbacks to establish whether it can build character and skin choices.
+- **JK2MP** · applies · UI_BuildQ3Model_List - Build eligible model and skin choices and synchronize appearance, effect color and voice-related settings. `ui/ui_main.c:UI_BuildQ3Model_List`, `ui/ui_main.c:UI_DrawEffects`, `ui/ui_main.c:UI_DrawSkinColor`, `ui/ui_main.c:UI_Effects_HandleKey`, `ui/ui_main.c:UI_HeadCountByColor`, `ui/ui_main.c:UI_HeadCountByTeam`, `ui/ui_main.c:UI_SelectedHead`, `ui/ui_main.c:UI_SelectedTeamHead`, `ui/ui_main.c:UI_hasSkinForBase`
+- **JK3SP** · applies · IsImageFile - Build eligible model and skin choices and synchronize appearance, effect color and voice-related settings. `ui/ui_main.cpp:IsImageFile`, `ui/ui_main.cpp:UI_BuildPlayerModel_List`, `ui/ui_main.cpp:UI_DrawEffects`, `ui/ui_main.cpp:UI_GetCharacterCvars`, `ui/ui_main.cpp:UI_ParseColorData`, `ui/ui_main.cpp:UI_ResetCharacterListBoxes`, `ui/ui_main.cpp:UI_SetSexandSoundForModel`, `ui/ui_main.cpp:UI_UpdateCharacter`, `ui/ui_main.cpp:UI_UpdateCharacterCvars`, `ui/ui_main.cpp:UI_UpdateCharacterSkin`
+- **JK3MP** · applies · UI_BuildPlayerModel_List - Build eligible model and skin choices and synchronize appearance, effect color and voice-related settings. `ui/ui_main.c:UI_BuildPlayerModel_List`, `ui/ui_main.c:UI_BuildQ3Model_List`, `ui/ui_main.c:UI_DrawSkinColor`, `ui/ui_main.c:UI_GetCharacterCvars`, `ui/ui_main.c:UI_HeadCountByColor`, `ui/ui_main.c:UI_ParseColorData`, `ui/ui_main.c:UI_ResetCharacterListBoxes`, `ui/ui_main.c:UI_SelectedTeamHead`, `ui/ui_main.c:UI_UpdateCharacter`, `ui/ui_main.c:UI_UpdateCharacterCvars`, `ui/ui_main.c:UI_UpdateCharacterSkin`, `ui/ui_main.c:UI_hasSkinForBase`, `ui/ui_main.c:bIsImageFile`
+
+Discovery evidence in [retail first frontend](jkx-systems-source-inventory.md#retail-first-frontend).
+
+### Scope presentation-chat-stack
+
+**Maintain team and system chat lines** · `presentation.chat-stack`
+
+DrawMatch consumes messages. Rotation and escaping differ from voice buffering.
+
+- **JK2SP** · excluded · campaign messages have no team chat stack.
+- **JK2MP** · applies · CG_InitTeamChat - Initialize team chat rows and distinguish system text from rotating team lines. `cgame/cg_newDraw.c:CG_InitTeamChat`, `cgame/cg_newDraw.c:CG_SetPrintString`, `cgame/cg_servercmds.c:CG_AddToTeamChat`, `cgame/cg_servercmds.c:CG_RemoveChatEscapeChar`
+- **JK3SP** · excluded · campaign messages have no team chat stack.
+- **JK3MP** · applies · CG_ChatBox_AddString - Wrap and insert incoming chat lines and display the active entries with time ordering. `cgame/cg_draw.c:BG_IsWhiteSpace`, `cgame/cg_draw.c:CG_ChatBox_AddString`, `cgame/cg_draw.c:CG_ChatBox_ArrayInsert`, `cgame/cg_draw.c:CG_ChatBox_DrawStrings`, `cgame/cg_draw.c:CG_ChatBox_StrInsert`, `cgame/cg_servercmds.c:CG_Chat_f`, `cgame/cg_servercmds.c:CG_RemoveChatEscapeChar`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-client-command-dispatch
+
+**Resolve local console commands** · `presentation.client-command-dispatch`
+
+Q4 command routing differs from decoding commands received from a server.
+
+- **JK2SP** · applies · CG_ConsoleCommand - Register and resolve client console command names locally before allowing server command handling. `cgame/cg_consolecmds.cpp:CG_ConsoleCommand`, `cgame/cg_consolecmds.cpp:CG_InitConsoleCommands`, `cgame/cg_consolecmds.cpp:cmdcmp`
+- **JK2MP** · applies · CG_ConsoleCommand - Register and resolve client console command names locally before allowing server command handling. `cgame/cg_consolecmds.c:CG_ConsoleCommand`, `cgame/cg_consolecmds.c:CG_InitConsoleCommands`
+- **JK3SP** · applies · CG_ConsoleCommand - Register and resolve client console command names locally before allowing server command handling. `cgame/cg_consolecmds.cpp:CG_ConsoleCommand`, `cgame/cg_consolecmds.cpp:CG_InitConsoleCommands`, `cgame/cg_consolecmds.cpp:cmdcmp`
+- **JK3MP** · applies · CG_ConsoleCommand - Register and resolve client console command names locally before allowing server command handling. `cgame/cg_consolecmds.c:CG_ConsoleCommand`, `cgame/cg_consolecmds.c:CG_InitConsoleCommands`, `cgame/cg_consolecmds.c:cmdcmp`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-client-config
+
+**Apply client configuration updates** · `presentation.client-config`
+
+Client settings and server info affect presentation independently of Q4 snapshot interpolation.
+
+- **JK2SP** · applies · CG_ConfigStringModified - Initialize and refresh presentation data from game and server configstrings before drawing changed state. `cgame/cg_servercmds.cpp:CG_ConfigStringModified`, `cgame/cg_servercmds.cpp:CG_ParseServerinfo`
+- **JK2MP** · applies · CG_ConfigStringModified - Initialize and refresh presentation data from game and server configstrings before drawing changed state. `cgame/cg_servercmds.c:CG_ConfigStringModified`, `cgame/cg_servercmds.c:CG_ParseServerinfo`, `cgame/cg_servercmds.c:CG_SetConfigValues`
+- **JK3SP** · applies · CG_ConfigStringModified - Initialize and refresh presentation data from game and server configstrings before drawing changed state. `cgame/cg_servercmds.cpp:CG_ConfigStringModified`, `cgame/cg_servercmds.cpp:CG_ParseServerinfo`
+- **JK3MP** · applies · CG_ConfigStringModified - Initialize and refresh presentation data from game and server configstrings before drawing changed state. `cgame/cg_servercmds.c:CG_ConfigStringModified`, `cgame/cg_servercmds.c:CG_ParseServerinfo`, `cgame/cg_servercmds.c:CG_SetConfigValues`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-client-notetrack
+
+**Dispatch client track markers** · `presentation.client-notetrack`
+
+ROFF marker events differ from SP path-task completion and skeletal sound cues.
+
+- **JK2SP** · uncertain · compare mission ROFF callback effect parsing and client event ownership.
+- **JK2MP** · applies · CG_ROFF_NotetrackCallback - The multiplayer client callback parses effect notetracks and entity offsets independently of campaign path advancement. `cgame/cg_ents.c:CG_ROFF_NotetrackCallback`
+- **JK3SP** · uncertain · compare mission ROFF callback effect parsing and client event ownership.
+- **JK3MP** · applies · CG_ROFF_NotetrackCallback - The multiplayer client callback parses effect notetracks and entity offsets independently of campaign path advancement. `cgame/cg_ents.c:CG_ROFF_NotetrackCallback`, `cgame/cg_main.c:_CG_ROFF_NotetrackCallback`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-client-ragdoll
+
+**Position client ragdolls from physics feedback** · `presentation.client-ragdoll`
+
+Q4 articulated physics supplies contacts. Client callback handling differs from corpse pose copying.
+
+- **JK2SP** · uncertain · inspect CG_Player and model attachment paths to establish whether it can position client ragdolls from physics feedback.
+- **JK2MP** · uncertain · inspect CG_Player and model attachment paths to establish whether it can position client ragdolls from physics feedback.
+- **JK3SP** · uncertain · inspect CG_Player and model attachment paths to establish whether it can position client ragdolls from physics feedback.
+- **JK3MP** · applies · CG_RagDoll - Choose a starting animation and trace geometry before enabling client-side Ghoul2 ragdoll simulation. `cgame/cg_main.c:CG_RagCallback`, `cgame/cg_players.c:CG_RagAnimForPositioning`, `cgame/cg_players.c:CG_RagDoll`, `cgame/cg_players.c:CG_Rag_Trace`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-client-reset
+
+**Initialize and reset client presentation** · `presentation.client-reset`
+
+Restart invalidation of view and media state differs from server entity lifetime.
+
+- **JK2SP** · applies · CG_GameStateReceived - Clear actor, item, animation cache and reference state at client initialization or teardown and link campaign client entities. `cgame/cg_main.cpp:CG_GameStateReceived`, `cgame/cg_main.cpp:CG_Init`, `cgame/cg_main.cpp:CG_Init_CG`, `cgame/cg_main.cpp:CG_Init_CGents`, `cgame/cg_main.cpp:CG_LinkCentsToGents`, `cgame/cg_main.cpp:CG_PreInit`, `cgame/cg_main.cpp:CG_RegisterCvars`, `cgame/cg_main.cpp:CG_Shutdown`
+- **JK2MP** · applies · CG_Init resets client render state and prepares map media. Server entity lifetime is separate. `cgame/cg_main.c:CG_Init`, `cgame/cg_main.c:CG_InitItems`, `cgame/cg_main.c:CG_Init_CG`, `cgame/cg_main.c:CG_Init_CGents`, `cgame/cg_main.c:CG_Shutdown`, `cgame/cg_servercmds.c:CG_MapRestart`
+- **JK3SP** · applies · CG_GameStateReceived - Clear actor, item, animation cache and reference state at client initialization or teardown and link campaign client entities. `cgame/cg_main.cpp:CG_GameStateReceived`, `cgame/cg_main.cpp:CG_Init`, `cgame/cg_main.cpp:CG_Init_CG`, `cgame/cg_main.cpp:CG_LinkCentsToGents`, `cgame/cg_main.cpp:CG_PreInit`, `cgame/cg_main.cpp:CG_RegisterCvars`, `cgame/cg_main.cpp:CG_Shutdown`
+- **JK3MP** · applies · CG_Init resets client render state and prepares map media. Server entity lifetime is separate. `cgame/cg_main.c:CG_DestroyAllGhoul2`, `cgame/cg_main.c:CG_Init`, `cgame/cg_main.c:CG_InitItems`, `cgame/cg_main.c:CG_Init_CG`, `cgame/cg_main.c:CG_Init_CGents`, `cgame/cg_main.c:CG_Shutdown`, `cgame/cg_servercmds.c:CG_MapRestart`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-client-world
+
+**Apply client worldspawn defaults** · `presentation.client-world`
+
+Client-side level settings precede visual entity dispatch, separate from server map population.
+
+- **JK2SP** · uncertain · check level defaults in the client entity parser rather than game-side worldspawn.
+- **JK2MP** · uncertain · check level defaults in the client entity parser rather than game-side worldspawn.
+- **JK3SP** · uncertain · check level defaults in the client entity parser rather than game-side worldspawn.
+- **JK3MP** · applies · SP_worldspawn - Validate worldspawn order and apply client-visible level defaults before subsequent entity spawns. `cgame/cg_spawn.c:SP_worldspawn`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-cloak-fuel
+
+**Draw cloak energy** · `presentation.cloak-fuel`
+
+Cloak reserve is distinct from Classic Force meters and the item selector.
+
+- **JK2SP** · uncertain · inspect CG_Draw2D and actor submission to establish whether it can draw cloak energy.
+- **JK2MP** · uncertain · inspect CG_Draw2D and actor submission to establish whether it can draw cloak energy.
+- **JK3SP** · uncertain · inspect CG_Draw2D and actor submission to establish whether it can draw cloak energy.
+- **JK3MP** · applies · CG_DrawCloakFuel - Display remaining cloak charge as a conditional HUD bar. `cgame/cg_draw.c:CG_DrawCloakFuel`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-cloud-layer
+
+**Submit world cloud layers** · `presentation.cloud-layer`
+
+Persistent cloud rendering differs from sky-portal camera choice and range fog.
+
+- **JK2SP** · applies · CG_Clouds - Render the campaign cloud entity using its configured shader and origin. `cgame/cg_ents.cpp:CG_Clouds`
+- **JK2MP** · uncertain · inspect cloud entity dispatch separately from static sky textures.
+- **JK3SP** · applies · CG_Clouds - Render the campaign cloud entity using its configured shader and origin. `cgame/cg_ents.cpp:CG_Clouds`
+- **JK3MP** · uncertain · inspect cloud entity dispatch separately from static sky textures.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-concussion-beam
+
+**Render the alternate concussion shot** · `presentation.concussion-beam`
+
+WeaponPresentation handles firing feedback. The secondary beam follows its own endpoints and asset.
+
+- **JK2SP** · excluded · Outcast lacks the Academy concussion alternate shot.
+- **JK2MP** · excluded · Outcast lacks the Academy concussion alternate shot.
+- **JK3SP** · applies · FX_ConcAltShot - Present the alternate concussion trace along the resolved shot segments. `cgame/FX_Concussion.cpp:FX_ConcAltShot`
+- **JK3MP** · applies · FX_ConcAltShot - Draw the Academy concussion alternate trace between its shot endpoints. `cgame/fx_bryarpistol.c:FX_ConcAltShot`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-connection-progress
+
+**Report connection and transfer progress** · `presentation.connection-progress`
+
+Q4 connection screens consume transfer data before gameplay loading presentation.
+
+- **JK2SP** · uncertain · the shared OpenJK UI_DrawConnect has a JK2_MODE thumbnail branch outside the codeJK2 source index. Verify Outcast release wiring.
+- **JK2MP** · applies · UI_DisplayDownloadInfo - Report loading, transfer size and remaining time and accept connection screen input. `ui/ui_main.c:UI_DisplayDownloadInfo`, `ui/ui_main.c:UI_DrawConnectScreen`, `ui/ui_main.c:UI_PrintTime`, `ui/ui_main.c:UI_ReadableSize`
+- **JK3SP** · applies · UI_DrawConnect draws a menu background. The early local-host gate is under #if 0 and the thumbnail is JK2_MODE only. `ui/ui_connect.cpp:UI_DrawConnect`, `ui/ui_connect.cpp:UI_KeyConnect`, `ui/ui_connect.cpp:UI_UpdateConnectionMessageString`, `ui/ui_connect.cpp:UI_UpdateConnectionString`
+- **JK3MP** · applies · UI_DisplayDownloadInfo - Report loading, transfer size and remaining time and accept connection screen input. `ui/ui_main.c:UI_DisplayDownloadInfo`, `ui/ui_main.c:UI_DrawConnectScreen`, `ui/ui_main.c:UI_PrintTime`, `ui/ui_main.c:UI_ReadableSize`
+
+Discovery evidence in [menu compilation and tier scope](jkx-systems-source-inventory.md#menu-compilation-and-tier-scope).
+
+### Scope presentation-continuous-effects
+
+**Refresh continuous entity effects** · `presentation.continuous-effects`
+
+Repeated effects at presentation time differ from one-shot event dispatch and sound tracking.
+
+- **JK2SP** · applies · CG_EntityEffects - Submit continuous entity lighting and audio alongside ordinary model drawing. `cgame/cg_ents.cpp:CG_EntityEffects`
+- **JK2MP** · applies · CG_EntityEffects - refresh continuous lighting or loop audio. `cgame/cg_ents.c:CG_EntityEffects`
+- **JK3SP** · applies · CG_EntityEffects - Submit continuous entity lighting and audio alongside ordinary model drawing. `cgame/cg_ents.cpp:CG_EntityEffects`
+- **JK3MP** · applies · CG_EntityEffects - refresh continuous lighting or loop audio. `cgame/cg_ents.c:CG_EntityEffects`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-corpse-pose
+
+**Preserve a multiplayer corpse pose** · `presentation.corpse-pose`
+
+A snapshot of the live pose seeds the corpse independently of later AF motion.
+
+- **JK2SP** · uncertain · inspect CG_Player and model attachment paths to establish whether it can preserve a multiplayer corpse pose.
+- **JK2MP** · applies · CG_BodyQueueCopy - Recreate the body queue pose from the source client rather than moving the live actor. `cgame/cg_event.c:CG_BodyQueueCopy`
+- **JK3SP** · uncertain · inspect CG_Player and model attachment paths to establish whether it can preserve a multiplayer corpse pose.
+- **JK3MP** · applies · CG_BodyQueueCopy - Copy skeletal state from the active actor to the body queue for corpse rendering. `cgame/cg_servercmds.c:CG_BodyQueueCopy`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-crosshair-choice
+
+**Select the crosshair graphic** · `presentation.crosshair-choice`
+
+Choosing a setting differs from Classic world projection and target classification.
+
+- **JK2SP** · uncertain · check campaign UI callbacks to establish whether it can select the crosshair graphic.
+- **JK2MP** · applies · UI_Crosshair_HandleKey - Cycle and preview the user-selected reticle. `ui/ui_main.c:UI_Crosshair_HandleKey`, `ui/ui_main.c:UI_DrawCrosshair`
+- **JK3SP** · applies · UI_Crosshair_HandleKey - Cycle and preview the user-selected reticle. `ui/ui_main.cpp:UI_Crosshair_HandleKey`, `ui/ui_main.cpp:UI_DrawCrosshair`
+- **JK3MP** · applies · UI_Crosshair_HandleKey - Cycle and preview the user-selected reticle. `ui/ui_main.c:UI_Crosshair_HandleKey`, `ui/ui_main.c:UI_DrawCrosshair`
+
+Discovery evidence in [retail first frontend](jkx-systems-source-inventory.md#retail-first-frontend).
+
+### Scope presentation-demo-list
+
+**Enumerate and select recorded demos** · `presentation.demo-list`
+
+Q4 demo playback consumes a recording independently of menu enumeration and filtering.
+
+- **JK2SP** · uncertain · inspect UI command registration to establish whether it can enumerate and select recorded demos.
+- **JK2MP** · applies · UI_StartDemoLoop - Enumerate recordings and select the demo playback context. `ui/ui_atoms.c:UI_StartDemoLoop`, `ui/ui_main.c:UI_LoadDemos`
+- **JK3SP** · uncertain · inspect UI command registration to establish whether it can enumerate and select recorded demos.
+- **JK3MP** · applies · InitLoadDemoContext - Enumerate recordings and select the demo playback context. `ui/ui_main.c:InitLoadDemoContext`, `ui/ui_main.c:UI_LoadDemos`, `ui/ui_main.c:UI_LoadDemosInDirectory`
+
+Discovery evidence in [retail first frontend](jkx-systems-source-inventory.md#retail-first-frontend).
+
+### Scope presentation-direct-chat
+
+**Address chat to attacker or target** · `presentation.direct-chat`
+
+Recipient choice precedes DrawMatch message display or voice playback.
+
+- **JK2SP** · excluded · campaign actors are not chat recipients.
+- **JK2MP** · applies · CG_TellAttacker_f - Route a tell or voice tell to the tracked attacker or crosshair target. `cgame/cg_consolecmds.c:CG_TellAttacker_f`, `cgame/cg_consolecmds.c:CG_TellTarget_f`, `cgame/cg_consolecmds.c:CG_VoiceTellAttacker_f`, `cgame/cg_consolecmds.c:CG_VoiceTellTarget_f`
+- **JK3SP** · excluded · campaign actors are not chat recipients.
+- **JK3MP** · applies · CG_TellAttacker_f - Route a tell or voice tell to the tracked attacker or crosshair target. `cgame/cg_consolecmds.c:CG_TellAttacker_f`, `cgame/cg_consolecmds.c:CG_TellTarget_f`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-disintegration
+
+**Stage model disintegration** · `presentation.disintegration`
+
+Render transitions differ from resolving lethal damage and releasing an entity.
+
+- **JK2SP** · uncertain · inspect CG_Player and model attachment paths to establish whether it can stage model disintegration.
+- **JK2MP** · uncertain · inspect CG_Player and model attachment paths to establish whether it can stage model disintegration.
+- **JK3SP** · uncertain · inspect CG_Player and model attachment paths to establish whether it can stage model disintegration.
+- **JK3MP** · applies · CG_Disintegration - Apply timed disintegration state to rendering separately from death and entity removal. `cgame/cg_ents.c:CG_Disintegration`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-display-input
+
+**Route match display input** · `presentation.display-input`
+
+Cgame team menu capture precedes native GUI widget focus and ordinary gameplay input.
+
+- **JK2SP** · uncertain · inspect UI command registration to establish whether it can route match display input.
+- **JK2MP** · applies · CG_EventHandling - Change menu event ownership and route key or mouse data to active UI. `cgame/cg_newDraw.c:CG_EventHandling`, `cgame/cg_newDraw.c:CG_HideTeamMenu`, `cgame/cg_newDraw.c:CG_KeyEvent`, `cgame/cg_newDraw.c:CG_MouseEvent`
+- **JK3SP** · uncertain · inspect UI command registration to establish whether it can route match display input.
+- **JK3MP** · applies · _CG_MouseEvent - Move the shared menu cursor and forward mouse deltas to the current display context. `cgame/cg_main.c:_CG_MouseEvent`, `cgame/cg_newDraw.c:CG_EventHandling`, `cgame/cg_newDraw.c:CG_HideTeamMenu`, `cgame/cg_newDraw.c:CG_KeyEvent`, `cgame/cg_newDraw.c:CG_MouseEvent`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-disruptor-beam
+
+**Draw the primary disruptor beam** · `presentation.disruptor-beam`
+
+The main shot path differs from scoped input, muzzle charge and bolt flight.
+
+- **JK2SP** · applies · FX_DisruptorMainShot - Draw the main disruptor hitscan trace between muzzle and endpoint. `cgame/FX_Disruptor.cpp:FX_DisruptorMainShot`
+- **JK2MP** · applies · FX_DisruptorMainShot - Draw the main disruptor hitscan trace between muzzle and endpoint. `cgame/fx_disruptor.c:FX_DisruptorMainShot`
+- **JK3SP** · applies · FX_DisruptorMainShot - Draw the main disruptor hitscan trace between muzzle and endpoint. `cgame/FX_Disruptor.cpp:FX_DisruptorMainShot`
+- **JK3MP** · applies · FX_DisruptorMainShot - Draw the main disruptor hitscan trace between muzzle and endpoint. `cgame/fx_disruptor.c:FX_DisruptorMainShot`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-duel-opponent
+
+**Show the current duel opponent** · `presentation.duel-opponent`
+
+DrawMatch displays duel information independently of ordered scoreboard rows.
+
+- **JK2SP** · excluded · the campaign has no ranked duel opponent.
+- **JK2MP** · applies · CG_DrawEnemyInfo - Show ranked opponent identity and duel health independently from the full scoreboard. `cgame/cg_draw.c:CG_DrawEnemyInfo`
+- **JK3SP** · excluded · the campaign has no ranked duel opponent.
+- **JK3MP** · applies · CG_DrawDuelistHealth - Show ranked opponent identity and duel health independently from the full scoreboard. `cgame/cg_draw.c:CG_DrawDuelistHealth`, `cgame/cg_draw.c:CG_DrawEnemyInfo`, `cgame/cg_servercmds.c:SetDuelistHealthsFromConfigString`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-effect-bezier
+
+**Update a curved effect segment** · `presentation.effect-bezier`
+
+BSE primitives need separate comparison for moving Bezier controls and segment drawing.
+
+- **JK2SP** · applies · CBezier::Draw - CBezier advances two control points and draws connected segments along the beam instead of a straight sprite. `cgame/FxPrimitives.cpp:CBezier::Draw`, `cgame/FxPrimitives.cpp:CBezier::DrawSegment`, `cgame/FxPrimitives.cpp:CBezier::Update`, `cgame/FxPrimitives.h:CBezier`, `cgame/FxPrimitives.h:SetControlPoints`, `cgame/FxPrimitives.h:SetControlVel`, `cgame/FxPrimitives.h:~CBezier`, `cgame/FxUtil.cpp:FX_AddBezier`
+- **JK2MP** · uncertain · trace trap_FX beyond cgame to establish whether it can update a curved effect segment.
+- **JK3SP** · applies · CBezier::Draw - CBezier advances two control points and draws connected segments along the beam instead of a straight sprite. `cgame/FxPrimitives.cpp:CBezier::Draw`, `cgame/FxPrimitives.cpp:CBezier::DrawSegment`, `cgame/FxPrimitives.cpp:CBezier::Update`, `cgame/FxPrimitives.h:CBezier`, `cgame/FxPrimitives.h:SetControlPoints`, `cgame/FxPrimitives.h:SetControlVel`, `cgame/FxPrimitives.h:~CBezier`, `cgame/FxUtil.cpp:FX_AddBezier`
+- **JK3MP** · uncertain · trace trap->FX beyond cgame to establish whether it can update a curved effect segment.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-effect-collision
+
+**Resolve particle impacts and rebound** · `presentation.effect-collision`
+
+BSE particle motion and secondary impact emission differ from gameplay projectile collision.
+
+- **JK2SP** · applies · CParticle::UpdateOrigin - Integrate particle motion and resolve bounds, elasticity and secondary impact FX in CParticle::UpdateOrigin. `cgame/FxPrimitives.cpp:CParticle::UpdateOrigin`, `cgame/FxPrimitives.h:SetAccel`, `cgame/FxPrimitives.h:SetElasticity`, `cgame/FxPrimitives.h:SetGravity`, `cgame/FxPrimitives.h:SetImpactFxID`, `cgame/FxPrimitives.h:SetMax`, `cgame/FxPrimitives.h:SetMin`, `cgame/FxPrimitives.h:SetVel`, `cgame/FxPrimitives.h:UpdateVelocity`, `cgame/FxSystem.cpp:SFxHelper::Trace`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseAcceleration`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseElasticity`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseGravity`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseImpactFxStrings`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseMax`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseMin`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseVelocity`
+- **JK2MP** · uncertain · trace trap_FX beyond cgame to establish whether it can resolve particle impacts and rebound.
+- **JK3SP** · applies · CParticle::UpdateOrigin - Integrate particle motion and resolve bounds, elasticity and secondary impact FX in CParticle::UpdateOrigin. `cgame/FxPrimitives.cpp:CParticle::UpdateOrigin`, `cgame/FxPrimitives.h:SetAccel`, `cgame/FxPrimitives.h:SetElasticity`, `cgame/FxPrimitives.h:SetGravity`, `cgame/FxPrimitives.h:SetImpactFxID`, `cgame/FxPrimitives.h:SetMax`, `cgame/FxPrimitives.h:SetMin`, `cgame/FxPrimitives.h:SetVel`, `cgame/FxPrimitives.h:UpdateVelocity`, `cgame/FxSystem.cpp:SFxHelper::G2Trace`, `cgame/FxSystem.cpp:SFxHelper::Trace`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseAcceleration`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseElasticity`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseGravity`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseImpactFxStrings`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseMax`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseMin`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseVelocity`
+- **JK3MP** · uncertain · trace trap->FX beyond cgame to establish whether it can resolve particle impacts and rebound.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-effect-curves
+
+**Evaluate particle color and size envelopes** · `presentation.effect-curves`
+
+BSE envelopes vary over particle age separately from screen message fading.
+
+- **JK2SP** · applies · CParticle::UpdateAlpha - Particle updates evaluate color, size and alpha independently from normalized age, flags and supplied endpoint parameters. `cgame/FxPrimitives.cpp:CParticle::UpdateAlpha`, `cgame/FxPrimitives.cpp:CParticle::UpdateRGB`, `cgame/FxPrimitives.cpp:CParticle::UpdateSize`, `cgame/FxPrimitives.cpp:ClampVec`, `cgame/FxPrimitives.h:SetAlphaEnd`, `cgame/FxPrimitives.h:SetAlphaParm`, `cgame/FxPrimitives.h:SetAlphaStart`, `cgame/FxPrimitives.h:SetRGBEnd@1`, `cgame/FxPrimitives.h:SetRGBEnd@2`, `cgame/FxPrimitives.h:SetRGBParm@1`, `cgame/FxPrimitives.h:SetRGBParm@2`, `cgame/FxPrimitives.h:SetRGBStart@1`, `cgame/FxPrimitives.h:SetRGBStart@2`, `cgame/FxPrimitives.h:SetSizeEnd@1`, `cgame/FxPrimitives.h:SetSizeEnd@2`, `cgame/FxPrimitives.h:SetSizeParm@1`, `cgame/FxPrimitives.h:SetSizeParm@2`, `cgame/FxPrimitives.h:SetSizeStart@1`, `cgame/FxPrimitives.h:SetSizeStart@2`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseAlpha`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseAlphaEnd`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseAlphaFlags`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseAlphaParm`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseAlphaStart`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseRGB`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseRGBEnd`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseRGBFlags`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseRGBParm`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseRGBStart`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseSize`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseSizeEnd`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseSizeFlags`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseSizeParm`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseSizeStart`
+- **JK2MP** · uncertain · trace trap_FX beyond cgame to establish whether it can evaluate particle color and size envelopes.
+- **JK3SP** · applies · CParticle::UpdateAlpha - Particle updates evaluate color, size and alpha independently from normalized age, flags and supplied endpoint parameters. `cgame/FxPrimitives.cpp:CParticle::UpdateAlpha`, `cgame/FxPrimitives.cpp:CParticle::UpdateRGB`, `cgame/FxPrimitives.cpp:CParticle::UpdateSize`, `cgame/FxPrimitives.cpp:ClampVec`, `cgame/FxPrimitives.h:SetAlphaEnd`, `cgame/FxPrimitives.h:SetAlphaParm`, `cgame/FxPrimitives.h:SetAlphaStart`, `cgame/FxPrimitives.h:SetRGBEnd@1`, `cgame/FxPrimitives.h:SetRGBEnd@2`, `cgame/FxPrimitives.h:SetRGBParm@1`, `cgame/FxPrimitives.h:SetRGBParm@2`, `cgame/FxPrimitives.h:SetRGBStart@1`, `cgame/FxPrimitives.h:SetRGBStart@2`, `cgame/FxPrimitives.h:SetSizeEnd@1`, `cgame/FxPrimitives.h:SetSizeEnd@2`, `cgame/FxPrimitives.h:SetSizeParm@1`, `cgame/FxPrimitives.h:SetSizeParm@2`, `cgame/FxPrimitives.h:SetSizeStart@1`, `cgame/FxPrimitives.h:SetSizeStart@2`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseAlpha`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseAlphaEnd`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseAlphaFlags`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseAlphaParm`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseAlphaStart`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseRGB`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseRGBEnd`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseRGBFlags`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseRGBParm`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseRGBStart`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseSize`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseSizeEnd`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseSizeFlags`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseSizeParm`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseSizeStart`
+- **JK3MP** · uncertain · trace trap->FX beyond cgame to establish whether it can evaluate particle color and size envelopes.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-effect-cylinder
+
+**Draw a cylinder with varying end widths** · `presentation.effect-cylinder`
+
+Independent end radius interpolation differs from constant-width line primitives in effect playback.
+
+- **JK2SP** · applies · CCylinder::Draw - CCylinder interpolates the second radius independently of beam length and first radius. `cgame/FxPrimitives.cpp:CCylinder::Draw`, `cgame/FxPrimitives.cpp:CCylinder::Update`, `cgame/FxPrimitives.cpp:CCylinder::UpdateSize2`, `cgame/FxPrimitives.h:CCylinder`, `cgame/FxPrimitives.h:SetSize2End`, `cgame/FxPrimitives.h:SetSize2Parm`, `cgame/FxPrimitives.h:SetSize2Start`, `cgame/FxPrimitives.h:~CCylinder`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseSize2`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseSize2End`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseSize2Flags`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseSize2Parm`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseSize2Start`, `cgame/FxUtil.cpp:FX_AddCylinder`
+- **JK2MP** · uncertain · trace trap_FX beyond cgame to establish whether it can draw a cylinder with varying end widths.
+- **JK3SP** · applies · CCylinder::Draw - CCylinder interpolates the second radius independently of beam length and first radius. `cgame/FxPrimitives.cpp:CCylinder::Draw`, `cgame/FxPrimitives.cpp:CCylinder::Update`, `cgame/FxPrimitives.cpp:CCylinder::UpdateSize2`, `cgame/FxPrimitives.h:CCylinder`, `cgame/FxPrimitives.h:SetSize2End`, `cgame/FxPrimitives.h:SetSize2Parm`, `cgame/FxPrimitives.h:SetSize2Start`, `cgame/FxPrimitives.h:~CCylinder`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseSize2`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseSize2End`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseSize2Flags`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseSize2Parm`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseSize2Start`, `cgame/FxUtil.cpp:FX_AddCylinder`
+- **JK3MP** · uncertain · trace trap->FX beyond cgame to establish whether it can draw a cylinder with varying end widths.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-effect-death
+
+**Emit child effects on expiration** · `presentation.effect-death`
+
+Effect retirement must distinguish natural death from impact-triggered termination.
+
+- **JK2SP** · applies · CParticle::Die - Emit a child at particle death only under FX_DEATH_RUNS_FX without duplicate kill-on-impact playback. `cgame/FxPrimitives.cpp:CParticle::Die`, `cgame/FxPrimitives.h:SetDeathFxID`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseDeathFxStrings`
+- **JK2MP** · uncertain · trace trap_FX beyond cgame to establish whether it can emit child effects on expiration.
+- **JK3SP** · applies · CParticle::Die - Emit a child at particle death only under FX_DEATH_RUNS_FX without duplicate kill-on-impact playback. `cgame/FxPrimitives.cpp:CParticle::Die`, `cgame/FxPrimitives.h:SetDeathFxID`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseDeathFxStrings`
+- **JK3MP** · uncertain · trace trap->FX beyond cgame to establish whether it can emit child effects on expiration.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-effect-delay
+
+**Schedule delayed effect instances** · `presentation.effect-delay`
+
+BSE scheduling and count selection follow initial effect registration and precede primitive updates.
+
+- **JK2SP** · applies · CFxScheduler::AddScheduledEffects - AddScheduledEffects checks due times, attachment transforms and portal status before creating a queued effect. `cgame/FxScheduler.cpp:CFxScheduler::AddScheduledEffects`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseCount`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseDelay`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseLife`
+- **JK2MP** · uncertain · trace trap_FX beyond cgame to establish whether it can schedule delayed effect instances.
+- **JK3SP** · applies · CFxScheduler::AddScheduledEffects - AddScheduledEffects checks due times, attachment transforms and portal status before creating a queued effect. `cgame/FxScheduler.cpp:CFxScheduler::AddScheduledEffects`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseCount`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseDelay`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseLife`
+- **JK3MP** · uncertain · trace trap->FX beyond cgame to establish whether it can schedule delayed effect instances.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-effect-electricity
+
+**Vary electrical effect segments** · `presentation.effect-electricity`
+
+Primitive chaos and endpoint variation differ from choosing the actor hit by Force lightning.
+
+- **JK2SP** · applies · CElectricity::Draw - CElectricity sets beam chaos and animates width and color before drawing the electrical primitive. `cgame/FxPrimitives.cpp:CElectricity::Draw`, `cgame/FxPrimitives.cpp:CElectricity::Initialize`, `cgame/FxPrimitives.cpp:CElectricity::Update`, `cgame/FxPrimitives.h:CElectricity`, `cgame/FxPrimitives.h:SetChaos`, `cgame/FxPrimitives.h:~CElectricity`, `cgame/FxUtil.cpp:FX_AddElectricity`
+- **JK2MP** · uncertain · trace trap_FX beyond cgame to establish whether it can vary electrical effect segments.
+- **JK3SP** · applies · CElectricity::Draw - CElectricity sets beam chaos and animates width and color before drawing the electrical primitive. `cgame/FxPrimitives.cpp:CElectricity::Draw`, `cgame/FxPrimitives.cpp:CElectricity::Initialize`, `cgame/FxPrimitives.cpp:CElectricity::Update`, `cgame/FxPrimitives.h:CElectricity`, `cgame/FxPrimitives.h:SetChaos`, `cgame/FxPrimitives.h:~CElectricity`, `cgame/FxUtil.cpp:FX_AddElectricity`
+- **JK3MP** · uncertain · trace trap->FX beyond cgame to establish whether it can vary electrical effect segments.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-effect-emission
+
+**Emit particles along a moving trajectory** · `presentation.effect-emission`
+
+Emitter density and motion history govern child creation after BSE effect startup.
+
+- **JK2SP** · applies · CEmitter::Draw - CEmitter tracks prior origin, velocity and angle and emits child effects along movement using density and variance. `cgame/FxPrimitives.cpp:CEmitter::Draw`, `cgame/FxPrimitives.cpp:CEmitter::Update`, `cgame/FxPrimitives.cpp:CEmitter::UpdateAngles`, `cgame/FxPrimitives.h:CEmitter`, `cgame/FxPrimitives.h:SetAngleDelta`, `cgame/FxPrimitives.h:SetAngles`, `cgame/FxPrimitives.h:SetDensity`, `cgame/FxPrimitives.h:SetEmitterFxID`, `cgame/FxPrimitives.h:SetLastOrg`, `cgame/FxPrimitives.h:SetLastVel`, `cgame/FxPrimitives.h:SetVariance`, `cgame/FxPrimitives.h:~CEmitter`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseDensity`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseEmitterFxStrings`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseVariance`, `cgame/FxUtil.cpp:FX_AddEmitter`
+- **JK2MP** · uncertain · trace trap_FX beyond cgame to establish whether it can emit particles along a moving trajectory.
+- **JK3SP** · applies · CEmitter::Draw - CEmitter tracks prior origin, velocity and angle and emits child effects along movement using density and variance. `cgame/FxPrimitives.cpp:CEmitter::Draw`, `cgame/FxPrimitives.cpp:CEmitter::Update`, `cgame/FxPrimitives.cpp:CEmitter::UpdateAngles`, `cgame/FxPrimitives.h:CEmitter`, `cgame/FxPrimitives.h:SetAngleDelta`, `cgame/FxPrimitives.h:SetAngles`, `cgame/FxPrimitives.h:SetDensity`, `cgame/FxPrimitives.h:SetEmitterFxID`, `cgame/FxPrimitives.h:SetLastOrg`, `cgame/FxPrimitives.h:SetLastVel`, `cgame/FxPrimitives.h:SetVariance`, `cgame/FxPrimitives.h:~CEmitter`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseDensity`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseEmitterFxStrings`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseVariance`, `cgame/FxUtil.cpp:FX_AddEmitter`
+- **JK3MP** · uncertain · trace trap->FX beyond cgame to establish whether it can emit particles along a moving trajectory.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-effect-flash
+
+**Scale a flash by visibility** · `presentation.effect-flash`
+
+A primitive flash uses view-dependent intensity apart from camera damage feedback.
+
+- **JK2SP** · applies · CFlash::Draw - CFlash computes a camera-relative sprite and updates its visibility rather than lighting the world. `cgame/FxPrimitives.cpp:CFlash::Draw`, `cgame/FxPrimitives.cpp:CFlash::Init`, `cgame/FxPrimitives.cpp:CFlash::Update`, `cgame/FxPrimitives.h:CFlash`, `cgame/FxPrimitives.h:~CFlash`, `cgame/FxUtil.cpp:FX_AddFlash`
+- **JK2MP** · uncertain · trace trap_FX beyond cgame to establish whether it can scale a flash by visibility.
+- **JK3SP** · applies · CFlash::Draw - CFlash computes a camera-relative sprite and updates its visibility rather than lighting the world. `cgame/FxPrimitives.cpp:CFlash::Draw`, `cgame/FxPrimitives.cpp:CFlash::Init`, `cgame/FxPrimitives.cpp:CFlash::Update`, `cgame/FxPrimitives.h:CFlash`, `cgame/FxPrimitives.h:~CFlash`, `cgame/FxUtil.cpp:FX_AddFlash`
+- **JK3MP** · uncertain · trace trap->FX beyond cgame to establish whether it can scale a flash by visibility.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-effect-lifetime
+
+**Allocate and retire transient effect slots** · `presentation.effect-lifetime`
+
+Pool exhaustion, cleanup and recycling differ from requesting a converted effect.
+
+- **JK2SP** · applies · FX_ActiveFx - Allocate, advance or free active effect slots and reset the transient pool on stop. `cgame/FxUtil.cpp:FX_ActiveFx`, `cgame/FxUtil.cpp:FX_Add`, `cgame/FxUtil.cpp:FX_Free`, `cgame/FxUtil.cpp:FX_FreeMember`, `cgame/FxUtil.cpp:FX_Init`, `cgame/FxUtil.cpp:FX_Stop`, `cgame/cg_localents.cpp:CG_AddQuad`, `cgame/cg_localents.cpp:CG_AddSprite`, `cgame/cg_localents.cpp:CG_InitLocalEntities`
+- **JK2MP** · applies · CG_AddRefEntity - Initialize temporary entity storage and submit valid local quads, render entities and sprites until expiry. `cgame/cg_localents.c:CG_AddRefEntity`, `cgame/cg_localents.c:CG_InitLocalEntities`
+- **JK3SP** · applies · FX_ActiveFx - Allocate, advance or free active effect slots and reset the transient pool on stop. `cgame/FxUtil.cpp:FX_ActiveFx`, `cgame/FxUtil.cpp:FX_Add`, `cgame/FxUtil.cpp:FX_Free`, `cgame/FxUtil.cpp:FX_FreeMember`, `cgame/FxUtil.cpp:FX_Init`, `cgame/FxUtil.cpp:FX_Stop`, `cgame/cg_localents.cpp:CG_AddQuad`, `cgame/cg_localents.cpp:CG_AddSprite`, `cgame/cg_localents.cpp:CG_InitLocalEntities`
+- **JK3MP** · applies · CG_AddRefEntity - Initialize temporary entity storage and submit valid local quads, render entities and sprites until expiry. `cgame/cg_localents.c:CG_AddRefEntity`, `cgame/cg_localents.c:CG_InitLocalEntities`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-effect-light
+
+**Animate transient effect lights** · `presentation.effect-light`
+
+Effect light radius and color change over time independently of world light styles.
+
+- **JK2SP** · applies · CLight::Update - CLight updates size and RGB with age and submits the light independently of visible particles. `cgame/FxPrimitives.cpp:CLight::Update`, `cgame/FxPrimitives.cpp:CLight::UpdateRGB`, `cgame/FxPrimitives.cpp:CLight::UpdateSize`, `cgame/FxPrimitives.h:CLight`, `cgame/FxPrimitives.h:~CLight`, `cgame/FxSystem.cpp:SFxHelper::AddLightToScene`, `cgame/FxUtil.cpp:FX_AddLight`, `cgame/cg_localents.cpp:CG_AddLocalLight`
+- **JK2MP** · uncertain · trace trap_FX beyond cgame to establish whether it can animate transient effect lights.
+- **JK3SP** · applies · CLight::Update - CLight updates size and RGB with age and submits the light independently of visible particles. `cgame/FxPrimitives.cpp:CLight::Update`, `cgame/FxPrimitives.cpp:CLight::UpdateRGB`, `cgame/FxPrimitives.cpp:CLight::UpdateSize`, `cgame/FxPrimitives.h:CLight`, `cgame/FxPrimitives.h:~CLight`, `cgame/FxSystem.cpp:SFxHelper::AddLightToScene`, `cgame/FxUtil.cpp:FX_AddLight`, `cgame/cg_localents.cpp:CG_AddLocalLight`
+- **JK3MP** · uncertain · trace trap->FX beyond cgame to establish whether it can animate transient effect lights.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-effect-line
+
+**Size and orient finite effect lines** · `presentation.effect-line`
+
+Line width and endpoint rules differ from persistent entity beams submitted by Present.
+
+- **JK2SP** · applies · CLine::Cull - CLine culls and draws an animated segment with separate endpoints. `cgame/FxPrimitives.cpp:CLine::Cull`, `cgame/FxPrimitives.cpp:CLine::Draw`, `cgame/FxPrimitives.cpp:CLine::Update`, `cgame/FxPrimitives.h:CLine`, `cgame/FxPrimitives.h:~CLine`, `cgame/FxUtil.cpp:FX_AddLine@1`, `cgame/FxUtil.cpp:FX_AddLine@2`, `cgame/FxUtil.cpp:FX_AddLine@3`, `cgame/FxUtil.cpp:FX_AddLine@4`, `cgame/cg_localents.cpp:CG_AddLine`
+- **JK2MP** · applies · CG_AddLine - Submit straight or oriented line endpoints and interpolate width or opacity during their lifetime. `cgame/cg_localents.c:CG_AddLine`, `cgame/cg_localents.c:CG_AddOLine`
+- **JK3SP** · applies · CLine::Cull - CLine culls and draws an animated segment with separate endpoints. `cgame/FxPrimitives.cpp:CLine::Cull`, `cgame/FxPrimitives.cpp:CLine::Draw`, `cgame/FxPrimitives.cpp:CLine::Update`, `cgame/FxPrimitives.h:CLine`, `cgame/FxPrimitives.h:~CLine`, `cgame/FxUtil.cpp:FX_AddLine@1`, `cgame/FxUtil.cpp:FX_AddLine@2`, `cgame/FxUtil.cpp:FX_AddLine@3`, `cgame/cg_localents.cpp:CG_AddLine`
+- **JK3MP** · applies · CG_AddLine - Submit straight or oriented line endpoints and interpolate width or opacity during their lifetime. `cgame/cg_localents.c:CG_AddLine`, `cgame/cg_localents.c:CG_AddOLine`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-effect-loop
+
+**Repeat and cancel scheduled effects** · `presentation.effect-loop`
+
+Live loop renewal and termination precede any looped-fx-restore save operation.
+
+- **JK2SP** · uncertain · inspect local effects and renderer callbacks to establish whether it can repeat and cancel scheduled effects.
+- **JK2MP** · uncertain · trace trap_FX beyond cgame to establish whether it can repeat and cancel scheduled effects.
+- **JK3SP** · applies · CFxScheduler::AddLoopedEffects - Match a repeating effect by identifier and attachment, replay on its deadline and cancel on request, separately from restoring a save. `cgame/FxScheduler.cpp:CFxScheduler::AddLoopedEffects`, `cgame/FxScheduler.cpp:CFxScheduler::ScheduleLoopedEffect`, `cgame/FxScheduler.cpp:CFxScheduler::StopEffect`
+- **JK3MP** · uncertain · trace trap->FX beyond cgame to establish whether it can repeat and cancel scheduled effects.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-effect-oriented-particle
+
+**Orient particles to authored normals** · `presentation.effect-oriented-particle`
+
+Directional sprites require a distinct basis from ordinary camera-facing BSE particles.
+
+- **JK2SP** · applies · COrientedParticle::Cull - COrientedParticle offsets and orients a sprite by its normal and applies primitive culling. `cgame/FxPrimitives.cpp:COrientedParticle::Cull`, `cgame/FxPrimitives.cpp:COrientedParticle::Draw`, `cgame/FxPrimitives.cpp:COrientedParticle::Update`, `cgame/FxPrimitives.h:COrientedParticle`, `cgame/FxPrimitives.h:SetNormal@1`, `cgame/FxPrimitives.h:SetNormal@2`, `cgame/FxPrimitives.h:~COrientedParticle`, `cgame/FxUtil.cpp:FX_AddOrientedParticle`, `cgame/FxUtil.cpp:FX_AddQuad`
+- **JK2MP** · uncertain · trace trap_FX beyond cgame to establish whether it can orient particles to authored normals.
+- **JK3SP** · applies · COrientedParticle::Cull - COrientedParticle offsets and orients a sprite by its normal and applies primitive culling. `cgame/FxPrimitives.cpp:COrientedParticle::Cull`, `cgame/FxPrimitives.cpp:COrientedParticle::Draw`, `cgame/FxPrimitives.cpp:COrientedParticle::Update`, `cgame/FxPrimitives.h:COrientedParticle`, `cgame/FxPrimitives.h:SetNormal@1`, `cgame/FxPrimitives.h:SetNormal@2`, `cgame/FxPrimitives.h:SetNormalOffset`, `cgame/FxPrimitives.h:~COrientedParticle`, `cgame/FxUtil.cpp:FX_AddOrientedParticle`, `cgame/FxUtil.cpp:FX_AddQuad`
+- **JK3MP** · uncertain · trace trap->FX beyond cgame to establish whether it can orient particles to authored normals.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-effect-polygon
+
+**Rotate transient polygon effects** · `presentation.effect-polygon`
+
+Polygon rotation and timed motion differ from spawning glass fragments or projecting decals.
+
+- **JK2SP** · applies · CPoly::CalcRotateMatrix - CPoly uses its motion timestamp, transformed vertices and rotation matrix to animate and cull the polygon. `cgame/FxPrimitives.cpp:CPoly::CalcRotateMatrix`, `cgame/FxPrimitives.cpp:CPoly::Cull`, `cgame/FxPrimitives.cpp:CPoly::Draw`, `cgame/FxPrimitives.cpp:CPoly::PolyInit`, `cgame/FxPrimitives.cpp:CPoly::Rotate`, `cgame/FxPrimitives.cpp:CPoly::Update`, `cgame/FxPrimitives.h:CPoly`, `cgame/FxPrimitives.h:GetMotionTimeStamp`, `cgame/FxPrimitives.h:SetMotionTimeStamp`, `cgame/FxPrimitives.h:SetNumVerts`, `cgame/FxPrimitives.h:SetOldTime`, `cgame/FxPrimitives.h:~CPoly`, `cgame/FxUtil.cpp:FX_AddPoly`
+- **JK2MP** · uncertain · trace trap_FX beyond cgame to establish whether it can rotate transient polygon effects.
+- **JK3SP** · applies · CPoly::CalcRotateMatrix - CPoly uses its motion timestamp, transformed vertices and rotation matrix to animate and cull the polygon. `cgame/FxPrimitives.cpp:CPoly::CalcRotateMatrix`, `cgame/FxPrimitives.cpp:CPoly::Cull`, `cgame/FxPrimitives.cpp:CPoly::Draw`, `cgame/FxPrimitives.cpp:CPoly::PolyInit`, `cgame/FxPrimitives.cpp:CPoly::Rotate`, `cgame/FxPrimitives.cpp:CPoly::Update`, `cgame/FxPrimitives.h:CPoly`, `cgame/FxPrimitives.h:GetMotionTimeStamp`, `cgame/FxPrimitives.h:SetMotionTimeStamp`, `cgame/FxPrimitives.h:SetNumVerts`, `cgame/FxPrimitives.h:SetOldTime`, `cgame/FxPrimitives.h:~CPoly`, `cgame/FxUtil.cpp:FX_AddPoly`
+- **JK3MP** · uncertain · trace trap->FX beyond cgame to establish whether it can rotate transient polygon effects.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-effect-tail
+
+**Compute a moving tail endpoint** · `presentation.effect-tail`
+
+Prior origin and animated length determine the moving endpoint independently of ordinary line interpolation.
+
+- **JK2SP** · applies · CTail::CalcNewEndpoint - CTail retains the previous origin and recomputes endpoint and animated length, respecting freeze. `cgame/FxPrimitives.cpp:CTail::CalcNewEndpoint`, `cgame/FxPrimitives.cpp:CTail::Cull`, `cgame/FxPrimitives.cpp:CTail::Draw`, `cgame/FxPrimitives.cpp:CTail::Update`, `cgame/FxPrimitives.cpp:CTail::UpdateLength`, `cgame/FxPrimitives.h:CTail`, `cgame/FxPrimitives.h:SetLengthEnd`, `cgame/FxPrimitives.h:SetLengthParm`, `cgame/FxPrimitives.h:SetLengthStart`, `cgame/FxPrimitives.h:~CTail`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseLength`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseLengthEnd`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseLengthFlags`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseLengthParm`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseLengthStart`, `cgame/FxUtil.cpp:FX_AddTail@1`, `cgame/FxUtil.cpp:FX_AddTail@2`
+- **JK2MP** · uncertain · trace trap_FX beyond cgame to establish whether it can compute a moving tail endpoint.
+- **JK3SP** · applies · CTail::CalcNewEndpoint - CTail retains the previous origin and recomputes endpoint and animated length, respecting freeze. `cgame/FxPrimitives.cpp:CTail::CalcNewEndpoint`, `cgame/FxPrimitives.cpp:CTail::Cull`, `cgame/FxPrimitives.cpp:CTail::Draw`, `cgame/FxPrimitives.cpp:CTail::Update`, `cgame/FxPrimitives.cpp:CTail::UpdateLength`, `cgame/FxPrimitives.h:CTail`, `cgame/FxPrimitives.h:SetLengthEnd`, `cgame/FxPrimitives.h:SetLengthParm`, `cgame/FxPrimitives.h:SetLengthStart`, `cgame/FxPrimitives.h:~CTail`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseLength`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseLengthEnd`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseLengthFlags`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseLengthParm`, `cgame/FxTemplate.cpp:CPrimitiveTemplate::ParseLengthStart`, `cgame/FxUtil.cpp:FX_AddTail`
+- **JK3MP** · uncertain · trace trap->FX beyond cgame to establish whether it can compute a moving tail endpoint.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-effect-trail
+
+**Submit a fading trail strip** · `presentation.effect-trail`
+
+A strip spans sample points independently of velocity-derived tails or gameplay saber sweeps.
+
+- **JK2SP** · applies · CTrail::Draw - CTrail fades a strip according to remaining lifetime and emits connected vertices. `cgame/FxPrimitives.cpp:CTrail::Draw`, `cgame/FxPrimitives.cpp:CTrail::Update`, `cgame/FxPrimitives.h:CTrail`, `cgame/FxPrimitives.h:~CTrail`
+- **JK2MP** · uncertain · trace trap_FX beyond cgame to establish whether it can submit a fading trail strip.
+- **JK3SP** · applies · CTrail::Draw - CTrail fades a strip according to remaining lifetime and emits connected vertices. `cgame/FxPrimitives.cpp:CTrail::Draw`, `cgame/FxPrimitives.cpp:CTrail::Update`, `cgame/FxPrimitives.h:CTrail`, `cgame/FxPrimitives.h:~CTrail`
+- **JK3MP** · uncertain · trace trap->FX beyond cgame to establish whether it can submit a fading trail strip.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-entity-events
+
+**Filter repeated entity events** · `presentation.entity-events`
+
+Event-only entities and duplicate checks precede presentation. Player event ring replay is distinct.
+
+- **JK2SP** · applies · CG_CheckEvents - Filter repeated and event-only entity events before dispatching client feedback. `cgame/cg_event.cpp:CG_CheckEvents`
+- **JK2MP** · applies · CG_InClientBitflags - Check whether the client falls within the replicated event recipient mask. `cgame/cg_event.c:CG_CheckEvents`, `cgame/cg_event.c:CG_InClientBitflags`
+- **JK3SP** · applies · CG_CheckEvents - Filter repeated and event-only entity events before dispatching client feedback. `cgame/cg_event.cpp:CG_CheckEvents`
+- **JK3MP** · applies · CG_InClientBitflags - Check whether the client falls within the replicated event recipient mask. `cgame/cg_event.c:CG_CheckEvents`, `cgame/cg_event.c:CG_InClientBitflags`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-entity-interpolation
+
+**Interpolate entity poses** · `presentation.entity-interpolation`
+
+Render interpolation between snapshots differs from native Q4 prediction and platform compensation.
+
+- **JK2SP** · applies · CG_CalcEntityLerpPositions@1 - Interpolate entity poses across snapshots or evaluate trajectories, including the mover-adjusted position. `cgame/cg_ents.cpp:CG_CalcEntityLerpPositions@1`
+- **JK2MP** · applies · CG_CalcEntityLerpPositions - Interpolate entity poses across snapshots or evaluate trajectories, including the mover-adjusted position. `cgame/cg_ents.c:CG_CalcEntityLerpPositions`, `cgame/cg_ents.c:CG_InterpolateEntityPosition`
+- **JK3SP** · applies · CG_CalcEntityLerpPositions@1 - Interpolate entity poses across snapshots or evaluate trajectories, including the mover-adjusted position. `cgame/cg_ents.cpp:CG_CalcEntityLerpPositions@1`
+- **JK3MP** · applies · CG_CalcEntityLerpPositions - Interpolate entity poses across snapshots or evaluate trajectories, including the mover-adjusted position. `cgame/cg_ents.c:CG_CalcEntityLerpPositions`, `cgame/cg_ents.c:CG_InterpolateEntityPosition`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-entity-light
+
+**Cycle authored light fades** · `presentation.entity-light`
+
+CG_DLightThink uses per-entity fade and wait phases distinct from global CG_RunLightStyles patterns.
+
+- **JK2SP** · applies · CG_DLightThink updates a light by fade percentage, waits and pulser state. `cgame/cg_ents.cpp:CG_DLightThink`
+- **JK2MP** · uncertain · trace entity fade state independently of global CG_RunLightStyles patterns.
+- **JK3SP** · applies · CG_DLightThink updates a light by fade percentage, waits and pulser state. `cgame/cg_ents.cpp:CG_DLightThink`
+- **JK3MP** · uncertain · trace entity fade state independently of global CG_RunLightStyles patterns.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-explosion-sprite
+
+**Spawn timed explosion sprites** · `presentation.explosion-sprite`
+
+BSE effect start is a separate step from orienting and timing the sprite.
+
+- **JK2SP** · uncertain · inspect local effects and renderer callbacks to establish whether it can spawn timed explosion sprites.
+- **JK2MP** · applies · CG_MakeExplosion - Initialize the timed surface explosion model or sprite from the impact position and direction. `cgame/cg_effects.c:CG_MakeExplosion`, `cgame/cg_localents.c:CG_AddExplosion`, `cgame/cg_localents.c:CG_AddSpriteExplosion`
+- **JK3SP** · uncertain · inspect local effects and renderer callbacks to establish whether it can spawn timed explosion sprites.
+- **JK3MP** · applies · CG_MakeExplosion - Initialize the timed surface explosion model or sprite from the impact position and direction. `cgame/cg_effects.c:CG_MakeExplosion`, `cgame/cg_localents.c:CG_AddExplosion`, `cgame/cg_localents.c:CG_AddSpriteExplosion`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-explosion-view
+
+**Scale blast feedback by distance** · `presentation.explosion-view`
+
+View distance controls intensity before shake. Damage and knockback stay independent.
+
+- **JK2SP** · applies · CG_ExplosionEffects - Scale blast presentation by viewer distance and intensity before requesting view effects. `cgame/cg_effects.cpp:CG_ExplosionEffects`
+- **JK2MP** · applies · CG_ExplosionEffects - Scale blast presentation by viewer distance and intensity before requesting view effects. `cgame/cg_effects.c:CG_ExplosionEffects`
+- **JK3SP** · applies · CG_ExplosionEffects - Scale blast presentation by viewer distance and intensity before requesting view effects. `cgame/cg_effects.cpp:CG_ExplosionEffects`
+- **JK3MP** · applies · CG_ExplosionEffects - Scale blast presentation by viewer distance and intensity before requesting view effects. `cgame/cg_effects.c:CG_ExplosionEffects`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-fall-audio
+
+**Select landing impact audio** · `presentation.fall-audio`
+
+Fall delta and death state choose sound before StartSound. Dry landing particles are separate.
+
+- **JK2SP** · uncertain · follow landing events through fall threshold and voice selection.
+- **JK2MP** · applies · DoFall - Select landing and death impact sound by fall delta and dead state. `cgame/cg_event.c:DoFall`
+- **JK3SP** · uncertain · follow landing events through fall threshold and voice selection.
+- **JK3MP** · applies · DoFall - Select landing and death impact sound by fall delta and dead state. `cgame/cg_event.c:DoFall`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-fighter-camera
+
+**Position the fighter chase camera** · `presentation.fighter-camera`
+
+Vehicle flight changes camera offset independently of the ordinary CalculateRenderView chase path.
+
+- **JK2SP** · excluded · the Outcast walker path lacks Academy vehicleInfo weapon and component data.
+- **JK2MP** · excluded · the Outcast walker path lacks Academy vehicleInfo weapon and component data.
+- **JK3SP** · uncertain · inspect CG_CalcViewValues and camera overrides to establish whether it can position the fighter chase camera.
+- **JK3MP** · applies · CG_OffsetFighterView - Compute fighter chase offset and provide current camera origin to vehicle presentation. `cgame/cg_view.c:CG_OffsetFighterView`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-first-person-offset
+
+**Offset the first-person eye** · `presentation.first-person-offset`
+
+View bob and impact offsets move the eye independently of weapon motion or third-person framing.
+
+- **JK2SP** · applies · CG_OffsetFirstPersonView - Apply motion, damage and landing offsets to first-person eye position. `cgame/cg_view.cpp:CG_OffsetFirstPersonView`
+- **JK2MP** · applies · CG_OffsetFirstPersonView - Apply motion, damage and landing offsets to first-person eye position. `cgame/cg_view.c:CG_OffsetFirstPersonView`
+- **JK3SP** · applies · CG_OffsetFirstPersonView - Apply motion, damage and landing offsets to first-person eye position. `cgame/cg_view.cpp:CG_OffsetFirstPersonView`
+- **JK3MP** · applies · CG_OffsetFirstPersonView - Apply motion, damage and landing offsets to first-person eye position. `cgame/cg_view.c:CG_OffsetFirstPersonView`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-footstep-material
+
+**Choose footfall sounds by surface** · `presentation.footstep-material`
+
+The actor or ground chooses the sound between animation cue and StartSound. Cadence belongs to player.stride.
+
+- **JK2SP** · uncertain · inspect CG_Player and model attachment paths to establish whether it can choose footfall sounds by surface.
+- **JK2MP** · applies · CG_FootStep - Identify moving clips and select actor or surface footstep sounds for the animation event. `cgame/cg_players.c:CG_FootStep`, `cgame/cg_players.c:CG_FootstepForSurface`, `cgame/cg_players.c:CG_InWalkingAnim`
+- **JK3SP** · applies · CG_PlayerFootsteps - Identify moving clips and select actor or surface footstep sounds for the animation event. `cgame/cg_players.cpp:CG_PlayerFootsteps`, `cgame/cg_players.cpp:_PlayerFootStep`
+- **JK3MP** · applies · CG_PlayerFootsteps - Identify moving clips and select actor or surface footstep sounds for the animation event. `cgame/cg_players.c:CG_PlayerFootsteps`, `cgame/cg_players.c:_PlayerFootStep`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-force-presets
+
+**Filter Force presets and mastery** · `presentation.force-presets`
+
+Menu policy reflects side and server limits before validating equipment in play.
+
+- **JK2SP** · excluded · campaign Force configuration does not negotiate server mastery limits.
+- **JK2MP** · applies · UI_DrawForceMastery - Load selectable Force configurations and align mastery, side and restrictions with server settings. `ui/ui_main.c:UI_DrawForceMastery`, `ui/ui_main.c:UI_DrawForceSide`, `ui/ui_main.c:UI_LoadForceConfig_List`, `ui/ui_main.c:UpdateForceStatus`
+- **JK3SP** · excluded · campaign Force configuration does not negotiate server mastery limits.
+- **JK3MP** · applies · UI_AllForceDisabled - Load selectable Force configurations and align mastery, side and restrictions with server settings. `ui/ui_main.c:UI_AllForceDisabled`, `ui/ui_main.c:UI_DrawForceMastery`, `ui/ui_main.c:UI_DrawForceSide`, `ui/ui_main.c:UI_DrawJediNonJedi`, `ui/ui_main.c:UI_LoadForceConfig_List`, `ui/ui_main.c:UI_SetForceDisabled`, `ui/ui_main.c:UI_TrueJediEnabled`, `ui/ui_main.c:UpdateForceStatus`
+
+Discovery evidence in [retail first frontend](jkx-systems-source-inventory.md#retail-first-frontend).
+
+### Scope presentation-force-rank-event
+
+**Respond to a Force rank change** · `presentation.force-rank-event`
+
+Server notification can open the team or configuration menu independently of Force allocation.
+
+- **JK2SP** · excluded · rank configuration here requires a multiplayer server request.
+- **JK2MP** · uncertain · check server-issued rank configuration events against menu-only mastery changes.
+- **JK3SP** · excluded · rank configuration here requires a multiplayer server request.
+- **JK3MP** · applies · CG_NewForceRank_f - Handle a server Force rank change and its optional team or menu request. `cgame/cg_servercmds.c:CG_NewForceRank_f`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-general-model
+
+**Bind general entity models** · `presentation.general-model`
+
+Present requires primary and secondary models. The general path differs from animated props.
+
+- **JK2SP** · applies · CG_General - submit general entities outside the dedicated player path. `cgame/cg_ents.cpp:CG_General`
+- **JK2MP** · applies · CG_General - Bind general model and secondary render information before submitting the entity. `cgame/cg_ents.c:CG_General`
+- **JK3SP** · applies · CG_General - submit general entities outside the dedicated player path. `cgame/cg_ents.cpp:CG_General`
+- **JK3MP** · applies · CG_General - Bind general model and secondary render information before submitting the entity. `cgame/cg_ents.c:CG_General`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-glass-shards
+
+**Subdivide breakable glass into shards** · `presentation.glass-shards`
+
+Shard layout and damage-relative delay precede transient fragment motion.
+
+- **JK2SP** · applies · CG_CalcBiLerp - Subdivide a glass polygon into shards, compute their positions by interpolation and offset movement relative to damage location. `cgame/cg_effects.cpp:CG_CalcBiLerp`, `cgame/cg_effects.cpp:CG_CalcHeightWidth`, `cgame/cg_effects.cpp:CG_DoGlass`, `cgame/cg_effects.cpp:CG_DoGlassQuad`, `cgame/cg_effects.cpp:CG_InitGlass`
+- **JK2MP** · applies · CG_GlassShatter - Subdivide a glass polygon into shards, compute their positions by interpolation and offset movement relative to damage location. `cgame/cg_effects.c:CG_CalcBiLerp`, `cgame/cg_effects.c:CG_CalcHeightWidth`, `cgame/cg_effects.c:CG_DoGlass`, `cgame/cg_effects.c:CG_DoGlassQuad`, `cgame/cg_effects.c:CG_GlassShatter`, `cgame/cg_effects.c:CG_InitGlass`, `cgame/cg_effects.c:Vector2Set`
+- **JK3SP** · applies · CG_CalcBiLerp - Subdivide a glass polygon into shards, compute their positions by interpolation and offset movement relative to damage location. `cgame/cg_effects.cpp:CG_CalcBiLerp`, `cgame/cg_effects.cpp:CG_CalcHeightWidth`, `cgame/cg_effects.cpp:CG_DoGlass`, `cgame/cg_effects.cpp:CG_DoGlassQuad`, `cgame/cg_effects.cpp:CG_InitGlass`
+- **JK3MP** · applies · CG_GlassShatter - Subdivide a glass polygon into shards, compute their positions by interpolation and offset movement relative to damage location. `cgame/cg_effects.c:CG_CalcBiLerp`, `cgame/cg_effects.c:CG_CalcHeightWidth`, `cgame/cg_effects.c:CG_DoGlass`, `cgame/cg_effects.c:CG_DoGlassQuad`, `cgame/cg_effects.c:CG_GlassShatter`, `cgame/cg_effects.c:CG_InitGlass`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-hack-progress
+
+**Display hacking progress** · `presentation.hack-progress`
+
+Hacking state drives crosshair progress separately from action deadlines and Classic reticle projection.
+
+- **JK2SP** · uncertain · inspect CG_Draw2D and actor submission to establish whether it can display hacking progress.
+- **JK2MP** · uncertain · inspect CG_Draw2D and actor submission to establish whether it can display hacking progress.
+- **JK3SP** · uncertain · inspect CG_Draw2D and actor submission to establish whether it can display hacking progress.
+- **JK3MP** · applies · CG_DrawHaqrBar - Show the hack progress bar using current hacking state near the crosshair. `cgame/cg_draw.c:CG_DrawHaqrBar`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-haste-trail
+
+**Emit a trail behind fast actors** · `presentation.haste-trail`
+
+Puff timing is independent of player speed changes or motion blur.
+
+- **JK2SP** · uncertain · inspect CG_Player and model attachment paths to establish whether it can emit a trail behind fast actors.
+- **JK2MP** · applies · CG_HasteTrail - Emit throttled movement puffs for accelerated actors instead of changing their movement speed. `cgame/cg_players.c:CG_HasteTrail`
+- **JK3SP** · uncertain · inspect CG_Player and model attachment paths to establish whether it can emit a trail behind fast actors.
+- **JK3MP** · uncertain · inspect CG_Player and model attachment paths to establish whether it can emit a trail behind fast actors.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-health-color
+
+**Choose a status color from effective health** · `presentation.health-color`
+
+Armor contributes to the color mapping independently of Classic numeric meter values.
+
+- **JK2SP** · uncertain · inspect CG_Draw2D and actor submission to establish whether it can choose a status color from effective health.
+- **JK2MP** · applies · CG_ColorForHealth - Convert current health and armor into status color independently of numeric meter values. `cgame/cg_drawtools.c:CG_ColorForGivenHealth`, `cgame/cg_drawtools.c:CG_ColorForHealth`, `cgame/cg_drawtools.c:CG_GetColorForHealth`
+- **JK3SP** · uncertain · inspect CG_Draw2D and actor submission to establish whether it can choose a status color from effective health.
+- **JK3MP** · applies · CG_ColorForHealth - Convert current health and armor into status color independently of numeric meter values. `cgame/cg_drawtools.c:CG_ColorForGivenHealth`, `cgame/cg_drawtools.c:CG_ColorForHealth`, `cgame/cg_drawtools.c:CG_GetColorForHealth`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-hilt-choice
+
+**Rebuild hilt and style choices** · `presentation.hilt-choice`
+
+UI hilt restrictions precede equipment binding. Runtime saber legality remains separate.
+
+- **JK2SP** · excluded · Outcast lacks the Academy dual or staff hilt selector.
+- **JK2MP** · excluded · Outcast lacks the Academy dual or staff hilt selector.
+- **JK3SP** · applies · UI_GetSaberCvars - Refresh allowed hilts and fighting styles when the configured saber type or equipment changes. `ui/ui_main.cpp:UI_GetSaberCvars`, `ui/ui_main.cpp:UI_ResetSaberCvars`, `ui/ui_main.cpp:UI_UpdateFightingStyle`, `ui/ui_main.cpp:UI_UpdateFightingStyleChoices`, `ui/ui_main.cpp:UI_UpdateSaberCvars`, `ui/ui_main.cpp:UI_UpdateSaberHilt`, `ui/ui_main.cpp:UI_UpdateSaberType`
+- **JK3MP** · applies · UI_GetSaberCvars - Refresh allowed hilts and fighting styles when the configured saber type or equipment changes. `ui/ui_main.c:UI_GetSaberCvars`, `ui/ui_main.c:UI_HasSetSaberOnly`, `ui/ui_main.c:UI_SetSaberBoxesandHilts`, `ui/ui_main.c:UI_UpdateSaberCvars`, `ui/ui_main.c:UI_UpdateSaberHilt`, `ui/ui_main.c:UI_UpdateSaberType`
+
+Discovery evidence in [retail first frontend](jkx-systems-source-inventory.md#retail-first-frontend).
+
+### Scope presentation-holocron-icons
+
+**Show carried holocron powers** · `presentation.holocron-icons`
+
+The carried bit set differs from active powers and holdable selection.
+
+- **JK2SP** · excluded · campaign powers are not GT_HOLOCRON possession bits.
+- **JK2MP** · applies · CG_DrawHolocronIcons - Display icons for the carried holocron power bit set. `cgame/cg_draw.c:CG_DrawHolocronIcons`
+- **JK3SP** · excluded · campaign powers are not GT_HOLOCRON possession bits.
+- **JK3MP** · applies · CG_DrawHolocronIcons - Display icons for the carried holocron power bit set. `cgame/cg_draw.c:CG_DrawHolocronIcons`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-hud-menu-data
+
+**Load HUD menu definitions** · `presentation.hud-menu-data`
+
+Display assets and menus precede DrawHUDJK2 and DrawHUDJK3 graphical meter evaluation.
+
+- **JK2SP** · applies · CG_LoadHud_f - Reload the HUD menu after a local request. `cgame/cg_consolecmds.cpp:CG_LoadHud_f`, `cgame/cg_main.cpp:CG_LoadHudMenu`, `cgame/cg_main.cpp:CG_LoadMenus`, `cgame/cg_main.cpp:CG_ParseMenu`
+- **JK2MP** · applies · CG_AssetCache - Parse HUD asset blocks and load menu sources into the display context. Separate from meter values. `cgame/cg_main.c:CG_AssetCache`, `cgame/cg_main.c:CG_LoadHudMenu`, `cgame/cg_main.c:CG_ParseMenu`
+- **JK3SP** · applies · CG_LoadHud_f - Reload the HUD menu after a local request. `cgame/cg_consolecmds.cpp:CG_LoadHud_f`, `cgame/cg_main.cpp:CG_LoadHudMenu`, `cgame/cg_main.cpp:CG_LoadMenus`, `cgame/cg_main.cpp:CG_ParseMenu`
+- **JK3MP** · applies · CG_LoadHud_f - Reload the HUD menu after a local request. `cgame/cg_consolecmds.c:CG_LoadHud_f`, `cgame/cg_main.c:CG_AssetCache`, `cgame/cg_main.c:CG_LoadHudMenu`, `cgame/cg_main.c:CG_LoadMenus`, `cgame/cg_main.c:CG_ParseMenu`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-hud-model
+
+**Draw a model in a HUD rectangle** · `presentation.hud-model`
+
+Separate view and icon gates exceed ClassicPic material placement and menu character previews.
+
+- **JK2SP** · applies · CG_Draw3DModel - Render a head or item model into its own screen rectangle subject to icon settings. `cgame/cg_draw.cpp:CG_Draw3DModel`, `cgame/cg_draw.cpp:CG_DrawHead`
+- **JK2MP** · applies · CG_Draw3DModel - Render a head or item model into its own screen rectangle subject to icon settings. `cgame/cg_draw.c:CG_Draw3DModel`
+- **JK3SP** · uncertain · inspect CG_Draw2D and actor submission to establish whether it can draw a model in a hud rectangle.
+- **JK3MP** · applies · CG_Draw3DModel - Render a head or item model into its own screen rectangle subject to icon settings. `cgame/cg_draw.c:CG_Draw3DModel`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-inventory-strip
+
+**Lay out the campaign inventory strip** · `presentation.inventory-strip`
+
+Visible neighbors differ from changing inventory selection and its expiration timer.
+
+- **JK2SP** · applies · CG_DrawInventorySelect - Render the selected campaign inventory icon and neighbors while the selection remains visible. `cgame/cg_main.cpp:CG_DrawInventorySelect`, `cgame/cg_main.cpp:FindInventoryItemTag`
+- **JK2MP** · excluded · network selectors read MP holdables.
+- **JK3SP** · applies · CG_DrawInventorySelect - Render the selected campaign inventory icon and neighbors while the selection remains visible. `cgame/cg_main.cpp:CG_DrawInventorySelect`, `cgame/cg_main.cpp:FindInventoryItemTag`
+- **JK3MP** · excluded · network selectors read MP holdables.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-item-use-cue
+
+**Present holdable activation** · `presentation.item-use-cue`
+
+Use events choose sound and effect independently of accepted inventory debits.
+
+- **JK2SP** · applies · CG_UseItem - Decode use-item events into held item effects or sounds for the actor. `cgame/cg_event.cpp:CG_UseItem`
+- **JK2MP** · applies · CG_UseItem - Decode use-item events into held item effects or sounds for the actor. `cgame/cg_event.c:CG_UseItem`
+- **JK3SP** · applies · CG_UseItem - Decode use-item events into held item effects or sounds for the actor. `cgame/cg_event.cpp:CG_UseItem`
+- **JK3MP** · applies · CG_UseItem - Decode use-item events into held item effects or sounds for the actor. `cgame/cg_event.c:CG_UseItem`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-jetpack-fuel
+
+**Draw remaining jetpack fuel** · `presentation.jetpack-fuel`
+
+Classic health and Force meters cannot determine a separate flight reserve.
+
+- **JK2SP** · uncertain · inspect CG_Draw2D and actor submission to establish whether it can draw remaining jetpack fuel.
+- **JK2MP** · uncertain · inspect CG_Draw2D and actor submission to establish whether it can draw remaining jetpack fuel.
+- **JK3SP** · uncertain · inspect CG_Draw2D and actor submission to establish whether it can draw remaining jetpack fuel.
+- **JK3MP** · applies · CG_DrawJetpackFuel - Draw remaining jetpack fuel while the corresponding bar is needed. `cgame/cg_draw.c:CG_DrawJetpackFuel`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-jetpack-model
+
+**Attach and release jetpack models** · `presentation.jetpack-model`
+
+Client equipment lifetime differs from activation, fuel use and remote weapon binding.
+
+- **JK2SP** · uncertain · inspect CG_Draw2D and actor submission to establish whether it can attach and release jetpack models.
+- **JK2MP** · uncertain · inspect CG_Draw2D and actor submission to establish whether it can attach and release jetpack models.
+- **JK3SP** · uncertain · inspect CG_Draw2D and actor submission to establish whether it can attach and release jetpack models.
+- **JK3MP** · applies · CG_CleanJetpackGhoul2 - Attach jetpack meshes when configured and free Ghoul2 resources when the equipment is removed. `cgame/cg_players.c:CG_CleanJetpackGhoul2`, `cgame/cg_players.c:CG_InitJetpackGhoul2`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-kothos-beam
+
+**Show linked Kothos energy transfer** · `presentation.kothos-beam`
+
+Beam endpoints follow the chosen hand independently of applying healing.
+
+- **JK2SP** · excluded · the Kothos healing link is an Academy campaign encounter.
+- **JK2MP** · excluded · the Kothos healing link is an Academy campaign encounter.
+- **JK3SP** · applies · FX_KothosBeam - The hand-specific Kothos event displays a beam between linked actors separately from healing. `cgame/FX_Disruptor.cpp:FX_KothosBeam`
+- **JK3MP** · excluded · the Kothos healing link is an Academy campaign encounter.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-lightning-arcs
+
+**Connect lightning arc endpoints** · `presentation.lightning-arcs`
+
+A visible beam between anchors differs from actor shock or autonomous electrical primitive jitter.
+
+- **JK2SP** · applies · CG_LightningBolt - Build lightning arcs between actor endpoints separately from accepting a damaging hit. `cgame/cg_players.cpp:CG_LightningBolt`
+- **JK2MP** · applies · CG_AddLightningBeam - Build lightning arcs between actor endpoints separately from accepting a damaging hit. `cgame/cg_players.c:CG_AddLightningBeam`
+- **JK3SP** · excluded · CG_LightningBolt calls in Academy SP cg_weapons are commented out.
+- **JK3MP** · applies · CG_AddLightningBeam - Build lightning arcs between actor endpoints separately from accepting a damaging hit. `cgame/cg_players.c:CG_AddLightningBeam`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-local-announcements
+
+**Select local state-change sounds** · `presentation.local-announcements`
+
+Transition comparisons trigger feedback before buffered announcer playback.
+
+- **JK2SP** · uncertain · inspect CG_TransitionPlayerState sound selection apart from damage feedback.
+- **JK2MP** · applies · CG_CheckLocalSounds - Compare prior and current player state to select local match or damage feedback. `cgame/cg_playerstate.c:CG_CheckLocalSounds`
+- **JK3SP** · uncertain · inspect CG_TransitionPlayerState sound selection apart from damage feedback.
+- **JK3MP** · applies · CG_CheckLocalSounds - Compare prior and current player state to select local match or damage feedback. `cgame/cg_playerstate.c:CG_CheckLocalSounds`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-locked-weapon-voice
+
+**Throttle weapon-lock refusal speech** · `presentation.locked-weapon-voice`
+
+A scripted weapon restriction gates repeat speech independently of command rejection.
+
+- **JK2SP** · applies · CG_PlayerLockedWeaponSpeech - Debounce the spoken rejection of a weapon change when the script owns the current weapon. `cgame/cg_weapons.cpp:CG_PlayerLockedWeaponSpeech`
+- **JK2MP** · excluded · the campaign script owns the weapon lock.
+- **JK3SP** · applies · CG_PlayerLockedWeaponSpeech - Debounce the spoken rejection of a weapon change when the script owns the current weapon. `cgame/cg_weapons.cpp:CG_PlayerLockedWeaponSpeech`
+- **JK3MP** · excluded · the campaign script owns the weapon lock.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-map-audio
+
+**Precache world and item sounds** · `presentation.map-audio`
+
+Media collection for StartSound differs from choosing actor-specific voice variants.
+
+- **JK2SP** · applies · CG_RegisterItemSounds - Register item pickup sounds and shared map audio media for client events. `cgame/cg_main.cpp:CG_RegisterItemSounds`, `cgame/cg_main.cpp:CG_RegisterSounds`
+- **JK2MP** · applies · CG_RegisterItemSounds - Register item pickup sounds and shared map audio media for client events. `cgame/cg_main.c:CG_RegisterItemSounds`, `cgame/cg_main.c:CG_RegisterSounds`
+- **JK3SP** · applies · CG_RegisterItemSounds - Register item pickup sounds and shared map audio media for client events. `cgame/cg_main.cpp:CG_RegisterItemSounds`, `cgame/cg_main.cpp:CG_RegisterSounds`
+- **JK3MP** · applies · CG_RegisterItemSounds - Register item pickup sounds and shared map audio media for client events. `cgame/cg_main.c:CG_RegisterItemSounds`, `cgame/cg_main.c:CG_RegisterSounds`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-map-change
+
+**Signal a pending network map change** · `presentation.map-change`
+
+A server transition message affects the client before loading screens or lifecycle resets.
+
+- **JK2SP** · uncertain · trace pending map transition notifications through CG_ServerCommand.
+- **JK2MP** · uncertain · trace pending map transition notifications through CG_ServerCommand.
+- **JK3SP** · uncertain · trace pending map transition notifications through CG_ServerCommand.
+- **JK3MP** · applies · CG_MapChange - Set pending map transition presentation when the server reports a map change. `cgame/cg_main.c:CG_MapChange`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-map-graphics
+
+**Prepare scene graphics for a level** · `presentation.map-graphics`
+
+Map resources feed Present independently of item callbacks and character skin selection.
+
+- **JK2SP** · applies · CG_RegisterGraphics - Register map graphics and configured client models before building scenes. `cgame/cg_main.cpp:CG_RegisterGraphics`
+- **JK2MP** · applies · CG_RegisterGraphics - Register map graphics and configured client models before building scenes. `cgame/cg_main.c:CG_RegisterGraphics`
+- **JK3SP** · applies · CG_RegisterGraphics - Register map graphics and configured client models before building scenes. `cgame/cg_main.cpp:CG_RegisterGraphics`
+- **JK3MP** · applies · CG_RegisterGraphics - Register map graphics and configured client models before building scenes. `cgame/cg_main.c:CG_RegisterGraphics`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-match-clock
+
+**Display elapsed campaign time** · `presentation.match-clock`
+
+Classic campaign HUD timing differs from ranked multiplayer standings and match-summary.
+
+- **JK2SP** · applies · CG_DrawTimer - Display elapsed match time relative to level start. `cgame/cg_draw.cpp:CG_DrawTimer`
+- **JK2MP** · excluded · MP standings and time belong to match-summary.
+- **JK3SP** · applies · CG_DrawTimer - Display elapsed match time relative to level start. `cgame/cg_draw.cpp:CG_DrawTimer`
+- **JK3MP** · excluded · MP standings and time belong to match-summary.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-match-setup
+
+**Choose local match setup options** · `presentation.match-setup`
+
+Q4 setup dialogs expose mode limits independently of the eligible arena list.
+
+- **JK2SP** · excluded · mission selection lacks local multiplayer match limits.
+- **JK2MP** · applies · GameType_Parse - Update mode-dependent options and limits while assembling a local match. `ui/ui_main.c:GameType_Parse`, `ui/ui_main.c:UI_DrawGameType`, `ui/ui_main.c:UI_DrawHandicap`, `ui/ui_main.c:UI_DrawJoinGameType`, `ui/ui_main.c:UI_DrawNetGameType`, `ui/ui_main.c:UI_DrawSkill`, `ui/ui_main.c:UI_DrawTierGameType`, `ui/ui_main.c:UI_GameType_HandleKey`, `ui/ui_main.c:UI_Handicap_HandleKey`, `ui/ui_main.c:UI_JoinGameType_HandleKey`, `ui/ui_main.c:UI_NetGameType_HandleKey`, `ui/ui_main.c:UI_SetCapFragLimits`, `ui/ui_main.c:UI_Skill_HandleKey`, `ui/ui_main.c:UI_StartSkirmish`
+- **JK3SP** · excluded · mission selection lacks local multiplayer match limits.
+- **JK3MP** · applies · GameType_Parse - Update mode-dependent options and limits while assembling a local match. `ui/ui_main.c:GameType_Parse`, `ui/ui_main.c:UI_CheckServerName`, `ui/ui_main.c:UI_ClampMaxPlayers`, `ui/ui_main.c:UI_DrawGameType`, `ui/ui_main.c:UI_DrawHandicap`, `ui/ui_main.c:UI_DrawJoinGameType`, `ui/ui_main.c:UI_DrawNetGameType`, `ui/ui_main.c:UI_DrawSkill`, `ui/ui_main.c:UI_DrawTierGameType`, `ui/ui_main.c:UI_GameType_HandleKey`, `ui/ui_main.c:UI_GetGameTypeName`, `ui/ui_main.c:UI_Handicap_HandleKey`, `ui/ui_main.c:UI_JoinGameType_HandleKey`, `ui/ui_main.c:UI_NetGameType_HandleKey`, `ui/ui_main.c:UI_SetCapFragLimits`, `ui/ui_main.c:UI_Skill_HandleKey`, `ui/ui_main.c:UI_StartSkirmish`
+
+Discovery evidence in [retail first frontend](jkx-systems-source-inventory.md#retail-first-frontend).
+
+### Scope presentation-matrix-trail
+
+**Blend action afterimages over time** · `presentation.matrix-trail`
+
+A timed sequence of model poses differs from changing simulation speed.
+
+- **JK2SP** · applies · CG_MatrixEffect - Derive a time-based action trail from the supplied start timestamp and entity pose. `cgame/cg_ents.cpp:CG_MatrixEffect`
+- **JK2MP** · uncertain · inspect local effects and renderer callbacks to establish whether it can blend action afterimages over time.
+- **JK3SP** · applies · CG_MatrixEffect - Derive a time-based action trail from the supplied start timestamp and entity pose. `cgame/cg_ents.cpp:CG_MatrixEffect`
+- **JK3MP** · uncertain · inspect local effects and renderer callbacks to establish whether it can blend action afterimages over time.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-menu-actions
+
+**Dispatch menu scripts and keys** · `presentation.menu-actions`
+
+Q4 UI input reaches distinct command handlers. Selection rules remain with their consumers.
+
+- **JK2SP** · uncertain · check campaign UI callbacks to establish whether it can dispatch menu scripts and keys.
+- **JK2MP** · applies · UI_ConsoleCommand - Dispatch console and script actions and owner-drawn key input. Branch-level loadout and campaign consumers need separate comparisons. `ui/ui_atoms.c:UI_ConsoleCommand`, `ui/ui_main.c:UI_DeferMenuScript`, `ui/ui_main.c:UI_OwnerDrawHandleKey`, `ui/ui_main.c:UI_RunMenuScript`, `ui/ui_shared.c:Display_HandleKey`, `ui/ui_shared.c:ItemParse_action`, `ui/ui_shared.c:Item_Action`, `ui/ui_shared.c:Item_HandleKey`, `ui/ui_shared.c:Item_RunScript`, `ui/ui_shared.c:Menu_HandleKey`
+- **JK3SP** · applies · UI_ConsoleCommand - Dispatch console and script actions and owner-drawn key input. Branch-level loadout and campaign consumers need separate comparisons. `ui/ui_atoms.cpp:UI_ConsoleCommand`, `ui/ui_main.cpp:UI_DeferMenuScript`, `ui/ui_main.cpp:UI_OwnerDrawHandleKey`, `ui/ui_main.cpp:UI_RunMenuScript`, `ui/ui_shared.cpp:ItemParse_accept`, `ui/ui_shared.cpp:ItemParse_action`, `ui/ui_shared.cpp:ItemParse_selectionNext`, `ui/ui_shared.cpp:ItemParse_selectionPrev`, `ui/ui_shared.cpp:Item_Action`, `ui/ui_shared.cpp:Item_ActivateByName`, `ui/ui_shared.cpp:Item_HandleAccept`, `ui/ui_shared.cpp:Item_HandleKey`, `ui/ui_shared.cpp:Item_HandleSelectionNext`, `ui/ui_shared.cpp:Item_HandleSelectionPrev`, `ui/ui_shared.cpp:Item_RunScript`, `ui/ui_shared.cpp:Item_Text_HandleKey`, `ui/ui_shared.cpp:MenuParse_onAccept`, `ui/ui_shared.cpp:Menu_HandleKey`, `ui/ui_shared.cpp:Script_Activate`
+- **JK3MP** · applies · UI_ConsoleCommand - Dispatch console and script actions and owner-drawn key input. Branch-level loadout and campaign consumers need separate comparisons. `ui/ui_atoms.c:UI_ConsoleCommand`, `ui/ui_main.c:UI_DeferMenuScript`, `ui/ui_main.c:UI_OwnerDrawHandleKey`, `ui/ui_main.c:UI_RunMenuScript`, `ui/ui_shared.c:Display_HandleKey`, `ui/ui_shared.c:ItemParse_action`, `ui/ui_shared.c:Item_Action`, `ui/ui_shared.c:Item_HandleAccept`, `ui/ui_shared.c:Item_HandleKey`, `ui/ui_shared.c:Item_RunScript`, `ui/ui_shared.c:MenuParse_onAccept`, `ui/ui_shared.c:Menu_HandleKey`
+
+Discovery evidence in [retail first frontend](jkx-systems-source-inventory.md#retail-first-frontend), [retail first widgets](jkx-systems-source-inventory.md#retail-first-widgets).
+
+### Scope presentation-menu-bind
+
+**Capture and update input bindings** · `presentation.menu-bind`
+
+A control remap changes stored bindings independently of regular idWindow event handling.
+
+- **JK2SP** · uncertain · check campaign UI callbacks to establish whether it can capture and update input bindings.
+- **JK2MP** · applies · BindingFromName - Resolve existing keys, capture replacement input and apply or reset control bindings. `ui/ui_shared.c:BindingFromName`, `ui/ui_shared.c:BindingIDFromName`, `ui/ui_shared.c:Controls_GetConfig`, `ui/ui_shared.c:Controls_GetKeyAssignment`, `ui/ui_shared.c:Controls_SetConfig`, `ui/ui_shared.c:Controls_SetDefaults`, `ui/ui_shared.c:Display_KeyBindPending`, `ui/ui_shared.c:Item_Bind_HandleKey`, `ui/ui_shared.c:Item_Bind_Paint`
+- **JK3SP** · applies · BindingFromName - Resolve existing keys, capture replacement input and apply or reset control bindings. `ui/ui_shared.cpp:BindingFromName`, `ui/ui_shared.cpp:BindingIDFromName`, `ui/ui_shared.cpp:Controls_GetConfig`, `ui/ui_shared.cpp:Controls_GetKeyAssignment`, `ui/ui_shared.cpp:Controls_SetConfig`, `ui/ui_shared.cpp:Controls_SetDefaults`, `ui/ui_shared.cpp:Display_KeyBindPending`, `ui/ui_shared.cpp:Item_Bind_HandleKey`, `ui/ui_shared.cpp:Item_Bind_Paint`, `ui/ui_shared.cpp:Item_Bind_Ungrey`
+- **JK3MP** · applies · BindingFromName - Resolve existing keys, capture replacement input and apply or reset control bindings. `ui/ui_shared.c:BindingFromName`, `ui/ui_shared.c:BindingIDFromName`, `ui/ui_shared.c:Controls_GetConfig`, `ui/ui_shared.c:Controls_GetKeyAssignment`, `ui/ui_shared.c:Controls_SetConfig`, `ui/ui_shared.c:Controls_SetDefaults`, `ui/ui_shared.c:Display_KeyBindPending`, `ui/ui_shared.c:Item_Bind_HandleKey`, `ui/ui_shared.c:Item_Bind_Paint`
+
+Discovery evidence in [retail first widgets](jkx-systems-source-inventory.md#retail-first-widgets).
+
+### Scope presentation-menu-cinematic
+
+**Play movies inside menu rectangles** · `presentation.menu-cinematic`
+
+GUI playback owns sizing and stopping independently of campaign cameras.
+
+- **JK2SP** · uncertain · check campaign UI callbacks to establish whether it can play movies inside menu rectangles.
+- **JK2MP** · applies · CG_DrawCinematic - Open, update, size and stop cinematics requested by UI items. Separate from scripted game cameras. `cgame/cg_main.c:CG_DrawCinematic`, `cgame/cg_main.c:CG_PlayCinematic`, `cgame/cg_main.c:CG_RunCinematicFrame`, `cgame/cg_main.c:CG_StopCinematic`, `ui/ui_main.c:UI_DrawCinematic`, `ui/ui_main.c:UI_DrawClanCinematic`, `ui/ui_main.c:UI_DrawMapCinematic`, `ui/ui_main.c:UI_DrawNetMapCinematic`, `ui/ui_main.c:UI_DrawPreviewCinematic`, `ui/ui_main.c:UI_LoadMovies`, `ui/ui_main.c:UI_PlayCinematic`, `ui/ui_main.c:UI_RunCinematicFrame`, `ui/ui_main.c:UI_StopCinematic`, `ui/ui_shared.c:Display_CloseCinematics`, `ui/ui_shared.c:ItemParse_cinematic`, `ui/ui_shared.c:MenuParse_cinematic`, `ui/ui_shared.c:Menu_CloseCinematics`, `ui/ui_shared.c:Window_CloseCinematic`
+- **JK3SP** · applies · UI_StopCinematic - Register and advance selected movie and preview playback and stop the previous handle. `ui/ui_main.cpp:UI_StopCinematic`, `ui/ui_shared.cpp:Display_CloseCinematics`, `ui/ui_shared.cpp:ItemParse_cinematic`, `ui/ui_shared.cpp:MenuParse_cinematic`, `ui/ui_shared.cpp:Menu_CloseCinematics`, `ui/ui_shared.cpp:Window_CloseCinematic`
+- **JK3MP** · applies · CG_DrawCinematic - Open, update, size and stop cinematics requested by UI items. Separate from scripted game cameras. `cgame/cg_main.c:CG_DrawCinematic`, `cgame/cg_main.c:CG_PlayCinematic`, `cgame/cg_main.c:CG_RunCinematicFrame`, `cgame/cg_main.c:CG_StopCinematic`, `ui/ui_main.c:UI_DrawCinematic`, `ui/ui_main.c:UI_DrawClanCinematic`, `ui/ui_main.c:UI_DrawMapCinematic`, `ui/ui_main.c:UI_DrawNetMapCinematic`, `ui/ui_main.c:UI_DrawPreviewCinematic`, `ui/ui_main.c:UI_LoadMovies`, `ui/ui_main.c:UI_PlayCinematic`, `ui/ui_main.c:UI_RunCinematicFrame`, `ui/ui_main.c:UI_StopCinematic`, `ui/ui_shared.c:Display_CloseCinematics`, `ui/ui_shared.c:ItemParse_cinematic`, `ui/ui_shared.c:MenuParse_cinematic`, `ui/ui_shared.c:Menu_CloseCinematics`, `ui/ui_shared.c:Window_CloseCinematic`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation), [retail first frontend](jkx-systems-source-inventory.md#retail-first-frontend), [retail first widgets](jkx-systems-source-inventory.md#retail-first-widgets).
+
+### Scope presentation-menu-conditions
+
+**Gate widget activation and visibility** · `presentation.menu-conditions`
+
+Cvar predicates control selection before Q4 widget painting.
+
+- **JK2SP** · uncertain · check campaign UI callbacks to establish whether it can gate widget activation and visibility.
+- **JK2MP** · applies · IsVisible - Interpret cvar tests and visibility flags when deciding whether a control can be shown or selected. `ui/ui_shared.c:IsVisible`, `ui/ui_shared.c:ItemParse_cvarTest`, `ui/ui_shared.c:ItemParse_disableCvar`, `ui/ui_shared.c:ItemParse_enableCvar`, `ui/ui_shared.c:ItemParse_hideCvar`, `ui/ui_shared.c:ItemParse_showCvar`, `ui/ui_shared.c:ItemParse_visible`, `ui/ui_shared.c:Item_EnableShowViaCvar`, `ui/ui_shared.c:MenuParse_visible`
+- **JK3SP** · applies · IsVisible - Interpret cvar tests and visibility flags when deciding whether a control can be shown or selected. `ui/ui_shared.cpp:IsVisible`, `ui/ui_shared.cpp:ItemParse_cvarTest`, `ui/ui_shared.cpp:ItemParse_cvarsubstring`, `ui/ui_shared.cpp:ItemParse_disableCvar`, `ui/ui_shared.cpp:ItemParse_enableCvar`, `ui/ui_shared.cpp:ItemParse_hideCvar`, `ui/ui_shared.cpp:ItemParse_showCvar`, `ui/ui_shared.cpp:ItemParse_visible`, `ui/ui_shared.cpp:Item_EnableShowViaCvar`, `ui/ui_shared.cpp:MenuParse_visible`
+- **JK3MP** · applies · IsVisible - Interpret cvar tests and visibility flags when deciding whether a control can be shown or selected. `ui/ui_shared.c:IsVisible`, `ui/ui_shared.c:ItemParse_cvarTest`, `ui/ui_shared.c:ItemParse_disableCvar`, `ui/ui_shared.c:ItemParse_enableCvar`, `ui/ui_shared.c:ItemParse_hideCvar`, `ui/ui_shared.c:ItemParse_showCvar`, `ui/ui_shared.c:ItemParse_visible`, `ui/ui_shared.c:Item_EnableShowViaCvar`, `ui/ui_shared.c:MenuParse_visible`
+
+Discovery evidence in [retail first widgets](jkx-systems-source-inventory.md#retail-first-widgets).
+
+### Scope presentation-menu-edit
+
+**Limit and commit editable menu fields** · `presentation.menu-edit`
+
+Text constraints and focus loss differ from display-only text metrics.
+
+- **JK2SP** · uncertain · check campaign UI callbacks to establish whether it can limit and commit editable menu fields.
+- **JK2MP** · applies · ItemParse_maxChars - Constrain editable field input, visible length and commit when leaving edit mode. `ui/ui_shared.c:ItemParse_maxChars`, `ui/ui_shared.c:ItemParse_maxPaintChars`, `ui/ui_shared.c:Item_TextField_HandleKey`, `ui/ui_shared.c:Item_TextField_Paint`
+- **JK3SP** · applies · ItemParse_maxChars - Constrain editable field input, visible length and commit when leaving edit mode. `ui/ui_shared.cpp:ItemParse_maxChars`, `ui/ui_shared.cpp:ItemParse_maxPaintChars`, `ui/ui_shared.cpp:Item_TextField_HandleKey`, `ui/ui_shared.cpp:Item_TextField_Paint`
+- **JK3MP** · applies · ItemParse_maxChars - Constrain editable field input, visible length and commit when leaving edit mode. `ui/ui_shared.c:ItemParse_maxChars`, `ui/ui_shared.c:ItemParse_maxPaintChars`, `ui/ui_shared.c:Item_TextField_HandleKey`, `ui/ui_shared.c:Item_TextField_Paint`, `ui/ui_shared.c:Item_TextField_Paste`, `ui/ui_shared.c:Leaving_EditField`
+
+Discovery evidence in [retail first widgets](jkx-systems-source-inventory.md#retail-first-widgets).
+
+### Scope presentation-menu-focus
+
+**Transfer menu focus and pointer capture** · `presentation.menu-focus`
+
+idWindow event dispatch precedes cursor capture, focus transitions and release.
+
+- **JK2SP** · uncertain · check campaign UI callbacks to establish whether it can transfer menu focus and pointer capture.
+- **JK2MP** · applies · UI_DrawKeyBindStatus - Route keys and cursor input to the active UI and display binding capture status. `ui/ui_main.c:UI_DrawKeyBindStatus`, `ui/ui_main.c:_UI_KeyEvent`, `ui/ui_main.c:_UI_MouseEvent`, `ui/ui_shared.c:Display_CaptureItem`, `ui/ui_shared.c:Display_CursorType`, `ui/ui_shared.c:Display_MouseMove`, `ui/ui_shared.c:ItemParse_leaveFocus`, `ui/ui_shared.c:ItemParse_mouseEnter`, `ui/ui_shared.c:ItemParse_mouseEnterText`, `ui/ui_shared.c:ItemParse_mouseExit`, `ui/ui_shared.c:ItemParse_mouseExitText`, `ui/ui_shared.c:ItemParse_onFocus`, `ui/ui_shared.c:Item_CorrectedTextRect`, `ui/ui_shared.c:Item_MouseEnter`, `ui/ui_shared.c:Item_MouseLeave`, `ui/ui_shared.c:Item_SetFocus`, `ui/ui_shared.c:Item_SetMouseOver`, `ui/ui_shared.c:Item_StartCapture`, `ui/ui_shared.c:Menu_ClearFocus`, `ui/ui_shared.c:Menu_GetFocused`, `ui/ui_shared.c:Menu_GetFocusedItem`, `ui/ui_shared.c:Menu_HandleMouseMove`, `ui/ui_shared.c:Menu_HitTest`, `ui/ui_shared.c:Menu_OverActiveItem`, `ui/ui_shared.c:Menu_SetNextCursorItem`, `ui/ui_shared.c:Menu_SetPrevCursorItem`, `ui/ui_shared.c:Rect_ContainsPoint`, `ui/ui_shared.c:Script_SetFocus`
+- **JK3SP** · applies · UI_DrawKeyBindStatus - Route keys and cursor input to the active UI and display binding capture status. `ui/ui_main.cpp:UI_DrawKeyBindStatus`, `ui/ui_main.cpp:_UI_KeyEvent`, `ui/ui_main.cpp:_UI_MouseEvent`, `ui/ui_shared.cpp:Display_MouseMove`, `ui/ui_shared.cpp:ItemParse_leaveFocus`, `ui/ui_shared.cpp:ItemParse_mouseEnter`, `ui/ui_shared.cpp:ItemParse_mouseEnterText`, `ui/ui_shared.cpp:ItemParse_mouseExit`, `ui/ui_shared.cpp:ItemParse_mouseExitText`, `ui/ui_shared.cpp:ItemParse_onFocus`, `ui/ui_shared.cpp:Item_MouseEnter`, `ui/ui_shared.cpp:Item_MouseLeave`, `ui/ui_shared.cpp:Item_SetFocus`, `ui/ui_shared.cpp:Item_SetMouseOver`, `ui/ui_shared.cpp:Item_StartCapture`, `ui/ui_shared.cpp:Menu_ClearFocus`, `ui/ui_shared.cpp:Menu_GetFocused`, `ui/ui_shared.cpp:Menu_HandleMouseMove`, `ui/ui_shared.cpp:Menu_OverActiveItem`, `ui/ui_shared.cpp:Menu_SetNextCursorItem`, `ui/ui_shared.cpp:Menu_SetPrevCursorItem`, `ui/ui_shared.cpp:Rect_ContainsPoint`, `ui/ui_shared.cpp:Script_SetFocus`, `ui/ui_shared.cpp:UI_Cursor_Show`
+- **JK3MP** · applies · UI_DrawKeyBindStatus - Route keys and cursor input to the active UI and display binding capture status. `ui/ui_main.c:UI_DrawKeyBindStatus`, `ui/ui_main.c:UI_KeyEvent`, `ui/ui_main.c:UI_MouseEvent`, `ui/ui_shared.c:Display_CaptureItem`, `ui/ui_shared.c:Display_CursorType`, `ui/ui_shared.c:Display_MouseMove`, `ui/ui_shared.c:ItemParse_leaveFocus`, `ui/ui_shared.c:ItemParse_mouseEnter`, `ui/ui_shared.c:ItemParse_mouseEnterText`, `ui/ui_shared.c:ItemParse_mouseExit`, `ui/ui_shared.c:ItemParse_mouseExitText`, `ui/ui_shared.c:ItemParse_onFocus`, `ui/ui_shared.c:Item_MouseEnter`, `ui/ui_shared.c:Item_MouseLeave`, `ui/ui_shared.c:Item_SetFocus`, `ui/ui_shared.c:Item_SetMouseOver`, `ui/ui_shared.c:Item_StartCapture`, `ui/ui_shared.c:Menu_ClearFocus`, `ui/ui_shared.c:Menu_GetFocused`, `ui/ui_shared.c:Menu_GetFocusedItem`, `ui/ui_shared.c:Menu_HandleMouseMove`, `ui/ui_shared.c:Menu_HitTest`, `ui/ui_shared.c:Menu_OverActiveItem`, `ui/ui_shared.c:Menu_SetNextCursorItem`, `ui/ui_shared.c:Menu_SetPrevCursorItem`, `ui/ui_shared.c:Rect_ContainsPoint`, `ui/ui_shared.c:Script_SetFocus`
+
+Discovery evidence in [retail first frontend](jkx-systems-source-inventory.md#retail-first-frontend), [retail first widgets](jkx-systems-source-inventory.md#retail-first-widgets).
+
+### Scope presentation-menu-groups
+
+**Apply named menu item and group changes** · `presentation.menu-groups`
+
+Group lookup and mutation differ from conditional visibility and static layout.
+
+- **JK2SP** · uncertain · check campaign UI callbacks to establish whether it can apply named menu item and group changes.
+- **JK2MP** · applies · ItemParse_group - Resolve named item and group changes to enabled state, colors, text, backgrounds and placement. `ui/ui_shared.c:ItemParse_group`, `ui/ui_shared.c:ItemParse_name`, `ui/ui_shared.c:Menu_GetMatchingItemByNumber`, `ui/ui_shared.c:Menu_ItemsMatchingGroup`, `ui/ui_shared.c:Menu_ShowItemByName`, `ui/ui_shared.c:Script_Hide`, `ui/ui_shared.c:Script_SetAsset`, `ui/ui_shared.c:Script_SetBackground`, `ui/ui_shared.c:Script_SetColor`, `ui/ui_shared.c:Script_SetItemColor`, `ui/ui_shared.c:Script_SetItemRect`, `ui/ui_shared.c:Script_SetTeamColor`, `ui/ui_shared.c:Script_Show`
+- **JK3SP** · applies · ItemParse_group - Resolve named item and group changes to enabled state, colors, text, backgrounds and placement. `ui/ui_shared.cpp:ItemParse_group`, `ui/ui_shared.cpp:ItemParse_name`, `ui/ui_shared.cpp:Menu_GetMatchingItemByNumber`, `ui/ui_shared.cpp:Menu_ItemDisable`, `ui/ui_shared.cpp:Menu_ItemsMatchingGroup`, `ui/ui_shared.cpp:Menu_SetItemBackground`, `ui/ui_shared.cpp:Menu_SetItemText`, `ui/ui_shared.cpp:Menu_ShowItemByName`, `ui/ui_shared.cpp:Script_Hide`, `ui/ui_shared.cpp:Script_SetAsset`, `ui/ui_shared.cpp:Script_SetBackground`, `ui/ui_shared.cpp:Script_SetColor`, `ui/ui_shared.cpp:Script_SetItemBackground`, `ui/ui_shared.cpp:Script_SetItemColor`, `ui/ui_shared.cpp:Script_SetItemFlag`, `ui/ui_shared.cpp:Script_SetItemRect`, `ui/ui_shared.cpp:Script_SetItemText`, `ui/ui_shared.cpp:Script_Show`, `ui/ui_shared.cpp:UI_SetItemColor`, `ui/ui_shared.cpp:UI_SetItemVisible`
+- **JK3MP** · applies · ItemParse_group - Resolve named item and group changes to enabled state, colors, text, backgrounds and placement. `ui/ui_shared.c:ItemParse_group`, `ui/ui_shared.c:ItemParse_name`, `ui/ui_shared.c:Menu_GetMatchingItemByNumber`, `ui/ui_shared.c:Menu_ItemDisable`, `ui/ui_shared.c:Menu_ItemsMatchingGroup`, `ui/ui_shared.c:Menu_SetItemBackground`, `ui/ui_shared.c:Menu_SetItemText`, `ui/ui_shared.c:Menu_ShowGroup`, `ui/ui_shared.c:Menu_ShowItemByName`, `ui/ui_shared.c:Script_Disable`, `ui/ui_shared.c:Script_Hide`, `ui/ui_shared.c:Script_SetAsset`, `ui/ui_shared.c:Script_SetBackground`, `ui/ui_shared.c:Script_SetColor`, `ui/ui_shared.c:Script_SetItemBackground`, `ui/ui_shared.c:Script_SetItemColor`, `ui/ui_shared.c:Script_SetItemColorCvar`, `ui/ui_shared.c:Script_SetItemRect`, `ui/ui_shared.c:Script_SetItemRectCvar`, `ui/ui_shared.c:Script_SetItemText`, `ui/ui_shared.c:Script_SetTeamColor`, `ui/ui_shared.c:Script_Show`
+
+Discovery evidence in [retail first widgets](jkx-systems-source-inventory.md#retail-first-widgets).
+
+### Scope presentation-menu-layout
+
+**Position typed menu controls** · `presentation.menu-layout`
+
+Q4 window geometry is the comparison point for parent-relative rectangles and initialization.
+
+- **JK2SP** · uncertain · check campaign UI callbacks to establish whether it can position typed menu controls.
+- **JK2MP** · applies · ItemParse_rect - Build item rectangles relative to their containing menu and normalize typed fields before placement. `ui/ui_shared.c:ItemParse_rect`, `ui/ui_shared.c:ItemParse_type`, `ui/ui_shared.c:Item_Init`, `ui/ui_shared.c:Item_InitControls`, `ui/ui_shared.c:Item_Parse`, `ui/ui_shared.c:Item_SetScreenCoords`, `ui/ui_shared.c:Item_UpdatePosition`, `ui/ui_shared.c:Item_ValidateTypeData`, `ui/ui_shared.c:MenuParse_itemDef`, `ui/ui_shared.c:MenuParse_name`, `ui/ui_shared.c:MenuParse_rect`, `ui/ui_shared.c:Menu_Parse`, `ui/ui_shared.c:Menu_PostParse`, `ui/ui_shared.c:Menu_UpdatePosition`, `ui/ui_shared.c:Rect_ToWindowCoords`, `ui/ui_shared.c:ToWindowCoords`
+- **JK3SP** · applies · ItemParse_rect - Build item rectangles relative to their containing menu and normalize typed fields before placement. `ui/ui_shared.cpp:ItemParse_rect`, `ui/ui_shared.cpp:ItemParse_type`, `ui/ui_shared.cpp:ItemParse_xoffset`, `ui/ui_shared.cpp:Item_Init`, `ui/ui_shared.cpp:Item_InitControls`, `ui/ui_shared.cpp:Item_Parse`, `ui/ui_shared.cpp:Item_SetScreenCoords`, `ui/ui_shared.cpp:Item_UpdatePosition`, `ui/ui_shared.cpp:Item_ValidateTypeData`, `ui/ui_shared.cpp:MenuParse_itemDef`, `ui/ui_shared.cpp:MenuParse_name`, `ui/ui_shared.cpp:MenuParse_rect`, `ui/ui_shared.cpp:Menu_Parse`, `ui/ui_shared.cpp:Menu_PostParse`, `ui/ui_shared.cpp:Menu_UpdatePosition`, `ui/ui_shared.cpp:ToWindowCoords`
+- **JK3MP** · applies · ItemParse_rect - Build item rectangles relative to their containing menu and normalize typed fields before placement. `ui/ui_shared.c:ItemParse_rect`, `ui/ui_shared.c:ItemParse_rectcvar`, `ui/ui_shared.c:ItemParse_type`, `ui/ui_shared.c:ItemParse_xoffset`, `ui/ui_shared.c:Item_Init`, `ui/ui_shared.c:Item_InitControls`, `ui/ui_shared.c:Item_Parse`, `ui/ui_shared.c:Item_SetScreenCoords`, `ui/ui_shared.c:Item_UpdatePosition`, `ui/ui_shared.c:Item_ValidateTypeData`, `ui/ui_shared.c:MenuParse_itemDef`, `ui/ui_shared.c:MenuParse_name`, `ui/ui_shared.c:MenuParse_rect`, `ui/ui_shared.c:Menu_Parse`, `ui/ui_shared.c:Menu_PostParse`, `ui/ui_shared.c:Menu_UpdatePosition`, `ui/ui_shared.c:Rect_ToWindowCoords`, `ui/ui_shared.c:ToWindowCoords`
+
+Discovery evidence in [retail first widgets](jkx-systems-source-inventory.md#retail-first-widgets).
+
+### Scope presentation-menu-lifecycle
+
+**Open and close menu contexts** · `presentation.menu-lifecycle`
+
+Returning to play restores UI state separately from cgame client teardown.
+
+- **JK2SP** · uncertain · check campaign UI callbacks to establish whether it can open and close menu contexts.
+- **JK2MP** · applies · Menus_FindByName - Resolve named menu activation, fullscreen and popup state, outside clicks and close callbacks. `ui/ui_main.c:Load_Menu`, `ui/ui_main.c:UI_Load`, `ui/ui_main.c:UI_LoadMenus`, `ui/ui_main.c:UI_LoadNonIngame`, `ui/ui_main.c:UI_ParseMenu`, `ui/ui_main.c:UI_Pause`, `ui/ui_main.c:_UI_Init`, `ui/ui_main.c:_UI_IsFullscreen`, `ui/ui_main.c:_UI_Refresh`, `ui/ui_main.c:_UI_SetActiveMenu`, `ui/ui_shared.c:Display_VisibleMenuCount`, `ui/ui_shared.c:MenuParse_fullscreen`, `ui/ui_shared.c:MenuParse_onClose`, `ui/ui_shared.c:MenuParse_onESC`, `ui/ui_shared.c:MenuParse_onOpen`, `ui/ui_shared.c:MenuParse_outOfBounds`, `ui/ui_shared.c:MenuParse_popup`, `ui/ui_shared.c:Menu_Count`, `ui/ui_shared.c:Menu_FindItemByName`, `ui/ui_shared.c:Menu_Init`, `ui/ui_shared.c:Menu_New`, `ui/ui_shared.c:Menu_Reset`, `ui/ui_shared.c:Menu_RunCloseScript`, `ui/ui_shared.c:Menus_Activate`, `ui/ui_shared.c:Menus_ActivateByName`, `ui/ui_shared.c:Menus_AnyFullScreenVisible`, `ui/ui_shared.c:Menus_CloseAll`, `ui/ui_shared.c:Menus_CloseByName`, `ui/ui_shared.c:Menus_FindByName`, `ui/ui_shared.c:Menus_HandleOOBClick`, `ui/ui_shared.c:Menus_OpenByName`, `ui/ui_shared.c:Menus_ShowByName`, `ui/ui_shared.c:Script_Close`, `ui/ui_shared.c:Script_Open`
+- **JK3SP** · applies · GI_Init - Choose active menus and restore menu context on entry, refresh or return to play. `ui/gameinfo.cpp:GI_Init`, `ui/ui_atoms.cpp:UI_ForceMenuOff`, `ui/ui_atoms.cpp:UI_Init`, `ui/ui_atoms.cpp:UI_LoadMenu_f`, `ui/ui_atoms.cpp:UI_SaveMenu_f`, `ui/ui_atoms.cpp:UI_SetActiveMenu`, `ui/ui_main.cpp:Load_Menu`, `ui/ui_main.cpp:Menus_SaveGoToMenu`, `ui/ui_main.cpp:UI_InGameMenu`, `ui/ui_main.cpp:UI_Load`, `ui/ui_main.cpp:UI_LoadMenus`, `ui/ui_main.cpp:UI_MainMenu`, `ui/ui_main.cpp:UI_ParseMenu`, `ui/ui_main.cpp:_UI_Init`, `ui/ui_main.cpp:_UI_IsFullscreen`, `ui/ui_main.cpp:_UI_Refresh`, `ui/ui_shared.cpp:Display_VisibleMenuCount`, `ui/ui_shared.cpp:MenuParse_fullscreen`, `ui/ui_shared.cpp:MenuParse_ignoreescape`, `ui/ui_shared.cpp:MenuParse_onClose`, `ui/ui_shared.cpp:MenuParse_onESC`, `ui/ui_shared.cpp:MenuParse_onOpen`, `ui/ui_shared.cpp:MenuParse_outOfBounds`, `ui/ui_shared.cpp:MenuParse_popup`, `ui/ui_shared.cpp:Menu_Count`, `ui/ui_shared.cpp:Menu_FindItemByName`, `ui/ui_shared.cpp:Menu_Init`, `ui/ui_shared.cpp:Menu_New`, `ui/ui_shared.cpp:Menu_Reset`, `ui/ui_shared.cpp:Menu_RunCloseScript`, `ui/ui_shared.cpp:Menus_Activate`, `ui/ui_shared.cpp:Menus_ActivateByName`, `ui/ui_shared.cpp:Menus_AnyFullScreenVisible`, `ui/ui_shared.cpp:Menus_CloseAll`, `ui/ui_shared.cpp:Menus_CloseByName`, `ui/ui_shared.cpp:Menus_FindByName`, `ui/ui_shared.cpp:Menus_HandleOOBClick`, `ui/ui_shared.cpp:Menus_HideItems`, `ui/ui_shared.cpp:Menus_OpenByName`, `ui/ui_shared.cpp:Menus_ShowItems`, `ui/ui_shared.cpp:Script_Close`, `ui/ui_shared.cpp:Script_Open`, `ui/ui_shared.cpp:Script_OpenGoToMenu`, `ui/ui_shared.cpp:Script_ShowMenu`
+- **JK3MP** · applies · Menu_FindItemByName - Resolve named menu activation, fullscreen and popup state, outside clicks and close callbacks. `ui/ui_atoms.c:UI_OpenMenu_f`, `ui/ui_main.c:Load_Menu`, `ui/ui_main.c:UI_InSoloMenu`, `ui/ui_main.c:UI_Init`, `ui/ui_main.c:UI_Load`, `ui/ui_main.c:UI_LoadMenus`, `ui/ui_main.c:UI_LoadNonIngame`, `ui/ui_main.c:UI_ParseMenu`, `ui/ui_main.c:UI_Pause`, `ui/ui_main.c:UI_Refresh`, `ui/ui_main.c:UI_SetActiveMenu`, `ui/ui_shared.c:Display_VisibleMenuCount`, `ui/ui_shared.c:MenuParse_fullscreen`, `ui/ui_shared.c:MenuParse_onClose`, `ui/ui_shared.c:MenuParse_onESC`, `ui/ui_shared.c:MenuParse_onOpen`, `ui/ui_shared.c:MenuParse_outOfBounds`, `ui/ui_shared.c:MenuParse_popup`, `ui/ui_shared.c:Menu_Count`, `ui/ui_shared.c:Menu_FindItemByName`, `ui/ui_shared.c:Menu_Init`, `ui/ui_shared.c:Menu_New`, `ui/ui_shared.c:Menu_Reset`, `ui/ui_shared.c:Menu_RunCloseScript`, `ui/ui_shared.c:Menus_Activate`, `ui/ui_shared.c:Menus_ActivateByName`, `ui/ui_shared.c:Menus_AnyFullScreenVisible`, `ui/ui_shared.c:Menus_CloseAll`, `ui/ui_shared.c:Menus_CloseByName`, `ui/ui_shared.c:Menus_FindByName`, `ui/ui_shared.c:Menus_HandleOOBClick`, `ui/ui_shared.c:Menus_OpenByName`, `ui/ui_shared.c:Menus_ShowByName`, `ui/ui_shared.c:Script_Close`, `ui/ui_shared.c:Script_Open`
+
+Discovery evidence in [retail first frontend](jkx-systems-source-inventory.md#retail-first-frontend), [retail first widgets](jkx-systems-source-inventory.md#retail-first-widgets).
+
+### Scope presentation-menu-list
+
+**Bind list rows to feed data** · `presentation.menu-list`
+
+Index selection and list callbacks differ from choosing the server or map data set.
+
+- **JK2SP** · uncertain · check campaign UI callbacks to establish whether it can bind list rows to feed data.
+- **JK2MP** · applies · UI_FeederCount - Map list item indices to count, text, image and selection callbacks. `ui/ui_main.c:UI_FeederCount`, `ui/ui_main.c:UI_FeederItemImage`, `ui/ui_main.c:UI_FeederItemText`, `ui/ui_main.c:UI_FeederSelection`, `ui/ui_main.c:UI_GetIndexFromSelection`, `ui/ui_shared.c:ItemParse_columns`, `ui/ui_shared.c:ItemParse_doubleClick`, `ui/ui_shared.c:ItemParse_elementheight`, `ui/ui_shared.c:ItemParse_elementtype`, `ui/ui_shared.c:ItemParse_elementwidth`, `ui/ui_shared.c:ItemParse_feeder`, `ui/ui_shared.c:ItemParse_horizontalscroll`, `ui/ui_shared.c:ItemParse_notselectable`, `ui/ui_shared.c:Item_ListBox_HandleKey`, `ui/ui_shared.c:Item_ListBox_MaxScroll`, `ui/ui_shared.c:Item_ListBox_MouseEnter`, `ui/ui_shared.c:Item_ListBox_OverLB`, `ui/ui_shared.c:Item_ListBox_Paint`, `ui/ui_shared.c:Item_ListBox_ThumbDrawPosition`, `ui/ui_shared.c:Item_ListBox_ThumbPosition`, `ui/ui_shared.c:Menu_ScrollFeeder`, `ui/ui_shared.c:Menu_SetFeederSelection`, `ui/ui_shared.c:Scroll_ListBox_AutoFunc`, `ui/ui_shared.c:Scroll_ListBox_ThumbFunc`
+- **JK3SP** · applies · UI_FeederCount - Map list item indices to count, text, image and selection callbacks. `ui/ui_main.cpp:UI_FeederCount`, `ui/ui_main.cpp:UI_FeederItemImage`, `ui/ui_main.cpp:UI_FeederItemText`, `ui/ui_main.cpp:UI_FeederSelection`, `ui/ui_shared.cpp:GetCurrentFeederIndex`, `ui/ui_shared.cpp:ItemParse_columns`, `ui/ui_shared.cpp:ItemParse_doubleClick`, `ui/ui_shared.cpp:ItemParse_elementheight`, `ui/ui_shared.cpp:ItemParse_elementtype`, `ui/ui_shared.cpp:ItemParse_elementwidth`, `ui/ui_shared.cpp:ItemParse_feeder`, `ui/ui_shared.cpp:ItemParse_horizontalscroll`, `ui/ui_shared.cpp:ItemParse_notselectable`, `ui/ui_shared.cpp:ItemParse_scrollhidden`, `ui/ui_shared.cpp:Item_ListBox_HandleKey`, `ui/ui_shared.cpp:Item_ListBox_MaxScroll`, `ui/ui_shared.cpp:Item_ListBox_MouseEnter`, `ui/ui_shared.cpp:Item_ListBox_OverLB`, `ui/ui_shared.cpp:Item_ListBox_Paint`, `ui/ui_shared.cpp:Item_ListBox_ThumbDrawPosition`, `ui/ui_shared.cpp:Item_ListBox_ThumbPosition`, `ui/ui_shared.cpp:Script_DecrementFeeder`, `ui/ui_shared.cpp:Script_IncrementFeeder`, `ui/ui_shared.cpp:Scroll_ListBox_AutoFunc`, `ui/ui_shared.cpp:Scroll_ListBox_ThumbFunc`
+- **JK3MP** · applies · UI_FeederCount - Map list item indices to count, text, image and selection callbacks. `ui/ui_main.c:UI_FeederCount`, `ui/ui_main.c:UI_FeederItemImage`, `ui/ui_main.c:UI_FeederItemText`, `ui/ui_main.c:UI_FeederSelection`, `ui/ui_main.c:UI_GetIndexFromSelection`, `ui/ui_shared.c:ItemParse_columns`, `ui/ui_shared.c:ItemParse_doubleClick`, `ui/ui_shared.c:ItemParse_elementheight`, `ui/ui_shared.c:ItemParse_elementtype`, `ui/ui_shared.c:ItemParse_elementwidth`, `ui/ui_shared.c:ItemParse_feeder`, `ui/ui_shared.c:ItemParse_horizontalscroll`, `ui/ui_shared.c:ItemParse_notselectable`, `ui/ui_shared.c:ItemParse_scrollhidden`, `ui/ui_shared.c:Item_ListBox_HandleKey`, `ui/ui_shared.c:Item_ListBox_MaxScroll`, `ui/ui_shared.c:Item_ListBox_MouseEnter`, `ui/ui_shared.c:Item_ListBox_OverLB`, `ui/ui_shared.c:Item_ListBox_Paint`, `ui/ui_shared.c:Item_ListBox_ThumbDrawPosition`, `ui/ui_shared.c:Item_ListBox_ThumbPosition`, `ui/ui_shared.c:Menu_ScrollFeeder`, `ui/ui_shared.c:Menu_SetFeederSelection`, `ui/ui_shared.c:Scroll_ListBox_AutoFunc`, `ui/ui_shared.c:Scroll_ListBox_ThumbFunc`
+
+Discovery evidence in [retail first frontend](jkx-systems-source-inventory.md#retail-first-frontend), [retail first widgets](jkx-systems-source-inventory.md#retail-first-widgets).
+
+### Scope presentation-menu-model-choice
+
+**Commit scripted model selection** · `presentation.menu-model-choice`
+
+Scripted writes to appearance settings differ from building an eligible skin list.
+
+- **JK2SP** · uncertain · check campaign UI callbacks to establish whether it can commit scripted model selection.
+- **JK2MP** · applies · Script_SetPlayerModel and Script_SetPlayerHead write team_model and team_headmodel. `ui/ui_shared.c:Script_SetPlayerHead`, `ui/ui_shared.c:Script_SetPlayerModel`
+- **JK3SP** · uncertain · check campaign UI callbacks to establish whether it can commit scripted model selection.
+- **JK3MP** · applies · Script_SetPlayerModel writes model directly through the display context. `ui/ui_shared.c:Script_SetPlayerModel`
+
+Discovery evidence in [retail first widgets](jkx-systems-source-inventory.md#retail-first-widgets).
+
+### Scope presentation-menu-option
+
+**Cycle discrete menu options** · `presentation.menu-option`
+
+Enumerated and inverted cvar choices differ from continuous Q4 slider updates.
+
+- **JK2SP** · uncertain · check campaign UI callbacks to establish whether it can cycle discrete menu options.
+- **JK2MP** · applies · ItemParse_cvar - Cycle enumerated and boolean cvar options, including inverse yes or no controls. `ui/ui_shared.c:ItemParse_cvar`, `ui/ui_shared.c:ItemParse_cvarFloatList`, `ui/ui_shared.c:ItemParse_cvarStrList`, `ui/ui_shared.c:Item_Multi_CountSettings`, `ui/ui_shared.c:Item_Multi_FindCvarByValue`, `ui/ui_shared.c:Item_Multi_HandleKey`, `ui/ui_shared.c:Item_Multi_Paint`, `ui/ui_shared.c:Item_Multi_Setting`, `ui/ui_shared.c:Item_YesNo_HandleKey`, `ui/ui_shared.c:Item_YesNo_Paint`
+- **JK3SP** · applies · ItemParse_cvar - Cycle enumerated and boolean cvar options, including inverse yes or no controls. `ui/ui_shared.cpp:ItemParse_cvar`, `ui/ui_shared.cpp:ItemParse_cvarFloatList`, `ui/ui_shared.cpp:ItemParse_cvarStrList`, `ui/ui_shared.cpp:ItemParse_invertyesno`, `ui/ui_shared.cpp:Item_Multi_CountSettings`, `ui/ui_shared.cpp:Item_Multi_FindCvarByValue`, `ui/ui_shared.cpp:Item_Multi_HandleKey`, `ui/ui_shared.cpp:Item_Multi_Paint`, `ui/ui_shared.cpp:Item_Multi_Setting`, `ui/ui_shared.cpp:Item_YesNo_HandleKey`, `ui/ui_shared.cpp:Item_YesNo_Paint`
+- **JK3MP** · applies · ItemParse_cvar - Cycle enumerated and boolean cvar options, including inverse yes or no controls. `ui/ui_shared.c:ItemParse_cvar`, `ui/ui_shared.c:ItemParse_cvarFloatList`, `ui/ui_shared.c:ItemParse_cvarStrList`, `ui/ui_shared.c:ItemParse_invertyesno`, `ui/ui_shared.c:Item_Multi_CountSettings`, `ui/ui_shared.c:Item_Multi_FindCvarByValue`, `ui/ui_shared.c:Item_Multi_HandleKey`, `ui/ui_shared.c:Item_Multi_Paint`, `ui/ui_shared.c:Item_Multi_Setting`, `ui/ui_shared.c:Item_YesNo_HandleKey`, `ui/ui_shared.c:Item_YesNo_Paint`
+
+Discovery evidence in [retail first widgets](jkx-systems-source-inventory.md#retail-first-widgets).
+
+### Scope presentation-menu-override
+
+**Resolve owner-drawn menu content** · `presentation.menu-override`
+
+Callback-specific visibility and width precede drawing, independently of widget layout.
+
+- **JK2SP** · uncertain · check campaign UI callbacks to establish whether it can resolve owner-drawn menu content.
+- **JK2MP** · applies · UI_OwnerDraw - Select visible owner-drawn fields and compute their dimensions before painting. `ui/ui_main.c:UI_OwnerDraw`, `ui/ui_main.c:UI_OwnerDrawVisible`, `ui/ui_main.c:UI_OwnerDrawWidth`, `ui/ui_shared.c:ItemParse_ownerdraw`, `ui/ui_shared.c:ItemParse_ownerdrawFlag`, `ui/ui_shared.c:Item_OwnerDraw_HandleKey`, `ui/ui_shared.c:Item_OwnerDraw_Paint`, `ui/ui_shared.c:MenuParse_ownerdraw`, `ui/ui_shared.c:MenuParse_ownerdrawFlag`
+- **JK3SP** · applies · UI_OwnerDraw - Select visible owner-drawn fields and compute their dimensions before painting. `ui/ui_main.cpp:UI_OwnerDraw`, `ui/ui_main.cpp:UI_OwnerDrawVisible`, `ui/ui_main.cpp:UI_OwnerDrawWidth`, `ui/ui_shared.cpp:ItemParse_ownerdraw`, `ui/ui_shared.cpp:ItemParse_ownerdrawFlag`, `ui/ui_shared.cpp:Item_OwnerDraw_HandleKey`, `ui/ui_shared.cpp:Item_OwnerDraw_Paint`, `ui/ui_shared.cpp:MenuParse_ownerdraw`, `ui/ui_shared.cpp:MenuParse_ownerdrawFlag`
+- **JK3MP** · applies · UI_OwnerDraw - Select visible owner-drawn fields and compute their dimensions before painting. `ui/ui_main.c:UI_OwnerDraw`, `ui/ui_main.c:UI_OwnerDrawVisible`, `ui/ui_main.c:UI_OwnerDrawWidth`, `ui/ui_shared.c:ItemParse_ownerdraw`, `ui/ui_shared.c:ItemParse_ownerdrawFlag`, `ui/ui_shared.c:Item_OwnerDraw_HandleKey`, `ui/ui_shared.c:Item_OwnerDraw_Paint`, `ui/ui_shared.c:MenuParse_ownerdraw`, `ui/ui_shared.c:MenuParse_ownerdrawFlag`
+
+Discovery evidence in [retail first frontend](jkx-systems-source-inventory.md#retail-first-frontend), [retail first widgets](jkx-systems-source-inventory.md#retail-first-widgets).
+
+### Scope presentation-menu-paint
+
+**Paint layered menu visuals** · `presentation.menu-paint`
+
+Backgrounds, ranges and borders use multiple draw calls beyond a single ClassicPic rectangle.
+
+- **JK2SP** · uncertain · check campaign UI callbacks to establish whether it can paint layered menu visuals.
+- **JK2MP** · applies · Menu_Paint - Interpret background, border, decoration, color and style attributes when compositing visible windows and items. `ui/ui_main.c:UI_DrawCenteredPic`, `ui/ui_shared.c:GradientBar_Paint`, `ui/ui_shared.c:ItemParse_addColorRange`, `ui/ui_shared.c:ItemParse_asset_shader`, `ui/ui_shared.c:ItemParse_backcolor`, `ui/ui_shared.c:ItemParse_background`, `ui/ui_shared.c:ItemParse_border`, `ui/ui_shared.c:ItemParse_bordercolor`, `ui/ui_shared.c:ItemParse_bordersize`, `ui/ui_shared.c:ItemParse_decoration`, `ui/ui_shared.c:ItemParse_flag`, `ui/ui_shared.c:ItemParse_forecolor`, `ui/ui_shared.c:ItemParse_outlinecolor`, `ui/ui_shared.c:ItemParse_special`, `ui/ui_shared.c:ItemParse_style`, `ui/ui_shared.c:Item_Image_Paint`, `ui/ui_shared.c:Item_Paint`, `ui/ui_shared.c:MenuParse_backcolor`, `ui/ui_shared.c:MenuParse_background`, `ui/ui_shared.c:MenuParse_border`, `ui/ui_shared.c:MenuParse_borderSize`, `ui/ui_shared.c:MenuParse_bordercolor`, `ui/ui_shared.c:MenuParse_disablecolor`, `ui/ui_shared.c:MenuParse_focuscolor`, `ui/ui_shared.c:MenuParse_forecolor`, `ui/ui_shared.c:MenuParse_outlinecolor`, `ui/ui_shared.c:MenuParse_style`, `ui/ui_shared.c:Menu_Paint`, `ui/ui_shared.c:Menu_PaintAll`, `ui/ui_shared.c:Window_Init`, `ui/ui_shared.c:Window_Paint`
+- **JK3SP** · applies · GradientBar_Paint - Interpret background, border, decoration, color and style attributes when compositing visible windows and items. `ui/ui_shared.cpp:GradientBar_Paint`, `ui/ui_shared.cpp:ItemParse_addColorRange`, `ui/ui_shared.cpp:ItemParse_asset_shader`, `ui/ui_shared.cpp:ItemParse_backcolor`, `ui/ui_shared.cpp:ItemParse_background`, `ui/ui_shared.cpp:ItemParse_border`, `ui/ui_shared.cpp:ItemParse_bordercolor`, `ui/ui_shared.cpp:ItemParse_bordersize`, `ui/ui_shared.cpp:ItemParse_decoration`, `ui/ui_shared.cpp:ItemParse_flag`, `ui/ui_shared.cpp:ItemParse_forecolor`, `ui/ui_shared.cpp:ItemParse_outlinecolor`, `ui/ui_shared.cpp:ItemParse_special`, `ui/ui_shared.cpp:ItemParse_style`, `ui/ui_shared.cpp:Item_Paint`, `ui/ui_shared.cpp:MenuParse_backcolor`, `ui/ui_shared.cpp:MenuParse_background`, `ui/ui_shared.cpp:MenuParse_border`, `ui/ui_shared.cpp:MenuParse_borderSize`, `ui/ui_shared.cpp:MenuParse_bordercolor`, `ui/ui_shared.cpp:MenuParse_disablecolor`, `ui/ui_shared.cpp:MenuParse_focuscolor`, `ui/ui_shared.cpp:MenuParse_forecolor`, `ui/ui_shared.cpp:MenuParse_outlinecolor`, `ui/ui_shared.cpp:MenuParse_style`, `ui/ui_shared.cpp:Menu_Paint`, `ui/ui_shared.cpp:Menu_PaintAll`, `ui/ui_shared.cpp:Window_Init`, `ui/ui_shared.cpp:Window_Paint`
+- **JK3MP** · applies · Menu_Paint - Interpret background, border, decoration, color and style attributes when compositing visible windows and items. `ui/ui_main.c:UI_DrawCenteredPic`, `ui/ui_main.c:UI_RegisterShaderNoMip`, `ui/ui_shared.c:GradientBar_Paint`, `ui/ui_shared.c:ItemParse_addColorRange`, `ui/ui_shared.c:ItemParse_asset_shader`, `ui/ui_shared.c:ItemParse_backcolor`, `ui/ui_shared.c:ItemParse_background`, `ui/ui_shared.c:ItemParse_border`, `ui/ui_shared.c:ItemParse_bordercolor`, `ui/ui_shared.c:ItemParse_bordersize`, `ui/ui_shared.c:ItemParse_decoration`, `ui/ui_shared.c:ItemParse_flag`, `ui/ui_shared.c:ItemParse_forecolor`, `ui/ui_shared.c:ItemParse_outlinecolor`, `ui/ui_shared.c:ItemParse_special`, `ui/ui_shared.c:ItemParse_style`, `ui/ui_shared.c:Item_Image_Paint`, `ui/ui_shared.c:Item_Paint`, `ui/ui_shared.c:MenuParse_backcolor`, `ui/ui_shared.c:MenuParse_background`, `ui/ui_shared.c:MenuParse_border`, `ui/ui_shared.c:MenuParse_borderSize`, `ui/ui_shared.c:MenuParse_bordercolor`, `ui/ui_shared.c:MenuParse_disablecolor`, `ui/ui_shared.c:MenuParse_focuscolor`, `ui/ui_shared.c:MenuParse_forecolor`, `ui/ui_shared.c:MenuParse_outlinecolor`, `ui/ui_shared.c:MenuParse_style`, `ui/ui_shared.c:Menu_Paint`, `ui/ui_shared.c:Menu_PaintAll`, `ui/ui_shared.c:Window_Init`, `ui/ui_shared.c:Window_Paint`
+
+Discovery evidence in [retail first frontend](jkx-systems-source-inventory.md#retail-first-frontend), [retail first widgets](jkx-systems-source-inventory.md#retail-first-widgets).
+
+### Scope presentation-menu-preview
+
+**Frame and animate a menu model** · `presentation.menu-preview`
+
+Preview pose and skin differ from HUD icons and the equipped gameplay model.
+
+- **JK2SP** · uncertain · check campaign UI callbacks to establish whether it can frame and animate a menu model.
+- **JK2MP** · applies · ItemParse_asset_model - Resolve model, preview bounds, skin and animation before drawing a menu actor or saber. Gameplay equipment ownership remains separate. `ui/ui_shared.c:ItemParse_asset_model`, `ui/ui_shared.c:ItemParse_model_angle`, `ui/ui_shared.c:ItemParse_model_fovx`, `ui/ui_shared.c:ItemParse_model_fovy`, `ui/ui_shared.c:ItemParse_model_origin`, `ui/ui_shared.c:ItemParse_model_rotation`, `ui/ui_shared.c:Item_Model_Paint`
+- **JK3SP** · applies · UI_G2SetAnim - Apply animation definitions to the UI model rather than the live player. `ui/ui_main.cpp:UI_G2SetAnim`, `ui/ui_main.cpp:UI_ParseAnimFileSet`, `ui/ui_main.cpp:UI_ParseAnimationFile`, `ui/ui_shared.cpp:ItemParse_asset_model`, `ui/ui_shared.cpp:ItemParse_asset_model_go`, `ui/ui_shared.cpp:ItemParse_isCharacter`, `ui/ui_shared.cpp:ItemParse_isSaber`, `ui/ui_shared.cpp:ItemParse_isSaber2`, `ui/ui_shared.cpp:ItemParse_model_angle`, `ui/ui_shared.cpp:ItemParse_model_fovx`, `ui/ui_shared.cpp:ItemParse_model_fovy`, `ui/ui_shared.cpp:ItemParse_model_g2anim`, `ui/ui_shared.cpp:ItemParse_model_g2anim_go`, `ui/ui_shared.cpp:ItemParse_model_g2maxs`, `ui/ui_shared.cpp:ItemParse_model_g2mins`, `ui/ui_shared.cpp:ItemParse_model_g2skin`, `ui/ui_shared.cpp:ItemParse_model_g2skin_go`, `ui/ui_shared.cpp:ItemParse_model_origin`, `ui/ui_shared.cpp:ItemParse_model_rotation`, `ui/ui_shared.cpp:Item_Model_Paint`, `ui/ui_shared.cpp:UI_ScaleModelAxis`
+- **JK3MP** · applies · UI_ParseAnimationFile - Apply animation definitions to the UI model rather than the live player. `ui/ui_main.c:UI_ParseAnimationFile`, `ui/ui_shared.c:ItemParse_asset_model`, `ui/ui_shared.c:ItemParse_asset_model_go`, `ui/ui_shared.c:ItemParse_isCharacter`, `ui/ui_shared.c:ItemParse_isSaber`, `ui/ui_shared.c:ItemParse_isSaber2`, `ui/ui_shared.c:ItemParse_model_angle`, `ui/ui_shared.c:ItemParse_model_fovx`, `ui/ui_shared.c:ItemParse_model_fovy`, `ui/ui_shared.c:ItemParse_model_g2anim`, `ui/ui_shared.c:ItemParse_model_g2anim_go`, `ui/ui_shared.c:ItemParse_model_g2maxs`, `ui/ui_shared.c:ItemParse_model_g2mins`, `ui/ui_shared.c:ItemParse_model_g2scale`, `ui/ui_shared.c:ItemParse_model_g2skin`, `ui/ui_shared.c:ItemParse_model_g2skin_go`, `ui/ui_shared.c:ItemParse_model_origin`, `ui/ui_shared.c:ItemParse_model_rotation`, `ui/ui_shared.c:Item_Model_Paint`, `ui/ui_shared.c:UI_ScaleModelAxis`
+
+Discovery evidence in [retail first frontend](jkx-systems-source-inventory.md#retail-first-frontend), [retail first widgets](jkx-systems-source-inventory.md#retail-first-widgets).
+
+### Scope presentation-menu-script-delay
+
+**Resume delayed menu scripts** · `presentation.menu-script-delay`
+
+Timing of deferred GUI actions differs from immediate command dispatch and ICARUS tasks.
+
+- **JK2SP** · uncertain · check campaign UI callbacks to establish whether it can resume delayed menu scripts.
+- **JK2MP** · applies · Script_Defer - Delay script continuation or resume a deferred action instead of completing it immediately. `ui/ui_shared.c:Script_Defer`, `ui/ui_shared.c:Script_RunDeferred`
+- **JK3SP** · applies · Script_Defer - Delay script continuation or resume a deferred action instead of completing it immediately. `ui/ui_shared.cpp:Script_Defer`, `ui/ui_shared.cpp:Script_Delay`, `ui/ui_shared.cpp:Script_RunDeferred`
+- **JK3MP** · applies · Script_Defer - Delay script continuation or resume a deferred action instead of completing it immediately. `ui/ui_shared.c:Script_Defer`, `ui/ui_shared.c:Script_RunDeferred`
+
+Discovery evidence in [retail first widgets](jkx-systems-source-inventory.md#retail-first-widgets).
+
+### Scope presentation-menu-script-state
+
+**Apply menu command and cvar writes** · `presentation.menu-script-state`
+
+Applying authored values to the console differs from registering controls or testing visibility.
+
+- **JK2SP** · uncertain · check campaign UI callbacks to establish whether it can apply menu command and cvar writes.
+- **JK2MP** · applies · Script_Exec - Execute authored commands and propagate menu values to the console variable owner. `ui/ui_shared.c:Script_Exec`, `ui/ui_shared.c:Script_SetCvar`, `ui/ui_shared.c:Script_SetCvarToCvar`
+- **JK3SP** · applies · Script_Exec - Execute authored commands and propagate menu values to the console variable owner. `ui/ui_shared.cpp:Script_Exec`, `ui/ui_shared.cpp:Script_SetCvar`
+- **JK3MP** · applies · Script_Exec - Execute authored commands and propagate menu values to the console variable owner. `ui/ui_shared.c:Script_Exec`, `ui/ui_shared.c:Script_SetCvar`, `ui/ui_shared.c:Script_SetCvarToCvar`
+
+Discovery evidence in [retail first widgets](jkx-systems-source-inventory.md#retail-first-widgets).
+
+### Scope presentation-menu-slider
+
+**Map slider input to a bounded value** · `presentation.menu-slider`
+
+Q4 GUI drag and key increments require comparison separately from option cycling.
+
+- **JK2SP** · uncertain · check campaign UI callbacks to establish whether it can map slider input to a bounded value.
+- **JK2MP** · applies · ItemParse_cvarFloat - Translate slider dragging and key steps into bounded cvar changes with a matching thumb position. `ui/ui_shared.c:ItemParse_cvarFloat`, `ui/ui_shared.c:Item_Slider_HandleKey`, `ui/ui_shared.c:Item_Slider_OverSlider`, `ui/ui_shared.c:Item_Slider_Paint`, `ui/ui_shared.c:Item_Slider_ThumbPosition`, `ui/ui_shared.c:Scroll_Slider_ThumbFunc`
+- **JK3SP** · applies · ItemParse_cvarFloat - Translate slider dragging and key steps into bounded cvar changes with a matching thumb position. `ui/ui_shared.cpp:ItemParse_cvarFloat`, `ui/ui_shared.cpp:Item_Slider_HandleKey`, `ui/ui_shared.cpp:Item_Slider_OverSlider`, `ui/ui_shared.cpp:Item_Slider_Paint`, `ui/ui_shared.cpp:Item_Slider_ThumbPosition`, `ui/ui_shared.cpp:Scroll_Slider_ThumbFunc`
+- **JK3MP** · applies · ItemParse_cvarFloat - Translate slider dragging and key steps into bounded cvar changes with a matching thumb position. `ui/ui_shared.c:ItemParse_cvarFloat`, `ui/ui_shared.c:Item_Slider_HandleKey`, `ui/ui_shared.c:Item_Slider_OverSlider`, `ui/ui_shared.c:Item_Slider_Paint`, `ui/ui_shared.c:Item_Slider_ThumbPosition`, `ui/ui_shared.c:Scroll_Slider_ThumbFunc`
+
+Discovery evidence in [retail first widgets](jkx-systems-source-inventory.md#retail-first-widgets).
+
+### Scope presentation-menu-sound
+
+**Control menu speech and loops** · `presentation.menu-sound`
+
+Menu-specific audio ownership differs from world entity emitters and mission dialogue.
+
+- **JK2SP** · uncertain · check campaign UI callbacks to establish whether it can control menu speech and loops.
+- **JK2MP** · applies · ItemParse_focusSound - Start and stop authored menu speech, focus sounds and looping audio from menu events. `ui/ui_shared.c:ItemParse_focusSound`, `ui/ui_shared.c:MenuParse_soundLoop`, `ui/ui_shared.c:Script_Play`, `ui/ui_shared.c:Script_playLooped`
+- **JK3SP** · applies · ItemParse_focusSound - Start and stop authored menu speech, focus sounds and looping audio from menu events. `ui/ui_shared.cpp:ItemParse_focusSound`, `ui/ui_shared.cpp:MenuParse_soundLoop`, `ui/ui_shared.cpp:Script_Play`, `ui/ui_shared.cpp:Script_PlayVoice`, `ui/ui_shared.cpp:Script_StopVoice`
+- **JK3MP** · applies · ItemParse_focusSound - Start and stop authored menu speech, focus sounds and looping audio from menu events. `ui/ui_shared.c:ItemParse_focusSound`, `ui/ui_shared.c:MenuParse_soundLoop`, `ui/ui_shared.c:Script_Play`, `ui/ui_shared.c:Script_playLooped`
+
+Discovery evidence in [retail first widgets](jkx-systems-source-inventory.md#retail-first-widgets).
+
+### Scope presentation-menu-text
+
+**Measure and clip menu labels** · `presentation.menu-text`
+
+Localized field fitting and cursor placement exceed the scope of aligning proportional HUD strings.
+
+- **JK2SP** · uncertain · check campaign UI callbacks to establish whether it can measure and clip menu labels.
+- **JK2MP** · applies · UI_DrawTextBox - Resolve localized strings, font metrics and cursor or clipping behavior for labels and numeric displays. `ui/ui_atoms.c:UI_DrawTextBox`, `ui/ui_main.c:MenuFontToHandle`, `ui/ui_main.c:Text_Height`, `ui/ui_main.c:Text_Paint`, `ui/ui_main.c:Text_PaintCenter`, `ui/ui_main.c:Text_PaintWithCursor`, `ui/ui_main.c:Text_Paint_Limit`, `ui/ui_main.c:Text_Width`, `ui/ui_main.c:UI_DrawGenericNum`, `ui/ui_main.c:UI_GetStripEdString`, `ui/ui_shared.c:ItemParse_align`, `ui/ui_shared.c:ItemParse_autowrapped`, `ui/ui_shared.c:ItemParse_descText`, `ui/ui_shared.c:ItemParse_font`, `ui/ui_shared.c:ItemParse_text`, `ui/ui_shared.c:ItemParse_text2`, `ui/ui_shared.c:ItemParse_text2alignx`, `ui/ui_shared.c:ItemParse_text2aligny`, `ui/ui_shared.c:ItemParse_textalign`, `ui/ui_shared.c:ItemParse_textalignx`, `ui/ui_shared.c:ItemParse_textaligny`, `ui/ui_shared.c:ItemParse_textscale`, `ui/ui_shared.c:ItemParse_textstyle`, `ui/ui_shared.c:ItemParse_wrapped`, `ui/ui_shared.c:Item_SetTextExtents`, `ui/ui_shared.c:Item_TextColor`, `ui/ui_shared.c:Item_Text_AutoWrapped_Paint`, `ui/ui_shared.c:Item_Text_Paint`, `ui/ui_shared.c:Item_Text_Wrapped_Paint`, `ui/ui_shared.c:MenuParse_descAlignment`, `ui/ui_shared.c:MenuParse_descColor`, `ui/ui_shared.c:MenuParse_descScale`, `ui/ui_shared.c:MenuParse_descX`, `ui/ui_shared.c:MenuParse_descY`, `ui/ui_shared.c:MenuParse_font`
+- **JK3SP** · applies · Text_Height - Resolve localized strings, font metrics and cursor or clipping behavior for labels and numeric displays. `ui/ui_main.cpp:Text_Height`, `ui/ui_main.cpp:Text_Paint`, `ui/ui_main.cpp:Text_PaintWithCursor`, `ui/ui_main.cpp:Text_Width`, `ui/ui_shared.cpp:HasStringLanguageChanged`, `ui/ui_shared.cpp:ItemParse_align`, `ui/ui_shared.cpp:ItemParse_autowrapped`, `ui/ui_shared.cpp:ItemParse_descText`, `ui/ui_shared.cpp:ItemParse_font`, `ui/ui_shared.cpp:ItemParse_text`, `ui/ui_shared.cpp:ItemParse_text2`, `ui/ui_shared.cpp:ItemParse_text2alignx`, `ui/ui_shared.cpp:ItemParse_text2aligny`, `ui/ui_shared.cpp:ItemParse_textalign`, `ui/ui_shared.cpp:ItemParse_textalignx`, `ui/ui_shared.cpp:ItemParse_textaligny`, `ui/ui_shared.cpp:ItemParse_textscale`, `ui/ui_shared.cpp:ItemParse_textstyle`, `ui/ui_shared.cpp:ItemParse_wrapped`, `ui/ui_shared.cpp:Item_SetTextExtents`, `ui/ui_shared.cpp:Item_TextColor`, `ui/ui_shared.cpp:Item_Text_AutoWrapped_Paint`, `ui/ui_shared.cpp:Item_Text_Paint`, `ui/ui_shared.cpp:Item_Text_Wrapped_Paint`, `ui/ui_shared.cpp:MenuParse_descAlignment`, `ui/ui_shared.cpp:MenuParse_descColor`, `ui/ui_shared.cpp:MenuParse_descScale`, `ui/ui_shared.cpp:MenuParse_descTextStyle`, `ui/ui_shared.cpp:MenuParse_descX`, `ui/ui_shared.cpp:MenuParse_descY`, `ui/ui_shared.cpp:MenuParse_font`, `ui/ui_shared.cpp:UI_MenuFontToReal`
+- **JK3MP** · applies · MenuFontToHandle - Resolve localized strings, font metrics and cursor or clipping behavior for labels and numeric displays. `ui/ui_main.c:MenuFontToHandle`, `ui/ui_main.c:Text_Height`, `ui/ui_main.c:Text_Paint`, `ui/ui_main.c:Text_PaintCenter`, `ui/ui_main.c:Text_PaintWithCursor`, `ui/ui_main.c:Text_Paint_Limit`, `ui/ui_main.c:Text_Width`, `ui/ui_main.c:UI_DrawGenericNum`, `ui/ui_main.c:UI_GetStringEdString`, `ui/ui_shared.c:ItemParse_align`, `ui/ui_shared.c:ItemParse_autowrapped`, `ui/ui_shared.c:ItemParse_descText`, `ui/ui_shared.c:ItemParse_font`, `ui/ui_shared.c:ItemParse_text`, `ui/ui_shared.c:ItemParse_text2`, `ui/ui_shared.c:ItemParse_text2alignx`, `ui/ui_shared.c:ItemParse_text2aligny`, `ui/ui_shared.c:ItemParse_textalign`, `ui/ui_shared.c:ItemParse_textalignx`, `ui/ui_shared.c:ItemParse_textaligny`, `ui/ui_shared.c:ItemParse_textscale`, `ui/ui_shared.c:ItemParse_textstyle`, `ui/ui_shared.c:ItemParse_wrapped`, `ui/ui_shared.c:Item_SetTextExtents`, `ui/ui_shared.c:Item_TextColor`, `ui/ui_shared.c:Item_Text_AutoWrapped_Paint`, `ui/ui_shared.c:Item_Text_Paint`, `ui/ui_shared.c:Item_Text_Wrapped_Paint`, `ui/ui_shared.c:MenuParse_descAlignment`, `ui/ui_shared.c:MenuParse_descColor`, `ui/ui_shared.c:MenuParse_descScale`, `ui/ui_shared.c:MenuParse_descX`, `ui/ui_shared.c:MenuParse_descY`, `ui/ui_shared.c:MenuParse_font`
+
+Discovery evidence in [retail first frontend](jkx-systems-source-inventory.md#retail-first-frontend), [retail first widgets](jkx-systems-source-inventory.md#retail-first-widgets).
+
+### Scope presentation-menu-text-scroll
+
+**Scroll wrapped text in a menu** · `presentation.menu-text-scroll`
+
+Widget line counts constrain input independently of timed mission scroll text.
+
+- **JK2SP** · uncertain · check campaign UI callbacks to establish whether it can scroll wrapped text in a menu.
+- **JK2MP** · applies · ItemParse_lineHeight - Build visible text lines and bound scroll input by the rendered line count. `ui/ui_shared.c:ItemParse_lineHeight`, `ui/ui_shared.c:ItemParse_maxLineChars`, `ui/ui_shared.c:Item_TextScroll_BuildLines`, `ui/ui_shared.c:Item_TextScroll_HandleKey`, `ui/ui_shared.c:Item_TextScroll_MaxScroll`, `ui/ui_shared.c:Item_TextScroll_MouseEnter`, `ui/ui_shared.c:Item_TextScroll_OverLB`, `ui/ui_shared.c:Item_TextScroll_Paint`, `ui/ui_shared.c:Item_TextScroll_ThumbDrawPosition`, `ui/ui_shared.c:Item_TextScroll_ThumbPosition`, `ui/ui_shared.c:Scroll_TextScroll_AutoFunc`, `ui/ui_shared.c:Scroll_TextScroll_ThumbFunc`
+- **JK3SP** · applies · ItemParse_lineHeight - Build visible text lines and bound scroll input by the rendered line count. `ui/ui_shared.cpp:ItemParse_lineHeight`, `ui/ui_shared.cpp:Item_TextScroll_BuildLines`, `ui/ui_shared.cpp:Item_TextScroll_HandleKey`, `ui/ui_shared.cpp:Item_TextScroll_MaxScroll`, `ui/ui_shared.cpp:Item_TextScroll_MouseEnter`, `ui/ui_shared.cpp:Item_TextScroll_OverLB`, `ui/ui_shared.cpp:Item_TextScroll_Paint`, `ui/ui_shared.cpp:Item_TextScroll_ThumbDrawPosition`, `ui/ui_shared.cpp:Item_TextScroll_ThumbPosition`, `ui/ui_shared.cpp:Scroll_TextScroll_AutoFunc`, `ui/ui_shared.cpp:Scroll_TextScroll_ThumbFunc`
+- **JK3MP** · applies · ItemParse_lineHeight - Build visible text lines and bound scroll input by the rendered line count. `ui/ui_shared.c:ItemParse_lineHeight`, `ui/ui_shared.c:ItemParse_maxLineChars`, `ui/ui_shared.c:Item_TextScroll_BuildLines`, `ui/ui_shared.c:Item_TextScroll_HandleKey`, `ui/ui_shared.c:Item_TextScroll_MaxScroll`, `ui/ui_shared.c:Item_TextScroll_MouseEnter`, `ui/ui_shared.c:Item_TextScroll_OverLB`, `ui/ui_shared.c:Item_TextScroll_Paint`, `ui/ui_shared.c:Item_TextScroll_ThumbDrawPosition`, `ui/ui_shared.c:Item_TextScroll_ThumbPosition`, `ui/ui_shared.c:Scroll_TextScroll_AutoFunc`, `ui/ui_shared.c:Scroll_TextScroll_ThumbFunc`
+
+Discovery evidence in [retail first widgets](jkx-systems-source-inventory.md#retail-first-widgets).
+
+### Scope presentation-menu-transitions
+
+**Animate menu item transitions** · `presentation.menu-transitions`
+
+Window timing and orbit or fade changes are independent of transient gameplay notices.
+
+- **JK2SP** · uncertain · check campaign UI callbacks to establish whether it can animate menu item transitions.
+- **JK2MP** · applies · Fade - Apply timed appearance, fade, orbit and rectangle transitions during menu painting. `ui/ui_shared.c:Fade`, `ui/ui_shared.c:ItemParse_Appearance_slot`, `ui/ui_shared.c:LerpColor`, `ui/ui_shared.c:MenuParse_appearanceIncrement`, `ui/ui_shared.c:MenuParse_fadeAmount`, `ui/ui_shared.c:MenuParse_fadeClamp`, `ui/ui_shared.c:MenuParse_fadeCycle`, `ui/ui_shared.c:Menu_FadeItemByName`, `ui/ui_shared.c:Menu_OrbitItemByName`, `ui/ui_shared.c:Menu_TransitionItemByName`, `ui/ui_shared.c:Script_FadeIn`, `ui/ui_shared.c:Script_FadeOut`, `ui/ui_shared.c:Script_Orbit`, `ui/ui_shared.c:Script_Transition`
+- **JK3SP** · applies · Fade - Apply timed appearance, fade, orbit and rectangle transitions during menu painting. `ui/ui_shared.cpp:Fade`, `ui/ui_shared.cpp:ItemParse_Appearance_slot`, `ui/ui_shared.cpp:LerpColor`, `ui/ui_shared.cpp:MenuParse_appearanceIncrement`, `ui/ui_shared.cpp:MenuParse_fadeAmount`, `ui/ui_shared.cpp:MenuParse_fadeClamp`, `ui/ui_shared.cpp:MenuParse_fadeCycle`, `ui/ui_shared.cpp:Menu_FadeItemByName`, `ui/ui_shared.cpp:Menu_OrbitItemByName`, `ui/ui_shared.cpp:Menu_Transition3ItemByName`, `ui/ui_shared.cpp:Menu_TransitionItemByName`, `ui/ui_shared.cpp:Script_FadeIn`, `ui/ui_shared.cpp:Script_FadeOut`, `ui/ui_shared.cpp:Script_Orbit`, `ui/ui_shared.cpp:Script_Transition`, `ui/ui_shared.cpp:Script_Transition2`, `ui/ui_shared.cpp:Script_Transition3`
+- **JK3MP** · applies · Fade - Apply timed appearance, fade, orbit and rectangle transitions during menu painting. `ui/ui_shared.c:Fade`, `ui/ui_shared.c:ItemParse_Appearance_slot`, `ui/ui_shared.c:LerpColor`, `ui/ui_shared.c:MenuParse_appearanceIncrement`, `ui/ui_shared.c:MenuParse_fadeAmount`, `ui/ui_shared.c:MenuParse_fadeClamp`, `ui/ui_shared.c:MenuParse_fadeCycle`, `ui/ui_shared.c:Menu_FadeItemByName`, `ui/ui_shared.c:Menu_OrbitItemByName`, `ui/ui_shared.c:Menu_Transition3ItemByName`, `ui/ui_shared.c:Menu_TransitionItemByName`, `ui/ui_shared.c:Script_FadeIn`, `ui/ui_shared.c:Script_FadeOut`, `ui/ui_shared.c:Script_Orbit`, `ui/ui_shared.c:Script_Scale`, `ui/ui_shared.c:Script_Transition`, `ui/ui_shared.c:Script_Transition2`, `ui/ui_shared.c:Script_Transition3`
+
+Discovery evidence in [retail first widgets](jkx-systems-source-inventory.md#retail-first-widgets).
+
+### Scope presentation-mod-selection
+
+**Enumerate installed mods** · `presentation.mod-selection`
+
+Q4 game directory discovery differs from selectable map metadata and match setup.
+
+- **JK2SP** · uncertain · check campaign UI callbacks to establish whether it can enumerate installed mods.
+- **JK2MP** · applies · UI_LoadMods - Expose installed mod choices in the game menu. `ui/ui_main.c:UI_LoadMods`
+- **JK3SP** · applies · UI_LoadMods - Expose installed mod choices in the game menu. `ui/ui_main.cpp:UI_LoadMods`
+- **JK3MP** · applies · UI_FilterDir - Expose installed mod choices in the game menu. `ui/ui_main.c:UI_FilterDir`, `ui/ui_main.c:UI_LoadMods`
+
+Discovery evidence in [retail first frontend](jkx-systems-source-inventory.md#retail-first-frontend).
+
+### Scope presentation-mounted-camera
+
+**Constrain turret and mounted views** · `presentation.mounted-camera`
+
+Passenger and emplaced viewpoints differ from campaign gun-camera ownership.
+
+- **JK2SP** · uncertain · inspect CG_CalcViewValues and camera overrides to establish whether it can constrain turret and mounted views.
+- **JK2MP** · uncertain · inspect CG_CalcViewValues and camera overrides to establish whether it can constrain turret and mounted views.
+- **JK3SP** · uncertain · inspect CG_CalcViewValues and camera overrides to establish whether it can constrain turret and mounted views.
+- **JK3MP** · applies · CG_CheckPassengerTurretView - Apply MP passenger turret eye placement or constrain emplaced yaw. Independent from the campaign private gun view. `cgame/cg_view.c:CG_CheckPassengerTurretView`, `cgame/cg_view.c:CG_EmplacedView`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-mover-model
+
+**Render a moving model at its evaluated pose** · `presentation.mover-model`
+
+idEntity::Present submits the visual model independently of movement or rider compensation.
+
+- **JK2SP** · applies · CG_Mover - Present the brush or animated mover model at the evaluated pose independently of server trajectory control. `cgame/cg_ents.cpp:CG_Mover`
+- **JK2MP** · applies · CG_Mover - Present the brush or animated mover model at the evaluated pose independently of server trajectory control. `cgame/cg_ents.c:CG_Mover`
+- **JK3SP** · applies · CG_Mover - Present the brush or animated mover model at the evaluated pose independently of server trajectory control. `cgame/cg_ents.cpp:CG_Mover`
+- **JK3MP** · applies · CG_Mover - Present the brush or animated mover model at the evaluated pose independently of server trajectory control. `cgame/cg_ents.c:CG_Mover`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-network-model-reset
+
+**Discard and rebuild replicated model instances** · `presentation.network-model-reset`
+
+Network reset commands invalidate more than a weapon binding or deferred client skin.
+
+- **JK2SP** · excluded · campaign actors do not receive remote client instance reset commands.
+- **JK2MP** · applies · CG_KillCEntityInstances - Release or rebuild Ghoul2 attachments and client model state in response to server instructions. `cgame/cg_servercmds.c:CG_KillCEntityInstances`
+- **JK3SP** · excluded · campaign actors do not receive remote client instance reset commands.
+- **JK3MP** · applies · CG_KillCEntityG2 - Release or rebuild Ghoul2 attachments and client model state in response to server instructions. `cgame/cg_servercmds.c:CG_KillCEntityG2`, `cgame/cg_servercmds.c:CG_KillCEntityInstances`, `cgame/cg_servercmds.c:CG_KillGhoul2_f`, `cgame/cg_servercmds.c:CG_RestoreClientGhoul_f`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-npc-client-lifetime
+
+**Manage NPC client presentation records** · `presentation.npc-client-lifetime`
+
+Separate NPC registration lifetime differs from native server actor creation.
+
+- **JK2SP** · uncertain · verify whether NPC presentation allocates a separate client record.
+- **JK2MP** · uncertain · verify whether NPC presentation allocates a separate client record.
+- **JK3SP** · uncertain · verify whether NPC presentation allocates a separate client record.
+- **JK3MP** · applies · CG_CreateNPCClient - Allocate Academy NPC client data on presentation and free the separate structure on teardown. `cgame/cg_players.c:CG_CreateNPCClient`, `cgame/cg_players.c:CG_DestroyNPCClient`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-obituary
+
+**Format multiplayer death and rank notices** · `presentation.obituary`
+
+Kill text follows attribution independently of damage, frag awards and scoreboard order.
+
+- **JK2SP** · excluded · campaign death has no ranked multiplayer killer feedback.
+- **JK2MP** · applies · CG_Obituary - Select death attribution text and format rank feedback for the local killer. `cgame/cg_event.c:CG_Obituary`, `cgame/cg_event.c:CG_PlaceString`
+- **JK3SP** · excluded · campaign death has no ranked multiplayer killer feedback.
+- **JK3MP** · applies · CG_Obituary - Select death attribution text and format rank feedback for the local killer. `cgame/cg_event.c:CG_Obituary`, `cgame/cg_event.c:CG_PlaceString`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-overlay-fade
+
+**Fade expiring overlay messages** · `presentation.overlay-fade`
+
+Fade fraction controls message alpha independently of the DrawMatch event producer.
+
+- **JK2SP** · applies · CG_FadeColor - Compute remaining display alpha from a message start time and lifetime. `cgame/cg_drawtools.cpp:CG_FadeColor`
+- **JK2MP** · applies · CG_FadeColor - Compute remaining display alpha from a message start time and lifetime. `cgame/cg_drawtools.c:CG_FadeColor`
+- **JK3SP** · applies · CG_FadeColor - Compute remaining display alpha from a message start time and lifetime. `cgame/cg_drawtools.cpp:CG_FadeColor`
+- **JK3MP** · applies · CG_FadeColor - Compute remaining display alpha from a message start time and lifetime. `cgame/cg_drawtools.c:CG_FadeColor`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-overlay-order
+
+**Order HUD and scoreboard layers** · `presentation.overlay-order`
+
+Classic dispatch and DrawMatch can suppress lower-priority views before drawing individual widgets.
+
+- **JK2SP** · applies · CG_Draw2D - gate drawing before individual overlays. `cgame/cg_draw.cpp:CG_Draw2D`
+- **JK2MP** · applies · CG_Draw2D - Order cinematic, game, scoreboard and spectator overlays including early returns before ordinary HUD drawing. `cgame/cg_draw.c:CG_Draw2D`
+- **JK3SP** · applies · CG_Draw2D - gate drawing before individual overlays. `cgame/cg_draw.cpp:CG_Draw2D`
+- **JK3MP** · applies · CG_Draw2D - gate drawing before individual overlays. `cgame/cg_draw.c:CG_Draw2D`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-pain-twitch
+
+**Apply transient torso recoil after pain** · `presentation.pain-twitch`
+
+A pose rotation in UpdateAnimation differs from health feedback on the receiving camera.
+
+- **JK2SP** · uncertain · inspect CG_Player and model attachment paths to establish whether it can apply transient torso recoil after pain.
+- **JK2MP** · applies · CG_AddPainTwitch - Apply a short pain rotation to player pose after the pain timestamp. `cgame/cg_players.c:CG_AddPainTwitch`
+- **JK3SP** · uncertain · inspect CG_Player and model attachment paths to establish whether it can apply transient torso recoil after pain.
+- **JK3MP** · uncertain · inspect CG_Player and model attachment paths to establish whether it can apply transient torso recoil after pain.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-particle-area
+
+**Populate snow and bubble areas** · `presentation.particle-area`
+
+Configstring area initialization differs from acquiring individual BSE particles.
+
+- **JK2SP** · uncertain · inspect local effects and renderer callbacks to establish whether it can populate snow and bubble areas.
+- **JK2MP** · applies · CG_AddParticleToScene - Use CS_PARTICLES to populate area snow or bubbles, clear the pool on reset and draw via CG_AddParticles. `cgame/cg_marks.c:CG_AddParticleToScene`, `cgame/cg_marks.c:CG_ClearParticles`, `cgame/cg_marks.c:CG_NewParticleArea`, `cgame/cg_marks.c:CG_ParticleBubble`, `cgame/cg_marks.c:CG_ParticleSnow`
+- **JK3SP** · uncertain · inspect local effects and renderer callbacks to establish whether it can populate snow and bubble areas.
+- **JK3MP** · uncertain · inspect local effects and renderer callbacks to establish whether it can populate snow and bubble areas.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-pickup-notice
+
+**Display newly acquired items** · `presentation.pickup-notice`
+
+Feedback follows collection independently of pickup eligibility and respawn.
+
+- **JK2SP** · applies · CG_DrawPickupItem - Show the recently acquired item during its pickup notification interval. `cgame/cg_draw.cpp:CG_DrawPickupItem`, `cgame/cg_event.cpp:CG_ItemPickup`
+- **JK2MP** · applies · CG_ItemPickup - Record newly collected inventory for client pickup feedback. `cgame/cg_event.c:CG_ItemPickup`
+- **JK3SP** · applies · CG_DrawPickupItem - Show the recently acquired item during its pickup notification interval. `cgame/cg_draw.cpp:CG_DrawPickupItem`, `cgame/cg_event.cpp:CG_ItemPickup`
+- **JK3MP** · applies · CG_DrawPickupItem - Show the recently acquired item during its pickup notification interval. `cgame/cg_draw.c:CG_DrawPickupItem`, `cgame/cg_event.c:CG_ItemPickup`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-player-events
+
+**Replay changed player feedback events** · `presentation.player-events`
+
+Client comparison of old and new event rings differs from network transport and transition order.
+
+- **JK2SP** · applies · CG_CheckPlayerstateEvents - Compare predicted, replicated and external player events to replay changed entries without resending the full event ring. `cgame/cg_playerstate.cpp:CG_CheckPlayerstateEvents`
+- **JK2MP** · applies · CG_CheckPlayerstateEvents - Compare predicted, replicated and external player events to replay changed entries without resending the full event ring. `cgame/cg_playerstate.c:CG_CheckPlayerstateEvents`
+- **JK3SP** · applies · CG_CheckPlayerstateEvents - Compare predicted, replicated and external player events to replay changed entries without resending the full event ring. `cgame/cg_playerstate.cpp:CG_CheckPlayerstateEvents`
+- **JK3MP** · applies · CG_CheckPlayerstateEvents - Compare predicted, replicated and external player events to replay changed entries without resending the full event ring. `cgame/cg_playerstate.c:CG_CheckPlayerstateEvents`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-portal-surface
+
+**Render an oriented portal surface** · `presentation.portal-surface`
+
+Surface camera axes are distinct from a sky portal view or static visibility.
+
+- **JK2SP** · applies · CG_Portal - Submit a portal surface with the encoded camera axes, independent of sky portal orientation. `cgame/cg_ents.cpp:CG_Portal`
+- **JK2MP** · applies · CG_Portal - Submit a portal surface with the encoded camera axes, independent of sky portal orientation. `cgame/cg_ents.c:CG_Portal`
+- **JK3SP** · applies · CG_Portal - Submit a portal surface with the encoded camera axes, independent of sky portal orientation. `cgame/cg_ents.cpp:CG_Portal`
+- **JK3MP** · applies · CG_Portal - Submit a portal surface with the encoded camera axes, independent of sky portal orientation. `cgame/cg_ents.c:CG_Portal`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-pose-aim
+
+**Distribute aim over actor joints** · `presentation.pose-aim`
+
+Animator joint limits and smoothing apply after player.look chooses a target.
+
+- **JK2SP** · applies · CG_G2PlayerAngles - Distribute actor look and movement yaw over spine, legs and neck, respecting joint clamps and smoothing. `cgame/cg_players.cpp:CG_G2ClientNeckAngles`, `cgame/cg_players.cpp:CG_G2ClientSpineAngles`, `cgame/cg_players.cpp:CG_G2PlayerAngles`, `cgame/cg_players.cpp:CG_PlayerAngles`, `cgame/cg_players.cpp:CG_PlayerLegsYawFromMovement`, `cgame/cg_players.cpp:CG_SwingAngles`, `cgame/cg_players.cpp:CG_UpdateAngleClamp`, `cgame/cg_players.cpp:CG_UpdateLookAngles`
+- **JK2MP** · applies · CG_G2ClientSpineAngles - Distribute actor look and movement yaw over spine, legs and neck, respecting joint clamps and smoothing. `cgame/cg_players.c:CG_G2ClientSpineAngles`, `cgame/cg_players.c:CG_SwingAngles`
+- **JK3SP** · applies · CG_G2PlayerAngles - Distribute actor look and movement yaw over spine, legs and neck, respecting joint clamps and smoothing. `cgame/cg_players.cpp:CG_G2ClientNeckAngles`, `cgame/cg_players.cpp:CG_G2ClientSpineAngles`, `cgame/cg_players.cpp:CG_G2PlayerAngles`, `cgame/cg_players.cpp:CG_PlayerAngles`, `cgame/cg_players.cpp:CG_PlayerLegsYawFromMovement`, `cgame/cg_players.cpp:CG_SwingAngles`, `cgame/cg_players.cpp:CG_UpdateAngleClamp`, `cgame/cg_players.cpp:CG_UpdateLookAngles`
+- **JK3MP** · applies · CG_G2PlayerAngles - adjust the visible pose after checking ragdoll overrides. `cgame/cg_players.c:CG_G2PlayerAngles`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-postgame-record
+
+**Store and compare tournament records** · `presentation.postgame-record`
+
+Persistent UI best scores outlive the DrawScoreboard match review.
+
+- **JK2SP** · excluded · campaign progression does not save tournament wins.
+- **JK2MP** · applies · UpdateTournamentInfo - Assemble the Outcast postgame result and score details at intermission. Compare with the UI postgame consumer before assigning ownership. `game/g_arenas.c:UpdateTournamentInfo`, `ui/ui_atoms.c:UI_CalcPostGameStats`, `ui/ui_atoms.c:UI_ClearScores`, `ui/ui_atoms.c:UI_LoadBestScores`, `ui/ui_atoms.c:UI_SetBestScores`, `ui/ui_main.c:UI_ShowPostGame`
+- **JK3SP** · excluded · campaign progression does not save tournament wins.
+- **JK3MP** · uncertain · UI_DrawTier only paints the arena tier. Verify any persisted best-score path independently.
+
+Discovery evidence in [menu compilation and tier scope](jkx-systems-source-inventory.md#menu-compilation-and-tier-scope), [retail first services](jkx-systems-source-inventory.md#retail-first-services).
+
+### Scope presentation-powerup-body
+
+**Layer powerup effects on rendered models** · `presentation.powerup-body`
+
+Conditioned model passes differ from shield-hit feedback and HUD countdowns.
+
+- **JK2SP** · uncertain · CG_AddRefEntityWithPowerups contains shield feedback. Compare remaining active shell gates.
+- **JK2MP** · applies · CG_AddRefEntityWithPowerups - Add enabled powerup shell, light or sprite passes around a living actor separately from HUD icons. `cgame/cg_players.c:CG_AddRefEntityWithPowerups`, `cgame/cg_players.c:CG_DrawPlayerSphere`, `cgame/cg_players.c:CG_PlayerPowerups`, `cgame/cg_weapons.c:CG_AddWeaponWithPowerups`
+- **JK3SP** · uncertain · CG_AddRefEntityWithPowerups contains shield feedback. Compare remaining active shell gates.
+- **JK3MP** · applies · CG_AddRefEntityWithPowerups - Add enabled powerup shell, light or sprite passes around a living actor separately from HUD icons. `cgame/cg_players.c:CG_AddRefEntityWithPowerups`, `cgame/cg_players.c:CG_DrawPlayerSphere`, `cgame/cg_players.c:CG_PlayerPowerups`, `cgame/cg_weapons.c:CG_AddWeaponWithPowerups`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-powerup-icons
+
+**Show powerup icons and duration** · `presentation.powerup-icons`
+
+Powerup expiry differs from Force activity and the holdable selector.
+
+- **JK2SP** · uncertain · inspect CG_Draw2D and actor submission to establish whether it can show powerup icons and duration.
+- **JK2MP** · applies · CG_DrawPowerupIcons - Choose active powerup indicators and remaining times independently from Force effects. `cgame/cg_draw.c:CG_DrawPowerupIcons`
+- **JK3SP** · uncertain · inspect CG_Draw2D and actor submission to establish whether it can show powerup icons and duration.
+- **JK3MP** · applies · CG_DrawPowerupIcons - Choose active powerup indicators and remaining times independently from Force effects. `cgame/cg_draw.c:CG_DrawPowerupIcons`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-quick-chat
+
+**Send the selected quick chat order** · `presentation.quick-chat`
+
+Tactical category and recipient choice precede chat delivery and rendering.
+
+- **JK2SP** · excluded · campaign actors cannot receive quick chat.
+- **JK2MP** · uncertain · inspect UI command registration to establish whether it can send the selected quick chat order.
+- **JK3SP** · excluded · campaign actors cannot receive quick chat.
+- **JK3MP** · applies · UI_Chat_Attack_HandleKey - Dispatch the highlighted tactical chat category and command to the selected recipient. `ui/ui_main.c:UI_Chat_Attack_HandleKey`, `ui/ui_main.c:UI_Chat_Defend_HandleKey`, `ui/ui_main.c:UI_Chat_Main_HandleKey`, `ui/ui_main.c:UI_Chat_Reply_HandleKey`, `ui/ui_main.c:UI_Chat_Request_HandleKey`, `ui/ui_main.c:UI_Chat_Spot_HandleKey`, `ui/ui_main.c:UI_Chat_Tactical_HandleKey`
+
+Discovery evidence in [retail first frontend](jkx-systems-source-inventory.md#retail-first-frontend).
+
+### Scope presentation-radar
+
+**Project nearby contacts on radar** · `presentation.radar`
+
+Relative range and view rotation differ from team automap visibility.
+
+- **JK2SP** · uncertain · inspect CG_Draw2D and actor submission to establish whether it can project nearby contacts on radar.
+- **JK2MP** · uncertain · inspect CG_Draw2D and actor submission to establish whether it can project nearby contacts on radar.
+- **JK3SP** · uncertain · inspect CG_Draw2D and actor submission to establish whether it can project nearby contacts on radar.
+- **JK3MP** · applies · CG_DrawRadar - Project collected client radar entities relative to local view and radar range. `cgame/cg_draw.c:CG_DrawRadar`, `cgame/cg_ents.c:CG_AddRadarEnt`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-repeater-distortion
+
+**Gate alternate repeater distortion** · `presentation.repeater-distortion`
+
+Refraction eligibility affects the projectile visual independently of bolt motion or damage.
+
+- **JK2SP** · uncertain · inspect local effects and renderer callbacks to establish whether it can gate alternate repeater distortion.
+- **JK2MP** · uncertain · inspect local effects and renderer callbacks to establish whether it can gate alternate repeater distortion.
+- **JK3SP** · uncertain · inspect local effects and renderer callbacks to establish whether it can gate alternate repeater distortion.
+- **JK3MP** · applies · CG_DistortionOrb - Submit an alternate projectile distortion orb only under render-to-texture FX. `cgame/fx_heavyrepeater.c:CG_DistortionOrb`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-saga-config
+
+**Parse Saga level and team data** · `presentation.saga-config`
+
+Outcast Saga message data differs from Academy Siege. GT_SAGA activation remains unqualified.
+
+- **JK2SP** · excluded · GT_SAGA uses Outcast MP team data. Academy Siege has separate events.
+- **JK2MP** · applies · CGSagaGetPairedValue - Read Outcast Saga level groups and paired objective fields under the GT_SAGA guard. Reachable match configuration remains unverified. `cgame/cg_saga.c:CGSagaGetPairedValue`, `cgame/cg_saga.c:CGSagaGetValueGroup`, `cgame/cg_saga.c:CG_InitSagaMode`
+- **JK3SP** · excluded · GT_SAGA uses Outcast MP team data. Academy Siege has separate events.
+- **JK3MP** · excluded · GT_SAGA uses Outcast MP team data. Academy Siege has separate events.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-saga-objective
+
+**Announce Saga objective completion** · `presentation.saga-objective`
+
+Objective number and recipient faction select a message independently of the round result.
+
+- **JK2SP** · excluded · GT_SAGA uses Outcast MP team data. Academy Siege has separate events.
+- **JK2MP** · applies · CG_SagaObjectiveCompleted - Resolve the completed Outcast Saga objective for the local team separately from the Academy Siege schema. `cgame/cg_saga.c:CG_SagaObjectiveCompleted`
+- **JK3SP** · excluded · GT_SAGA uses Outcast MP team data. Academy Siege has separate events.
+- **JK3MP** · excluded · GT_SAGA uses Outcast MP team data. Academy Siege has separate events.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-saga-round
+
+**Announce a Saga round result** · `presentation.saga-round`
+
+Win and loss messages follow a round event independently of objective updates.
+
+- **JK2SP** · excluded · GT_SAGA uses Outcast MP team data. Academy Siege has separate events.
+- **JK2MP** · applies · CG_SagaRoundOver - Show the Outcast Saga winning team announcement for round completion. `cgame/cg_saga.c:CG_SagaRoundOver`
+- **JK3SP** · excluded · GT_SAGA uses Outcast MP team data. Academy Siege has separate events.
+- **JK3MP** · excluded · GT_SAGA uses Outcast MP team data. Academy Siege has separate events.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-save-list
+
+**Name and select campaign saves** · `presentation.save-list`
+
+UI ordering and selected slot lifetime differ from Q4 save serialization.
+
+- **JK2SP** · uncertain · check campaign UI callbacks to establish whether it can name and select campaign saves.
+- **JK2MP** · excluded · multiplayer menu dates refer to server refresh, not campaign save slots.
+- **JK3SP** · applies · ReadSaveDirectory and UI_SortSaveGames manage campaign slots and selection. `ui/ui_main.cpp:CreateNextSaveName`, `ui/ui_main.cpp:ReadSaveDirectory`, `ui/ui_main.cpp:UI_AdjustSaveGameListBox`, `ui/ui_main.cpp:UI_HandleLoadSelection`, `ui/ui_main.cpp:UI_SortSaveGames`
+- **JK3MP** · excluded · multiplayer menu dates refer to server refresh, not campaign save slots.
+
+Discovery evidence in [retail first frontend](jkx-systems-source-inventory.md#retail-first-frontend).
+
+### Scope presentation-scene-dispatch
+
+**Dispatch scene entities by type** · `presentation.scene-dispatch`
+
+Raven chooses visual callbacks before submission. Q4 virtual Present dispatch is the native comparison.
+
+- **JK2SP** · applies · CG_AddCEntity - Dispatch render processing by entity type and run the associated client think callback when present. `cgame/cg_ents.cpp:CG_AddCEntity`, `cgame/cg_ents.cpp:CG_Think`
+- **JK2MP** · applies · CG_ManualEntityRender - Dispatch render processing by entity type and run the associated client think callback when present. `cgame/cg_ents.c:CG_AddCEntity`, `cgame/cg_ents.c:CG_ManualEntityRender`
+- **JK3SP** · applies · CG_AddCEntity - Dispatch render processing by entity type and run the associated client think callback when present. `cgame/cg_ents.cpp:CG_AddCEntity`, `cgame/cg_ents.cpp:CG_Think`
+- **JK3MP** · applies · CG_ManualEntityRender - Dispatch render processing by entity type and run the associated client think callback when present. `cgame/cg_ents.c:CG_AddCEntity`, `cgame/cg_ents.c:CG_ManualEntityRender`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-score-plum
+
+**Show nonoverlapping score popups** · `presentation.score-plum`
+
+World-space award positioning differs from tallying points or updating DrawMatch.
+
+- **JK2SP** · excluded · campaign events do not award multiplayer score plums.
+- **JK2MP** · applies · CG_ScorePlum - Start a short world-space score indicator and avoid stacking it at the prior position. `cgame/cg_effects.c:CG_ScorePlum`, `cgame/cg_localents.c:CG_AddScorePlum`, `game/g_combat.c:ScorePlum`
+- **JK3SP** · excluded · campaign events do not award multiplayer score plums.
+- **JK3MP** · applies · CG_ScorePlum - Start a short world-space score indicator and avoid stacking it at the prior position. `cgame/cg_effects.c:CG_ScorePlum`, `cgame/cg_localents.c:CG_AddScorePlum`, `game/g_combat.c:ScorePlum`
+
+Discovery evidence in [retail first equipment](jkx-combat-source-inventory.md#retail-first-equipment), [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-screen-tint
+
+**Combine status screen tints** · `presentation.screen-tint`
+
+Player view blending differs from temporal camera shake and model overlays.
+
+- **JK2SP** · uncertain · check CG_Draw2D for status-dependent blends outside damage feedback.
+- **JK2MP** · uncertain · check CG_Draw2D for status-dependent blends outside damage feedback.
+- **JK3SP** · applies · CG_Draw2DScreenTints - Blend full-screen status colors from active character or environment effects. `cgame/cg_draw.cpp:CG_Draw2DScreenTints`
+- **JK3MP** · applies · CG_Draw2DScreenTints - Blend full-screen status colors from active character or environment effects. `cgame/cg_draw.c:CG_Draw2DScreenTints`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-screenshot-format
+
+**Select screenshot encoding** · `presentation.screenshot-format`
+
+Menu choice maps to the native capture setting independently of browsing saved games.
+
+- **JK2SP** · uncertain · check campaign UI callbacks to establish whether it can select screenshot encoding.
+- **JK2MP** · uncertain · check match UI callbacks to establish whether it can select screenshot encoding.
+- **JK3SP** · applies · UI_GetScreenshotFormatForString - Translate the selected screenshot format between option label and capture setting. `ui/ui_main.cpp:UI_GetScreenshotFormatForString`, `ui/ui_main.cpp:UI_GetScreenshotFormatString`, `ui/ui_main.cpp:UI_UpdateScreenshot`
+- **JK3MP** · applies · UI_GetScreenshotFormatForString - Translate the selected screenshot format between option label and capture setting. `ui/ui_cvar.c:UI_GetScreenshotFormatForString`, `ui/ui_cvar.c:UI_GetScreenshotFormatString`, `ui/ui_cvar.c:UI_UpdateScreenshot`
+
+Discovery evidence in [retail first frontend](jkx-systems-source-inventory.md#retail-first-frontend).
+
+### Scope presentation-script-input-lock
+
+**Release scripted input lock** · `presentation.script-input-lock`
+
+A client command clears suppression independently of completing an ICARUS actor task.
+
+- **JK2SP** · applies · Lock_Disable - Release the local player lock used by scripted input suppression. `cgame/cg_consolecmds.cpp:Lock_Disable`
+- **JK2MP** · excluded · the lock_disable command releases campaign controls.
+- **JK3SP** · applies · Lock_Disable - Release the local player lock used by scripted input suppression. `cgame/cg_consolecmds.cpp:Lock_Disable`
+- **JK3MP** · excluded · the lock_disable command releases campaign controls.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-scroll-text
+
+**Present timed scrolling campaign text** · `presentation.scroll-text`
+
+Timed server text differs from voice-driven captions or a menu scroll field.
+
+- **JK2SP** · applies · CG_DrawScrollText - Resolve localized scrolling text, wrap lines and advance their vertical offset with elapsed time. `cgame/cg_servercmds.cpp:CG_ScrollText_f`, `cgame/cg_text.cpp:CG_DrawScrollText`, `cgame/cg_text.cpp:CG_ScrollText`
+- **JK2MP** · uncertain · inspect CG_ServerCommand for scripted timed text outside chat.
+- **JK3SP** · applies · CG_DrawScrollText - Resolve localized scrolling text, wrap lines and advance their vertical offset with elapsed time. `cgame/cg_servercmds.cpp:CG_ScrollText_f`, `cgame/cg_text.cpp:CG_DrawScrollText`, `cgame/cg_text.cpp:CG_ScrollText`
+- **JK3MP** · uncertain · inspect CG_ServerCommand for scripted timed text outside chat.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-server-bone-pose
+
+**Apply replicated bone angles** · `presentation.server-bone-pose`
+
+Server-directed overrides supplement the base animator pose independently of local aim.
+
+- **JK2SP** · uncertain · trace server-authored bone overrides into client pose setup.
+- **JK2MP** · uncertain · trace server-authored bone overrides into client pose setup.
+- **JK3SP** · uncertain · trace server-authored bone overrides into client pose setup.
+- **JK3MP** · applies · CG_G2ServerBoneAngles - Apply server-specified bone angle overrides to the client model independently of ordinary gait. `cgame/cg_players.c:CG_G2ServerBoneAngles`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-server-command-dispatch
+
+**Route received server commands** · `presentation.server-command-dispatch`
+
+Server messages select parsers independently of the Q4 local command registry.
+
+- **JK2SP** · applies · CG_ServerCommand - Resolve client-facing server commands and dispatch individual parsers. Distinct from local console command registration. `cgame/cg_servercmds.cpp:CG_ServerCommand`, `cgame/cg_servercmds.cpp:svcmdcmp`
+- **JK2MP** · applies · CG_ServerCommand - Resolve client-facing server commands and dispatch individual parsers. Distinct from local console command registration. `cgame/cg_servercmds.c:CG_ServerCommand`
+- **JK3SP** · applies · CG_ServerCommand - Resolve client-facing server commands and dispatch individual parsers. Distinct from local console command registration. `cgame/cg_servercmds.cpp:CG_ServerCommand`, `cgame/cg_servercmds.cpp:svcmdcmp`
+- **JK3MP** · applies · CG_ServerCommand - Resolve client-facing server commands and dispatch individual parsers. Distinct from local console command registration. `cgame/cg_servercmds.c:CG_ServerCommand`, `cgame/cg_servercmds.c:svcmdcmp`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-server-filter
+
+**Sort and filter available servers** · `presentation.server-filter`
+
+The Q4 browser is the comparison point for visible rows independently of ping refresh.
+
+- **JK2SP** · excluded · campaign selection has no network server listing.
+- **JK2MP** · applies · UI_BinaryServerInsertion - Build the displayed server subset from the selected source, filter, validity checks and sort order. `ui/ui_main.c:UI_BinaryServerInsertion`, `ui/ui_main.c:UI_BuildServerDisplayList`, `ui/ui_main.c:UI_DrawNetFilter`, `ui/ui_main.c:UI_DrawNetSource`, `ui/ui_main.c:UI_InsertServerIntoDisplayList`, `ui/ui_main.c:UI_NetFilter_HandleKey`, `ui/ui_main.c:UI_NetSource_HandleKey`, `ui/ui_main.c:UI_RemoveServerFromDisplayList`, `ui/ui_main.c:UI_ServersQsortCompare`, `ui/ui_main.c:UI_ServersSort`
+- **JK3SP** · excluded · campaign selection has no network server listing.
+- **JK3MP** · applies · GetNetSourceString - Build the displayed server subset from the selected source, filter, validity checks and sort order. `ui/ui_main.c:GetNetSourceString`, `ui/ui_main.c:UI_BinaryServerInsertion`, `ui/ui_main.c:UI_BuildServerDisplayList`, `ui/ui_main.c:UI_DrawNetFilter`, `ui/ui_main.c:UI_DrawNetSource`, `ui/ui_main.c:UI_FilterDescription`, `ui/ui_main.c:UI_InsertServerIntoDisplayList`, `ui/ui_main.c:UI_NetFilter_HandleKey`, `ui/ui_main.c:UI_NetSource_HandleKey`, `ui/ui_main.c:UI_RemoveServerFromDisplayList`, `ui/ui_main.c:UI_ServerInfoIsValid`, `ui/ui_main.c:UI_ServersQsortCompare`, `ui/ui_main.c:UI_ServersSort`, `ui/ui_main.c:UI_SourceForLAN`
+
+Discovery evidence in [retail first frontend](jkx-systems-source-inventory.md#retail-first-frontend).
+
+### Scope presentation-server-join
+
+**Submit a connection request for a selected server** · `presentation.server-join`
+
+Outcast dispatches connect inline. Academy also checks passwords. The Q4 browser owns address selection before any actual connection.
+
+- **JK2SP** · excluded · campaign selection does not join a remote server.
+- **JK2MP** · applies · UI_RunMenuScript dispatches JoinServer and FoundPlayerJoinServer by appending connect with the selected address. `ui/ui_main.c:UI_RunMenuScript`
+- **JK3SP** · excluded · campaign selection does not join a remote server.
+- **JK3MP** · applies · UI_CheckPassword - Collect server details and authorize the menu connection request. `ui/ui_main.c:UI_CheckPassword`, `ui/ui_main.c:UI_JoinServer`
+
+Discovery evidence in [retail first frontend](jkx-systems-source-inventory.md#retail-first-frontend).
+
+### Scope presentation-server-print
+
+**Print server feedback to the console** · `presentation.server-print`
+
+Native console output differs from chat rotation or center-print fading.
+
+- **JK2SP** · applies · CG_Print_f - Forward server-provided printable feedback to the player console. `cgame/cg_servercmds.cpp:CG_Print_f`
+- **JK2MP** · uncertain · check print routing inside CG_ServerCommand for an inline console path.
+- **JK3SP** · applies · CG_Print_f - Forward server-provided printable feedback to the player console. `cgame/cg_servercmds.cpp:CG_Print_f`
+- **JK3MP** · applies · CG_Print_f - Forward server-provided printable feedback to the player console. `cgame/cg_servercmds.c:CG_Print_f`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-server-refresh
+
+**Schedule server list refreshes** · `presentation.server-refresh`
+
+Q4 discovery and ping deadlines differ from sorting rows. The last refresh timestamp belongs here.
+
+- **JK2SP** · excluded · campaign menu has no match discovery refresh deadlines.
+- **JK2MP** · applies · UI_DoServerRefresh - Schedule refresh and pending ping processing until completion or cancellation. `ui/ui_main.c:UI_DoServerRefresh`, `ui/ui_main.c:UI_DrawServerRefreshDate`, `ui/ui_main.c:UI_StartServerRefresh`, `ui/ui_main.c:UI_StopServerRefresh`, `ui/ui_main.c:UI_UpdatePendingPings`
+- **JK3SP** · excluded · campaign menu has no match discovery refresh deadlines.
+- **JK3MP** · applies · UI_StartServerRefresh formats the last refresh date and initiates ping processing. `ui/ui_main.c:GetMonthAbbrevString`, `ui/ui_main.c:UI_DoServerRefresh`, `ui/ui_main.c:UI_DrawServerRefreshDate`, `ui/ui_main.c:UI_StartServerRefresh`, `ui/ui_main.c:UI_StopServerRefresh`, `ui/ui_main.c:UI_UpdatePendingPings`
+
+Discovery evidence in [retail first frontend](jkx-systems-source-inventory.md#retail-first-frontend).
+
+### Scope presentation-server-status
+
+**Display server details and player search** · `presentation.server-status`
+
+The browser detail query and response differ from refreshing the available server list.
+
+- **JK2SP** · excluded · campaign loading receives no remote match status.
+- **JK2MP** · applies · UI_BuildFindPlayerList - Fetch and present server status, player search results and server messages. `ui/ui_main.c:UI_BuildFindPlayerList`, `ui/ui_main.c:UI_BuildServerStatus`, `ui/ui_main.c:UI_DrawServerMOTD`, `ui/ui_main.c:UI_GetServerStatusInfo`, `ui/ui_main.c:UI_SortServerStatusInfo`
+- **JK3SP** · excluded · campaign loading receives no remote match status.
+- **JK3MP** · applies · UI_BuildFindPlayerList - Fetch and present server status, player search results and server messages. `ui/ui_main.c:UI_BuildFindPlayerList`, `ui/ui_main.c:UI_BuildServerStatus`, `ui/ui_main.c:UI_DrawServerMOTD`, `ui/ui_main.c:UI_GetServerStatusInfo`, `ui/ui_main.c:UI_SortServerStatusInfo`
+
+Discovery evidence in [retail first frontend](jkx-systems-source-inventory.md#retail-first-frontend).
+
+### Scope presentation-shader-cvar
+
+**Resolve cvar-indirected menu shaders** · `presentation.shader-cvar`
+
+The star prefix can substitute a shader name before native Q4 material lookup.
+
+- **JK2SP** · uncertain · check campaign UI callbacks to establish whether it can resolve cvar-indirected menu shaders.
+- **JK2MP** · uncertain · check match UI callbacks to establish whether it can resolve cvar-indirected menu shaders.
+- **JK3SP** · uncertain · check campaign UI callbacks to establish whether it can resolve cvar-indirected menu shaders.
+- **JK3MP** · applies · trap_R_RegisterShaderNoMip - Resolve cvar-indirected menu shaders. `ui/ui_syscalls.c:trap_R_RegisterShaderNoMip`
+
+Discovery evidence in [retail first bridges](jkx-systems-source-inventory.md#retail-first-bridges).
+
+### Scope presentation-shield-surface
+
+**Draw the portable shield surface** · `presentation.shield-surface`
+
+Visible team color and dimensions differ from shield deployment eligibility and collision.
+
+- **JK2SP** · uncertain · verify portable shield presentation beyond deployed collision geometry.
+- **JK2MP** · applies · CG_Special - Dispatch the active portable shield model and draw its oriented surface using the stored team and dimensions. `cgame/cg_ents.c:CG_Special`, `cgame/cg_ents.c:FX_AddOrientedLine`, `cgame/cg_ents.c:FX_DrawPortableShield`
+- **JK3SP** · uncertain · verify portable shield presentation beyond deployed collision geometry.
+- **JK3MP** · applies · CG_Special - Dispatch the active portable shield model and draw its oriented surface using the stored team and dimensions. `cgame/cg_ents.c:CG_Special`, `cgame/cg_ents.c:FX_AddOrientedLine`, `cgame/cg_ents.c:FX_DrawPortableShield`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-siege-class
+
+**Refresh Siege class and objective choices** · `presentation.siege-class`
+
+Class preview and team selection precede validation, distinct from Classic round timers.
+
+- **JK2SP** · excluded · the team and class contract requires GT_SIEGE in Academy MP.
+- **JK2MP** · excluded · the team and class contract requires GT_SIEGE in Academy MP.
+- **JK3SP** · excluded · the team and class contract requires GT_SIEGE in Academy MP.
+- **JK3MP** · applies · UI_OpenSiegeMenu_f - Resolve class and team choices and refresh displayed equipment or objective indicators on selection. `ui/ui_atoms.c:UI_OpenSiegeMenu_f`, `ui/ui_main.c:UI_FindCurrentSiegeTeamClass`, `ui/ui_main.c:UI_SetSiegeObjectiveGraphicPos`, `ui/ui_main.c:UI_SetSiegeTeams`, `ui/ui_main.c:UI_SiegeClassCnt`, `ui/ui_main.c:UI_SiegeClassNum`, `ui/ui_main.c:UI_SiegeInit`, `ui/ui_main.c:UI_SiegeSetCvarsForClass`, `ui/ui_main.c:UI_UpdateCvarsForClass`, `ui/ui_main.c:UI_UpdateSiegeObjectiveGraphics`, `ui/ui_main.c:UI_UpdateSiegeStatusIcons`
+
+Discovery evidence in [retail first frontend](jkx-systems-source-inventory.md#retail-first-frontend).
+
+### Scope presentation-siege-portrait
+
+**Resolve Siege portrait resources** · `presentation.siege-portrait`
+
+Class portrait asset selection is independent of valid class choice or display geometry.
+
+- **JK2SP** · excluded · the team and class contract requires GT_SIEGE in Academy MP.
+- **JK2MP** · excluded · the team and class contract requires GT_SIEGE in Academy MP.
+- **JK3SP** · excluded · the team and class contract requires GT_SIEGE in Academy MP.
+- **JK3MP** · applies · BG_GetUIPortrait - Resolve class portrait resources for the Siege interface. `game/bg_saga.c:BG_GetUIPortrait`, `game/bg_saga.c:BG_GetUIPortraitFile`
+
+Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
+
+### Scope presentation-siege-radar
+
+**Toggle authored Siege radar markers** · `presentation.siege-radar`
+
+An activated entity determines marker availability before client radar projection.
+
+- **JK2SP** · excluded · the team and class contract requires GT_SIEGE in Academy MP.
+- **JK2MP** · excluded · the team and class contract requires GT_SIEGE in Academy MP.
+- **JK3SP** · excluded · the team and class contract requires GT_SIEGE in Academy MP.
+- **JK3MP** · applies · SP_info_siege_radaricon - Expose or withdraw an authored objective radar marker on activation. `game/g_saga.c:SP_info_siege_radaricon`, `game/g_saga.c:SiegeIconUse`
+
+Discovery evidence in [retail first encounters](jkx-systems-source-inventory.md#retail-first-encounters).
+
+### Scope presentation-sight-reveal
+
+**Reveal actors through Force Sight** · `presentation.sight-reveal`
+
+Shell selection differs from activating Seeing to counter Mind Trick.
+
+- **JK2SP** · uncertain · inspect CG_Draw2D and actor submission to establish whether it can reveal actors through force sight.
+- **JK2MP** · uncertain · inspect CG_Draw2D and actor submission to establish whether it can reveal actors through force sight.
+- **JK3SP** · applies · CG_AddForceSightShell - Select Force-visible actors and add a reveal shell independently of body model registration. `cgame/cg_players.cpp:CG_AddForceSightShell`, `cgame/cg_players.cpp:CG_PlayerCanSeeCent`
+- **JK3MP** · uncertain · inspect CG_Draw2D and actor submission to establish whether it can reveal actors through force sight.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-smoke-puff
+
+**Initialize moving smoke puffs** · `presentation.smoke-puff`
+
+A puff receives velocity and lifetime before transient fade or pool retirement.
+
+- **JK2SP** · uncertain · inspect local effects and renderer callbacks to establish whether it can initialize moving smoke puffs.
+- **JK2MP** · applies · CG_SmokePuff - Allocate a moving puff with start time, lifetime, radius and color for local entity rendering. `cgame/cg_effects.c:CG_SmokePuff`
+- **JK3SP** · uncertain · inspect local effects and renderer callbacks to establish whether it can initialize moving smoke puffs.
+- **JK3MP** · applies · CG_SmokePuff - Allocate a moving puff with start time, lifetime, radius and color for local entity rendering. `cgame/cg_effects.c:CG_SmokePuff`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-speaker-origin
+
+**Locate sound emitters on brush models** · `presentation.speaker-origin`
+
+A brush midpoint changes the emitter location before playback independently of MP sound tracking or saber travel.
+
+- **JK2SP** · applies · CG_SetEntitySoundPosition - Place spatial audio at interpolated origin or brush center separately from MP sound tracking. `cgame/cg_ents.cpp:CG_SetEntitySoundPosition`
+- **JK2MP** · applies · CG_SetEntitySoundPosition - offset brush audio by the inline model midpoint. `cgame/cg_ents.c:CG_SetEntitySoundPosition`
+- **JK3SP** · applies · CG_SetEntitySoundPosition - Place spatial audio at interpolated origin or brush center separately from MP sound tracking. `cgame/cg_ents.cpp:CG_SetEntitySoundPosition`
+- **JK3MP** · applies · CG_SetEntitySoundPosition - offset brush audio by the inline model midpoint. `cgame/cg_ents.c:CG_SetEntitySoundPosition`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-speech-event
+
+**Suppress or forward speech events** · `presentation.speech-event`
+
+Campaign skipping and network event routing precede emitter playback and script task completion.
+
+- **JK2SP** · applies · G_SpeechEvent updates the emitter and selects custom voice sounds directly without the Academy skip guard. `game/g_utils.cpp:G_SpeechEvent`
+- **JK2MP** · uncertain · compare NPC speech event dispatch with generic entity sounds.
+- **JK3SP** · applies · G_SpeechEvent tests cinematic skipping before speech events. `game/g_utils.cpp:G_SpeechEvent`
+- **JK3MP** · applies · G_SpeechEvent forwards the speech event in multiplayer. `game/g_utils.c:G_SpeechEvent`
+
+Discovery evidence in [retail first lifecycle](jkx-systems-source-inventory.md#retail-first-lifecycle).
+
+### Scope presentation-speech-head-bob
+
+**Move the speaking head while looking** · `presentation.speech-head-bob`
+
+Voice-driven head motion is independent of selecting blink or lip poses on the animator.
+
+- **JK2SP** · applies · CG_AddHeadBob - Vary speaking head movement from voice activity while maintaining look angles. `cgame/cg_players.cpp:CG_AddHeadBob`
+- **JK2MP** · uncertain · inspect CG_Player and model attachment paths to establish whether it can move the speaking head while looking.
+- **JK3SP** · applies · CG_AddHeadBob - Vary speaking head movement from voice activity while maintaining look angles. `cgame/cg_players.cpp:CG_AddHeadBob`
+- **JK3MP** · uncertain · inspect CG_Player and model attachment paths to establish whether it can move the speaking head while looking.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-step-camera
+
+**Smooth the camera after a stair step** · `presentation.step-camera`
+
+CalculateRenderView uses native view offsets. Step decay differs from hull traversal.
+
+- **JK2SP** · applies · CG_StepOffset - Decay the vertical stair displacement over STEP_TIME without changing player physics. `cgame/cg_view.cpp:CG_StepOffset`
+- **JK2MP** · applies · CG_StepOffset - Decay the vertical stair displacement over STEP_TIME without changing player physics. `cgame/cg_view.c:CG_StepOffset`
+- **JK3SP** · applies · CG_StepOffset - Decay the vertical stair displacement over STEP_TIME without changing player physics. `cgame/cg_view.cpp:CG_StepOffset`
+- **JK3MP** · applies · CG_StepOffset - Decay the vertical stair displacement over STEP_TIME without changing player physics. `cgame/cg_view.c:CG_StepOffset`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-stick-sound
+
+**Choose missile attachment sound** · `presentation.stick-sound`
+
+Weapon-specific audio starts on attachment independently of later support motion.
+
+- **JK2SP** · applies · CG_MissileStick - Select attachment audio by missile weapon type independently of movement of its support. `cgame/cg_weapons.cpp:CG_MissileStick`
+- **JK2MP** · uncertain · check missile stick event dispatch separately from ordinary impact audio.
+- **JK3SP** · applies · CG_MissileStick - Select attachment audio by missile weapon type independently of movement of its support. `cgame/cg_weapons.cpp:CG_MissileStick`
+- **JK3MP** · uncertain · check missile stick event dispatch separately from ordinary impact audio.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-surface-debris
+
+**Emit smoke and debris on component loss** · `presentation.surface-debris`
+
+Detachment initiates cosmetic fragments after gameplay component damage.
+
+- **JK2SP** · excluded · the Outcast walker path lacks Academy vehicleInfo weapon and component data.
+- **JK2MP** · excluded · the Outcast walker path lacks Academy vehicleInfo weapon and component data.
+- **JK3SP** · uncertain · inspect vehicle component removal events for independent debris cues.
+- **JK3MP** · applies · CG_CreateSurfaceDebris - Spawn debris and smoke when detachable vehicle surfaces are destroyed, independently of component health. `cgame/cg_players.c:CG_CreateSurfaceDebris`, `cgame/cg_players.c:CG_CreateSurfaceSmoke`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-tag-placement
+
+**Compose an attachment transform** · `presentation.tag-placement`
+
+Joint or tag rotation determines pose independently of deciding which weapon to bind.
+
+- **JK2SP** · applies · CG_PositionEntityOnTag - Attach a child to an interpolated tag or Ghoul2 bolt and optionally compose local rotation. `cgame/cg_ents.cpp:CG_PositionEntityOnTag`, `cgame/cg_ents.cpp:CG_PositionRotatedEntityOnTag`, `cgame/cg_ents.cpp:G2_BoltToGhoul2Model`, `cgame/cg_players.cpp:CG_GetTagWorldPosition`
+- **JK2MP** · applies · CG_PositionEntityOnTag - Attach a child to an interpolated tag or Ghoul2 bolt and optionally compose local rotation. `cgame/cg_ents.c:CG_PositionEntityOnTag`, `cgame/cg_ents.c:CG_PositionRotatedEntityOnTag`, `cgame/cg_main.c:C_GetBoltPos`
+- **JK3SP** · applies · CG_PositionEntityOnTag - Attach a child to an interpolated tag or Ghoul2 bolt and optionally compose local rotation. `cgame/cg_ents.cpp:CG_PositionEntityOnTag`, `cgame/cg_ents.cpp:CG_PositionRotatedEntityOnTag`, `cgame/cg_ents.cpp:G2_BoltToGhoul2Model`, `cgame/cg_players.cpp:CG_GetTagWorldPosition`
+- **JK3MP** · applies · CG_PositionEntityOnTag - Attach a child to an interpolated tag or Ghoul2 bolt and optionally compose local rotation. `cgame/cg_ents.c:CG_PositionEntityOnTag`, `cgame/cg_ents.c:CG_PositionRotatedEntityOnTag`, `cgame/cg_ents.c:CG_RenderTimeEntBolt`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-talk-indicator
+
+**Time the campaign speaker portrait** · `presentation.talk-indicator`
+
+Actor portrait eligibility differs from caption text or local inventory selection.
+
+- **JK2SP** · applies · CG_DrawTalk - Display the dialogue portrait when the current conversational text deadline is active. `cgame/cg_draw.cpp:CG_DrawTalk`
+- **JK2MP** · uncertain · inspect CG_Player and model attachment paths to establish whether it can time the campaign speaker portrait.
+- **JK3SP** · uncertain · inspect CG_Player and model attachment paths to establish whether it can time the campaign speaker portrait.
+- **JK3MP** · uncertain · inspect CG_Player and model attachment paths to establish whether it can time the campaign speaker portrait.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-target-beam
+
+**Override authored beam effect endpoints** · `presentation.target-beam`
+
+An event customizes a beam and its impact independently of the underlying line primitive.
+
+- **JK2SP** · applies · CG_DrawTargetBeam - Copy and modify the beam primitive using the target endpoints before playback. `cgame/cg_effects.cpp:CG_DrawTargetBeam`
+- **JK2MP** · uncertain · trace target beam events for authored endpoint overrides.
+- **JK3SP** · applies · CG_DrawTargetBeam - Copy and modify the beam primitive using the target endpoints before playback. `cgame/cg_effects.cpp:CG_DrawTargetBeam`
+- **JK3MP** · uncertain · trace target beam events for authored endpoint overrides.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-target-command
+
+**Send a command to the crosshair target** · `presentation.target-command`
+
+A target query supplies a command recipient independently of chat or reticle coloring.
+
+- **JK2SP** · applies · CG_TargetCommand_f - Direct tcmd to the current crosshair player using the client target query. `cgame/cg_consolecmds.cpp:CG_TargetCommand_f`
+- **JK2MP** · applies · CG_TargetCommand_f - Direct tcmd to the current crosshair player using the client target query. `cgame/cg_consolecmds.c:CG_TargetCommand_f`
+- **JK3SP** · applies · CG_TargetCommand_f - Direct tcmd to the current crosshair player using the client target query. `cgame/cg_consolecmds.cpp:CG_TargetCommand_f`
+- **JK3MP** · applies · CG_TargetCommand_f - Direct tcmd to the current crosshair player using the client target query. `cgame/cg_consolecmds.c:CG_TargetCommand_f`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-team-orders
+
+**Issue and acknowledge timed team tasks** · `presentation.team-orders`
+
+The order deadline and response differ from choosing the selected teammate.
+
+- **JK2SP** · excluded · campaign orders do not carry network captain acknowledgements.
+- **JK2MP** · applies · CG_ConfirmOrder_f - Issue role-specific task commands and accept or reject a pending team order using the issuing leader and deadline. `cgame/cg_consolecmds.c:CG_ConfirmOrder_f`, `cgame/cg_consolecmds.c:CG_DenyOrder_f`, `cgame/cg_consolecmds.c:CG_NextOrder_f`, `cgame/cg_consolecmds.c:CG_TaskCamp_f`, `cgame/cg_consolecmds.c:CG_TaskDefense_f`, `cgame/cg_consolecmds.c:CG_TaskEscort_f`, `cgame/cg_consolecmds.c:CG_TaskFollow_f`, `cgame/cg_consolecmds.c:CG_TaskOffense_f`, `cgame/cg_consolecmds.c:CG_TaskOwnFlag_f`, `cgame/cg_consolecmds.c:CG_TaskPatrol_f`, `cgame/cg_consolecmds.c:CG_TaskRetrieve_f`, `cgame/cg_consolecmds.c:CG_TaskSuicide_f`, `cgame/cg_newDraw.c:CG_CheckOrderPending`, `cgame/cg_servercmds.c:CG_ValidOrder`
+- **JK3SP** · excluded · campaign orders do not carry network captain acknowledgements.
+- **JK3MP** · uncertain · inspect UI command registration to establish whether it can issue and acknowledge timed team tasks.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-team-overlay
+
+**Show teammate locations and status** · `presentation.team-overlay`
+
+A compact roster uses status data beyond DrawScoreboard ranking rows.
+
+- **JK2SP** · excluded · campaign companions do not supply a network team roster.
+- **JK2MP** · applies · CG_DrawTeamOverlay - List current teammates with locations and status outside the full scoreboard. `cgame/cg_draw.c:CG_DrawTeamOverlay`, `cgame/cg_servercmds.c:CG_ParseTeamInfo`
+- **JK3SP** · excluded · campaign companions do not supply a network team roster.
+- **JK3MP** · applies · CG_DrawTeamOverlay - List current teammates with locations and status outside the full scoreboard. `cgame/cg_draw.c:CG_DrawTeamOverlay`, `cgame/cg_servercmds.c:CG_ParseTeamInfo`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-team-selection
+
+**Select team members and display team identities** · `presentation.team-selection`
+
+Teammate selection publishes the recipient. Clan and opponent labels consume team identity separately from spectator camera and team assignment.
+
+- **JK2SP** · excluded · campaign actors lack multiplayer team chat addresses.
+- **JK2MP** · applies · CG_NextTeamMember_f - Advance or retreat the selected team member independently of spectating. `cgame/cg_consolecmds.c:CG_NextTeamMember_f`, `cgame/cg_consolecmds.c:CG_PrevTeamMember_f`, `cgame/cg_newDraw.c:CG_GetSelectedPlayer`, `cgame/cg_newDraw.c:CG_SelectNextPlayer`, `cgame/cg_newDraw.c:CG_SelectPrevPlayer`, `cgame/cg_newDraw.c:CG_SetSelectedPlayerName`, `ui/ui_main.c:UI_BuildPlayerList`, `ui/ui_main.c:UI_ClanName_HandleKey`, `ui/ui_main.c:UI_DrawClanLogo`, `ui/ui_main.c:UI_DrawClanName`, `ui/ui_main.c:UI_DrawOpponentLogo`, `ui/ui_main.c:UI_DrawOpponentLogoMetal`, `ui/ui_main.c:UI_DrawOpponentLogoName`, `ui/ui_main.c:UI_DrawOpponentName`, `ui/ui_main.c:UI_DrawPlayerLogo`, `ui/ui_main.c:UI_DrawPlayerLogoMetal`, `ui/ui_main.c:UI_DrawPlayerLogoName`, `ui/ui_main.c:UI_DrawRedBlue`, `ui/ui_main.c:UI_DrawSelectedPlayer`, `ui/ui_main.c:UI_DrawTeamMember`, `ui/ui_main.c:UI_DrawTeamName`, `ui/ui_main.c:UI_NextOpponent`, `ui/ui_main.c:UI_OpponentName_HandleKey`, `ui/ui_main.c:UI_PriorOpponent`, `ui/ui_main.c:UI_RedBlue_HandleKey`, `ui/ui_main.c:UI_SelectedPlayer_HandleKey`, `ui/ui_main.c:UI_TeamIndexFromName`, `ui/ui_main.c:UI_TeamMember_HandleKey`, `ui/ui_main.c:UI_TeamName_HandleKey`
+- **JK3SP** · excluded · campaign actors lack multiplayer team chat addresses.
+- **JK3MP** · applies · CG_GetSelectedPlayer - Validate the selected teammate, advance through sorted team members and publish the selected name. `cgame/cg_newDraw.c:CG_GetSelectedPlayer`, `ui/ui_main.c:UI_BuildPlayerList`, `ui/ui_main.c:UI_DrawClanLogo`, `ui/ui_main.c:UI_DrawClanName`, `ui/ui_main.c:UI_DrawOpponentLogo`, `ui/ui_main.c:UI_DrawOpponentLogoMetal`, `ui/ui_main.c:UI_DrawOpponentLogoName`, `ui/ui_main.c:UI_DrawOpponentName`, `ui/ui_main.c:UI_DrawPlayerLogo`, `ui/ui_main.c:UI_DrawPlayerLogoMetal`, `ui/ui_main.c:UI_DrawPlayerLogoName`, `ui/ui_main.c:UI_DrawRedBlue`, `ui/ui_main.c:UI_DrawSelectedPlayer`, `ui/ui_main.c:UI_DrawTeamMember`, `ui/ui_main.c:UI_DrawTeamName`, `ui/ui_main.c:UI_NextOpponent`, `ui/ui_main.c:UI_OpponentName_HandleKey`, `ui/ui_main.c:UI_PriorOpponent`, `ui/ui_main.c:UI_RedBlue_HandleKey`, `ui/ui_main.c:UI_SelectedPlayer_HandleKey`, `ui/ui_main.c:UI_TeamIndexFromName`, `ui/ui_main.c:UI_TeamMember_HandleKey`, `ui/ui_main.c:UI_TeamName`, `ui/ui_main.c:UI_TeamName_HandleKey`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation), [retail first frontend](jkx-systems-source-inventory.md#retail-first-frontend).
+
+### Scope presentation-third-person-alpha
+
+**Fade a model obstructing the chase view** · `presentation.third-person-alpha`
+
+A per-frame opacity decision supplements camera clipping and idEntity::Present.
+
+- **JK2SP** · uncertain · inspect CG_CalcViewValues and camera overrides to establish whether it can fade a model obstructing the chase view.
+- **JK2MP** · uncertain · inspect CG_CalcViewValues and camera overrides to establish whether it can fade a model obstructing the chase view.
+- **JK3SP** · uncertain · inspect CG_CalcViewValues and camera overrides to establish whether it can fade a model obstructing the chase view.
+- **JK3MP** · applies · CG_CheckThirdPersonAlpha - Adjust the local character or vehicle transparency when it obstructs third-person viewing. `cgame/cg_players.c:CG_CheckThirdPersonAlpha`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-third-person-camera
+
+**Clip and damp the third-person camera** · `presentation.third-person-camera`
+
+Chase eye and target movement follow viewpoint selection in CalculateRenderView.
+
+- **JK2SP** · applies · CG_OffsetThirdPersonView - Construct the chase target and eye, reset damping on discontinuity and clip camera movement against the scene. `cgame/cg_view.cpp:CG_CalcIdealThirdPersonViewLocation`, `cgame/cg_view.cpp:CG_CalcIdealThirdPersonViewTarget`, `cgame/cg_view.cpp:CG_OffsetThirdPersonView`, `cgame/cg_view.cpp:CG_ResetThirdPersonViewDamp`, `cgame/cg_view.cpp:CG_UpdateThirdPersonCameraDamp`, `cgame/cg_view.cpp:CG_UpdateThirdPersonTargetDamp`
+- **JK2MP** · applies · CG_OffsetThirdPersonView - Construct the chase target and eye, reset damping on discontinuity and clip camera movement against the scene. `cgame/cg_view.c:CG_CalcIdealThirdPersonViewLocation`, `cgame/cg_view.c:CG_CalcIdealThirdPersonViewTarget`, `cgame/cg_view.c:CG_OffsetThirdPersonView`, `cgame/cg_view.c:CG_ResetThirdPersonViewDamp`, `cgame/cg_view.c:CG_UpdateThirdPersonCameraDamp`, `cgame/cg_view.c:CG_UpdateThirdPersonTargetDamp`
+- **JK3SP** · applies · CG_OffsetThirdPersonView - Construct the chase target and eye, reset damping on discontinuity and clip camera movement against the scene. `cgame/cg_view.cpp:CG_CalcIdealThirdPersonViewLocation`, `cgame/cg_view.cpp:CG_CalcIdealThirdPersonViewTarget`, `cgame/cg_view.cpp:CG_OffsetThirdPersonView`, `cgame/cg_view.cpp:CG_ResetThirdPersonViewDamp`, `cgame/cg_view.cpp:CG_UpdateThirdPersonCameraDamp`, `cgame/cg_view.cpp:CG_UpdateThirdPersonTargetDamp`
+- **JK3MP** · applies · CG_OffsetThirdPersonView - Construct the chase target and eye, reset damping on discontinuity and clip camera movement against the scene. `cgame/cg_view.c:CG_CalcIdealThirdPersonViewLocation`, `cgame/cg_view.c:CG_CalcIdealThirdPersonViewTarget`, `cgame/cg_view.c:CG_OffsetThirdPersonView`, `cgame/cg_view.c:CG_ResetThirdPersonViewDamp`, `cgame/cg_view.c:CG_UpdateThirdPersonCameraDamp`, `cgame/cg_view.c:CG_UpdateThirdPersonTargetDamp`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-transient-fade
+
+**Animate transient models and puffs** · `presentation.transient-fade`
+
+Local entity travel, scale and fade differ from primitive envelopes in BSE.
+
+- **JK2SP** · applies · CG_AddFadeModel - Scale and fade local models or puffs using remaining duration and optional travel. `cgame/cg_localents.cpp:CG_AddFadeModel`, `cgame/cg_localents.cpp:CG_AddFadeRGB`, `cgame/cg_localents.cpp:CG_AddFadeScaleModel`, `cgame/cg_localents.cpp:CG_AddPuff`
+- **JK2MP** · applies · CG_AddFadeRGB - Scale and fade local models or puffs using remaining duration and optional travel. `cgame/cg_localents.c:CG_AddFadeRGB`, `cgame/cg_localents.c:CG_AddFadeScaleModel`, `cgame/cg_localents.c:CG_AddFallScaleFade`, `cgame/cg_localents.c:CG_AddMoveScaleFade`, `cgame/cg_localents.c:CG_AddPuff`, `cgame/cg_localents.c:CG_AddScaleFade`
+- **JK3SP** · applies · CG_AddFadeModel - Scale and fade local models or puffs using remaining duration and optional travel. `cgame/cg_localents.cpp:CG_AddFadeModel`, `cgame/cg_localents.cpp:CG_AddFadeRGB`, `cgame/cg_localents.cpp:CG_AddFadeScaleModel`, `cgame/cg_localents.cpp:CG_AddPuff`
+- **JK3MP** · applies · CG_AddFadeRGB - Scale and fade local models or puffs using remaining duration and optional travel. `cgame/cg_localents.c:CG_AddFadeRGB`, `cgame/cg_localents.c:CG_AddFadeScaleModel`, `cgame/cg_localents.c:CG_AddFallScaleFade`, `cgame/cg_localents.c:CG_AddMoveScaleFade`, `cgame/cg_localents.c:CG_AddPuff`, `cgame/cg_localents.c:CG_AddScaleFade`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-transport-shell
+
+**Draw a pulsating transport shell** · `presentation.transport-shell`
+
+A conditional overlay follows base submission independently of powerup icons or actual transport.
+
+- **JK2SP** · applies · CG_AddRefEntWithTransportEffect - Add the conditional pulsating overlay after submitting the base actor or object. `cgame/cg_ents.cpp:CG_AddRefEntWithTransportEffect`
+- **JK2MP** · uncertain · inspect local effects and renderer callbacks to establish whether it can draw a pulsating transport shell.
+- **JK3SP** · applies · CG_AddRefEntWithTransportEffect - Add the conditional pulsating overlay after submitting the base actor or object. `cgame/cg_ents.cpp:CG_AddRefEntWithTransportEffect`
+- **JK3MP** · uncertain · inspect local effects and renderer callbacks to establish whether it can draw a pulsating transport shell.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-turret-aim
+
+**Smooth turret orientation on the client** · `presentation.turret-aim`
+
+Visible turret bone motion differs from authoritative firing and mounted camera constraints.
+
+- **JK2SP** · uncertain · check visible turret angle interpolation independently of server tracking.
+- **JK2MP** · applies · CreepToPosition - Interpolate visible turret angles toward the target and update its client Ghoul2 pose. `cgame/cg_turret.c:CreepToPosition`, `cgame/cg_turret.c:TurretClientRun`
+- **JK3SP** · uncertain · check visible turret angle interpolation independently of server tracking.
+- **JK3MP** · applies · CreepToPosition - Interpolate visible turret angles toward the target and update its client Ghoul2 pose. `cgame/cg_turret.c:CreepToPosition`, `cgame/cg_turret.c:TurretClientRun`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-ui-settings
+
+**Apply staged UI settings** · `presentation.ui-settings`
+
+Native Q4 cvar synchronization and reset differ from reacting to changes in the game client.
+
+- **JK2SP** · uncertain · check campaign UI callbacks to establish whether it can apply staged ui settings.
+- **JK2MP** · applies · UI_DrawGLInfo - Synchronize staged UI variables with engine settings and defaults. Native Q4 settings remain a comparison target. `ui/ui_main.c:UI_DrawGLInfo`, `ui/ui_main.c:UI_GetVideoSetup`, `ui/ui_main.c:UI_RegisterCvars`, `ui/ui_main.c:UI_Update`, `ui/ui_main.c:UI_UpdateCvars`, `ui/ui_main.c:UI_UpdateVideoSetup`
+- **JK3SP** · applies · UI_CheckVid1Data - Synchronize staged UI variables with engine settings and defaults. Native Q4 settings remain a comparison target. `ui/ui_main.cpp:UI_CheckVid1Data`, `ui/ui_main.cpp:UI_DrawGLInfo`, `ui/ui_main.cpp:UI_GetVideoSetup`, `ui/ui_main.cpp:UI_RegisterCvars`, `ui/ui_main.cpp:UI_ResetDefaults`, `ui/ui_main.cpp:UI_Update`, `ui/ui_main.cpp:UI_UpdateCvars`, `ui/ui_main.cpp:UI_UpdateVideoSetup`
+- **JK3MP** · applies · UI_RegisterCvars - Synchronize staged UI variables with engine settings and defaults. Native Q4 settings remain a comparison target. `ui/ui_cvar.c:UI_RegisterCvars`, `ui/ui_cvar.c:UI_UpdateCvars`, `ui/ui_main.c:UI_DrawGLInfo`, `ui/ui_main.c:UI_GetVideoSetup`, `ui/ui_main.c:UI_Update`, `ui/ui_main.c:UI_UpdateVideoSetup`
+
+Discovery evidence in [retail first frontend](jkx-systems-source-inventory.md#retail-first-frontend).
+
+### Scope presentation-unavailable-pickup
+
+**Desaturate unusable pickups** · `presentation.unavailable-pickup`
+
+Player eligibility affects model tint independently of pickup grant or model pose.
+
+- **JK2SP** · uncertain · inspect CG_Item for viewer-dependent pickup desaturation.
+- **JK2MP** · applies · CG_GreyItem - Desaturate a pickup that cannot benefit the observing Force alignment or state. `cgame/cg_ents.c:CG_GreyItem`
+- **JK3SP** · uncertain · inspect CG_Item for viewer-dependent pickup desaturation.
+- **JK3MP** · applies · CG_GreyItem - Desaturate a pickup that cannot benefit the observing Force alignment or state. `cgame/cg_ents.c:CG_GreyItem`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-use-hint
+
+**Indicate an available interaction** · `presentation.use-hint`
+
+Use eligibility drives an icon separately from reticle classification or activation.
+
+- **JK2SP** · uncertain · inspect CG_Draw2D and actor submission to establish whether it can indicate an available interaction.
+- **JK2MP** · uncertain · inspect CG_Draw2D and actor submission to establish whether it can indicate an available interaction.
+- **JK3SP** · applies · CG_UseIcon - Display a use indicator only when CanUseInfrontOf reports an interactable entity. `cgame/cg_draw.cpp:CG_UseIcon`
+- **JK3MP** · uncertain · inspect CG_Draw2D and actor submission to establish whether it can indicate an available interaction.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-vehicle-brackets
+
+**Mark vehicle targets and lead points** · `presentation.vehicle-brackets`
+
+Vehicle eligibility and motion control bracket projection independently of gauges or radar.
+
+- **JK2SP** · excluded · the Outcast walker path lacks Academy vehicleInfo weapon and component data.
+- **JK2MP** · excluded · the Outcast walker path lacks Academy vehicleInfo weapon and component data.
+- **JK3SP** · uncertain · trace vehicle targeting in CG_Draw2D separately from ordinary reticle projection.
+- **JK3MP** · applies · CG_CheckTargetVehicle - Validate target vehicle, project its screen position and draw target brackets or dotted lead line. `cgame/cg_draw.c:CG_BracketEntity`, `cgame/cg_draw.c:CG_CheckTargetVehicle`, `cgame/cg_draw.c:CG_DottedLine`, `cgame/cg_draw.c:CG_DrawBracketedEntities`, `cgame/cg_ents.c:CG_AddBracketedEnt`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-vehicle-droid
+
+**Place a droid on its vehicle** · `presentation.vehicle-droid`
+
+A vehicle-specific mount determines the droid pose beyond generic joint composition.
+
+- **JK2SP** · excluded · the Outcast walker path lacks Academy vehicleInfo weapon and component data.
+- **JK2MP** · excluded · the Outcast walker path lacks Academy vehicleInfo weapon and component data.
+- **JK3SP** · uncertain · inspect CG_Player and model attachment paths to establish whether it can place a droid on its vehicle.
+- **JK3MP** · applies · CG_VehicleAttachDroidUnit - Position the attached droid using the vehicle mount transform. `cgame/cg_players.c:CG_VehicleAttachDroidUnit`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-vehicle-fire
+
+**Select a vehicle muzzle effect** · `presentation.vehicle-fire`
+
+Vehicle weapon indices choose the firing joint independently of player WeaponPresentation.
+
+- **JK2SP** · excluded · the Outcast walker path lacks Academy vehicleInfo weapon and component data.
+- **JK2MP** · excluded · the Outcast walker path lacks Academy vehicleInfo weapon and component data.
+- **JK3SP** · uncertain · inspect CG_Player and model attachment paths to establish whether it can select a vehicle muzzle effect.
+- **JK3MP** · applies · CG_VehMuzzleFireFX - Resolve the correct vehicle muzzle and submit the fire cue on a weapon event. `cgame/cg_event.c:CG_CalcVehMuzzle`, `cgame/cg_event.c:CG_VehMuzzleFireFX`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-vehicle-fx
+
+**Attach exhaust and vehicle damage cues** · `presentation.vehicle-fx`
+
+Vehicle state selects continuous emissions apart from health meters and detached debris.
+
+- **JK2SP** · excluded · the Outcast walker path lacks Academy vehicleInfo weapon and component data.
+- **JK2MP** · excluded · the Outcast walker path lacks Academy vehicleInfo weapon and component data.
+- **JK3SP** · applies · CG_BoltedEffects - Choose attached vehicle damage or exhaust cues using current vehicle state rather than HUD health. `cgame/cg_players.cpp:CG_BoltedEffects`
+- **JK3MP** · applies · CG_VehicleEffects - Choose attached vehicle damage or exhaust cues using current vehicle state rather than HUD health. `cgame/cg_players.c:CG_VehicleEffects`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-vehicle-impact
+
+**Resolve vehicle weapon impact visuals** · `presentation.vehicle-impact`
+
+The originating mounted weapon selects effect media independently of impact damage.
+
+- **JK2SP** · excluded · the Outcast walker path lacks Academy vehicleInfo weapon and component data.
+- **JK2MP** · excluded · the Outcast walker path lacks Academy vehicleInfo weapon and component data.
+- **JK3SP** · applies · CG_VehicleWeaponImpact - Choose the mounted projectile impact effect from the originating vehicle weapon data. `cgame/cg_weapons.cpp:CG_VehicleWeaponImpact`
+- **JK3MP** · applies · CG_VehicleWeaponImpact - Choose the mounted projectile impact effect from the originating vehicle weapon data. `cgame/cg_weapons.c:CG_VehicleWeaponImpact`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-vehicle-shield
+
+**Gate vehicle shield overlays** · `presentation.vehicle-shield`
+
+Vehicle visibility and hit age differ from absorbing damage or showing a player shield impact.
+
+- **JK2SP** · excluded · the Outcast walker path lacks Academy vehicleInfo weapon and component data.
+- **JK2MP** · excluded · the Outcast walker path lacks Academy vehicleInfo weapon and component data.
+- **JK3SP** · uncertain · inspect CG_Player and model attachment paths to establish whether it can gate vehicle shield overlays.
+- **JK3MP** · applies · CG_VehicleShouldDrawShields - Determine whether vehicle shield feedback is still due and visible before drawing it. `cgame/cg_players.c:CG_VehicleShouldDrawShields`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-view-border
+
+**Fill the unused viewport border** · `presentation.view-border`
+
+Native viewport sizing differs from choosing FOV or drawing a single HUD image.
+
+- **JK2SP** · applies · CG_TileClear - Tile the uncovered region when the player chooses a viewport smaller than the screen. `cgame/cg_drawtools.cpp:CG_TileClear`, `cgame/cg_drawtools.cpp:CG_TileClearBox`
+- **JK2MP** · applies · CG_TileClear - Tile the uncovered region when the player chooses a viewport smaller than the screen. `cgame/cg_drawtools.c:CG_TileClear`, `cgame/cg_drawtools.c:CG_TileClearBox`
+- **JK3SP** · applies · CG_TileClear - Tile the uncovered region when the player chooses a viewport smaller than the screen. `cgame/cg_drawtools.cpp:CG_TileClear`, `cgame/cg_drawtools.cpp:CG_TileClearBox`
+- **JK3MP** · applies · CG_TileClear - Tile the uncovered region when the player chooses a viewport smaller than the screen. `cgame/cg_drawtools.c:CG_TileClear`, `cgame/cg_drawtools.c:CG_TileClearBox`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-view-weapon-motion
+
+**Offset the first-person weapon model** · `presentation.view-weapon-motion`
+
+Weapon bob differs from CalculateRenderView eye displacement and projectile launch origin.
+
+- **JK2SP** · applies · CG_CalculateWeaponPosition - Offset the first-person weapon for movement and view changes without changing launch direction. `cgame/cg_weapons.cpp:CG_CalculateWeaponPosition`
+- **JK2MP** · applies · CG_CalculateWeaponPosition - Offset the first-person weapon for movement and view changes without changing launch direction. `cgame/cg_weapons.c:CG_CalculateWeaponPosition`
+- **JK3SP** · applies · CG_CalculateWeaponPosition - Offset the first-person weapon for movement and view changes without changing launch direction. `cgame/cg_weapons.cpp:CG_CalculateWeaponPosition`
+- **JK3MP** · applies · CG_CalculateWeaponPosition - Offset the first-person weapon for movement and view changes without changing launch direction. `cgame/cg_weapons.c:CG_CalculateWeaponPosition`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-voice-menu-timeout
+
+**Expire the voice response menu** · `presentation.voice-menu-timeout`
+
+An inactivity deadline restores console offset independently of voice queue throttling.
+
+- **JK2SP** · excluded · campaign dialogue has no player voice response menu.
+- **JK2MP** · applies · CG_DrawTimedMenus - Close the voice menu and reset console offset after 2500 ms of inactivity. `cgame/cg_draw.c:CG_DrawTimedMenus`, `cgame/cg_newDraw.c:CG_ShowResponseHead`
+- **JK3SP** · excluded · campaign dialogue has no player voice response menu.
+- **JK3MP** · applies · CG_DrawTimedMenus - Close the voice menu and reset console offset after 2500 ms of inactivity. `cgame/cg_draw.c:CG_DrawTimedMenus`, `cgame/cg_newDraw.c:CG_ShowResponseHead`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-voice-taunt
+
+**Choose praise and insult voice commands** · `presentation.voice-taunt`
+
+Request-specific phrase selection precedes addressing the recipient or playing buffered audio.
+
+- **JK2SP** · excluded · campaign NPC taunts do not route player chat commands.
+- **JK2MP** · applies · CG_TauntDeathInsult_f - Select an authored voice command for a particular praise or insult request. `cgame/cg_consolecmds.c:CG_TauntDeathInsult_f`, `cgame/cg_consolecmds.c:CG_TauntGauntlet_f`, `cgame/cg_consolecmds.c:CG_TauntKillInsult_f`, `cgame/cg_consolecmds.c:CG_TauntPraise_f`, `cgame/cg_consolecmds.c:CG_TauntTaunt_f`
+- **JK3SP** · excluded · campaign NPC taunts do not route player chat commands.
+- **JK3MP** · uncertain · inspect UI command registration to establish whether it can choose praise and insult voice commands.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-walker-yaw
+
+**Turn walker legs toward locomotion** · `presentation.walker-yaw`
+
+AT-ST stance limits differ from ordinary spine aim and vehicle movement physics.
+
+- **JK2SP** · applies · CG_ATSTLegsYaw - Turn walker legs toward locomotion using AT-ST yaw constraints rather than ordinary humanoid swing. `cgame/cg_players.cpp:CG_ATSTLegsYaw`
+- **JK2MP** · applies · CG_SwingAnglesATST - Turn walker legs toward locomotion using AT-ST yaw constraints rather than ordinary humanoid swing. `cgame/cg_players.c:CG_SwingAnglesATST`
+- **JK3SP** · applies · CG_ATSTLegsYaw - Turn walker legs toward locomotion using AT-ST yaw constraints rather than ordinary humanoid swing. `cgame/cg_players.cpp:CG_ATSTLegsYaw`
+- **JK3MP** · uncertain · inspect CG_Player and model attachment paths to establish whether it can turn walker legs toward locomotion.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-weapon-media
+
+**Bind weapon visuals and effect callbacks** · `presentation.weapon-media`
+
+Media setup precedes WeaponPresentation charge and discharge. Map graphics cover broader resources.
+
+- **JK2SP** · applies · CG_RegisterWeapon resolves weapon models and client effect dependencies. `cgame/cg_weapons.cpp:CG_RegisterItemVisuals`, `cgame/cg_weapons.cpp:CG_RegisterWeapon`
+- **JK2MP** · applies · CG_RegisterWeapon - Resolve weapon and matching ammo presentation assets and weapon-specific effect callbacks during MP registration. `cgame/cg_weaponinit.c:CG_RegisterWeapon`, `cgame/cg_weapons.c:CG_RegisterItemVisuals`
+- **JK3SP** · applies · CG_RegisterWeapon resolves weapon models and client effect dependencies. `cgame/cg_weapons.cpp:CG_RegisterItemVisuals`, `cgame/cg_weapons.cpp:CG_RegisterWeapon`
+- **JK3MP** · applies · CG_RegisterWeapon - Resolve weapon and matching ammo presentation assets and weapon-specific effect callbacks during MP registration. `cgame/cg_weaponinit.c:CG_RegisterWeapon`, `cgame/cg_weapons.c:CG_RegisterItemVisuals`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-weapon-pose
+
+**Translate torso frames into weapon poses** · `presentation.weapon-pose`
+
+View-model animation differs from advancing the body pose or positioning the weapon.
+
+- **JK2SP** · applies · CG_MapTorsoToWeaponFrame - Map the actor torso frame into view-weapon animation frames. `cgame/cg_weapons.cpp:CG_MapTorsoToWeaponFrame`
+- **JK2MP** · applies · CG_MapTorsoToWeaponFrame - Map the actor torso frame into view-weapon animation frames. `cgame/cg_weapons.c:CG_MapTorsoToWeaponFrame`
+- **JK3SP** · applies · CG_MapTorsoToWeaponFrame - Map the actor torso frame into view-weapon animation frames. `cgame/cg_weapons.cpp:CG_MapTorsoToWeaponFrame`
+- **JK3MP** · applies · CG_MapTorsoToWeaponFrame - Map the actor torso frame into view-weapon animation frames. `cgame/cg_weapons.c:CG_MapTorsoToWeaponFrame`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-weather-command
+
+**Forward authored weather commands** · `presentation.weather-command`
+
+Client parsing supplies renderer world effects independently of local particle area setup.
+
+- **JK2SP** · uncertain · inspect weather configstrings and renderer command dispatch.
+- **JK2MP** · uncertain · inspect weather configstrings and renderer command dispatch.
+- **JK3SP** · uncertain · inspect weather configstrings and renderer command dispatch.
+- **JK3MP** · applies · CG_ParseWeatherEffect - Pass a configured weather command to renderer world effects after removing its protocol prefix. `cgame/cg_main.c:CG_ParseWeatherEffect`, `cgame/cg_spawn.c:SP_misc_weather_zone`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-world-sound
+
+**Emit sound at a fixed world point** · `presentation.world-sound`
+
+A supplied position differs from following an actor emitter through StartSound.
+
+- **JK2SP** · applies · G_SoundAtSpot - World-space sounds use the supplied origin independently of moving actor emitters. `game/g_utils.cpp:G_SoundAtSpot`
+- **JK2MP** · applies · G_SoundAtLoc - World-space sounds use the supplied origin independently of moving actor emitters. `game/g_utils.c:G_SoundAtLoc`
+- **JK3SP** · applies · G_SoundAtSpot - World-space sounds use the supplied origin independently of moving actor emitters. `game/g_utils.cpp:G_SoundAtSpot`
+- **JK3MP** · applies · G_SoundAtLoc - World-space sounds use the supplied origin independently of moving actor emitters. `game/g_utils.c:G_SoundAtLoc`
+
+Discovery evidence in [retail first lifecycle](jkx-systems-source-inventory.md#retail-first-lifecycle).
+
+### Scope presentation-world-speaker
+
+**Randomize speaker retrigger times** · `presentation.world-speaker`
+
+Autonomous wait and variance differ from explicit mission loop commands and sound positioning.
+
+- **JK2SP** · applies · CG_Speaker - Choose the next automatic speaker playback from wait and random parameters. `cgame/cg_ents.cpp:CG_Speaker`
+- **JK2MP** · applies · CG_Speaker - Choose the next automatic speaker playback from wait and random parameters. `cgame/cg_ents.c:CG_Speaker`
+- **JK3SP** · applies · CG_Speaker - Choose the next automatic speaker playback from wait and random parameters. `cgame/cg_ents.cpp:CG_Speaker`
+- **JK3MP** · applies · CG_Speaker - Choose the next automatic speaker playback from wait and random parameters. `cgame/cg_ents.c:CG_Speaker`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-zoom-command
+
+**Record manual zoom transitions** · `presentation.zoom-command`
+
+Zoom time changes precede view interpolation. Handler registration in Outcast MP remains unresolved.
+
+- **JK2SP** · uncertain · verify manual zoom command registration independently from optics toggling.
+- **JK2MP** · applies · CG_ZoomDown_f and CG_ZoomUp_f record time. Active registration remains unverified. `cgame/cg_view.c:CG_ZoomDown_f`, `cgame/cg_view.c:CG_ZoomUp_f`
+- **JK3SP** · uncertain · verify manual zoom command registration independently from optics toggling.
+- **JK3MP** · uncertain · verify manual zoom command registration independently from optics toggling.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope presentation-zoom-mask
+
+**Draw active scopes and binocular masks** · `presentation.zoom-mask`
+
+Magnification changes visible overlays independently of accepting a zoom request or adjusting fog.
+
+- **JK2SP** · applies · CG_DrawZoomMask - Render scope or binocular overlays by active zoom state and magnification, distinct from goggles inventory ownership. `cgame/cg_draw.cpp:CG_DrawBinocularNumbers`, `cgame/cg_draw.cpp:CG_DrawZoomMask`
+- **JK2MP** · applies · CG_DrawZoomMask - Render scope or binocular overlays by active zoom state and magnification, distinct from goggles inventory ownership. `cgame/cg_draw.c:CG_DrawZoomMask`
+- **JK3SP** · applies · CG_DrawZoomMask - Render scope or binocular overlays by active zoom state and magnification, distinct from goggles inventory ownership. `cgame/cg_draw.cpp:CG_DrawBinocularNumbers`, `cgame/cg_draw.cpp:CG_DrawZoomMask`
+- **JK3MP** · applies · CG_DrawZoomMask - Render scope or binocular overlays by active zoom state and magnification, distinct from goggles inventory ownership. `cgame/cg_draw.c:CG_DrawZoomMask`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
