@@ -45,7 +45,7 @@ private:
 							 bool firstPerson, idActor &actor, int viewID );
 	void PresentTrail( const idVec3 &base, const idVec3 &tip, const idMaterial *material, const idVec3 &tint,
 					   idActor &actor, int viewID, bool active );
-	qhandle_t			 bladeHandles[ jkx::SABER_BLADE_PARTS ] = { -1, -1, -1, -1 };
+	qhandle_t			 bladeHandles[ jkx::SABER_BLADE_PARTS ] = { -1, -1, -1 };
 	qhandle_t			 bladeLightHandle						= -1;
 	idRenderModel		*haloModel								= NULL;
 	float				 haloModelScale							= 0.0f;

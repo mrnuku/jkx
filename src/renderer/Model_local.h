@@ -856,7 +856,11 @@ private:
 */
 
 class idRenderModelBeam : public idRenderModelStatic {
+	const bool roundEnd;
+
 public:
+	explicit idRenderModelBeam( bool rounded = false ) : roundEnd( rounded ) {
+	}
 	virtual dynamicModel_t		IsDynamicModel() const;
 	virtual bool				IsLoaded();
 	virtual idRenderModel *		InstantiateDynamicModel( const struct renderEntity_s *ent, const struct viewDef_s *view, idRenderModel *cachedModel );

@@ -1,6 +1,6 @@
 # openQ4 release completion and evidence record
 
-JKX candidate. Third-person lightsaber blades now follow the hilt between movement ticks during sidesteps.
+JKX candidate. Third-person lightsaber blades now follow the hilt between movement ticks during sidesteps. Free blade tips have a rounded core and glow.
 
 JKX candidate. Yavin’s Academy pool now reflects its surroundings, with animated blue-green water on the river and falls. Refresh water materials on both Yavin maps to update an existing conversion. No lighting rebake is required.
 
