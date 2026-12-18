@@ -9221,6 +9221,186 @@
       "decision": "Outcast turret_die passes the attacker as the excluded splash target. JKX checks authored radius and damage, excludes the attacker, applies bounds-distance falloff and requires native CanDamage. This is separate from stopping tracking on death.",
       "proposal": true,
       "digest": "f9c08dadd69ac830f2995c72a52bab7e2fedb983c95b90d91cd0b57ea691364f"
+    },
+    {
+      "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::AreAllies",
+      "responsibility": "combat.campaign-team",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "31b0e6fc0006",
+      "caller": "DamageFrom and SaberAllies",
+      "decision": "Equal teams normally protect an ally. A Jedi locked onto the player as an enemy is the exception even before the team value changes.",
+      "digest": "abe278209fb66fada639f0552393b8f332f0e909ce8794c7e17ce7c1b2245610"
+    },
+    {
+      "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ReceivesAlliedHit",
+      "responsibility": "combat.campaign-team",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "7c368c593e75",
+      "caller": "idActor::Damage and RadiusDamage",
+      "decision": "Only marine Jedi hit by an actor from their own team enter the allied hit branch. Splash retains separate handling from direct provocation.",
+      "digest": "007349eb8365d75f4f95839a43d737ab5c16a3e845712e722f008dea3fa0e821"
+    },
+    {
+      "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::Killed",
+      "responsibility": "combat.death",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "2f656ea6c93c",
+      "caller": "idAI death dispatch",
+      "decision": "Force exit from a JKX mount and restore charm before the first-death guard. Academy local-player kill statistics use the restored team and count only hostile victims.",
+      "digest": "10d2971787f09feda2a1993aa9496a4052e764aa87e919ed0ae7f66831698e43"
+    },
+    {
+      "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::OnDeath",
+      "responsibility": "combat.death-drops",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "3fca9b02af00",
+      "caller": "Killed",
+      "decision": "Shadowtrooper death uncloaks the actor and spawns title-qualified Force ammo. Independently, a flying saber transfers its motion and settled state to a loose hilt before flight cleanup.",
+      "digest": "e77170430e81d7212a24e77be41491532fe350c5863407f0eb5ff11491c17b65"
+    },
+    {
+      "target": "src/game/jkx/ai/Jedi.cpp:PainOnLegsOnly",
+      "responsibility": "jedi.pain",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "5e4f5aa36c6e",
+      "caller": "PlaySaberPain",
+      "decision": "A crouch, named left or right aerial, forward aerial or cartwheel keeps the pain reaction on the legs. Eligibility precedes channel playback.",
+      "digest": "6f050ca191ed48eb6051ccceb8da2019fda9a636ca69fe213bf04a6567b1c58d"
+    },
+    {
+      "target": "src/game/jkx/jk2mp/Movement.h:KickFlipDamage",
+      "responsibility": "player.kick-flip-contact",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "d4b749db9ba2",
+      "caller": "ForceKickFlip",
+      "decision": "ClientThink_real kick strength uses the incoming speed truncated to integer units and divided by 20. Both variants debit damage before testing the surviving target.",
+      "proposal": true,
+      "digest": "734f084b121bd27a4a3ed8f401042508765dc49b98cf5f2c529f0e26ad45d255"
+    },
+    {
+      "target": "src/game/jkx/jk2mp/Movement.h:KickFlipKnockdown",
+      "responsibility": "player.kick-flip-contact",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "d4b749db9ba2",
+      "caller": "ForceKickFlip",
+      "decision": "Only a surviving target without an active knockdown rolls one through ten. One through three request knockdown. Impact sound still draws on a lethal hit.",
+      "proposal": true,
+      "digest": "30e73a6e10b162a2d9dab91b67ddac0ad248a61cb3f37dc5b3b012e38e38b68c"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/force/Policy.h:RageDamage",
+      "responsibility": "force.rage",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "b676d69ca601",
+      "caller": "AdjustSaberDamage",
+      "decision": "Preserve idle damage through 0.1. Above that threshold add five per active rank or halve damage in recovery.",
+      "digest": "dd42f2696b37ed3e03858b2d8c3e0b9e2e334d0247598800bed27ed9bf5bf1e4"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/force/Policy.h:ProtectDamage",
+      "responsibility": "force.protect",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "c70a3908f49f",
+      "caller": "ForceDamage",
+      "decision": "After damage eligibility filters, active Protect absorbs a one-point hit completely and rounds remaining damage up in quarters by rank.",
+      "digest": "ac928bac7acc655bc263747aa692ce6bd8aff7271c1db2fe576d8f03c8f6af61"
+    },
+    {
+      "target": "src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::BlasterDamage",
+      "responsibility": "combat.hit-region",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "5b59a981b2f7",
+      "caller": "idActor::Damage and player damage calculation",
+      "decision": "Prefer the traced impact multiplier in quarters. Without surface metadata, walk humanoid joint parents for head, extremity and leg scaling. Leave unsupported rigs unscaled.",
+      "digest": "f0eb51389c690ffb7b18225250c21db1da0e7b09c5ab2225ea75b14499deab37"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/weapon/Combat.h:StaffKnockdown",
+      "responsibility": "weapon.tusken-staff",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "0c5485b48661",
+      "caller": "StaffTrace",
+      "decision": "The Tusken branch admits a chance draw or damage above 19. The Noghri path instead requires damage above 17. Victim animation restrictions run separately.",
+      "digest": "9a6852ed9db872c94a89b85ae78964c821b5f7bf6d1d368897e198b9da072be0"
+    },
+    {
+      "target": "src/game/jkx/weapon/SaberBodyTrace.h:SaberDamageBeforeGuard",
+      "responsibility": "saber.accumulate",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "e43e60f26b34",
+      "caller": "PrepareSaberDamage",
+      "decision": "Exclude duel partners before testing guard ordering. Broken defense admits the hit, otherwise the body fraction must precede interception strictly.",
+      "digest": "95d23205ef38baab9a0e0dc0f2fb9bec977638febdb44aec52b4616f75ef2afa"
+    },
+    {
+      "target": "src/game/jkx/weapon/SaberBodyTrace.h:SaberBoundsDamage",
+      "responsibility": "saber.accumulate",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "4cb5bf49a2f6",
+      "caller": "SaberDamageForTrace",
+      "decision": "For a bounds hit starting inside, retain all travel when still inside or half on exit. Otherwise use travel after entry. Brush base damage is capped at one.",
+      "digest": "072a2bad41136ffc8994219949f1c561974201f160b3ea368259fb6191121bbf"
+    },
+    {
+      "target": "src/game/jkx/weapon/SaberMoveController.cpp:ClearDamageForEnt",
+      "responsibility": "saber.accumulate",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "04db7c5d6d14",
+      "caller": "ResolveContacts",
+      "decision": "A confirmed defense can clear accumulated damage for its own victim. Realistic combat above one bypasses that cancellation.",
+      "digest": "0ab16f9318d2a4d429c8db640b9d46a93b24573493df43de26e44935ce643364"
+    },
+    {
+      "target": "src/game/jkx/weapon/SaberMoveController.cpp:PlaySaberPainVoice",
+      "responsibility": "saber.pain-voice",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "5e4f5aa36c6e",
+      "caller": "PlayLockReaction and ResolveContacts",
+      "decision": "The painVoiceUntil deadline guards repeated sounds. Choose one of four cues in 25-point steps independently of animation admission.",
+      "proposal": true,
+      "digest": "03fd117f9d6587963be77b01c767498f361c7f9c12ca7a870adb7602848fe74a"
     }
   ],
   "responsibilities": [
