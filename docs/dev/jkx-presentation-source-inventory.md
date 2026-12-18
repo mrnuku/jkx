@@ -1739,3 +1739,16 @@ Follow the client from snapshot events through view selection, rendering and fee
 - supporting `presentation.landing-fx` · JK3SP × 1 · `CG_LandingEffect`. Select surface-dependent landing effect after a qualifying impact.
 - excluded · JK3SP × 1 · `CG_LightningBolt`. The legacy Academy lightning bolt helper is inside #if 0. Other arc renderers remain separate.
 - excluded · JK3SP × 1 · `CG_DrawDataPadIconBackground`. The Academy SP datapad background stub submits no draw call.
+
+### Retail first callers
+
+These definitions already had candidate assignments. The findings below confirm only the source consumer or explain why it remains uncertain. They preserve the original comparison axes, implementation state and gameplay evidence.
+
+- mapped `presentation.bolt-flight` · JK2SP × 1, JK3SP × 1 · `FX_BlasterProjectileThink`. The SP weapon loader maps blaster_func to this CG_Missile callback. It orients the traveling effect by velocity, with an Academy EF_USE_ANGLEDELTA override.
+- mapped `presentation.bolt-flight` · JK2SP × 1, JK3SP × 1 · `FX_BryarAltProjectileThink`. The bryar_alt_func callback emits count minus one powerup layers before the base shot and scales the initial direction during the first 75 ms. This is flight feedback, independent of charging at the muzzle.
+- mapped `presentation.bolt-flight` · JK2SP × 1, JK3SP × 1 · `FX_BryarProjectileThink`. The bryar_func callback registered by g_weaponLoad derives the travel axis from the live projectile, with state trajectory and vertical fallbacks before effect submission.
+- mapped `presentation.bolt-flight` · JK2SP × 1, JK3SP × 1 · `CG_Missile`. CG_AddCEntity calls CG_Missile. Its alt_fire branch dispatches the alternate versus ordinary missileTrailFunc before missile lighting. No claim about every observer or charge state.
+- mapped `presentation.actor-health-bars` · JK3MP × 1 · `CG_DrawHealthBar`. CG_DrawCrosshair consumes the current target or vehicle maximum health and calls CG_DrawHealthBar for projected health feedback. The registered retail relationship is unresolved.
+- mapped `presentation.static-visibility` · JK3MP × 1 · `CG_DrawMiscStaticModels`. CG_DrawActive invokes the miscellaneous static-model pass with optional radius tests and R_InPVS filtering before scene submission. The registered retail relationship is unresolved.
+- mapped `presentation.brush-sound-stage` · JK3MP × 1 · `trap_AS_GetBModelSound`. TranslateSyscalls binds AS_GetBModelSound. CG_EntityEvent supplies eventParm and CG_PlayDoorLoopSound supplies CG_BMS_MID. Scope is the stage lookup transport, not stage selection by the trap. The registered retail relationship is unresolved.
+- mapped `presentation.ambient-sets` · JK3MP × 1 · `trap_S_UpdateAmbientSet`. TranslateSyscalls binds S_UpdateAmbientSet. The cg_view call supplies CS_AMBIENT_SET and cg.refdef.vieworg. The trap forwards the selected set and listener position. The registered retail relationship is unresolved.

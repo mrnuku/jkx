@@ -93,19 +93,23 @@ def classify(sm, register, index, records, mapped, reviewed):
         for symbol, rule in rules.get(variant, {}).items():
             key = sm.resolve(index, root + symbol)
             label = f"{variant}/{symbol}"
-            sm.require(key in rows and key not in seen and (not rows[key]["assigned"]
-                       or isinstance(rule, dict) and rule.get("disposition") == "unresolved")
-                       and rows[key]["disposition"] == "unresolved", f"Conflicting discovery rule {label}")
+            sm.require(key in rows and key not in seen and rows[key]["disposition"] == "unresolved",
+                       f"Conflicting discovery rule {label}")
             seen.add(key)
             sm.require(isinstance(rule, dict) and isinstance(rule.get("disposition"), str),
                        f"Invalid discovery rule {label}")
             kind = rule["disposition"]
-            extra = {"supporting": {"parent"}, "native": {"owner"}, "new": {"proposal"},
+            extra = {"mapped": {"parent"}, "supporting": {"parent"}, "native": {"owner"}, "new": {"proposal"},
                      "excluded": set(), "unresolved": set()}
             sm.require(kind in extra and rule.keys() == extra[kind] | {"disposition", "reason", "evidence"}
                        and all(isinstance(s, str) and s.strip() for s in rule.values())
                        and "#" in rule["evidence"], f"Invalid discovery rule {label}")
             sm.reference(rule["evidence"])
+            if kind == "mapped":
+                # This verifies the source role only. Never infer a four-way relationship or gameplay result.
+                sm.require(rule["parent"] in rows[key]["assigned"], f"Unassigned retail scope {label}")
+            elif kind != "unresolved":
+                sm.require(not rows[key]["assigned"], f"Conflicting discovery rule {label}")
             if kind == "supporting":
                 parent = parents.get(rule["parent"])
                 sm.require(parent and "excluded" not in parent["variants"][variant], f"Invalid parent {label}")

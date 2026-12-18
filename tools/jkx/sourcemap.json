@@ -37778,6 +37778,398 @@
       "definitions": [
         "jk3sp/cgame/cg_weapons.cpp:CG_DrawDataPadIconBackground"
       ]
+    },
+    {
+      "disposition": "mapped",
+      "reason": "MX02 covers campaign objective state. OBJ_LoadObjectiveData and OBJ_SaveObjectiveData transfer the mission_objectives array in the OBJT chunk. Scope concerns this data only, not whole-save equivalence or failure conversion.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk2sp/game/g_objectives.cpp:OBJ_LoadMissionObjectives",
+        "jk2sp/game/g_objectives.cpp:OBJ_SaveMissionObjectives",
+        "jk3sp/game/g_objectives.cpp:OBJ_LoadMissionObjectives",
+        "jk3sp/game/g_objectives.cpp:OBJ_SaveMissionObjectives"
+      ],
+      "parent": "mission.objectives"
+    },
+    {
+      "disposition": "mapped",
+      "reason": "CQuake3GameInterface::Set switches SCF_FIRE_WEAPON_NO_ANIM. NPC_BSCinematic gates direct FireWeapon by NoAnimFireDelay and resets it via NPC_AttackDebounceForWeapon. Only this consumer is in cinematic scope. ShootThink also uses the timing helper.",
+      "evidence": "jkx-mission-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk3sp/game/Q3_Interface.cpp:Q3_SetFireWeaponNoAnim"
+      ],
+      "parent": "npc.cinematic"
+    },
+    {
+      "disposition": "mapped",
+      "reason": "Academy SP ClientCommand invokes G_SetTauntAnim despite the mp-taunt ID. Free torso, legs, weapon and lock state gate the request before hilt or stance animation selection. The registered retail relationship is unresolved.",
+      "evidence": "jkx-network-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk3sp/game/g_cmds.cpp:G_SetTauntAnim"
+      ],
+      "parent": "player.mp-taunt"
+    },
+    {
+      "disposition": "mapped",
+      "reason": "G_CheckAlertEvents calls G_CheckSightEvents to filter candidates by visual range and LOS and retain the strongest sight result before comparing hearing. Academy ground-only behavior requires separate verification.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk2sp/game/NPC_senses.cpp:G_CheckSightEvents",
+        "jk3sp/game/NPC_senses.cpp:G_CheckSightEvents"
+      ],
+      "parent": "npc.alert-pool"
+    },
+    {
+      "disposition": "mapped",
+      "reason": "G_CheckAlertEvents independently obtains a hearing candidate by sound radius, hearing range and conditional LOS. The caller handles the final sound versus sight comparison.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk2sp/game/NPC_senses.cpp:G_CheckSoundEvents",
+        "jk3sp/game/NPC_senses.cpp:G_CheckSoundEvents"
+      ],
+      "parent": "npc.alert-pool"
+    },
+    {
+      "disposition": "mapped",
+      "reason": "The sight-result branch in G_CheckAlertEvents adds the renderer lighting sample at the event to its authored extra light. N09 links this to alert perception, separately from enemy acquisition.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk2sp/game/NPC_senses.cpp:G_GetLightLevel",
+        "jk3sp/game/NPC_senses.cpp:G_GetLightLevel"
+      ],
+      "parent": "npc.alert-pool"
+    },
+    {
+      "disposition": "mapped",
+      "reason": "NPC_RunBehavior and NPC_BehaviorSet_Default reach NPC_BSCinematic. Scripted fire, movement goal and watch target are serviced under this behavior rather than ordinary tactical selection.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk3sp/game/NPC_behavior.cpp:NPC_BSCinematic"
+      ],
+      "parent": "npc.cinematic"
+    },
+    {
+      "disposition": "mapped",
+      "reason": "CQuake3GameInterface::Set switches SCF_FIRE_WEAPON_NO_ANIM. NPC_BSCinematic gates direct FireWeapon by NoAnimFireDelay and resets it via NPC_AttackDebounceForWeapon. Only this consumer is in cinematic scope. ShootThink also uses the timing helper.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk3sp/game/NPC_combat.cpp:NPC_AttackDebounceForWeapon"
+      ],
+      "parent": "npc.cinematic"
+    },
+    {
+      "disposition": "unresolved",
+      "reason": "Existing animation-library evidence describes BG_ParseAnimationFile forwarding only. In codemp/game/NPC_stats.c both precache calls are under #if 0 and the legsModel call is block-commented. Find an active binding path before counting the wrapper. The registered relationship is unresolved.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk3mp/game/NPC_stats.c:G_ParseAnimFileSet"
+      ]
+    },
+    {
+      "disposition": "unresolved",
+      "reason": "G_RememberAlertEvent rejects duplicate and self events after ranking, writes lastAlertID and registers danger through NAV::RegisterDangerSense. The current alert-pool outcome only ranks the two senses. Resolve downstream memory and routing ownership separately.",
+      "evidence": "jkx-npc-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk3sp/game/NPC_senses.cpp:G_RememberAlertEvent"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "reason": "PmoveSingle calls PM_Animate. Gesture requires free torso, legs, weapon and hand state before HANDEXTEND_TAUNT, a one-second deadline and EV_TAUNT. This verifies the source scope only. The registered retail relationship is unresolved.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk2mp/game/bg_pmove.c:PM_Animate"
+      ],
+      "parent": "player.mp-taunt"
+    },
+    {
+      "disposition": "mapped",
+      "reason": "PM_WeaponLightsaber consumes the bounce predicate for B1 and D1 ranges ending at BL. Do not equate that overlap to all deflections.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk2sp/game/bg_panimate.cpp:PM_SaberInBounce",
+        "jk3sp/game/bg_panimate.cpp:PM_SaberInBounce"
+      ],
+      "parent": "saber.phase"
+    },
+    {
+      "disposition": "mapped",
+      "reason": "PM_SetSaberMove and G_ReflectMissile use the idle set NONE, READY, DRAW and PUTAWAY to distinguish non-cut phases.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk2sp/game/bg_panimate.cpp:PM_SaberInIdle",
+        "jk3sp/game/bg_panimate.cpp:PM_SaberInIdle"
+      ],
+      "parent": "saber.phase"
+    },
+    {
+      "disposition": "mapped",
+      "reason": "PM_SetSaberMove and Jedi_AttackDecide consume the K1 knockaway range independently of ordinary parry.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk2sp/game/bg_panimate.cpp:PM_SaberInKnockaway",
+        "jk3sp/game/bg_panimate.cpp:PM_SaberInKnockaway"
+      ],
+      "parent": "saber.phase"
+    },
+    {
+      "disposition": "mapped",
+      "reason": "PM_SetSaberMove and Jedi_AttackDecide recognize the five directional PARRY values separately from missile reflection.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk2sp/game/bg_panimate.cpp:PM_SaberInParry",
+        "jk3sp/game/bg_panimate.cpp:PM_SaberInParry"
+      ],
+      "parent": "saber.phase"
+    },
+    {
+      "disposition": "mapped",
+      "reason": "PM_SetSaberMove distinguishes REFLECT_UP through REFLECT_LL. Academy also consults this range in interruption checks.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk2sp/game/bg_panimate.cpp:PM_SaberInReflect",
+        "jk3sp/game/bg_panimate.cpp:PM_SaberInReflect"
+      ],
+      "parent": "saber.phase"
+    },
+    {
+      "disposition": "mapped",
+      "reason": "Outcast PM_SaberInTransitionAny and G_CheckForStrongAttackMomentum call PM_SaberInReturn. Both bounds are LS_R_TL2BR, unlike the wider Academy test. This is a scope match only.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk2sp/game/bg_panimate.cpp:PM_SaberInReturn"
+      ],
+      "parent": "saber.phase"
+    },
+    {
+      "disposition": "mapped",
+      "reason": "PM_SetSaberMove and PM_NPCSaberAttackFromQuad consume the special-move switch. Academy adds moves including roll stab. The phase classification does not establish special availability.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk2sp/game/bg_panimate.cpp:PM_SaberInSpecial",
+        "jk3sp/game/bg_panimate.cpp:PM_SaberInSpecial"
+      ],
+      "parent": "saber.phase"
+    },
+    {
+      "disposition": "mapped",
+      "reason": "PM_SaberInTransitionAny and PM_TryRoll check the start range LS_S_TL2BR through LS_S_T2B before applying their own movement rules.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk2sp/game/bg_panimate.cpp:PM_SaberInStart",
+        "jk3sp/game/bg_panimate.cpp:PM_SaberInStart"
+      ],
+      "parent": "saber.phase"
+    },
+    {
+      "disposition": "mapped",
+      "reason": "G_SetG2PlayerModel and G_DriveATST enter this binding routine. It invalidates bolt handles and consults G_StandardHumanoid before installing head and cervical bolts. The registered retail relationship is unresolved.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk2sp/game/g_client.cpp:G_SetG2PlayerModelInfo"
+      ],
+      "parent": "player.humanoid-binding"
+    },
+    {
+      "disposition": "mapped",
+      "reason": "PM_SaberLocked and PM_SaberBlocking translate the defending parry to an H1 reaction. The upper parry randomizes between top and bottom, while READY selects bottom.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk3sp/game/bg_panimate.cpp:PM_BrokenParryForParry"
+      ],
+      "parent": "saber.broken-response"
+    },
+    {
+      "disposition": "mapped",
+      "reason": "PM_WeaponLightsaber and PM_SaberLocked request PM_SaberAnimTransitionMove to insert a move between the current pose and intended cut when needed.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk3sp/game/bg_panimate.cpp:PM_SaberAnimTransitionMove"
+      ],
+      "parent": "saber.chain-link"
+    },
+    {
+      "disposition": "mapped",
+      "reason": "PM_SaberBlocking and WP_GetSaberDeflectionAngle use startQuad to choose B1 recoil, including the bottom-to-bottom-right fallback.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk3sp/game/bg_panimate.cpp:PM_SaberBounceForAttack"
+      ],
+      "parent": "saber.bounce"
+    },
+    {
+      "disposition": "mapped",
+      "reason": "Academy PM_SaberCanInterruptMove checks the deflection range through LS_D1_B_ independently of the shorter bounce overlap.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk3sp/game/bg_panimate.cpp:PM_SaberInDeflect"
+      ],
+      "parent": "saber.phase"
+    },
+    {
+      "disposition": "mapped",
+      "reason": "Academy PM_SaberInTransitionAny and PM_WeaponLightsaber accept return moves through LS_R_T2B. Outcast uses a single matching value.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk3sp/game/bg_panimate.cpp:PM_SaberInReturn"
+      ],
+      "parent": "saber.phase"
+    },
+    {
+      "disposition": "mapped",
+      "reason": "The inclusive LS_T1_BR__R through LS_T1_BL__L predicate feeds PM_SaberInTransitionAny, PM_SaberCanInterruptMove and PM_WeaponLightsaber. It is also a supporting predicate for saber.phase, not an extra action.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk3sp/game/bg_panimate.cpp:PM_SaberInTransition"
+      ],
+      "parent": "saber.transition"
+    },
+    {
+      "disposition": "mapped",
+      "reason": "G_CheckClampUcmd retries G_FixMins after jump attack hull changes. A traced clearance test restores default mins or leads to a crouched fallback. The registered retail relationship is unresolved.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk3sp/game/g_active.cpp:G_FixMins"
+      ],
+      "parent": "player.jump-attack-hull"
+    },
+    {
+      "disposition": "unresolved",
+      "reason": "M021 groups both break helpers. WP_SaberDamageTrace maps the attacking startQuad to LS_V1 variants here. The registered broken-response outcome only covers a defending quadrant mapped to LS_H1. Separate attacker recoil or identify its owning outcome.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk2sp/game/bg_panimate.cpp:PM_BrokenParryForAttack",
+        "jk3sp/game/bg_panimate.cpp:PM_BrokenParryForAttack"
+      ]
+    },
+    {
+      "disposition": "unresolved",
+      "reason": "The Outcast PM_SaberInDeflect predicate includes LS_D1_B_ but AI_Jedi.cpp only declares it and comments out the test. No active caller identified. Academy PM_SaberCanInterruptMove cannot establish Outcast reachability.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk2sp/game/bg_panimate.cpp:PM_SaberInDeflect"
+      ]
+    },
+    {
+      "disposition": "unresolved",
+      "reason": "M011 references PM_SaberStartTransAnim, but PM_SetAnimFinal uses this helper to multiply playback speed by override, equipped hilt and style factors. The registered chain-link outcome chooses an intermediate move. Identify the playback-rate owner separately.",
+      "evidence": "jkx-player-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk3sp/game/bg_panimate.cpp:PM_SaberStartTransAnim"
+      ]
+    },
+    {
+      "disposition": "mapped",
+      "reason": "The SP weapon loader maps blaster_func to this CG_Missile callback. It orients the traveling effect by velocity, with an Academy EF_USE_ANGLEDELTA override.",
+      "evidence": "jkx-presentation-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk2sp/cgame/FX_Blaster.cpp:FX_BlasterProjectileThink",
+        "jk3sp/cgame/FX_Blaster.cpp:FX_BlasterProjectileThink"
+      ],
+      "parent": "presentation.bolt-flight"
+    },
+    {
+      "disposition": "mapped",
+      "reason": "The bryar_alt_func callback emits count minus one powerup layers before the base shot and scales the initial direction during the first 75 ms. This is flight feedback, independent of charging at the muzzle.",
+      "evidence": "jkx-presentation-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk2sp/cgame/FX_BryarPistol.cpp:FX_BryarAltProjectileThink",
+        "jk3sp/cgame/FX_BryarPistol.cpp:FX_BryarAltProjectileThink"
+      ],
+      "parent": "presentation.bolt-flight"
+    },
+    {
+      "disposition": "mapped",
+      "reason": "The bryar_func callback registered by g_weaponLoad derives the travel axis from the live projectile, with state trajectory and vertical fallbacks before effect submission.",
+      "evidence": "jkx-presentation-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk2sp/cgame/FX_BryarPistol.cpp:FX_BryarProjectileThink",
+        "jk3sp/cgame/FX_BryarPistol.cpp:FX_BryarProjectileThink"
+      ],
+      "parent": "presentation.bolt-flight"
+    },
+    {
+      "disposition": "mapped",
+      "reason": "CG_AddCEntity calls CG_Missile. Its alt_fire branch dispatches the alternate versus ordinary missileTrailFunc before missile lighting. No claim about every observer or charge state.",
+      "evidence": "jkx-presentation-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk2sp/cgame/cg_ents.cpp:CG_Missile",
+        "jk3sp/cgame/cg_ents.cpp:CG_Missile"
+      ],
+      "parent": "presentation.bolt-flight"
+    },
+    {
+      "disposition": "mapped",
+      "reason": "CG_DrawCrosshair consumes the current target or vehicle maximum health and calls CG_DrawHealthBar for projected health feedback. The registered retail relationship is unresolved.",
+      "evidence": "jkx-presentation-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk3mp/cgame/cg_draw.c:CG_DrawHealthBar"
+      ],
+      "parent": "presentation.actor-health-bars"
+    },
+    {
+      "disposition": "mapped",
+      "reason": "CG_DrawActive invokes the miscellaneous static-model pass with optional radius tests and R_InPVS filtering before scene submission. The registered retail relationship is unresolved.",
+      "evidence": "jkx-presentation-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk3mp/cgame/cg_draw.c:CG_DrawMiscStaticModels"
+      ],
+      "parent": "presentation.static-visibility"
+    },
+    {
+      "disposition": "mapped",
+      "reason": "TranslateSyscalls binds AS_GetBModelSound. CG_EntityEvent supplies eventParm and CG_PlayDoorLoopSound supplies CG_BMS_MID. Scope is the stage lookup transport, not stage selection by the trap. The registered retail relationship is unresolved.",
+      "evidence": "jkx-presentation-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk3mp/cgame/cg_syscalls.c:trap_AS_GetBModelSound"
+      ],
+      "parent": "presentation.brush-sound-stage"
+    },
+    {
+      "disposition": "mapped",
+      "reason": "TranslateSyscalls binds S_UpdateAmbientSet. The cg_view call supplies CS_AMBIENT_SET and cg.refdef.vieworg. The trap forwards the selected set and listener position. The registered retail relationship is unresolved.",
+      "evidence": "jkx-presentation-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk3mp/cgame/cg_syscalls.c:trap_S_UpdateAmbientSet"
+      ],
+      "parent": "presentation.ambient-sets"
+    },
+    {
+      "disposition": "mapped",
+      "reason": "WP_SaberDamageForTrace invokes the collision effect path. G_PlayEffect uses collision position and normal, with Academy also checking g_saberNoEffects and nonzero effect. Other damage accumulation inside this function remains separate.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk2sp/game/wp_saber.cpp:WP_SaberDamageEffects",
+        "jk3sp/game/wp_saber.cpp:WP_SaberDamageEffects"
+      ],
+      "parent": "saber.damage-fx"
+    },
+    {
+      "disposition": "mapped",
+      "reason": "WP_SetSaber, NPC_ParseParms and BG_PrecacheSabersForSiegeTeam consume saber parsing. Defaults precede the requested-name lookup and fallback. The registered retail relationship is unresolved.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk3mp/game/bg_saberLoad.c:WP_SaberParseParms"
+      ],
+      "parent": "saber.profile-parse"
+    },
+    {
+      "disposition": "mapped",
+      "reason": "CG_Player and ClientEvents reach WP_SabersDamageTrace. It suppresses effects on demand, skips exhausted blades and clears transient suppression after dispatching individual blade traces. This does not assign all contact policy to damage feedback.",
+      "evidence": "jkx-saber-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk3sp/game/wp_saber.cpp:WP_SabersDamageTrace"
+      ],
+      "parent": "saber.damage-fx"
+    },
+    {
+      "disposition": "mapped",
+      "reason": "G_RunFrame calls G_UpdateCvars. Compare modificationCount after trap update, invoke the callback first, then optionally broadcast trackChange. The registered retail relationship is unresolved.",
+      "evidence": "jkx-systems-source-inventory.md#retail-first-callers",
+      "definitions": [
+        "jk3mp/game/g_cvar.c:G_UpdateCvars"
+      ],
+      "parent": "systems.server-cvar-change"
     }
   ],
   "responsibilities": [

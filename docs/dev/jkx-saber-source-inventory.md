@@ -3388,3 +3388,13 @@ StorePlayerStyle supplies SaveGame and SavePersistantInfo from the Academy actor
 - **JK3MP** · applies · G_ReadSessionData restores the session level and ClientSpawn constrains it for dual or staff equipment. `game/g_session.c:G_WriteClientSessionData`, `game/g_session.c:G_ReadSessionData`, `game/g_client.c:ClientSpawn`
 
 JKX caller evidence in `reverseDiscovery` under `saber.style-persistence` covers `jk2sp`, `jk3sp`.
+
+## Retail-first discovery
+
+### Retail first callers
+
+These definitions already had candidate assignments. The findings below confirm only the source consumer or explain why it remains uncertain. They preserve the original comparison axes, implementation state and gameplay evidence.
+
+- mapped `saber.damage-fx` · JK2SP × 1, JK3SP × 1 · `WP_SaberDamageEffects`. WP_SaberDamageForTrace invokes the collision effect path. G_PlayEffect uses collision position and normal, with Academy also checking g_saberNoEffects and nonzero effect. Other damage accumulation inside this function remains separate.
+- mapped `saber.profile-parse` · JK3MP × 1 · `WP_SaberParseParms`. WP_SetSaber, NPC_ParseParms and BG_PrecacheSabersForSiegeTeam consume saber parsing. Defaults precede the requested-name lookup and fallback. The registered retail relationship is unresolved.
+- mapped `saber.damage-fx` · JK3SP × 1 · `WP_SabersDamageTrace`. CG_Player and ClientEvents reach WP_SabersDamageTrace. It suppresses effects on demand, skips exhausted blades and clears transient suppression after dispatching individual blade traces. This does not assign all contact policy to damage feedback.
