@@ -72,3 +72,10 @@ The MP overlap review follows live clangd ranges at `7b8015bef` on 2026-12-18. E
 - Both players enter `SpawnToPoint` and replay commands in `ClientPredictionThink`. Academy legalizes its loadout and initializes its sabers. Outcast applies bot ranks on its own arena path. The ordinary armor grant is shared, with a separate Academy Duel override.
 - `BeginMove` shares jump drain and movement suppression. The Outcast regeneration clock starts from the current tick. Academy delegates to its own interval and regeneration helpers. Both still call the same Heal table, whose costs and awards differ from Academy retail.
 - Both titles execute portable sentry cleanup, server admission and the native prediction loop. Shared support does not establish a retail corpse queue, password advertisement policy or a complete inactivity match.
+
+## Multiplayer weapons
+
+- The held MP blade pass picks a first body hit in both titles. Academy takes its own damage branch. The separate per-victim comparison concerns Academy accounting.
+- After interception the MP resolver skips the campaign guard-break roll. The shared skip is active in both titles. The mapped Academy knockaway transition itself is inactive.
+- Both players check binocular readiness. Only Outcast rejects a drawn saber here (`e09a8af62`). The toggle comparison follows the MP flight and prediction gates inside the broader activation helper.
+- Projectile explosion, muzzle placement and projectile preparation also have campaign callers. That wider execution does not extend MP balance rules to SP.
