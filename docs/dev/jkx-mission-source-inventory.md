@@ -839,3 +839,11 @@ Mapped blocks `mission.alignment.sp.1`, `mission.alignment.sp.2`.
 **JK3SP** Q3_SetObjective invokes G_CheckPlayerDarkSide specifically on failure of LIGHTSIDE_OBJ. OpenJK retains that condition and normalizes display booleans. JKX bae84820e exposes status 2 through obj_alignment to converted conditions. Raven sets both team fields to TEAM_FREE and optionally colors every blade red. JKX records status without applying those changes. Check hostile targeting and both hilts on failure, then update an unrelated objective and check no retrigger.
 
 The second block identifies where the allegiance handoff is absent. Silent completion and reading the status are separate outcomes.
+
+## Script service discovery
+
+In the two SP games and Academy MP, the task manager reads the current block and time stamp. Group completion compares completed tasks with the recorded task set. Replacing a channel through Q3_TaskIDSet completes the old task before installing the new ID. Resolverator traced [Event_StartSoundShader](../../src/game/Entity.cpp "idEntity::Event_StartSoundShader") through event registration, character sound selection and emitter lookup. The SP [voice timing review](#sp-voice-completion) covers direct playback and the remaining duration-based join limitation. Academy MP instead marshals a request through server shared memory. SP evidence cannot qualify that path.
+
+The ICARUS game interface and instance methods support registration, lookup and cleanup. Retail eligibility checks script names and behavior slots. [Restore](../../src/game/jkx/sp/script/ScriptRunner.cpp "jkxScriptRunner::Restore") reads pending runner state without posting a second event. Restoring the native Q4 object graph does not prove every actor wait is cancellable. Academy MP disables the sequencer save and load bodies. The variable helpers still exist, but require a live caller before assigning persistence scope.
+
+For both campaigns resolverator traced [SetPendingObjectives](../../src/game/jkx/sp/script/Objectives.inl "idPlayer::SetPendingObjectives") from Killed. Raven loops the fixed slot array and fails displayed pending entries. JKX iterates declared objective IDs only, preserving metadata under the same prefix. This reviews the death branch independently of mission completion and map transfer.
