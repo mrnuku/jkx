@@ -45,3 +45,9 @@ The SP overlap review uses live clangd ranges at `bcf6d40f1` on 2026-12-18. Each
 - Both campaigns enter native driver removal for the legacy walker. The configured animal boarding and pilot cleanup decisions belong to Academy (`8cf49b7ee`, `4a7388cde`).
 - Leader loss, specialist patrol and weapon selection narrow inside shared NPC execution. The squad refresh in `db44a174f` subtracts a dead member's rank during validation. Its Outcast officer-loss mapping covers that adjustment only.
 - Native thinker rotation and contact dispatch supply shared execution. They do not prove route revalidation or specialist combat parity.
+
+## Campaign duels
+
+- Both titles enter Jedi combat. Academy delegates aggression, style and parry timing before the corresponding Outcast decisions (`7df69b1fc01`, `78cf7d8526d`, `1882bb22a3c`).
+- The attack commit serves all four variants. The Academy campaign kata cost and boss Kyle grab remain specialized (`654019771da`, `f7ec2cda2b2`).
+- The SP mapping to `CheckBodyParry` is inactive. The call in `ResolveContacts` requires multiplayer (`94fc24a2b7d`). This finding concerns that call alone.
