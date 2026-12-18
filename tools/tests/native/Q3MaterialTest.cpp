@@ -36,6 +36,48 @@ static bool Cancel( void * ) {
 	return true;
 }
 
+static void AcademyWaterFixture( ) {
+	const char *const names[]  = { "textures/common/Water_Yavin2", "textures/h_evil/lakewater", "textures/h_evil/wfall",
+								   "textures/test/unrelated" };
+	const char		 *images[] = { "textures/test/water.tga", "textures/test/foam.tga" };
+	for ( int i = 0; i < 4; ++i ) {
+		char				 text[ 512 ];
+		const int			 length = idStr::snPrintf( text, sizeof( text ),
+													   "%s {\nsurfaceparm water\nsurfaceparm trans\ncull twosided\n"
+													   "{ map water.tga\nblendFunc blend\ntcMod scroll 0.25 -0.5\n}\n"
+													   "{ map foam.tga\nblendFunc blend\ntcMod scroll 0 -0.125\n}\n}\n",
+													   names[ i ] );
+		shaderView_t		 source;
+		materialPlan_t		 plan;
+		materialSettings_t	 settings;
+		materialDiagnostic_t diagnostic;
+		Check( source.Open( reinterpret_cast<const unsigned char *>( text ), length ) &&
+				   PlanMaterial( source, 0, settings, plan, diagnostic ),
+			   "water planning failed" );
+		for ( int academy = 0; academy <= 1; ++academy ) {
+			settings.academyWater = academy != 0;
+			materialFile_t file;
+			Check( WriteMaterial( source, plan, "textures/test/water", images, 2, file, settings, diagnostic ),
+				   "water export failed" );
+			file.bytes.Append( 0 );
+			const char *output	 = reinterpret_cast<const char *>( file.bytes.Ptr( ) );
+			const bool	enhanced = academy && i < 3;
+			Check( ( strstr( output, "glsl/Water.glsl" ) != NULL ) == enhanced &&
+					   ( strstr( output, "needCurrentRender\nsort medium\n" ) != NULL ) == enhanced &&
+					   ( strstr( output, "reflectionRenderMap" ) != NULL ) == ( enhanced && i == 0 ) &&
+					   strstr( output, images[ 0 ] ) && strstr( output, images[ 1 ] ),
+				   "incorrect water stages" );
+			if ( enhanced ) {
+				Check( strstr( output, "shaderParm POTCorrection currentRenderTextureScale" ),
+					   "incorrect water capture bounds" );
+				Check( strstr( output, "TextureTranslateScale time * 0.25, time * -0.5" ) &&
+						   strstr( output, "TextureTranslateScale2 time * 0, time * -0.125" ),
+					   "lost water flow" );
+			}
+		}
+	}
+}
+
 static void ViewWeaponShadowFixture( ) {
 	shaderView_t		 source;
 	materialSettings_t	 settings;
@@ -306,6 +348,7 @@ int MaterialFixtures( ) {
 	}
 	TestCompositeShaderExclusions( );
 	KejimDomeFixture( );
+	AcademyWaterFixture( );
 	ViewWeaponShadowFixture( );
 	AuthoredGlowFixtures( );
 	MountedGlowFixture( );

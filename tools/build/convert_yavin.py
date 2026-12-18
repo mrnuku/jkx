@@ -404,6 +404,70 @@ def promote_scene(game, installed, keys, previous, publication=PUBLICATION):
         raise
 
 
+def refresh_water(stem, base, run):
+    """Refresh only the three retail water declarations on an existing Yavin scene."""
+    installed = RUNTIME / "jkx"
+    game = PROFILE / "jkx"
+    receipt = ROOT / f".tmp/jkx/{stem}-published.json"
+    previous = json.loads(receipt.read_text(encoding="utf-8"))
+    slots = {"yavin1": (66, 77, 83), "yavin1b": (50, 55, 60)}[stem]
+    shaders = ("textures/common/Water_Yavin2", "textures/h_evil/lakewater", "textures/h_evil/wfall")
+    command = []
+    keys = []
+    materials = []
+    sources = []
+    for index, shader in zip(slots, shaders, strict=True):
+        name = f"{stem}_m{index}"
+        command += CONVERT + ["material", str(base), "-", shader, name]
+        materials.append(f"materials/jk3/{name}.mtr")
+        sources.append(game / f"source/jk3/{name}.shader")
+        images = [k for k in previous if k.startswith(f"textures/jk3/{name}/")]
+        if not images:
+            raise ValueError(f"No published water images for {name}")
+        keys.extend(images)
+    keys.extend(materials)
+    for key in keys:
+        asset = installed / key
+        if (asset.resolve() != asset or ".." in Path(key).parts or (game / key).exists()
+                or (game / key).resolve() != game / key
+                or sha256(asset.read_bytes()).hexdigest() != previous.get(key)):
+            raise FileExistsError(asset)
+    for path in sources:
+        if path.resolve() != path or (path.exists() and not path.is_file()):
+            raise FileExistsError(path)
+    pending = ROOT / f".tmp/jkx/{stem}-water-backup"
+    pending.mkdir()
+    parked = {}
+    published = False
+    try:
+        for path in [installed / key for key in keys] + sources:
+            if path.exists():
+                saved = pending / str(len(parked))
+                path.replace(saved)
+                parked[path] = saved
+        run(f"{stem}-water", command)
+        for key in keys:
+            path = game / key
+            if key in materials:
+                text = path.read_text(encoding="utf-8")
+                if ("glsl/Water.glsl" not in text or ("reflectionRenderMap" in text) != (key == materials[0])
+                        or not {"water", "liquid", "translucent"}.issubset(text.splitlines())):
+                    raise ValueError(f"Unexpected water declaration {key}")
+            elif sha256(path.read_bytes()).hexdigest() != previous[key]:
+                raise ValueError(f"Changed image {key} requires full refresh")
+        promote_scene(game, installed, materials, previous, receipt)
+        published = True
+    finally:
+        for path, saved in parked.items():
+            if published and path.suffix == ".mtr":
+                saved.unlink()
+            else:
+                saved.replace(path)
+        for key in keys:
+            (game / key).unlink(missing_ok=True)
+        pending.rmdir()
+
+
 def refresh_script(stem, members, base, run):
     """Refresh a self-contained Academy script while retaining the installed scene and grids."""
     if stem == "yavin1":
@@ -1150,7 +1214,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--q4", type=Path, required=True)
     parser.add_argument("--academy", type=Path, required=True, help="GameData/base")
-    parser.add_argument("step", choices=("duelist-profiles", "sight-grid", "vegetation", "score", "selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
+    parser.add_argument("step", choices=("water", "duelist-profiles", "sight-grid", "vegetation", "score", "selection", "ceremony-cast", "followup-cast", "duelists", "sabers", "weapon-views", "arsenal", "refresh-characters", "character-refresh", "character-voices", "player-bindings", "character-bindings", "characters", "hud", "cast", "refresh-students", "environment", "companion-clips", "voice", "publish-companion", "companion", "movies", "presentation", "dependencies", "refresh", "refresh-script", "scene", "actors", "compile", "grid", "restore-grid", "inventory", "scripts", "publish"))
     parser.add_argument("--map", choices=SCENES, default="yavin1")
     parser.add_argument("--bounces", type=int, choices=(1, 2), default=2,
                         help="Lighting bounces for grid or refresh. Use 1 for map iteration, 2 for final lighting.")
@@ -1174,6 +1238,9 @@ def main():
             raise RuntimeError(f"Check {label} diagnostics")
         return log
 
+    if args.step == "water":
+        refresh_water(args.map, base, run)
+        return
     if args.step == "vegetation":
         publish_campaign(base, run, "vegetation", "yavin-vegetation.json")
         return

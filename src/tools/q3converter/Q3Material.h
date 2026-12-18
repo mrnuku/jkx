@@ -203,6 +203,7 @@ struct materialDiagnostic_t {
 };
 
 struct materialSettings_t {
+	bool		  academyWater = false;
 	bspSettings_t limits;
 	int			  maximumStages					= 64;
 	uint64_t	  outputLimit					= 1024u * 1024u;
