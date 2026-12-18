@@ -10,7 +10,7 @@ def consolidated(sm, register, rows):
     """Keep retired proposal IDs traceable without adding duplicate outcome weight."""
     history = register.get("consolidation", {})
     sm.require(isinstance(history, dict), "Invalid consolidation index")
-    parents = {p["id"] for p in register["responsibilities"]}
+    parents = {p["id"]: p for p in register["responsibilities"]}
     sources = {(v, row["symbol"]): row for v, items in rows.items() for row in items.values()}
     pending = {row["proposal"] for row in sources.values() if "proposal" in row}
     seen = set()
@@ -29,8 +29,13 @@ def consolidated(sm, register, rows):
             for name in names:
                 key = variant, name
                 row = sources.get(key, {})
+                # A retained function can have no live caller in one title.
+                # Require the exclusion at both the definition and scope level.
+                excluded = (row.get("disposition") == "excluded"
+                            and row.get("evidence") == entry["reference"]
+                            and "excluded" in parents[entry["target"]]["variants"][variant])
                 sm.require(key not in seen and (entry["target"] in row.get("assigned", ())
-                           or row.get("parent") == entry["target"]), f"{label} at {key}")
+                           or row.get("parent") == entry["target"] or excluded), f"{label} at {key}")
                 seen.add(key)
                 row["originalProposal"] = proposal
                 # The review establishes the retail scope only. The three
@@ -106,7 +111,8 @@ def summary(sm, register, rows, calls=None):
     lines = ["## Responsibility discovery", "",
              "Discovery counts eligible retail definitions with a reviewed mapping, a supporting role, "
              "a verified native owner or a justified exclusion. New proposals and unresolved definitions "
-             "stay in scope. Assigned but unreviewed sources remain unresolved. Each definition counts once. "
+             "stay in scope. A consolidated scope review establishes a source assignment only. "
+             "Assignments without a scope or source review remain unresolved. Each definition counts once. "
              "Native here counts standalone replacements only. Mapped Q4 and mixed decisions appear under "
              "[decision ownership](#decision-ownership).", "",
              "| Variant | Eligible | Mapped | Supporting | Native | Excluded | New | Unresolved | Discovery |",

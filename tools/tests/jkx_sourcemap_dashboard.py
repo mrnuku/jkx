@@ -118,6 +118,19 @@ class DashboardTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Invalid consolidation"):
             self.evaluate()
 
+    def test_inactive_proposal_needs_matching_variant_exclusion(self):
+        ref = "jkx-modes-source-inventory.md#spawn-and-session-discovery"
+        self.data["consolidation"] = {"player.start": {
+            "target": "player.jump", "reference": ref, "definitions": {"jk2sp": ["jump:Move"]}}}
+        self.data["discovery"] = {"jk2sp": {"jump:Move": {
+            "disposition": "excluded", "reason": "No caller.", "evidence": ref}}}
+        self.row["source"].remove("jump:Move")
+        with self.assertRaisesRegex(ValueError, "Invalid consolidation"):
+            self.evaluate()
+        self.parent["variants"]["jk2sp"] = dict(excluded="No caller.", reference=ref,
+                                                reconciliation=self.row["reconciliation"])
+        self.evaluate()
+
     def test_unlocated_variant_stays_in_scope_without_credit(self):
         self.row.pop("reviewed")
         self.row.pop("owner")
