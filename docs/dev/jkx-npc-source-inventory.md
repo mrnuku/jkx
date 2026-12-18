@@ -3836,3 +3836,965 @@ AttackRanged checks shot execution separately from desired engagement distance.
 - **JK3MP** · applies · NPC_combat.c IdealDistance. Evaluate weapon-specific ideal spacing and maximum enemy distance. `game/NPC_combat.c:IdealDistance`, `game/NPC_combat.c:NPC_EnemyTooFar`, `game/NPC_combat.c:NPC_MaxDistSquaredForWeapon`
 
 Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+## Retail-first implementation review
+
+Source comparison against `3f31f11e2`. Each block names the primary implementation under review. The linked scope lists the retail functions and variant exclusions. A primary owner does not establish a one-to-one binding for every helper. Runtime tests and unconfirmed axes remain separate.
+
+### Implementation npc-anger-alert
+
+[Spread hostility to nearby allies](#scope-npc-anger-alert)
+
+- **JK2SP, JK3SP** · missing. SetEnemy runs anger_function and OnEnemyChange, but CombatSquad explicitly leaves joining allies unalerted. The interrogation-gated G_AngerAlert sight and sound broadcast on acquisition is absent.
+- **JK3MP** · blocked. G_AngerAlert — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to spread hostility to nearby allies. Arena bots use player commands.
+
+### Implementation npc-animal-herd
+
+[Choose a herd leader for free animals](#scope-npc-animal-herd)
+
+- **JK3SP** · partial · `src/game/jkx/jk3sp/vehicle/Animal.inl:jkxMount::AnimalUpdateLeader`. Unmounted AnimalDefault calls AnimalUpdateLeader, joining inside 800 units and retaining through 1000, then follows a shared trailing point (22410ad55). The retail global pack cap and full split logic differ. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+
+### Implementation npc-animal-player-readiness
+
+[Wait for player readiness before herd interaction](#scope-npc-animal-player-readiness)
+
+- **JK3SP** · missing. NPC_BSAnimal_Default only seeds player threat after TEAM_ACTIVE and 100 ms. AnimalDefault uses reactive deadlines and locations without that spawn-age test for a player threat.
+
+### Implementation npc-animation-events
+
+[Bind and dispatch NPC animation events](#scope-npc-animation-events)
+
+- **JK3SP** · partial · `npc.animation-events.sp.owner1` · `src/tools/q3converter/Q3Academy.cpp:HowlerAnimations`. Howler conversion binds selected sound events by frame. Generic NPC event tables, conflicts and non-sound events remain outside this import.
+
+### Implementation npc-assassin-repel
+
+[Repel actors inside an Assassin shield](#scope-npc-assassin-repel)
+
+- **JK3SP** · missing. No assassin actor dispatch invokes a radius query and bubble shield repulsion. Force throw is independent.
+
+### Implementation npc-attack-admission
+
+[Admit an NPC shot](#scope-npc-attack-admission)
+
+- **JK2SP, JK3SP** · partial · `npc.attack-admission.sp.owner1` · `src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::CheckAction_RangedAttack`. CheckActions invokes the ranged attack gate for armed followers. FOV and target conditions restrict shooting, without the full retail generic attack and hit-chance chain.
+- **JK3MP** · blocked. NPC_CheckCanAttack — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to admit an NPC shot. Arena bots use player commands.
+
+### Implementation npc-attack-delay
+
+[Set the next legal attack time](#scope-npc-attack-delay)
+
+- **JK2SP, JK3SP** · partial · `npc.attack-delay.sp.owner1` · `src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::OnEnemyChange`. Enemy changes set a skill-dependent fire delay for supported ally weapons. This leaves other loadouts and independent shot debounce cases.
+- **JK3MP** · blocked. G_AttackDelay — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to set the next legal attack time. Arena bots use player commands.
+
+### Implementation npc-attack-hold
+
+[Keep attack input held](#scope-npc-attack-hold)
+
+- **JK2SP, JK3SP** · missing. NPC_ExecuteBState extends attack input until timeout and clears it on range or target loss. CheckActions schedules weapon bursts or forced fire without this generic command hold.
+- **JK3MP** · blocked. NPC_CheckAttackHold — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to keep attack input held. Arena bots use player commands.
+
+### Implementation npc-attack-roll
+
+[Allow an NPC roll during attack](#scope-npc-attack-roll)
+
+- **JK3SP** · missing. PM_WeaponLightsaber tests rank, skill, FOV, 32 vertical and 128 horizontal units for automatic roll-stab. JKX defines LS_ROLL_STAB but no NPC selection requests it from a forward roll.
+
+### Implementation npc-beam-out
+
+[Hide an actor after beam-out](#scope-npc-beam-out)
+
+- **JK2SP, JK3SP** · missing. Event_CheckRemoval manages delayed script removal. It does not sequence BeamOut disappearance effects and cleanup.
+- **JK3MP** · blocked. BeamOut — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to hide an actor after beam-out. Arena bots use player commands.
+
+### Implementation npc-blocker-enemy
+
+[Consider a movement blocker as an enemy](#scope-npc-blocker-enemy)
+
+- **JK2SP** · open. AI_CheckEnemyCollision has no active caller or registration in the JK2SP game tree at 85f5846 or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+- **JK3MP** · open. AI_CheckEnemyCollision has no active caller or registration in the JK3MP game tree at d71d53e or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+
+### Implementation npc-boba-pain
+
+[Handle Boba damage while fighting](#scope-npc-boba-pain)
+
+- **JK3SP** · missing. NPC_Pain resets Boba_TacticsSelect on saber hits outside a flame attack or restores the flame pose during it. Stormtrooper pain changes stance but neither resets that deadline nor restores the torso hold.
+
+### Implementation npc-boba-weapon
+
+[Select Boba weapons and firing modes](#scope-npc-boba-weapon)
+
+- **JK3SP** · partial · `src/game/jkx/jk3sp/ai/BobaFett.inl:jkxStormtrooper::BobaTacticsSelect`. BobaUpdate selects blaster, rocket, perch disruptor or flame tactics and queues attacks (c59f4003d). Full weapon-change and firing cadence remains unconfirmed. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+- **JK3MP** · missing. Boba_ChangeWeapon — The JK3SP specialist dispatch in AcademyBehavior is unavailable to server NPCs. No JK3MP replacement to select Boba weapons and firing modes.
+
+### Implementation npc-bolt-range
+
+[Measure range from skeletal attachment points](#scope-npc-bolt-range)
+
+- **JK2SP, JK3SP** · partial · `npc.bolt-range.sp.owner1` · `src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::GetAttachedMuzzle`. Weapon attacks transform an attached muzzle for firing. This covers a bolt origin, not generic nearby-entity searches or all spot and range classes.
+- **JK3MP** · blocked. CalcEntitySpot — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to measure range from skeletal attachment points. Arena bots use player commands.
+
+### Implementation npc-civilian-default
+
+[Select civilian idle or emergency behavior](#scope-npc-civilian-default)
+
+- **JK3SP** · missing. No dedicated civilian default dispatch in AcademyBehavior. Fleeing as an unarmed combatant does not implement civilian idle and social choices.
+
+### Implementation npc-confusion-speech
+
+[Choose a confusion response sound](#scope-npc-confusion-speech)
+
+- **JK2SP, JK3SP** · partial · `npc.confusion-speech.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::RespondToMindTrick`. Mind Trick checks speech ownership, can look toward the caster and queues character speech with a cooldown. Full class voice coverage remains unconfirmed.
+- **JK3MP** · blocked. NPC_PlayConfusionSound — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to choose a confusion response sound. Arena bots use player commands.
+
+### Implementation npc-corpse-removal
+
+[Retire an NPC corpse](#scope-npc-corpse-removal)
+
+- **JK2SP, JK3SP** · partial · `npc.corpse-removal.sp.owner1` · `src/game/ai/AI_States.cpp:idAI::State_Dead`. NPC death delegates to the SDK dead state which schedules sinking and removal by delay (9453fe45b). Retail corpse visibility, actor exceptions and padding differ.
+- **JK3MP** · blocked. BodyRemovalPadTime — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to retire an NPC corpse. Arena bots use player commands.
+
+### Implementation npc-creature-profile
+
+[Choose creature spawner profiles](#scope-npc-creature-profile)
+
+- **JK2SP** · missing. PrepareCampaignRunners recognizes Outcast droids and infantry, not the listed creature spawners. The separately converted Academy Howler cannot select these Outcast profiles.
+- **JK3SP** · partial · `npc.creature-profile.sp.owner1` · `src/tools/q3converter/Q3Convert.cpp:ReadAcademyScenery`. ReadAcademyScenery recognizes NPC_Monster_Howler in Yavin import. Other creature aliases and variant flags are not generally resolved.
+- **JK3MP** · blocked. SP_NPC_MineMonster — ReadAcademyScenery emits selected actor spawners, but combat_actor_spawner inherits jkxCinematicSpawner which refuses MP activation. Cannot choose creature spawner profiles through that path.
+
+### Implementation npc-cultist-profile
+
+[Choose cultist and Reborn variants](#scope-npc-cultist-profile)
+
+- **JK3SP** · partial · `npc.cultist-profile.sp.owner1` · `src/tools/q3converter/Q3Duelists.inl:DuelistDefinition`. Duelist import emits profile-specific cultist equipment and combat metadata. This does not resolve every runtime spawnflag or commando alias.
+- **JK3MP** · missing. SP_NPC_Cultist — The JK3SP specialist dispatch in AcademyBehavior is unavailable to server NPCs. No JK3MP replacement to choose cultist and Reborn variants.
+
+### Implementation npc-danger-response
+
+[React to a dangerous stimulus](#scope-npc-danger-response)
+
+- **JK2SP, JK3SP** · partial · `npc.danger-response.sp.owner1` · `src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::InvestigateEvent`. Stormtrooper investigations shorten their deadline on danger events. A separate generic owner filter and hazard-driven flee decision remains unverified.
+- **JK3MP** · blocked. G_CheckForDanger — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to react to a dangerous stimulus. Arena bots use player commands.
+
+### Implementation npc-defend-ally
+
+[Choose an ally to defend](#scope-npc-defend-ally)
+
+- **JK2SP, JK3SP** · open. NPC_PickAlly belongs to a disabled greeting path, while NPC_CheckDefend rolls for self-protection in NPC_CheckCanAttack. Split the sources before claiming an active ally-defense decision.
+- **JK3MP** · open. The NPC_PickAlly greeting in codemp/game/NPC.c is commented out. NPC_CheckDefend tests a self-duck. Separate these scopes before assessing any ally defense on the server.
+
+### Implementation npc-direct-route
+
+[Check direct travel and directional clearance](#scope-npc-direct-route)
+
+- **JK2SP, JK3SP** · partial · `npc.direct-route.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::DirectNavGoalDestination`. Navigation checks direct goal clearance before fallback. Native hull tests supply obstruction, with retail goal exceptions and waypoint checks still incomplete.
+- **JK3MP** · blocked. NAV_AvoidCollision checks direct travel around obstacles. Converted combat actors cannot activate through jkxCinematicSpawner in MP. Bot route and sight helpers serve player commands separately.
+
+### Implementation npc-distribute-attack
+
+[Spread attackers among enemies](#scope-npc-distribute-attack)
+
+- **JK2SP** · open. AI_DistributeAttack has no active caller or registration in the JK2SP game tree at 85f5846 or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+- **JK3SP** · open. AI_DistributeAttack has no active caller or registration in the JK3SP game tree at d71d53e or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+- **JK3MP** · open. AI_DistributeAttack has no active caller or registration in the JK3MP game tree at d71d53e or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+
+### Implementation npc-droid-profile
+
+[Resolve mechanical spawn aliases](#scope-npc-droid-profile)
+
+- **JK2SP** · partial · `src/tools/q3converter/Q3Convert.cpp:PrepareCampaignRunners`. Campaign conversion selects probe, interrogator, sentry and Gonk spawners under authored restrictions. Mark and Remote families are not covered. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+- **JK3SP** · partial · `npc.droid-profile.sp.owner1` · `src/game/jkx/jk3sp/ai/Seeker.cpp:jkxSeeker::Use`. Cmd_UseSeeker_f dispatches jkxSeeker::Use, which spawns academy_seeker when clearance allows (e09a8af62). This replaces the SP_NPC_Droid_Seeker item route only, not general droid alias mapping.
+- **JK3MP** · missing. SP_NPC_Droid_Gonk — Arena import has no corresponding mechanical NPC controller to resolve mechanical spawn aliases. Deployable sentry and seeker items use separate entities.
+
+### Implementation npc-droid-speech
+
+[Choose mechanical chatter by droid class](#scope-npc-droid-speech)
+
+- **JK3MP** · missing. G_DroidSounds — Arena import has no corresponding mechanical NPC controller to choose mechanical chatter by droid class. Deployable sentry and seeker items use separate entities.
+
+### Implementation npc-enemy-search
+
+[Find and validate an enemy candidate](#scope-npc-enemy-search)
+
+- **JK2SP, JK3SP** · partial · `npc.enemy-search.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::CheckForEnemy`. Independent marine allies scan visible enemies with scripted and ignored-target exclusions. Other actors fall back to inherited selection. Retail per-class ordering remains incomplete.
+- **JK3MP** · blocked. NPC_CheckEnemy — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to find and validate an enemy candidate. Arena bots use player commands.
+
+### Implementation npc-face-order
+
+[Execute an explicit face order](#scope-npc-face-order)
+
+- **JK2SP** · open. NPC_BSFace has no active caller or registration in the JK2SP game tree at 85f5846 or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+- **JK3SP** · open. NPC_BSFace has no active caller or registration in the JK3SP game tree at d71d53e or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+- **JK3MP** · open. NPC_BSFace has no active caller or registration in the JK3MP game tree at d71d53e or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+
+### Implementation npc-facing
+
+[Turn toward a world point or actor](#scope-npc-facing)
+
+- **JK2SP, JK3SP** · partial · `npc.facing.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::DirectionalTurnToward`. Movement adjusts facing for lateral combat movement and retreat while retaining a distinct path yaw. Other face-position directives and pitch handling remain separate.
+- **JK3MP** · blocked. NPC_KeepCurrentFacing — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to turn toward a world point or actor. Arena bots use player commands.
+
+### Implementation npc-flee-voice
+
+[Play a Jawa flee line](#scope-npc-flee-voice)
+
+- **JK3SP** · missing. No Jawa-specific flight speech scheduler accompanies UpdateFleeOrder.
+
+### Implementation npc-flight-classification
+
+[Treat gravity-free actors as flying](#scope-npc-flight-classification)
+
+- **JK3MP** · blocked. ReachedGoal and NAV_ClearPathToPoint consult FlyingCreature. Converted combat actors cannot activate through jkxCinematicSpawner in MP. Bot route and sight helpers serve player commands separately.
+
+### Implementation npc-flying-sentry-use
+
+[Activate a flying sentry by use](#scope-npc-flying-sentry-use)
+
+- **JK2SP, JK3SP** · missing. The flying sentry phase machine responds to threats. No sentry_use handler combines the use script, shield removal and power-up animation.
+- **JK3MP** · missing. sentry_use — Arena import has no corresponding mechanical NPC controller to activate a flying sentry by use. Deployable sentry and seeker items use separate entities.
+
+### Implementation npc-follow-route
+
+[Follow the active route to a goal](#scope-npc-follow-route)
+
+- **JK2SP** · partial · `npc.follow-route.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::StartFallbackMove`. Blocked direct movement can fall back to a native route goal. Retail macro navigation, blocker recovery and movement flags remain incompletely matched.
+- **JK3MP** · blocked. NPC_GetMoveDirection requests server NAV_MoveToGoal. Converted combat actors cannot activate through jkxCinematicSpawner in MP. Bot route and sight helpers serve player commands separately.
+
+### Implementation npc-galak-dying
+
+[Sequence fatal Galak explosions](#scope-npc-galak-dying)
+
+- **JK2SP** · missing. Galak Mech updates shields and hull health but lacks the distinct staged dying explosions in its autonomous loop.
+- **JK3MP** · missing. GM_CreateExplosion — No server Galak Mech dispatch to sequence fatal Galak explosions. The SP shield controller cannot supply the MP attack or lifecycle event.
+
+### Implementation npc-galak-gloat
+
+[Switch Galak face and pose after victory](#scope-npc-galak-gloat)
+
+- **JK2SP** · missing. Galak Mech updates shields and hull health but lacks the distinct post-kill gloat in its autonomous loop.
+- **JK3MP** · missing. GM_StartGloat — No server Galak Mech dispatch to switch Galak face and pose after victory. The SP shield controller cannot supply the MP attack or lifecycle event.
+
+### Implementation npc-galak-laser
+
+[Begin Galak laser fire](#scope-npc-galak-laser)
+
+- **JK2SP** · missing. Galak Mech updates shields and hull health but lacks the distinct timed laser startup in its autonomous loop.
+- **JK3MP** · missing. NPC_GM_StartLaser — No server Galak Mech dispatch to begin Galak laser fire. The SP shield controller cannot supply the MP attack or lifecycle event.
+
+### Implementation npc-galak-movement
+
+[Choose Galak patrol and advance](#scope-npc-galak-movement)
+
+- **JK2SP** · missing. Galak Mech updates shields and hull health but lacks the distinct combat movement and hold arbitration in its autonomous loop.
+- **JK3MP** · missing. GM_CheckFireState — No server Galak Mech dispatch to choose Galak patrol and advance. The SP shield controller cannot supply the MP attack or lifecycle event.
+
+### Implementation npc-goal-stack
+
+[Set or clear temporary NPC goals](#scope-npc-goal-stack)
+
+- **JK2SP, JK3SP** · partial · `npc.goal-stack.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::UpdateWeaponGoal`. State_DefaultCombat and State_Trooper can install and clear a temporary pickup goal through UpdateWeaponGoal. They avoid replacing owned routes rather than stack and restore lastGoalEntity generically.
+- **JK3MP** · blocked. NPC_ClearGoal — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to set or clear temporary NPC goals. Arena bots use player commands.
+
+### Implementation npc-grenadier-patrol
+
+[Scan during grenadier patrol](#scope-npc-grenadier-patrol)
+
+- **JK2SP** · blocked. PrepareCampaignRunners does not bind an Outcast grenadier profile. The JK3SP weapon dispatch is unavailable and generic infantry scanning alone does not establish this patrol.
+- **JK3SP** · partial · `npc.grenadier-patrol.sp.owner1` · `src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::CheckForEnemy`. Converted academy_gran uses jkxStormtrooper. State_Trooper calls CheckForEnemy before specialized attacks, sharing stealth scan and alert handling. Separate grenadier patrol reset and timing rules are incomplete.
+- **JK3MP** · missing. NPC_BSGrenadier_Patrol — The JK3SP specialist dispatch in AcademyBehavior is unavailable to server NPCs. No JK3MP replacement to scan during grenadier patrol.
+
+### Implementation npc-grenadier-pursuit
+
+[Pursue, retreat or hold as a grenadier](#scope-npc-grenadier-pursuit)
+
+- **JK2SP** · blocked. No converted Outcast grenadier dispatch reaches the thermal hold and pursuit decisions. State_Trooper gates RangedAttackJK3 on AcademyBehavior.
+- **JK3SP** · partial · `npc.grenadier-pursuit.sp.owner1` · `src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::RangedAttackJK3`. Academy ranged arbitration checks thermal firing safety and blocked shots. Independent grenadier hunt and move-state deadlines remain unconfirmed.
+- **JK3MP** · missing. Grenadier_CheckMoveState — The JK3SP specialist dispatch in AcademyBehavior is unavailable to server NPCs. No JK3MP replacement to pursue, retreat or hold as a grenadier.
+
+### Implementation npc-grenadier-reaction
+
+[React to grenadier pain or confusion](#scope-npc-grenadier-reaction)
+
+- **JK2SP** · open. NPC_Grenadier_Pain and its confusion callback has no active caller or registration in the JK2SP game tree at 85f5846 or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+- **JK3SP** · open. NPC_Grenadier_Pain and its confusion callback has no active caller or registration in the JK3SP game tree at d71d53e or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+- **JK3MP** · open. NPC_Grenadier_Pain and its confusion callback has no active caller or registration in the JK3MP game tree at d71d53e or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+
+### Implementation npc-group-contact
+
+[Refresh squad contact timestamps](#scope-npc-group-contact)
+
+- **JK2SP, JK3SP** · partial · `npc.group-contact.sp.owner1` · `src/game/jkx/ai/Squad.cpp:jkxNPC::Commander`. Commander records squad contact time and position. The weapon path updates lastClearShotTime independently. Outcast suppressive decisions consume this deadline, Academy reuse is narrower.
+- **JK3MP** · blocked. AI_GroupUpdateClearShotTime — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to refresh squad contact timestamps. Arena bots use player commands.
+
+### Implementation npc-howler-patrol
+
+[Check for enemies during Howler patrol](#scope-npc-howler-patrol)
+
+- **JK2SP** · missing. Outcast campaign dispatch has no dedicated Howler idle patrol equivalent. The Yavin Howler is Academy content.
+- **JK3SP** · partial · `npc.howler-patrol.sp.owner1` · `src/game/jkx/jk3sp/ai/Howler.cpp:jkxHowler::State_Howler`. State_Howler handles idle movement and enemy checks outside an attack. All retail investigation and patrol branch conditions remain unverified.
+- **JK3MP** · blocked. Howler_Patrol — ReadAcademyScenery emits selected actor spawners, but combat_actor_spawner inherits jkxCinematicSpawner which refuses MP activation. Cannot check for enemies during Howler patrol through that path.
+
+### Implementation npc-hunt-and-kill
+
+[Continue a hunt after target loss](#scope-npc-hunt-and-kill)
+
+- **JK2SP, JK3SP** · partial · `npc.hunt-and-kill.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::UpdateWaypointOrder`. Waypoint orders continue a temporary search and select a title-specific return behavior. The full hunt after losing a visible target is not established.
+- **JK3MP** · blocked. NPC_BSHuntAndKill — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to continue a hunt after target loss. Arena bots use player commands.
+
+### Implementation npc-investigation-scan
+
+[Scan around the investigation point](#scope-npc-investigation-scan)
+
+- **JK2SP, JK3SP** · partial · `npc.investigation-scan.sp.owner1` · `src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::Investigate`. Investigate divides the look phase into quarters for alternating center and side yaw offsets. Full transition and interruption timing is unverified.
+- **JK3MP** · blocked. ST_LookAround — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to scan around the investigation point. Arena bots use player commands.
+
+### Implementation npc-ladder
+
+[Traverse ladders under AI commands](#scope-npc-ladder)
+
+- **JK2SP, JK3SP** · missing. NPC route movement has no ladder contact branch to replace horizontal input with ascent or airborne descent. AI ladder queries concern the target, and Physics_Player is separate.
+- **JK3MP** · blocked. NPC_LadderMove — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to traverse ladders under AI commands. Arena bots use player commands.
+
+### Implementation npc-loadout-precache
+
+[Prepare NPC weapon dependencies](#scope-npc-loadout-precache)
+
+- **JK2SP** · partial · `npc.loadout-precache.sp.owner1` · `src/game/Game_local.cpp:idGameLocal::CacheDictionaryMedia`. SpawnMapEntities precaches def_ references, including converted Jan and trooper def_attack_e11 entries (9453fe45b). This omits the broader team and spawnflag weapon mask.
+- **JK3SP** · missing. NPC_PrecacheByClassName selects weapons by NPC team and flags. Academy profiles supply weapon_attack strings, which the SDK def_ lookup does not expand into a weapon set or Jawa-specific preload.
+- **JK3MP** · blocked. NPC_PrecacheWeapons — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to prepare NPC weapon dependencies. Arena bots use player commands.
+
+### Implementation npc-mark1-corpse-fire
+
+[Fire Mark I weapons during death](#scope-npc-mark1-corpse-fire)
+
+- **JK2SP, JK3SP** · missing. No Mark I actor dispatch owns postmortem blaster and rocket fire. Existing droid or Howler behavior is distinct.
+- **JK3MP** · missing. Mark1Dead_FireBlaster — Arena import has no corresponding mechanical NPC controller to fire Mark I weapons during death. Deployable sentry and seeker items use separate entities.
+
+### Implementation npc-mark1-fire
+
+[Execute Mark I blaster or rocket fire](#scope-npc-mark1-fire)
+
+- **JK2SP, JK3SP** · missing. No Mark I actor dispatch owns live blaster and rocket arbitration. Existing droid or Howler behavior is distinct.
+- **JK3MP** · missing. Mark1_BlasterAttack — Arena import has no corresponding mechanical NPC controller to execute Mark I blaster or rocket fire. Deployable sentry and seeker items use separate entities.
+
+### Implementation npc-mark1-patrol
+
+[Move or patrol as Mark I](#scope-npc-mark1-patrol)
+
+- **JK2SP, JK3SP** · missing. No Mark I actor dispatch owns hunting and patrol. Existing droid or Howler behavior is distinct.
+- **JK3MP** · missing. Mark1_Hunt — Arena import has no corresponding mechanical NPC controller to move or patrol as Mark I. Deployable sentry and seeker items use separate entities.
+
+### Implementation npc-mark2-components
+
+[Destroy Mark II components](#scope-npc-mark2-components)
+
+- **JK2SP, JK3SP** · missing. No Mark II actor dispatch owns location-based component destruction. Existing droid or Howler behavior is distinct.
+- **JK3MP** · missing. NPC_Mark2_Pain — Arena import has no corresponding mechanical NPC controller to destroy Mark II components. Deployable sentry and seeker items use separate entities.
+
+### Implementation npc-mark2-fire
+
+[Execute Mark II blaster bursts](#scope-npc-mark2-fire)
+
+- **JK2SP, JK3SP** · missing. No Mark II actor dispatch owns timed blaster attack. Existing droid or Howler behavior is distinct.
+- **JK3MP** · missing. Mark2_BlasterAttack — Arena import has no corresponding mechanical NPC controller to execute Mark II blaster bursts. Deployable sentry and seeker items use separate entities.
+
+### Implementation npc-mark2-patrol
+
+[Move or patrol as Mark II](#scope-npc-mark2-patrol)
+
+- **JK2SP, JK3SP** · missing. No Mark II actor dispatch owns hunting and patrol. Existing droid or Howler behavior is distinct.
+- **JK3MP** · missing. Mark2_Hunt — Arena import has no corresponding mechanical NPC controller to move or patrol as Mark II. Deployable sentry and seeker items use separate entities.
+
+### Implementation npc-mine-monster-contact
+
+[Apply Mine Monster strike damage](#scope-npc-mine-monster-contact)
+
+- **JK2SP, JK3SP** · missing. No Mine Monster actor dispatch owns contact damage check. Existing droid or Howler behavior is distinct.
+- **JK3MP** · missing. MineMonster_TryDamage — No Mine Monster spawn and behavior set to apply Mine Monster strike damage on the server.
+
+### Implementation npc-mine-monster-pain
+
+[React to Mine Monster damage](#scope-npc-mine-monster-pain)
+
+- **JK2SP, JK3SP** · missing. No Mine Monster actor dispatch owns pain response. Existing droid or Howler behavior is distinct.
+- **JK3MP** · missing. NPC_MineMonster_Pain — No Mine Monster spawn and behavior set to react to Mine Monster damage on the server.
+
+### Implementation npc-mine-monster-patrol
+
+[Patrol before a Mine Monster ambush](#scope-npc-mine-monster-patrol)
+
+- **JK2SP, JK3SP** · missing. No Mine Monster actor dispatch owns patrol and movement. Existing droid or Howler behavior is distinct.
+- **JK3MP** · missing. MineMonster_Idle — No Mine Monster spawn and behavior set to patrol before a Mine Monster ambush on the server.
+
+### Implementation npc-model-overrides
+
+[Change NPC bone angles or model surfaces](#scope-npc-model-overrides)
+
+- **JK3MP** · missing. Vehicle damage and mechanical NPC pain call NPC_SetSurfaceOnOff and NPC_SetBoneAngles. Arena import supplies neither the associated vehicle path nor the mechanical actor damage controller.
+
+### Implementation npc-move-intent
+
+[Convert goal steering to movement intent](#scope-npc-move-intent)
+
+- **JK2SP, JK3SP** · partial · `npc.move-intent.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::DirectionalTurnToward`. Native movement supplies a travel heading and JKX selects lateral or retreat facing. This covers directional intent without reproducing the last user-command move structure.
+- **JK3MP** · blocked. G_UcmdMoveForDir — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to convert goal steering to movement intent. Arena bots use player commands.
+
+### Implementation npc-nav-graph
+
+[Build waypoint connectivity](#scope-npc-nav-graph)
+
+- **JK2SP** · partial · `npc.nav-graph.sp.owner1` · `src/game/jkx/ai/Waypoints.cpp:ReadGraph`. Outcast search opens converted waypoint data and populates edges and ranks. Live retail waypoint storage and regeneration are not reproduced.
+- **JK3SP** · partial · `npc.nav-graph.sp.owner2` · `src/game/ai/AI_Move.cpp:idAI::SetAAS`. Academy search uses the AAS selected at actor setup. Native graph lifetime covers path queries, not the retail designer waypoint registration.
+- **JK3MP** · missing. SP_waypoint and NAV_CheckCalcPaths build a server NPC waypoint graph. Arena conversion imports .wnt bot routes, not the NPC waypoint and path calculation callbacks.
+
+### Implementation npc-nav-regions
+
+[Resolve air and island regions](#scope-npc-nav-regions)
+
+- **JK3SP** · open. GetAirRegion and GetIslandRegion has no active caller or registration in the JK3SP game tree at d71d53e or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+
+### Implementation npc-nav-storage
+
+[Read and persist navigation data](#scope-npc-nav-storage)
+
+- **JK2SP** · partial · `npc.nav-storage.sp.owner1` · `src/game/jkx/ai/Waypoints.cpp:ReadGraph`. The Outcast search path reads WPG2 waypoint data. Binary CNavigator writeback and retail cache validation differ.
+- **JK3SP** · partial · `npc.nav-storage.sp.owner2` · `src/game/ai/AI_Move.cpp:idAI::SetAAS`. Campaign AI selects native navigation data on spawn. AAS supplies baked graph access, without retail CNavigator serialization.
+
+### Implementation npc-nav-teleport
+
+[Teleport to an authored navigation point](#scope-npc-nav-teleport)
+
+- **JK3SP** · missing. Svcmd_Nav_f exposes teleport by node name or number as a cheat. SysCmds registers teleport to a game entity, without navigation-node lookup. This is a developer command gap.
+
+### Implementation npc-navigation-bootstrap
+
+[Link combat points during graph initialization](#scope-npc-navigation-bootstrap)
+
+- **JK3SP** · partial · `npc.navigation-bootstrap.sp.owner1` · `src/game/jkx/ai/Squad.cpp:jkxNPC::RouteToFreePoint`. EvaluateCombatPoint calls RouteToFreePoint to resolve a free point to a reachable area and test routing on demand. G_ConnectNavs also persists links at graph load.
+
+### Implementation npc-navigation-jump
+
+[Choose and recover a navigation jump](#scope-npc-navigation-jump)
+
+- **JK3SP** · partial · `src/game/jkx/jk3sp/ai/RocketTrooper.inl:jkxStormtrooper::CheckJetJump`. Rocket movement checks jump permission, ground, chase and cooldown before attempting a jet jump. Generic NPC backup, animation and jump recovery remain wider. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+
+### Implementation npc-nearest-node
+
+[Choose a nearby reachable waypoint](#scope-npc-nearest-node)
+
+- **JK2SP** · partial · `npc.nearest-node.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::SearchNode`. Search orders use nearest waypoint with previous-node context for Outcast. This covers actor searches, not all point and target filters.
+- **JK3SP** · partial · `npc.nearest-node.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::SearchNode`. Academy search chooses the reachable area under the actor and rejects an invalid result. Retail node distance and prior-node filters differ.
+- **JK3MP** · blocked. NAVNEW_MoveToGoal and NPC_BSSearch request nearest waypoints. Converted combat actors cannot activate through jkxCinematicSpawner in MP. Bot route and sight helpers serve player commands separately.
+
+### Implementation npc-node-proximity
+
+[Check whether navigation nodes are adjacent or reached](#scope-npc-node-proximity)
+
+- **JK3SP** · partial · `npc.node-proximity.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::SearchNeighbor`. Wander and escape examine adjacent AAS reaches filtered by travel flags. This does not reproduce retail same-region and safe-radius predicates.
+
+### Implementation npc-pain-voice
+
+[Suppress pain audio while another voice owns the actor](#scope-npc-pain-voice)
+
+- **JK2SP, JK3SP** · partial · `npc.pain-voice.sp.owner1` · `src/game/Actor.cpp:idActor::PlayPainSound`. idAI::ReactToHit reaches the inherited pain sound selection via idActor::Pain (9453fe45b, extracted in 0e2a30eb1). It keys voice on hit size, not remaining health with pending-voice and impact-death suppression.
+- **JK3MP** · blocked. NPC_SetPainEvent — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to suppress pain audio while another voice owns the actor. Arena bots use player commands.
+
+### Implementation npc-patrol-order
+
+[Follow explicit patrol and run orders](#scope-npc-patrol-order)
+
+- **JK2SP, JK3SP** · missing. Retail NPC_BSST_Attack can fall back to NPC_BSPatrol for allies. State_Trooper hands allies to State_DefaultCombat. Explicit BS_MOVE and BS_RUN orders have no equivalent common behavior dispatch.
+- **JK3MP** · blocked. NPC_BSMove — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to follow explicit patrol and run orders. Arena bots use player commands.
+
+### Implementation npc-point-shoot
+
+[Execute a point-and-shoot order](#scope-npc-point-shoot)
+
+- **JK2SP** · open. NPC_BSPointShoot and NPC_BSShoot has no active caller or registration in the JK2SP game tree at 85f5846 or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+- **JK3SP** · open. NPC_BSPointShoot and NPC_BSShoot has no active caller or registration in the JK3SP game tree at d71d53e or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+- **JK3MP** · open. NPC_BSPointShoot and NPC_BSShoot has no active caller or registration in the JK3MP game tree at d71d53e or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+
+### Implementation npc-probe-idle
+
+[Idle the Imperial Probe](#scope-npc-probe-idle)
+
+- **JK2SP** · partial · `npc.probe-idle.sp.owner1` · `src/game/jkx/ai/ImperialProbe.cpp:jkxImperialProbe::ThinkNPC`. ThinkNPC handles unengaged scans, chatter and movement under UsesProbeBehavior. Exact idle transitions remain unverified. See af0b273db.
+- **JK3SP** · blocked. ReadAcademyScenery does not bind NPC_Droid_Probe. The Outcast actor exists but Academy lacks the spawner path to its idle and enemy search.
+- **JK3MP** · missing. ImperialProbe_Idle — Arena import has no corresponding mechanical NPC controller to idle the Imperial Probe. Deployable sentry and seeker items use separate entities.
+
+### Implementation npc-probe-ranged
+
+[Choose between Probe fire and pursuit](#scope-npc-probe-ranged)
+
+- **JK2SP** · partial · `npc.probe-ranged.sp.owner1` · `src/game/jkx/ai/ImperialProbe.cpp:jkxImperialProbe::ThinkNPC`. ThinkNPC hunts or queues a blaster attack under visibility and delay gates. Full range and dodge behavior is unconfirmed. See af0b273db.
+- **JK3SP** · blocked. ReadAcademyScenery does not bind NPC_Droid_Probe. The Outcast actor exists but Academy lacks the spawner path to its ranged attack decisions.
+- **JK3MP** · missing. ImperialProbe_Ranged — Arena import has no corresponding mechanical NPC controller to choose between Probe fire and pursuit. Deployable sentry and seeker items use separate entities.
+
+### Implementation npc-profile-parse
+
+[Parse NPC class, movement and rank defaults](#scope-npc-profile-parse)
+
+- **JK2SP** · partial · `npc.profile-parse.sp.owner1` · `src/tools/q3converter/Q3Convert.cpp:ReadTrooperRank`. Trooper and officer conversion reads authored rank from selected NPC profiles. It does not import the full movement and stats vocabulary.
+- **JK3SP** · partial · `npc.profile-parse.sp.owner2` · `src/tools/q3converter/Q3Duelists.inl:ReadActorProfile`. Academy duelist and vehicle conversion reads keyed profiles from NPC files. Coverage of generic class fields and runtime overrides remains incomplete.
+- **JK3MP** · blocked. NPC_InitGame — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to parse NPC class, movement and rank defaults. Arena bots use player commands.
+
+### Implementation npc-rancor-attack
+
+[Choose a Rancor combat action](#scope-npc-rancor-attack)
+
+- **JK3SP** · missing. No autonomous Rancor NPC path invokes attack arbitration. Creature threat filtering and Howler attacks do not own this decision.
+- **JK3MP** · missing. Rancor_Attack — ReadAcademyScenery does not bind Korriban’s Rancor spawner. No Rancor controller to choose a Rancor combat action in Siege.
+
+### Implementation npc-rancor-breakable
+
+[Select a breakable as a Rancor target](#scope-npc-rancor-breakable)
+
+- **JK3SP** · missing. No autonomous Rancor NPC path invokes breakable targeting. Creature threat filtering and Howler attacks do not own this decision.
+
+### Implementation npc-rancor-contact
+
+[Apply Rancor contact during attack animations](#scope-npc-rancor-contact)
+
+- **JK3SP** · missing. No autonomous Rancor NPC path invokes bite, swipe and smash animation contacts. Creature threat filtering and Howler attacks do not own this decision.
+- **JK3MP** · missing. Rancor_Bite — ReadAcademyScenery does not bind Korriban’s Rancor spawner. No Rancor controller to apply Rancor contact during attack animations in Siege.
+
+### Implementation npc-rancor-pain
+
+[Interrupt Rancor behavior on pain](#scope-npc-rancor-pain)
+
+- **JK3SP** · missing. No autonomous Rancor NPC path invokes hit response. Creature threat filtering and Howler attacks do not own this decision.
+- **JK3MP** · missing. NPC_Rancor_Pain — ReadAcademyScenery does not bind Korriban’s Rancor spawner. No Rancor controller to interrupt Rancor behavior on pain in Siege.
+
+### Implementation npc-rancor-pursuit
+
+[Move and patrol as a Rancor](#scope-npc-rancor-pursuit)
+
+- **JK3SP** · missing. No autonomous Rancor NPC path invokes movement and patrol. Creature threat filtering and Howler attacks do not own this decision.
+- **JK3MP** · missing. Rancor_Idle — ReadAcademyScenery does not bind Korriban’s Rancor spawner. No Rancor controller to move and patrol as a Rancor in Siege.
+
+### Implementation npc-rancor-roar
+
+[Gate the Rancor roar](#scope-npc-rancor-roar)
+
+- **JK3SP** · missing. No autonomous Rancor NPC path invokes roar cooldown. Creature threat filtering and Howler attacks do not own this decision.
+- **JK3MP** · missing. Rancor_CheckRoar — ReadAcademyScenery does not bind Korriban’s Rancor spawner. No Rancor controller to gate the Rancor roar in Siege.
+
+### Implementation npc-random-appearance
+
+[Select randomized NPC appearance](#scope-npc-random-appearance)
+
+- **JK2SP** · missing. NPC_ParseParms explicitly recognizes random and assembles head, torso and legs. Kejim import uses fixed profiles. The cinematic spawn_variants lookup selects Academy cast instead.
+- **JK3MP** · open. NPC_ParseParms comments out NPC_BuildRandom in d71d53e codemp/game/NPC_stats.c and OpenJK. No other live caller found. Settle the disabled source scope before scoring.
+
+### Implementation npc-reaction-time
+
+[Calculate an NPC reaction delay](#scope-npc-reaction-time)
+
+- **JK2SP** · open. NPC_ReactionTime has no active caller or registration in the JK2SP game tree at 85f5846 or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+- **JK3SP** · open. NPC_ReactionTime has no active caller or registration in the JK3SP game tree at d71d53e or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+- **JK3MP** · open. NPC_ReactionTime has no active caller or registration in the JK3MP game tree at d71d53e or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+
+### Implementation npc-reactive-gaze
+
+[Maintain a temporary look target](#scope-npc-reactive-gaze)
+
+- **JK2SP, JK3SP** · partial · `npc.reactive-gaze.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::RespondToMindTrick`. Confusion can request a temporary look at the caster. Unrelated gaze priorities and release conditions are not fully traced.
+- **JK3MP** · blocked. NPC_TempLookTarget — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to maintain a temporary look target. Arena bots use player commands.
+
+### Implementation npc-reconsider-player
+
+[Reconsider a closer player](#scope-npc-reconsider-player)
+
+- **JK2SP, JK3SP** · missing. NPC_FindEnemy can replace a live NPC target with a closer player in view. Stormtrooper CheckForEnemy returns immediately for a live enemy and SDK checks also retain targets unless forced. No equivalent distance override.
+
+### Implementation npc-remote-pain
+
+[React to Remote damage](#scope-npc-remote-pain)
+
+- **JK2SP, JK3SP** · missing. The flying Imperial Probe is separate. No Remote-specific pain and recovery handler is dispatched.
+- **JK3MP** · missing. NPC_Remote_Pain — Arena import has no corresponding mechanical NPC controller to react to Remote damage. Deployable sentry and seeker items use separate entities.
+
+### Implementation npc-remote-patrol
+
+[Patrol and hunt as a Remote](#scope-npc-remote-patrol)
+
+- **JK2SP, JK3SP** · missing. No Remote patrol, hover and hunt controller. Flying sentry and Imperial Probe decisions are separate.
+- **JK3MP** · missing. Remote_Hunt — Arena import has no corresponding mechanical NPC controller to patrol and hunt as a Remote. Deployable sentry and seeker items use separate entities.
+
+### Implementation npc-rocket-fire
+
+[Select airborne rocket trooper fire](#scope-npc-rocket-fire)
+
+- **JK3SP** · partial · `npc.rocket-fire.sp.owner1` · `src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::CheckAction_RangedAttack`. Ranged attack admission evaluates homing and rocket fire delay before scheduling the weapon. Other aerial attack paths and accuracy gates remain unverified.
+
+### Implementation npc-rocket-flight-control
+
+[Steer a flying rocket trooper](#scope-npc-rocket-flight-control)
+
+- **JK3SP** · partial · `src/game/jkx/jk3sp/ai/RocketTrooper.inl:jkxStormtrooper::AdjustFlySpeed`. AdjustFlySpeed steers rocket flight and uses height correction. Complete friction, strafe and obstacle sequencing remains unverified. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+
+### Implementation npc-route-cost
+
+[Compute route costs and alternate paths](#scope-npc-route-cost)
+
+- **JK2SP** · partial · `npc.route-cost.sp.owner1` · `src/game/jkx/ai/Waypoints.cpp:WaypointPathCost`. NearestWaypoint ranks candidates by authored graph cost. Not all path caching and blocked-edge decisions are established.
+- **JK3SP** · partial · `npc.route-cost.sp.owner2` · `src/game/ai/AI_Move.cpp:idAI::PathToGoal`. Movement asks the native area router for a path. Costs and reachabilities are AAS-specific, without complete equivalence to Academy edge penalties.
+
+### Implementation npc-route-size
+
+[Match navigation edge clearance to actor size](#scope-npc-route-size)
+
+- **JK3SP** · partial · `npc.route-size.sp.owner1` · `src/game/ai/AI_Move.cpp:idAI::SetAAS`. AI setup selects a navigation mesh by hull compatibility. This covers movement clearance at actor granularity, not every retail per-edge size class.
+
+### Implementation npc-saber-droid-patrol
+
+[Position a saber droid before attacking](#scope-npc-saber-droid-patrol)
+
+- **JK3SP** · missing. No mechanical saber droid patrol dispatch. Organic Jedi idle and saber decisions do not own droid movement.
+
+### Implementation npc-saber-droid-power
+
+[Derive saber droid blade power from animation](#scope-npc-saber-droid-power)
+
+- **JK3SP** · missing. No saber droid attack animation to power-level selector. Ordinary saber style damage is separate.
+
+### Implementation npc-sand-emergence
+
+[Displace nearby actors during emergence](#scope-npc-sand-emergence)
+
+- **JK3SP** · missing. No buried sand creature actor enters emergence or displaces nearby bodies at that event.
+
+### Implementation npc-sand-pain
+
+[Apply Sand Creature pain reactions](#scope-npc-sand-pain)
+
+- **JK3SP** · missing. No sand creature controller receives pain to interrupt or alter the underground attack cycle.
+
+### Implementation npc-seeker-pain
+
+[Interrupt Seeker behavior on pain](#scope-npc-seeker-pain)
+
+- **JK2SP** · blocked. The NPC pain callback applies fatal falling damage without custom gravity and evades otherwise. The available jkxSeeker::Use dispatch requires JK3SP, leaving Outcast without that actor.
+- **JK3SP** · missing. jkxSeeker::Spawn sets takedamage on an idEntity. It has no NPC pain override to test custom gravity, apply fatal falling damage or evade after a hit.
+- **JK3MP** · missing. NPC_Seeker_Pain — Arena import has no corresponding mechanical NPC controller to interrupt Seeker behavior on pain. Deployable sentry and seeker items use separate entities.
+
+### Implementation npc-sentry-pursuit
+
+[Steer or patrol as a flying sentry](#scope-npc-sentry-pursuit)
+
+- **JK2SP** · partial · `npc.sentry-pursuit.sp.owner1` · `src/game/ai/AI_Move.cpp:idAI::FlyMove`. The sentry definition enables flying. ThinkNPC runs native AI whose FlyMove steers and adjusts altitude (9453fe45b). Retail patrol and sentry-specific pursuit decisions remain incomplete.
+- **JK3SP** · blocked. ReadAcademyScenery does not bind NPC_Droid_Sentry. The Outcast actor exists but Academy lacks the spawner path to its hover and pursuit.
+- **JK3MP** · missing. NPC_Sentry_Patrol — Arena import has no corresponding mechanical NPC controller to steer or patrol as a flying sentry. Deployable sentry and seeker items use separate entities.
+
+### Implementation npc-server-saber-toggle
+
+[Switch a server NPC saber on](#scope-npc-server-saber-toggle)
+
+- **JK3MP** · missing. G_ForceSaberOn — Event_SetActor rejects multiplayer. No server actor-script path can switch a server NPC saber on.
+
+### Implementation npc-server-wampa-combat
+
+[Retain or replace a Wampa opponent](#scope-npc-server-wampa-combat)
+
+- **JK3MP** · missing. NPC_BSWampa_Default — No Wampa spawner or server Wampa class to retain or replace a Wampa opponent. Howler combat does not implement these attacks or state changes.
+
+### Implementation npc-sleep-shuffle
+
+[Shuffle a sleeping stormtrooper](#scope-npc-sleep-shuffle)
+
+- **JK2SP, JK3SP** · partial · `npc.sleep-shuffle.sp.owner1` · `src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::CheckForEnemy`. The trooper sleep path cycles stir, sight check and wait actions before rescanning. Complete animation and timing equivalence is unverified.
+- **JK3MP** · blocked. NPC_ST_SleepShuffle — ReadAcademyScenery emits selected actor spawners, but combat_actor_spawner inherits jkxCinematicSpawner which refuses MP activation. Cannot shuffle a sleeping stormtrooper through that path.
+
+### Implementation npc-sleep-wake
+
+[Wake an NPC in response to stimuli](#scope-npc-sleep-wake)
+
+- **JK2SP, JK3SP** · partial · `npc.sleep-wake.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::State_WaitOrder`. Wait-order handling polls minor sight alerts during bs_sleep and can invoke the awake script. Full wake exclusions remain unconfirmed.
+- **JK3MP** · blocked. NPC_BSSleep — ReadAcademyScenery emits selected actor spawners, but combat_actor_spawner inherits jkxCinematicSpawner which refuses MP activation. Cannot wake an NPC in response to stimuli through that path.
+
+### Implementation npc-sniper-obstruction
+
+[Respond to an obstructed sniper shot](#scope-npc-sniper-obstruction)
+
+- **JK2SP** · blocked. Outcast lacks a converted sniper controller calling blocked-shot relocation. State_Trooper enters ResolveBlockedShotJK3 only through Academy attack arbitration.
+- **JK3SP** · partial · `npc.sniper-obstruction.sp.owner1` · `src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::ResolveBlockedShotJK3`. RangedAttackJK3 consults obstruction handling and selects a new combat point for blocked shots. Full sniper delay and hold precedence remains unverified.
+- **JK3MP** · missing. Sniper_CheckFireState — The JK3SP specialist dispatch in AcademyBehavior is unavailable to server NPCs. No JK3MP replacement to respond to an obstructed sniper shot.
+
+### Implementation npc-sniper-patrol
+
+[Scan during sniper patrol](#scope-npc-sniper-patrol)
+
+- **JK2SP** · blocked. PrepareCampaignRunners does not bind an Outcast sniper profile. The JK3SP weapon dispatch is unavailable and generic infantry scanning alone does not establish this patrol.
+- **JK3SP** · partial · `npc.sniper-patrol.sp.owner1` · `src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::CheckForEnemy`. Converted academy_saboteursniper uses jkxStormtrooper. State_Trooper calls CheckForEnemy before specialized attacks, sharing stealth scan and alert handling. Separate sniper patrol reset and timing rules are incomplete.
+- **JK3MP** · missing. NPC_BSSniper_Patrol — The JK3SP specialist dispatch in AcademyBehavior is unavailable to server NPCs. No JK3MP replacement to scan during sniper patrol.
+
+### Implementation npc-sniper-reaction
+
+[React to sniper pain or confusion](#scope-npc-sniper-reaction)
+
+- **JK2SP** · open. NPC_Sniper_Pain and its confusion callback has no active caller or registration in the JK2SP game tree at 85f5846 or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+- **JK3SP** · open. NPC_Sniper_Pain and its confusion callback has no active caller or registration in the JK3SP game tree at d71d53e or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+- **JK3MP** · open. NPC_Sniper_Pain and its confusion callback has no active caller or registration in the JK3MP game tree at d71d53e or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+
+### Implementation npc-solid-recovery
+
+[Recover an NPC embedded in solid geometry](#scope-npc-solid-recovery)
+
+- **JK2SP** · open. NPC_CheckInSolid has no active caller or registration in the JK2SP game tree at 85f5846 or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+- **JK3SP** · open. NPC_CheckInSolid has no active caller or registration in the JK3SP game tree at d71d53e or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+- **JK3MP** · open. NPC_CheckInSolid has no active caller or registration in the JK3MP game tree at d71d53e or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+
+### Implementation npc-spawn-effects
+
+[Initialize NPC gravity on arrival](#scope-npc-spawn-effects)
+
+- **JK2SP, JK3SP** · partial · `npc.spawn-effects.sp.owner1` · `src/game/ai/AI.cpp:idAI::Spawn`. SDK spawn initializes the NPC physics gravity vector from gravityDir and g_gravity. Special gravity restoration and actor exceptions remain unverified.
+- **JK3MP** · blocked. NPC_SetFX_SpawnStates — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to initialize NPC gravity on arrival. Arena bots use player commands.
+
+### Implementation npc-spawn-flags
+
+[Set class-specific default behavior flags](#scope-npc-spawn-flags)
+
+- **JK2SP, JK3SP** · partial · `npc.spawn-flags.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::RangedChaseEnabled`. Default infantry chase is enabled unless no_enemy_chase is set, and sight scans default on. The class-specific G_ClassSetDontFlee exception table is not supplied by these common flag defaults.
+- **JK3MP** · blocked. NPC_DefaultScriptFlags — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to set class-specific default behavior flags. Arena bots use player commands.
+
+### Implementation npc-spawn-safety
+
+[Defer unsafe or visible spawns](#scope-npc-spawn-safety)
+
+- **JK2SP, JK3SP** · missing. CinematicSpawner checks skill and activation then calls SpawnEntityDef without distance, visibility or occupied-hull retries. No SHY gate or timed NPC_SafeSpawn equivalent.
+- **JK3MP** · blocked. NPC_ShySpawn — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to defer unsafe or visible spawns. Arena bots use player commands.
+
+### Implementation npc-spotlight
+
+[Detect opponents in a spotlight](#scope-npc-spotlight)
+
+- **JK3SP** · missing. No Academy cone spotlight sweep or corresponding NPC_CheckEnemiesInSpotlight acquisition in the stormtrooper scan.
+
+### Implementation npc-squad-order
+
+[Order squad members and choose buddies](#scope-npc-squad-order)
+
+- **JK2SP, JK3SP** · missing. CombatSquad appends eligible members and picks a commander by rank. Combat-point routing computes individual costs, without sorting the roster by cost or assigning closestBuddy.
+- **JK3MP** · blocked. AI_SetClosestBuddy — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to order squad members and choose buddies. Arena bots use player commands.
+
+### Implementation npc-stand-guard
+
+[Hold guard or idle with no active pursuit](#scope-npc-stand-guard)
+
+- **JK2SP, JK3SP** · partial · `npc.stand-guard.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::StandGuardWithoutLeader`. A follower without a leader can switch to guard, scan for visible enemies and hold position. Other default and idle state branches remain wider.
+- **JK3MP** · blocked. NPC_BSIdle — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to hold guard or idle with no active pursuit. Arena bots use player commands.
+
+### Implementation npc-start-weapons
+
+[Set initial weapons by team and class](#scope-npc-start-weapons)
+
+- **JK2SP** · partial · `src/tools/q3converter/Q3Convert.cpp:PrepareCampaignRunners`. Kejim conversion selects armed actor definitions for a subset of authored aliases. Retail team and spawnflag loadout assignment remains incomplete. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+- **JK3SP** · partial · `npc.start-weapons.sp.owner1` · `src/tools/q3converter/Q3Duelists.inl:DuelistDefinition`. Duelist import sets combat equipment from selected profiles. Default loadouts for all teams and runtime spawn overrides are outside that path.
+- **JK3MP** · blocked. NPC_SetWeapons — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to set initial weapons by team and class. Arena bots use player commands.
+
+### Implementation npc-steering
+
+[Combine local steering and formation movement](#scope-npc-steering)
+
+- **JK3SP** · partial · `src/game/jkx/jk3sp/vehicle/Animal.inl:jkxMount::AnimalDefault`. AnimalDefault combines leader seek, local separation, threat reactions and fallback AAS steering (22410ad55). This covers pack movement, not the full STEER actor context or all specialist forces. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+
+### Implementation npc-switch-weapon
+
+[Switch an NPC to an owned weapon](#scope-npc-switch-weapon)
+
+- **JK2SP, JK3SP** · partial · `npc.switch-weapon.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::EquipBlaster`. Weapon recovery can re-equip a blaster through the existing presentation path. Complete reset of burst, hold and ammo state for every weapon switch remains unverified.
+- **JK3MP** · blocked. ChangeWeapon — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to switch an NPC to an owned weapon. Arena bots use player commands.
+
+### Implementation npc-team-contact
+
+[Check whether a teammate has hostile contact](#scope-npc-team-contact)
+
+- **JK2SP, JK3SP** · missing. SetEnemy runs first-contact callbacks per actor. CombatSquad groups by matching target and does not check if any living teammate already has a hostile target as G_TeamEnemy does.
+- **JK3MP** · blocked. G_TeamEnemy — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to check whether a teammate has hostile contact. Arena bots use player commands.
+
+### Implementation npc-team-strength
+
+[Count team strength](#scope-npc-team-strength)
+
+- **JK2SP** · open. SetTeamNumbers has no active caller or registration in the JK2SP game tree at 85f5846 or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+- **JK3SP** · open. SetTeamNumbers has no active caller or registration in the JK3SP game tree at d71d53e or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+- **JK3MP** · open. SetTeamNumbers has no active caller or registration in the JK3MP game tree at d71d53e or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+
+### Implementation npc-touch-response
+
+[Bind the NPC touch handler](#scope-npc-touch-response)
+
+- **JK2SP, JK3SP** · implemented · `npc.touch-response.sp.owner1` · `src/game/ai/AI_events.cpp:idAI::Event_Touch`. NPC_Begin binds NPC_TouchFunc. The inherited EV_Touch registration forwards contacts to OnTouch (9453fe45b), with actor-specific overrides including MouseDroid. This covers binding only.
+- **JK3MP** · blocked. NPC_TouchFunc — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to bind the NPC touch handler. Arena bots use player commands.
+
+### Implementation npc-track-shoot
+
+[Track a target while advancing or firing in place](#scope-npc-track-shoot)
+
+- **JK2SP, JK3SP** · partial · `npc.track-shoot.sp.owner1` · `src/game/jkx/ai/Squad.cpp:jkxNPC::UpdateInfantryCombat`. Trooper combat uses movement and held-position decisions while tracking an opponent and selecting fire. Full scripted stand-and-shoot and run orders remain unconfirmed.
+- **JK3MP** · blocked. NPC_BSRunAndShoot — ReadAcademyScenery emits selected actor spawners, but combat_actor_spawner inherits jkxCinematicSpawner which refuses MP activation. Cannot track a target while advancing or firing in place through that path.
+
+### Implementation npc-troop-engage
+
+[Choose a hazard troop attack formation](#scope-npc-troop-engage)
+
+- **JK3SP** · partial · `src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::TrooperThinkJK3`. State_Trooper dispatches TrooperThinkJK3. Groups by common opponent and uses recent leader visibility to decide engagement and flanking. Cover sufficiency differs. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+
+### Implementation npc-troop-kneel
+
+[Kneel to clear a formation firing lane](#scope-npc-troop-kneel)
+
+- **JK3SP** · partial · `src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::TrooperThinkJK3`. State_Trooper dispatches TrooperThinkJK3. Checks the muzzle line and requests a buddy kneel to clear fire. Retail pose duration and all recovery gates remain unverified. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+
+### Implementation npc-troop-smack
+
+[Strike a nearby attacker away](#scope-npc-troop-smack)
+
+- **JK3SP** · partial · `src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::UpdateReaction`. TrooperThinkJK3 schedules a smack against a spawn ID. Reaction checks a living matching target before applying the hit. Complete interrupt paths remain unconfirmed. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+
+### Implementation npc-troop-spacing
+
+[Check troop spacing before advance](#scope-npc-troop-spacing)
+
+- **JK3SP** · partial · `src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::TrooperThinkJK3`. State_Trooper dispatches TrooperThinkJK3. Orders members into rows and sides with flank placement for later slots (366215d0a). Full separation and formation tests are unconfirmed. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+
+### Implementation npc-troop-target
+
+[Select and remember a troop target](#scope-npc-troop-target)
+
+- **JK3SP** · partial · `src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::TrooperThinkJK3`. State_Trooper dispatches TrooperThinkJK3. Uses the group head and shared enemy to track recent visibility. Independent target registration and visited-position scans are incomplete. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+
+### Implementation npc-trooper-aggression
+
+[Adjust stormtrooper aggression](#scope-npc-trooper-aggression)
+
+- **JK2SP, JK3SP** · missing. Trooper morale and under-fire state do not implement ST_AggressionAdjust with distinct friendly and hostile clamps.
+- **JK3MP** · blocked. ST_AggressionAdjust — ReadAcademyScenery emits selected actor spawners, but combat_actor_spawner inherits jkxCinematicSpawner which refuses MP activation. Cannot adjust stormtrooper aggression through that path.
+
+### Implementation npc-trooper-cover
+
+[Mark an infantry actor under fire](#scope-npc-trooper-cover)
+
+- **JK2SP, JK3SP** · partial · `npc.trooper-cover.sp.owner1` · `src/game/jkx/ai/Squad.cpp:jkxNPC::AssignManeuver`. Under-fire state from trooper pain influences combat-point flags and reassignment. Exact cover marking and propagation are incomplete.
+- **JK3MP** · blocked. ST_MarkToCover — ReadAcademyScenery emits selected actor spawners, but combat_actor_spawner inherits jkxCinematicSpawner which refuses MP activation. Cannot mark an infantry actor under fire through that path.
+
+### Implementation npc-trooper-pain
+
+[Interrupt infantry posture on pain](#scope-npc-trooper-pain)
+
+- **JK2SP, JK3SP** · implemented · `npc.trooper-pain.sp.owner1` · `src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::Pain`. Trooper pain marks under fire, clears duck and hide, holds stand for two seconds, invokes base pain and requests pushed speech for living zero-damage hits.
+- **JK3MP** · blocked. NPC_ST_Pain — ReadAcademyScenery emits selected actor spawners, but combat_actor_spawner inherits jkxCinematicSpawner which refuses MP activation. Cannot interrupt infantry posture on pain through that path.
+
+### Implementation npc-trooper-profile
+
+[Resolve specialist infantry spawn aliases](#scope-npc-trooper-profile)
+
+- **JK2SP** · partial · `src/tools/q3converter/Q3Convert.cpp:PrepareCampaignRunners`. Kejim conversion recognizes authored Stormtrooper and Imperial entities and maps selected flags. Swamp and other specialist aliases remain outside this path. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+- **JK3SP** · partial · `npc.trooper-profile.sp.owner1` · `src/tools/q3converter/Q3Convert.cpp:ReadAcademyScenery`. Academy scenery import accepts NPC_Stormtrooper in the Yavin path. This is narrower than complete officer, swamp and specialist alias dispatch.
+- **JK3MP** · blocked. SP_NPC_Snowtrooper — ReadAcademyScenery emits selected actor spawners, but combat_actor_spawner inherits jkxCinematicSpawner which refuses MP activation. Cannot resolve specialist infantry spawn aliases through that path.
+
+### Implementation npc-trooper-pursuit
+
+[Approach, track or hold against an enemy](#scope-npc-trooper-pursuit)
+
+- **JK2SP, JK3SP** · partial · `npc.trooper-pursuit.sp.owner1` · `src/game/jkx/ai/Squad.cpp:jkxNPC::UpdateInfantryCombat`. Infantry combat can hold position or pursue an unseen enemy as a scout. Full tracking and movement-state ordering is not established.
+- **JK3MP** · blocked. ST_ApproachEnemy — ReadAcademyScenery emits selected actor spawners, but combat_actor_spawner inherits jkxCinematicSpawner which refuses MP activation. Cannot approach, track or hold against an enemy through that path.
+
+### Implementation npc-trooper-withdrawal
+
+[Start an infantry withdrawal](#scope-npc-trooper-withdrawal)
+
+- **JK2SP, JK3SP** · partial · `npc.trooper-withdrawal.sp.owner1` · `src/game/jkx/ai/Squad.cpp:jkxNPC::MoveToRetreatPoint`. Retreat searches cover in passes using visibility and point constraints. Retail flee triggers and duration selection remain incompletely matched.
+- **JK3MP** · blocked. ST_StartFlee — ReadAcademyScenery emits selected actor spawners, but combat_actor_spawner inherits jkxCinematicSpawner which refuses MP activation. Cannot start an infantry withdrawal through that path.
+
+### Implementation npc-turret-enemy
+
+[Identify the controller of a hostile turret](#scope-npc-turret-enemy)
+
+- **JK3SP** · missing. G_CheckControlledTurretEnemy redirects a turret target to its valid operator. SDK AI instead promotes a mounted opponent to the vehicle during enemy maintenance. Emplaced control has no inverse handoff.
+
+### Implementation npc-tusken-patrol
+
+[Patrol and close distance as a Tusken](#scope-npc-tusken-patrol)
+
+- **JK3SP** · partial · `npc.tusken-patrol.sp.owner1` · `src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::TuskenAttackJK3`. Tusken melee and ranged choices can request pursuit or hold while armed. Pre-contact patrol decisions remain unverified.
+
+### Implementation npc-tusken-reaction
+
+[Respond to Tusken pain, confusion or taunt opportunities](#scope-npc-tusken-reaction)
+
+- **JK3SP** · missing. Shared trooper pain and confusion do not add Tusken-specific taunting or pain speech rules.
+
+### Implementation npc-use-response
+
+[Respond to direct player use](#scope-npc-use-response)
+
+- **JK2SP, JK3SP** · partial · `npc.use-response.sp.owner1` · `src/game/ai/AI.cpp:idAI::Activate`. Actor activation dispatches actor_use_function and returns before ordinary activation. Default character responses outside scripted uses remain incomplete.
+- **JK3MP** · blocked. NPC_Respond — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to respond to direct player use. Arena bots use player commands.
+
+### Implementation npc-visibility
+
+[Measure view cone, sight range and obstruction](#scope-npc-visibility)
+
+- **JK2SP, JK3SP** · partial · `npc.visibility.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::NearestVisibleEnemy`. Enemy scanning combines area visibility and sight checks. Full multi-spot, visibility-rating and FOV helper coverage remains unverified.
+- **JK3MP** · blocked. G_AlertTeam and NPC movement query line of sight. Converted combat actors cannot activate through jkxCinematicSpawner in MP. Bot route and sight helpers serve player commands separately.
+
+### Implementation npc-walker-component-pain
+
+[Choose a walker pain sound before the NPC pain callback](#scope-npc-walker-component-pain)
+
+- **JK3MP** · missing. G_ATSTCheckPain — Q3Map excludes MP from the walker import. No autonomous server AT-ST controller can choose a walker pain sound before the NPC pain callback.
+
+### Implementation npc-walker-pursuit
+
+[Choose AT-ST idle, patrol or pursuit](#scope-npc-walker-pursuit)
+
+- **JK3MP** · missing. ATST_Hunt — Q3Map excludes MP from the walker import. No autonomous server AT-ST controller can choose AT-ST idle, patrol or pursuit.
+
+### Implementation npc-wampa-attack
+
+[Choose Wampa swipes and charges](#scope-npc-wampa-attack)
+
+- **JK3SP** · missing. No autonomous Wampa NPC path invokes attack arbitration. Creature threat filtering and Howler attacks do not own this decision.
+- **JK3MP** · missing. Wampa_Attack — No Wampa spawner or server Wampa class to choose Wampa swipes and charges. Howler combat does not implement these attacks or state changes.
+
+### Implementation npc-wampa-contact
+
+[Resolve Wampa hand strikes](#scope-npc-wampa-contact)
+
+- **JK3SP** · missing. No autonomous Wampa NPC path invokes claw attachment and slash contacts. Creature threat filtering and Howler attacks do not own this decision.
+- **JK3MP** · missing. NPC_Wampa_Precache — No Wampa spawner or server Wampa class to resolve Wampa hand strikes. Howler combat does not implement these attacks or state changes.
+
+### Implementation npc-wampa-pain
+
+[Interrupt Wampa combat on pain](#scope-npc-wampa-pain)
+
+- **JK3SP** · missing. No autonomous Wampa NPC path invokes pain and interruption. Creature threat filtering and Howler attacks do not own this decision.
+- **JK3MP** · missing. NPC_Wampa_Pain — No Wampa spawner or server Wampa class to interrupt Wampa combat on pain. Howler combat does not implement these attacks or state changes.
+
+### Implementation npc-wampa-pursuit
+
+[Choose Wampa patrol and chase gait](#scope-npc-wampa-pursuit)
+
+- **JK3SP** · missing. No autonomous Wampa NPC path invokes movement and patrol. Creature threat filtering and Howler attacks do not own this decision.
+- **JK3MP** · missing. Wampa_Idle — No Wampa spawner or server Wampa class to choose Wampa patrol and chase gait. Howler combat does not implement these attacks or state changes.
+
+### Implementation npc-wampa-roar
+
+[Gate the Wampa roar and combat pause](#scope-npc-wampa-roar)
+
+- **JK3SP** · missing. No autonomous Wampa NPC path invokes roar cooldown. Creature threat filtering and Howler attacks do not own this decision.
+- **JK3MP** · missing. Wampa_CheckRoar — No Wampa spawner or server Wampa class to gate the Wampa roar and combat pause. Howler combat does not implement these attacks or state changes.
+
+### Implementation npc-watched
+
+[Detect a player watching an NPC](#scope-npc-watched)
+
+- **JK3MP** · blocked. NPC_SomeoneLookingAtMe — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to detect a player watching an NPC. Arena bots use player commands.
+
+### Implementation npc-weapon-range
+
+[Compare enemy range to weapon limits](#scope-npc-weapon-range)
+
+- **JK2SP, JK3SP** · partial · `npc.weapon-range.sp.owner1` · `src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::RangedWeaponDistance`. Targeting reads shootDistance first, allows 4096 units for alternate disruptor and defaults to 1024. The complete ideal-distance table is absent.
+- **JK3MP** · blocked. IdealDistance — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to compare enemy range to weapon limits. Arena bots use player commands.
