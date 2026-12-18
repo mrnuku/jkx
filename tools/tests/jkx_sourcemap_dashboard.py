@@ -65,6 +65,27 @@ class DashboardTest(unittest.TestCase):
         self.evaluate(audit)
         self.data["approvedScope"]["jk2sp"] = audit["jk2sp"]["scope"]
 
+    def test_retail_groups_are_explicit_and_never_approve_a_candidate(self):
+        group = dict(definitions=["jk2sp/jump:Move", "jk3sp/jump:Move"],
+                     disposition="unresolved", reason="Trace the interrupted command.",
+                     evidence="jkx-player-source-inventory.md#outcast-single-player-reconciliation")
+        self.data["retailDiscovery"] = [group]
+        mapped, reviewed, *_ = self.evaluate()
+        found = sourcemap.discovery.classify(sourcemap, self.data, {}, self.records, mapped, reviewed)
+        for variant, rows in found.items():
+            item = rows[sourcemap.ROOTS[variant] + "jump", 1, "Move"]
+            self.assertEqual(item["disposition"], "unresolved")
+            self.assertEqual("reason" in item, variant.endswith("sp"))
+        with patch.dict(group, disposition="excluded"), self.assertRaisesRegex(ValueError, "Conflicting"):
+            self.evaluate()
+        self.data["discovery"] = {"jk2sp": {"jump:Move": {}}}
+        with self.assertRaisesRegex(ValueError, "duplicate retail"):
+            self.evaluate()
+        del self.data["discovery"]
+        group["definitions"].append("jk2sp/jump:Move")
+        with self.assertRaisesRegex(ValueError, "duplicate retail"):
+            self.evaluate()
+
     def test_discovery_separates_candidates_helpers_and_proposals(self):
         variant = "jk2sp"
         root = sourcemap.ROOTS[variant]

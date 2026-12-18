@@ -44,10 +44,30 @@ def consolidated(sm, register, rows):
                     row["disposition"] = "mapped"
 
 
+def discovery_rules(sm, register):
+    """Expand explicit retail anchors only. Never infer scope from a matching filename or symbol."""
+    singles = register.get("discovery", {})
+    sm.require(isinstance(singles, dict) and singles.keys() <= sm.ROOTS.keys()
+               and all(isinstance(items, dict) for items in singles.values()), "Invalid discovery variants")
+    rules = {v: singles.get(v, {}).copy() for v in sm.ROOTS}
+    groups = register.get("retailDiscovery", [])
+    sm.require(isinstance(groups, list), "Invalid retail discovery")
+    for group in groups:
+        sm.require(isinstance(group, dict) and isinstance(group.get("definitions"), list)
+                   and group["definitions"], "Empty retail discovery group")
+        rule = {k: v for k, v in group.items() if k != "definitions"}
+        for key in group["definitions"]:
+            sm.require(isinstance(key, str), "Invalid retail definition")
+            variant, _, symbol = key.partition("/")
+            sm.require(variant in rules and symbol and symbol not in rules[variant],
+                       f"Invalid or duplicate retail definition {key}")
+            rules[variant][symbol] = rule
+    return rules
+
+
 def classify(sm, register, index, records, mapped, reviewed):
     """Key each definition by variant and source anchor, even for overloaded names."""
-    rules = register.get("discovery", {})
-    sm.require(isinstance(rules, dict) and rules.keys() <= records.keys(), "Invalid discovery variants")
+    rules = discovery_rules(sm, register)
     parents = {p["id"]: p for p in register["responsibilities"]}
     result = {}
     for variant, definitions in records.items():
@@ -73,7 +93,8 @@ def classify(sm, register, index, records, mapped, reviewed):
         for symbol, rule in rules.get(variant, {}).items():
             key = sm.resolve(index, root + symbol)
             label = f"{variant}/{symbol}"
-            sm.require(key in rows and key not in seen and not rows[key]["assigned"]
+            sm.require(key in rows and key not in seen and (not rows[key]["assigned"]
+                       or isinstance(rule, dict) and rule.get("disposition") == "unresolved")
                        and rows[key]["disposition"] == "unresolved", f"Conflicting discovery rule {label}")
             seen.add(key)
             sm.require(isinstance(rule, dict) and isinstance(rule.get("disposition"), str),
@@ -178,12 +199,15 @@ def review_progress(sm, inventory):
     """Keep dependencies visible even when review of a caller removes a lexical lead."""
     counts_by_variant = defaultdict(Counter)
     proposals = set()
+    scope = defaultdict(lambda: defaultdict(set))
     for group in inventory["queue"]:
         for key in group["pending"]:
             item = inventory["definitions"][key]
             counts = counts_by_variant[item["variant"]]
             if item.get("proposal"):
                 proposals.add(item["proposal"])
+                area = item["proposal"].partition(".")[0]
+                scope[area][item["variant"]].add(item["proposal"])
                 counts["proposal"] += 1
             elif "evidence" in item:
                 counts["dependency"] += 1
@@ -202,6 +226,18 @@ def review_progress(sm, inventory):
     for variant in sm.ROOTS:
         c = counts_by_variant[variant]
         lines.append(f"| {variant.upper()} | {c['native']:,} | {c['other']:,} | {c['proposal']:,} | {c['dependency']:,} |")
+    if scope:
+        lines.extend(["", "### Retail-first proposals", "",
+                      "Counts use the proposed decision's subsystem. A proposal with definitions in several "
+                      "variants counts once in the last column. A blank source path in another variant "
+                      "does not establish an exclusion. Run `--discover` for the individual anchors and reasons.", "",
+                      "| Subsystem | " + " | ".join(v.upper() for v in sm.ROOTS) + " | Distinct IDs |",
+                      "|---|" + "---:|" * (len(sm.ROOTS) + 1)])
+        for area in sm.AREAS:
+            if area in scope:
+                counts = [len(scope[area][v]) for v in sm.ROOTS]
+                counts.append(len(set().union(*scope[area].values())))
+                lines.append(f"| {area} | " + " | ".join(map(str, counts)) + " |")
     return lines
 
 
