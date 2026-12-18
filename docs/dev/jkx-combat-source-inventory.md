@@ -571,3 +571,55 @@ Additional variants reviewed against `2909bd671`
 
 - **JK2SP, JK3SP** · partial · `combat.region-multiplier.sp.owner1` · `src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::BlasterDamage`. Actor and player hit paths select BlasterDamage for JKX bolts. It uses surface quarters or joint ancestry for head, hand and leg scaling. Other weapon exemptions remain unverified.
 - **JK3MP** · partial · `combat.region-multiplier.mp.owner2` · `src/game/jkx/weapon/BoltProjectile.cpp:jkxBoltProjectile::BlasterDamage`. Actor and player hit paths select BlasterDamage for JKX bolts. It uses surface quarters or joint ancestry for head, hand and leg scaling. Other weapon exemptions remain unverified.
+
+## Open outcome review at d4b7b7584
+
+These findings trace the remaining open outcomes to active callers or missing dependencies. Each block identifies the primary owner for comparison. Source findings do not establish runtime verification.
+
+### Review combat-detach
+
+- **JK2MP, JK3MP** · Capture the limb before detachment · partial; Hand the detached limb to native physics · partial · `src/game/jkx/entity/SeveredLimb.cpp:jkxSeveredLimb::Capture` · `combat.detach.mp.1`. ApplySaberDamage captures valid hit locations before damage and passes lethal poses to Detach for rigid-body flight (dee84145d). Model and severability gates remain. Rest cleanup and fixed bounce differ from LimbThink, and remote substitution is unverified. [Prior evidence](#combat-detach)
+
+### Review combat-momentum
+
+- **JK2MP, JK3MP** · Test strong attack momentum on contact · partial · `src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::ResolveContacts` · `combat.momentum.mp.review1`. ResolveContacts tests strike damage and uses SaberRecoil to bounce body parries or weaker clashes while sparing strong clashes. This does not establish CheckSaberDamage phase and stale-blade exceptions across all styles. [Prior evidence](#combat-momentum)
+
+### Review combat-accuracy
+
+- **JK2SP, JK3SP** · Credit eligible hits to weapon accuracy · partial · `src/game/Projectile.cpp:idProjectile::Collide@2` · `combat.accuracy.sp.review1`. Collide credits player hits on AI through AddProjectileHits but excludes a redirected bolt from a different shooter (afd122d62). No full W_AccuracyLoggableWeapon weapon and damage filter here. [Prior evidence](#scope-combat-accuracy)
+- **JK2MP, JK3MP** · Credit eligible hits to weapon accuracy · partial · `src/game/Projectile.cpp:idProjectile::Collide@2` · `combat.accuracy.mp.review2`. Collide sends WeaponHit the first-hit and original-shooter test. The native stat event tracks weapon hits but is not the full LogAccuracyHit victim and weapon eligibility check. [Prior evidence](#scope-combat-accuracy)
+
+### Review combat-arm-injury
+
+- **JK3MP** · Break and restore the injured arm of a living combatant · missing. MP injury handling lacks a persistent brokenLimbs mask and G_BreakArm clearing and offhand suppression. A lethal sever cannot restore an arm on a living player. [Prior evidence](#scope-combat-arm-injury)
+
+### Review combat-campaign-score
+
+- **JK2SP, JK3SP** · Credit campaign score to the responsible actor · missing. AI death announces the kill and checks objectives. No SP client score award or penalty equivalent to AddScore was found. PlayerDeath scoring belongs to MP. [Prior evidence](#scope-combat-campaign-score)
+
+### Review combat-campaign-team
+
+- **JK2SP, JK3SP** · Resolve campaign allies and protected nonclient targets · partial · `src/game/Actor.cpp:idActor::Damage` · `combat.campaign-team.sp.review1`. Damage compares actor teams and dispatches OnFriendlyFire with a JKX allied Jedi exception (7c368c593). This is narrower than OnSameTeam for nonclient targets protected by noDamageTeam. [Prior evidence](#scope-combat-campaign-team)
+
+### Review combat-death-drops
+
+- **JK2SP, JK3SP** · Choose equipment to leave behind on death · partial · `src/game/ai/AI.cpp:idAI::Killed` · `combat.death-drops.sp.review1`. Killed enumerates def_drops and handles recovered weapons and the conditional E11 drop. These authored slots do not implement every TossClientItems weapon, ammo and inventory exception. [Prior evidence](#scope-combat-death-drops)
+- **JK2MP, JK3MP** · Choose equipment to leave behind on death · partial · `src/game/Player.cpp:idPlayer::DropWeapon` · `combat.death-drops.mp.review2`. Killed calls DropWeapon outside noDrop, subject to buying and fixed loadout rules plus def_dropItem. It does not enumerate the Raven inventory and powerup drop list. [Prior evidence](#scope-combat-death-drops)
+
+### Review combat-death-pose
+
+- **JK2SP, JK3SP** · Choose a death animation from the hit and interrupted action · partial · `src/game/ai/AI.cpp:idAI::Killed` · `combat.death-pose.sp.review1`. Killed selects an authored death clip, a crouched option or a random available death variant before ragdoll. The selection lacks the full hit and interrupted-action table. [Prior evidence](#scope-combat-death-pose)
+- **JK2MP, JK3MP** · Choose a death animation from the hit and interrupted action · missing. Player Killed enters ragdoll or the native death path. UpdateAnimState delegates dead MP players to idActor without Raven hit-specific and interrupted-action death selection. [Prior evidence](#scope-combat-death-pose)
+
+### Review combat-ledge-dive
+
+- **JK2SP, JK3SP** · Redirect lethal impulses toward a reachable ledge · missing. Damage applies knockback and Killed selects the death response without probing alternative ledge destinations or redirecting the lethal impulse as G_CheckLedgeDive does. [Prior evidence](#scope-combat-ledge-dive)
+
+### Review combat-overmax-decay
+
+- **JK2MP, JK3MP** · Reduce excess resources on whole-second ticks · partial · `src/game/Player.cpp:idPlayer::UpdatePowerUps` · `combat.overmax-decay.mp.review1`. Think calls UpdatePowerUps with separate health and armor pulses and Classic exceptions. Retail accumulates whole seconds and tests both values against maximum health each tick. [Prior evidence](#scope-combat-overmax-decay)
+- **JK3SP** · Reduce excess resources on whole-second ticks · partial · `src/game/Player.cpp:idPlayer::UpdatePowerUps` · `combat.overmax-decay.sp.review2`. Think calls UpdatePowerUps with separate pulse and powerup rules. It does not use the FL_OVERCHARGED_HEALTH gate and residual-second accounting of ClientTimerActions. [Prior evidence](#scope-combat-overmax-decay)
+
+### Review combat-siege-heavy-melee
+
+- **JK3MP** · Apply Siege heavy melee damage and cutting exceptions · missing. The Siege loadout and melee attack paths have no CFL_HEAVYMELEE eligibility query for the class-specific damage and dismemberment exceptions. [Prior evidence](#scope-combat-siege-heavy-melee)
