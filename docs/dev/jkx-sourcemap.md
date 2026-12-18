@@ -354,22 +354,22 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 
 | Subsystem | Common | SP | MP | JK2 | JK3 | JK2SP | JK2MP | JK3SP | JK3MP | Other | Inactive | Pending |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Player | 53 | 29 | 9 | 0 | 0 | 0 | 0 | 2 | 0 | 3 | 0 | 55 |
+| Player | 53 | 30 | 9 | 0 | 0 | 0 | 0 | 2 | 0 | 3 | 0 | 54 |
 | Combat | 25 | 12 | 5 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 14 |
-| World | 24 | 5 | 0 | 0 | 0 | 1 | 0 | 6 | 0 | 0 | 0 | 118 |
-| Presentation | 153 | 13 | 7 | 0 | 0 | 0 | 0 | 3 | 0 | 2 | 1 | 253 |
-| Systems | 28 | 4 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 40 |
+| World | 24 | 29 | 0 | 0 | 0 | 9 | 0 | 6 | 0 | 0 | 0 | 86 |
+| Presentation | 168 | 32 | 7 | 0 | 0 | 0 | 0 | 4 | 0 | 2 | 1 | 218 |
+| Systems | 29 | 29 | 2 | 0 | 0 | 3 | 0 | 1 | 0 | 0 | 1 | 10 |
 | Npc | 4 | 142 | 0 | 0 | 0 | 5 | 0 | 10 | 0 | 0 | 0 | 160 |
 | Jedi | 0 | 90 | 0 | 0 | 0 | 3 | 0 | 5 | 0 | 0 | 0 | 33 |
 | Saber | 147 | 60 | 11 | 0 | 4 | 1 | 0 | 6 | 1 | 0 | 2 | 121 |
-| Weapon | 154 | 30 | 9 | 0 | 0 | 0 | 1 | 5 | 1 | 4 | 0 | 86 |
+| Weapon | 154 | 31 | 9 | 0 | 0 | 0 | 1 | 5 | 1 | 4 | 0 | 85 |
 | Force | 2 | 38 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 1 | 68 |
-| Mission | 6 | 157 | 0 | 0 | 0 | 4 | 0 | 14 | 0 | 0 | 0 | 46 |
-| Network | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 34 |
-| Modes | 0 | 0 | 2 | 0 | 0 | 0 | 2 | 0 | 3 | 0 | 0 | 83 |
+| Mission | 6 | 174 | 0 | 0 | 0 | 4 | 0 | 14 | 0 | 0 | 0 | 29 |
+| Network | 0 | 5 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 30 |
+| Modes | 0 | 2 | 2 | 0 | 0 | 0 | 2 | 0 | 3 | 0 | 0 | 81 |
 | Bots | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 89 |
 | Vehicle | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 19 |
-| Total | 596 | 587 | 46 | 0 | 4 | 14 | 3 | 55 | 6 | 9 | 5 | 1219 |
+| Total | 612 | 680 | 46 | 0 | 4 | 25 | 3 | 57 | 6 | 9 | 5 | 1097 |
 
 ### Candidate overlap
 
@@ -380,7 +380,7 @@ Of 229 fully reviewed [four-variant ranges](jkx-implementation-sharing.md), 167 
 | Mapped variants per distinct range | Ranges | With pending reviews |
 |---|---:|---:|
 | Common | 229 | 0 |
-| SP | 505 | 85 |
+| SP | 505 | 0 |
 | MP | 259 | 259 |
 | JK2 | 3 | 3 |
 | JK3 | 14 | 14 |
