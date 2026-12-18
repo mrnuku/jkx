@@ -222,25 +222,38 @@ def verify(mode, log):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--delay-landing", action="store_true",
+                        help="Temporarily put the post-jump marker out of reach in the crossing test")
     parser.add_argument("--q4", type=Path)
     parser.add_argument("--mode", choices=("bindings", "crossing", "puzzle", "encounter", "outro", "skip", "chain", "ceremony"), default="bindings")
     args = parser.parse_args()
+    if args.delay_landing and args.mode != "crossing":
+        parser.error("--delay-landing requires --mode crossing")
     check_bindings(RUNTIME / "jkx/maps/jk3")
     check_ceremony(RUNTIME / "jkx/maps/jk3")
     if args.mode == "bindings":
         return
     if not args.q4:
         parser.error("--q4 required for runtime checks")
-    label = "yavin-check-" + args.mode
+    label = "yavin-check-" + args.mode + ("-retry" if args.delay_landing else "")
     cfg = PROFILE / "jkx/configs" / (label + ".cfg")
     unit = cfg.with_name("yavin_switch.script")
     if unit.exists() or unit.is_symlink() or cfg.exists() or cfg.is_symlink():
         raise FileExistsError(cfg)
     try:
+        delay = """
+    entity marker = sys.getEntity("q3_navgoal_90");
+    vector goal = marker.getOrigin();
+    marker.setOrigin(goal + '0 0 2048');
+    sys.wait(4);
+    marker.setOrigin(goal);
+    sys.println("YAVIN_LANDING_AVAILABLE");
+""" if args.delay_landing else ""
         crossing = """void approach() {
     entity actor = sys.getEntity("q3_combat_actor_spawner_616_actor");
     entity roshTakeoffMarker = sys.getEntity("q3_navgoal_220");
     actor.setOrigin(roshTakeoffMarker.getOrigin());
+""" + delay + """
 }
 """ if args.mode == "crossing" else ""
         unit.write_text(crossing + """void inspectSwitch() {
@@ -252,9 +265,15 @@ def main():
         (PROFILE / f"{label}-process.log").unlink(missing_ok=True)
         log = native_run(RUNTIME / "openQ4-client_x64.exe", RUNTIME, args.q4.resolve(strict=True),
                          PROFILE, ROOT / ".tmp/jkx/runtime-cache", label, ["+exec", "configs/" + cfg.name],
-                         780, cinematics=True, visible=True)
+                         780, cinematics=True, visible=True, render_api="vulkan" if args.delay_landing else "gl")
         print(PROFILE / f"jkx/logs/{label}.log")
         verify(args.mode, log)
+        if args.delay_landing:
+            route = "actor=q3_combat_actor_spawner_616_actor goal=q3_navgoal_90"
+            events = ["NPC_NAV_WAIT " + route, "YAVIN_LANDING_AVAILABLE", "NPC_NAV_RESUME " + route,
+                      "NPC_NAV_REACHED actor=q3_combat_actor_spawner_616_actor goal=afterland1"]
+            if any(log.count(e) != 1 for e in events) or sorted(events, key=log.index) != events:
+                raise RuntimeError("The original post-jump task did not wait and resume exactly once")
     finally:
         cfg.unlink(missing_ok=True)
         unit.unlink(missing_ok=True)
