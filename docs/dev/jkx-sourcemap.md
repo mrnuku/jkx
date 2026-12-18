@@ -354,22 +354,22 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 
 | Subsystem | Common | SP | MP | JK2 | JK3 | JK2SP | JK2MP | JK3SP | JK3MP | Other | Inactive | Pending |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Player | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 151 |
-| Combat | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 56 |
-| World | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 154 |
-| Presentation | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 432 |
-| Systems | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 75 |
+| Player | 51 | 9 | 9 | 0 | 0 | 0 | 0 | 1 | 0 | 3 | 0 | 78 |
+| Combat | 17 | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 35 |
+| World | 22 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 132 |
+| Presentation | 39 | 4 | 4 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 383 |
+| Systems | 22 | 4 | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 46 |
 | Npc | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 321 |
 | Jedi | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 131 |
-| Saber | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 353 |
-| Weapon | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 290 |
-| Force | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 111 |
+| Saber | 2 | 0 | 2 | 0 | 0 | 1 | 0 | 1 | 0 | 0 | 0 | 347 |
+| Weapon | 19 | 1 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 269 |
+| Force | 2 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 109 |
 | Mission | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 227 |
-| Network | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 37 |
-| Modes | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 90 |
+| Network | 0 | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 35 |
+| Modes | 0 | 0 | 2 | 0 | 0 | 0 | 2 | 0 | 3 | 0 | 0 | 83 |
 | Bots | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 89 |
 | Vehicle | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 27 |
-| Total | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2544 |
+| Total | 174 | 21 | 22 | 0 | 0 | 1 | 2 | 5 | 3 | 3 | 1 | 2312 |
 
 ### Candidate overlap
 
@@ -377,7 +377,7 @@ The local `.tmp/sourcemap/sharing.json` queue groups exact clangd ranges and lis
 
 | Mapped variants per distinct range | Ranges | With pending reviews |
 |---|---:|---:|
-| Common | 229 | 229 |
+| Common | 229 | 155 |
 | SP | 505 | 505 |
 | MP | 259 | 259 |
 | JK2 | 3 | 3 |
