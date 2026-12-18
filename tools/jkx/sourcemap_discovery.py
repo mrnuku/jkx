@@ -1,6 +1,7 @@
 """Account for retail definitions independently of scored gameplay outcomes."""
 from collections import Counter, defaultdict
 from pathlib import Path
+import ownership
 
 DISPOSITIONS = ("mapped", "supporting", "native", "excluded", "new", "unresolved")
 
@@ -70,7 +71,9 @@ def summary(sm, register, rows):
     lines = ["## Responsibility discovery", "",
              "Discovery counts eligible retail definitions with a reviewed mapping, a supporting role, "
              "a verified native owner or a justified exclusion. New proposals and unresolved definitions "
-             "stay in scope. Assigned but unreviewed sources remain unresolved. Each definition counts once.", "",
+             "stay in scope. Assigned but unreviewed sources remain unresolved. Each definition counts once. "
+             "Native here counts standalone replacements only. Mapped Q4 and mixed decisions appear under "
+             "[decision ownership](#decision-ownership).", "",
              "| Variant | Eligible | Mapped | Supporting | Native | Excluded | New | Unresolved | Discovery |",
              "|---|---:|---:|---:|---:|---:|---:|---:|---:|"]
     for v, items in rows.items():
@@ -101,6 +104,29 @@ def summary(sm, register, rows):
                                      sm.ratio(o["passed"], o["implemented"]))))
         lines.append(f"| {area.title()} | " + " | ".join(cells) + " |")
     return lines
+
+
+def native_leads(register, definitions, queue):
+    """Rank evidence for inspection. Never propagate an owner across variants or calls."""
+    decisions = {}
+    for item in ownership.inventory(register):
+        labels = sorted(set(item["actual"].values()) & {"Q4", "Q4+JKX"})
+        if labels:
+            decisions[item["variant"], item["id"]] = labels
+    for group in queue:
+        leads = []
+        peers = set(group["members"])
+        callers = {c for m in group["pending"] for c in definitions[m].get("candidateCallers", [])}
+        for key in sorted(peers | callers):
+            row = definitions[key]
+            relation = "definition" if key in peers else "caller"
+            if row["disposition"] == "native":
+                leads.append(dict(source=key, relation=relation, owner="Q4", basis=row["owner"]))
+            for parent in row["assigned"]:
+                for label in decisions.get((row["variant"], parent), []):
+                    leads.append(dict(source=key, relation=relation, owner=label, basis=parent))
+        if leads:
+            group["nativeLeads"] = leads
 
 
 def export(sm, register, rows, pairs, calls=None):
@@ -137,16 +163,23 @@ def export(sm, register, rows, pairs, calls=None):
         queue.append(dict(unit=unit, name=name, members=members, pending=pending, variants=len(variants),
                           proposed=any(definitions[m]["disposition"] == "new" for m in pending),
                           related=sorted({key for m in leads for key in definitions[m]["assigned"]})))
-    queue.sort(key=lambda g: (not g["proposed"], -g["variants"], not g["related"]))
+    native_leads(register, definitions, queue)
+    def priority(group):
+        rank = min((int(lead["relation"] == "caller") * 2 + int(lead["owner"] != "Q4")
+                    for lead in group.get("nativeLeads", ())), default=4)
+        return rank, not group["proposed"], -group["variants"], not group["related"]
+    queue.sort(key=priority)
     return dict(retail=register["retail"], summary={v: counts(items.values()) for v, items in rows.items()},
                 definitions=definitions, queue=queue)
 
 
-def review_queue(sm, inventory):
+def review_queue(sm, inventory, *, native_only=False):
     """Render source links only for the pending members in each file's primary subsystem."""
     definitions = inventory["definitions"]
     sections = defaultdict(list)
     for group in inventory["queue"]:
+        if native_only and not group.get("nativeLeads"):
+            continue
         cells = defaultdict(lambda: defaultdict(list))
         proposals = set()
         for key in group["pending"]:
@@ -156,10 +189,15 @@ def review_queue(sm, inventory):
             if "proposal" in row:
                 proposals.add(row["proposal"])
         leads = [f"Proposed `{p}`" for p in sorted(proposals)] + [f"`{p}`" for p in group["related"]]
+        if native_only:
+            leads = [f'{l["owner"]} {l["relation"]} [`{l["source"]}`](../../{definitions[l["source"]]["file"]}'
+                     f'#L{definitions[l["source"]]["line"]}) → `{l["basis"]}`' for l in group["nativeLeads"]]
         for area, variants in cells.items():
             links = [", ".join(variants[v]) or "—" for v in sm.ROOTS]
             sections[area].append("| " + " | ".join([group["unit"], *links, ", ".join(leads) or "—"]) + " |")
-    lines = ["# Pending responsibility discovery", "",
+    lines = ["# Native Q4 discovery leads" if native_only else "# Pending responsibility discovery", "",
+             "Q4 and mixed ownership on related definitions or callers only prioritizes review. "
+             "A related outcome can cover a different branch. Check the inherited SDK implementation and JKX overrides.", "",
              "Only pending definitions appear here. A dash may mean already reviewed or absent. "
              "Compare callers before sharing decisions. See discovery.json for candidate callers and all dispositions.",
              "", " · ".join(f"[{a.title()}](#{a})" for a in sm.AREAS if a in sections)]

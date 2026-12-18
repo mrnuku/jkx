@@ -593,6 +593,7 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
                   "Record new evidence by responsibility in the register and the affected subsystem.", "",
                   "Run `--discover` to refresh `.tmp/sourcemap/discovery.json` and the linked review queue "
                   "in `.tmp/sourcemap/discovery.md` independently of the live block check. "
+                  "Start with `.tmp/sourcemap/native.md` for direct Q4 and mixed ownership leads, then caller leads. "
                   "The local file lists every eligible definition by variant, path, symbol and overload. "
                   "Its queue groups pending definitions by file stem and function name. Candidate callers use "
                   "unambiguous lexical names within one variant. Review the actual dispatch before assigning credit.", "",
@@ -661,6 +662,7 @@ def main():
         inventory = discovery.export(sys.modules[__name__], register, found, pairs, index.calls)
         blocks.write_local("discovery.json", inventory)
         publish(blocks.OUT / "discovery.md", discovery.review_queue(sys.modules[__name__], inventory), True)
+        publish(blocks.OUT / "native.md", discovery.review_queue(sys.modules[__name__], inventory, native_only=True), True)
         print(json.dumps(inventory["summary"], indent=2))
         return
     report = blocks.check(register, index)
