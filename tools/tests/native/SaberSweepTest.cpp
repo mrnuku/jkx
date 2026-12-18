@@ -241,6 +241,12 @@ int main( ) {
 		 jkx::BoltFlightDirection( stationary, stationary ).z != 1.0f ) {
 		return 110;
 	}
+	if ( jkx::GroundKickoff( 100, 25, false ) || !jkx::GroundKickoff( 101, 11, false ) ||
+		 jkx::GroundKickoff( 225, 10, true ) || !jkx::GroundKickoff( 1, 11, true ) ||
+		 jkx::GroundKickoff( 0, 11, true ) || !jkx::KeepVerticalSpeed( true, 0.6859943f ) ||
+		 jkx::KeepVerticalSpeed( true, 0.7f ) || jkx::KeepVerticalSpeed( false, 0.6859943f ) ) {
+		return 201;
+	}
 	if ( jkx::GroundSlideOkay( 0.1f, 1, "BOTH_WALL_RUN_RIGHT", false ) ||
 		 jkx::GroundSlideOkay( 0.1f, 1, "BOTH_WALL_RUN_LEFT_STOP", true ) ||
 		 !jkx::GroundSlideOkay( 0, 1, "BOTH_WALL_RUN_LEFT", false ) ||
