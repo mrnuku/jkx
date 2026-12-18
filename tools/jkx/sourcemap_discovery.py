@@ -67,7 +67,7 @@ def counts(rows):
     return dict(totals)
 
 
-def summary(sm, register, rows):
+def summary(sm, register, rows, calls=None):
     """Keep definition discovery and individual gameplay outcomes on separate denominators."""
     lines = ["## Responsibility discovery", "",
              "Discovery counts eligible retail definitions with a reviewed mapping, a supporting role, "
@@ -81,7 +81,8 @@ def summary(sm, register, rows):
         c = Counter(counts(items.values()))
         cells = " | ".join(f"{c[k]:,}" for k in ("total", *DISPOSITIONS))
         lines.append(f"| {v.upper()} | {cells} | {sm.ratio(c['resolved'], c['total'])} |")
-    lines.extend(["", "### Registered progress by subsystem", "",
+    inventory = export(sm, register, rows, {}, calls)
+    lines.extend(["", *review_progress(sm, inventory), "", "### Registered progress by subsystem", "",
                   "Cells show **discovery · implementation · runtime verification**. Discovery uses the primary "
                   "source file's subsystem. Implementation counts completed individual outcomes divided by applicable "
                   "registered outcomes. Verification counts baseline passes divided by implemented outcomes. "
@@ -104,6 +105,36 @@ def summary(sm, register, rows):
             cells.append(" · ".join((sm.ratio(c["resolved"], c["total"]), sm.ratio(o["implemented"], o["total"]),
                                      sm.ratio(o["passed"], o["implemented"]))))
         lines.append(f"| {area.title()} | " + " | ".join(cells) + " |")
+    return lines
+
+
+def review_progress(sm, inventory):
+    """Keep dependencies visible even when review of a caller removes a lexical lead."""
+    counts_by_variant = defaultdict(Counter)
+    proposals = set()
+    for group in inventory["queue"]:
+        for key in group["pending"]:
+            item = inventory["definitions"][key]
+            counts = counts_by_variant[item["variant"]]
+            if item.get("proposal"):
+                proposals.add(item["proposal"])
+                counts["proposal"] += 1
+            elif "evidence" in item:
+                counts["dependency"] += 1
+            elif group.get("nativeLeads"):
+                counts["native"] += 1
+            else:
+                counts["other"] += 1
+    lines = ["### Pending source review", "",
+             "The first two columns count unexamined definitions. Native and mixed leads come from "
+             "related definitions or callers. Documented dependencies and proposals stay pending even "
+             f"when a caller changes. The register contains {len(proposals):,} distinct proposal IDs. "
+             "Several definitions can support one proposal. No pending entry earns gameplay credit.", "",
+             "| Variant | Native or mixed leads | Other leads | Proposal definitions | Documented dependencies |",
+             "|---|---:|---:|---:|---:|"]
+    for variant in sm.ROOTS:
+        c = counts_by_variant[variant]
+        lines.append(f"| {variant.upper()} | {c['native']:,} | {c['other']:,} | {c['proposal']:,} | {c['dependency']:,} |")
     return lines
 
 

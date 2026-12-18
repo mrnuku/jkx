@@ -115,6 +115,7 @@ class DashboardTest(unittest.TestCase):
         self.assertEqual(report["summary"]["jk2sp"]["unresolved"], 2)
         self.assertEqual(report["summary"]["jk2sp"]["resolved"], 1)
         self.assertIn("jk2sp [unresolved]", sourcemap.discovery.review_queue(sourcemap, report))
+        self.assertIn("| JK2SP | 0 | 1 | 0 | 1 |", sourcemap.discovery.review_progress(sourcemap, report))
 
     def test_native_leads_prioritize_observed_decisions_without_transferring_credit(self):
         self.row["decisionOwner"] = {"a": "Q4", "b": "JKX"}
@@ -129,6 +130,7 @@ class DashboardTest(unittest.TestCase):
             dict(source="jk2sp/jump:Move", relation="definition", owner="Q4", basis="player.jump")])
         self.assertEqual(result["summary"]["jk3mp"].get("native", 0), 0)
         self.assertIn("Q4 definition", sourcemap.discovery.review_queue(sourcemap, result, native_only=True))
+        self.assertIn("| JK3MP | 1 | 0 | 0 | 0 |", sourcemap.discovery.review_progress(sourcemap, result))
 
     def test_independent_reviews_do_not_change_scores_or_scope(self):
         before, after = {}, {}

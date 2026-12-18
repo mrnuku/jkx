@@ -30,6 +30,17 @@ Discovery counts eligible retail definitions with a reviewed mapping, a supporti
 | JK3SP | 4,675 | 571 | 181 | 34 | 18 | 107 | 3,764 | 17.2% |
 | JK3MP | 6,006 | 618 | 166 | 48 | 20 | 114 | 5,040 | 14.2% |
 
+### Pending source review
+
+The first two columns count unexamined definitions. Native and mixed leads come from related definitions or callers. Documented dependencies and proposals stay pending even when a caller changes. The register contains 143 distinct proposal IDs. Several definitions can support one proposal. No pending entry earns gameplay credit.
+
+| Variant | Native or mixed leads | Other leads | Proposal definitions | Documented dependencies |
+|---|---:|---:|---:|---:|
+| JK2SP | 0 | 2,670 | 83 | 10 |
+| JK2MP | 0 | 2,748 | 68 | 10 |
+| JK3SP | 0 | 3,754 | 107 | 10 |
+| JK3MP | 0 | 5,031 | 114 | 9 |
+
 ### Registered progress by subsystem
 
 Cells show **discovery · implementation · runtime verification**. Discovery uses the primary source file's subsystem. Implementation counts completed individual outcomes divided by applicable registered outcomes. Verification counts baseline passes divided by implemented outcomes. N/A means the denominator is zero. These provisional figures do not unlock the weighted milestone.

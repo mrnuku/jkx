@@ -442,7 +442,7 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
                   "Excluded parser captures named `if` in column order: " +
                   ", ".join(str(artifacts[v]) for v in ROOTS) + ". Inactive definitions: " +
                   ", ".join(str(sum(state == 'X' for _, state in records[v].values())) for v in ROOTS) + ".", "",
-                  *discovery.summary(sys.modules[__name__], register, found), "",
+                  *discovery.summary(sys.modules[__name__], register, found, getattr(index, "calls", None)), "",
                   "## Subsystems", "",
                   "Each cell shows raw citations · reviewed / eligible definitions by primary source file · implemented / "
                   "registered outcome weight by responsibility. A dash means no budget registered. "
