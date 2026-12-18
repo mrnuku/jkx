@@ -105,6 +105,18 @@ def retail_path(variant, file):
     return file.removeprefix(ROOTS[variant])
 
 
+def native_targets(data, register):
+    """Include reviewed SDK and engine targets outside the gameplay inventory."""
+    paths = {endpoint["symbol"].partition(":")[0] for _, link in blocks.mappings(register)
+             for endpoint in link["jkx"]}
+    for path in sorted(paths - data.keys()):
+        file = (ROOT / path).resolve()
+        require(file.is_relative_to(ROOT / "src") and path == file.relative_to(ROOT).as_posix()
+                and file.suffix in {".cpp", ".h", ".inl"} and file.is_file(), f"Invalid native target {path}")
+        from gameplay_inventory import index
+        yield path, index(path)
+
+
 def source_index(data, register=None):
     areas = {}
     cited = Counter()
@@ -126,6 +138,9 @@ def source_index(data, register=None):
                 owner=f"{target}:{symbol}", ownerLine=at, reason=reason, evidence="jk2mp_crosswalk.txt")
     records = {v: {} for v in ROOTS}
     artifacts = Counter()
+    if register:
+        # Keep the retail denominator and the SDK delta inventory unchanged.
+        data = {**data, **dict(native_targets(data, register))}
     for path, symbols in data.items():
         variant = next((v for v, root in ROOTS.items() if path.startswith(root)), None)
         if variant:
@@ -561,7 +576,8 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
                   "an evidenced dependency preventing comparison. Identify the dependency and the unavailable "
                   "decision in the notes. Leave uninvestigated axes pending.", "",
                   "- **Structure** adds `bindings` mapping every source symbol to an array of resolved JKX or SDK "
-                  "symbols. Use direct, split, merged, mixed, native or missing. Empty arrays on a blocked structure "
+                  "symbols. Explicit native endpoints outside the SDK delta are indexed directly from the "
+                  "referenced source files. Use direct, split, merged, mixed, native or missing. Empty arrays on a blocked structure "
                   "record unavailable bindings without asserting absence.",
                   "- **Call tree** records matched, adapted, different or missing. Compare ordered calls, title dispatch, "
                   "early returns and state changes against the release and clean OpenJK.",
