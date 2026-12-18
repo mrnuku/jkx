@@ -692,3 +692,83 @@ Separate weapon eligibility, attack arbitration and the effects of a confirmed h
 - new `force.mp-presets` · JK2MP × 3, JK3MP × 3 · `UI_ForceConfigHandle`, `UI_SaveForceTemplate`, `UI_TranslateFCFIndex`. Translate selected Force configuration entries and save or reload a named template.
 - new `force.mp-allocation-ui` · JK2MP × 2, JK3MP × 2 · `UI_DrawForceStars`, `UI_InitForceShaders`. Register the rank graphics and render the star display from current allocation.
 - new `force.mp-validation` · JK2MP × 7, JK3MP × 8 · `UI_ForceMaxRank_HandleKey`, `UI_ReadLegalForce`, `UpdateForceUsed`. Process alignment, point budget and rank changes and submit the legalized Force settings to the server.
+
+## Retail-first scope review
+
+### Scope force-holocron-grant
+
+**Grant a campaign holocron rank** · `force.holocron-grant`
+
+Campaign Force ranks belong to player state. Multiplayer held holocrons have a different lifetime.
+
+- **JK2SP** · applies · Pickup_Holocron - Apply an authored power rank on campaign holocron pickup separately from the MP Holocron mode. `game/g_items.cpp:Pickup_Holocron`
+- **JK2MP** · excluded · multiplayer Holocron powers derive from held items instead of permanent campaign rank grants.
+- **JK3SP** · applies · Pickup_Holocron - Apply an authored power rank on campaign holocron pickup separately from the MP Holocron mode. `game/g_items.cpp:Pickup_Holocron`
+- **JK3MP** · excluded · multiplayer Holocron uses carried artifacts under its game type rules.
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope force-lightning-pose
+
+**Choose one or two handed lightning** · `force.lightning-pose`
+
+UpdateForcePose owns animation requests. Hand eligibility is separate from target selection in force.lightning.
+
+- **JK2SP** · uncertain · check whether campaign callers choose one or two handed lightning under the same conditions.
+- **JK2MP** · uncertain · check whether MP player or NPC handlers choose one or two handed lightning under campaign conditions.
+- **JK3SP** · applies · ForceLightningAnim - Resolve the casting animation and two-handed eligibility on activation and sustained use. `game/wp_saber.cpp:ForceLightningAnim`, `game/wp_saber.cpp:ForceLightningCheck2Handed`
+- **JK3MP** · uncertain · check whether MP player or NPC handlers choose one or two handed lightning under campaign conditions.
+
+Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
+
+### Scope force-mp-allocation-ui
+
+**Draw Force allocation stars** · `force.mp-allocation-ui`
+
+LegalizedForcePowers validates choices. Rendering rank costs has a different client consumer.
+
+- **JK2SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
+- **JK2MP** · applies · UI_DrawForceStars - Register the rank graphics and render the star display from current allocation. `ui/ui_force.c:UI_DrawForceStars`, `ui/ui_force.c:UI_InitForceShaders`
+- **JK3SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
+- **JK3MP** · applies · UI_DrawForceStars - Register the rank graphics and render the star display from current allocation. `ui/ui_force.c:UI_DrawForceStars`, `ui/ui_force.c:UI_InitForceShaders`
+
+Discovery evidence in [retail first equipment](jkx-force-source-inventory.md#retail-first-equipment).
+
+### Scope force-mp-presets
+
+**Read and save Force presets** · `force.mp-presets`
+
+MP ForceLoadout validates a submitted selection independently of preset files and translation.
+
+- **JK2SP** · excluded · campaign Force progression comes from player and mission state, outside multiplayer presets.
+- **JK2MP** · applies · UI_ForceConfigHandle - Translate selected Force configuration entries and save or reload a named template. `ui/ui_force.c:UI_ForceConfigHandle`, `ui/ui_force.c:UI_SaveForceTemplate`, `ui/ui_force.c:UI_TranslateFCFIndex`
+- **JK3SP** · excluded · the campaign uses mission allocations instead of competitive Force presets.
+- **JK3MP** · applies · UI_ForceConfigHandle - Translate selected Force configuration entries and save or reload a named template. `ui/ui_force.c:UI_ForceConfigHandle`, `ui/ui_force.c:UI_SaveForceTemplate`, `ui/ui_force.c:UI_TranslateFCFIndex`
+
+Discovery evidence in [retail first equipment](jkx-force-source-inventory.md#retail-first-equipment).
+
+### Scope force-mp-validation
+
+**Legalize and commit multiplayer Force settings** · `force.mp-validation`
+
+LegalizedForcePowers is shared. force.academy-allocation covers Academy cost and alignment only, leaving Outcast and request timing to check.
+
+- **JK2SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
+- **JK2MP** · applies · BG_LegalizedForcePowers - Enforce rank budget, team alignment and disabled powers on an incoming MP build string independently of the menu. `game/bg_misc.c:BG_LegalizedForcePowers`, `game/g_cmds.c:Cmd_ForceChanged_f`, `ui/ui_force.c:UI_ForceMaxRank_HandleKey`, `ui/ui_force.c:UI_ForcePowerRank_HandleKey`, `ui/ui_force.c:UI_ForceSide_HandleKey`, `ui/ui_force.c:UI_ReadLegalForce`, `ui/ui_force.c:UI_UpdateClientForcePowers`, `ui/ui_force.c:UI_UpdateForcePowers`, `ui/ui_force.c:UpdateForceUsed`
+- **JK3SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
+- **JK3MP** · applies · Cmd_ForceChanged_f - Reinitialize a spectator build immediately or notify an active player about delayed configuration changes. `game/g_cmds.c:Cmd_ForceChanged_f`, `ui/ui_force.c:UI_ForceMaxRank_HandleKey`, `ui/ui_force.c:UI_ForcePowerRank_HandleKey`, `ui/ui_force.c:UI_ForceSide_HandleKey`, `ui/ui_force.c:UI_JediNonJedi_HandleKey`, `ui/ui_force.c:UI_ReadLegalForce`, `ui/ui_force.c:UI_UpdateClientForcePowers`, `ui/ui_force.c:UI_UpdateForcePowers`, `ui/ui_force.c:UpdateForceUsed`
+
+Discovery evidence in [retail first equipment](jkx-force-source-inventory.md#retail-first-equipment), [retail first netplay](jkx-network-source-inventory.md#retail-first-netplay), [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
+
+### Scope force-team-recipients
+
+**Encode team power recipients** · `force.team-recipients`
+
+ForceTeamPower grants resources. Recipient masks for event delivery are independent of grant scaling.
+
+- **JK2SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
+- **JK2MP** · applies · WP_AddToClientBitflags - Record successful recipients of team healing or Force replenishment for event delivery. `game/w_force.c:WP_AddToClientBitflags`
+- **JK3SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
+- **JK3MP** · applies · WP_AddToClientBitflags - Record successful recipients of team healing or Force replenishment for event delivery. `game/w_force.c:WP_AddToClientBitflags`
+
+Discovery evidence in [retail first equipment](jkx-force-source-inventory.md#retail-first-equipment).
