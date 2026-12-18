@@ -289,3 +289,26 @@ Discovery evidence in [lethal hit discovery](jkx-combat-source-inventory.md#leth
 ## JKX reverse discovery of allied damage and death
 
 [AreAllies](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::AreAllies") handles a same-team Jedi locked onto the player. [ReceivesAlliedHit](../../src/game/jkx/ai/Jedi.cpp "jkxJedi::ReceivesAlliedHit") selects the marine-team damage exception. These decisions precede distinct direct and splash reactions. [Killed](../../src/game/jkx/ai/NPC.cpp "jkxNPC::Killed") restores charm before Academy checks the victim team for the local kill counter. Check a charmed enemy killed before expiry as a separate case from an ordinary friendly kill. This source review establishes no gameplay result.
+
+## Retail-first discovery
+
+### Retail first equipment
+
+Separate weapon eligibility, attack arbitration and the effects of a confirmed hit. A shared animator or projectile owner supplies only part of those decisions.
+
+- excluded · JK3MP × 1 · `DismembermentTest`. Standalone limb destruction test loop without an active match callback.
+- supporting `combat.detach` · JK2MP × 1, JK2SP × 1, JK3MP × 3, JK3SP × 3 · `DismembermentByNum`, `G_GetRootSurfNameWithVariant`, `G_RemoveWeaponsWithLimbs`. Resolve body surfaces or attachment bolts for severing and remove equipment invalidated by limb loss.
+- new `combat.object-destruction` · JK2MP × 2, JK2SP × 5, JK3MP × 2, JK3SP × 5 · `ExplodeDeath`, `ExplodeDeath_Wait`, `ObjectDie`. Handle object death and immediate or scheduled explosion callbacks.
+- new `combat.damage-impulse` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `G_ApplyKnockback`. G_ApplyKnockback uses the incoming direction and impulse to alter target velocity and movement timing. This is independent of strong saber momentum.
+- new `combat.knockdown-entry` · JK2SP × 2, JK3MP × 2, JK3SP × 1 · `G_CheckKnockdown`, `G_InKnockDown`, `G_Knockdown`. Check and apply knockdown before later get-up selection.
+- supporting `combat.hit-region` · JK2MP × 1, JK3MP × 1 · `G_GetHitQuad`. Classify the direction of the incoming hit before choosing a reaction.
+- new `combat.limb-contact` · JK2MP × 1, JK3MP × 1 · `LimbTouch`. Handle detached limb contact after native launch.
+- unresolved · JK2MP × 1, JK3MP × 1 · `RaySphereIntersections`. The geometric intersection helper needs an active combat caller before assigning a shield or location test.
+- new `presentation.score-plum` · JK2MP × 1, JK3MP × 1 · `ScorePlum`. Send the scoring player a transient points event when points are awarded.
+- supporting `combat.ledge-dive` · JK2SP × 1, JK3SP × 1 · `G_CheckForLedge`. G_CheckLedgeDive probes for a viable fall before choosing a ledge death.
+- supporting `combat.campaign-team` · JK2SP × 1, JK3SP × 1 · `G_FriendlyFireReaction`. G_Damage checks player control and hostility before handling damage from a teammate.
+- supporting `weapon.noghri` · JK3SP × 1 · `G_ImmuneToGas`. Filter target classes before applying the poison cloud effect.
+- new `combat.npc-pain-pose` · JK2SP × 1, JK3SP × 1 · `G_PickPainAnim`. NPC_ChoosePainAnimation selects wound feedback from the hit region.
+- excluded · JK2SP × 1, JK3SP × 1 · `G_SetMissionStatusText`. Calls assigning death-specific mission text are commented out in each campaign death path.
+- new `combat.corpse-damage` · JK2MP × 3, JK3MP × 3 · `BodyRid`, `GibEntity`, `body_die`. Resolve damage to a dead body, gibbing and removal after lethal damage has already been processed.
+- new `combat.region-multiplier` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `G_LocationBasedDamageModifier`, `G_NonLocationSpecificDamage`. Choose whether a hit receives location scaling and apply the regional damage modifier after region identification.

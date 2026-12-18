@@ -673,3 +673,22 @@ ForceTeamPower shares the same helpers for healing and energy. The rank-dependen
 - **JK3MP** · applies · Both team functions scale radius by rank and choose awards by eligible count. JKX checks enough energy and the cooldown before target collection. `game/w_force.c:ForceTeamHeal`, `game/w_force.c:ForceTeamForceReplenish`
 
 JKX caller evidence in `reverseDiscovery` under `force.team-power-scaling` covers `jk3mp`.
+
+## Retail-first discovery
+
+### Retail first equipment
+
+Separate weapon eligibility, attack arbitration and the effects of a confirmed hit. A shared animator or projectile owner supplies only part of those decisions.
+
+- excluded · JK2MP × 1, JK3MP × 1 · `FX_ForceDrained`. The FX_ForceDrained call is commented out in each CG_EntityEvent path. The effect definition cannot prove drain feedback.
+- supporting `weapon.seeker` · JK2MP × 1, JK3MP × 1 · `FindGenericEnemyIndex`. SeekerDroneUpdate searches for a valid enemy before firing.
+- supporting `force.trick` · JK3MP × 1 · `ForceTelepathyCheckDirectNPCTarget`. Check the Academy directly aimed NPC before area mind trick resolution.
+- supporting `force.throw` · JK2MP × 1, JK3MP × 1 · `GEntity_UseFunc`. Invoke the target use callback when ForceThrow activates a usable map entity.
+- supporting `player.get-up` · JK3MP × 2 · `G_InGetUpAnim`, `G_SpecialRollGetup`. Force processing checks get-up state and lateral recovery input.
+- new `player.wall-interruption` · JK3MP × 1 · `G_LetGoOfWall`. Damage or a Force throw can interrupt the current wall attachment.
+- supporting `force.grip` · JK2MP × 1 · `InFront`. DoGripAction and seeker searches use the forward-facing predicate to restrict target acceptance.
+- new `force.team-recipients` · JK2MP × 1, JK3MP × 1 · `WP_AddToClientBitflags`. Record successful recipients of team healing or Force replenishment for event delivery.
+- supporting `player.network-appearance` · JK2MP × 1, JK3MP × 1 · `UI_SkinColor_HandleKey`. UI_OwnerDrawHandleKey changes the selected multiplayer appearance color.
+- new `force.mp-presets` · JK2MP × 3, JK3MP × 3 · `UI_ForceConfigHandle`, `UI_SaveForceTemplate`, `UI_TranslateFCFIndex`. Translate selected Force configuration entries and save or reload a named template.
+- new `force.mp-allocation-ui` · JK2MP × 2, JK3MP × 2 · `UI_DrawForceStars`, `UI_InitForceShaders`. Register the rank graphics and render the star display from current allocation.
+- new `force.mp-validation` · JK2MP × 7, JK3MP × 8 · `UI_ForceMaxRank_HandleKey`, `UI_ReadLegalForce`, `UpdateForceUsed`. Process alignment, point budget and rank changes and submit the legalized Force settings to the server.
