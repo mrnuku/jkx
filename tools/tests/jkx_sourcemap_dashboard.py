@@ -25,7 +25,7 @@ class DashboardTest(unittest.TestCase):
             } for v in sourcemap.ROOTS}
         }
         self.row = self.parent["variants"]["jk2sp"]
-        self.data = {"schema": 4, "repositories": sourcemap.blocks.PINS, "baseline": "abc1234", "retail": dict.fromkeys(sourcemap.ROOTS, "abc1234"),
+        self.data = {"schema": 5, "repositories": sourcemap.blocks.PINS, "baseline": "abc1234", "retail": dict.fromkeys(sourcemap.ROOTS, "abc1234"),
                      "responsibilities": [self.parent], "approvedScope": {}, "previous": {}}
         self.records = {v: {(root + "jump", 1, name): ("player", "U") for name in ("Check", "Move")}
                         for v, root in sourcemap.ROOTS.items()}

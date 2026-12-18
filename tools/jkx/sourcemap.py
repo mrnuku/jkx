@@ -269,9 +269,11 @@ def function_links(parent, index):
             require(isinstance(link[side], list) and link[side], f"Missing ranges {label}")
             for endpoint in link[side]:
                 require(isinstance(endpoint, dict) and "symbol" in endpoint
-                        and set(endpoint) <= {"symbol", "first", "last", "descriptor"}, f"Invalid endpoint {label}")
+                        and set(endpoint) <= {"symbol", "first", "last", "descriptor"} | ({"sharing"} if side == "jkx" else set()), f"Invalid endpoint {label}")
                 name = endpoint["symbol"]
                 if side == "jkx":
+                    if endpoint["sharing"] != "pending":
+                        reference(endpoint["sharing"]["evidence"])
                     require(name.startswith("src/"), f"Invalid target {name}")
                 else:
                     variant = side + mode
@@ -565,7 +567,7 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
             lines.append(f"| {area.title()} | " + " | ".join(str(counts[k]) for k in columns) + " |")
     lines.extend(["", *ownership.summary(list(ownership.inventory(register)))])
     lines.extend(["", *blocks.summary(register), "## Source reconciliation", "",
-                  "Schema 4 tracks three independent reviews per variant. Counts below are pending records, "
+                  "Schema 5 tracks three independent reviews per variant. Counts below are pending records, "
                   "including exclusions. Existing implementation scores and historical gameplay observations "
                   "remain separate. A pending review neither grants nor removes credit.", "",
                   "| Variant | Structure | Call tree | Behavior | Any pending | Of which excluded |",
@@ -619,7 +621,7 @@ def render(register, index, records, artifacts, cited, pairs, *, detailed=False)
                   "Use clangd-resolverator `1d0454d` or a compatible revision. Run from the workspace root.", "",
                   "- Seed new JKX targets with `symbol` and optional first/last lines and clangd `kind` "
                   "(default If, or Statements for a contiguous selection). Run `--migrate` once. "
-                  "This also upgrades schemas 2 and 3. Existing descriptors stay pinned. Use `variants` to narrow "
+                  "This also upgrades schemas 2, 3 and 4. Existing descriptors stay pinned. Use `variants` to narrow "
                   "affected reviews when a block shows both source contexts but only one variant executes it.",
                   "- Run `--generate-candidates` to regenerate .tmp/sourcemap/candidates.json. "
                   "The syntax cache keys include source bytes, indexed lines and parser code. "

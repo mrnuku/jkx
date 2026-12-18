@@ -15,30 +15,53 @@ def names(parent):
     return dict(subsystem=subsystem, responsibility=responsibility)
 
 
+VARIANTS = ("jk2sp", "jk2mp", "jk3sp", "jk3mp")
+
+
+def applicable(link):
+    return {v for v in VARIANTS if v[:3] in link and v[3:] == link["mode"]
+            and v in link.get("variants", VARIANTS)}
+
+
 def validate_names(register):
-    if register["schema"] != 4:
-        raise ValueError("Expected schema 4. Run sourcemap.py --migrate")
+    if register["schema"] != 5:
+        raise ValueError("Expected schema 5. Run sourcemap.py --migrate")
     for parent, link in mappings(register):
         if any(link.get(key) != value for key, value in names(parent).items()):
             raise ValueError(f'Incorrect subsystem or responsibility for {link["id"]}')
+        for target in link.get("jkx", []):
+            review = target.get("sharing")
+            if review == "pending":
+                continue
+            if (not isinstance(review, dict) or set(review) != {"variants", "notes", "evidence"}
+                    or not all(isinstance(review[k], str) and review[k].strip() for k in ("notes", "evidence"))
+                    or not all(review["evidence"].partition("#"))
+                    or not isinstance(review["variants"], list)
+                    or not all(v in VARIANTS and "excluded" not in parent["variants"][v] for v in review["variants"])
+                    or len(set(review["variants"])) != len(review["variants"])
+                    or not applicable(link).intersection(review["variants"])):
+                raise ValueError(f'Invalid implementation sharing for {link["id"]}')
 
 
 def migrate(text):
     register = json.loads(text)
-    if register["schema"] == 4:
+    if register["schema"] == 5:
         validate_names(register)
         return text
     if register["schema"] == 2:
         text = migrate_functions(text, register)
         register = json.loads(text)
-    if register["schema"] != 3:
-        raise ValueError("Expected schema 2, 3 or 4")
-    for parent in register["responsibilities"]:
-        for i, link in enumerate(parent.get("blockMap", [])):
-            parent["blockMap"][i] = {**names(parent), **link}
-    register["schema"] = 4
+    version = register["schema"]
+    if version not in (3, 4):
+        raise ValueError("Expected schema 2, 3, 4 or 5")
+    for parent, link in mappings(register):
+        if version == 3:
+            link.update(names(parent))
+        for target in link.get("jkx", []):
+            target.setdefault("sharing", "pending")
+    register["schema"] = 5
     validate_names(register)
-    return render_links(text.replace('"schema": 3,', '"schema": 4,', 1), register)
+    return render_links(text.replace(f'"schema": {version},', '"schema": 5,', 1), register)
 
 
 def migrate_functions(text, register):
@@ -109,13 +132,15 @@ def seed(sm, register, index):
 def render_links(text, register):
     decoder = json.JSONDecoder()
     offset = 0
+    pieces = []
     for row in register["responsibilities"]:
         if "blockMap" in row:
             start = text.index('"blockMap": ', offset) + len('"blockMap": ')
-            _, size = decoder.raw_decode(text[start:])
+            _, end = decoder.raw_decode(text, start)
             value = json.dumps(row["blockMap"], indent=2, ensure_ascii=False).replace("\n", "\n      ")
-            text = text[:start] + value + text[start + size:]
-            offset = start + len(value)
+            pieces.extend((text[offset:start], value))
+            offset = end
+    text = "".join(pieces) + text[offset:]
     if json.loads(text) != register:
         raise ValueError("Unexpected register mutation")
     return text
@@ -262,12 +287,28 @@ def effective(register, report):
         row = rows[impact["id"]]["variants"][impact["variant"]]
         for axis in impact["axes"]:
             row["reconciliation"][axis] = "pending"
+    invalidate_sharing(copy, report["affected"])
     for _, link in mappings(copy):
         for target, result in zip(link["jkx"], report["results"][link["id"]], strict=True):
             if "current" in result:
                 target["descriptor"] = result["current"]
     copy["_blocks"] = report
     return copy
+
+
+def invalidate_sharing(register, impacts):
+    # A caller or gate can change reachability even if the target body stays identical.
+    affected = {impact["chain"][-1] for impact in impacts}
+    affected.update(impact["chain"][0] for impact in impacts)
+    previous = []
+    for _, link in mappings(register):
+        if link["id"] not in affected:
+            continue
+        for i, target in enumerate(link["jkx"]):
+            if target.get("sharing", "pending") != "pending":
+                previous.append(dict(block=link["id"], target=i, symbol=target["symbol"], review=target["sharing"]))
+                target["sharing"] = "pending"
+    return previous
 
 
 def accept(register, report, identity, notes, evidence):
@@ -283,6 +324,9 @@ def accept(register, report, identity, notes, evidence):
     changed = [i for i in report["affected"] if i["chain"][0] == identity]
     link.setdefault("history", []).append(dict(notes=notes, evidence=evidence, impacts=changed,
                                                previous=[t["descriptor"] for t in link["jkx"]]))
+    previous = invalidate_sharing(register, changed)
+    if previous:
+        link["history"][-1]["previousSharing"] = previous
     for target, entry in zip(link["jkx"], entries, strict=True):
         target["descriptor"] = entry["current"]
 

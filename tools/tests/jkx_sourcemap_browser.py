@@ -40,7 +40,7 @@ class SourceMapTest(unittest.TestCase):
             index[prefix + symbol].append(key)
             index.ends[key] = 3
             if target:
-                link["jkx"].append({"symbol": symbol})
+                link["jkx"].append({"symbol": symbol, "sharing": "pending"})
             else:
                 link[title] = [{"symbol": symbol}]
                 item["variants"][title + "sp"] = {"source": [symbol]}
