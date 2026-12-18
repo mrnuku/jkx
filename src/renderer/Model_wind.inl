@@ -549,10 +549,12 @@ public:
 
 void ReportCells( ) {
 	R_RenderThread_SyncFrontEnd( "wind counters" );
-	int total  = 0;
-	int active = 0;
-	int drawn  = 0;
-	int cards  = 0;
+	int total	  = 0;
+	int active	  = 0;
+	int drawn	  = 0;
+	int cards	  = 0;
+	int displaced = 0;
+	int tinted	  = 0;
 	if ( !tr.primaryWorld ) {
 		return;
 	}
@@ -562,6 +564,14 @@ void ReportCells( ) {
 			continue;
 		}
 		total++;
+		const renderEntity_t &cell = def->parms;
+		if ( cell.origin != vec3_origin ) {
+			displaced++;
+		}
+		if ( cell.brightSkinColor != vec4_origin || cell.rimlightColor != vec4_origin ||
+			 cell.outlineColor != vec4_origin || cell.flatDiffuseColor != vec4_origin ) {
+			tinted++;
+		}
 		if ( def->dynamicModel ) {
 			active++;
 			if ( def->dynamicModel->NumSurfaces( ) > 0 ) {
@@ -573,6 +583,7 @@ void ReportCells( ) {
 			}
 		}
 	}
+	common->Printf( "wind cell state displaced=%d tinted=%d\n", displaced, tinted );
 	common->Printf( "wind cells=%d active=%d drawn=%d cachedCards=%d eye=%s enabled=%d range=%.1f\n", total, active,
 					drawn, cards, tr.primaryRenderView.vieworg.ToString( ), r_surfaceSprites.GetBool( ),
 					r_surfaceSpriteDistance.GetFloat( ) );

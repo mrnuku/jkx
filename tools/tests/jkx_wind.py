@@ -141,6 +141,8 @@ def run(q4, mode):
         views = {"meadow": "1800 -2900 362 17 45 0", "ground": "-770 -2250 215 18 215 0",
                  "bank": "2420 -2770 324 14 190 0", "slope": "0 -2960 345 25 270 0"}
         commands += ["openq4_testInput 32 impulse 2", "waitMsec 900", "g_showHud 0", "ui_showGun 0", "windSelfTest", "r_checkBounds 1"]
+    if mode == "preview":
+        views["shuttle"] = "294.7 -4843.4 479.2 18.4 25 0"
     if mode == "pieces":
         views = {"waterfall": "966 -3730 485 -8 167 0", "plant": "940 -3730 595 50 176 0",
                  "fern": "-730 -590 500 17 90 0", "tree": "-200 -4220 707 -5 -90 0",
@@ -273,6 +275,9 @@ def run(q4, mode):
     if mode == "pieces":
         assert "windSelfTest passed" in log and "Invalid wind root" not in log
         assert "Invalid vegetation profile" not in log
+    if mode in ("preview", "vines", "pieces"):
+        states = re.findall(r"wind cell state displaced=(\d+) tinted=(\d+)", log)
+        assert states and all(state == ("0", "0") for state in states), states
     if mode == "preview":
         counts = re.findall(r"wind cells=69 active=\d+ drawn=(\d+) .*enabled=1", log)
         assert len(counts) >= 4 and all(int(n) for n in counts), counts

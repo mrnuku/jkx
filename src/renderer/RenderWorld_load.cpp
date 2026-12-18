@@ -2784,7 +2784,14 @@ void idRenderWorldLocal::AddWorldModelEntities() {
 				if ( !parms.hModel || parms.hModel->IsDefaultModel( ) ) {
 					continue;
 				}
+				// Foliage vertices are already in world space. The idVec constructors
+				// leave their components unwritten even with aggregate initialization.
+				parms.origin.Zero( );
 				parms.axis.Identity( );
+				parms.outlineColor.Zero( );
+				parms.rimlightColor.Zero( );
+				parms.brightSkinColor.Zero( );
+				parms.flatDiffuseColor.Zero( );
 				parms.entityNum = ++count;
 				extern idCVar r_surfaceSpriteShadows;
 				parms.noShadow = !r_surfaceSpriteShadows.GetBool( );
