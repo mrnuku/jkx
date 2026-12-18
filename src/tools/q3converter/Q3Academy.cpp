@@ -1875,7 +1875,7 @@ bool Movies( assetSet_t &assets ) {
 	idStr		materials;
 	idStr		definitions;
 	idStr		sounds	= "jk3/crawl_music\n{\nglobal\n" + binding + "\n}\n";
-	const char *names[] = { "jk0101_sw", "ja01", "ja02" };
+	const char *names[] = { "jk0101_sw", "ja01", "ja02", "ja03" };
 	for ( const char *name : names ) {
 		const bool crawl = !idStr::Cmp( name, "jk0101_sw" );
 		int		   duration;
