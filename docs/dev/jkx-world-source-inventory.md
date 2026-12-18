@@ -2233,7 +2233,8 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Forward damage from auxiliary hit volumes](#scope-world-damage-box)
 
-- **JK2MP, JK3MP** · open. Inspect vehicle hit proxies and parent pain forwarding. Per-location actor damage is insufficient evidence of independent linked damage boxes.
+- **JK2MP** · blocked. ATST_ManageDamageBoxes attaches living walker head and leg proxies in g_active. WriteCampaignVehicles excludes MP arenas, so there is no usingATST driver for independent linked boxes or their absorb callbacks.
+- **JK3MP** · blocked. The codemp damage-box definitions in g_misc.c are inside #if 0. g_active.c comments out the AT-ST box update in favor of server Ghoul2. No live proxy branch to compare.
 
 ### Implementation world-delay
 
@@ -2253,7 +2254,8 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Lock a linked set of doors](#scope-world-door-lock)
 
-- **JK2SP, JK3SP, JK3MP** · open. Q4 idDoor::Lock can change a lock. Trace an active imported LockDoors request across all leaves before attributing the retail chain operation.
+- **JK2SP** · partial · `world.door-lock.sp.owner1` · `src/game/Mover.cpp:idDoor::Lock`. PrepareCampaignRunners imports locked leaves. idDoor::Spawn posts the lock event and jkxMaglock::Event_Link can lock a master directly. Lock propagates to the team with an indicator on converted doors (5bf9bdea7). ICARUS SET_INACTIVE locked is still unbound.
+- **JK3SP, JK3MP** · missing. ReadAcademyScenery admits a restricted set of door flags, deferring grouped leaves and the locked bit. No ICARUS SET_INACTIVE locked request reaches idDoor::Lock for the authored chain.
 
 ### Implementation world-door-obstruction
 
@@ -2268,7 +2270,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Classify traversable doors](#scope-world-door-passability)
 
 - **JK2SP, JK3SP** · implemented · `world.door-passability.sp.owner1` · `src/game/jkx/sp/Door.h:EntIsUnlockedDoor`. Roll clearance resolves the mover master, filters active named triggers and rejects locked, no-touch, use-only or Force-only doors. Academy permits the trigger_once path. See a4146a08c.
-- **JK3MP** · open. EntIsUnlockedDoor is called from sp/Roll.inl. Verify the Academy prediction and server navigation consumers independently.
+- **JK3MP** · blocked. The unlocked-door predicate in codemp g_nav checks master state and targeting triggers before waiving a blocker. JKX EntIsUnlockedDoor is used by SP rolls. MP routes have no equivalent NPC blocker consumer, and native door AAS closure alone cannot decide trigger eligibility.
 
 ### Implementation world-door-touch
 
@@ -2358,7 +2360,9 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Find clearance for a requested hull](#scope-world-hull-clearance)
 
-- **JK2SP, JK3SP, JK3MP** · open. Check destination hull adjustment before teleport. KillBox damage after placement and TrySolid retry on an occupied object are separate decisions.
+- **JK2SP** · partial · `world.hull-clearance.sp.owner1` · `src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::InvestigationDestination`. InvestigateEvent calls InvestigationDestination to expand the alert point on each axis and sweep the hull down to the floor (3a28bd81a). This covers the stormtrooper consumer, not the general waypoint in-solid checks.
+- **JK3SP** · partial · `world.hull-clearance.sp.owner2` · `src/game/jkx/sp/script/CinematicSpawner.cpp:jkxCinematicSpawner::Event_Activate`. ReadAcademyScenery enables check_spawn_floor on eligible cinematic spawns. Event_Activate sweeps the upper hull to the authored feet before SpawnEntityDef (70b6cb437). The separate last-waypoint teleport safety query and general navgoal checks remain unmatched.
+- **JK3MP** · missing. ReadAcademyScenery retains the navgoal solid exception as metadata but no MP consumer tests these waypoint hulls or applies G_CheckInSolid adjustment. SP cinematic spawn traces cannot run in MP.
 
 ### Implementation world-hurt-trigger
 
@@ -2409,7 +2413,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Switch named light styles](#scope-world-light-switch)
 
-- **JK2SP, JK3SP, JK3MP** · open. Investigate named lightstyle registration separately from the native light toggle. The lighting converter emits authored and derived volumes, which does not establish a style index.
+- **JK2SP, JK3SP, JK3MP** · missing. Converted light volumes have no switch_style or style_off binding. Activating an idLight cannot switch the shared named style indices or run the retail style sequence for all affected lights.
 
 ### Implementation world-lightning-strike
 
@@ -2434,7 +2438,8 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Expire temporary origin markers](#scope-world-marker-expiry)
 
-- **JK2SP, JK3SP** · open. The converter resolves selected info_null references while generating bindings. Check when each consumer releases the temporary marker before crediting deferred expiry.
+- **JK2SP** · missing. PrepareCampaignRunners consumes info_null as an aim vector for selected beams and effects before the map loads. No temporary entity survives to be freed at START_TIME_REMOVE_ENTS.
+- **JK3SP** · missing. ReadAcademyScenery omits info_null. It cannot provide the temporary origin until delayed removal or apply the explicit immediate-free flag on spawn.
 
 ### Implementation world-model-throw
 
@@ -2460,8 +2465,10 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Begin a delayed mover trajectory](#scope-world-mover-start)
 
-- **JK2SP, JK3SP, JK3MP** · open. SetMoverState can launch linear motion. Verify the actual delayed begin callback and trajectory choice for authored movers before assigning the Raven start rule.
+- **JK2SP** · partial · `world.mover-start.sp.owner1` · `src/game/jkx/entity/MovingBeamTarget.cpp:jkxMovingBeamTarget::BeginLeg`. Event_Start and Event_Activate begin a beam train leg. BeamOrigin applies linear or eased travel from legStart. This is immediate, without the path_corner wait callback or flag 2048 visibility restoration.
 - **JK2MP** · blocked. ReadMultiplayerArena does not emit this receiver. Outcast arenas skip both the jk2-runners import and the Academy scenery branch (Q3Convert.cpp, world export). SetMoverState can launch linear motion.
+- **JK3SP** · blocked. ReadAcademyScenery does not import func_train paths and jkxMovingBeamTarget rejects Academy. No delayed departure callback can restart the authored train trajectory.
+- **JK3MP** · blocked. ReadAcademyScenery admits MP func_plat but lacks func_train. No waiting path_corner departure can restart the train sound and linear-stop trajectory.
 
 ### Implementation world-mover-team-sync
 
@@ -2484,13 +2491,15 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Size and orient navigation goal markers](#scope-world-nav-markers)
 
 - **JK2SP, JK3SP** · partial · `world.nav-markers.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::NavGoalOverlapsAt`. NavGoalSize converts widths 16/8/4/2/1 into info_map_marker with radius. ReachedGoal passes the hull to NavGoalOverlapsAt (4d4b1a630). Goal-facing parity remains unverified.
-- **JK3MP** · open. Separate waypoint_navgoal size and facing from MP route waypoints. Verify each spawn-class radius and goal consumer before assigning gameplay credit.
+- **JK3MP** · partial · `world.nav-markers.mp.owner1` · `src/tools/q3converter/Q3Convert.cpp:ReadAcademyScenery`. ReadAcademyScenery imports waypoint_navgoal sizes and explicit radius into info_map_marker (5c80b21fe). MP path calculation lacks the waypoint_small and ordinary waypoint hulls and radial probes. The separate .wnt bot graph does not supply these checks.
 
 ### Implementation world-origin-marker
 
 [Retain origins for later target lookup](#scope-world-origin-marker)
 
-- **JK2SP, JK2MP, JK3SP, JK3MP** · open. Check target_position and info_notnull retention after conversion. A successful compile-time target lookup need not leave a runtime marker.
+- **JK2SP** · partial · `src/tools/q3converter/Q3Convert.cpp:PrepareCampaignRunners`. PrepareCampaignRunners preserves named Jan and Kyle info_notnull focus points as q3_look_point markers. Selected target_position aim references become coordinates only. General marker retention is incomplete. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+- **JK2MP, JK3MP** · missing. Arena conversion retains spawns and .wnt nodes but has no general info_camp, info_notnull or target_position branch preserving authored names and origins as addressable entities.
+- **JK3SP** · missing. ReadAcademyScenery admits ref_tag and navgoal entities but drops info_notnull and target_position. A named origin from either class is unavailable to other entities.
 
 ### Implementation world-panel-turret
 
@@ -2623,8 +2632,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 - **JK2SP** · partial · `world.speaker.sp.owner1` · `src/game/Sound.cpp:idSound::Event_Trigger`. Q4 handles normal speaker playback. JKX adds the campaign activator emitter and cinematic loop policy. Verify target_speaker coverage outside the bound campaign sound sets.
 - **JK2MP** · blocked. ReadMultiplayerArena does not emit this receiver. Outcast arenas skip both the jk2-runners import and the Academy scenery branch (Q3Convert.cpp, world export). The activator override rejects multiplayer.
-- **JK3SP** · open. idSound::Event_Trigger supports activator playback, but the Academy scenery filter does not bind general target_speaker entities. Verify whether an equivalent script binding exists.
-- **JK3MP** · open. The activator override rejects multiplayer. Trace arena speaker conversion to native sound events before crediting team or global sound behavior.
+- **JK3SP, JK3MP** · missing. ReadAcademyScenery admits fx_runner but drops target_speaker. Neither a native speaker binding nor a script callback preserves its named activation, looping and activator playback.
 
 ### Implementation world-spectator-door
 
@@ -2643,15 +2651,16 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Resolve the static model at spawn](#scope-world-static-model)
 
-- **JK3SP** · open. ReadAcademyScenery admits selected placed models. Check all three transform components including offset against the emitted model before crediting this branch.
-- **JK3MP** · open. Raven frees the server placeholder immediately. Confirm whether JKX retains a server entity or only visual geometry for the same source class.
+- **JK3SP** · partial · `world.static-model.sp.owner1` · `src/tools/q3converter/Q3Convert.cpp:ReadPlacedModel`. ReadAcademyScenery routes misc_model_static through ReadPlacedModel and static MD3 export. Translation, orientation and scale survive, but the model zoffset key does not.
+- **JK3MP** · partial · `world.static-model.mp.owner1` · `src/tools/q3converter/Q3Convert.cpp:ReadPlacedModel`. The server frees misc_model_static, while cg_spawn.c places it client-side. ReadPlacedModel imports placement but omits zoffset and favors nonzero uniform scale over the client vector-first rule.
 
 ### Implementation world-static-use
 
 [Toggle a static brush on activation](#scope-world-static-use)
 
-- **JK2SP, JK3SP, JK3MP** · open. Check whether mutable func_static models reach Event_Activate. The scripted mover subset and immutable scenery have different ownership.
+- **JK2SP** · partial · `world.static-use.sp.owner1` · `src/game/Misc.cpp:idStaticEntity::Event_Activate`. PrepareCampaignRunners accepts the scripted endframe subset. The shader_frames branch of Event_Activate advances frames and can fire named targets (e04f804c6). It rejects the generic SWITCH_SHADER flag and use-script combination.
 - **JK2MP** · blocked. ReadMultiplayerArena does not emit this receiver. Outcast arenas skip both the jk2-runners import and the Academy scenery branch (Q3Convert.cpp, world export). The native Event_Activate path needs a mutable brush.
+- **JK3SP, JK3MP** · missing. ReadAcademyScenery handles script-addressable func_static as a mover. That binding does not implement the shader switch and target dispatch on ordinary func_static use.
 
 ### Implementation world-station-damage
 
@@ -2730,7 +2739,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Redirect a moving object through a teleport](#scope-world-teleport-mover)
 
-- **JK2SP, JK3SP** · open. Trace moving object velocity through teleport. Repositioning actors or changing a mover endpoint does not establish redirected travel.
+- **JK2SP, JK3SP** · blocked. Retail trigger_teleport dispatches non-player movers to TeleportMover. The native converter does not emit that trigger path, so no mover receives its snap or relative velocity redirection.
 
 ### Implementation world-tie-bomb
 
@@ -2742,15 +2751,16 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Toggle a wall and restore occupancy](#scope-world-toggle-wall)
 
-- **JK2SP** · open. Check func_wall activation and solid restoration separately from the supported toggle_floor conversion for func_usable.
+- **JK2SP** · partial · `world.toggle-wall.sp.owner1` · `src/game/Misc.cpp:idStaticEntity::Event_Activate`. PrepareCampaignRunners recognizes the core, generator and exit fields. Q3Map emits solid func_static with an explicit hide key so native activation toggles visibility. Generic func_wall and its area portal policy remain unbound.
 - **JK3SP, JK3MP** · missing. ReadAcademyScenery accepts func_door and scripted func_static but lacks the func_wall admission branch used for Kejim force fields.
 
 ### Implementation world-train-route
 
 [Advance a train through path corners](#scope-world-train-route)
 
-- **JK2SP, JK3SP, JK3MP** · open. Kejim binds selected moving beam targets along a train path. Trace general path_corner chaining and stopping separately from this special case.
+- **JK2SP** · partial · `world.train-route.sp.owner1` · `src/game/jkx/entity/MovingBeamTarget.cpp:jkxMovingBeamTarget::BeginLeg`. ReadKejimBeamTrain and ReadSecurityAimPath bind selected corners. BeginLeg advances, dispatches departure targets and computes duration, including configured loops. General brush trains and their damage-triggered stops remain unsupported.
 - **JK2MP** · blocked. ReadMultiplayerArena does not emit this receiver. Outcast arenas skip both the jk2-runners import and the Academy scenery branch (Q3Convert.cpp, world export). Kejim binds selected moving beam targets along a train path.
+- **JK3SP, JK3MP** · missing. ReadAcademyScenery does not build func_train/path_corner chains. The Outcast beam target rejects this variant, and scripted func_mover playback supplies no automatic corner traversal.
 
 ### Implementation world-trigger-always
 
@@ -2789,7 +2799,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Route damage to usable brush callbacks](#scope-world-usable-damage)
 
-- **JK2SP, JK3SP, JK3MP** · open. Check func_usable lethal and pain routes independently. SiegeBrush handles breakable damage while campaign use toggles visibility or solidity.
+- **JK2SP, JK3SP, JK3MP** · missing. Q3Map emits damage health and paintarget in the breakable branch. Converted func_usable activation and visibility bindings do not install the pain or lethal use callbacks.
 - **JK2MP** · blocked. ReadMultiplayerArena does not emit this receiver. Outcast arenas skip both the jk2-runners import and the Academy scenery branch (Q3Convert.cpp, world export). No func_usable pain or death receiver reaches the server.
 
 ### Implementation world-usable-obstacle
@@ -2797,7 +2807,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Classify a removable usable obstruction](#scope-world-usable-obstacle)
 
 - **JK2SP, JK3SP** · partial · `world.usable-obstacle.sp.owner1` · `src/game/jkx/entity/ToggleFloor.cpp:jkxToggleFloor::SetBlocked`. Converted toggle floors install and remove a native route obstacle on hide and show. This handles dynamic obstruction but does not classify all removable usables before route selection.
-- **JK3MP** · open. Check MP navigation queries for removable brushes. The campaign toggle floor is insufficient evidence of the server route policy.
+- **JK3MP** · blocked. codemp g_nav tests named func_usable blockers for shader animation and ALWAYS_ON before treating them as removable. No matching MP NPC blocker query is wired to the converted brushes. Bot route flags do not encode that decision.
 
 ### Implementation world-usable-visibility
 
@@ -2828,7 +2838,9 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Configure environmental weather at spawn](#scope-world-weather)
 
-- **JK2SP, JK3SP, JK3MP** · open. Verify weather commands and zone creation outside the runner lists. Static fog and wind-rendered foliage do not establish precipitation timing.
+- **JK2SP** · missing. PrepareCampaignRunners handles selected effect runners without the rain, snow or cloud-layer spawners. No authored weather activation reaches the renderer.
+- **JK3SP** · missing. ReadAcademyScenery omits precipitation, wind and weather zones, puff and cloud spawners. Foliage wind cannot execute these world effects or the rain fog-flash timer.
+- **JK3MP** · missing. The MP rain, snow, wind and spacedust effect commands have no imported binding in ReadAcademyScenery. The retail server weather-zone stub only frees the entity.
 
 ### Implementation world-welder
 

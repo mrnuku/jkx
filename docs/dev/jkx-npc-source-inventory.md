@@ -4114,9 +4114,9 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [React to grenadier pain or confusion](#scope-npc-grenadier-reaction)
 
-- **JK2SP** · open. NPC_Grenadier_Pain and its confusion callback has no active caller or registration in the JK2SP game tree at 85f5846 or OpenJK. Resolve orphan scope before comparing live JKX behavior.
-- **JK3SP** · open. NPC_Grenadier_Pain and its confusion callback has no active caller or registration in the JK3SP game tree at d71d53e or OpenJK. Resolve orphan scope before comparing live JKX behavior.
-- **JK3MP** · open. NPC_Grenadier_Pain and its confusion callback has no active caller or registration in the JK3MP game tree at d71d53e or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+- **JK2SP** · open. NPC_Grenadier_Pain and its confusion callback have no active caller or registration in the JK2SP game tree at 85f5846 or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+- **JK3SP** · open. NPC_Grenadier_Pain and its confusion callback have no active caller or registration in the JK3SP game tree at d71d53e or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+- **JK3MP** · open. NPC_Grenadier_Pain and its confusion callback have no active caller or registration in the JK3MP game tree at d71d53e or OpenJK. Resolve orphan scope before comparing live JKX behavior.
 
 ### Implementation npc-group-contact
 
@@ -4250,7 +4250,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Resolve air and island regions](#scope-npc-nav-regions)
 
-- **JK3SP** · open. GetAirRegion and GetIslandRegion has no active caller or registration in the JK3SP game tree at d71d53e or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+- **JK3SP** · open. GetAirRegion and GetIslandRegion have no active caller or registration in the JK3SP game tree at d71d53e or OpenJK. Resolve orphan scope before comparing live JKX behavior.
 
 ### Implementation npc-nav-storage
 
@@ -4309,9 +4309,9 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Execute a point-and-shoot order](#scope-npc-point-shoot)
 
-- **JK2SP** · open. NPC_BSPointShoot and NPC_BSShoot has no active caller or registration in the JK2SP game tree at 85f5846 or OpenJK. Resolve orphan scope before comparing live JKX behavior.
-- **JK3SP** · open. NPC_BSPointShoot and NPC_BSShoot has no active caller or registration in the JK3SP game tree at d71d53e or OpenJK. Resolve orphan scope before comparing live JKX behavior.
-- **JK3MP** · open. NPC_BSPointShoot and NPC_BSShoot has no active caller or registration in the JK3MP game tree at d71d53e or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+- **JK2SP** · open. NPC_BSPointShoot and NPC_BSShoot have no active caller or registration in the JK2SP game tree at 85f5846 or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+- **JK3SP** · open. NPC_BSPointShoot and NPC_BSShoot have no active caller or registration in the JK3SP game tree at d71d53e or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+- **JK3MP** · open. NPC_BSPointShoot and NPC_BSShoot have no active caller or registration in the JK3MP game tree at d71d53e or OpenJK. Resolve orphan scope before comparing live JKX behavior.
 
 ### Implementation npc-probe-idle
 
@@ -4531,9 +4531,9 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [React to sniper pain or confusion](#scope-npc-sniper-reaction)
 
-- **JK2SP** · open. NPC_Sniper_Pain and its confusion callback has no active caller or registration in the JK2SP game tree at 85f5846 or OpenJK. Resolve orphan scope before comparing live JKX behavior.
-- **JK3SP** · open. NPC_Sniper_Pain and its confusion callback has no active caller or registration in the JK3SP game tree at d71d53e or OpenJK. Resolve orphan scope before comparing live JKX behavior.
-- **JK3MP** · open. NPC_Sniper_Pain and its confusion callback has no active caller or registration in the JK3MP game tree at d71d53e or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+- **JK2SP** · open. NPC_Sniper_Pain and its confusion callback have no active caller or registration in the JK2SP game tree at 85f5846 or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+- **JK3SP** · open. NPC_Sniper_Pain and its confusion callback have no active caller or registration in the JK3SP game tree at d71d53e or OpenJK. Resolve orphan scope before comparing live JKX behavior.
+- **JK3MP** · open. NPC_Sniper_Pain and its confusion callback have no active caller or registration in the JK3MP game tree at d71d53e or OpenJK. Resolve orphan scope before comparing live JKX behavior.
 
 ### Implementation npc-solid-recovery
 
