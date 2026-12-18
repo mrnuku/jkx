@@ -99,3 +99,9 @@ The remaining reviews start at `64a3652d1` on 2026-12-18 and cover individual ti
 - Ordinary Duel queue maintenance and promotion serve both titles. Casual live vacancy filling, tournament adjustments and Power Duel require Academy. See `476d572b6` and `4928651d1`.
 - Both FFA command loops reach hazard escape. For CTF, `UsesArenaCommands` admits only Academy, so Outcast reaches native objective selection through `UpdateGoal`. This is a source comparison of the dispatch path, without a new Outcast CTF map test.
 - The Academy team spawn selector serves Siege and Academy CTF. Siege target use, delayed brush death and replication remain specific to the converted Academy mode.
+
+## NPC boundaries
+
+- Both campaigns apply scripted movement speed in `AnimMove` and `RVMasterMove` (`654019771`). The native AAS hull check also has callers in both campaigns. Its mapped route-size requirement covers Academy actors.
+- A shared rifle clearance query supplies several infantry paths. Only Academy consumes the result for formation kneeling (`e4998693f`).
+- The Outcast probe, interrogator, sentry and Gonk spawn paths exclude Academy. Shared flight or navigation facilities alone cannot establish Academy dispatch.

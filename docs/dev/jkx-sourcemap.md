@@ -354,12 +354,12 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 
 | Subsystem | Common | SP | MP | JK2 | JK3 | JK2SP | JK2MP | JK3SP | JK3MP | Other | Inactive | Pending |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| Player | 56 | 30 | 25 | 0 | 0 | 0 | 0 | 2 | 1 | 3 | 0 | 34 |
+| Player | 56 | 30 | 25 | 0 | 0 | 1 | 0 | 2 | 1 | 3 | 0 | 33 |
 | Combat | 25 | 12 | 9 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 10 |
 | World | 26 | 29 | 6 | 0 | 0 | 9 | 0 | 6 | 5 | 0 | 0 | 73 |
 | Presentation | 171 | 32 | 93 | 0 | 0 | 0 | 0 | 4 | 1 | 2 | 1 | 128 |
 | Systems | 29 | 29 | 8 | 0 | 0 | 3 | 0 | 1 | 1 | 0 | 1 | 3 |
-| Npc | 4 | 142 | 3 | 0 | 0 | 5 | 0 | 10 | 0 | 0 | 0 | 157 |
+| Npc | 4 | 150 | 3 | 0 | 0 | 58 | 0 | 95 | 0 | 0 | 0 | 11 |
 | Jedi | 0 | 90 | 0 | 0 | 0 | 3 | 0 | 5 | 0 | 0 | 0 | 33 |
 | Saber | 147 | 60 | 51 | 0 | 4 | 1 | 3 | 6 | 2 | 0 | 3 | 76 |
 | Weapon | 160 | 31 | 58 | 0 | 0 | 0 | 1 | 5 | 1 | 4 | 0 | 30 |
@@ -369,7 +369,7 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 | Modes | 0 | 2 | 35 | 0 | 0 | 0 | 2 | 0 | 51 | 0 | 0 | 0 |
 | Bots | 0 | 0 | 75 | 0 | 0 | 0 | 2 | 0 | 12 | 0 | 0 | 0 |
 | Vehicle | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 19 |
-| Total | 626 | 680 | 421 | 0 | 4 | 25 | 10 | 57 | 85 | 9 | 6 | 621 |
+| Total | 626 | 688 | 421 | 0 | 4 | 79 | 10 | 142 | 85 | 9 | 6 | 474 |
 
 ### Candidate overlap
 
@@ -388,9 +388,9 @@ Of 259 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simu
 | MP | 259 | 0 |
 | JK2 | 3 | 3 |
 | JK3 | 14 | 14 |
-| JK2SP | 120 | 120 |
+| JK2SP | 120 | 71 |
 | JK2MP | 18 | 14 |
-| JK3SP | 182 | 182 |
+| JK3SP | 182 | 122 |
 | JK3MP | 78 | 31 |
 | Other | 33 | 33 |
 
