@@ -17,3 +17,10 @@ This pass follows mapped decisions through the active dispatch. Common execution
 - The player trigger and projectile handoff share execution. The Academy campaign pistol identity, MP charge accounting and alternate rocket guidance each have a narrower owner. Compare `d4e6f4705`, `ac18a329b` and `75dedcc61`.
 - Stun baton eligibility spans both campaigns and Outcast MP. Academy MP uses melee in that slot. See `53e84cda1` and `e4998693f`.
 - Detpack player rebound is multiplayer-specific. Beam and proximity mine checks share the armed-state gate, with a different Academy MP trigger deadline in `e5ec60178`. A shared launch path does not establish a separate damage or proximity callback.
+
+## Saber combat
+
+- Shared blade sampling and contact submission do not establish identical victim resolution. Compare `7d05a5d0b5f` for moving sweep samples and `3b394cc226d` for the MP guard return before SP break and carry decisions.
+- The lock loop consumes different pressure inputs by mode (`a0d4a97874f`). Neutral attacks can also differ within MP, where Outcast draws from command time and Academy opens overhead (`eaec891ee83`).
+- The direct GuardBolt path through TrySaberGuard requires a campaign player. The MP mapping for this target is inactive. DeflectBolt also has an independent volume check (`654019771da`).
+- PresentAdditionalBlades requires Academy equipment in either mode, plus a usable extra blade or hilt socket (`b7a44998d85`). The ordinary blade presentation path serves both games.
