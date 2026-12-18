@@ -1264,3 +1264,478 @@ Discharge terminates charge and starts flash timing independently of projectile 
 - **JK3MP** · applies · Academy MP uses separate alternate flash sound selection. `cgame/cg_weapons.c:CG_FireWeapon`, `cgame/cg_weapons.c:CG_AddPlayerWeapon`
 
 JKX caller evidence in `reverseDiscovery` under `presentation.weapon-discharge` covers `jk2mp`, `jk2sp`, `jk3mp`, `jk3sp`.
+
+## Retail-first discovery
+
+### Retail first presentation
+
+Follow the client from snapshot events through view selection, rendering and feedback. Keep pure module imports and disabled bodies separate from live effects. Server broadcasts and remote pose decisions require their own caller evidence. Shared callbacks do not establish matching title-specific curves, timing or visual output. `--discover` preserves the full variant and overload lists behind the examples below.
+
+- new `presentation.team-orders` · JK2MP × 12 · `CG_ConfirmOrder_f`, `CG_TaskFollow_f`, `CG_TaskSuicide_f`. Issue role-specific task commands and accept or reject a pending team order using the issuing leader and deadline.
+- new `presentation.client-command-dispatch` · JK2MP × 2, JK2SP × 3, JK3MP × 3, JK3SP × 3 · `CG_ConsoleCommand`, `CG_InitConsoleCommands`, `cmdcmp`. Register and resolve client console command names locally before allowing server command handling.
+- new `presentation.team-selection` · JK2MP × 2 · `CG_NextTeamMember_f`, `CG_PrevTeamMember_f`. Advance or retreat the selected team member independently of spectating.
+- supporting `presentation.match-board` · JK2MP × 4, JK3MP × 2 · `CG_ScoresDown_f`, `CG_ScoresUp_f`, `CG_scrollScoresDown_f`, `CG_scrollScoresUp_f`. Press and release scores and move the visible score range.
+- supporting `presentation.view-selection` · JK2MP × 2, JK3MP × 2 · `CG_SizeDown_f`, `CG_SizeUp_f`. Adjust the rendered viewport size requested by the client.
+- excluded · JK2MP × 2, JK2SP × 2, JK3MP × 3, JK3SP × 2 · `CG_ClientList_f`, `CG_StartOrbit_f`, `CG_Viewpos_f`, `CG_WriteCam_f`. Client-list diagnostics, developer orbit mode, position readout and camera authoring are outside ordinary HUD and gameplay input.
+- new `presentation.target-command` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_TargetCommand_f`. Direct tcmd to the current crosshair player using the client target query.
+- new `presentation.voice-taunt` · JK2MP × 5 · `CG_TauntDeathInsult_f`, `CG_TauntKillInsult_f`, `CG_TauntTaunt_f`. Select an authored voice command for a particular praise or insult request.
+- new `presentation.direct-chat` · JK2MP × 4, JK3MP × 2 · `CG_TellAttacker_f`, `CG_TellTarget_f`, `CG_VoiceTellAttacker_f`, `CG_VoiceTellTarget_f`. Route a tell or voice tell to the tracked attacker or crosshair target.
+- unresolved · JK2MP × 2 · `CG_spLose_f`, `CG_spWin_f`. The Outcast MP spWin and spLose commands manipulate camera orbit and feedback. Confirm an actual arena transition invokes this legacy SP presentation.
+- supporting `presentation.lagometer` · JK2MP × 1, JK3MP × 1 · `CG_AddLagometerSnapshotInfo`. Append the received or dropped snapshot to the latency graph history.
+- new `presentation.center-print` · JK2MP × 2, JK3MP × 2 · `CG_CenterPrint`, `CG_DrawCenterString`. Store text and duration and fade the centered message independently of chat.
+- new `presentation.overlay-order` · JK2MP × 1 · `CG_Draw2D`. Order cinematic, game, scoreboard and spectator overlays including early returns before ordinary HUD drawing.
+- new `presentation.hud-model` · JK2MP × 1, JK2SP × 2, JK3MP × 1 · `CG_Draw3DModel`, `CG_DrawHead`. Render a head or item model into its own screen rectangle subject to icon settings.
+- supporting `presentation.dials` · JK2MP × 2, JK2SP × 7, JK3MP × 5, JK3SP × 7 · `CG_DrawArmor`, `CG_DrawHUDRightFrame2`, `CG_DrawSimpleSaberStyle`. Draw armor, Force, health, ammo and saber stance in the graphical frames or the selected simple display.
+- supporting `presentation.reticle` · JK2MP × 3, JK2SP × 3, JK3MP × 3, JK3SP × 3 · `CG_DrawCrosshairNames`, `CG_WorldCoordToScreenCoord`, `CG_WorldCoordToScreenCoordFloat`. Project and smooth crosshair coordinates and expire the name of a previously scanned client.
+- new `presentation.duel-opponent` · JK2MP × 1, JK3MP × 2 · `CG_DrawDuelistHealth`, `CG_DrawEnemyInfo`. Show ranked opponent identity and duel health independently from the full scoreboard.
+- excluded · JK2MP × 2, JK2SP × 2, JK3MP × 2, JK3SP × 2 · `CG_DrawFPS`, `CG_DrawSnapshot`. Optional FPS and snapshot counters report diagnostics rather than match rules.
+- supporting `presentation.flags` · JK2MP × 1, JK3MP × 1 · `CG_DrawFlagModel`. Display the corresponding flag model at a HUD location.
+- unresolved · JK2MP × 3, JK3MP × 1 · `CG_DrawHead`, `DrawAmmo`, `DrawHealthArmor`. No ordinary match HUD invocation was established for these legacy standalone head or meter helpers.
+- supporting `modes.holocron` · JK2MP × 1, JK3MP × 1 · `CG_DrawHolocronIcons`. Display icons for the carried holocron power bit set.
+- new `presentation.powerup-icons` · JK2MP × 1, JK3MP × 1 · `CG_DrawPowerupIcons`. Choose active powerup indicators and remaining times independently from Force effects.
+- excluded · JK2MP × 1, JK3MP × 1 · `CG_DrawReward`. Both MP clients guard CG_DrawReward with JK2AWARDS and comment out the ordinary draw call.
+- supporting `presentation.match-board` · JK2MP × 1, JK3MP × 1 · `CG_DrawTeamBackground`. Tint team row backgrounds using the selected team.
+- new `presentation.team-overlay` · JK2MP × 1, JK3MP × 1 · `CG_DrawTeamOverlay`. List current teammates with locations and status outside the full scoreboard.
+- supporting `presentation.vote` · JK2MP × 1, JK3MP × 1 · `CG_DrawTeamVote`. Present the active team vote using team-selected config state.
+- excluded · JK2MP × 2, JK3MP × 2 · `CG_DrawTemporaryStats`, `CG_DrawTourneyScoreboard`. The temporary statistics call is commented out and the tourney scoreboard body is empty.
+- new `presentation.voice-menu-timeout` · JK2MP × 1, JK3MP × 1 · `CG_DrawTimedMenus`. Close the voice menu and reset console offset after 2500 ms of inactivity.
+- new `presentation.zoom-mask` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_DrawZoomMask`. Render scope or binocular overlays by active zoom state and magnification, distinct from goggles inventory ownership.
+- supporting `presentation.active-powers` · JK2MP × 1, JK3MP × 1 · `CG_IsDurationPower`. Choose duration-bearing Force effects for the active power indicators.
+- supporting `presentation.proportional-text` · JK2MP × 4, JK3MP × 4 · `CG_Text_Height`, `CG_Text_Paint`, `CG_Text_Width`, `MenuFontToHandle`. Resolve font, width and height and render proportional HUD strings.
+- supporting `force.selector-cycle` · JK2MP × 1, JK3MP × 1 · `ForcePower_Valid`. MP client excludes levitation and passive saber abilities from the selectable Force list.
+- new `presentation.health-color` · JK2MP × 3, JK3MP × 3 · `CG_ColorForGivenHealth`, `CG_ColorForHealth`, `CG_GetColorForHealth`. Convert current health and armor into status color independently of numeric meter values.
+- supporting `presentation.proportional-text` · JK2MP × 7, JK2SP × 3, JK3MP × 7, JK3SP × 3 · `CG_DrawBigString`, `CG_DrawSmallString`, `UI_DrawScaledProportionalString`. Layout, measure and draw scaled character strings with optional inline colors.
+- supporting `presentation.dials` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_DrawNumField`. Format bounded digit fields and leading positions for numeric HUD values.
+- supporting `presentation.picture` · JK2MP × 6, JK2SP × 5, JK3MP × 6, JK3SP × 8 · `CG_DrawPic2`, `CG_DrawSides`, `CG_Scissor`. Draw or clip material rectangles, borders and rotated pictures in client screen coordinates.
+- new `presentation.overlay-fade` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_FadeColor`. Compute remaining display alpha from a message start time and lifetime.
+- unresolved · JK2MP × 1, JK3MP × 1 · `CG_FillRect2`. CG_FillRect2 has no active call site established in either MP client.
+- new `presentation.view-border` · JK2MP × 2, JK2SP × 2, JK3MP × 2, JK3SP × 2 · `CG_TileClear`, `CG_TileClearBox`. Tile the uncovered region when the player chooses a viewport smaller than the screen.
+- unresolved · JK2MP × 3, JK3MP × 1 · `CG_BigExplode`, `CG_LaunchExplode`, `CG_LaunchGib`. Old explosion and gib launch paths have commented-out call sites. Verify an active spawning event before crediting airborne pieces.
+- unresolved · JK2MP × 3, JK3MP × 2 · `CG_Bleed`, `CG_BubbleTrail`, `CG_SurfaceExplosion`. Legacy bleed, submerged trail and surface explosion builders have no verified active event call in MP.
+- new `presentation.glass-shards` · JK2MP × 7, JK2SP × 5, JK3MP × 6, JK3SP × 5 · `CG_CalcBiLerp`, `CG_DoGlassQuad`, `Vector2Set`. Subdivide a glass polygon into shards, compute their positions by interpolation and offset movement relative to damage location.
+- supporting `presentation.fragments` · JK2MP × 2 · `CG_CreateDebris`, `CG_ThrowChunk`. Spawn transient Outcast MP debris chunks with motion. Material-pair break dispatch is separate.
+- new `presentation.explosion-view` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_ExplosionEffects`. Scale blast presentation by viewer distance and intensity before requesting view effects.
+- new `presentation.blood-effects` · JK2MP × 1 · `CG_GibPlayer`. Select blood puffs and player gib feedback subject to client violence settings.
+- unresolved · JK2MP × 1 · `CG_GlassShatter_Old`. The older glass breakup algorithm has no observed active caller. CG_GlassShatter uses CG_DoGlass.
+- new `presentation.explosion-sprite` · JK2MP × 1, JK3MP × 1 · `CG_MakeExplosion`. Initialize the timed surface explosion model or sprite from the impact position and direction.
+- new `presentation.score-plum` · JK2MP × 1, JK3MP × 1 · `CG_ScorePlum`. Start a short world-space score indicator and avoid stacking it at the prior position.
+- new `presentation.smoke-puff` · JK2MP × 1, JK3MP × 1 · `CG_SmokePuff`. Allocate a moving puff with start time, lifetime, radius and color for local entity rendering.
+- excluded · JK2MP × 1, JK2SP × 1, JK3MP × 2, JK3SP × 1 · `CGDEBUG_SaberColor`, `CG_TestLine`. Diagnostic line rendering and saber color conversion support explicit test geometry.
+- new `presentation.scene-dispatch` · JK2MP × 2, JK2SP × 2, JK3MP × 2, JK3SP × 2 · `CG_AddCEntity`, `CG_ManualEntityRender`, `CG_Think`. Dispatch render processing by entity type and run the associated client think callback when present.
+- new `presentation.beam-render` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_Beam`. Render beam endpoints from entity state independently of the server beam damage trace.
+- new `presentation.entity-interpolation` · JK2MP × 2, JK2SP × 1, JK3MP × 2, JK3SP × 1 · `CG_CalcEntityLerpPositions`, `CG_CalcEntityLerpPositions@1`, `CG_InterpolateEntityPosition`. Interpolate entity poses across snapshots or evaluate trajectories, including the mover-adjusted position.
+- excluded · JK2MP × 2, JK2SP × 3, JK3MP × 1, JK3SP × 2 · `CG_CreateBBRefEnts`, `CG_CubeOutline`, `CG_Line`, `LerpBoneAngleOverrides`. Bounding-box and cube outline diagnostics, empty line or bone override stubs, and disabled preview paths do not define entity simulation.
+- new `presentation.general-model` · JK2MP × 1, JK3MP × 1 · `CG_General`. Bind general model and secondary render information before submitting the entity.
+- new `presentation.unavailable-pickup` · JK2MP × 1, JK3MP × 1 · `CG_GreyItem`. Desaturate a pickup that cannot benefit the observing Force alignment or state.
+- new `presentation.mover-model` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_Mover`. Present the brush or animated mover model at the evaluated pose independently of server trajectory control.
+- new `presentation.portal-surface` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_Portal`. Submit a portal surface with the encoded camera axes, independent of sky portal orientation.
+- new `presentation.tag-placement` · JK2MP × 2, JK2SP × 3, JK3MP × 3, JK3SP × 3 · `CG_PositionEntityOnTag`, `CG_PositionRotatedEntityOnTag`, `CG_RenderTimeEntBolt`, `G2_BoltToGhoul2Model`. Attach a child to an interpolated tag or Ghoul2 bolt and optionally compose local rotation.
+- new `presentation.client-notetrack` · JK2MP × 1, JK3MP × 1 · `CG_ROFF_NotetrackCallback`. The multiplayer client callback parses effect notetracks and entity offsets independently of campaign path advancement.
+- supporting `presentation.model-axis` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_SetGhoul2Info`. Pass model scale and Ghoul2 instance to the renderer.
+- new `presentation.world-speaker` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_Speaker`. Choose the next automatic speaker playback from wait and random parameters.
+- supporting `weapon.portable-shield` · JK2MP × 3, JK3MP × 3 · `CG_Special`, `FX_AddOrientedLine`, `FX_DrawPortableShield`. Dispatch the active portable shield model and draw its oriented surface using the stored team and dimensions.
+- supporting `presentation.flags` · JK2MP × 1 · `CG_TeamBase`. Show the team base model associated with the current flag state.
+- unresolved · JK2MP × 1, JK3MP × 1 · `G2_BoltToGhoul2Model`. No MP caller established for G2_BoltToGhoul2Model. Live player bindings use other Ghoul2 callbacks.
+- new `presentation.corpse-pose` · JK2MP × 1 · `CG_BodyQueueCopy`. Recreate the body queue pose from the source client rather than moving the live actor.
+- new `presentation.entity-events` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_CheckEvents`. Filter repeated and event-only entity events before dispatching client feedback.
+- supporting `presentation.flag-messages` · JK2MP × 3, JK3MP × 3 · `CG_GetCTFMessageEvent`, `CG_PrintCTFMessage`, `CG_TeamName`. Select team names and localized messages for flag events.
+- new `presentation.entity-events` · JK2MP × 1, JK3MP × 1 · `CG_InClientBitflags`. Check whether the client falls within the replicated event recipient mask.
+- new `presentation.pickup-notice` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_ItemPickup`. Record newly collected inventory for client pickup feedback.
+- new `presentation.obituary` · JK2MP × 2, JK3MP × 2 · `CG_Obituary`, `CG_PlaceString`. Select death attribution text and format rank feedback for the local killer.
+- supporting `combat.detach` · JK2MP × 1, JK3MP × 1 · `CG_ReattachLimb`. Restore a severed limb and hide the matching cap surfaces on reattachment.
+- supporting `weapon.binoculars` · JK2MP × 1, JK3MP × 1 · `CG_ToggleBinoculars`. Apply a binocular use event only for the corresponding local multiplayer client.
+- new `presentation.item-use-cue` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_UseItem`. Decode use-item events into held item effects or sounds for the actor.
+- new `presentation.fall-audio` · JK2MP × 1, JK3MP × 1 · `DoFall`. Select landing and death impact sound by fall delta and dead state.
+- supporting `presentation.loading` · JK2MP × 3, JK3MP × 3 · `CG_LoadingClient`, `CG_LoadingItem`, `CG_LoadingString`. Report the active client, item or map load step before refreshing the screen.
+- supporting `presentation.light-styles` · JK2MP × 2, JK2SP × 2, JK3MP × 2, JK3SP × 2 · `CG_ClearLightStyles`, `CG_SetLightstyle`. Reset style slots and parse configured light animation data for the client.
+- new `presentation.explosion-sprite` · JK2MP × 2, JK3MP × 2 · `CG_AddExplosion`, `CG_AddSpriteExplosion`. Age model or sprite explosions and submit their fading light.
+- new `presentation.transient-fade` · JK2MP × 6, JK2SP × 4, JK3MP × 6, JK3SP × 4 · `CG_AddFadeModel`, `CG_AddFallScaleFade`, `CG_AddScaleFade`. Scale and fade local models or puffs using remaining duration and optional travel.
+- new `presentation.effect-line` · JK2MP × 2, JK2SP × 1, JK3MP × 2, JK3SP × 1 · `CG_AddLine`, `CG_AddOLine`. Submit straight or oriented line endpoints and interpolate width or opacity during their lifetime.
+- new `presentation.effect-lifetime` · JK2MP × 2, JK2SP × 3, JK3MP × 2, JK3SP × 3 · `CG_AddQuad`, `CG_AddRefEntity`, `CG_AddSprite`, `CG_InitLocalEntities`. Initialize temporary entity storage and submit valid local quads, render entities and sprites until expiry.
+- new `presentation.score-plum` · JK2MP × 1, JK3MP × 1 · `CG_AddScorePlum`. Convert signed score to digits and float the indicator above its world origin.
+- new `presentation.hud-menu-data` · JK2MP × 3, JK2SP × 3, JK3MP × 4, JK3SP × 3 · `CG_AssetCache`, `CG_LoadHudMenu`, `CG_LoadMenus`, `CG_ParseMenu`. Parse HUD asset blocks and load menu sources into the display context. Separate from meter values.
+- unresolved · JK2MP × 3, JK2SP × 2, JK3MP × 3, JK3SP × 2 · `CG_Asset_Parse`, `CG_GetMenuBuffer`, `CG_Load_Menu`. Verify which menu loader is active before assigning the legacy HUD source reader or asset parser.
+- supporting `presentation.spectate` · JK2MP × 1, JK3MP × 1 · `CG_BuildSpectatorString`. Form the spectator name string from connected spectator team entries.
+- supporting `presentation.reticle` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_CrosshairPlayer`. Return the most recently targeted client only during the one-second reticle interval.
+- supporting `presentation.cvar-reactions` · JK2MP × 3, JK3MP × 1 · `CG_Cvar_Get`, `CG_ForceModelChange`, `CG_RegisterCvars`. Register client settings and request client model refresh on forced model changes.
+- new `presentation.menu-cinematic` · JK2MP × 4, JK3MP × 4 · `CG_DrawCinematic`, `CG_PlayCinematic`, `CG_RunCinematicFrame`, `CG_StopCinematic`. Open, update, size and stop cinematics requested by UI items. Separate from scripted game cameras.
+- supporting `presentation.match-board` · JK2MP × 5, JK3MP × 5 · `CG_FeederCount`, `CG_FeederSelection`, `CG_SetScoreSelection`. Map menu feeder rows to client scores and synchronize highlighted local score selection.
+- excluded · JK2MP × 2, JK3MP × 2 · `CG_FeederItemImage`, `CG_OwnerDrawHandleKey`. Feeder image and key hooks return constants without handling input or selecting media.
+- new `presentation.client-reset` · JK2MP × 5, JK2SP × 7, JK3MP × 6, JK3SP × 6 · `CG_DestroyAllGhoul2`, `CG_Init_CG`, `CG_Shutdown`. Clear actor, item, animation cache and reference state at client initialization or teardown and link campaign client entities.
+- supporting `presentation.hit-feedback` · JK2MP × 1, JK3MP × 1 · `CG_LastAttacker`. Return the last attacker identifier only after an active attacker time has been recorded.
+- supporting `presentation.mp-holdables` · JK2MP × 2, JK3MP × 2 · `CG_NextInventory_f`, `CG_PrevInventory_f`. Reject followed-player inventory commands and cycle holdable selection through game data.
+- supporting `presentation.proportional-text` · JK2MP × 2, JK3MP × 2, JK3SP × 1 · `CG_MagicFontToReal`, `CG_OwnerDrawWidth`, `CG_Text_PaintWithCursor`. Resolve font handles and owner-draw widths for positioned menu text.
+- supporting `presentation.deferred-models` · JK2MP × 1, JK3MP × 1 · `CG_RegisterClients`. Register connected client assets during map load before deferred joins can reuse them.
+- supporting `presentation.effect-player` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_RegisterEffects`. Cache effect names for client playback during media registration.
+- new `presentation.map-graphics` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_RegisterGraphics`. Register map graphics and configured client models before building scenes.
+- new `presentation.map-audio` · JK2MP × 2, JK2SP × 2, JK3MP × 2, JK3SP × 2 · `CG_RegisterItemSounds`, `CG_RegisterSounds`. Register item pickup sounds and shared map audio media for client events.
+- new `presentation.tag-placement` · JK2MP × 1 · `C_GetBoltPos`. Return the requested Ghoul2 bolt position for attached presentation.
+- supporting `systems.client-frame` · JK2MP × 5, JK3MP × 10 · `BG_GetTime`, `C_GetLerpAngles`, `C_Trace`. Supply client time, interpolated pose, trajectories, contents and model trace data to engine callbacks.
+- supporting `presentation.impact` · JK2MP × 1, JK3MP × 2 · `C_G2Mark`, `C_ImpactMark`. Pass client mark data to the skeletal or world impact renderer.
+- excluded · JK2MP × 2 · `Com_Error`, `Com_Printf`. Engine print and error callbacks only forward formatted diagnostics.
+- excluded · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `vmMain`. vmMain dispatches engine entry identifiers to named handlers without a separate presentation rule.
+- excluded · JK2MP × 1 · `CG_AddParticleShrapnel`. CG_AddParticleShrapnel returns without spawning a particle.
+- new `presentation.particle-area` · JK2MP × 5 · `CG_AddParticleToScene`, `CG_NewParticleArea`, `CG_ParticleSnow`. Use CS_PARTICLES to populate area snow or bubbles, clear the pool on reset and draw via CG_AddParticles.
+- supporting `presentation.impact` · JK2MP × 3, JK2SP × 3, JK3MP × 3, JK3SP × 3 · `CG_AllocMark`, `CG_FreeMarkPoly`, `CG_InitMarkPolys`. Manage mark pool initialization and reclaim expired or oldest mark polygons for subsequent impacts.
+- unresolved · JK2MP × 4 · `CG_BloodPool`, `CG_ParticleBloodCloud`, `CG_Particle_Bleed`, `ValidBloodPool`. Blood pools, clouds and bleeding have candidate particle builders but no confirmed live producer from the Outcast MP injury events.
+- unresolved · JK2MP × 3 · `CG_OilSlickRemove`, `CG_Particle_OilParticle`, `CG_Particle_OilSlick`. Oil spray and slick builders exist. No retail weapon or event confirmed creating or removing a slick.
+- unresolved · JK2MP × 7 · `CG_ParticleBulletDebris`, `CG_ParticleImpactSmokePuff`, `CG_ParticleSparks`. Legacy bullet debris, dust, smoke, explosion and spark factories lack a verified active caller outside cg_marks. Area initialization supplies only snow or bubbles.
+- unresolved · JK2MP × 2 · `CG_ParticleSnowFlurry`, `CG_SnowLink`. The ordinary precipitation path uses CG_ParticleSnow. A separate snow-flurry trigger or client snow-link update remains unconfirmed.
+- new `presentation.team-orders` · JK2MP × 1 · `CG_CheckOrderPending`. Issue a deferred order only in a compatible team mode with a pending request.
+- unresolved · JK2MP × 2, JK3MP × 2 · `CG_ClientNumFromName`, `CG_ShowTeamMenu`. No active team menu opening or name-to-client consumer was verified in the client draw path.
+- excluded · JK2MP × 3, JK3MP × 3 · `CG_DeferMenuScript`, `CG_OwnerDraw`, `CG_RunMenuScript`. Menu hooks return false, have empty bodies or compile the owner-draw dispatch out under #if 0.
+- unresolved · JK2MP × 12, JK3MP × 11 · `CG_DrawMedal`, `CG_GetTeamColor`, `CG_YourTeamHasFlag`. The legacy CG_OwnerDraw body is disabled. Verify a separate registered display callback before counting medal, spectator, status, value or flag consumers.
+- new `presentation.display-input` · JK2MP × 4, JK3MP × 4 · `CG_EventHandling`, `CG_HideTeamMenu`, `CG_KeyEvent`, `CG_MouseEvent`. Change menu event ownership and route key or mouse data to active UI.
+- new `presentation.team-selection` · JK2MP × 4, JK3MP × 1 · `CG_GetSelectedPlayer`, `CG_SelectNextPlayer`, `CG_SelectPrevPlayer`, `CG_SetSelectedPlayerName`. Validate the selected teammate, advance through sorted team members and publish the selected name.
+- new `presentation.chat-stack` · JK2MP × 2 · `CG_InitTeamChat`, `CG_SetPrintString`. Initialize team chat rows and distinguish system text from rotating team lines.
+- new `presentation.voice-menu-timeout` · JK2MP × 1, JK3MP × 1 · `CG_ShowResponseHead`. Open the voice response menu, move the console and stamp its close deadline.
+- supporting `presentation.proportional-text` · JK2MP × 1, JK3MP × 1 · `CG_Text_Paint_Limit`. Bound text by the available display width.
+- supporting `force.lightning` · JK2MP × 1, JK2SP × 1, JK3MP × 1 · `CG_AddLightningBeam`, `CG_LightningBolt`. Build lightning arcs between actor endpoints separately from accepting a damaging hit.
+- new `presentation.pain-twitch` · JK2MP × 1 · `CG_AddPainTwitch`. Apply a short pain rotation to player pose after the pain timestamp.
+- unresolved · JK2MP × 1, JK3MP × 1 · `CG_AddRandomLightning`. The alternate random lightning helper lacks a verified MP call. Shock overlay and cast arcs have separate consumers.
+- new `presentation.powerup-body` · JK2MP × 3, JK3MP × 3 · `CG_AddRefEntityWithPowerups`, `CG_DrawPlayerSphere`, `CG_PlayerPowerups`. Add enabled powerup shell, light or sprite passes around a living actor separately from HUD icons.
+- new `presentation.actor-lerp` · JK2MP × 7, JK2SP × 5, JK3MP × 6, JK3SP × 5 · `CG_ClearLerpFrame`, `CG_PlayerAnimation`, `CG_SetLerpFrameAnimation`. Reset interpolated pose on discontinuity, identify sequences needing frame playback and advance visible player frames.
+- supporting `player.network-appearance` · JK2MP × 5, JK3MP × 8 · `CG_ColorFromInt`, `CG_LoadClientInfo`, `CG_RegisterClientModelname`. Decode client skin and color choices, apply surface overrides and register or reuse the requested multiplayer model.
+- supporting `presentation.shield-impact` · JK2MP × 2, JK3MP × 2 · `CG_DrawPlayerShield`, `CG_PlayerHitFX`. Draw directional shield damage for a visible player while damageTime remains active, excluding local first-person body.
+- supporting `player.stride` · JK2MP × 3, JK3MP × 2, JK3SP × 2 · `CG_FootStep`, `CG_InWalkingAnim`, `_PlayerFootStep`. Identify moving clips and select actor or surface footstep sounds for the animation event.
+- supporting `force.cast-glow` · JK2MP × 1, JK2SP × 1, JK3MP × 2, JK3SP × 2 · `CG_ForceGripEffect`, `CG_ForcePushBodyBlur`, `CG_ForcePushRefraction`. Submit grip, push blur and refraction feedback around the affected body rather than physical displacement.
+- new `presentation.pose-aim` · JK2MP × 2, JK2SP × 8, JK3SP × 8 · `CG_G2ClientNeckAngles`, `CG_PlayerLegsYawFromMovement`, `CG_UpdateLookAngles`. Distribute actor look and movement yaw over spine, legs and neck, respecting joint clamps and smoothing.
+- unresolved · JK2MP × 2, JK3MP × 2 · `CG_GetTagWorldPosition`, `CG_LightVerts`. No active MP caller found for the tag position or polygon lighting helper. Check renderer bindings before assigning custom shading.
+- new `presentation.haste-trail` · JK2MP × 1 · `CG_HasteTrail`. Emit throttled movement puffs for accelerated actors instead of changing their movement speed.
+- supporting `player.roll` · JK2MP × 2 · `CG_InRoll`, `CG_InRollAnim`. Classify roll animation and current roll state for pose and presentation checks.
+- supporting `force.trick` · JK2MP × 1, JK3MP × 1 · `CG_IsMindTricked`. Check the observing client bit in Mind Trick masks and honor active Sight before hiding the actor.
+- supporting `presentation.deferred-models` · JK2MP × 3, JK3MP × 3 · `CG_LoadDeferredPlayers`, `CG_ScanForExistingClientInfo`, `CG_SetDeferredClientInfo`. Reuse loaded model information or queue deferred replacement until client media can be loaded.
+- supporting `presentation.flags` · JK2MP × 1, JK3MP × 1 · `CG_PlayerFlag`. Place carried flag or carried item geometry behind the carrier relative to body yaw.
+- new `presentation.actor-icons` · JK2MP × 1, JK3MP × 2 · `CG_PlayerFloatSprite`, `CG_PlayerSprites`. Select and color floating player status icons independently of the target reticle.
+- excluded · JK2MP × 2 · `CG_PlayerFloatSpriteRGBA`, `CG_TrailItem`. The multiplayer colored sprite and trailing item implementations are explicitly disabled by #if 0.
+- new `presentation.actor-shadow` · JK2MP × 1, JK2SP × 2, JK3MP × 1, JK3SP × 2 · `CG_PlayerShadow`, `_PlayerShadow`. Trace ground beneath a character and place its projected shadow when shadow rendering is active.
+- new `presentation.actor-splash` · JK2MP × 1, JK2SP × 2, JK3MP × 1, JK3SP × 2 · `CG_PlayerSplash`, `_PlayerSplash`. Detect the liquid boundary between feet and body and place the visible surface ripple.
+- new `presentation.walker-yaw` · JK2MP × 1, JK2SP × 1, JK3SP × 1 · `CG_ATSTLegsYaw`, `CG_SwingAnglesATST`. Turn walker legs toward locomotion using AT-ST yaw constraints rather than ordinary humanoid swing.
+- supporting `modes.jedi-master` · JK2MP × 1, JK3MP × 1 · `CG_ThereIsAMaster`. Identify the existing Jedi Master in the client entity list before rendering mode feedback.
+- excluded · JK2MP × 1, JK3MP × 1 · `CG_CheckAmmo`. The multiplayer CG_CheckAmmo warning calculation is disabled by #if 0.
+- excluded · JK2MP × 1, JK3MP × 1 · `CG_CheckChangedPredictableEvents`. The multiplayer CG_PredictPlayerState call to CG_CheckChangedPredictableEvents is commented out. State transition event processing remains active.
+- new `presentation.local-announcements` · JK2MP × 1, JK3MP × 1 · `CG_CheckLocalSounds`. Compare prior and current player state to select local match or damage feedback.
+- new `presentation.player-events` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_CheckPlayerstateEvents`. Compare predicted, replicated and external player events to replay changed entries without resending the full event ring.
+- supporting `presentation.state-transition` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_Respawn`. Reset teleport interpolation and weapon selection on player respawn.
+- unresolved · JK2MP × 1, JK3MP × 1 · `pushReward`. The reward queue push is guarded by JK2AWARDS. Its normal HUD draw call is commented out, so visible reward delivery is not established.
+- new `presentation.saga-config` · JK2MP × 3 · `CGSagaGetPairedValue`, `CGSagaGetValueGroup`, `CG_InitSagaMode`. Read Outcast Saga level groups and paired objective fields under the GT_SAGA guard. Reachable match configuration remains unverified.
+- new `presentation.saga-objective` · JK2MP × 1 · `CG_SagaObjectiveCompleted`. Resolve the completed Outcast Saga objective for the local team separately from the Academy Siege schema.
+- new `presentation.saga-round` · JK2MP × 1 · `CG_SagaRoundOver`. Show the Outcast Saga winning team announcement for round completion.
+- supporting `presentation.match-board` · JK2MP × 4, JK3MP × 3 · `CG_DrawClientScore`, `CG_DrawOldScoreboard`, `CG_GetTeamCount`, `CG_TeamScoreboard`. Count team rows and draw the legacy scoreboard by client and roster grouping.
+- supporting `presentation.voice-chat-buffer` · JK2MP × 8 · `CG_AddBufferedVoiceChat`, `CG_PlayVoiceChat`, `CG_VoiceChatLocal`. Resolve voice lists and select a client voice entry before buffering or local playback.
+- new `presentation.chat-stack` · JK2MP × 2, JK3MP × 2 · `CG_AddToTeamChat`, `CG_Chat_f`, `CG_RemoveChatEscapeChar`. Strip escape bytes and insert console, team or chat-box text into its display buffer.
+- supporting `presentation.localized-token` · JK2MP × 1, JK3MP × 1 · `CG_CheckSVStringEdRef`, `CG_CheckSVStripEdRef`. Substitute translated references embedded in server messages.
+- new `presentation.client-config` · JK2MP × 3, JK2SP × 2, JK3MP × 3, JK3SP × 2 · `CG_ConfigStringModified`, `CG_ParseServerinfo`, `CG_SetConfigValues`. Initialize and refresh presentation data from game and server configstrings before drawing changed state.
+- unresolved · JK2MP × 1 · `CG_HeadModelVoiceChats`. A head-specific voice chat parser exists, but no active caller for CG_HeadModelVoiceChats was established in JK2MP cgame.
+- new `presentation.network-model-reset` · JK2MP × 1, JK3MP × 4 · `CG_KillCEntityG2`, `CG_KillCEntityInstances`, `CG_KillGhoul2_f`, `CG_RestoreClientGhoul_f`. Release or rebuild Ghoul2 attachments and client model state in response to server instructions.
+- new `presentation.client-reset` · JK2MP × 1, JK3MP × 1 · `CG_MapRestart`. Clear or reinitialize transient client state on a map restart without a fresh connection.
+- supporting `presentation.match-board` · JK2MP × 1, JK3MP × 1 · `CG_ParseScores`. Decode player score, team scores and associated row fields for scoreboard use.
+- new `presentation.team-overlay` · JK2MP × 1, JK3MP × 1 · `CG_ParseTeamInfo`. Decode per-teammate occupancy and status sent to the team overlay.
+- supporting `presentation.warmup` · JK2MP × 1, JK3MP × 1 · `CG_ParseWarmup`. Apply warmup time changes to the countdown and ready presentation.
+- new `presentation.server-command-dispatch` · JK2MP × 1, JK2SP × 2, JK3MP × 2, JK3SP × 2 · `CG_ServerCommand`, `svcmdcmp`. Resolve client-facing server commands and dispatch individual parsers. Distinct from local console command registration.
+- supporting `world.shader-remap` · JK2MP × 1, JK3MP × 2 · `CG_RemapShader_f`, `CG_ShaderStateChanged`. Apply remap directives from a command or changed shader state.
+- new `presentation.team-orders` · JK2MP × 1 · `CG_ValidOrder`. Validate a received voice message as a team order before accepting it.
+- excluded · JK2MP × 6, JK2SP × 4, JK3MP × 9, JK3SP × 4 · `CG_Error`, `cgi_Printf`, `trap_Print`. Bind the VM import table, marshal floats and format bounded console messages for the host. Truncation checks affect diagnostics.
+- excluded · JK2MP × 13, JK2SP × 10, JK3MP × 14, JK3SP × 10 · `cgi_AddCommand`, `trap_Args`, `trap_SetClientTurnExtent`. Command, cvar and input import wrappers expose arguments and client commands chosen by callers.
+- excluded · JK2MP × 4, JK2SP × 2, JK3MP × 4 · `cgi_SP_GetStringText`, `trap_Language_UsesSpaces`, `trap_SP_Register`. Localization, string handles and language traits cross an ABI. No token choice or visible text layout occurs in this layer.
+- excluded · JK2MP × 9, JK2SP × 8, JK3MP × 10, JK3SP × 9 · `cgi_GetCurrentCmdNumber`, `trap_CG_RegisterSharedMemory`, `trap_RealTime`. Client VM host state accessors forward command, timing, shared memory and snapshot requests. They never compare or advance snapshots.
+- excluded · JK2MP × 18, JK2SP × 18, JK3MP × 18, JK3SP × 22 · `cgi_UI_EndParseSession`, `trap_CIN_DrawCinematic`, `trap_UpdateScreen`. UI, cinematic, key and token services relay caller arguments or draw requests, independent of menu and cinematic policy.
+- excluded · JK2MP × 6, JK2SP × 8, JK3MP × 7, JK3SP × 8 · `CGSyscall_G2API_CollisionDetect`, `cgi_CM_TransformedBoxTrace`, `trap_CM_TransformedCapsuleTrace`. Collision service forwarding, including model, mark and Ghoul2 queries. No hit acceptance in these wrappers.
+- excluded · JK2MP × 4, JK2SP × 4, JK3MP × 7, JK3SP × 4 · `CGSyscall_FS_Read`, `cgi_FS_Write`, `trap_FS_Write`. File traps pass buffers and lengths to the engine. Legacy read and write adapters return constant zero, without selecting content.
+- excluded · JK2MP × 19, JK2SP × 1, JK3MP × 22, JK3SP × 1 · `trap_Com_SetOrgAngles`, `trap_FX_PlayEntityEffectID`, `trap_SnapVector`. Client import table forwards transform, ROFF and FX services. Selection of path, time and effect remains with the caller.
+- excluded · JK2MP × 22, JK2SP × 1, JK3MP × 54, JK3SP × 1 · `trap_G2API_AbsurdSmoothing`, `trap_G2API_Ghoul2Size`, `trap_G2_SetGhoul2ModelIndexes`. Ghoul2 host access for attachments, IK, surface, ragdoll and animation data. No model-specific pose or hit rule is selected here.
+- excluded · JK2MP × 1, JK2SP × 2, JK3MP × 5, JK3SP × 2 · `cgi_Z_Free`, `trap_PrecisionTimer_End`, `trap_TrueMalloc`. Zone allocation, memory accounting and profiling clocks have no independent gameplay output.
+- excluded · JK2MP × 28, JK2SP × 20, JK3MP × 41, JK3SP × 22 · `CGSyscall_R_AddPolysToScene`, `trap_R_ClearScene`, `trap_R_inPVS`. Scene, font, decal and shader syscall bridge. The single-poly forwarding adapter does not choose geometry, effect count or visibility.
+- excluded · JK2MP × 9, JK2SP × 9, JK3MP × 14, JK3SP × 9 · `cgi_AS_AddPrecacheEntry`, `trap_S_AddLocalSet`, `trap_S_UpdateEntityPosition`. Audio and ambient set import stubs forward caller-selected sounds, channels, set IDs and origins.
+- new `presentation.turret-aim` · JK2MP × 2, JK3MP × 2 · `CreepToPosition`, `TurretClientRun`. Interpolate visible turret angles toward the target and update its client Ghoul2 pose.
+- supporting `presentation.screen-effects` · JK2MP × 2, JK3MP × 2 · `CGCam_SetMusicMult`, `CG_SE_UpdateMusic`. Clamp the temporary music multiplier and update it during view-effect processing.
+- supporting `presentation.screen-effects` · JK2MP × 2, JK3MP × 3 · `CGCam_Shake`, `CG_DoCameraShake`, `CG_SE_UpdateShake`. Accumulate camera shake strength by source distance and apply the remaining perturbation during the view pass.
+- supporting `presentation.buffered-announcements` · JK2MP × 1, JK3MP × 1 · `CG_AddBufferedSound`. Insert sound handles into the pending announcement queue.
+- unresolved · JK2MP × 1 · `CG_CalcFOVFromX`. Verify a caller of the extra Outcast MP horizontal FOV helper before assigning it. CG_CalcFov remains separate.
+- supporting `presentation.view-selection` · JK2MP × 2, JK2SP × 4, JK3MP × 2, JK3SP × 4 · `CG_CalcFOVFromX`, `CG_CalcFov`, `CG_CalcVrect`, `CG_ForceSpeedFOV`. Compute viewport and FOV including zoom or temporary Force Speed override.
+- new `presentation.third-person-camera` · JK2MP × 6, JK2SP × 6, JK3MP × 6, JK3SP × 6 · `CG_CalcIdealThirdPersonViewLocation`, `CG_ResetThirdPersonViewDamp`, `CG_UpdateThirdPersonTargetDamp`. Construct the chase target and eye, reset damping on discontinuity and clip camera movement against the scene.
+- new `presentation.first-person-offset` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_OffsetFirstPersonView`. Apply motion, damage and landing offsets to first-person eye position.
+- new `presentation.step-camera` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_StepOffset`. Decay the vertical stair displacement over STEP_TIME without changing player physics.
+- excluded · JK2MP × 6, JK2SP × 13, JK3MP × 6, JK3SP × 12 · `CG_ListModelBones_f`, `CG_TestModelNextSkin_f`, `CG_TestModel_f`. Model viewer and test weapon commands manipulate preview geometry explicitly, outside a played character.
+- new `presentation.zoom-command` · JK2MP × 2 · `CG_ZoomDown_f`, `CG_ZoomUp_f`. Start or release view zoom and record interpolation timing.
+- unresolved · JK2MP × 1 · `CheckOutOfConstrict`. CheckOutOfConstrict computes an Outcast angle constraint. No active call confirmed in the client view file.
+- new `presentation.weapon-media` · JK2MP × 1, JK3MP × 1 · `CG_RegisterWeapon`. Resolve weapon and matching ammo presentation assets and weapon-specific effect callbacks during MP registration.
+- new `presentation.powerup-body` · JK2MP × 1, JK3MP × 1 · `CG_AddWeaponWithPowerups`. Render the carried weapon with actor powerup overlays.
+- supporting `weapon.muzzle` · JK2MP × 2, JK3MP × 2 · `CG_CalcMuzzlePoint`, `CG_GetClientWeaponMuzzleBoltPoint`. Locate a player muzzle using client pose or the equipped weapon bolt.
+- new `presentation.view-weapon-motion` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_CalculateWeaponPosition`. Offset the first-person weapon for movement and view changes without changing launch direction.
+- supporting `presentation.remote-weapon-binding` · JK2MP × 3, JK3MP × 4 · `CG_CopyG2WeaponInstance`, `CG_G2WeaponInstance`, `CG_InitG2Weapons`, `CG_ShutDownG2Weapons`. Cache, duplicate or destroy client Ghoul2 weapon models as players change weapons.
+- supporting `presentation.weapon-discharge` · JK2MP × 1 · `CG_FireATST`. Play the AT-ST firing cue in the surviving Outcast MP branch. The muzzle bolt test is disabled.
+- excluded · JK2MP × 1, JK3MP × 1 · `CG_LightningBolt`. CG_LightningBolt only checks alternate DEMP2 state and zeros a local beam, without submitting it.
+- new `presentation.weapon-pose` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_MapTorsoToWeaponFrame`. Map the actor torso frame into view-weapon animation frames.
+- supporting `weapon.switch` · JK2MP × 5, JK2SP × 5, JK3MP × 6, JK3SP × 3 · `CG_NextWeapon_f`, `CG_WeaponClean_f`, `CG_Weapon_f`. Filter unavailable slots and honor equipped, followed or mounted restrictions in direct and cycling commands.
+- new `presentation.weapon-media` · JK2MP × 1, JK2SP × 2, JK3MP × 1, JK3SP × 2 · `CG_RegisterItemVisuals`, `CG_RegisterWeapon`. Register models, icons and weapon media for item and weapon presentation before use.
+- unresolved · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_SetGhoul2InfoRef`. No active use of the CG_SetGhoul2InfoRef weapon wrapper found. Entity model binding has a separate path.
+- unresolved · JK2MP × 1 · `CG_Tracer`. Outcast MP has a tracer constructor but the active caller for that bullet tracer remains unverified.
+- unresolved · JK2MP × 1, JK3MP × 1 · `FX_BlasterAltFireThink`. The SP weapon loader has blaster_alt_func. A matching registration for the MP alternate flight helper was not located.
+- supporting `presentation.bolt-flight` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `FX_BlasterAltFireThink`, `FX_BlasterProjectileThink`. Orient the traveling standard or alternate E11 effect to the projectile trajectory.
+- supporting `weapon.terminal-fx` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `FX_BlasterWeaponHitPlayer`. Choose the E11 player contact effect independently of missile flight.
+- supporting `presentation.bolt-flight` · JK2MP × 2, JK2SP × 1, JK3MP × 2, JK3SP × 1 · `FX_BowcasterAltProjectileThink`, `FX_BowcasterProjectileThink`. Track primary and alternate Bowcaster projectiles from their current trajectory.
+- supporting `weapon.terminal-fx` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `FX_BowcasterHitPlayer`. Play Bowcaster player impact effects.
+- supporting `weapon.terminal-fx` · JK2MP × 3, JK2SP × 3, JK3MP × 3, JK3SP × 3 · `FX_BryarAltHitPlayer`, `FX_BryarHitPlayer`, `FX_BryarHitWall`. Select pistol contact effects by surface and charged or ordinary shot.
+- supporting `presentation.bolt-flight` · JK2MP × 1, JK3MP × 1 · `FX_BryarAltProjectileThink`. Show charged Bryar layers on the alternate projectile while it travels.
+- supporting `weapon.terminal-fx` · JK2MP × 2, JK3MP × 2 · `FX_TurretHitPlayer`, `FX_TurretHitWall`. Select turret contact cue for player or world.
+- supporting `weapon.mounted-fx` · JK2MP × 1, JK3MP × 1 · `FX_TurretProjectileThink`. Track the traveling turret bolt after it leaves the mount.
+- excluded · JK2MP × 1, JK3MP × 1 · `FX_DEMP2_AltBeam`. Both MP FX_DEMP2_AltBeam bodies are empty. No submitted beam is established by these symbols.
+- supporting `weapon.terminal-fx` · JK2MP × 2, JK2SP × 2, JK3MP × 2, JK3SP × 2 · `FX_DEMP2_HitPlayer`, `FX_DEMP2_HitWall`. Select DEMP2 electrical contact effects separately from shock duration.
+- supporting `presentation.bolt-flight` · JK2MP × 1, JK2SP × 2, JK3MP × 1, JK3SP × 2 · `FX_DEMP2_AltProjectileThink`, `FX_DEMP2_ProjectileThink`. Orient DEMP2 projectile effects to velocity and use a vertical fallback on zero direction.
+- supporting `weapon.terminal-fx` · JK2MP × 4, JK2SP × 1, JK3MP × 4, JK3SP × 1 · `FX_DisruptorAltHit`, `FX_DisruptorAltMiss`, `FX_DisruptorHitPlayer`, `FX_DisruptorHitWall`. Select disruptor hit or alternate miss feedback from the terminal event.
+- new `presentation.disruptor-beam` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `FX_DisruptorMainShot`. Draw the main disruptor hitscan trace between muzzle and endpoint.
+- supporting `presentation.bolt-flight` · JK2MP × 2, JK2SP × 2, JK3MP × 2, JK3SP × 2 · `FX_FlechetteAltProjectileThink`, `FX_FlechetteProjectileThink`. Present the primary or alternate flechette missile during travel.
+- supporting `weapon.terminal-fx` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `FX_FlechetteWeaponHitPlayer`. Select flechette actor contact feedback.
+- supporting `weapon.terminal-fx` · JK2MP × 3, JK2SP × 3, JK3MP × 3, JK3SP × 3 · `FX_RepeaterAltHitPlayer`, `FX_RepeaterAltHitWall`, `FX_RepeaterHitPlayer`. Resolve repeater impact effects by actor or wall and alternate mode.
+- supporting `presentation.bolt-flight` · JK2MP × 2, JK2SP × 2, JK3MP × 2, JK3SP × 2 · `FX_RepeaterAltProjectileThink`, `FX_RepeaterProjectileThink`. Show primary or alternate heavy repeater projectile effects during travel.
+- supporting `presentation.bolt-flight` · JK2MP × 2, JK2SP × 2, JK3MP × 2, JK3SP × 2 · `FX_RocketAltProjectileThink`, `FX_RocketProjectileThink`. Present ordinary or seeking rocket travel effects separately from impact.
+- supporting `weapon.terminal-fx` · JK2MP × 1, JK2SP × 1, JK3MP × 1, JK3SP × 1 · `FX_RocketHitPlayer`. Play rocket hit feedback at a player contact.
+- supporting `weapon.terminal-fx` · JK2SP × 2, JK3SP × 2 · `FX_ATSTMainHitPlayer`, `FX_ATSTMainHitWall`. Select AT-ST main weapon wall or player contact media.
+- supporting `weapon.mounted-fx` · JK2SP × 2, JK3SP × 2 · `FX_ATSTSideAltProjectileThink`, `FX_ATSTSideMainProjectileThink`. Track AT-ST side primary or alternate projectile separately from muzzle fire.
+- supporting `weapon.terminal-fx` · JK2SP × 1, JK3SP × 2 · `FX_EmplacedHitPlayer`, `FX_EmplacedHitWall`. Resolve the gun impact effect for a player or wall.
+- supporting `weapon.mounted-fx` · JK2SP × 1, JK3SP × 1 · `FX_TurretProjectileThink`. Track a moving turret shot from the projectile rather than the gun.
+- new `presentation.effect-bezier` · JK2SP × 7, JK3SP × 7 · `CBezier`, `CBezier::Update`, `~CBezier`. CBezier advances two control points and draws connected segments along the beam instead of a straight sprite.
+- new `presentation.effect-cylinder` · JK2SP × 8, JK3SP × 8 · `CCylinder`, `SetSize2End`, `~CCylinder`. CCylinder interpolates the second radius independently of beam length and first radius.
+- new `presentation.effect-electricity` · JK2SP × 6, JK3SP × 6 · `CElectricity`, `CElectricity::Update`, `~CElectricity`. CElectricity sets beam chaos and animates width and color before drawing the electrical primitive.
+- new `presentation.effect-emission` · JK2SP × 12, JK3SP × 12 · `CEmitter`, `SetDensity`, `~CEmitter`. CEmitter tracks prior origin, velocity and angle and emits child effects along movement using density and variance.
+- new `presentation.effect-flash` · JK2SP × 5, JK3SP × 5 · `CFlash`, `CFlash::Init`, `~CFlash`. CFlash computes a camera-relative sprite and updates its visibility rather than lighting the world.
+- new `presentation.effect-light` · JK2SP × 5, JK3SP × 5 · `CLight`, `CLight::UpdateRGB`, `~CLight`. CLight updates size and RGB with age and submits the light independently of visible particles.
+- new `presentation.effect-line` · JK2SP × 5, JK3SP × 5 · `CLine`, `CLine::Draw`, `~CLine`. CLine culls and draws an animated segment with separate endpoints.
+- new `presentation.effect-oriented-particle` · JK2SP × 7, JK3SP × 8 · `COrientedParticle`, `SetNormal@1`, `~COrientedParticle`. COrientedParticle offsets and orients a sprite by its normal and applies primitive culling.
+- supporting `presentation.effect-player` · JK2SP × 14, JK3SP × 14 · `CParticle`, `SetRot`, `~CParticle`. Particle initialization supplies origin, rotation, shader and model data to culling and draw submission.
+- new `presentation.effect-death` · JK2SP × 2, JK3SP × 2 · `CParticle::Die`, `SetDeathFxID`. Emit a child at particle death only under FX_DEATH_RUNS_FX without duplicate kill-on-impact playback.
+- new `presentation.effect-curves` · JK2SP × 19, JK3SP × 19 · `CParticle::UpdateAlpha`, `SetRGBParm@1`, `SetSizeStart@2`. Particle updates evaluate color, size and alpha independently from normalized age, flags and supplied endpoint parameters.
+- new `presentation.effect-collision` · JK2SP × 9, JK3SP × 9 · `CParticle::UpdateOrigin`, `SetImpactFxID`, `UpdateVelocity`. Integrate particle motion and resolve bounds, elasticity and secondary impact FX in CParticle::UpdateOrigin.
+- new `presentation.effect-polygon` · JK2SP × 12, JK3SP × 12 · `CPoly`, `CPoly::Update`, `~CPoly`. CPoly uses its motion timestamp, transformed vertices and rotation matrix to animate and cull the polygon.
+- new `presentation.effect-tail` · JK2SP × 10, JK3SP × 10 · `CTail`, `CTail::UpdateLength`, `~CTail`. CTail retains the previous origin and recomputes endpoint and animated length, respecting freeze.
+- new `presentation.effect-trail` · JK2SP × 4, JK3SP × 4 · `CTrail`, `CTrail::Draw`, `CTrail::Update`, `~CTrail`. CTrail fades a strip according to remaining lifetime and emits connected vertices.
+- supporting `presentation.effect-player` · JK2SP × 6, JK3SP × 6 · `AddFlags`, `SetClient`, `~CEffect`. Effect creation initializes flags and client association consumed by primitive updates.
+- excluded · JK2SP × 4, JK3SP × 4 · `Die@1`, `Die@2`, `Die@3`, `Die@4`. Empty virtual death hooks supply no gameplay reaction. CParticle::Die has its own effect decision.
+- supporting `presentation.effect-player` · JK2SP × 16, JK3SP × 16 · `AddHandle`, `CFxScheduler::ParseEffect`, `~CPrimitiveTemplate`. CFxScheduler registers templates, copies mutable effect data and resolves media handles before instantiation.
+- new `presentation.effect-delay` · JK2SP × 1, JK3SP × 1 · `CFxScheduler::AddScheduledEffects`. AddScheduledEffects checks due times, attachment transforms and portal status before creating a queued effect.
+- supporting `presentation.effect-player` · JK2SP × 2, JK3SP × 2 · `CFxScheduler::CreateEffect@1`, `CFxScheduler::CreateEffect@2`. Resolve random primitive offsets, velocities and orientation in the client or transformed effect creation overload.
+- supporting `presentation.effect-player` · JK2SP × 7, JK3SP × 7 · `CFxScheduler::PlayEffect@1`, `CFxScheduler::PlayEffect@4`, `CFxScheduler::PlayEffect@7`. Resolve named or numeric play requests, origin, axis and bolt through the scheduler overloads delegated to effect creation.
+- excluded · JK2SP × 1, JK3SP × 1 · `ReportPlayEffectError`. ReportPlayEffectError prints diagnostics for invalid playback without an independent effect policy.
+- excluded · JK2SP × 13, JK3SP × 13 · `Alloc@1`, `NumScheduledFx`, `~PoolAllocator`. Pool allocation, ownership transfer and high-watermark instrumentation service scheduler storage without choosing an effect.
+- supporting `presentation.effect-player` · JK2SP × 11, JK3SP × 11 · `CFxRange`, `GetVal@1`, `Sort`. CFxRange supplies ordered limits, rounded counts and fixed or random samples to primitive creation.
+- supporting `presentation.effect-player` · JK2SP × 4, JK3SP × 5 · `SFxHelper::AddFxToScene`, `SFxHelper::GetOriginAxisFromBolt`, `SFxHelper::RegisterShader`. SFxHelper registers media and forwards scene geometry and attachment transforms for effects.
+- new `presentation.effect-light` · JK2SP × 1, JK3SP × 1 · `SFxHelper::AddLightToScene`. SFxHelper forwards animated lights to the renderer.
+- supporting `systems.client-frame` · JK2SP × 2, JK3SP × 2 · `SFxHelper::AdjustTime`, `SFxHelper::Init`. SFxHelper initializes and updates the effect clock used by active primitives.
+- supporting `mission.shake` · JK2SP × 1, JK3SP × 1 · `SFxHelper::CameraShake`. Forward effect camera shake to the client view owner.
+- excluded · JK2SP × 4, JK3SP × 4 · `SFxHelper::CloseFile`, `SFxHelper::OpenFile`, `SFxHelper::Print`, `SFxHelper::ReadFile`. Renderer-side effect file and diagnostic service calls do not interpret primitive semantics.
+- supporting `presentation.effect-sound` · JK2SP × 1, JK3SP × 2 · `SFxHelper::PlayLocalSound`, `SFxHelper::RegisterSound`. Register and submit the selected sound to client audio services.
+- new `presentation.effect-collision` · JK2SP × 1, JK3SP × 2 · `SFxHelper::G2Trace`, `SFxHelper::Trace`. Native and Ghoul2 trace helpers supply collision results to primitive motion.
+- supporting `presentation.effect-player` · JK2SP × 7, JK3SP × 7 · `CPrimitiveTemplate::CPrimitiveTemplate`, `CPrimitiveTemplate::ParseGroupFlags`, `CPrimitiveTemplate::operator=`. ParsePrimitive distributes the authored groups and spawn flags over the default primitive template for scheduler creation.
+- new `presentation.effect-collision` · JK2SP × 7, JK3SP × 7 · `CPrimitiveTemplate::ParseAcceleration`, `CPrimitiveTemplate::ParseImpactFxStrings`, `CPrimitiveTemplate::ParseVelocity`. Parse authored acceleration, velocity, gravity, hull, elasticity and impact children used during particle motion.
+- new `presentation.effect-curves` · JK2SP × 15, JK3SP × 15 · `CPrimitiveTemplate::ParseAlpha`, `CPrimitiveTemplate::ParseRGBFlags`, `CPrimitiveTemplate::ParseSizeStart`. Parse start, end, interpolation flags and transition parameters for color, opacity and particle size.
+- supporting `presentation.effect-player` · JK2SP × 8, JK3SP × 8 · `CPrimitiveTemplate::ParseAngle`, `CPrimitiveTemplate::ParseOrigin2`, `CPrimitiveTemplate::ParseRotationDelta`. Configure local endpoints, volume, facing and angular variation used at primitive instantiation.
+- new `presentation.effect-delay` · JK2SP × 3, JK3SP × 3 · `CPrimitiveTemplate::ParseCount`, `CPrimitiveTemplate::ParseDelay`, `CPrimitiveTemplate::ParseLife`. Parse spawn count, delay and lifespan ranges used for delayed and repeated creation.
+- new `presentation.effect-death` · JK2SP × 1, JK3SP × 1 · `CPrimitiveTemplate::ParseDeathFxStrings`. Register authored death child names for expiry callbacks.
+- new `presentation.effect-emission` · JK2SP × 3, JK3SP × 3 · `CPrimitiveTemplate::ParseDensity`, `CPrimitiveTemplate::ParseEmitterFxStrings`, `CPrimitiveTemplate::ParseVariance`. Bind emitter child effect names, spacing and variance to spawned emitters.
+- supporting `presentation.effect-player` · JK2SP × 5, JK3SP × 5 · `CPrimitiveTemplate::ParseFloat`, `call@1`, `scanStrings`. Float and vector token scans feed template numeric ranges without selecting a requested effect.
+- new `presentation.effect-tail` · JK2SP × 5, JK3SP × 5 · `CPrimitiveTemplate::ParseLength`, `CPrimitiveTemplate::ParseLengthFlags`, `CPrimitiveTemplate::ParseLengthStart`. Parse length endpoints and interpolation controls consumed by tail updates.
+- supporting `presentation.effect-player` · JK2SP × 4, JK3SP × 4 · `CPrimitiveTemplate::ParseModels`, `CPrimitiveTemplate::ParsePlayFxStrings`, `CPrimitiveTemplate::ParseShaders`, `ParseFX`. Resolve effect, model and shader dependencies before CFxScheduler builds an instance.
+- new `presentation.effect-cylinder` · JK2SP × 5, JK3SP × 5 · `CPrimitiveTemplate::ParseSize2`, `CPrimitiveTemplate::ParseSize2Flags`, `CPrimitiveTemplate::ParseSize2Start`. Parse second-radius interpolation separately from particle size.
+- supporting `presentation.effect-sound` · JK2SP × 1, JK3SP × 1 · `CPrimitiveTemplate::ParseSounds`. Register sound handles declared by the sound primitive before playback.
+- new `presentation.effect-lifetime` · JK2SP × 6, JK3SP × 6 · `FX_ActiveFx`, `FX_FreeMember`, `FX_Stop`. Allocate, advance or free active effect slots and reset the transient pool on stop.
+- new `presentation.effect-bezier` · JK2SP × 1, JK3SP × 1 · `FX_AddBezier`. FX_AddBezier supplies control data to the curved beam updater.
+- new `presentation.effect-cylinder` · JK2SP × 1, JK3SP × 1 · `FX_AddCylinder`. FX_AddCylinder builds the two-radius primitive consumed by CCylinder.
+- new `presentation.effect-electricity` · JK2SP × 1, JK3SP × 1 · `FX_AddElectricity`. FX_AddElectricity supplies endpoints and chaos to the electrical beam.
+- new `presentation.effect-emission` · JK2SP × 1, JK3SP × 1 · `FX_AddEmitter`. FX_AddEmitter initializes child spawning and motion state.
+- new `presentation.effect-flash` · JK2SP × 1, JK3SP × 1 · `FX_AddFlash`. FX_AddFlash initializes camera-relative flash presentation.
+- new `presentation.effect-light` · JK2SP × 1, JK3SP × 1 · `FX_AddLight`. FX_AddLight supplies world light lifetime and color envelope.
+- new `presentation.effect-line` · JK2SP × 4, JK3SP × 3 · `FX_AddLine@1`, `FX_AddLine@2`, `FX_AddLine@3`, `FX_AddLine@4`. Line constructors feed the two-point CLine primitive.
+- new `presentation.effect-oriented-particle` · JK2SP × 1, JK3SP × 1 · `FX_AddOrientedParticle`. FX_AddOrientedParticle initializes orientation from a supplied normal.
+- supporting `presentation.effect-player` · JK2SP × 4, JK3SP × 3 · `FX_AddParticle`, `FX_AddParticle@2`, `FX_AddSprite@2`. Particle and sprite factories populate point, velocity and material data before activation.
+- new `presentation.effect-polygon` · JK2SP × 1, JK3SP × 1 · `FX_AddPoly`. Construct polygon vertices for native scene submission.
+- new `presentation.effect-oriented-particle` · JK2SP × 1, JK3SP × 1 · `FX_AddQuad`. FX_AddQuad forwards its normal and radius to FX_AddOrientedParticle.
+- new `presentation.effect-tail` · JK2SP × 2, JK3SP × 1 · `FX_AddTail`, `FX_AddTail@1`, `FX_AddTail@2`. Tail constructors supply start, length and motion parameters.
+- new `presentation.hud-menu-data` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_LoadHud_f`. Reload the HUD menu after a local request.
+- new `presentation.campaign-binocular-toggle` · JK2SP × 1, JK3SP × 1 · `CG_ToggleBinoculars`. Reject player binocular toggling during cameras and resolve previous zoom.
+- new `presentation.script-input-lock` · JK2SP × 1, JK3SP × 1 · `Lock_Disable`. Release the local player lock used by scripted input suppression.
+- supporting `presentation.credits` · JK2SP × 15, JK3SP × 15 · `CG_Credits_Init`, `IsEmpty`, `operator =`. Parse campaign credit cards and names, sort surnames, measure wrapped strings and advance visible cards while credits run.
+- supporting `presentation.datapad` · JK2SP × 1, JK3SP × 1 · `CG_ClearDataPadCvars`. Clear retained datapad cvars when closing a page.
+- new `presentation.campaign-ammo-warning` · JK2SP × 1, JK3SP × 1 · `CG_DrawAmmoWarning`. Show the warning for the current campaign ammo threshold if the warning setting permits it.
+- new `presentation.zoom-mask` · JK2SP × 1, JK3SP × 1 · `CG_DrawBinocularNumbers`. Compute numeric markings for the binocular display independently of item ownership.
+- supporting `presentation.credits` · JK2SP × 1, JK3SP × 1 · `CG_DrawCredits`. Hand off to the credits renderer while credits are active.
+- new `presentation.campaign-result` · JK2SP × 1, JK3SP × 1 · `CG_DrawIntermission`. Show the campaign scoreboard on intermission instead of normal HUD drawing.
+- new `presentation.pickup-notice` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_DrawPickupItem`. Show the recently acquired item during its pickup notification interval.
+- new `presentation.campaign-rocket-lock` · JK2SP × 3, JK3SP × 3 · `CG_DrawRocketLocking`, `CG_RunRocketLocking`, `CG_ScanForRocketLock`. Collect the campaign rocket target and dwell, then draw the acquisition sequence without network lock state.
+- new `presentation.talk-indicator` · JK2SP × 1 · `CG_DrawTalk`. Display the dialogue portrait when the current conversational text deadline is active.
+- new `presentation.match-clock` · JK2SP × 1, JK3SP × 1 · `CG_DrawTimer`. Display elapsed match time relative to level start.
+- supporting `presentation.view-selection` · JK2SP × 1, JK3SP × 1 · `CG_RenderingFromMiscCamera`. Identify the active miscellaneous camera through the campaign view entity before drawing the player HUD.
+- new `presentation.target-beam` · JK2SP × 1, JK3SP × 1 · `CG_DrawTargetBeam`. Copy and modify the beam primitive using the target endpoints before playback.
+- supporting `presentation.ambient-sets` · JK2SP × 1, JK3SP × 1 · `CG_AddLocalSet`. Add the selected ambient sound set at interpolated entity position.
+- new `presentation.transport-shell` · JK2SP × 1, JK3SP × 1 · `CG_AddRefEntWithTransportEffect`. Add the conditional pulsating overlay after submitting the base actor or object.
+- excluded · JK2SP × 1, JK3SP × 1 · `CG_CalcEntityLerpPositions@2`. Inactive #else implementation of CG_CalcEntityLerpPositions. The #if 1 implementation supplies the actual pose.
+- new `presentation.cloud-layer` · JK2SP × 1, JK3SP × 1 · `CG_Clouds`. Render the campaign cloud entity using its configured shader and origin.
+- new `presentation.entity-light` · JK2SP × 1, JK3SP × 1 · `CG_DLightThink`. Update dynamic light intensity from the active entity pattern and frame.
+- new `presentation.continuous-effects` · JK2SP × 1, JK3SP × 1 · `CG_EntityEffects`. Submit continuous entity lighting and audio alongside ordinary model drawing.
+- new `presentation.campaign-item-pose` · JK2SP × 1, JK3SP × 1 · `CG_Item`. Render campaign pickup transforms and item models. MP simple-item rebuilding is a separate outcome.
+- new `presentation.matrix-trail` · JK2SP × 1, JK3SP × 1 · `CG_MatrixEffect`. Derive a time-based action trail from the supplied start timestamp and entity pose.
+- supporting `mission.roff` · JK2SP × 1, JK3SP × 1 · `CG_ROFF_NotetrackCallback`. Parse client notetrack commands and offsets for the current ROFF path.
+- new `presentation.speaker-origin` · JK2SP × 1, JK3SP × 1 · `CG_SetEntitySoundPosition`. Place spatial audio at interpolated origin or brush center separately from MP sound tracking.
+- unresolved · JK2SP × 1, JK3SP × 1 · `CG_IsFemale`. Gender decoding helper found but no direct SP cgame event caller verified.
+- unresolved · JK2SP × 1, JK3SP × 1 · `CG_PlaceString`. SP place-string formatting has no established ranked client consumer.
+- excluded · JK2SP × 1, JK3SP × 1 · `CG_UseForce`. CG_UseForce has no executable body in either SP source.
+- supporting `presentation.inventory-command` · JK2SP × 1, JK3SP × 1 · `UseItem`. Route campaign inventory activation by selected item identity.
+- supporting `presentation.datapad` · JK2SP × 2, JK3SP × 2 · `CG_DrawDataPadObjectives`, `MissionInformation_Draw`, `MissionPrint_Line`, `ObjectivePrint_Line`. Wrap and draw the active objective descriptions in the campaign objective page.
+- new `presentation.effect-light` · JK2SP × 1, JK3SP × 1 · `CG_AddLocalLight`. Maintain the local light contribution for the effect interval.
+- unresolved · JK2SP × 1, JK3SP × 1 · `CG_AddTeleporterEffect`. A teleporter fade renderer is present but no active SP teleport effect creation and dispatch pair was verified.
+- supporting `presentation.ambient-sets` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_AS_Register`. Register authored ambient sound sets before client playback.
+- supporting `presentation.datapad` · JK2SP × 6, JK3SP × 6 · `CG_DPNextForcePower_f`, `CG_DPPrevInventory_f`, `ForcePowerDataPad_Valid`. Validate known powers and traverse or show inventory and Force entries on datapad pages.
+- excluded · JK2SP × 5, JK3MP × 1, JK3SP × 5 · `CG_DebugBoxLines`, `CG_DrawEdge`, `CG_DrawRadius`. AI navigation debugging draws nodes, danger ratings, hulls and edges on request without influencing AI or normal HUD.
+- new `presentation.inventory-strip` · JK2SP × 1, JK3SP × 1 · `CG_DrawInventorySelect`. Render the selected campaign inventory icon and neighbors while the selection remains visible.
+- supporting `presentation.view-selection` · JK2SP × 1, JK3SP × 2 · `CG_GetCameraAng`, `CG_GetCameraPos`. Return camera origin or angles from the cinematic view when active, otherwise from the current refdef.
+- supporting `presentation.loading` · JK2SP × 1, JK3SP × 1 · `CG_LoadingString`. Update loading status before repainting the client screen.
+- new `presentation.campaign-model-media` · JK2SP × 4, JK3SP × 4 · `CG_RegisterClientModelname`, `CG_RegisterClientModels`, `CG_RegisterClientRenderInfo`, `CG_RegisterClientSkin`. Register head, body, skin and client render information for single-player campaign characters.
+- new `presentation.client-reset` · JK2SP × 1, JK3SP × 1 · `CG_RegisterCvars`. Register SP cvars during client initialization. The update path only refreshes values.
+- unresolved · JK2SP × 1 · `CG_RegisterHeadSkin`. Outcast head skin helper lacks an active caller in campaign model registration.
+- excluded · JK2SP × 5, JK3SP × 5 · `CG_ResizeG2`, `CG_ResizeG2Bone`, `CG_ResizeG2TempBone`. Ghoul2 storage resize callbacks adapt model, bolt, bone and surface container sizes without choosing animation state.
+- new `presentation.inventory-strip` · JK2SP × 1, JK3SP × 1 · `FindInventoryItemTag`. Resolve the campaign inventory tag to the loaded item before drawing its icon.
+- supporting `force.selector-cycle` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_NoUseableForce`, `ForcePower_Valid`. Check known and selectable power identities before cycling the current power.
+- supporting `presentation.selector-timing` · JK2SP × 2, JK3SP × 2 · `SetForcePowerTime`, `SetInventoryTime`. Shift competing Force, weapon and inventory selector deadlines when opening another selector.
+- new `presentation.animation-cues` · JK2SP × 6, JK3MP × 5, JK3SP × 5 · `CGG2_AnimEvents`, `CG_ParseAnimationSndFile`, `ValidAnimFileIndex`. Bind frame events or sound tables by animation set and play cues as the animation crosses authored frames. Separate from movement cadence.
+- new `presentation.speech-head-bob` · JK2SP × 1, JK3SP × 1 · `CG_AddHeadBob`. Vary speaking head movement from voice activity while maintaining look angles.
+- supporting `player.look` · JK2SP × 1, JK3SP × 1 · `CG_CheckLookTarget`. Validate the look target before deriving head angles.
+- new `presentation.actor-shock` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_ForceElectrocution`. Sample candidate skeleton bolts for visible electric arcs over a shocked actor, outside cast targeting.
+- new `presentation.actor-face` · JK2SP × 4, JK3MP × 3, JK3SP × 3 · `CG_G2PlayerHeadAnims`, `CG_G2SetHeadAnim`, `CG_G2SetHeadBlink`, `CG_PlayerHeadExtension`. Select talking, blink or death face animation from voice volume and actor condition. Legacy head extensions can switch skins.
+- supporting `npc.stealth` · JK2SP × 1, JK3SP × 1 · `CG_GetPlayerLightLevel`. Sample rendered lighting at the actor and publish the light level used by campaign stealth calculations.
+- new `presentation.tag-placement` · JK2SP × 1, JK3SP × 1 · `CG_GetTagWorldPosition`. Transform animated model tag into world space before attaching another object.
+- new `presentation.campaign-model-media` · JK2SP × 1, JK3SP × 1 · `CG_NewClientinfo`. Read campaign client config information and apply the actor presentation fields without MP userinfo policy.
+- excluded · JK2SP × 1, JK3SP × 1 · `CG_PlayerPowerups`. Campaign CG_PlayerPowerups returns with no effect work. The active powerup shader paths are elsewhere.
+- supporting `presentation.custom-sound` · JK2SP × 4, JK3MP × 1, JK3SP × 4 · `CG_LoadCISounds`, `CG_RegisterNPCCustomSounds`, `GetCustomSound_VariantCapped`. Resolve model-specific voice and NPC sound variants and play a registered fallback when required.
+- excluded · JK2SP × 1, JK3MP × 1 · `CG_RegisterNPCEffects`, `CG_RegisterVehicleAssets`. Registration placeholders do not select media. NPC team switch has no effects and vehicle routine is empty.
+- unresolved · JK2SP × 1 · `CG_TrailItem`. The Outcast SP trailing item renderer has no verified campaign caller. A flag carrier cannot be inferred.
+- new `presentation.campaign-ammo-warning` · JK2SP × 1, JK3SP × 1 · `CG_CheckAmmo`. Update campaign ammunition warning state and start the warning cue only on a threshold change.
+- new `presentation.campaign-result` · JK2SP × 2, JK3SP × 2 · `CG_DrawScoreboard`, `CG_MissionFailed`. Present the campaign scoreboard or mission failed message depending on intermission outcome.
+- excluded · JK2SP × 1, JK3SP × 1 · `ScoreBoardReset`. ScoreBoardReset has no executable statements.
+- new `presentation.center-print` · JK2SP × 1, JK3MP × 2, JK3SP × 1 · `CG_CenterPrintSE_f`, `CG_CenterPrint_f`. Translate a server-issued center message and set the central string.
+- excluded · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_ClientLevelShot_f`. Level-shot mode is requested explicitly for capture, outside ordinary match presentation.
+- excluded · JK2SP × 1, JK3SP × 1 · `CG_LCARSText_f`. CG_LCARSText_f only prints a developer notice and its argument.
+- new `presentation.server-print` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `CG_Print_f`. Forward server-provided printable feedback to the player console.
+- new `presentation.scroll-text` · JK2SP × 1, JK3SP × 1 · `CG_ScrollText_f`. Start a scripted scrolling text message from the server argument.
+- supporting `mission.captions` · JK2SP × 1, JK3SP × 1 · `CG_CaptionTextStop`. End the current subtitle by clearing its deadline.
+- new `presentation.center-print` · JK2SP × 2, JK3SP × 2 · `CG_CenterPrint`, `CG_DrawCenterString`. Set and draw a campaign center message within its lifetime.
+- supporting `presentation.proportional-text` · JK2SP × 1, JK3SP × 1 · `CG_DisplayBoxedText`. Measure and break boxed text to fit the target rectangle.
+- new `presentation.scroll-text` · JK2SP × 2, JK3SP × 2 · `CG_DrawScrollText`, `CG_ScrollText`. Resolve localized scrolling text, wrap lines and advance their vertical offset with elapsed time.
+- supporting `weapon.ricochet-fx` · JK2SP × 1, JK3SP × 1 · `CG_BounceEffect`. Select a visual or sound response to a bouncing projectile.
+- unresolved · JK2SP × 1, JK3SP × 1 · `CG_ChangeWeapon`. No verified cgame caller for the SP CG_ChangeWeapon helper. Active numbered and next or previous commands are separate.
+- supporting `presentation.datapad` · JK2SP × 3, JK3SP × 2 · `CG_DPNextWeapon_f`, `CG_DPPrevWeapon_f`, `CG_DrawDataPadIconBackground`. Traverse owned weapon entries or draw the datapad selection backdrop.
+- new `presentation.stick-sound` · JK2SP × 1, JK3SP × 1 · `CG_MissileStick`. Select attachment audio by missile weapon type independently of movement of its support.
+- new `presentation.locked-weapon-voice` · JK2SP × 1, JK3SP × 1 · `CG_PlayerLockedWeaponSpeech`. Debounce the spoken rejection of a weapon change when the script owns the current weapon.
+- supporting `vehicle.legacy` · JK2SP × 1, JK3SP × 1 · `CG_ToggleATSTWeapon`. Alternate the player-controlled walker between main and side weapon.
+- supporting `presentation.selector-timing` · JK2SP × 1, JK3SP × 1 · `SetWeaponSelectTime`. Reset overlapping selector display intervals when opening the weapon strip.
+- supporting `presentation.siege` · JK3MP × 3 · `CG_SiegeBriefing_f`, `CG_SiegeCompleteCvarUpdate_f`, `CG_SiegeCvarUpdate_f`. Request briefing or objective and completion cvar refresh for Siege.
+- supporting `presentation.cvar-reactions` · JK3MP × 4 · `CG_ForceModelChange`, `CG_RegisterCvars`, `CG_SVRunningChange`, `CG_TeamOverlayChange`. Bind client cvars and respond to local server, team overlay and forced model changes.
+- new `presentation.chat-stack` · JK3MP × 5 · `BG_IsWhiteSpace`, `CG_ChatBox_ArrayInsert`, `CG_ChatBox_StrInsert`. Wrap and insert incoming chat lines and display the active entries with time ordering.
+- new `presentation.vehicle-brackets` · JK3MP × 4 · `CG_BracketEntity`, `CG_CheckTargetVehicle`, `CG_DottedLine`, `CG_DrawBracketedEntities`. Validate target vehicle, project its screen position and draw target brackets or dotted lead line.
+- supporting `presentation.reticle` · JK3MP × 2 · `CG_CalcEWebMuzzlePoint`, `CG_CalcVehicleMuzzlePoint`. Resolve an E-Web or vehicle muzzle origin before projecting crosshair from a mounted weapon.
+- new `presentation.screen-tint` · JK3MP × 1, JK3SP × 1 · `CG_Draw2DScreenTints`. Blend full-screen status colors from active character or environment effects.
+- excluded · JK3MP × 1 · `CG_DrawAmmoWarning`. The Academy MP CG_DrawAmmoWarning body is disabled by #if 0.
+- new `presentation.cloak-fuel` · JK3MP × 1 · `CG_DrawCloakFuel`. Display remaining cloak charge as a conditional HUD bar.
+- new `presentation.action-timer` · JK3MP × 1 · `CG_DrawGenericTimerBar`. Draw the current timed action fraction using the duration supplied with the local timing event.
+- new `presentation.hack-progress` · JK3MP × 1 · `CG_DrawHaqrBar`. Show the hack progress bar using current hacking state near the crosshair.
+- supporting `presentation.actor-health-bars` · JK3MP × 1, JK3SP × 3 · `CG_AddHealthBarEnt`, `CG_DrawHealthBar`, `CG_DrawHealthBarRough`, `CG_DrawHealthBars`. Project tracked health into screen space and draw fractional health bars at the selected point.
+- new `presentation.jetpack-fuel` · JK3MP × 1 · `CG_DrawJetpackFuel`. Draw remaining jetpack fuel while the corresponding bar is needed.
+- new `presentation.radar` · JK3MP × 1 · `CG_DrawRadar`. Project collected client radar entities relative to local view and radar range.
+- supporting `presentation.siege` · JK3MP × 4 · `CG_DrawSiegeHUDItem`, `CG_DrawSiegeInfo`, `CG_DrawSiegeMessage`, `CG_DrawSiegeMessageNonMenu`. Draw Siege-specific state, item indicators and objective messages using the menu or fallback path.
+- supporting `presentation.vehicle-gauges` · JK3MP × 9, JK3SP × 7 · `CG_DrawTauntaunHud`, `CG_DrawVehicleDamage`, `CG_DrawVehicleTurboRecharge`. Draw mount-specific condition, speed, turbo, shields and alternate ammunition or vehicle damage panels.
+- supporting `presentation.view-selection` · JK3MP × 2 · `CG_InATST`, `CG_InFighter`. Identify occupied AT-ST or fighter in Academy view selection.
+- unresolved · JK3MP × 1 · `CG_LerpCrosshairPos`. Academy MP crosshair interpolation helper has no verified caller. Do not equate it with projection.
+- excluded · JK3MP × 1 · `UI_ParseAnimationFile`. UI_ParseAnimationFile is a direct client linkage adapter to BG_ParseAnimationFile with no independent animation selection.
+- new `presentation.vehicle-brackets` · JK3MP × 1 · `CG_AddBracketedEnt`. Enqueue eligible entities up to the per-frame bracket list capacity.
+- new `presentation.radar` · JK3MP × 1 · `CG_AddRadarEnt`. Gather eligible radar entities for the HUD radar projection.
+- unresolved · JK3MP × 1 · `CG_CreateDistortionTrailPart`. Academy MP distortion trail builder checks render-to-texture but no active spawn path was established.
+- new `presentation.disintegration` · JK3MP × 1 · `CG_Disintegration`. Apply timed disintegration state to rendering separately from death and entity removal.
+- supporting `presentation.effect-player` · JK3MP × 1 · `CG_FX`. Check the next effect deadline and request the configured effect at the entity pose.
+- supporting `presentation.brush-sound-stage` · JK3MP × 2 · `CG_PlayDoorLoopSound`, `CG_PlayDoorSound`. Select looped or one-shot door sounds from the brush-model sound set and phase.
+- supporting `presentation.moving-loops` · JK3MP × 4 · `CG_S_AddLoopingSound`, `CG_S_AddRealLoopingSound`, `CG_S_StopLoopingSound`, `CG_S_UpdateLoopingSounds`. Track live looping emitters, including real loops, and stop stale sounds by entity.
+- new `presentation.vehicle-fire` · JK3MP × 2 · `CG_CalcVehMuzzle`, `CG_VehMuzzleFireFX`. Resolve the correct vehicle muzzle and submit the fire cue on a weapon event.
+- supporting `presentation.impact` · JK3MP × 1 · `CG_G2MarkEvent`. Process the animated target mark event using skeletal coordinates.
+- supporting `presentation.siege` · JK3MP × 1 · `CG_GetStringForVoiceSound`. Resolve the localized Siege voice phrase matching a custom sound.
+- new `presentation.action-timer` · JK3MP × 1 · `CG_LocalTimingBar`. Set the local progress bar start, duration and display color.
+- supporting `presentation.custom-sound` · JK3MP × 1 · `CG_TryPlayCustomSound`. Start an available Academy custom sound on the requested channel.
+- supporting `presentation.automap` · JK3MP × 1 · `CG_AutomapInput`. Apply automap input to the client map view.
+- supporting `presentation.screen-effects` · JK3MP × 1 · `CG_FX_CameraShake`. Forward camera shake magnitude, distance and lifetime from shared client memory to the view.
+- supporting `presentation.localized-token` · JK3MP × 1 · `CG_GetLocationString`. Translate a location configstring when a localized token is supplied.
+- excluded · JK3MP × 1 · `CG_IncomingConsoleCommand`. Incoming command inspection is disabled under #if 0, with no active policy in the fallback.
+- new `presentation.map-change` · JK3MP × 1 · `CG_MapChange`. Set pending map transition presentation when the server reports a map change.
+- supporting `presentation.static-visibility` · JK3MP × 2, JK3SP × 2 · `CG_CreateMiscEnts`, `CG_MiscEnt`, `CG_TransitionPermanent`. Transfer permanent and miscellaneous entities into the render list independently of server snapshots.
+- supporting `presentation.siege` · JK3MP × 2 · `CG_ParseSiegeState`, `CG_SiegeCountCvars`. Parse Siege state and update class count cvars read by the Siege menu.
+- new `presentation.weather-command` · JK3MP × 1 · `CG_ParseWeatherEffect`. Pass a configured weather command to renderer world effects after removing its protocol prefix.
+- new `presentation.client-ragdoll` · JK3MP × 1 · `CG_RagCallback`. Process the engine ragdoll callback in the Academy client.
+- new `presentation.display-input` · JK3MP × 1 · `_CG_MouseEvent`. Move the shared menu cursor and forward mouse deltas to the current display context.
+- new `presentation.client-notetrack` · JK3MP × 1 · `_CG_ROFF_NotetrackCallback`. Decode the Academy MP shared buffer before forwarding to CG_ROFF_NotetrackCallback.
+- supporting `presentation.impact` · JK3MP × 1, JK3SP × 1 · `CG_AddGhoul2Mark`. Bind a transient Ghoul2 mark to animated geometry on impact.
+- new `presentation.third-person-alpha` · JK3MP × 1 · `CG_CheckThirdPersonAlpha`. Adjust the local character or vehicle transparency when it obstructs third-person viewing.
+- new `presentation.jetpack-model` · JK3MP × 2 · `CG_CleanJetpackGhoul2`, `CG_InitJetpackGhoul2`. Attach jetpack meshes when configured and free Ghoul2 resources when the equipment is removed.
+- new `presentation.npc-client-lifetime` · JK3MP × 2 · `CG_CreateNPCClient`, `CG_DestroyNPCClient`. Allocate Academy NPC client data on presentation and free the separate structure on teardown.
+- new `presentation.surface-debris` · JK3MP × 2 · `CG_CreateSurfaceDebris`, `CG_CreateSurfaceSmoke`. Spawn debris and smoke when detachable vehicle surfaces are destroyed, independently of component health.
+- supporting `saber.blade` · JK3MP × 3, JK3SP × 3 · `CG_AddSaberBladeGo`, `CG_DoSaberLight`, `CG_InitG2SaberData`, `CG_RGBForSaberColor`. Initialize hilt bolt data, color blades and combine light contribution from active blade positions.
+- excluded · JK3MP × 5 · `CG_DrawNoForceSphere`, `CG_PlayerFloatSpriteRGBA`, `CG_VehicleHeatEffect`. No runtime activation. Academy MP places these alternate sphere, body, sprite, trail or heat helpers under #if 0.
+- new `presentation.animated-prop` · JK3MP × 2 · `CG_G2AnimEntModelLoad`, `CG_G2Animated`. Bind configstring models to animated nonplayer entities and update visible skeletal pose from entity state.
+- supporting `saber.damage-fx` · JK3MP × 2, JK3SP × 1 · `CG_G2SaberEffects`, `CG_SaberCompWork`, `CG_SaberDoWeaponHitMarks`. Correlate saber hits with target traces and weapon marks for visual contact without deciding server damage.
+- new `presentation.server-bone-pose` · JK3MP × 1 · `CG_G2ServerBoneAngles`. Apply server-specified bone angle overrides to the client model independently of ordinary gait.
+- supporting `npc.animation-library` · JK3MP × 1 · `CG_G2SkelForModel`. Resolve the Ghoul2 animation set by GLA path before applying entity events.
+- unresolved · JK3MP × 2 · `CG_InRoll`, `CG_InRollAnim`. The Academy MP client roll predicates have no verified direct caller. The shared movement roll check is separate.
+- new `presentation.actor-radius` · JK3MP × 1 · `CG_RadiusForCent`. Select an actor culling radius from NPC class and vehicle geometry for scene submission.
+- new `presentation.client-ragdoll` · JK3MP × 3 · `CG_RagAnimForPositioning`, `CG_RagDoll`, `CG_Rag_Trace`. Choose a starting animation and trace geometry before enabling client-side Ghoul2 ragdoll simulation.
+- excluded · JK3MP × 1 · `CG_TempTestFunction`. CG_TempTestFunction and its invocation require disabled _RAG_BOLT_TESTING.
+- new `presentation.vehicle-droid` · JK3MP × 1 · `CG_VehicleAttachDroidUnit`. Position the attached droid using the vehicle mount transform.
+- new `presentation.vehicle-fx` · JK3MP × 1, JK3SP × 1 · `CG_BoltedEffects`, `CG_VehicleEffects`. Choose attached vehicle damage or exhaust cues using current vehicle state rather than HUD health.
+- new `presentation.vehicle-shield` · JK3MP × 1 · `CG_VehicleShouldDrawShields`. Determine whether vehicle shield feedback is still due and visible before drawing it.
+- supporting `presentation.siege` · JK3MP × 10 · `CG_InitSiegeMode`, `CG_SiegeBriefingDisplay`, `CG_SiegeObjectiveCompleted`. Initialize Siege assets and team objective text and update progress, briefing data and timer cvars.
+- supporting `network.siege-teammate-stats` · JK3MP × 2 · `CG_ParseSiegeExtendedData`, `CG_ParseSiegeExtendedDataEntry`. Decode extended health and ammo records supplied for Siege teammates.
+- supporting `presentation.siege` · JK3MP × 1 · `CG_SiegeRoundOver`. Apply Academy Siege outcome to the round summary and feedback.
+- supporting `presentation.siege` · JK3MP × 2 · `CG_GetClassCount`, `CG_GetTeamNonScoreCount`. Count teammates, desired team and Siege class occupancy for class selection.
+- new `presentation.corpse-pose` · JK3MP × 1 · `CG_BodyQueueCopy`. Copy skeletal state from the active actor to the body queue for corpse rendering.
+- supporting `presentation.custom-sound` · JK3MP × 5 · `CG_HandleNPCSounds`, `CG_RegisterCustomSounds`, `SetCustomSoundForType`. Resolve NPC voice set indexes and register named sound variants on demand.
+- supporting `presentation.moving-loops` · JK3MP × 1 · `CG_KillLoopSounds_f`. Stop specified entity loops on server request.
+- supporting `force.academy-allocation` · JK3MP × 1 · `CG_NewForceRank_f`. Handle a server Force rank change and its optional team or menu request.
+- supporting `presentation.siege` · JK3MP × 3 · `CG_SiegeBriefingDisplay_f`, `CG_SiegeClassSelect_f`, `CG_SiegeProfileMenu_f`. Display Siege briefing or open a requested profile or class selection screen.
+- new `presentation.duel-opponent` · JK3MP × 1 · `SetDuelistHealthsFromConfigString`. Read duelist health values from replicated configstrings before drawing the duel panel.
+- supporting `systems.entity-parser` · JK3MP × 10 · `CG_AddSpawnVarToken`, `CG_SpawnFloat`, `spawncmp`. Decode client entity key and value pairs into typed spawn fields and locate client spawn callbacks.
+- excluded · JK3MP × 2 · `CG_NewString`, `vtos`. Disabled client string copy and debug vector formatting do not apply spawn values.
+- supporting `presentation.static-visibility` · JK3MP × 1 · `SP_misc_model_static`. Register static model entities using their authored client transforms.
+- supporting `presentation.sky-portal` · JK3MP × 2 · `SP_misc_skyportal`, `SP_misc_skyportal_orient`. Parse portal origin and orientation used to render the secondary sky view.
+- new `presentation.weather-command` · JK3MP × 1 · `SP_misc_weather_zone`. Register a weather volume with the world-effect renderer.
+- new `presentation.client-world` · JK3MP × 1 · `SP_worldspawn`. Validate worldspawn order and apply client-visible level defaults before subsequent entity spawns.
+- supporting `systems.client-frame` · JK3MP × 3 · `CGSyscall_CM_TempModel`, `CGSyscall_CM_Trace`, `CGSyscall_CM_TransformedTrace`. Imported trace dispatch selects capsule versus box proxies and transformed queries. Collision policy and movement remain with the requesting client.
+- supporting `presentation.effect-player` · JK3MP × 1 · `CGSyscall_FX_PlayEffectID`. CGSyscall_FX_PlayEffectID routes portal calls separately when isPortal is set.
+- excluded · JK3MP × 1, JK3SP × 3 · `cgi_CM_RegisterTerrain`, `cgi_RE_InitRendererTerrain`, `cgi_RMG_Init`, `trap_WE_AddWeatherZone`. Terrain, RMG and weather region imports request engine initialization. No authored weather choice here.
+- supporting `presentation.automap` · JK3MP × 2 · `CG_AddRadarAutomapEnts`, `CG_AddRefentForAutoMap`. Add map and radar entities for the separate automap view.
+- new `presentation.mounted-camera` · JK3MP × 2 · `CG_CheckPassengerTurretView`, `CG_EmplacedView`. Apply MP passenger turret eye placement or constrain emplaced yaw. Independent from the campaign private gun view.
+- supporting `presentation.static-visibility` · JK3MP × 2 · `CG_CullPoint`, `CG_CullPointAndRadius`. Reject point or sphere outside the active view frustum.
+- unresolved · JK3MP × 1 · `CG_GetVehicleCamPos`. The vehicle camera origin accessor copies the refdef eye but has no verified consumer. Fighter positioning is independent.
+- new `presentation.fighter-camera` · JK3MP × 1 · `CG_OffsetFighterView`. Compute fighter chase offset and provide current camera origin to vehicle presentation.
+- new `presentation.action-camera` · JK3MP × 1 · `CG_ThirdPersonActionCam`. Try the Academy third-person action framing before falling back to ordinary chase positioning.
+- new `presentation.vehicle-impact` · JK3MP × 1, JK3SP × 1 · `CG_VehicleWeaponImpact`. Choose the mounted projectile impact effect from the originating vehicle weapon data.
+- new `presentation.concussion-beam` · JK3MP × 1 · `FX_ConcAltShot`. Draw the Academy concussion alternate trace between its shot endpoints.
+- supporting `weapon.terminal-fx` · JK3MP × 2 · `FX_ConcussionHitPlayer`, `FX_ConcussionHitWall`. Select Academy concussion impact cue by hit type.
+- supporting `presentation.bolt-flight` · JK3MP × 1 · `FX_ConcussionProjectileThink`. Present Academy concussion projectile travel separately from the instant alternate beam.
+- new `presentation.repeater-distortion` · JK3MP × 1 · `CG_DistortionOrb`. Submit an alternate projectile distortion orb only under render-to-texture FX.
+- supporting `weapon.terminal-fx` · JK3SP × 3 · `FX_ConcAltMiss`, `FX_ConcHitPlayer`, `FX_ConcHitWall`. Resolve Academy concussion misses, wall and actor impact feedback.
+- new `presentation.concussion-beam` · JK3SP × 1 · `FX_ConcAltShot`. Present the alternate concussion trace along the resolved shot segments.
+- supporting `presentation.bolt-flight` · JK3SP × 1 · `FX_ConcProjectileThink`. Align the traveling Academy concussion projectile effect.
+- new `presentation.kothos-beam` · JK3SP × 1 · `FX_KothosBeam`. The hand-specific Kothos event displays a beam between linked actors separately from healing.
+- supporting `presentation.bolt-flight` · JK3SP × 1 · `FX_NoghriShotProjectileThink`. Orient Noghri shot media along the moving projectile.
+- supporting `weapon.terminal-fx` · JK3SP × 2 · `FX_NoghriShotWeaponHitPlayer`, `FX_NoghriShotWeaponHitWall`. Select Noghri impact feedback by hit type.
+- supporting `presentation.bolt-flight` · JK3SP × 1 · `FX_TuskenShotProjectileThink`. Present the moving Tusken rifle projectile.
+- supporting `weapon.terminal-fx` · JK3SP × 2 · `FX_TuskenShotWeaponHitPlayer`, `FX_TuskenShotWeaponHitWall`. Present Tusken rifle wall and character hit cues.
+- new `presentation.effect-loop` · JK3SP × 3 · `CFxScheduler::AddLoopedEffects`, `CFxScheduler::ScheduleLoopedEffect`, `CFxScheduler::StopEffect`. Match a repeating effect by identifier and attachment, replay on its deadline and cancel on request, separately from restoring a save.
+- supporting `presentation.looped-fx-restore` · JK3SP × 6 · `CFxScheduler::FX_CopeWithAnyLoadedSaveGames`, `FX_CopeWithAnyLoadedSaveGames`, `sg_import`. Save and recover effect identity, bolt and next-play time before restoring the looping scheduler.
+- unresolved · JK3SP × 1 · `CPrimitiveTemplate::ParseWindModifier`. ParseWindModifier stores a range in the Academy template. Verify whether an active emitter or motion routine reads that range before assigning wind response.
+- new `presentation.campaign-active-powers` · JK3SP × 1 · `CG_DrawActivePowers`. Render Academy campaign power icons from the current actor state independently of MP spectating.
+- supporting `presentation.emplaced-health` · JK3SP × 3 · `CG_DrawCustomHealthHud`, `CG_DrawItemHealth`, `CG_DrawPanelTurretHud`. Select Academy custom gun or turret HUD and draw current versus maximum health.
+- excluded · JK3SP × 1 · `CG_DrawIconBackground`. The Academy SP CG_Draw2D call to CG_DrawIconBackground is commented out. Active weapon and Force selectors have separate consumers.
+- new `presentation.use-hint` · JK3SP × 1 · `CG_UseIcon`. Display a use indicator only when CanUseInfrontOf reports an interactable entity.
+- supporting `presentation.effect-player` · JK3SP × 6 · `CG_PlayEffect`, `CG_PlayEffectIDBolted`, `CG_PlayEffectOnEnt`. Forward named, indexed, entity or bolt-bound playback to the active effect scheduler.
+- supporting `presentation.loading` · JK3SP × 6 · `CG_DrawLoadForcePowers`, `CG_DrawLoadWeaponsPrintRow`, `CG_GetLoadScreenInfo`. Read saved loadout information and arrange known powers and weapons into loading screen rows.
+- unresolved · JK3SP × 1 · `CG_CreateMiscEntFromGent`. Academy miscellaneous entity construction from a game entity has no verified caller. Check permanent entity transitions separately.
+- supporting `force.seeing` · JK3SP × 2 · `CG_AddForceSightShell`, `CG_PlayerCanSeeCent`. Select Force-visible actors and add a reveal shell independently of body model registration.
+- new `presentation.breath-puff` · JK3SP × 1 · `CG_BreathPuffs`. Gate visible breath by actor and cooldown before creating the short-lived puff.
+- supporting `presentation.landing-fx` · JK3SP × 1 · `CG_LandingEffect`. Select surface-dependent landing effect after a qualifying impact.
+- excluded · JK3SP × 1 · `CG_LightningBolt`. The legacy Academy lightning bolt helper is inside #if 0. Other arc renderers remain separate.
+- excluded · JK3SP × 1 · `CG_DrawDataPadIconBackground`. The Academy SP datapad background stub submits no draw call.
