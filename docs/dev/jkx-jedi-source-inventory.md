@@ -989,3 +989,122 @@ Mapped blocks `jedi.confusion-cue.sp.1`.
 **JK3MP** Academy MP w_force.c 2681 calls the NPC helper at 163. Its named list omits Alora. No Academy MP NPC Jedi dispatch was established. Multiplayer bot actions cannot establish this NPC decision.
 
 SP 137/177. JKX 79a157302 owns the line choice. PlayerForce.inl can divert a higher-level request into remote view first. Keep the intentional OpenJK Outcast baseline distinct from the Academy class omission.
+
+## JKX reverse scope
+
+### Reverse jedi-destroyer
+
+**Commit the Cultist Destroyer to a terminal attack** · `jedi.destroyer`
+
+Identification, closing the gap and the terminal special form one commitment. A generic Rage activation cannot establish that the actor explodes once.
+
+- **JK2SP** · excluded · Outcast has no melee Destroyer profile.
+- **JK2MP** · excluded · Arena bots have no Destroyer dispatch.
+- **JK3SP** · applies · Select the authored cultist, commit at reach and finish the timed explosion. `game/AI_Jedi.cpp:Jedi_CultistDestroyer`, `game/AI_Jedi.cpp:Jedi_CombatDistance`, `game/AI_Jedi.cpp:Jedi_AttackDecide`, `game/AI_Jedi.cpp:Jedi_InSpecialMove`
+- **JK3MP** · applies · The server NPC controller carries its own approach and terminal path. `game/NPC_AI_Jedi.c:Jedi_CultistDestroyer`, `game/NPC_AI_Jedi.c:Jedi_CombatDistance`, `game/NPC_AI_Jedi.c:Jedi_AttackDecide`, `game/NPC_AI_Jedi.c:Jedi_InSpecialMove`
+
+JKX caller evidence in `reverseDiscovery` under `jedi.destroyer` covers `jk3sp`.
+
+### Reverse jedi-kyle-grab
+
+**Gate boss Kyle's grab attempt by actor state and opponent reach** · `jedi.kyle-grab`
+
+Paired animation playback can persist without an autonomous attempt. Only the campaign caller chooses Kyle's grab from tactical range.
+
+- **JK2SP** · excluded · No corresponding Kyle boss grab decision.
+- **JK2MP** · excluded · No autonomous Kyle boss controller.
+- **JK3SP** · applies · Check the boss and target before the close-range attempt. `game/AI_Jedi.cpp:Kyle_CanDoGrab`, `game/AI_Jedi.cpp:Kyle_TryGrab`, `game/AI_Jedi.cpp:Jedi_CombatDistance`
+- **JK3MP** · excluded · Jedi_InSpecialMove recognizes paired Kyle poses but the server has no Kyle_CanDoGrab selection path.
+
+JKX caller evidence in `reverseDiscovery` under `jedi.kyle-grab` covers `jk3sp`.
+
+### Reverse jedi-power-arbitration
+
+**Reserve a combat tick for a sustained power and release its attack delay** · `jedi.power-arbitration`
+
+An existing hold can end the distance decision before a new ranged choice. The traced Academy code adds Drain and healing state to this arbitration.
+
+- **JK2SP** · applies · Active Grip above rank one suppresses movement. Expiry clears gripping and writes attackDelay. `game/AI_Jedi.cpp:Jedi_CombatDistance`
+- **JK2MP** · excluded · Bot commands do not run the NPC distance controller.
+- **JK3SP** · applies · Reserve continuing Grip or Drain before selecting fresh actions and handle expiry independently. `game/AI_Jedi.cpp:Jedi_CombatDistance`
+- **JK3MP** · applies · Server NPCs check both hold timers and expiry in their own order. `game/NPC_AI_Jedi.c:Jedi_CombatDistance`
+
+JKX caller evidence in `reverseDiscovery` under `jedi.power-arbitration` covers `jk3sp`.
+
+### Reverse jedi-power-choice
+
+**Choose a new ranged Force attack against an eligible opponent** · `jedi.power-choice`
+
+The availability and opponent tests precede requesting a hand power. Activation and resource accounting still belong to Force execution.
+
+- **JK2SP** · applies · Consider the opponent's thrown saber and the opportunity for Grip or another available attack. `game/AI_Jedi.cpp:Jedi_CombatDistance`
+- **JK2MP** · excluded · The arena bot command owner has its own power selection.
+- **JK3SP** · applies · Include the additional Drain option and class-specific choices at distance. `game/AI_Jedi.cpp:Jedi_CombatDistance`
+- **JK3MP** · applies · Compare NPC attack choices independently of bot power commands. `game/NPC_AI_Jedi.c:Jedi_CombatDistance`
+
+JKX caller evidence in `reverseDiscovery` under `jedi.power-choice` covers `jk2sp`, `jk3sp`.
+
+### Reverse jedi-pursuit-speech
+
+**Reserve team and speaker cooldowns for a chase line** · `jedi.pursuit-speech`
+
+A chase line can be suppressed despite successful pursuit. Its trigger differs from an idle taunt.
+
+- **JK2SP** · applies · Gate the chase event during approach and pursuit. `game/AI_Jedi.cpp:Jedi_CombatDistance`, `game/AI_Jedi.cpp:Jedi_Hunt`
+- **JK2MP** · excluded · Outcast bot chat has no Jedi chase voice timer.
+- **JK3SP** · applies · Consider chase speech during approach under campaign speech restrictions. `game/AI_Jedi.cpp:Jedi_CombatDistance`, `game/AI_Jedi.cpp:Jedi_Hunt`
+- **JK3MP** · applies · Server NPCs emit JCHASE events independently of player chat. `game/NPC_AI_Jedi.c:Jedi_CombatDistance`, `game/NPC_AI_Jedi.c:Jedi_Hunt`
+
+JKX caller evidence in `reverseDiscovery` under `jedi.pursuit-speech` covers `jk2sp`, `jk3sp`.
+
+### Reverse jedi-scepter-contact
+
+**Resolve Tavion's autonomous Scepter contact during the held attack** · `jedi.scepter-contact`
+
+The direct weapon beam has its own owner. The boss loop consumes the active hold and offhand state before applying repeated contact.
+
+- **JK2SP** · excluded · Outcast Tavion lacks the Scepter.
+- **JK2MP** · excluded · No Scepter boss owner.
+- **JK3SP** · applies · While the hold is active trace the equipped Scepter until its stop window. `game/AI_Jedi.cpp:Tavion_ScepterDamage`, `game/AI_Jedi.cpp:Jedi_InSpecialMove`
+- **JK3MP** · excluded · The Scepter hold and Tavion_ScepterDamage call in NPC_AI_Jedi.c are commented out.
+
+JKX caller evidence in `reverseDiscovery` under `jedi.scepter-contact` covers `jk3sp`.
+
+### Reverse jedi-special-phase
+
+**Let committed special animations preempt ordinary duel decisions** · `jedi.special-phase`
+
+Determine whether the special owns this tick separately from individual attack damage. Several MP pose checks survive even when the corresponding campaign attack cannot be initiated.
+
+- **JK2SP** · excluded · Outcast has no Academy special-phase dispatch.
+- **JK2MP** · excluded · No NPC duel phase owner.
+- **JK3SP** · applies · Process active grabs, power holds and boss moves before ordinary tactics. `game/AI_Jedi.cpp:Jedi_InSpecialMove`, `game/AI_Jedi.cpp:NPC_BSJedi_Default`
+- **JK3MP** · applies · Handle paired poses, Drain holds and active special cases before normal combat. `game/NPC_AI_Jedi.c:Jedi_InSpecialMove`, `game/NPC_AI_Jedi.c:NPC_BSJedi_Default`
+
+JKX caller evidence in `reverseDiscovery` under `jedi.special-phase` covers `jk3sp`.
+
+### Reverse jedi-support-jump
+
+**Resolve jump-off and knockdown when landing on a grounded actor** · `jedi.support-jump`
+
+The supporting actor can react even if the jumper's pose prevents a second jump. The JKX references cover only the traced Jedi callers.
+
+- **JK2SP** · applies · Check the live support, rank, team and knockdown exceptions separately from the launch. `game/g_active.cpp:ClientThink_real`
+- **JK2MP** · excluded · Arena forceKickFlip consumes a kicked victim through a different path.
+- **JK3SP** · applies · Distinguish actor support from ordinary ground and handle the supporting actor's response. `game/g_active.cpp:ClientThink_real`
+- **JK3MP** · excluded · Multiplayer kick contact does not use this campaign jump-off branch.
+
+JKX caller evidence in `reverseDiscovery` under `jedi.support-jump` covers `jk2sp`, `jk3sp`.
+
+### Reverse jedi-victory
+
+**React to a defeated opponent with an eligible victory line** · `jedi.victory`
+
+Killer attribution and the speech deadline govern the post-combat reaction independently of the damage event.
+
+- **JK2SP** · applies · Resolve a victory event after defeating the enemy. `game/AI_Jedi.cpp:Jedi_Attack`
+- **JK2MP** · excluded · Bot chat and match victory announcements have separate triggers.
+- **JK3SP** · applies · Evaluate the defeated enemy and actor-specific response before returning to ordinary behavior. `game/AI_Jedi.cpp:Jedi_Attack`
+- **JK3MP** · applies · The server NPC attack path retains its own victory events. `game/NPC_AI_Jedi.c:Jedi_Attack`
+
+JKX caller evidence in `reverseDiscovery` under `jedi.victory` covers `jk2sp`, `jk3sp`.
