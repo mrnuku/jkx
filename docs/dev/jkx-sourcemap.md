@@ -356,20 +356,20 @@ Common covers all four variants. SP and MP cover both titles in one mode. JK2 an
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | Player | 62 | 32 | 27 | 1 | 2 | 1 | 0 | 18 | 4 | 4 | 0 | 0 |
 | Combat | 27 | 12 | 10 | 0 | 0 | 0 | 0 | 2 | 1 | 4 | 0 | 0 |
-| World | 26 | 29 | 6 | 0 | 0 | 9 | 0 | 6 | 5 | 0 | 0 | 73 |
-| Presentation | 174 | 32 | 93 | 0 | 2 | 0 | 0 | 9 | 2 | 2 | 1 | 117 |
+| World | 26 | 31 | 6 | 0 | 3 | 51 | 3 | 9 | 14 | 8 | 3 | 0 |
+| Presentation | 196 | 40 | 95 | 6 | 16 | 18 | 6 | 33 | 8 | 11 | 3 | 0 |
 | Systems | 29 | 31 | 8 | 0 | 0 | 3 | 0 | 2 | 1 | 0 | 1 | 0 |
-| Npc | 4 | 151 | 3 | 0 | 0 | 58 | 0 | 99 | 0 | 0 | 0 | 6 |
+| Npc | 4 | 151 | 3 | 0 | 0 | 59 | 0 | 104 | 0 | 0 | 0 | 0 |
 | Jedi | 0 | 94 | 0 | 0 | 0 | 6 | 0 | 31 | 0 | 0 | 0 | 0 |
 | Saber | 151 | 60 | 56 | 0 | 13 | 7 | 9 | 36 | 15 | 2 | 4 | 0 |
-| Weapon | 164 | 31 | 58 | 0 | 0 | 3 | 1 | 24 | 3 | 4 | 0 | 2 |
+| Weapon | 164 | 31 | 58 | 0 | 0 | 4 | 2 | 24 | 3 | 4 | 0 | 0 |
 | Force | 2 | 39 | 32 | 0 | 0 | 0 | 2 | 22 | 13 | 0 | 1 | 0 |
-| Mission | 6 | 176 | 0 | 0 | 0 | 11 | 0 | 31 | 2 | 0 | 0 | 1 |
+| Mission | 6 | 177 | 0 | 0 | 0 | 11 | 0 | 31 | 2 | 0 | 0 | 0 |
 | Network | 0 | 5 | 27 | 0 | 0 | 0 | 0 | 0 | 5 | 0 | 0 | 0 |
 | Modes | 0 | 2 | 35 | 0 | 0 | 0 | 2 | 0 | 51 | 0 | 0 | 0 |
 | Bots | 0 | 0 | 75 | 0 | 0 | 0 | 2 | 0 | 12 | 0 | 0 | 0 |
 | Vehicle | 0 | 6 | 0 | 0 | 0 | 0 | 0 | 21 | 0 | 0 | 0 | 0 |
-| Total | 645 | 700 | 430 | 1 | 17 | 98 | 16 | 301 | 114 | 16 | 7 | 199 |
+| Total | 667 | 711 | 432 | 7 | 34 | 160 | 26 | 333 | 129 | 33 | 12 | 0 |
 
 ### Sharing by variant
 
@@ -377,10 +377,10 @@ Each active target counts once per participating variant. The same-mode column c
 
 | Variant | Active targets | Same mode across titles | Other sharing | This variant only |
 |---|---:|---:|---:|---:|
-| JK2SP | 1,457 | 1,357 | 2 | 98 |
-| JK2MP | 1,102 | 1,079 | 7 | 16 |
-| JK3SP | 1,678 | 1,357 | 20 | 301 |
-| JK3MP | 1,216 | 1,079 | 23 | 114 |
+| JK2SP | 1,572 | 1,404 | 8 | 160 |
+| JK2MP | 1,145 | 1,106 | 13 | 26 |
+| JK3SP | 1,777 | 1,404 | 40 | 333 |
+| JK3MP | 1,289 | 1,106 | 54 | 129 |
 
 ### Candidate overlap
 
@@ -397,13 +397,13 @@ Of 259 fully reviewed [MP ranges](jkx-implementation-sharing.md#multiplayer-simu
 | Common | 229 | 0 |
 | SP | 505 | 0 |
 | MP | 259 | 0 |
-| JK2 | 3 | 3 |
-| JK3 | 14 | 9 |
-| JK2SP | 120 | 49 |
-| JK2MP | 18 | 8 |
-| JK3SP | 182 | 18 |
-| JK3MP | 78 | 11 |
-| Other | 33 | 22 |
+| JK2 | 3 | 0 |
+| JK3 | 14 | 0 |
+| JK2SP | 120 | 0 |
+| JK2MP | 18 | 0 |
+| JK3SP | 182 | 0 |
+| JK3MP | 78 | 0 |
+| Other | 33 | 0 |
 
 
 ## Semantic blocks
