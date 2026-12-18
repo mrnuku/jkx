@@ -41,7 +41,7 @@ Of 142 reviewed proposals, 139 retained independent responsibility IDs and 3 joi
 | [World](jkx-world-source-inventory.md#scope-world-actor-animation-request) | 13 | 1 | 38 |
 | [Presentation](jkx-presentation-source-inventory.md#scope-presentation-actor-health-bars) | 33 | 1 | 84 |
 | [Systems](jkx-systems-source-inventory.md#scope-systems-campaign-start) | 6 | 0 | 21 |
-| [Npc](jkx-npc-source-inventory.md#scope-npc-alert-renewal) | 12 | 0 | 35 |
+| [NPC](jkx-npc-source-inventory.md#scope-npc-alert-renewal) | 12 | 0 | 35 |
 | [Saber](jkx-saber-source-inventory.md#scope-saber-hilt-break) | 5 | 0 | 7 |
 | [Weapon](jkx-weapon-source-inventory.md#scope-weapon-detpack-cleanup) | 8 | 0 | 18 |
 | [Mission](jkx-mission-source-inventory.md#scope-mission-guilt-deadline) | 4 | 0 | 10 |
@@ -50,9 +50,18 @@ Of 142 reviewed proposals, 139 retained independent responsibility IDs and 3 joi
 | [Bots](jkx-bots-source-inventory.md#scope-bots-delayed-entry) | 7 | 0 | 13 |
 | [Vehicle](jkx-vehicle-source-inventory.md#scope-vehicle-death-delay) | 6 | 0 | 12 |
 
+Each independent responsibility counts once per variant. Pending scope stays in the implementation denominator until a source or exclusion is established.
+
+| Variant | Source identified | Excluded | Pending scope |
+|---|---:|---:|---:|
+| JK2SP | 65 | 67 | 7 |
+| JK2MP | 60 | 70 | 9 |
+| JK3SP | 88 | 48 | 3 |
+| JK3MP | 97 | 33 | 9 |
+
 ### Pending source review
 
-The first two columns count unexamined definitions. Native and mixed leads come from related definitions or callers. Documented dependencies and proposals stay pending even when a caller changes. The register contains 1 distinct proposal IDs. Several definitions can support one proposal. No pending entry earns gameplay credit.
+The first two columns count unexamined definitions. Native and mixed leads come from related definitions or callers. Documented dependencies and proposals stay pending even when a caller changes. The register contains 1 distinct proposal ID. Several definitions can support one proposal. No pending entry earns gameplay credit.
 
 | Variant | Native or mixed leads | Other leads | Proposal definitions | Documented dependencies |
 |---|---:|---:|---:|---:|
