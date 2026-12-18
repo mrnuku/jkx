@@ -4875,3 +4875,236 @@ Additional variants reviewed against `2909bd671`
 
 - **JK2SP, JK3SP** · partial · `npc.weapon-range.sp.owner1` · `src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::RangedWeaponDistance`. Targeting reads shootDistance first, allows 4096 units for alternate disruptor and defaults to 1024. The complete ideal-distance table is absent.
 - **JK3MP** · blocked. IdealDistance — jkxCinematicSpawner rejects MP even for combat_actor_spawner. No live server NPC caller established to compare enemy range to weapon limits. Arena bots use player commands.
+
+## Open outcome review at d4b7b7584
+
+These findings trace the remaining open outcomes to active callers or missing dependencies. Each block identifies the primary owner for comparison. Source findings do not establish runtime verification.
+
+### Review npc-forward-gait
+
+- **JK2SP** · Reproduce foot placement through contact · partial · `src/game/jkx/ai/Jedi.cpp:jkxJedi::SaberGait` · `npc.forward-gait.sp.1`. State_Legs_Move selects SaberGait and GetAnimMoveDelta adjusts playback. Kejim showed 100 ms entry and exit, with transient contact penetration still visible. [Prior evidence](#forward-gait-blends)
+- **JK3SP** · Reproduce foot placement through contact · partial · `src/game/jkx/ai/NPC.cpp:jkxNPC::UpdateGait` · `npc.forward-gait.sp.2`. GetAnimMoveDelta calls UpdateGait to match actual travel and style. Existing Kejim dual and staff checks still report contact drift despite rate adjustment. [Prior evidence](#forward-gait-blends)
+
+### Review npc-alert-renewal
+
+- **JK2SP, JK3SP** · Republish persistent threats after alert clearing · missing. RemoveExpired evicts notices after 200 ms. Impact and saber contact emitters do not renew settled thermal, pushed-object and lit saber alerts as G_CheckSpecialPersistentEvents does. [Prior evidence](#scope-npc-alert-renewal)
+
+### Review npc-animation-library
+
+- **JK2SP, JK3SP** · Bind an NPC animation library to its skeleton · partial · `src/game/anim/Anim_Blend.cpp:idDeclModelDef::LoadAnimationLibrary` · `npc.animation-library.sp.review1`. Model definition parsing loads a per-mesh .q3anims binding for both titles (665d81382). Missing bindings are accepted and the native index does not establish all retail NPC configuration fallbacks. [Prior evidence](#scope-npc-animation-library)
+- **JK3MP** · Bind an NPC animation library to its skeleton · blocked. G_ParseAnimFileSet is called by server NPC parameter loading. Player model libraries exist but the campaign spawner rejects MP, leaving no actor-specific server parse path to compare. [Prior evidence](#scope-npc-animation-library)
+
+### Review npc-death-alert
+
+- **JK2SP, JK3SP** · Recruit nearby allies against a killer · partial · `src/game/ai/AI.cpp:idAI::HeardSound` · `npc.death-alert.sp.review1`. Killed publishes the attacker through AlertAI. CheckForEnemy can acquire that actor via HeardSound on the next frame, without a victim-centered ally scan or retail death radii. [Prior evidence](#scope-npc-death-alert)
+- **JK3MP** · Recruit nearby allies against a killer · blocked. G_DeathAlert needs a server NPC squad receiving the killer alert. Player deaths and bot retaliation are separate paths and the campaign actor spawner excludes MP. [Prior evidence](#scope-npc-death-alert)
+
+### Review npc-desired-speed
+
+- **JK2SP** · Approach the requested NPC gait speed · partial · `src/game/ai/AI_Move.cpp:idAI::ApplyScriptMoveSpeed` · `npc.desired-speed.sp.review1`. AnimMove applies authored walk or run rate to scripted navgoal displacement (d0613e616). It normalizes horizontal motion directly without the general NPC_Accelerate ramp. [Prior evidence](#scope-npc-desired-speed)
+- **JK3SP** · Approach the requested NPC gait speed · partial · `src/game/jkx/ai/NPC.cpp:jkxNPC::RunToLeader` · `npc.desired-speed.sp.review2`. The leader-follow state uses RunToLeader to project motion and derive a distance-scaled desired speed. The result chooses a gait, without a full ClientAlterSpeed acceleration ramp. [Prior evidence](#scope-npc-desired-speed)
+- **JK3MP** · Approach the requested NPC gait speed · blocked. Server NPC move commands do not reach the campaign ApplyScriptMoveSpeed override in MP. Bot player acceleration does not consume NPC walk and run stats. [Prior evidence](#scope-npc-desired-speed)
+
+### Review npc-enemy-assignment
+
+- **JK2SP, JK3SP** · Apply enemy replacement and its side effects · partial · `src/game/ai/AI.cpp:idAI::SetEnemy` · `npc.enemy-assignment.sp.review1`. SetEnemy replaces enemy membership and resets dead and lock state. Authored targets can reject automatic replacement (2fef824c4). Immediate saber activation and all G_SetEnemy hooks are not established. [Prior evidence](#scope-npc-enemy-assignment)
+- **JK3MP** · Apply enemy replacement and its side effects · blocked. The multiplayer spawner has no server Jedi or infantry actor dispatch feeding NPC G_SetEnemy. Bot target memory is separate from this actor replacement path. [Prior evidence](#scope-npc-enemy-assignment)
+
+### Review npc-interest-gaze
+
+- **JK2SP, JK3SP** · Select a visible interest point for idle gaze · missing. Event_LookTarget and patrol glances supply directed gaze. Neither scans visible local interest entities to choose the nearest idle gaze destination. [Prior evidence](#scope-npc-interest-gaze)
+- **JK3MP** · Select a visible interest point for idle gaze · blocked. Server NPC interest tracking requires an autonomous actor gaze loop. The MP player view and bot aiming loop do not supply that consumer. [Prior evidence](#scope-npc-interest-gaze)
+
+### Review npc-mark1-death
+
+- **JK2SP, JK3SP** · Select Mark I terminal animation and sound · blocked. Mark1 is listed in NPC class filters, but no bound Mark I actor with a terminal animation and randomized voice path was found. Generic death clips cannot establish Mark1_die. [Prior evidence](#scope-npc-mark1-death)
+
+### Review npc-match-player-weapon
+
+- **JK2SP** · Mirror player equipment on eligible followers · missing. NPC_spawn sets MATCHPLAYERWEAPON on the Kyle profile. JKX follower enemy inheritance and dropped weapon recovery do not mirror the player weapon outside cinematics. [Prior evidence](#scope-npc-match-player-weapon)
+- **JK3SP** · Mirror player equipment on eligible followers · missing. Academy NPC_spawn sets the flag for NPC_type player. Cinematic appearance substitution does not mirror active equipment for this autonomous NPC. [Prior evidence](#scope-npc-match-player-weapon)
+
+### Review npc-mp-flight-stop
+
+- **JK3SP** · Clear Boba Fett flight state on interruption or death · partial · `src/game/jkx/jk3sp/ai/RocketTrooper.inl:jkxStormtrooper::FlyStopJK3`. ThinkNPC calls FlyStopJK3 on expiry, death or interrupted autonomous ownership. It clears jet timers, stops the motor, sets recharge and returns flight physics to animated motion. Death paths bypassing ThinkNPC remain unverified. The primary owner lacks a confirmed clangd block. [Prior evidence](#scope-npc-mp-flight-stop)
+- **JK3MP** · Clear Boba Fett flight state on interruption or death · blocked. The SP trooper flight controller does not run for an MP Boba NPC. Player jet equipment cannot restore NPC flight timers or Boba loop ownership. [Prior evidence](#scope-npc-mp-flight-stop)
+
+### Review npc-officer-loss
+
+- **JK2SP** · Apply squad morale consequences on officer loss · partial · `src/game/jkx/ai/Squad.cpp:Refresh` · `npc.officer-loss.sp.review1`. CombatSquad refresh subtracts a dead member rank from moraleAdjust and removes the member. This delayed adjustment does not establish every officer-loss retreat response. [Prior evidence](#scope-npc-officer-loss)
+- **JK3MP** · Apply squad morale consequences on officer loss · blocked. Server NPC commander records are not populated by MP player teams. There is no active squad death path feeding the campaign morale adjustment. [Prior evidence](#scope-npc-officer-loss)
+
+### Review npc-route-clearance
+
+- **JK3SP** · Revalidate route edges when a blocker clears · partial · `src/game/ai/AI_Manager.cpp:rvAIManager::RunFrame` · `npc.route-clearance.sp.review1`. AnimMove submits blocked reaches through CheckObstacleAvoidance. Q4 RunFrame reopens them on movement, blocker removal or timeout rather than immediately clearing every entity edge on break or free. [Prior evidence](#scope-npc-route-clearance)
+
+### Review npc-route-danger
+
+- **JK3SP** · Decay actor-local route danger · missing. The AI manager invalidates shared blocked reaches. The alert pool expires events, but neither decays an actor-local danger value for each route handle as NAV::DecayDangerSenses does. [Prior evidence](#scope-npc-route-danger)
+
+### Review npc-boba-flame
+
+- **JK3SP** · Sustain flame attacks and apply damage · partial · `src/game/jkx/jk3sp/ai/BobaFett.inl:jkxStormtrooper::BobaUpdate`. BobaUpdate services a timed flame window, triggering jet effects and BobaFireFlameThrower trace damage. State_BobaFlame stops weapon sound. Exact retail damage cadence remains unverified. The primary owner lacks a confirmed clangd block. [Prior evidence](#reverse-npc-boba-flame)
+- **JK3MP** · Sustain flame attacks and apply damage · blocked. No MP server Boba_FireDecide owner drives a timed flamethrower attack. The Academy campaign trooper state cannot take bot input. [Prior evidence](#reverse-npc-boba-flame)
+
+### Review npc-boba-knockdown
+
+- **JK3SP** · Resist knockdown or select a directional evasion · partial · `src/game/jkx/jk3sp/ai/BobaFett.inl:jkxStormtrooper::BobaStopKnockdown`. NPC weapon knockdown checks BobaStopKnockdown before falling. It tests flight and chooses an evasion direction from the impact vector. Coverage of every Force knockdown entry remains unconfirmed. The primary owner lacks a confirmed clangd block. [Prior evidence](#reverse-npc-boba-knockdown)
+
+### Review npc-boba-survival
+
+- **JK3SP** · Keep Boba alive and extend early escape windows · implemented · `src/game/jkx/jk3sp/ai/BobaFett.inl:jkxStormtrooper::BobaUpdate`. Q3Duelists sets boba_undying and AdjustHealthByDamage caps lethal hits at one remaining health. BobaUpdate extends low-health flight by one second per encounter below six. The primary owner lacks a confirmed clangd block. [Prior evidence](#reverse-npc-boba-survival)
+
+### Review npc-footstep-alert
+
+- **JK2SP** · Emit AI sound and sight alerts on footfalls · partial · `src/game/jkx/ai/AlertEvents.cpp:PlayerFootstepAlert` · `npc.footstep-alert.sp.review1`. Player bob-cycle crossings emit player footstep alerts for ladders, running and two water depths (d83aba16c). The native step hook does not cover every PM_Footsteps transition. [Prior evidence](#reverse-npc-footstep-alert)
+- **JK3SP** · Emit AI sound and sight alerts on footfalls · partial · `src/game/jkx/ai/AlertEvents.cpp:PlayerFootstepAlert` · `npc.footstep-alert.sp.review1`. The player step hook uses shared ladder, run and depth-specific alert pairs. The additional Academy minor-radius cases and sound policy flags remain incomplete. [Prior evidence](#reverse-npc-footstep-alert)
+
+### Review npc-hazard-throw
+
+- **JK3SP** · Resist Force throws and choose stumble direction · implemented · `src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::ReceiveForceThrow`. ReceiveForceThrow diverts Hazard targets from the ordinary throw. Low ranks stop before the stumble and higher ranks select direction from caster side, push or pull and rank, then impose hazardStunUntil. The primary owner lacks a confirmed clangd block. [Prior evidence](#reverse-npc-hazard-throw)
+
+### Review npc-howler-contact
+
+- **JK2SP** · Resolve Howler attack contacts · blocked. Q3Academy binds academy_howler only. No Outcast Howler spawn was found using the original timed five-damage enemy trace. [Prior evidence](#reverse-npc-howler-contact)
+- **JK3SP** · Resolve Howler attack contacts · implemented · `src/game/jkx/jk3sp/ai/Howler.cpp:jkxHowler::TryDamage` · `npc.howler-contact.sp.review1`. Attack and State_Howler select a forward segment or Tongue01 to Tongue08 extended by 16, tracing the first damageable non-Howler hit in the corresponding window. [Prior evidence](#reverse-npc-howler-contact)
+- **JK3MP** · Resolve Howler attack contacts · blocked. The Academy SP Howler is not bound to a server NPC spawn in MP. Its tongue and forward damage windows cannot establish the server combat loop. [Prior evidence](#reverse-npc-howler-contact)
+
+### Review npc-howler-pain
+
+- **JK2SP** · Interrupt Howler attacks and choose a pain response · blocked. Only the Academy Howler profile is generated. The Outcast pain dispatch and its interruption timing have no bound actor. [Prior evidence](#reverse-npc-howler-pain)
+- **JK3SP** · Interrupt Howler attacks and choose a pain response · implemented · `src/game/jkx/jk3sp/ai/Howler.cpp:jkxHowler::Pain` · `npc.howler-pain.sp.review1`. Pain ignores berserk, clears attacking, stops the howl and plays the pain clip. Low health selects berserk or flight, otherwise a health draw selects retreat or renewed pursuit. [Prior evidence](#reverse-npc-howler-pain)
+- **JK3MP** · Interrupt Howler attacks and choose a pain response · blocked. The server ten-damage and 2900 ms Howler pain registration lacks an MP actor. The SP temperament response is a distinct branch. [Prior evidence](#reverse-npc-howler-pain)
+
+### Review npc-howler-sonic
+
+- **JK3SP** · Apply radial howl damage and sonic holds · partial · `src/game/jkx/jk3sp/ai/Howler.cpp:jkxHowler::Howl` · `npc.howler-sonic.sp.review1`. Attack invokes Howl in the sonic window. It excludes Howlers, damages the inner half-radius by difficulty and holds eligible victims. Pain stops the loop. Full victim exception coverage is unconfirmed. [Prior evidence](#reverse-npc-howler-sonic)
+
+### Review npc-howler-voice
+
+- **JK3SP** · Schedule idle and combat Howler calls · implemented · `src/game/jkx/jk3sp/ai/Howler.cpp:jkxHowler::SpeakHowler` · `npc.howler-voice.sp.review1`. State_Howler calls SpeakHowler outside an active howl. Idle hiss or talk resets 4–12 seconds and combat state selects calls with 1–4 or 3–8 second delays. [Prior evidence](#reverse-npc-howler-voice)
+
+### Review npc-jet-cycle
+
+- **JK3SP** · Start powered flight and gate repeat activation · partial · `src/game/jkx/jk3sp/ai/RocketTrooper.inl:jkxStormtrooper::FlyStartJK3`. Rocket and Fett decisions share FlyStartJK3, checking jetRecharge and existing flight before starting a timed or indefinite jet loop. FlyStopJK3 arms recharge and chase delays. Exact title-specific timing is unconfirmed. The primary owner lacks a confirmed clangd block. [Prior evidence](#reverse-npc-jet-cycle)
+- **JK3MP** · Start powered flight and gate repeat activation · blocked. Boba_FireDecide requires an MP NPC deciding when to fly. The campaign FlyStartJK3 is not reached through MP player jet commands. [Prior evidence](#reverse-npc-jet-cycle)
+
+### Review npc-jet-jump
+
+- **JK3SP** · Check a jet-assisted chase jump · partial · `src/game/jkx/jk3sp/ai/RocketTrooper.inl:jkxStormtrooper::CheckJetJump`. Rocket pursuit and blocked Fett perch travel call CheckJetJump, requiring ground, route permission, available jet state and chase deadlines. This does not cover every NPC_TryJump flee overload. The primary owner lacks a confirmed clangd block. [Prior evidence](#reverse-npc-jet-jump)
+- **JK3MP** · Check a jet-assisted chase jump · blocked. MP NPC Jedi_TryJump has no active jet-assisted server actor caller in JKX. Bot route jumps are player movement requests. [Prior evidence](#reverse-npc-jet-jump)
+
+### Review npc-mouse-motor
+
+- **JK2SP** · Drive the mouse motor loop from movement input · implemented · `src/game/jkx/ai/MouseDroid.cpp:jkxMouseDroid::Think` · `npc.mouse-motor.sp.review1`. Think follows remoteForward or backing and commanded movement outside spinning. A motorPlaying transition starts or stops snd_motor even when a wall blocks motion. [Prior evidence](#reverse-npc-mouse-motor)
+- **JK3SP** · Drive the mouse motor loop from movement input · blocked. The generated mouse droid uses the Outcast static rig. No Academy Mouse definition with a bound snd_motor loop was located. [Prior evidence](#reverse-npc-mouse-motor)
+- **JK3MP** · Drive the mouse motor loop from movement input · blocked. The campaign mouse command and motor loop has no MP NPC spawn. Player movement sounds are independent of this droid. [Prior evidence](#reverse-npc-mouse-motor)
+
+### Review npc-opponent-memory
+
+- **JK2SP** · Remember the local player opponent after damage · partial · `src/game/jkx/ai/NPC.cpp:jkxNPC::RecordPlayerOpponent` · `npc.opponent-memory.sp.review1`. Player and AI damage call RecordPlayerOpponent. It excludes unrelated friendly damage, protects a prior Jedi opponent and records hostile turrets for follower acquisition (33502b7c7). [Prior evidence](#reverse-npc-opponent-memory)
+- **JK3SP** · Remember the local player opponent after damage · partial · `src/game/jkx/ai/NPC.cpp:jkxNPC::RecordPlayerOpponent` · `npc.opponent-memory.sp.review1`. Both damage directions feed the shared PlayerOpponent memory. Its previous-Jedi saber exception tests damage definitions for styles 1–3, leaving Academy style-specific coverage unresolved. [Prior evidence](#reverse-npc-opponent-memory)
+
+### Review npc-portable-deploy
+
+- **JK2SP, JK3SP** · Initialize a deployed portable sentry · partial · `src/game/jkx/ai/PortableSentry.cpp:jkxPortableSentry::Place` · `npc.portable-deploy.sp.review1`. Cmd_UseSentry requires a valid ground trace before Place creates PAS with the player title and owner. Spawn sets health, ammunition and the SP hull. Full title-specific placement and configuration defaults remain unverified. [Prior evidence](#reverse-npc-portable-deploy)
+- **JK2MP, JK3MP** · Initialize a deployed portable sentry · partial · `src/game/jkx/ai/PortableSentry.cpp:jkxPortableSentry::PlaceMP` · `npc.portable-deploy.mp.review2`. UseSentry validates placement and calls server-only PlaceMP, setting owner, title, team, instance and startup sound. Spawn supplies MP physics and expiry. Full SP_PAS balance equivalence is unverified. [Prior evidence](#reverse-npc-portable-deploy)
+
+### Review npc-probe-chatter
+
+- **JK2SP** · Throttle probe patrol and combat chatter · implemented · `src/game/jkx/ai/ImperialProbe.cpp:jkxImperialProbe::Chatter` · `npc.probe-chatter.sp.review1`. ThinkNPC calls Chatter on patrol and in combat. It respects noChatter, the active anger cue and the patrol timer, selecting a 2–4 or 4–10 second delay respectively. [Prior evidence](#reverse-npc-probe-chatter)
+- **JK3SP** · Throttle probe patrol and combat chatter · blocked. ImperialProbe::Spawn removes non-Outcast actors. No Academy profile reaches the patrol and combat chatter deadlines. [Prior evidence](#reverse-npc-probe-chatter)
+- **JK3MP** · Throttle probe patrol and combat chatter · blocked. ImperialProbe::Spawn posts removal in MP. Neither a server probe nor its patrolNoise cue timer is reached. [Prior evidence](#reverse-npc-probe-chatter)
+
+### Review npc-probe-route-height
+
+- **JK2SP** · Correct flight height toward scripted route goals · partial · `src/game/jkx/ai/ImperialProbe.cpp:jkxImperialProbe::AdjustFlySpeed` · `npc.probe-route-height.sp.review1`. AdjustFlySpeed chooses scripted walk or run rate, then applies ProbeRouteHeight from vertical seek error on active navgoal routes. Unscripted patrol behavior outside this goal path is unconfirmed. [Prior evidence](#reverse-npc-probe-route-height)
+- **JK3SP** · Correct flight height toward scripted route goals · blocked. The Probe class removes Academy instances at spawn, leaving scripted route height and walk overrides without an Academy actor. [Prior evidence](#reverse-npc-probe-route-height)
+- **JK3MP** · Correct flight height toward scripted route goals · blocked. The Probe spawn guard rejects MP before server NPC route goals could drive vertical movement. [Prior evidence](#reverse-npc-probe-route-height)
+
+### Review npc-probe-spawn
+
+- **JK2SP** · Initialize probe flight and difficulty-scaled health · implemented · `src/game/jkx/ai/ImperialProbe.cpp:jkxImperialProbe::Spawn` · `npc.probe-spawn.sp.review1`. Spawn starts MOVETYPE_FLY with the idle clip and raises base health by one quarter per clamped skill level, adapting the zero-gravity probe to native flight. [Prior evidence](#reverse-npc-probe-spawn)
+- **JK3SP** · Initialize probe flight and difficulty-scaled health · blocked. The only Probe flight and health initialization removes actors with an Academy title. Academy NPC_Begin requires a separate binding. [Prior evidence](#reverse-npc-probe-spawn)
+- **JK3MP** · Initialize probe flight and difficulty-scaled health · blocked. ImperialProbe::Spawn excludes multiplayer. The server skill setting cannot initialize a probe through the campaign spawn path. [Prior evidence](#reverse-npc-probe-spawn)
+
+### Review npc-saber-flight-alert
+
+- **JK2SP** · Emit danger sight events during saber flight · implemented · `src/game/jkx/ai/AlertEvents.cpp:ThrownSaberAlert` · `npc.saber-flight-alert.sp.review1`. WeaponSaber and Jedi flight call ThrownSaberAlert. A nonzero blade has a one-in-eleven chance of a danger sight event at three times blade length with light 100. [Prior evidence](#reverse-npc-saber-flight-alert)
+- **JK3SP** · Emit danger sight events during saber flight · partial · `src/game/jkx/ai/AlertEvents.cpp:ThrownSaberAlert` · `npc.saber-flight-alert.sp.review1`. Both flight callers publish danger at three times supplied length with a one-in-eleven draw. The NPC maximum and player current lengths have not been equated to configured SaberLength across hilts. [Prior evidence](#reverse-npc-saber-flight-alert)
+
+### Review npc-saboteur-cloak
+
+- **JK3SP** · Cloak and reveal a saboteur · partial · `src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::SaboteurCloak` · `npc.saboteur-cloak.sp.review1`. ThinkNPC uses spawn flag 16 then stationary crouched alternate fire for cloak. Pain requests decloak. SaboteurCloak gates transitions on timers and restores skins on attached gear. All sniper windows remain unconfirmed. [Prior evidence](#reverse-npc-saboteur-cloak)
+
+### Review npc-scout-arrival
+
+- **JK2SP** · Release scouts when their movement goal is satisfied · implemented · `src/game/jkx/ai/Squad.cpp:jkxNPC::CheckScoutArrival` · `npc.scout-arrival.sp.review1`. UpdateInfantryCombat checks scout arrival (914cc800c). A clear directed shot or a visible target within 100 on a position order stops the move, changing the scout to stand and shoot. [Prior evidence](#reverse-npc-scout-arrival)
+- **JK3SP** · Release scouts when their movement goal is satisfied · partial · `src/game/jkx/ai/Squad.cpp:jkxNPC::CheckScoutArrival` · `npc.scout-arrival.sp.review1`. Stormtrooper fallback combat checks both clear-shot and nearby-sighting scout stops. Academy specialist owners may consume the tick before this branch, so full move-state coverage remains unconfirmed. [Prior evidence](#reverse-npc-scout-arrival)
+- **JK3MP** · Release scouts when their movement goal is satisfied · blocked. No MP stormtrooper squad owns SCOUT orders. Player-bot waypoint arrival does not evaluate these NPC shot and last-sighting conditions. [Prior evidence](#reverse-npc-scout-arrival)
+
+### Review npc-seeker-acquisition
+
+- **JK2SP** · Choose a visible enemy for a Seeker NPC · blocked. The player Seeker deployment guard requires JK3SP. There is no Outcast campaign Seeker scanning for a nearby hostile actor. [Prior evidence](#reverse-npc-seeker-acquisition)
+- **JK3SP** · Choose a visible enemy for a Seeker NPC · partial · `src/game/jkx/jk3sp/ai/Seeker.cpp:jkxSeeker::FindEnemy` · `npc.seeker-acquisition.sp.review1`. Think retries acquisition every 500 ms without a target. FindEnemy ranks visible actors by squared 3D distance inside 1024, unlike the horizontal ordering in Seeker_FindEnemy. [Prior evidence](#reverse-npc-seeker-acquisition)
+- **JK3MP** · Choose a visible enemy for a Seeker NPC · blocked. The multiplayer holdable uses SeekerDrone::FindGenericEnemyIndex on players. No Seeker_FollowOwner NPC scans the server actor roster on that path. [Prior evidence](#reverse-npc-seeker-acquisition)
+
+### Review npc-seeker-fire
+
+- **JK2SP** · Spend Seeker ammunition and schedule the next shot · blocked. Seeker::Use excludes JK2SP. The Outcast NPC shot counter and attack delay cannot be reached through the Academy holdable. [Prior evidence](#reverse-npc-seeker-fire)
+- **JK3SP** · Spend Seeker ammunition and schedule the next shot · implemented · `src/game/jkx/jk3sp/ai/Seeker.cpp:jkxSeeker::Fire` · `npc.seeker-fire.sp.review1`. Think checks attackDelay and available count. After successful projectile launch Fire spends one round and schedules 250–2500 ms. Empty reserve removes the deployed actor. [Prior evidence](#reverse-npc-seeker-fire)
+- **JK3MP** · Spend Seeker ammunition and schedule the next shot · blocked. The MP orbital drone uses an expiry and 400–700 ms shot timer. It is separate from the server Seeker NPC with ammunition-driven Seeker_Ranged. [Prior evidence](#reverse-npc-seeker-fire)
+
+### Review npc-troop-flank
+
+- **JK3SP** · Select and retain troop flanking destinations · partial · `src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::TroopFlank`. TrooperThinkJK3 reserves flank combat points per member (d06efde7f), retaining progress and releasing stalled destinations. Retail leader assignment across all formation orders remains unverified. The primary owner lacks a confirmed clangd block. [Prior evidence](#reverse-npc-troop-flank)
+
+### Review npc-blocker-enemy
+
+- **JK2SP, JK3MP** · Consider a movement blocker as an enemy · blocked. AI_CheckEnemyCollision has no confirmed retail caller. Native CheckObstacleAvoidance can report a blocker without selecting it as an enemy. An active target-switch path is required. [Prior evidence](#implementation-npc-blocker-enemy)
+
+### Review npc-defend-ally
+
+- **JK2SP, JK3SP, JK3MP** · Choose an ally to defend · blocked. NPC_PickAlly belongs to a disabled greeting. NPC_CheckDefend tests a self-duck during attack, not ally selection. Split those scopes before comparing JKX follower intervention. [Prior evidence](#implementation-npc-defend-ally)
+
+### Review npc-distribute-attack
+
+- **JK2SP, JK3SP, JK3MP** · Spread attackers among enemies · blocked. AI_DistributeAttack has no confirmed retail dispatch. CombatSquad groups by existing target and does not establish an attacker redistribution caller. [Prior evidence](#implementation-npc-distribute-attack)
+
+### Review npc-face-order
+
+- **JK2SP, JK3SP, JK3MP** · Execute an explicit face order · blocked. NPC_BSFace lacks a live retail behavior registration. Script look-target events cannot establish execution of a standalone face order. [Prior evidence](#implementation-npc-face-order)
+
+### Review npc-grenadier-reaction
+
+- **JK2SP, JK3SP, JK3MP** · React to grenadier pain or confusion · blocked. No retail dispatch connects the grenadier pain and confusion callbacks. Shared stormtrooper pain and grenade attack selection cannot establish these reactions. [Prior evidence](#implementation-npc-grenadier-reaction)
+
+### Review npc-nav-regions
+
+- **JK3SP** · Resolve air and island regions · blocked. GetAirRegion and GetIslandRegion are uncalled in the reviewed navigator. AAS reachability cannot be scored against an unconsumed region query. [Prior evidence](#implementation-npc-nav-regions)
+
+### Review npc-point-shoot
+
+- **JK2SP, JK3SP, JK3MP** · Execute a point-and-shoot order · blocked. No retail dispatcher selects NPC_BSPointShoot or NPC_BSShoot. Scripted fire and aiming are separate consumers and do not establish this order. [Prior evidence](#implementation-npc-point-shoot)
+
+### Review npc-random-appearance
+
+- **JK3MP** · Select randomized NPC appearance · blocked. NPC_ParseParms comments out NPC_BuildRandom. The MP player and bot appearance choices do not establish a randomized server NPC spawn. [Prior evidence](#implementation-npc-random-appearance)
+
+### Review npc-reaction-time
+
+- **JK2SP, JK3SP, JK3MP** · Calculate an NPC reaction delay · blocked. No active call to NPC_ReactionTime was confirmed. Weapon cooldowns and AI think intervals cannot identify where this stats-derived delay would be applied. [Prior evidence](#implementation-npc-reaction-time)
+
+### Review npc-sniper-reaction
+
+- **JK2SP** · React to sniper pain or confusion · blocked. The Outcast sniper pain and confusion functions lack a confirmed retail registration. General infantry pain does not establish sniper callback behavior. [Prior evidence](#implementation-npc-sniper-reaction)
+- **JK3SP** · React to sniper pain or confusion · blocked. The Academy sniper confusion callback has no confirmed retail consumer. A saboteur decloak on pain is a different decision. [Prior evidence](#implementation-npc-sniper-reaction)
+- **JK3MP** · React to sniper pain or confusion · blocked. MP sniper pain and confusion callbacks lack confirmed registration. Bot reactions do not supply a server NPC pain handler. [Prior evidence](#implementation-npc-sniper-reaction)
+
+### Review npc-solid-recovery
+
+- **JK2SP, JK3SP, JK3MP** · Recover an NPC embedded in solid geometry · blocked. NPC_CheckInSolid has no active retail tick caller. Collision avoidance and AAS fallback do not establish a last-clear-position restoration requirement. [Prior evidence](#implementation-npc-solid-recovery)
+
+### Review npc-team-strength
+
+- **JK2SP, JK3SP, JK3MP** · Count team strength · blocked. SetTeamNumbers has no confirmed gameplay caller. CurrentSquadSize counts a specific combat group and is not evidence for a global team census. [Prior evidence](#implementation-npc-team-strength)
