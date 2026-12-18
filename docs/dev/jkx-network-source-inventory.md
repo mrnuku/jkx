@@ -595,3 +595,27 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Validate multiplayer names and userinfo](#scope-network-userinfo)
 
 - **JK2MP, JK3MP** · partial · `network.userinfo.mp.owner1` · `src/game/Game_local.cpp:idGameLocal::SetUserInfo`. Native game userinfo installation feeds player UserInfoChanged before presentation. Raven name stripping and configurable validation rules need separate review.
+
+## Open outcome review at d4b7b7584
+
+These findings trace the remaining open outcomes to active callers or missing dependencies. Each block identifies the primary owner for comparison. Source findings do not establish runtime verification.
+
+### Review network-command-replay
+
+- **JK3MP** · Predict trigger interaction · partial; Reconcile speculative recoil · partial · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ClientPredictionThink` · `network.command-replay.mp.1`. LocalClientPredictionThink tests active item and spectator multi-trigger touches without general teleport and push prediction. ReplayBladeContact and ReplaySaberWounds rebuild speculative Academy contact delays. Full recoil correction remains unverified. [Prior evidence](#academy-ffa-loopback)
+
+### Review network-password-advertisement
+
+- **JK2MP, JK3MP** · Publish password requirements after server settings change · partial · `src/game/Game_network.cpp:idGameLocal::ServerAllowClient` · `network.password-advertisement.mp.review1`. ServerAllowClient uses the advertised si_usePass switch and warns on empty credentials. It does not derive that bit from the retail empty or none sentinel. [Prior evidence](#scope-network-password-advertisement)
+
+### Review network-siege-teammate-stats
+
+- **JK3MP** · Send visible teammate stats to eligible Siege classes · missing. Siege class selection and ordinary client snapshots do not send a periodic visible-teammate report to eligible classes. [Prior evidence](#scope-network-siege-teammate-stats)
+
+### Review network-special-broadcast
+
+- **JK2MP, JK3MP** · Expand snapshot recipients for the Master and Force Sight · missing. Native snapshot visibility lacks the per-observer Jedi Master and Sight recipient update after client commands. SP Sight rendering cannot extend MP delivery. [Prior evidence](#scope-network-special-broadcast)
+
+### Review network-stale-commands
+
+- **JK2MP, JK3MP** · Move a client with stale command timestamps to spectators · partial · `src/game/Player.cpp:idPlayer::CheckInactivity` · `network.stale-commands.mp.review1`. CheckInactivity can move humans to spectators or drop them. It times unchanged input rather than command age and exempts bots and frozen play. [Prior evidence](#scope-network-stale-commands)
