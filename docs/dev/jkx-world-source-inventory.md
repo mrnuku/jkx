@@ -2306,6 +2306,10 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 - **JK3SP** · blocked. JKX handles fixed emplacement control. Verify portable E-Web placement and the user attachment before crediting this distinct mount path.
 
+Additional variants reviewed against `2909bd671`
+
+- **JK3MP** · blocked. There is no deployed E-Web entity or holdable in the MP player path to supply a mounting bolt. The fixed jkxEmplaced vehicle seat cannot supply EWebPositionUser operator traces.
+
 ### Implementation world-faller
 
 [Schedule falling entities and resolve impacts](#scope-world-faller)
@@ -2625,6 +2629,11 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 [Drive a skeletal turret through bone aiming](#scope-world-skeletal-turret)
 
 - **JK3MP** · missing. No misc_turretG2 admission in ReadAcademyScenery. The aircraft and campaign turret paths cannot provide its bone-aiming state.
+
+Additional variants reviewed against `2909bd671`
+
+- **JK2SP** · partial · `world.skeletal-turret.sp.owner1` · `src/game/jkx/ai/CeilingTurret.cpp:jkxCeilingTurret::ApplyBarrelPitch`. Spawn resolves Bone_body and a muzzle joint. Think applies interpolated pitch through SetJointAxis, rotates the base for yaw and obtains the muzzle transform for Fire. The exact pose update and bolt timing versus turret_aim remain unverified.
+- **JK3SP** · blocked. jkxCeilingTurret::Spawn removes non-Outcast instances and ReadAcademyScenery has no misc_turret binding. The pitch bone, twin turbo muzzles and TurboLaser_SetBoneAnim path require an Academy turret owner.
 
 ### Implementation world-speaker
 

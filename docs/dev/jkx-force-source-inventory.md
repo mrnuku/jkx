@@ -789,6 +789,10 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 - **JK3SP** · partial · `force.lightning-pose.sp.owner1` · `src/game/jkx/gamesys/PlayerAnimation.inl:idPlayer::UpdateForcePose`. UpdateForcePose chooses lightning start and hold from rank and current torso clip. It does not independently reproduce the Academy two-handed equipment predicate.
 
+Additional variants reviewed against `2909bd671`
+
+- **JK3MP** · missing. UpdateAnimState asks ForceHandPose for the network actor. Both lightningUntil and gripUntil return BOTH_FORCEGRIP_HOLD, so neither the single nor two-handed lightning hold is selected.
+
 ### Implementation force-mp-allocation-ui
 
 [Draw Force allocation stars](#scope-force-mp-allocation-ui)
