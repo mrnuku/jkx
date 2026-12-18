@@ -126,6 +126,8 @@ S04 covers game/g_savegame.cpp WriteLevel/ReadLevel and WriteGEntities/ReadGEnti
 
 ### Academy starting shields
 
+The cross-variant `systems.spawn-shield` review separates the initial amount from inventory travel. [Outcast MP](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_client.c#L1536) and [Academy MP](../../references/OpenJK/codemp/game/g_client.c#L3716) grant a quarter of maximum health as armor on ordinary starts. [SpawnToPoint](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::SpawnToPoint") grants that fraction for active arena players and clears Academy Duel armor. Check Power Duel and Siege class overrides separately. No MP runtime credit follows from the SP tests.
+
 2026-12-18. Academy [ClientSpawn](../../references/OpenJK/code/game/g_client.cpp#L2354) fills shields to maximum health after importing inventory unless the selected start has KEEP_PREV (bit 1). Outcast [forces KEEP_PREV](../../references/OpenJK/codeJK2/game/g_client.cpp#L79). The native converter carries the bit on Academy campaign starts. [SelectSpawnPoint](../../src/game/Player.cpp "idPlayer::SelectSpawnPoint") passes the selected policy to [RestorePersistantInfo](../../src/game/Player.cpp "idPlayer::RestorePersistantInfo"). CampaignTitle excludes multiplayer. Spawn target activation and Force initialization are unchanged.
 
 Neither retail Yavin start has KEEP_PREV. Staged Vulkan checks measured 100 shield on direct entry to both maps, up from zero on Yavin1b. After damage, a save at 76 restored 76 after a further hit reduced shields to 60. Pit still started Kyle at zero. A carried inventory crossing a KEEP_PREV start remains untested in live play.

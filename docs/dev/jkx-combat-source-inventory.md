@@ -2,6 +2,12 @@
 
 [Gameplay inventory](jkx-sourcemap.md#subsystems) · [SP evidence](jkx-sp-sourcemap.md)
 
+## Blast exposure and falloff
+
+The four `G_RadiusDamage` paths measure distance to the nearest point of the victim bounds, discard distances at or beyond the radius and apply linear falloff. Compare [Outcast SP](../../references/OpenJK/codeJK2/game/g_combat.cpp#L5463), [Outcast MP](../../.tmp/references/Jedi-Outcast/CODE-mp/game/g_combat.c#L2701), [Academy SP](../../references/OpenJK/code/game/g_combat.cpp#L6850) and [Academy MP](../../references/OpenJK/codemp/game/g_combat.c#L5613).
+
+JKX explosives such as trip mines call [RadiusDamage](../../src/game/Game_local.cpp "idGameLocal::RadiusDamage"). Native Q4 supplies this distance rule. Q4 tests the clip bounds center against the world before [CanDamage](../../src/game/Entity.cpp "idEntity::CanDamage") probes alternate points. Raven can try alternate points after a blocked midpoint. Partial cover may therefore suppress a blast. This source comparison credits only linear falloff. Per-weapon tuning, self damage and runtime cover checks remain separate.
+
 Source comparison against OpenJK 260c59c2. Read each row from the retail decision to the JKX owner. Runtime status is recorded separately.
 
 | ID | Outcast SP | JKX | State and execution |
