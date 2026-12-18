@@ -769,3 +769,49 @@ Bot weapon choice precedes placement. The proximity test belongs to bot intent, 
 - **JK3MP** · applies · BotSurfaceNear - StandardBotAI probes 64 units forward for a planting surface before choosing a trip mine or detpack. `game/ai_main.c:BotSurfaceNear`
 
 Discovery evidence in [retail first botlib](jkx-bots-source-inventory.md#retail-first-botlib).
+
+## Retail-first implementation review
+
+Source comparison against `3f31f11e2`. Each block names the primary implementation under review. The linked scope lists the retail functions and variant exclusions. A primary owner does not establish a one-to-one binding for every helper. Runtime tests and unconfirmed axes remain separate.
+
+### Implementation bots-detonation
+
+[Time remote charge detonations](#scope-bots-detonation)
+
+- **JK2MP, JK3MP** · missing. StandardBotAI chooses attack buttons but never checks the proximity of an enemy to an owned detpack before detonation. Player remote execution does not supply bot intent.
+
+### Implementation bots-library-lifetime
+
+[Initialize and release bot library state](#scope-bots-library-lifetime)
+
+- **JK2MP, JK3MP** · partial · `bots.library-lifetime.mp.owner1` · `src/game/bots/Bot.cpp:rvBotManager::Init`. Map setup and shutdown allocate and release native bot resources. This replaces the active library lifetime, without reproducing unused AAS exports.
+
+### Implementation bots-mass-removal
+
+[Remove bots on a successful Siege vote](#scope-bots-mass-removal)
+
+- **JK3MP** · missing. CheckMinimumPlayersJK3 can suppress automatic population. No accepted Siege vote calls RemoveAll to kick already connected bots.
+
+### Implementation bots-melee-approach
+
+[Check footing for close melee](#scope-bots-melee-approach)
+
+- **JK2MP, JK3MP** · missing. StandardBotAI uses SaberFloor midpoint checks only inside SaberCombatHandlingJK3 for a saber user. The separate unarmed melee approach has no matching support test.
+
+### Implementation bots-rmg-trail
+
+[Generate procedural bot trails](#scope-bots-rmg-trail)
+
+- **JK3MP** · blocked. BotRoute consumes imported trail entities. The procedural RMG map and node generator needed by BeginAutoPathRoutine is outside this arena pipeline.
+
+### Implementation bots-team-squad
+
+[Coordinate team leaders and followers](#scope-bots-team-squad)
+
+- **JK2MP, JK3MP** · open. rvBotManager exposes team orders and BotFlag handles flag objectives. Trace consumption by StandardBotAI before treating either as leader election or commander assignment.
+
+### Implementation bots-trap-placement
+
+[Check a surface before planting a trap](#scope-bots-trap-placement)
+
+- **JK2MP, JK3MP** · missing. StandardBotAI uses range and aim in its attack choice without a BotSurfaceNear placement gate. A player mine trace occurs after that decision.

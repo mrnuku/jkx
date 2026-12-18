@@ -989,3 +989,179 @@ Native voting accepts a request before map compatibility and next-map handling a
 - **JK3MP** · applies · G_VoteGametype - Validate arena and mode requests or prepare nextmap and restart commands before voting. `game/g_cmds.c:G_VoteGametype`, `game/g_cmds.c:G_VoteMap`, `game/g_cmds.c:G_VoteMapRestart`, `game/g_cmds.c:G_VoteNextmap`
 
 Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#retail-first-netplay).
+
+## Retail-first implementation review
+
+Source comparison against `3f31f11e2`. Each block names the primary implementation under review. The linked scope lists the retail functions and variant exclusions. A primary owner does not establish a one-to-one binding for every helper. Runtime tests and unconfirmed axes remain separate.
+
+### Implementation modes-chat
+
+[Route chat to eligible recipients](#scope-modes-chat)
+
+- **JK2MP, JK3MP** · partial · `modes.chat.mp.owner1` · `src/game/MultiplayerGame.cpp:idMultiplayerGame::ProcessChatMessage`. Reliable chat requests reach ProcessChatMessage, which filters global, spectator and team recipients and muted senders. Direct tell and fixed command routing need comparison.
+
+### Implementation modes-dispenser-transfer
+
+[Choose a dispenser recipient and grant supplies](#scope-modes-dispenser-transfer)
+
+- **JK3MP** · missing. ApplyImpulseCommand handles personal medical items without an aimed dispenser transfer to another player.
+
+### Implementation modes-intermission-camera
+
+[Choose the intermission camera and facing](#scope-modes-intermission-camera)
+
+- **JK2MP, JK3MP** · open. Check the active intermission camera and fallback target orientation. Scoreboard state and spectator origin alone are insufficient.
+
+### Implementation modes-map-rotation
+
+[Choose a compatible next map](#scope-modes-map-rotation)
+
+- **JK2MP, JK3MP** · partial · `modes.map-rotation.mp.owner1` · `src/game/MultiplayerGame.cpp:idMultiplayerGame::PickMap`. Native rotation selects a next map from server settings. Verify retail arena eligibility and nextmap handling separately.
+
+### Implementation modes-master-saber
+
+[Spawn and recover the master saber](#scope-modes-master-saber)
+
+- **JK2MP, JK3MP** · blocked. The supported match rules have no Jedi Master role. Generic loose saber ownership cannot supply the neutral Master pickup and relocation logic.
+
+### Implementation modes-match-identity
+
+[Cache level and game type identity](#scope-modes-match-identity)
+
+- **JK3MP** · partial · `modes.match-identity.mp.owner1` · `src/game/Game_local.cpp:idGameLocal::SetGameType`. Game setup resolves the server game type into native state alongside level identity. Compare display name caching separately from the Academy mode selector.
+
+### Implementation modes-match-vote
+
+[Accept a global vote and count ballots](#scope-modes-match-vote)
+
+- **JK2MP, JK3MP** · partial · `modes.match-vote.mp.owner1` · `src/game/MultiplayerGame.cpp:idMultiplayerGame::ServerCallVote`. The server validates vote requests and starts a native ballot. The Raven command allowlist, vote limit changes and thresholds are separate comparisons.
+
+### Implementation modes-objective-award
+
+[Award points to the winning objective team](#scope-modes-objective-award)
+
+- **JK2MP** · blocked. Outcast Saga lacks an active objective graph in the match dispatcher. Its awards and broadcast consumers cannot be established from Academy SiegeTarget.
+- **JK3MP** · missing. SiegeTarget::UseTargets activates target chains without awarding team victory points. Native frag scoring is independent.
+
+### Implementation modes-objective-notice
+
+[Notify clients of completed objectives](#scope-modes-objective-notice)
+
+- **JK2MP** · blocked. Outcast Saga lacks an active objective graph in the match dispatcher. Its awards and broadcast consumers cannot be established from Academy SiegeTarget.
+- **JK3MP** · missing. SiegeTarget records completion and emits a diagnostic line, without broadcasting the objective to the required client recipients.
+
+### Implementation modes-saga-notice
+
+[Broadcast Saga objective and round results](#scope-modes-saga-notice)
+
+- **JK2MP** · blocked. Outcast Saga lacks an active objective graph in the match dispatcher. Its awards and broadcast consumers cannot be established from Academy SiegeTarget.
+
+### Implementation modes-saga-round
+
+[Run Outcast Saga objectives and rounds](#scope-modes-saga-round)
+
+- **JK2MP** · blocked. Outcast Saga lacks an active objective graph in the match dispatcher. Its awards and broadcast consumers cannot be established from Academy SiegeTarget.
+
+### Implementation modes-siege-carry
+
+[Transfer a carried Siege item](#scope-modes-siege-carry)
+
+- **JK3MP** · missing. The Siege target counter and brush path have no item carrier handoff, release or attached objective state.
+
+### Implementation modes-siege-definitions
+
+[Load Siege teams and class equipment](#scope-modes-siege-definitions)
+
+- **JK3MP** · open. SiegeSpawnRole uses team starts and SiegeTarget reads objective metadata. Check the native converter for team themes and class files before mapping class equipment lookup.
+
+### Implementation modes-siege-item-damage
+
+[Resolve Siege item pain and death](#scope-modes-siege-item-damage)
+
+- **JK3MP** · blocked. SiegeBrush handles destructible brush pain. Objective item damage requires a distinct carried Siege item entity.
+
+### Implementation modes-siege-item-return
+
+[Return a Siege item to its origin](#scope-modes-siege-item-return)
+
+- **JK3MP** · blocked. SiegeTarget can activate named targets. No carried objective state exists here to return an item to its original placement.
+
+### Implementation modes-siege-repair
+
+[Repair eligible Siege targets](#scope-modes-siege-repair)
+
+- **JK3MP** · missing. SiegeBrush::Event_Use and Damage handle activation and destruction without a class-qualified repair transfer.
+
+### Implementation modes-siege-round-spawn
+
+[Release queued Siege reinforcements](#scope-modes-siege-round-spawn)
+
+- **JK3MP** · missing. SiegeSpawnRole filters placement. The ordinary respawn path lacks a Siege reinforcement release wave.
+
+### Implementation modes-siege-switch
+
+[Transfer teams between Siege rounds](#scope-modes-siege-switch)
+
+- **JK3MP** · missing. SwitchToTeam handles individual native team changes. No Siege second-round side swap and round assignment state accompanies it.
+
+### Implementation modes-siege-undo
+
+[Revoke Siege objective completion](#scope-modes-siege-undo)
+
+- **JK3MP** · missing. SiegeTarget::Event_Activate refuses completed objectives. UseTargets marks completion without an inverse authored decomplete transition.
+
+### Implementation modes-spectator-follow
+
+[Enter and cycle spectator follow](#scope-modes-spectator-follow)
+
+- **JK2MP, JK3MP** · partial · `modes.spectator-follow.mp.owner1` · `src/game/Player.cpp:idPlayer::SpectateCycle`. UpdateSpectating cycles valid client targets and supports free view. Raven follow alias and team restrictions remain to check.
+
+### Implementation modes-suicide
+
+[Admit a multiplayer suicide request](#scope-modes-suicide)
+
+- **JK2MP, JK3MP** · partial · `modes.suicide.mp.owner1` · `src/game/Player.cpp:idPlayer::Kill`. WantKilled calls idPlayer::Kill. Spectators enter free view and living players receive damage_suicide. Compare private duel and Siege eligibility separately.
+
+### Implementation modes-team-change
+
+[Request or force a team change](#scope-modes-team-change)
+
+- **JK2MP** · partial · `modes.team-change.mp.owner1` · `src/game/MultiplayerGame.cpp:idMultiplayerGame::SwitchToTeam`. Native team changes broadcast switches and coordinate player state. Outcast request cooldown and command restrictions are separate.
+- **JK3MP** · partial · `modes.team-change.mp.owner2` · `src/game/MultiplayerGame.cpp:idMultiplayerGame::SwitchToTeam`. SwitchToTeam resets Academy CTF client rules before ordinary team transition and notification. Check forced and pending changes independently.
+
+### Implementation modes-team-leader
+
+[Select and replace a team leader](#scope-modes-team-leader)
+
+- **JK2MP, JK3MP** · open. rvBotManager leader chat and native team balancing do not establish persistent team leader replacement. Trace human team authority separately.
+
+### Implementation modes-team-spawn
+
+[Select authored team and Saga starts](#scope-modes-team-spawn)
+
+- **JK2MP** · blocked. Outcast Saga faction spawn eligibility requires the unavailable Saga objective mode. Generic team starts alone do not validate SelectSagaSpawnPoint.
+- **JK3MP** · partial · `modes.team-spawn.mp.owner1` · `src/game/jkx/jk3mp/CTF.inl:SelectRandomTeamSpawnPoint`. SelectSpawnPoint invokes SelectRandomTeamSpawnPoint for Academy Siege or CTF, filtering roles and occupied starts. Team FFA and all remaining fallback rules need comparison.
+
+### Implementation modes-team-task
+
+[Publish Outcast team task changes](#scope-modes-team-task)
+
+- **JK2MP** · open. Native team commands require a confirmed userinfo task consumer. No task assignment follows simply from changing teams.
+
+### Implementation modes-voice-command
+
+[Route voice commands and taunts](#scope-modes-voice-command)
+
+- **JK2MP, JK3MP** · partial · `modes.voice-command.mp.owner1` · `src/game/MultiplayerGame.cpp:idMultiplayerGame::ProcessVoiceChat`. Native voice requests select team or match delivery and play indexed chat. Raven directed voice tells and taunt choice need separate checks.
+
+### Implementation modes-vote-kick
+
+[Resolve a kick vote target](#scope-modes-vote-kick)
+
+- **JK2MP, JK3MP** · partial · `modes.vote-kick.mp.owner1` · `src/game/MultiplayerGame.cpp:idMultiplayerGame::ServerCallPackedVote`. Packed vote intake rejects invalid kick slots and the local host before voting. Resolve Raven name-based selection and target replacement separately.
+
+### Implementation modes-vote-map
+
+[Validate map and game type votes](#scope-modes-vote-map)
+
+- **JK2MP, JK3MP** · partial · `modes.vote-map.mp.owner1` · `src/game/MultiplayerGame.cpp:idMultiplayerGame::ServerCallPackedVote`. Packed vote intake validates map and mode through MPVoteMapSupportsGameType. Raven nextmap retention and restart arguments still need review.

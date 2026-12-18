@@ -201,9 +201,9 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 | Variant | Budget | Implemented | Partial | Missing | Blocked | Open | Recorded | Verified | Failed | Stale |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 1033 | 285.83 | 63.67 | 16 | 1.5 | 666 | 56.5 | 0 | 0 | 0 |
-| JK2MP | 791 | 125 | 114.5 | 40.33 | 0 | 511.17 | 57.5 | 0 | 0 | 0 |
+| JK2MP | 791 | 125 | 128.5 | 43.33 | 6 | 488.17 | 57.5 | 0 | 0 | 0 |
 | JK3SP | 1220 | 234.24 | 135.92 | 52.33 | 1 | 796.5 | 46.43 | 0 | 0 | 0 |
-| JK3MP | 1269 | 85.67 | 177.67 | 182 | 2 | 821.67 | 39.83 | 0 | 0 | 0 |
+| JK3MP | 1269 | 85.67 | 193.67 | 194 | 6 | 789.67 | 39.83 | 0 | 0 | 0 |
 
 ## Outcast SP outcome audit
 
@@ -244,11 +244,11 @@ These are unweighted counts of individual JK2MP outcomes. Open means the compari
 | Weapon | 33 | 12 | 1 | 0 | 30 | 17 | 0 |
 | Force | 9 | 12 | 9 | 0 | 7 | 9 | 0 |
 | Mission | 0 | 1 | 1 | 0 | 2 | 0 | 0 |
-| Network | 8 | 3 | 0 | 0 | 10 | 1 | 0 |
-| Modes | 3 | 4 | 6 | 0 | 30 | 1 | 0 |
-| Bots | 9 | 18 | 0 | 0 | 14 | 2 | 0 |
+| Network | 8 | 7 | 0 | 0 | 6 | 1 | 0 |
+| Modes | 3 | 13 | 6 | 6 | 15 | 1 | 0 |
+| Bots | 9 | 19 | 3 | 0 | 10 | 2 | 0 |
 | Vehicle | 0 | 0 | 0 | 0 | 1 | 0 | 0 |
-| Total | 128 | 118 | 42 | 0 | 513 | 50 | 0 |
+| Total | 128 | 132 | 45 | 6 | 490 | 50 | 0 |
 
 ## Academy SP outcome audit
 
@@ -289,11 +289,11 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 | Weapon | 24 | 22 | 2 | 0 | 40 | 3 | 0 |
 | Force | 6 | 19 | 7 | 0 | 8 | 5 | 0 |
 | Mission | 0 | 2 | 21 | 0 | 51 | 0 | 0 |
-| Network | 5 | 6 | 2 | 0 | 13 | 1 | 0 |
-| Modes | 8 | 12 | 6 | 0 | 39 | 5 | 0 |
-| Bots | 6 | 23 | 0 | 0 | 14 | 3 | 0 |
+| Network | 5 | 10 | 2 | 0 | 9 | 1 | 0 |
+| Modes | 8 | 23 | 14 | 3 | 17 | 5 | 0 |
+| Bots | 6 | 24 | 4 | 1 | 8 | 3 | 0 |
 | Vehicle | 0 | 0 | 6 | 0 | 25 | 0 | 0 |
-| Total | 89 | 183 | 182 | 2 | 823 | 25 | 0 |
+| Total | 89 | 199 | 194 | 6 | 791 | 25 | 0 |
 
 ## Decision ownership
 
@@ -302,21 +302,21 @@ Count each registered outcome once, including partial work. Q4 owns inherited de
 | Variant | Q4 | Q4+JKX | JKX | Missing | Unresolved | Retain | Extract | SDK share |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
 | JK2SP | 34 | 26 | 302 | 18 | 670 | 26 | 0 | 16.6% |
-| JK2MP | 52 | 20 | 173 | 42 | 514 | 17 | 3 | 29.4% |
+| JK2MP | 66 | 20 | 173 | 45 | 497 | 17 | 3 | 33.2% |
 | JK3SP | 31 | 34 | 331 | 55 | 804 | 34 | 0 | 16.4% |
-| JK3MP | 43 | 34 | 195 | 182 | 825 | 34 | 0 | 28.3% |
+| JK3MP | 57 | 35 | 196 | 194 | 797 | 35 | 0 | 31.9% |
 
 Generate the local reports for per-responsibility decisions. Cells give Q4 / Q4+JKX / JKX counts. A dash means no attributed outcomes.
 
 | Subsystem | JK2SP | JK2MP | JK3SP | JK3MP |
 |---|---|---|---|---|
-| [Bots](jkx-bots-source-inventory.md) | — | 3 / 4 / 20 | — | 2 / 3 / 24 |
+| [Bots](jkx-bots-source-inventory.md) | — | 4 / 4 / 20 | — | 3 / 3 / 24 |
 | [Combat](jkx-combat-source-inventory.md) | 3 / 1 / 5 | 5 / 1 / 0 | 3 / 1 / 5 | 4 / 1 / 1 |
 | [Force](jkx-force-source-inventory.md) | 0 / 0 / 23 | 0 / 0 / 21 | 0 / 0 / 28 | 0 / 0 / 25 |
 | [Jedi](jkx-jedi-source-inventory.md) | 0 / 0 / 41 | — | 0 / 0 / 41 | — |
 | [Mission](jkx-mission-source-inventory.md) | 1 / 5 / 40 | 1 / 0 / 0 | 1 / 6 / 62 | 1 / 0 / 1 |
-| [Modes](jkx-modes-source-inventory.md) | — | 5 / 1 / 1 | — | 1 / 12 / 7 |
-| [Network](jkx-network-source-inventory.md) | — | 4 / 2 / 4 | — | 4 / 2 / 5 |
+| [Modes](jkx-modes-source-inventory.md) | — | 14 / 1 / 1 | — | 10 / 13 / 8 |
+| [Network](jkx-network-source-inventory.md) | — | 8 / 2 / 4 | — | 8 / 2 / 5 |
 | [Npc](jkx-npc-source-inventory.md) | 0 / 1 / 52 | 0 / 0 / 1 | 0 / 1 / 50 | 0 / 0 / 1 |
 | [Player](jkx-player-source-inventory.md) | 15 / 5 / 11 | 18 / 3 / 7 | 14 / 7 / 19 | 17 / 5 / 8 |
 | [Presentation](jkx-presentation-source-inventory.md) | 4 / 0 / 13 | 5 / 0 / 23 | 4 / 0 / 12 | 5 / 0 / 20 |
@@ -337,19 +337,19 @@ One plan per applicable responsibility. Confirmed requires a matching observed p
 
 ## Semantic blocks
 
-956 explicit mappings · 825 whole function · 131 partial function · 88 common · 455 specialized.
+973 explicit mappings · 842 whole function · 131 partial function · 88 common · 457 specialized.
 
-9,612 indexed symbols · 105,806 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
+9,627 indexed symbols · 106,107 syntactic selections including function bodies. These are unreviewed working-reference and JKX candidates.
 
-1308 unchanged | 269 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
+1325 unchanged | 269 relocated | 0 modified | 0 extracted | 0 ambiguous | 0 missing | 0 unavailable
 
 0 invalidated review axes across 0 responsibilities. Prior evidence stays in the register.
 
 | Variant | Explicit | Owner candidate | Ambiguous | Unmapped | Excluded |
 |---|---:|---:|---:|---:|---:|
-| jk2mp | 199 | 0 | 0 | 528 | 656 |
+| jk2mp | 213 | 0 | 0 | 514 | 656 |
 | jk2sp | 283 | 0 | 0 | 667 | 433 |
-| jk3mp | 219 | 0 | 0 | 946 | 218 |
+| jk3mp | 235 | 0 | 0 | 930 | 218 |
 | jk3sp | 307 | 0 | 0 | 820 | 256 |
 
 Each row counts responsibilities once. An explicit range can cover only part of one decision. Candidates include owner-only suggestions. No candidate changes implementation or review scores.
@@ -362,9 +362,9 @@ Schema 4 tracks three independent reviews per variant. Counts below are pending 
 | Variant | Structure | Call tree | Behavior | Any pending | Of which excluded |
 |---|---:|---:|---:|---:|---:|
 | JK2SP | 961 | 960 | 954 | 962 | 296 |
-| JK2MP | 961 | 959 | 956 | 961 | 453 |
+| JK2MP | 961 | 959 | 939 | 961 | 453 |
 | JK3SP | 963 | 959 | 954 | 963 | 166 |
-| JK3MP | 961 | 960 | 955 | 962 | 142 |
+| JK3MP | 961 | 960 | 927 | 962 | 142 |
 
 Use `python tools/jkx/sourcemap.py --audit` for the queue keyed by variant and responsibility. Each axis starts as `pending`. Replace only reviewed axes with an object containing `result`, `notes` and an `evidence` report heading (file.md#anchor). For excluded rows confirm the exclusion with result `excluded`. Reopen a review by resetting that axis to `pending`.
 
