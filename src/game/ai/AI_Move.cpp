@@ -3718,7 +3718,9 @@ void idAI::SlideMove( void ) {
 
 	move.fl.blocked = false;
 
-	if ( move.moveCommand < NUM_NONMOVING_COMMANDS ){ 
+	// A pending scripted route still needs its no-progress clock while stationary.
+	if ( move.moveCommand < NUM_NONMOVING_COMMANDS &&
+		 !( aifl.scripted && move.moveCommand == MOVE_NONE && move.moveStatus == MOVE_STATUS_WAITING ) ) {
 		move.lastMoveOrigin.Zero();
 		move.lastMoveTime = gameLocal.time;
 	}
@@ -3855,7 +3857,8 @@ void idAI::AnimMove( void ) {
 	idVec3 oldorigin = physicsObj.GetOrigin();
 	idMat3 oldaxis = viewAxis;
 
-	if ( move.moveCommand < NUM_NONMOVING_COMMANDS ){ 
+	if ( move.moveCommand < NUM_NONMOVING_COMMANDS &&
+		 !( aifl.scripted && move.moveCommand == MOVE_NONE && move.moveStatus == MOVE_STATUS_WAITING ) ) {
 		move.lastMoveOrigin.Zero();
 		//move.lastMoveTime = gameLocal.time;
 	}

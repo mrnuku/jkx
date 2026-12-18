@@ -748,6 +748,10 @@ JKX 747bf79d7 names the dynamic update. Academy MP Q3_SetMusicState reports unsu
 
 Mapped blocks `mission.navigation.sp.1`.
 
+**Shared SP route execution, 2026-12-18.** After assignment, [ScriptedMove](../../src/game/ai/AI.cpp "idAI::ScriptedMove") keeps an ICARUS goal pending when both initial route attempts fail with a valid goal and AAS. [State_ScriptedMove](../../src/game/ai/AI_States.cpp "idAI::State_ScriptedMove") retries every 250 ms under the existing no-progress timeout. Stationary movement preserves the watchdog clock while waiting. The original task still requires actual arrival. This does not revive a task already terminated before a save.
+
+Yavin1b runner 221 failed at `afterland1` after the Force jump in the interactive log. The original obstruction is unknown. Replaying the remaining orders in a copy of the quicksave with that marker temporarily out of reach reproduced the abort on the previous build. With retries, Rosh reached the marker and all three later goals. A separate one-second watchdog test reported one failed goal without resuming after expiry. Run `tools/tests/jkx_yavin_exit.py --mode crossing --delay-landing --q4 <path>` to exercise the jump, wait, player saber cut and subsequent crossing in a fresh map.
+
 **JK2SP, JK3SP** Both SP setters can clear the goal or resolve a tag before a named entity. JKX resolves a goal, dispatches jump and noclip separately and checks arrival before requiring AAS. A goal already reached stops prior travel (fd272e0e0). Assignment is distinct from later movement success. Tag precedence and null cancellation need separate comparison.
 
 **JK3MP** Raven d71d53e g_ICARUScb.c line 4818 warns for SET_NAVGOAL. OpenJK 260c59c2 adds Q3_SetNavGoal and invokes it from the setter. The OpenJK MP extension lacks an equivalent JKX MP script dispatch. A shared NPC event does not establish a network mission entry point.

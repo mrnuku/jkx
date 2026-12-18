@@ -1520,6 +1520,7 @@ private:
 	void					Event_Speak							( const char *speechDecl );
 	void					Event_SpeakRandom					( const char *speechDecl );
 
+	bool TryScriptedRoute( idEntity *goal, float range, bool allowFallback );
 	virtual bool StartFallbackMove( idEntity &goal, float minDist ) {
 		return false;
 	}

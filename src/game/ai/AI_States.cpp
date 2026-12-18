@@ -1120,6 +1120,22 @@ stateResult_t idAI::State_ScriptedMove ( const stateParms_t& parms ) {
 		return SRESULT_DONE;
 	}
 
+	if ( move.moveCommand == MOVE_NONE && move.moveStatus == MOVE_STATUS_WAITING &&
+		 spawnArgs.GetBool( "navgoal_combat" ) ) {
+		idEntity *goal = move.goalEntity.GetEntity( );
+		if ( !goal || !aas ) {
+			StopMove( MOVE_STATUS_DEST_UNREACHABLE );
+			return SRESULT_DONE;
+		}
+		// Retrying must not restart the no-progress watchdog or the script.
+		if ( gameLocal.time - move.startTime >= 250 ) {
+			move.startTime = gameLocal.time;
+			if ( TryScriptedRoute( goal, move.range, true ) && DebugActions( ) ) {
+				gameLocal.Printf( "NPC_NAV_RESUME actor=%s goal=%s\n", GetName( ), goal->GetName( ) );
+			}
+		}
+	}
+
 	UpdateNavGoalCombat( );
 
 	// Map scripts drive marines with aiScriptedMoveWait(), which spins on

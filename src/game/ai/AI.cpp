@@ -6013,6 +6013,14 @@ void idAI::ScriptedStop ( void ) {
 	StopMove( MOVE_STATUS_DONE );
 }
 
+bool idAI::TryScriptedRoute( idEntity *goal, float range, bool allowFallback ) {
+	// Ignore temporary teammate avoidance on every attempt, including the first.
+	aiManager.UnMarkAllReachBlocked( );
+	const bool started = MoveToEntity( goal, range );
+	aiManager.ReMarkAllReachBlocked( );
+	return started || ( allowFallback && goal && StartFallbackMove( *goal, range ) );
+}
+
 /*
 ================
 idAI::ScriptedMove
@@ -6023,22 +6031,13 @@ void idAI::ScriptedMove( idEntity *destEnt, float minDist, bool endWithIdle, boo
 		return;
 	}
 
-	// Only the native JK2 NAVGOAL entry point opts into concurrent combat.
+	// Only the native SP NAVGOAL entry point opts into concurrent combat.
 	if ( allowFallback && !gameLocal.isMultiplayer && gameLocal.world != NULL &&
 		 gameLocal.CampaignTitle( ) != jkx::TITLE_UNSET ) {
 		spawnArgs.SetBool( "navgoal_combat", true );
 	}
 
-	//disable all temporary blocked reachabilities due to teammate obstacle avoidance
-	aiManager.UnMarkAllReachBlocked();
-	//attempt the move - NOTE: this *can* fail if there's no route or AAS obstacles are in the way!
-	bool moveStarted = MoveToEntity( destEnt, minDist );
-	//re-enable all temporary blocked reachabilities due to teammate obstacle avoidance
-	aiManager.ReMarkAllReachBlocked();
-
-	if ( !moveStarted && allowFallback && destEnt != NULL ) {
-		moveStarted = StartFallbackMove( *destEnt, minDist );
-	}
+	const bool moveStarted = TryScriptedRoute( destEnt, minDist, allowFallback );
 
 	// A scripted move that cannot run is a hard progression blocker: the map
 	// script waits on scriptedDone() forever, or the sequence "completes"
@@ -6054,6 +6053,16 @@ void idAI::ScriptedMove( idEntity *destEnt, float minDist, bool endWithIdle, boo
 			name.c_str(),
 			spawnArgs.GetString( "use_aas", "<none>" ),
 			destEnt ? destEnt->GetName() : "<null>" );
+	} else if ( !moveStarted && destEnt && spawnArgs.GetBool( "navgoal_combat" ) ) {
+		// A scripted landing or a solid mover can temporarily cut off the next NAVGOAL.
+		// Keep the ICARUS task pending without moving until a route is available.
+		move.goalEntity = destEnt;
+		move.range		= minDist;
+		move.moveStatus = MOVE_STATUS_WAITING;
+		move.fl.done	= false;
+		if ( DebugActions( ) ) {
+			gameLocal.Printf( "NPC_NAV_WAIT actor=%s goal=%s\n", GetName( ), destEnt->GetName( ) );
+		}
 	} else if ( !moveStarted ) {
 		gameLocal.Warning( "scriptedMove: '%s' could not start a move to '%s' (use_aas '%s', myArea %d) - the scripted sequence will not play out",
 			name.c_str(),
