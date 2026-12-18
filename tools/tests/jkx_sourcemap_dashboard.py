@@ -169,6 +169,13 @@ class DashboardTest(unittest.TestCase):
         for other in ("ui/gameinfo.cpp:Parse", "game/g_main.cpp:G_InitGame"):
             self.assertEqual(sourcemap.retail_root("jk2sp", other), sourcemap.ROOTS["jk2sp"])
 
+    def test_shared_campaign_score(self):
+        for file in ("client/snd_music.cpp", "client/snd_dma.cpp"):
+            self.assertEqual(sourcemap.retail_root("jk2sp", file), sourcemap.ROOTS["jk3sp"])
+            self.assertEqual(sourcemap.retail_path("jk2sp", sourcemap.ROOTS["jk3sp"] + file), file)
+        for variant in ("jk2mp", "jk3mp"):
+            self.assertEqual(sourcemap.retail_root(variant, "client/snd_dma.cpp"), sourcemap.ROOTS[variant])
+
     def test_only_traced_ui_entries_join_outcast(self):
         data = {root + "game/main.cpp": [(1, "function", "Main", 2)]
                 for root in sourcemap.ROOTS.values()}

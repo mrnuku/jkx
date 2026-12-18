@@ -12,6 +12,7 @@ import re
 import jk2mp_crosswalk as mp
 import ownership
 import sourcemap_blocks as blocks
+from sourcemap_sources import SHARED_SP
 import sourcemap_discovery as discovery
 import sourcemap_reverse as reverse
 from report_links import expand_symbols, local_links
@@ -92,20 +93,14 @@ class DefinitionIndex(defaultdict):
         self.calls = defaultdict(set)
 
 
-# OpenJK code/CMakeLists.txt compiles the same UI sources into both SP
-# engines. Only explicitly traced JK2_MODE entry points belong to JK2SP.
-SHARED_UI = frozenset(f"ui/ui_{name}.cpp" for name in
-                      ("atoms", "connect", "main", "saber", "shared", "syscalls"))
-
-
 def retail_root(variant, symbol):
-    if variant == "jk2sp" and symbol.partition(":")[0] in SHARED_UI:
+    if variant == "jk2sp" and symbol.partition(":")[0] in SHARED_SP:
         return ROOTS["jk3sp"]
     return ROOTS[variant]
 
 
 def retail_path(variant, file):
-    if variant == "jk2sp" and file.removeprefix(ROOTS["jk3sp"]) in SHARED_UI:
+    if variant == "jk2sp" and file.removeprefix(ROOTS["jk3sp"]) in SHARED_SP:
         return file.removeprefix(ROOTS["jk3sp"])
     return file.removeprefix(ROOTS[variant])
 
