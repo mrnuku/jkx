@@ -5530,9 +5530,11 @@ Additional variants reviewed against `2909bd671`
 [Display newly acquired items](#scope-presentation-pickup-notice)
 
 - **JK2SP** · partial · `presentation.pickup-notice.sp.owner1` · `src/game/jkx/hud/ClassicHudJK2.cpp:jkxClassicHud::DrawHUDJK2`. Arsenal pickup populates itemicon and pickup_until. Classic draws and fades the item independently of grant eligibility.
-- **JK2MP** · missing. DrawHUDJK2 explicitly returns after DrawPlayer in MP, before the itemicon notice. DrawPlayer has no equivalent pickup notice.
+- **JK2MP** · partial · `presentation.pickup-notice.mp.jk2` · `src/game/Item.cpp:idItem::Event_Pickup`. Raven CG_ItemPickup records the item, pickup time and blend time. JKX adds a three-second pickup_until deadline to Q4 item feedback (f7d937d11). DrawHUDJK2 returns after DrawPlayer before the icon draw.
 - **JK3SP** · partial · `presentation.pickup-notice.sp.owner2` · `src/game/jkx/hud/ClassicHudJK3.cpp:jkxClassicHud::DrawHUDJK3`. SP ArsenalPickup supplies a timed icon. Classic reads the HUD state and fades the final 200 ms.
-- **JK3MP** · missing. DrawHUDJK3 expects pickup_until and itemicon. jkxArenaPickup::GiveToPlayer ignores updateHud and calls PickupArenaItem directly. That grant changes inventory without publishing the campaign pickup timer.
+- **JK3MP** · partial · `presentation.pickup-notice.mp.jk3` · `src/game/Item.cpp:idItem::Event_Pickup`. Raven CG_ItemPickup records the item, pickup time and blend time. JKX adds a three-second pickup_until deadline to Q4 item feedback (f7d937d11). DrawHUDJK3 reads the timer, but ExportArenaItems and arena_pickup supply no inv_icon for the fade. The server grant alone does not determine client timing.
+
+After a successful GiveToPlayer, idItem::Pickup sends EVENT_PICKUP through SendPickupMsg. ClientReceiveEvent dispatches Event_Pickup for a valid client number. Only the local recipient sets lastPickupTime and calls GiveItem with HUD updates enabled. The event is unreliable and scoped to the PVS. Source evidence only. This supersedes the earlier inference from the arena grant alone.
 
 ### Implementation presentation-player-events
 
