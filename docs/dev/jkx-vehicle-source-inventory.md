@@ -524,3 +524,7 @@ Hull dimensions and orientation affect trace feasibility before movement. networ
 - **JK3MP** · applies · BG_VehicleAdjustBBoxForOrientation selects dynamic bounds for fighters and fliers and static bounds for other dimensioned profiles. `game/bg_pmove.c:BG_VehicleAdjustBBoxForOrientation`
 
 Discovery evidence in [native movement discovery](jkx-player-source-inventory.md#native-movement-discovery).
+
+## JKX reverse discovery of vehicle deadlines
+
+[Killed](../../src/game/jkx/vehicle/Mount.cpp "jkxMount::Killed") schedules destruction after 4,000–5,500 ms for the delayed path. Legacy walkers and animals resolve immediately. [AbandonSpeeder](../../src/game/jkx/jk3sp/vehicle/Transfer.inl "jkxMount::AbandonSpeeder") uses 10,000 ms on rider transfer. Both support vehicle.death-delay. Neither verifies arbitrary profile overrides. The traffic and passing decisions under vehicle.pilot-traffic extend retail steering and stay outside matched gameplay totals.
