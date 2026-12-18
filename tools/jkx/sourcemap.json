@@ -72,18 +72,6 @@
         "reason": "Fresh entity initialization and full-save restoration split across SpawnPlayer and InitFromSaveGame. Compare callback ordering before mapping both paths.",
         "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery"
       },
-      "game/g_client.cpp:SelectSpawnPoint": {
-        "disposition": "new",
-        "reason": "Named entry and nearest-start retry precede placement. The default SP selector takes the first start.",
-        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
-        "proposal": "systems.campaign-start"
-      },
-      "game/g_client.cpp:SpotWouldTelefrag": {
-        "disposition": "new",
-        "reason": "Candidate rejection by occupancy precedes spawn. KillBox handles overlap after selection.",
-        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
-        "proposal": "systems.campaign-start"
-      },
       "game/g_client.cpp:SP_info_player_deathmatch": {
         "disposition": "unresolved",
         "reason": "Trace baton versus saber precaching and teleporter setup separately, including Academy broken saber assets.",
@@ -228,24 +216,6 @@
         "reason": "Per-frame gravity, owner filtering and blocked movement extend beyond the initial handoff of detached limbs.",
         "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
       },
-      "game/g_missile.cpp:G_RunStuckMissile": {
-        "disposition": "new",
-        "proposal": "weapon.stuck-support",
-        "reason": "A damageable embedded missile can be destroyed by translating or rotating support. Compare a moving door and a stationary wall.",
-        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
-      },
-      "game/g_missile.cpp:G_MissileBounceEffect": {
-        "disposition": "new",
-        "proposal": "weapon.ricochet-fx",
-        "reason": "Weapon-specific bounce and reflection effects can fire before termination. Distinguish wall and blade impacts.",
-        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
-      },
-      "game/g_missile.cpp:G_MissileReflectEffect": {
-        "disposition": "new",
-        "proposal": "weapon.ricochet-fx",
-        "reason": "Weapon-specific bounce and reflection effects can fire before termination. Distinguish wall and blade impacts.",
-        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
-      },
       "game/g_missile.cpp:G_MissileAddAlerts": {
         "disposition": "supporting",
         "parent": "npc.alert-pool",
@@ -262,12 +232,6 @@
         "disposition": "supporting",
         "parent": "weapon.missile-impact",
         "reason": "Test NPCs and breakable targets before committing an adhesive hit.",
-        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
-      },
-      "game/g_missile.cpp:G_RollMissile": {
-        "disposition": "new",
-        "proposal": "weapon.rolling-missile",
-        "reason": "Rolling contact projects velocity onto multiple planes. Check slopes and corners separately from free flight.",
         "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
       },
       "game/bg_pmove.cpp:Pmove": {
@@ -811,18 +775,6 @@
         "disposition": "supporting",
         "parent": "mission.model-frames"
       },
-      "game/g_main.cpp:G_CheckEndLevelTimers": {
-        "reason": "Expired guilt timer can kill the player, stop scripting, delay respawn and expose the team.",
-        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
-        "disposition": "new",
-        "proposal": "mission.guilt-deadline"
-      },
-      "game/g_main.cpp:G_CheckSpecialPersistentEvents": {
-        "reason": "Danger from a settled thermal, pushed objects and active saber sight must survive clearing the alert pool.",
-        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
-        "disposition": "new",
-        "proposal": "npc.alert-renewal"
-      },
       "game/g_main.cpp:NAV_CheckCalcPaths": {
         "reason": "Q4 loads precompiled AAS during map loading in place of deferred path construction. Actor route policy stays separate.",
         "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
@@ -929,12 +881,6 @@
         "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
         "parent": "combat.pain"
       },
-      "game/g_active.cpp:ClientEndFrame": {
-        "disposition": "new",
-        "proposal": "systems.client-end-frame",
-        "reason": "World effects, damage feedback and the final health view have observable ordering. MP adds a spectator branch before player updates.",
-        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
-      },
       "game/g_active.cpp:ClientEvents": {
         "disposition": "new",
         "proposal": "player.local-events",
@@ -951,12 +897,6 @@
         "disposition": "supporting",
         "parent": "mission.remote-view",
         "reason": "Redirect commands while a remote actor owns the view. Review exit button handling, expiry and restoration of the saved command.",
-        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
-      },
-      "game/g_active.cpp:ClientTimerActions": {
-        "disposition": "new",
-        "proposal": "systems.weapon-use-time",
-        "reason": "Accumulate elapsed milliseconds and count equipped weapon seconds in mission statistics. Academy additionally handles overcharged health.",
         "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
       },
       "game/g_active.cpp:ClientInactivityTimer": {
@@ -1030,18 +970,6 @@
         "reason": "A loose item can fall, bounce or be removed at a no-drop surface. Verify the actual converted pickup class before assigning Q4 rigid motion.",
         "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
       },
-      "game/bg_misc.cpp:EvaluateTrajectory": {
-        "disposition": "new",
-        "proposal": "systems.trajectory-sampling",
-        "reason": "Evaluate position and derivative at a requested time, including gravity and bounded motion. Check each Q4 consumer before assuming one physics path replaces all trajectory types.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
-      "game/bg_misc.cpp:EvaluateTrajectoryDelta": {
-        "disposition": "new",
-        "proposal": "systems.trajectory-sampling",
-        "reason": "Evaluate position and derivative at a requested time, including gravity and bounded motion. Check each Q4 consumer before assuming one physics path replaces all trajectory types.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
       "game/g_active.cpp:DoImpact": {
         "disposition": "new",
         "proposal": "player.collision-impact",
@@ -1065,24 +993,6 @@
         "reason": "Launch a dropped pickup relative to actor yaw with a random vertical contribution. Q4 accepts explicit velocity or chooses a random throw.",
         "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
       },
-      "game/g_active.cpp:NPC_Accelerate": {
-        "disposition": "new",
-        "proposal": "npc.desired-speed",
-        "reason": "Derive desired walk or run speed from NPC stats and class, then approach it with authored acceleration. Keep gait clip selection separate.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
-      "game/g_active.cpp:NPC_GetRunSpeed": {
-        "disposition": "new",
-        "proposal": "npc.desired-speed",
-        "reason": "Derive desired walk or run speed from NPC stats and class, then approach it with authored acceleration. Keep gait clip selection separate.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
-      "game/g_active.cpp:NPC_GetWalkSpeed": {
-        "disposition": "new",
-        "proposal": "npc.desired-speed",
-        "reason": "Derive desired walk or run speed from NPC stats and class, then approach it with authored acceleration. Keep gait clip selection separate.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
       "game/bg_misc.cpp:FindItemForAmmo": {
         "disposition": "supporting",
         "parent": "weapon.pickup",
@@ -1100,12 +1010,6 @@
         "proposal": "world.swept-triggers",
         "reason": "SP checks intermediate positions between the old and new origins. Test crossing an entire narrow trigger within one frame.",
         "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
-      "game/g_active.cpp:G_NPCMunroMatchPlayerWeapon": {
-        "disposition": "new",
-        "proposal": "npc.match-player-weapon",
-        "reason": "A flagged companion mirrors the player weapon outside camera ownership. Verify which authored profiles set the flag.",
-        "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
       },
       "game/g_active.cpp:G_UpdateEmplacedWeaponData": {
         "disposition": "supporting",
@@ -1398,36 +1302,6 @@
         "disposition": "new",
         "proposal": "combat.death-drops"
       },
-      "game/g_combat.cpp:G_DropKey": {
-        "reason": "Distinguish goodie and security key creation, stopped motion and transfer of key identity.",
-        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
-        "disposition": "new",
-        "proposal": "mission.key-drop"
-      },
-      "game/g_combat.cpp:G_CheckVictoryScript": {
-        "reason": "Try the winner victory behavior before default speech or combat reactions.",
-        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
-        "disposition": "new",
-        "proposal": "mission.victory-callback"
-      },
-      "game/g_combat.cpp:G_DeathAlert": {
-        "reason": "Select nearby allies to acquire the attacker after a death, separate from general alerts.",
-        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
-        "disposition": "new",
-        "proposal": "npc.death-alert"
-      },
-      "game/g_combat.cpp:G_AlertTeam": {
-        "reason": "Select nearby allies to acquire the attacker after a death, separate from general alerts.",
-        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
-        "disposition": "new",
-        "proposal": "npc.death-alert"
-      },
-      "game/g_combat.cpp:G_MakeTeamVulnerable": {
-        "reason": "Remove protected status after the scripted friendly death condition.",
-        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
-        "disposition": "new",
-        "proposal": "mission.guilt-deadline"
-      },
       "game/g_combat.cpp:OnSameTeam": {
         "reason": "Evaluate actor teams and nonclient damage protection independently of multiplayer teams.",
         "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
@@ -1445,12 +1319,6 @@
         "evidence": "jkx-combat-source-inventory.md#weapon-statistics-discovery",
         "disposition": "new",
         "proposal": "combat.accuracy"
-      },
-      "game/g_combat.cpp:G_TrackWeaponUsage": {
-        "reason": "Credit damage plus a kill bonus to the weapon inferred from inflictor or means of death.",
-        "evidence": "jkx-combat-source-inventory.md#weapon-statistics-discovery",
-        "disposition": "new",
-        "proposal": "systems.weapon-damage-stats"
       },
       "game/g_client.cpp:respawn": {
         "reason": "Native single-player death controls request session recovery after the respawn delay.",
@@ -1537,12 +1405,6 @@
         "reason": "Check surface pitch and roll for bodies and objects against each caller and its origin correction.",
         "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
       },
-      "game/NPC_combat.cpp:G_SetEnemy": {
-        "disposition": "new",
-        "proposal": "npc.enemy-assignment",
-        "reason": "Review enemy assignment, target eligibility and replacement side effects before equating native SetEnemy with Raven.",
-        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
-      },
       "game/NPC_combat.cpp:NPC_FreeCombatPoint": {
         "disposition": "supporting",
         "parent": "npc.reserve",
@@ -1573,18 +1435,6 @@
         "reason": "Q4 resolves the reachable navigation area at a player position on demand. This replaces waypoint lookup only, excluding NPC activation policy.",
         "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
       },
-      "game/AI_Utils.cpp:AI_GroupMemberKilled": {
-        "disposition": "new",
-        "proposal": "npc.officer-loss",
-        "reason": "Check rank-dependent group morale and retreat decisions after a member dies.",
-        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
-      },
-      "game/NPC_senses.cpp:G_FindLocalInterestPoint": {
-        "disposition": "new",
-        "proposal": "npc.interest-gaze",
-        "reason": "Review nearest visible local interest selection and the resulting gaze independently of scripted look orders.",
-        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
-      },
       "game/NPC_senses.cpp:InFront": {
         "disposition": "unresolved",
         "reason": "Resolve caller-specific horizontal facing thresholds for AI and Force requests before associating this predicate with one decision.",
@@ -1594,18 +1444,6 @@
         "disposition": "supporting",
         "parent": "mission.look",
         "reason": "Target identity and expiry support look orders. Academy MP additionally checks held state.",
-        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
-      },
-      "game/AI_Mark1.cpp:Mark1_die": {
-        "disposition": "new",
-        "proposal": "npc.mark1-death",
-        "reason": "Check Mark I death animation and randomized sound selection independently of component failure.",
-        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
-      },
-      "game/NPC_stats.cpp:G_LoadAnimFileSet": {
-        "disposition": "new",
-        "proposal": "npc.animation-library",
-        "reason": "Resolve actor animation configuration from model skeleton and Academy character substitution.",
         "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
       },
       "game/g_navigator.h:GetNumEdges": {
@@ -1929,18 +1767,6 @@
         "disposition": "supporting",
         "parent": "weapon.missile-impact",
         "reason": "Reflect the incident velocity at trace time with weapon-specific damping and stop conditions. Native collision alone cannot prove matching thresholds.",
-        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
-      },
-      "game/g_missile.c:G_RunStuckMissile": {
-        "disposition": "new",
-        "proposal": "weapon.stuck-support",
-        "reason": "A damageable embedded missile can be destroyed by translating or rotating support. Compare a moving door and a stationary wall.",
-        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
-      },
-      "game/g_missile.c:G_DeflectMissile": {
-        "disposition": "new",
-        "proposal": "saber.missile-deflection",
-        "reason": "Deflection redirects velocity and changes owner under weapon-specific exceptions. Flight reflection is only one possible caller.",
         "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
       },
       "game/bg_pmove.c:PM_SetMovementDir": {
@@ -2341,12 +2167,6 @@
         "disposition": "new",
         "proposal": "network.password-advertisement"
       },
-      "game/g_main.c:G_UpdateCvars": {
-        "reason": "Modification counts trigger change announcements and team shader remapping independently of cvar storage.",
-        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
-        "disposition": "new",
-        "proposal": "systems.server-cvar-change"
-      },
       "game/g_main.c:CheckVote": {
         "reason": "Server poll owns vote expiry, pass or fail and delayed execution. Frozen electorate and kick validation differ.",
         "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
@@ -2430,12 +2250,6 @@
         "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
         "disposition": "new",
         "proposal": "modes.private-duel"
-      },
-      "game/g_cmds.c:Cmd_ToggleSaber_f": {
-        "reason": "Holster input has flight, grip and weapon gates independent of replicating saber visibility.",
-        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
-        "disposition": "new",
-        "proposal": "saber.mp-toggle"
       },
       "game/g_cmds.c:G_ItemUsable": {
         "reason": "Equipment use checks player eligibility and placement. Selector availability does not prove deployment clearance.",
@@ -2633,12 +2447,6 @@
         "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
         "parent": "systems.lifetime"
       },
-      "game/g_active.c:ClientEndFrame": {
-        "disposition": "new",
-        "proposal": "systems.client-end-frame",
-        "reason": "World effects, damage feedback and the final health view have observable ordering. MP adds a spectator branch before player updates.",
-        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
-      },
       "game/bg_misc.c:BG_PlayerStateToEntityState": {
         "disposition": "supporting",
         "parent": "network.snapshot",
@@ -2729,18 +2537,6 @@
         "reason": "A loose item can fall, bounce or be removed at a no-drop surface. Verify the actual converted pickup class before assigning Q4 rigid motion.",
         "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
       },
-      "game/bg_misc.c:BG_EvaluateTrajectory": {
-        "disposition": "new",
-        "proposal": "systems.trajectory-sampling",
-        "reason": "Evaluate position and derivative at a requested time, including gravity and bounded motion. Check each Q4 consumer before assuming one physics path replaces all trajectory types.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
-      "game/bg_misc.c:BG_EvaluateTrajectoryDelta": {
-        "disposition": "new",
-        "proposal": "systems.trajectory-sampling",
-        "reason": "Evaluate position and derivative at a requested time, including gravity and bounded motion. Check each Q4 consumer before assuming one physics path replaces all trajectory types.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
       "game/g_active.c:DoImpact": {
         "disposition": "new",
         "proposal": "player.collision-impact",
@@ -2774,12 +2570,6 @@
         "disposition": "supporting",
         "parent": "weapon.seeker",
         "reason": "Activate a personal seeker and set its lifetime. Academy Siege also allows a remote NPC branch.",
-        "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
-      },
-      "game/g_items.c:ItemUse_Shield": {
-        "disposition": "new",
-        "proposal": "weapon.portable-shield",
-        "reason": "Delegate shield placement to the deployment path. Compare blocked placement and retention on failure.",
         "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
       },
       "game/g_spawn.c:G_CallSpawn": {
@@ -3097,18 +2887,6 @@
         "reason": "Fresh entity initialization and full-save restoration split across SpawnPlayer and InitFromSaveGame. Compare callback ordering before mapping both paths.",
         "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery"
       },
-      "game/g_client.cpp:SelectSpawnPoint": {
-        "disposition": "new",
-        "reason": "Named entry and nearest-start retry precede placement. The default SP selector takes the first start.",
-        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
-        "proposal": "systems.campaign-start"
-      },
-      "game/g_client.cpp:SpotWouldTelefrag": {
-        "disposition": "new",
-        "reason": "Candidate rejection by occupancy precedes spawn. KillBox handles overlap after selection.",
-        "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery",
-        "proposal": "systems.campaign-start"
-      },
       "game/g_client.cpp:SP_info_player_deathmatch": {
         "disposition": "unresolved",
         "reason": "Trace baton versus saber precaching and teleporter setup separately, including Academy broken saber assets.",
@@ -3253,24 +3031,6 @@
         "reason": "Per-frame gravity, owner filtering and blocked movement extend beyond the initial handoff of detached limbs.",
         "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
       },
-      "game/g_missile.cpp:G_RunStuckMissile": {
-        "disposition": "new",
-        "proposal": "weapon.stuck-support",
-        "reason": "A damageable embedded missile can be destroyed by translating or rotating support. Compare a moving door and a stationary wall.",
-        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
-      },
-      "game/g_missile.cpp:G_MissileBounceEffect": {
-        "disposition": "new",
-        "proposal": "weapon.ricochet-fx",
-        "reason": "Weapon-specific bounce and reflection effects can fire before termination. Distinguish wall and blade impacts.",
-        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
-      },
-      "game/g_missile.cpp:G_MissileReflectEffect": {
-        "disposition": "new",
-        "proposal": "weapon.ricochet-fx",
-        "reason": "Weapon-specific bounce and reflection effects can fire before termination. Distinguish wall and blade impacts.",
-        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
-      },
       "game/g_missile.cpp:G_MissileAddAlerts": {
         "disposition": "supporting",
         "parent": "npc.alert-pool",
@@ -3287,12 +3047,6 @@
         "disposition": "supporting",
         "parent": "weapon.missile-impact",
         "reason": "Test NPCs and breakable targets before committing an adhesive hit.",
-        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
-      },
-      "game/g_missile.cpp:G_RollMissile": {
-        "disposition": "new",
-        "proposal": "weapon.rolling-missile",
-        "reason": "Rolling contact projects velocity onto multiple planes. Check slopes and corners separately from free flight.",
         "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
       },
       "game/bg_pmove.cpp:Pmove": {
@@ -3932,18 +3686,6 @@
         "disposition": "supporting",
         "parent": "mission.model-frames"
       },
-      "game/g_main.cpp:G_CheckEndLevelTimers": {
-        "reason": "Expired guilt timer can kill the player, stop scripting, delay respawn and expose the team.",
-        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
-        "disposition": "new",
-        "proposal": "mission.guilt-deadline"
-      },
-      "game/g_main.cpp:G_CheckSpecialPersistentEvents": {
-        "reason": "Danger from a settled thermal, pushed objects and active saber sight must survive clearing the alert pool.",
-        "evidence": "jkx-modes-source-inventory.md#frame-and-lifetime-discovery",
-        "disposition": "new",
-        "proposal": "npc.alert-renewal"
-      },
       "game/g_mem.cpp:G_Alloc": {
         "disposition": "supporting",
         "reason": "Level allocations support entity and script state. Retail pool limits and allocator alignment are outside gameplay scoring.",
@@ -4056,12 +3798,6 @@
         "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
         "proposal": "world.rail-schedule"
       },
-      "game/g_active.cpp:ClientEndFrame": {
-        "disposition": "new",
-        "proposal": "systems.client-end-frame",
-        "reason": "World effects, damage feedback and the final health view have observable ordering. MP adds a spectator branch before player updates.",
-        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
-      },
       "game/g_active.cpp:ClientEvents": {
         "disposition": "new",
         "proposal": "player.local-events",
@@ -4078,12 +3814,6 @@
         "disposition": "supporting",
         "parent": "mission.remote-view",
         "reason": "Redirect commands while a remote actor owns the view. Review exit button handling, expiry and restoration of the saved command.",
-        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
-      },
-      "game/g_active.cpp:ClientTimerActions": {
-        "disposition": "new",
-        "proposal": "systems.weapon-use-time",
-        "reason": "Accumulate elapsed milliseconds and count equipped weapon seconds in mission statistics. Academy additionally handles overcharged health.",
         "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
       },
       "game/g_active.cpp:G_CheckClientIdle": {
@@ -4158,18 +3888,6 @@
         "reason": "A loose item can fall, bounce or be removed at a no-drop surface. Verify the actual converted pickup class before assigning Q4 rigid motion.",
         "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
       },
-      "game/bg_misc.cpp:EvaluateTrajectory": {
-        "disposition": "new",
-        "proposal": "systems.trajectory-sampling",
-        "reason": "Evaluate position and derivative at a requested time, including gravity and bounded motion. Check each Q4 consumer before assuming one physics path replaces all trajectory types.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
-      "game/bg_misc.cpp:EvaluateTrajectoryDelta": {
-        "disposition": "new",
-        "proposal": "systems.trajectory-sampling",
-        "reason": "Evaluate position and derivative at a requested time, including gravity and bounded motion. Check each Q4 consumer before assuming one physics path replaces all trajectory types.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
       "game/g_active.cpp:G_GetMassAndVelocityForEnt": {
         "disposition": "new",
         "proposal": "player.collision-impact",
@@ -4199,24 +3917,6 @@
         "reason": "Launch a dropped pickup relative to actor yaw with a random vertical contribution. Q4 accepts explicit velocity or chooses a random throw.",
         "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
       },
-      "game/g_active.cpp:NPC_Accelerate": {
-        "disposition": "new",
-        "proposal": "npc.desired-speed",
-        "reason": "Derive desired walk or run speed from NPC stats and class, then approach it with authored acceleration. Keep gait clip selection separate.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
-      "game/g_active.cpp:NPC_GetRunSpeed": {
-        "disposition": "new",
-        "proposal": "npc.desired-speed",
-        "reason": "Derive desired walk or run speed from NPC stats and class, then approach it with authored acceleration. Keep gait clip selection separate.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
-      "game/g_active.cpp:NPC_GetWalkSpeed": {
-        "disposition": "new",
-        "proposal": "npc.desired-speed",
-        "reason": "Derive desired walk or run speed from NPC stats and class, then approach it with authored acceleration. Keep gait clip selection separate.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
       "game/bg_misc.cpp:FindItemForAmmo": {
         "disposition": "supporting",
         "parent": "weapon.pickup",
@@ -4233,12 +3933,6 @@
         "disposition": "new",
         "proposal": "world.swept-triggers",
         "reason": "SP checks intermediate positions between the old and new origins. Test crossing an entire narrow trigger within one frame.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
-      "game/g_active.cpp:ClientAlterSpeed": {
-        "disposition": "new",
-        "proposal": "npc.desired-speed",
-        "reason": "Academy branches on NPC and vehicle movement before scaling desired speed. Player-specific restrictions need a separate comparison.",
         "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
       },
       "game/g_vehicles.cpp:G_IsRidingVehicle": {
@@ -4263,12 +3957,6 @@
         "disposition": "supporting",
         "parent": "npc.specialist-rancor",
         "reason": "Maintain a held actor through the captor reference. SP uses an activator and MP uses a look target. Check other captors and invalidation separately.",
-        "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
-      },
-      "game/g_active.cpp:G_NPCMunroMatchPlayerWeapon": {
-        "disposition": "new",
-        "proposal": "npc.match-player-weapon",
-        "reason": "A flagged companion mirrors the player weapon outside camera ownership. Verify which authored profiles set the flag.",
         "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
       },
       "game/g_vehicles.cpp:StartDeathDelay": {
@@ -4573,36 +4261,6 @@
         "disposition": "new",
         "proposal": "combat.death-drops"
       },
-      "game/g_combat.cpp:G_DropKey": {
-        "reason": "Distinguish goodie and security key creation, stopped motion and transfer of key identity.",
-        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
-        "disposition": "new",
-        "proposal": "mission.key-drop"
-      },
-      "game/g_combat.cpp:G_CheckVictoryScript": {
-        "reason": "Try the winner victory behavior before default speech or combat reactions.",
-        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
-        "disposition": "new",
-        "proposal": "mission.victory-callback"
-      },
-      "game/g_combat.cpp:G_DeathAlert": {
-        "reason": "Select nearby allies to acquire the attacker after a death, separate from general alerts.",
-        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
-        "disposition": "new",
-        "proposal": "npc.death-alert"
-      },
-      "game/g_combat.cpp:G_AlertTeam": {
-        "reason": "Select nearby allies to acquire the attacker after a death, separate from general alerts.",
-        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
-        "disposition": "new",
-        "proposal": "npc.death-alert"
-      },
-      "game/g_combat.cpp:G_MakeTeamVulnerable": {
-        "reason": "Remove protected status after the scripted friendly death condition.",
-        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
-        "disposition": "new",
-        "proposal": "mission.guilt-deadline"
-      },
       "game/g_combat.cpp:OnSameTeam": {
         "reason": "Evaluate actor teams and nonclient damage protection independently of multiplayer teams.",
         "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
@@ -4627,12 +4285,6 @@
         "disposition": "new",
         "proposal": "combat.accuracy"
       },
-      "game/g_combat.cpp:G_TrackWeaponUsage": {
-        "reason": "Credit damage plus a kill bonus to the weapon inferred from inflictor or means of death.",
-        "evidence": "jkx-combat-source-inventory.md#weapon-statistics-discovery",
-        "disposition": "new",
-        "proposal": "systems.weapon-damage-stats"
-      },
       "game/g_client.cpp:respawn": {
         "reason": "Native single-player death controls request session recovery after the respawn delay.",
         "evidence": "jkx-combat-source-inventory.md#client-death-and-team-discovery",
@@ -4650,12 +4302,6 @@
         "evidence": "jkx-combat-source-inventory.md#client-rig-discovery",
         "disposition": "supporting",
         "parent": "saber.blade"
-      },
-      "game/g_client.cpp:G_ReloadSaberData": {
-        "reason": "Reparse independently named hilts and refresh runtime equipment.",
-        "evidence": "jkx-combat-source-inventory.md#client-rig-discovery",
-        "disposition": "new",
-        "proposal": "saber.hilt-reload"
       },
       "game/g_client.cpp:G_SetSkin": {
         "reason": "Apply modular skins and Hoth-specific substitutions to the Academy player.",
@@ -4714,12 +4360,6 @@
         "reason": "Check surface pitch and roll for bodies and objects against each caller and its origin correction.",
         "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
       },
-      "game/NPC_combat.cpp:G_SetEnemy": {
-        "disposition": "new",
-        "proposal": "npc.enemy-assignment",
-        "reason": "Review enemy assignment, target eligibility and replacement side effects before equating native SetEnemy with Raven.",
-        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
-      },
       "game/NPC_combat.cpp:NPC_FreeCombatPoint": {
         "disposition": "supporting",
         "parent": "npc.reserve",
@@ -4767,18 +4407,6 @@
         "reason": "Troop maintenance and exit support Academy formations independently of ordinary squad membership.",
         "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
       },
-      "game/g_navigator.cpp:NAV::DecayDangerSenses": {
-        "disposition": "new",
-        "proposal": "npc.route-danger",
-        "reason": "Review actor-local route danger decay and its effect on subsequent path selection.",
-        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
-      },
-      "game/g_navigator.cpp:NAV::WayEdgesNowClear": {
-        "disposition": "new",
-        "proposal": "npc.route-clearance",
-        "reason": "Verify when formerly blocked edges become usable after their blocking entity clears.",
-        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
-      },
       "game/AI_Rancor.cpp:Rancor_DropVictim": {
         "disposition": "supporting",
         "parent": "npc.specialist-rancor",
@@ -4788,12 +4416,6 @@
       "game/AI_Utils.cpp:AI_GroupMemberKilled": {
         "disposition": "excluded",
         "reason": "Academy SP leaves this particular death callback empty. Group maintenance elsewhere remains in scope.",
-        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
-      },
-      "game/NPC_senses.cpp:G_FindLocalInterestPoint": {
-        "disposition": "new",
-        "proposal": "npc.interest-gaze",
-        "reason": "Review nearest visible local interest selection and the resulting gaze independently of scripted look orders.",
         "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
       },
       "game/NPC_senses.cpp:InFront": {
@@ -4807,12 +4429,6 @@
         "reason": "Target identity and expiry support look orders. Academy MP additionally checks held state.",
         "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
       },
-      "game/AI_Mark1.cpp:Mark1_die": {
-        "disposition": "new",
-        "proposal": "npc.mark1-death",
-        "reason": "Check Mark I death animation and randomized sound selection independently of component failure.",
-        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
-      },
       "game/FighterNPC.cpp:Eject": {
         "disposition": "supporting",
         "parent": "vehicle.boarding",
@@ -4823,18 +4439,6 @@
         "disposition": "new",
         "proposal": "vehicle.fighter-landing",
         "reason": "Determine when landing surface and speed allow the fighter to count as landed.",
-        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
-      },
-      "game/NPC_stats.cpp:G_LoadAnimFileSet": {
-        "disposition": "new",
-        "proposal": "npc.animation-library",
-        "reason": "Resolve actor animation configuration from model skeleton and Academy character substitution.",
-        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
-      },
-      "game/AI_GalakMech.cpp:Pilot_ActivePilotCount": {
-        "disposition": "new",
-        "proposal": "mission.pilot-quota",
-        "reason": "Check active pilot count at trigger admission against the autonomous pilot cap.",
         "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
       },
       "game/AI_Wampa.cpp:Wampa_DropVictim": {
@@ -4895,12 +4499,6 @@
         "reason": "Only caller is disabled in bg_pangles.cpp while ragdoll changes are pending.",
         "evidence": "jkx-weapon-source-inventory.md#equipment-utility-discovery"
       },
-      "game/wp_saberLoad.cpp:WP_BreakSaber": {
-        "disposition": "new",
-        "reason": "Replace a qualified NPC hilt after blade damage to the weapon surface. A broken parry is a different result.",
-        "evidence": "jkx-weapon-source-inventory.md#equipment-utility-discovery",
-        "proposal": "saber.hilt-break"
-      },
       "game/bg_pangles.cpp:PM_AdjustAnglesToGripper": {
         "disposition": "supporting",
         "reason": "Rewrite pitch and yaw toward the enemy even when a view entity owns the camera.",
@@ -4942,12 +4540,6 @@
         "reason": "End chest effects on healing cleanup or death.",
         "evidence": "jkx-weapon-source-inventory.md#equipment-utility-discovery",
         "parent": "force.heal"
-      },
-      "game/wp_saberLoad.cpp:WP_SaberParseParms": {
-        "disposition": "new",
-        "reason": "Resolve named saber blocks with defaults, color preservation and keyword dispatch.",
-        "evidence": "jkx-weapon-source-inventory.md#equipment-utility-discovery",
-        "proposal": "saber.profile-parse"
       }
     },
     "jk3mp": {
@@ -5305,24 +4897,6 @@
         "disposition": "supporting",
         "parent": "weapon.missile-impact",
         "reason": "Reflect the incident velocity at trace time with weapon-specific damping and stop conditions. Native collision alone cannot prove matching thresholds.",
-        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
-      },
-      "game/g_missile.c:G_RunStuckMissile": {
-        "disposition": "new",
-        "proposal": "weapon.stuck-support",
-        "reason": "A damageable embedded missile can be destroyed by translating or rotating support. Compare a moving door and a stationary wall.",
-        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
-      },
-      "game/g_missile.c:G_MissileBounceEffect": {
-        "disposition": "new",
-        "proposal": "weapon.ricochet-fx",
-        "reason": "Weapon-specific bounce and reflection effects can fire before termination. Distinguish wall and blade impacts.",
-        "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
-      },
-      "game/g_missile.c:G_DeflectMissile": {
-        "disposition": "new",
-        "proposal": "saber.missile-deflection",
-        "reason": "Deflection redirects velocity and changes owner under weapon-specific exceptions. Flight reflection is only one possible caller.",
         "evidence": "jkx-player-source-inventory.md#native-mover-and-object-discovery"
       },
       "game/bg_pmove.c:PM_SetMovementDir": {
@@ -5944,12 +5518,6 @@
         "disposition": "new",
         "proposal": "modes.private-duel"
       },
-      "game/g_cmds.c:Cmd_ToggleSaber_f": {
-        "reason": "Holster input has flight, grip and weapon gates independent of replicating saber visibility.",
-        "evidence": "jkx-modes-source-inventory.md#match-lifecycle-discovery",
-        "disposition": "new",
-        "proposal": "saber.mp-toggle"
-      },
       "game/g_team.c:OtherTeam": {
         "reason": "Opposing team selection supports carrier defense and flag scoring.",
         "evidence": "jkx-modes-source-inventory.md#team-and-flag-discovery",
@@ -6027,17 +5595,6 @@
         "reason": "Per-entity timer cleanup before slot reuse. Verify all actor deadline resets separately.",
         "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery",
         "parent": "systems.lifetime"
-      },
-      "game/g_cvar.c:G_UpdateCvars": {
-        "disposition": "unresolved",
-        "reason": "Direct cvar reads do not cover on-change callbacks or replicated server change announcements.",
-        "evidence": "jkx-systems-source-inventory.md#serialization-and-support-discovery"
-      },
-      "game/g_active.c:ClientEndFrame": {
-        "disposition": "new",
-        "proposal": "systems.client-end-frame",
-        "reason": "World effects, damage feedback and the final health view have observable ordering. MP adds a spectator branch before player updates.",
-        "evidence": "jkx-player-source-inventory.md#native-active-client-discovery"
       },
       "game/bg_misc.c:BG_PlayerStateToEntityState": {
         "disposition": "supporting",
@@ -6153,18 +5710,6 @@
         "reason": "A loose item can fall, bounce or be removed at a no-drop surface. Verify the actual converted pickup class before assigning Q4 rigid motion.",
         "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
       },
-      "game/bg_misc.c:BG_EvaluateTrajectory": {
-        "disposition": "new",
-        "proposal": "systems.trajectory-sampling",
-        "reason": "Evaluate position and derivative at a requested time, including gravity and bounded motion. Check each Q4 consumer before assuming one physics path replaces all trajectory types.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
-      "game/bg_misc.c:BG_EvaluateTrajectoryDelta": {
-        "disposition": "new",
-        "proposal": "systems.trajectory-sampling",
-        "reason": "Evaluate position and derivative at a requested time, including gravity and bounded motion. Check each Q4 consumer before assuming one physics path replaces all trajectory types.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
       "game/g_active.c:DoImpact": {
         "disposition": "new",
         "proposal": "player.collision-impact",
@@ -6187,24 +5732,6 @@
         "disposition": "new",
         "proposal": "world.item-launch",
         "reason": "Launch a dropped pickup relative to actor yaw with a random vertical contribution. Q4 accepts explicit velocity or chooses a random throw.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
-      "game/g_active.c:NPC_Accelerate": {
-        "disposition": "new",
-        "proposal": "npc.desired-speed",
-        "reason": "Derive desired walk or run speed from NPC stats and class, then approach it with authored acceleration. Keep gait clip selection separate.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
-      "game/g_active.c:NPC_GetRunSpeed": {
-        "disposition": "new",
-        "proposal": "npc.desired-speed",
-        "reason": "Derive desired walk or run speed from NPC stats and class, then approach it with authored acceleration. Keep gait clip selection separate.",
-        "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
-      },
-      "game/g_active.c:NPC_GetWalkSpeed": {
-        "disposition": "new",
-        "proposal": "npc.desired-speed",
-        "reason": "Derive desired walk or run speed from NPC stats and class, then approach it with authored acceleration. Keep gait clip selection separate.",
         "evidence": "jkx-player-source-inventory.md#native-active-motion-discovery"
       },
       "game/bg_misc.c:vectoyaw": {
@@ -6242,18 +5769,6 @@
         "reason": "Resolve rider linkage and vehicle spawn separately from occupancy. SP uses the pilot while MP also counts passengers.",
         "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
       },
-      "game/g_items.c:Jetpack_Off": {
-        "disposition": "new",
-        "proposal": "weapon.mp-jetpack",
-        "reason": "Toggle and force off jetpack flight with command deadlines, health and resource checks. NPC flight cannot establish player holdable support.",
-        "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
-      },
-      "game/g_items.c:ItemUse_Jetpack": {
-        "disposition": "new",
-        "proposal": "weapon.mp-jetpack",
-        "reason": "Toggle and force off jetpack flight with command deadlines, health and resource checks. NPC flight cannot establish player holdable support.",
-        "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
-      },
       "game/g_active.c:G_HeldByMonster": {
         "disposition": "supporting",
         "parent": "npc.specialist-rancor",
@@ -6266,28 +5781,10 @@
         "reason": "Activate a personal seeker and set its lifetime. Academy Siege also allows a remote NPC branch.",
         "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
       },
-      "game/g_items.c:ItemUse_Shield": {
-        "disposition": "new",
-        "proposal": "weapon.portable-shield",
-        "reason": "Delegate shield placement to the deployment path. Compare blocked placement and retention on failure.",
-        "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
-      },
       "game/g_vehicles.c:StartDeathDelay": {
         "disposition": "new",
         "proposal": "vehicle.death-delay",
         "reason": "Schedule destruction from an override or profile delay. JKX SP has immediate animal and legacy walker branches.",
-        "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
-      },
-      "game/g_items.c:ItemUse_MedPack_Big": {
-        "disposition": "new",
-        "proposal": "weapon.large-medpack",
-        "reason": "The Academy large medpack requests 50 health. Compare the separate 25-health standard MP medpack and cap both at maximum health.",
-        "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
-      },
-      "game/g_items.c:ItemUse_UseEWeb": {
-        "disposition": "new",
-        "proposal": "weapon.mp-eweb",
-        "reason": "Deployment and retrieval depend on E-Web cooldown, weapon time and Force hand state. Existing map emplacements cannot qualify the holdable.",
         "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
       },
       "game/g_spawn.c:G_CallSpawn": {
@@ -6607,24 +6104,6 @@
         "disposition": "new",
         "proposal": "combat.death-drops"
       },
-      "game/g_combat.c:G_CheckVictoryScript": {
-        "reason": "Try the winner victory behavior before default speech or combat reactions.",
-        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
-        "disposition": "new",
-        "proposal": "mission.victory-callback"
-      },
-      "game/g_combat.c:G_DeathAlert": {
-        "reason": "Select nearby allies to acquire the attacker after a death, separate from general alerts.",
-        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
-        "disposition": "new",
-        "proposal": "npc.death-alert"
-      },
-      "game/g_combat.c:G_AlertTeam": {
-        "reason": "Select nearby allies to acquire the attacker after a death, separate from general alerts.",
-        "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
-        "disposition": "new",
-        "proposal": "npc.death-alert"
-      },
       "game/g_combat.c:LookAtKiller": {
         "reason": "Native death view chooses the attacker, then inflictor, then current facing for yaw.",
         "evidence": "jkx-combat-source-inventory.md#lethal-hit-discovery",
@@ -6665,12 +6144,6 @@
         "evidence": "jkx-combat-source-inventory.md#weapon-statistics-discovery",
         "disposition": "supporting",
         "parent": "weapon.missile-impact"
-      },
-      "game/g_weapon.c:RemoveDetpacks": {
-        "reason": "Discard deployed charges by owner without scheduling a detonation.",
-        "evidence": "jkx-combat-source-inventory.md#weapon-statistics-discovery",
-        "disposition": "new",
-        "proposal": "weapon.detpack-cleanup"
       },
       "game/g_client.c:ThrowSaberToAttacker": {
         "reason": "Locate the current holder and transfer the mode saber on death independently of ordinary throws.",
@@ -6807,12 +6280,6 @@
         "reason": "Check surface pitch and roll for bodies and objects against each caller and its origin correction.",
         "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
       },
-      "game/NPC_combat.c:G_SetEnemy": {
-        "disposition": "new",
-        "proposal": "npc.enemy-assignment",
-        "reason": "Review enemy assignment, target eligibility and replacement side effects before equating native SetEnemy with Raven.",
-        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
-      },
       "game/NPC_combat.c:NPC_FreeCombatPoint": {
         "disposition": "supporting",
         "parent": "npc.reserve",
@@ -6843,28 +6310,10 @@
         "reason": "Q4 resolves the reachable navigation area at a player position on demand. This replaces waypoint lookup only, excluding NPC activation policy.",
         "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
       },
-      "game/NPC_AI_Jedi.c:Boba_FlyStop": {
-        "disposition": "new",
-        "proposal": "npc.mp-flight-stop",
-        "reason": "Audit MP Boba gravity restoration, flight timers and looping sound on stopping flight.",
-        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
-      },
       "game/NPC_AI_Rancor.c:Rancor_DropVictim": {
         "disposition": "supporting",
         "parent": "npc.specialist-rancor",
         "reason": "Victim release restores held state and target ownership during Rancor interactions.",
-        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
-      },
-      "game/NPC_AI_Utils.c:AI_GroupMemberKilled": {
-        "disposition": "new",
-        "proposal": "npc.officer-loss",
-        "reason": "Check rank-dependent group morale and retreat decisions after a member dies.",
-        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
-      },
-      "game/NPC_senses.c:G_FindLocalInterestPoint": {
-        "disposition": "new",
-        "proposal": "npc.interest-gaze",
-        "reason": "Review nearest visible local interest selection and the resulting gaze independently of scripted look orders.",
         "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
       },
       "game/NPC_senses.c:InFront": {
@@ -7370,6 +6819,447 @@
       "definitions": {
         "jk2mp": [
           "cgame/cg_servercmds.c:CG_PlayBufferedVoiceChats"
+        ]
+      }
+    },
+    "mission.guilt-deadline": {
+      "target": "mission.guilt-deadline",
+      "reference": "jkx-mission-source-inventory.md#scope-mission-guilt-deadline",
+      "definitions": {
+        "jk2sp": [
+          "game/g_main.cpp:G_CheckEndLevelTimers",
+          "game/g_combat.cpp:G_MakeTeamVulnerable"
+        ],
+        "jk3sp": [
+          "game/g_main.cpp:G_CheckEndLevelTimers",
+          "game/g_combat.cpp:G_MakeTeamVulnerable"
+        ]
+      }
+    },
+    "mission.key-drop": {
+      "target": "mission.key-drop",
+      "reference": "jkx-mission-source-inventory.md#scope-mission-key-drop",
+      "definitions": {
+        "jk2sp": [
+          "game/g_combat.cpp:G_DropKey"
+        ],
+        "jk3sp": [
+          "game/g_combat.cpp:G_DropKey"
+        ]
+      }
+    },
+    "mission.pilot-quota": {
+      "target": "mission.pilot-quota",
+      "reference": "jkx-mission-source-inventory.md#scope-mission-pilot-quota",
+      "definitions": {
+        "jk3sp": [
+          "game/AI_GalakMech.cpp:Pilot_ActivePilotCount"
+        ]
+      }
+    },
+    "mission.victory-callback": {
+      "target": "mission.victory-callback",
+      "reference": "jkx-mission-source-inventory.md#scope-mission-victory-callback",
+      "definitions": {
+        "jk2sp": [
+          "game/g_combat.cpp:G_CheckVictoryScript"
+        ],
+        "jk3sp": [
+          "game/g_combat.cpp:G_CheckVictoryScript"
+        ],
+        "jk3mp": [
+          "game/g_combat.c:G_CheckVictoryScript"
+        ]
+      }
+    },
+    "npc.alert-renewal": {
+      "target": "npc.alert-renewal",
+      "reference": "jkx-npc-source-inventory.md#scope-npc-alert-renewal",
+      "definitions": {
+        "jk2sp": [
+          "game/g_main.cpp:G_CheckSpecialPersistentEvents"
+        ],
+        "jk3sp": [
+          "game/g_main.cpp:G_CheckSpecialPersistentEvents"
+        ]
+      }
+    },
+    "npc.animation-library": {
+      "target": "npc.animation-library",
+      "reference": "jkx-npc-source-inventory.md#scope-npc-animation-library",
+      "definitions": {
+        "jk2sp": [
+          "game/NPC_stats.cpp:G_LoadAnimFileSet"
+        ],
+        "jk3sp": [
+          "game/NPC_stats.cpp:G_LoadAnimFileSet"
+        ]
+      }
+    },
+    "npc.death-alert": {
+      "target": "npc.death-alert",
+      "reference": "jkx-npc-source-inventory.md#scope-npc-death-alert",
+      "definitions": {
+        "jk2sp": [
+          "game/g_combat.cpp:G_DeathAlert",
+          "game/g_combat.cpp:G_AlertTeam"
+        ],
+        "jk3sp": [
+          "game/g_combat.cpp:G_DeathAlert",
+          "game/g_combat.cpp:G_AlertTeam"
+        ],
+        "jk3mp": [
+          "game/g_combat.c:G_DeathAlert",
+          "game/g_combat.c:G_AlertTeam"
+        ]
+      }
+    },
+    "npc.desired-speed": {
+      "target": "npc.desired-speed",
+      "reference": "jkx-npc-source-inventory.md#scope-npc-desired-speed",
+      "definitions": {
+        "jk2sp": [
+          "game/g_active.cpp:NPC_Accelerate",
+          "game/g_active.cpp:NPC_GetRunSpeed",
+          "game/g_active.cpp:NPC_GetWalkSpeed"
+        ],
+        "jk3sp": [
+          "game/g_active.cpp:NPC_Accelerate",
+          "game/g_active.cpp:NPC_GetRunSpeed",
+          "game/g_active.cpp:NPC_GetWalkSpeed",
+          "game/g_active.cpp:ClientAlterSpeed"
+        ],
+        "jk3mp": [
+          "game/g_active.c:NPC_Accelerate",
+          "game/g_active.c:NPC_GetRunSpeed",
+          "game/g_active.c:NPC_GetWalkSpeed"
+        ]
+      }
+    },
+    "npc.enemy-assignment": {
+      "target": "npc.enemy-assignment",
+      "reference": "jkx-npc-source-inventory.md#scope-npc-enemy-assignment",
+      "definitions": {
+        "jk2sp": [
+          "game/NPC_combat.cpp:G_SetEnemy"
+        ],
+        "jk3sp": [
+          "game/NPC_combat.cpp:G_SetEnemy"
+        ],
+        "jk3mp": [
+          "game/NPC_combat.c:G_SetEnemy"
+        ]
+      }
+    },
+    "npc.interest-gaze": {
+      "target": "npc.interest-gaze",
+      "reference": "jkx-npc-source-inventory.md#scope-npc-interest-gaze",
+      "definitions": {
+        "jk2sp": [
+          "game/NPC_senses.cpp:G_FindLocalInterestPoint"
+        ],
+        "jk3sp": [
+          "game/NPC_senses.cpp:G_FindLocalInterestPoint"
+        ],
+        "jk3mp": [
+          "game/NPC_senses.c:G_FindLocalInterestPoint"
+        ]
+      }
+    },
+    "npc.mark1-death": {
+      "target": "npc.mark1-death",
+      "reference": "jkx-npc-source-inventory.md#scope-npc-mark1-death",
+      "definitions": {
+        "jk2sp": [
+          "game/AI_Mark1.cpp:Mark1_die"
+        ],
+        "jk3sp": [
+          "game/AI_Mark1.cpp:Mark1_die"
+        ]
+      }
+    },
+    "npc.match-player-weapon": {
+      "target": "npc.match-player-weapon",
+      "reference": "jkx-npc-source-inventory.md#scope-npc-match-player-weapon",
+      "definitions": {
+        "jk2sp": [
+          "game/g_active.cpp:G_NPCMunroMatchPlayerWeapon"
+        ],
+        "jk3sp": [
+          "game/g_active.cpp:G_NPCMunroMatchPlayerWeapon"
+        ]
+      }
+    },
+    "npc.mp-flight-stop": {
+      "target": "npc.mp-flight-stop",
+      "reference": "jkx-npc-source-inventory.md#scope-npc-mp-flight-stop",
+      "definitions": {
+        "jk3mp": [
+          "game/NPC_AI_Jedi.c:Boba_FlyStop"
+        ]
+      }
+    },
+    "npc.officer-loss": {
+      "target": "npc.officer-loss",
+      "reference": "jkx-npc-source-inventory.md#scope-npc-officer-loss",
+      "definitions": {
+        "jk2sp": [
+          "game/AI_Utils.cpp:AI_GroupMemberKilled"
+        ],
+        "jk3mp": [
+          "game/NPC_AI_Utils.c:AI_GroupMemberKilled"
+        ]
+      }
+    },
+    "npc.route-clearance": {
+      "target": "npc.route-clearance",
+      "reference": "jkx-npc-source-inventory.md#scope-npc-route-clearance",
+      "definitions": {
+        "jk3sp": [
+          "game/g_navigator.cpp:NAV::WayEdgesNowClear"
+        ]
+      }
+    },
+    "npc.route-danger": {
+      "target": "npc.route-danger",
+      "reference": "jkx-npc-source-inventory.md#scope-npc-route-danger",
+      "definitions": {
+        "jk3sp": [
+          "game/g_navigator.cpp:NAV::DecayDangerSenses"
+        ]
+      }
+    },
+    "saber.hilt-break": {
+      "target": "saber.hilt-break",
+      "reference": "jkx-saber-source-inventory.md#scope-saber-hilt-break",
+      "definitions": {
+        "jk3sp": [
+          "game/wp_saberLoad.cpp:WP_BreakSaber"
+        ]
+      }
+    },
+    "saber.hilt-reload": {
+      "target": "saber.hilt-reload",
+      "reference": "jkx-saber-source-inventory.md#scope-saber-hilt-reload",
+      "definitions": {
+        "jk3sp": [
+          "game/g_client.cpp:G_ReloadSaberData"
+        ]
+      }
+    },
+    "saber.missile-deflection": {
+      "target": "saber.missile-deflection",
+      "reference": "jkx-saber-source-inventory.md#scope-saber-missile-deflection",
+      "definitions": {
+        "jk2mp": [
+          "game/g_missile.c:G_DeflectMissile"
+        ],
+        "jk3mp": [
+          "game/g_missile.c:G_DeflectMissile"
+        ]
+      }
+    },
+    "saber.mp-toggle": {
+      "target": "saber.mp-toggle",
+      "reference": "jkx-saber-source-inventory.md#scope-saber-mp-toggle",
+      "definitions": {
+        "jk2mp": [
+          "game/g_cmds.c:Cmd_ToggleSaber_f"
+        ],
+        "jk3mp": [
+          "game/g_cmds.c:Cmd_ToggleSaber_f"
+        ]
+      }
+    },
+    "saber.profile-parse": {
+      "target": "saber.profile-parse",
+      "reference": "jkx-saber-source-inventory.md#scope-saber-profile-parse",
+      "definitions": {
+        "jk3sp": [
+          "game/wp_saberLoad.cpp:WP_SaberParseParms"
+        ]
+      }
+    },
+    "systems.campaign-start": {
+      "target": "systems.campaign-start",
+      "reference": "jkx-systems-source-inventory.md#scope-systems-campaign-start",
+      "definitions": {
+        "jk2sp": [
+          "game/g_client.cpp:SelectSpawnPoint",
+          "game/g_client.cpp:SpotWouldTelefrag"
+        ],
+        "jk3sp": [
+          "game/g_client.cpp:SelectSpawnPoint",
+          "game/g_client.cpp:SpotWouldTelefrag"
+        ]
+      }
+    },
+    "systems.client-end-frame": {
+      "target": "systems.client-end-frame",
+      "reference": "jkx-systems-source-inventory.md#scope-systems-client-end-frame",
+      "definitions": {
+        "jk2sp": [
+          "game/g_active.cpp:ClientEndFrame"
+        ],
+        "jk2mp": [
+          "game/g_active.c:ClientEndFrame"
+        ],
+        "jk3sp": [
+          "game/g_active.cpp:ClientEndFrame"
+        ],
+        "jk3mp": [
+          "game/g_active.c:ClientEndFrame"
+        ]
+      }
+    },
+    "systems.server-cvar-change": {
+      "target": "systems.server-cvar-change",
+      "reference": "jkx-systems-source-inventory.md#scope-systems-server-cvar-change",
+      "definitions": {
+        "jk2mp": [
+          "game/g_main.c:G_UpdateCvars"
+        ]
+      }
+    },
+    "systems.trajectory-sampling": {
+      "target": "systems.trajectory-sampling",
+      "reference": "jkx-systems-source-inventory.md#scope-systems-trajectory-sampling",
+      "definitions": {
+        "jk2sp": [
+          "game/bg_misc.cpp:EvaluateTrajectory",
+          "game/bg_misc.cpp:EvaluateTrajectoryDelta"
+        ],
+        "jk2mp": [
+          "game/bg_misc.c:BG_EvaluateTrajectory",
+          "game/bg_misc.c:BG_EvaluateTrajectoryDelta"
+        ],
+        "jk3sp": [
+          "game/bg_misc.cpp:EvaluateTrajectory",
+          "game/bg_misc.cpp:EvaluateTrajectoryDelta"
+        ],
+        "jk3mp": [
+          "game/bg_misc.c:BG_EvaluateTrajectory",
+          "game/bg_misc.c:BG_EvaluateTrajectoryDelta"
+        ]
+      }
+    },
+    "systems.weapon-damage-stats": {
+      "target": "systems.weapon-damage-stats",
+      "reference": "jkx-systems-source-inventory.md#scope-systems-weapon-damage-stats",
+      "definitions": {
+        "jk2sp": [
+          "game/g_combat.cpp:G_TrackWeaponUsage"
+        ],
+        "jk3sp": [
+          "game/g_combat.cpp:G_TrackWeaponUsage"
+        ]
+      }
+    },
+    "systems.weapon-use-time": {
+      "target": "systems.weapon-use-time",
+      "reference": "jkx-systems-source-inventory.md#scope-systems-weapon-use-time",
+      "definitions": {
+        "jk2sp": [
+          "game/g_active.cpp:ClientTimerActions"
+        ],
+        "jk3sp": [
+          "game/g_active.cpp:ClientTimerActions"
+        ]
+      }
+    },
+    "weapon.detpack-cleanup": {
+      "target": "weapon.detpack-cleanup",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-detpack-cleanup",
+      "definitions": {
+        "jk3mp": [
+          "game/g_weapon.c:RemoveDetpacks"
+        ]
+      }
+    },
+    "weapon.large-medpack": {
+      "target": "weapon.large-medpack",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-large-medpack",
+      "definitions": {
+        "jk3mp": [
+          "game/g_items.c:ItemUse_MedPack_Big"
+        ]
+      }
+    },
+    "weapon.mp-eweb": {
+      "target": "weapon.mp-eweb",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-mp-eweb",
+      "definitions": {
+        "jk3mp": [
+          "game/g_items.c:ItemUse_UseEWeb"
+        ]
+      }
+    },
+    "weapon.mp-jetpack": {
+      "target": "weapon.mp-jetpack",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-mp-jetpack",
+      "definitions": {
+        "jk3mp": [
+          "game/g_items.c:Jetpack_Off",
+          "game/g_items.c:ItemUse_Jetpack"
+        ]
+      }
+    },
+    "weapon.portable-shield": {
+      "target": "weapon.portable-shield",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-portable-shield",
+      "definitions": {
+        "jk2mp": [
+          "game/g_items.c:ItemUse_Shield"
+        ],
+        "jk3mp": [
+          "game/g_items.c:ItemUse_Shield"
+        ]
+      }
+    },
+    "weapon.ricochet-fx": {
+      "target": "weapon.ricochet-fx",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-ricochet-fx",
+      "definitions": {
+        "jk2sp": [
+          "game/g_missile.cpp:G_MissileBounceEffect",
+          "game/g_missile.cpp:G_MissileReflectEffect"
+        ],
+        "jk3sp": [
+          "game/g_missile.cpp:G_MissileBounceEffect",
+          "game/g_missile.cpp:G_MissileReflectEffect"
+        ],
+        "jk3mp": [
+          "game/g_missile.c:G_MissileBounceEffect"
+        ]
+      }
+    },
+    "weapon.rolling-missile": {
+      "target": "weapon.rolling-missile",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-rolling-missile",
+      "definitions": {
+        "jk2sp": [
+          "game/g_missile.cpp:G_RollMissile"
+        ],
+        "jk3sp": [
+          "game/g_missile.cpp:G_RollMissile"
+        ]
+      }
+    },
+    "weapon.stuck-support": {
+      "target": "weapon.stuck-support",
+      "reference": "jkx-weapon-source-inventory.md#scope-weapon-stuck-support",
+      "definitions": {
+        "jk2sp": [
+          "game/g_missile.cpp:G_RunStuckMissile"
+        ],
+        "jk2mp": [
+          "game/g_missile.c:G_RunStuckMissile"
+        ],
+        "jk3sp": [
+          "game/g_missile.cpp:G_RunStuckMissile"
+        ],
+        "jk3mp": [
+          "game/g_missile.c:G_RunStuckMissile"
         ]
       }
     }
@@ -956008,6 +955898,2232 @@
             "behavior": "pending"
           },
           "excluded": "Academy MP voice sound lookup lacks the Outcast one-second buffer drain."
+        }
+      }
+    },
+    {
+      "id": "mission.guilt-deadline",
+      "area": "mission",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Resolve the delayed penalty for killing a protected ally"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-mission-source-inventory.md#scope-mission-guilt-deadline",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_main.cpp:G_CheckEndLevelTimers",
+            "game/g_combat.cpp:G_MakeTeamVulnerable"
+          ],
+          "notes": "Expired guilt timer can kill the player, stop scripting, delay respawn and expose the team. Remove protected status after the scripted friendly death condition.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-mission-source-inventory.md#scope-mission-guilt-deadline",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Multiplayer team penalties have no campaign guilt deadline."
+        },
+        "jk3sp": {
+          "reference": "jkx-mission-source-inventory.md#scope-mission-guilt-deadline",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_main.cpp:G_CheckEndLevelTimers",
+            "game/g_combat.cpp:G_MakeTeamVulnerable"
+          ],
+          "notes": "Expired guilt timer can kill the player, stop scripting, delay respawn and expose the team. Remove protected status after the scripted friendly death condition.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-mission-source-inventory.md#scope-mission-guilt-deadline",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Multiplayer team penalties have no campaign guilt deadline."
+        }
+      }
+    },
+    {
+      "id": "mission.key-drop",
+      "area": "mission",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Transfer mission key identity to a stationary drop"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-mission-source-inventory.md#scope-mission-key-drop",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.cpp:G_DropKey"
+          ],
+          "notes": "Distinguish goodie and security key creation, stopped motion and transfer of key identity.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-mission-source-inventory.md#scope-mission-key-drop",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Match pickups do not transfer the SP security-key target."
+        },
+        "jk3sp": {
+          "reference": "jkx-mission-source-inventory.md#scope-mission-key-drop",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.cpp:G_DropKey"
+          ],
+          "notes": "Distinguish goodie and security key creation, stopped motion and transfer of key identity.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-mission-source-inventory.md#scope-mission-key-drop",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Match pickups do not transfer the SP security-key target."
+        }
+      }
+    },
+    {
+      "id": "mission.pilot-quota",
+      "area": "mission",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Limit trigger admission by active pilot count"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-mission-source-inventory.md#scope-mission-pilot-quota",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Only Academy SP admits pilots through this campaign trigger."
+        },
+        "jk2mp": {
+          "reference": "jkx-mission-source-inventory.md#scope-mission-pilot-quota",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Only Academy SP admits pilots through this campaign trigger."
+        },
+        "jk3sp": {
+          "reference": "jkx-mission-source-inventory.md#scope-mission-pilot-quota",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_GalakMech.cpp:Pilot_ActivePilotCount"
+          ],
+          "notes": "Check active pilot count at trigger admission against the autonomous pilot cap.",
+          "classification": "exclusive",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/AI_GalakMech.cpp:Pilot_ActivePilotCount"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-mission-source-inventory.md#scope-mission-pilot-quota",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Only Academy SP admits pilots through this campaign trigger."
+        }
+      }
+    },
+    {
+      "id": "mission.victory-callback",
+      "area": "mission",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Offer the kill to the victory script before default reactions"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-mission-source-inventory.md#scope-mission-victory-callback",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.cpp:G_CheckVictoryScript"
+          ],
+          "notes": "Try the winner victory behavior before default speech or combat reactions.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-mission-source-inventory.md#scope-mission-victory-callback",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP lacks the scripted NPC victory callback."
+        },
+        "jk3sp": {
+          "reference": "jkx-mission-source-inventory.md#scope-mission-victory-callback",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.cpp:G_CheckVictoryScript"
+          ],
+          "notes": "Try the winner victory behavior before default speech or combat reactions.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-mission-source-inventory.md#scope-mission-victory-callback",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.c:G_CheckVictoryScript"
+          ],
+          "notes": "Try the winner victory behavior before default speech or combat reactions.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "npc.alert-renewal",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Republish persistent threats after alert clearing"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-alert-renewal",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_main.cpp:G_CheckSpecialPersistentEvents"
+          ],
+          "notes": "Danger from a settled thermal, pushed objects and active saber sight must survive clearing the alert pool.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-alert-renewal",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "The MP frame path lacks this SP persistent-event refresh pass."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-alert-renewal",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_main.cpp:G_CheckSpecialPersistentEvents"
+          ],
+          "notes": "Danger from a settled thermal, pushed objects and active saber sight must survive clearing the alert pool.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-alert-renewal",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "The MP frame path lacks this SP persistent-event refresh pass."
+        }
+      }
+    },
+    {
+      "id": "npc.animation-library",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Bind an NPC animation library to its skeleton"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-animation-library",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC_stats.cpp:G_LoadAnimFileSet"
+          ],
+          "notes": "Resolve actor animation configuration from model skeleton and Academy character substitution.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-animation-library",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP lacks the campaign NPC behavior path."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-animation-library",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC_stats.cpp:G_LoadAnimFileSet"
+          ],
+          "notes": "Resolve actor animation configuration from model skeleton and Academy character substitution.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-animation-library",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC_stats.c:G_ParseAnimFileSet"
+          ],
+          "notes": "G_ParseAnimFileSet supplies the actor configuration filename to BG_ParseAnimationFile.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "npc.death-alert",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Recruit nearby allies against a killer"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-death-alert",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.cpp:G_DeathAlert",
+            "game/g_combat.cpp:G_AlertTeam"
+          ],
+          "notes": "Select nearby allies to acquire the attacker after a death, separate from general alerts.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-death-alert",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP lacks the campaign NPC behavior path."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-death-alert",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.cpp:G_DeathAlert",
+            "game/g_combat.cpp:G_AlertTeam"
+          ],
+          "notes": "Select nearby allies to acquire the attacker after a death, separate from general alerts.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-death-alert",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.c:G_DeathAlert",
+            "game/g_combat.c:G_AlertTeam"
+          ],
+          "notes": "Select nearby allies to acquire the attacker after a death, separate from general alerts.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "npc.desired-speed",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Approach the requested NPC gait speed"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-desired-speed",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.cpp:NPC_Accelerate",
+            "game/g_active.cpp:NPC_GetRunSpeed",
+            "game/g_active.cpp:NPC_GetWalkSpeed"
+          ],
+          "notes": "Derive desired walk or run speed from NPC stats and class, then approach it with authored acceleration. Keep gait clip selection separate.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-desired-speed",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP lacks the campaign NPC behavior path."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-desired-speed",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.cpp:NPC_Accelerate",
+            "game/g_active.cpp:NPC_GetRunSpeed",
+            "game/g_active.cpp:NPC_GetWalkSpeed",
+            "game/g_active.cpp:ClientAlterSpeed"
+          ],
+          "notes": "Derive desired walk or run speed from NPC stats and class, then approach it with authored acceleration. Keep gait clip selection separate. Academy branches on NPC and vehicle movement before scaling desired speed. Player-specific restrictions need a separate comparison.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-desired-speed",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.c:NPC_Accelerate",
+            "game/g_active.c:NPC_GetRunSpeed",
+            "game/g_active.c:NPC_GetWalkSpeed"
+          ],
+          "notes": "Derive desired walk or run speed from NPC stats and class, then approach it with authored acceleration. Keep gait clip selection separate.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "npc.enemy-assignment",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Apply enemy replacement and its side effects"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-enemy-assignment",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC_combat.cpp:G_SetEnemy"
+          ],
+          "notes": "Review enemy assignment, target eligibility and replacement side effects before equating native SetEnemy with Raven.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-enemy-assignment",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP G_SetEnemy in g_items.c belongs to deployable turret targeting and does not run the NPC replacement path."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-enemy-assignment",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC_combat.cpp:G_SetEnemy"
+          ],
+          "notes": "Review enemy assignment, target eligibility and replacement side effects before equating native SetEnemy with Raven.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-enemy-assignment",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC_combat.c:G_SetEnemy"
+          ],
+          "notes": "Review enemy assignment, target eligibility and replacement side effects before equating native SetEnemy with Raven.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "npc.interest-gaze",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Select a visible interest point for idle gaze"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-interest-gaze",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC_senses.cpp:G_FindLocalInterestPoint"
+          ],
+          "notes": "Review nearest visible local interest selection and the resulting gaze independently of scripted look orders.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-interest-gaze",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP lacks the campaign NPC behavior path."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-interest-gaze",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC_senses.cpp:G_FindLocalInterestPoint"
+          ],
+          "notes": "Review nearest visible local interest selection and the resulting gaze independently of scripted look orders.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-interest-gaze",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC_senses.c:G_FindLocalInterestPoint"
+          ],
+          "notes": "Review nearest visible local interest selection and the resulting gaze independently of scripted look orders.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "npc.mark1-death",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Select Mark I terminal animation and sound"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-mark1-death",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_Mark1.cpp:Mark1_die"
+          ],
+          "notes": "Check Mark I death animation and randomized sound selection independently of component failure.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-mark1-death",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP lacks the campaign NPC behavior path."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-mark1-death",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_Mark1.cpp:Mark1_die"
+          ],
+          "notes": "Check Mark I death animation and randomized sound selection independently of component failure.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-mark1-death",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Mark1_die survives in NPC_AI_Mark1.c with its registration commented out. No active caller was found."
+        }
+      }
+    },
+    {
+      "id": "npc.match-player-weapon",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Mirror player equipment on eligible followers"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-match-player-weapon",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.cpp:G_NPCMunroMatchPlayerWeapon"
+          ],
+          "notes": "A flagged companion mirrors the player weapon outside camera ownership. Verify which authored profiles set the flag.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-match-player-weapon",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "The MP actor path lacks the SP companion mirroring flag decision."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-match-player-weapon",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.cpp:G_NPCMunroMatchPlayerWeapon"
+          ],
+          "notes": "A flagged companion mirrors the player weapon outside camera ownership. Verify which authored profiles set the flag.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-match-player-weapon",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "The MP actor path lacks the SP companion mirroring flag decision."
+        }
+      }
+    },
+    {
+      "id": "npc.mp-flight-stop",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Clear Boba Fett flight state on interruption or death"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-mp-flight-stop",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "The Outcast roster has no Boba Fett jetpack path."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-mp-flight-stop",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "The Outcast roster has no Boba Fett jetpack path."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-mp-flight-stop",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_BobaFett.cpp:Boba_FlyStop"
+          ],
+          "notes": "Death dispatches JET_FlyStop to Boba_FlyStop to release flight.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-mp-flight-stop",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC_AI_Jedi.c:Boba_FlyStop"
+          ],
+          "notes": "Audit MP Boba gravity restoration, flight timers and looping sound on stopping flight.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "npc.officer-loss",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Apply squad morale consequences on officer loss"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-officer-loss",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_Utils.cpp:AI_GroupMemberKilled"
+          ],
+          "notes": "Check rank-dependent group morale and retreat decisions after a member dies.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-officer-loss",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP lacks the campaign NPC behavior path."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-officer-loss",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "AI_GroupMemberKilled has a commented-out body even though the call survives."
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-officer-loss",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC_AI_Utils.c:AI_GroupMemberKilled"
+          ],
+          "notes": "Check rank-dependent group morale and retreat decisions after a member dies.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "npc.route-clearance",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Revalidate route edges when a blocker clears"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-route-clearance",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Trace the original waypoint blocker removal path for an equivalent graph update.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-route-clearance",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast bot waypoints have no campaign NPC edge invalidation state."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-route-clearance",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_navigator.cpp:NAV::WayEdgesNowClear"
+          ],
+          "notes": "Verify when formerly blocked edges become usable after their blocking entity clears.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-route-clearance",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Check the MP navigator boundary for equivalent removal notifications.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "npc.route-danger",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Decay actor-local route danger"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-route-danger",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Check whether Outcast persists danger per route beyond the local alert interval.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-route-danger",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Bot waypoint costs do not consume the SP actor danger memory."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-route-danger",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_navigator.cpp:NAV::DecayDangerSenses"
+          ],
+          "notes": "Review actor-local route danger decay and its effect on subsequent path selection.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#scope-npc-route-danger",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Trace MP path cost consumers for retained danger per actor.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "saber.hilt-break",
+      "area": "saber",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Replace a damaged saber hilt on qualifying surface hits"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-saber-source-inventory.md#scope-saber-hilt-break",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "The Academy campaign NPC hilt replacement branch is absent from this combat path."
+        },
+        "jk2mp": {
+          "reference": "jkx-saber-source-inventory.md#scope-saber-hilt-break",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "The Academy campaign NPC hilt replacement branch is absent from this combat path."
+        },
+        "jk3sp": {
+          "reference": "jkx-saber-source-inventory.md#scope-saber-hilt-break",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/wp_saberLoad.cpp:WP_BreakSaber"
+          ],
+          "notes": "Replace a qualified NPC hilt after blade damage to the weapon surface. A broken parry is a different result.",
+          "classification": "exclusive",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/wp_saberLoad.cpp:WP_BreakSaber"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-saber-source-inventory.md#scope-saber-hilt-break",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "The Academy campaign NPC hilt replacement branch is absent from this combat path."
+        }
+      }
+    },
+    {
+      "id": "saber.hilt-reload",
+      "area": "saber",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Rebuild equipped hilts and learned styles after reload"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-saber-source-inventory.md#scope-saber-hilt-reload",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "This path reparses Academy SP equipment during player initialization and save restoration."
+        },
+        "jk2mp": {
+          "reference": "jkx-saber-source-inventory.md#scope-saber-hilt-reload",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "This path reparses Academy SP equipment during player initialization and save restoration."
+        },
+        "jk3sp": {
+          "reference": "jkx-saber-source-inventory.md#scope-saber-hilt-reload",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_client.cpp:G_ReloadSaberData"
+          ],
+          "notes": "Reparse independently named hilts and refresh runtime equipment.",
+          "classification": "exclusive",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_client.cpp:G_ReloadSaberData"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-saber-source-inventory.md#scope-saber-hilt-reload",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "This path reparses Academy SP equipment during player initialization and save restoration."
+        }
+      }
+    },
+    {
+      "id": "saber.missile-deflection",
+      "area": "saber",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Redirect a deflected missile and transfer ownership where legal"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-saber-source-inventory.md#scope-saber-missile-deflection",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Compare the SP reflection direction and ownership branches with MP deflection before merging.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-saber-source-inventory.md#scope-saber-missile-deflection",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_missile.c:G_DeflectMissile"
+          ],
+          "notes": "Deflection redirects velocity and changes owner under weapon-specific exceptions. Flight reflection is only one possible caller.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-saber-source-inventory.md#scope-saber-missile-deflection",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Compare the SP reflection direction and ownership branches with MP deflection before merging.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-saber-source-inventory.md#scope-saber-missile-deflection",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_missile.c:G_DeflectMissile"
+          ],
+          "notes": "Deflection redirects velocity and changes owner under weapon-specific exceptions. Flight reflection is only one possible caller.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "saber.mp-toggle",
+      "area": "saber",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Admit or reject a multiplayer saber toggle"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-saber-source-inventory.md#scope-saber-mp-toggle",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "SP ignition follows the campaign weapon path outside the MP toggle command."
+        },
+        "jk2mp": {
+          "reference": "jkx-saber-source-inventory.md#scope-saber-mp-toggle",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cmds.c:Cmd_ToggleSaber_f"
+          ],
+          "notes": "Holster input has flight, grip and weapon gates independent of replicating saber visibility.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-saber-source-inventory.md#scope-saber-mp-toggle",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "SP ignition follows the campaign weapon path outside the MP toggle command."
+        },
+        "jk3mp": {
+          "reference": "jkx-saber-source-inventory.md#scope-saber-mp-toggle",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cmds.c:Cmd_ToggleSaber_f"
+          ],
+          "notes": "Holster input has flight, grip and weapon gates independent of replicating saber visibility.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "saber.profile-parse",
+      "area": "saber",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Resolve a named saber profile and its defaults"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-saber-source-inventory.md#scope-saber-profile-parse",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast has no Academy saber definition parser."
+        },
+        "jk2mp": {
+          "reference": "jkx-saber-source-inventory.md#scope-saber-profile-parse",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast has no Academy saber definition parser."
+        },
+        "jk3sp": {
+          "reference": "jkx-saber-source-inventory.md#scope-saber-profile-parse",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/wp_saberLoad.cpp:WP_SaberParseParms"
+          ],
+          "notes": "Resolve named saber blocks with defaults, color preservation and keyword dispatch.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-saber-source-inventory.md#scope-saber-profile-parse",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_saberLoad.c:WP_SaberParseParms"
+          ],
+          "notes": "The MP parser resolves the requested block or its fallback for Siege and NPC loadouts.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "systems.campaign-start",
+      "area": "systems",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Choose a campaign entry and reject occupied candidates"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-campaign-start",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_client.cpp:SelectSpawnPoint",
+            "game/g_client.cpp:SpotWouldTelefrag"
+          ],
+          "notes": "Named entry and nearest-start retry precede placement. The default SP selector takes the first start. Candidate rejection by occupancy precedes spawn. KillBox handles overlap after selection.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-campaign-start",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Match spawn selection uses multiplayer spawn sets rather than campaign entry names."
+        },
+        "jk3sp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-campaign-start",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_client.cpp:SelectSpawnPoint",
+            "game/g_client.cpp:SpotWouldTelefrag"
+          ],
+          "notes": "Named entry and nearest-start retry precede placement. The default SP selector takes the first start. Candidate rejection by occupancy precedes spawn. KillBox handles overlap after selection.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-campaign-start",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Match spawn selection uses multiplayer spawn sets rather than campaign entry names."
+        }
+      }
+    },
+    {
+      "id": "systems.client-end-frame",
+      "area": "systems",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Order client effects and feedback before publishing health"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-client-end-frame",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.cpp:ClientEndFrame"
+          ],
+          "notes": "World effects, damage feedback and the final health view have observable ordering. MP adds a spectator branch before player updates.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-client-end-frame",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.c:ClientEndFrame"
+          ],
+          "notes": "World effects, damage feedback and the final health view have observable ordering. MP adds a spectator branch before player updates.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-client-end-frame",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.cpp:ClientEndFrame"
+          ],
+          "notes": "World effects, damage feedback and the final health view have observable ordering. MP adds a spectator branch before player updates.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-client-end-frame",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.c:ClientEndFrame"
+          ],
+          "notes": "World effects, damage feedback and the final health view have observable ordering. MP adds a spectator branch before player updates.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "systems.server-cvar-change",
+      "area": "systems",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Dispatch server setting changes and announce tracked values"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-server-cvar-change",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Campaign cvars do not publish multiplayer server changes."
+        },
+        "jk2mp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-server-cvar-change",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_main.c:G_UpdateCvars"
+          ],
+          "notes": "Modification counts trigger change announcements and team shader remapping independently of cvar storage.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-server-cvar-change",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Campaign cvars do not publish multiplayer server changes."
+        },
+        "jk3mp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-server-cvar-change",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_cvar.c:G_UpdateCvars"
+          ],
+          "notes": "G_UpdateCvars invokes the modification callback before optional broadcast from the server frame.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "systems.trajectory-sampling",
+      "area": "systems",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Evaluate trajectory position and velocity at a requested time"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-trajectory-sampling",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_misc.cpp:EvaluateTrajectory",
+            "game/bg_misc.cpp:EvaluateTrajectoryDelta"
+          ],
+          "notes": "Evaluate position and derivative at a requested time, including gravity and bounded motion. Check each Q4 consumer before assuming one physics path replaces all trajectory types.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-trajectory-sampling",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_misc.c:BG_EvaluateTrajectory",
+            "game/bg_misc.c:BG_EvaluateTrajectoryDelta"
+          ],
+          "notes": "Evaluate position and derivative at a requested time, including gravity and bounded motion. Check each Q4 consumer before assuming one physics path replaces all trajectory types.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-trajectory-sampling",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_misc.cpp:EvaluateTrajectory",
+            "game/bg_misc.cpp:EvaluateTrajectoryDelta"
+          ],
+          "notes": "Evaluate position and derivative at a requested time, including gravity and bounded motion. Check each Q4 consumer before assuming one physics path replaces all trajectory types.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-trajectory-sampling",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_misc.c:BG_EvaluateTrajectory",
+            "game/bg_misc.c:BG_EvaluateTrajectoryDelta"
+          ],
+          "notes": "Evaluate position and derivative at a requested time, including gravity and bounded motion. Check each Q4 consumer before assuming one physics path replaces all trajectory types.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "systems.weapon-damage-stats",
+      "area": "systems",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Credit damage and kills to mission weapon statistics"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-weapon-damage-stats",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.cpp:G_TrackWeaponUsage"
+          ],
+          "notes": "Credit damage plus a kill bonus to the weapon inferred from inflictor or means of death.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-weapon-damage-stats",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "MP does not populate the campaign favorite weapon counter."
+        },
+        "jk3sp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-weapon-damage-stats",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.cpp:G_TrackWeaponUsage"
+          ],
+          "notes": "Credit damage plus a kill bonus to the weapon inferred from inflictor or means of death.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-weapon-damage-stats",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "MP does not populate the campaign favorite weapon counter."
+        }
+      }
+    },
+    {
+      "id": "systems.weapon-use-time",
+      "area": "systems",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Accrue equipped seconds in mission weapon statistics"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-weapon-use-time",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.cpp:ClientTimerActions"
+          ],
+          "notes": "Accumulate elapsed milliseconds and count equipped weapon seconds in mission statistics. Academy additionally handles overcharged health.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-weapon-use-time",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "MP overhealth decay has no mission weapon usage counter."
+        },
+        "jk3sp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-weapon-use-time",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.cpp:ClientTimerActions"
+          ],
+          "notes": "Accumulate elapsed milliseconds and count equipped weapon seconds in mission statistics. Academy additionally handles overcharged health.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-systems-source-inventory.md#scope-systems-weapon-use-time",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "MP overhealth decay has no mission weapon usage counter."
+        }
+      }
+    },
+    {
+      "id": "weapon.detpack-cleanup",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Remove owned detpacks without detonation"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-detpack-cleanup",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Campaign charge handling lacks the Academy MP owner cleanup rule."
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-detpack-cleanup",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP death calls BlowDetpacks to detonate planted charges."
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-detpack-cleanup",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Campaign charge handling lacks the Academy MP owner cleanup rule."
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-detpack-cleanup",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_weapon.c:RemoveDetpacks"
+          ],
+          "notes": "Discard deployed charges by owner without scheduling a detonation.",
+          "classification": "exclusive",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_weapon.c:RemoveDetpacks"
+          ]
+        }
+      }
+    },
+    {
+      "id": "weapon.large-medpack",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Apply the large medpack heal with a maximum-health cap"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-large-medpack",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "This variant lacks the Academy MP large medpack use event."
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-large-medpack",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "This variant lacks the Academy MP large medpack use event."
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-large-medpack",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "This variant lacks the Academy MP large medpack use event."
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-large-medpack",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:ItemUse_MedPack_Big"
+          ],
+          "notes": "The Academy large medpack requests 50 health. Compare the separate 25-health standard MP medpack and cap both at maximum health.",
+          "classification": "exclusive",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_items.c:ItemUse_MedPack_Big"
+          ]
+        }
+      }
+    },
+    {
+      "id": "weapon.mp-eweb",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Admit player E-Web deployment and retrieval"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-mp-eweb",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "This variant lacks the Academy MP portable E-Web holdable."
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-mp-eweb",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "This variant lacks the Academy MP portable E-Web holdable."
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-mp-eweb",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "This variant lacks the Academy MP portable E-Web holdable."
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-mp-eweb",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:ItemUse_UseEWeb"
+          ],
+          "notes": "Deployment and retrieval depend on E-Web cooldown, weapon time and Force hand state. Existing map emplacements cannot qualify the holdable.",
+          "classification": "exclusive",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_items.c:ItemUse_UseEWeb"
+          ]
+        }
+      }
+    },
+    {
+      "id": "weapon.mp-jetpack",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Toggle and force off a player jetpack"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-mp-jetpack",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "This variant lacks the Academy MP player jetpack holdable."
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-mp-jetpack",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "This variant lacks the Academy MP player jetpack holdable."
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-mp-jetpack",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "This variant lacks the Academy MP player jetpack holdable."
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-mp-jetpack",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:Jetpack_Off",
+            "game/g_items.c:ItemUse_Jetpack"
+          ],
+          "notes": "Toggle and force off jetpack flight with command deadlines, health and resource checks. NPC flight cannot establish player holdable support.",
+          "classification": "exclusive",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_items.c:Jetpack_Off",
+            "game/g_items.c:ItemUse_Jetpack"
+          ]
+        }
+      }
+    },
+    {
+      "id": "weapon.portable-shield",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Place a portable shield and resolve unsuccessful use"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-portable-shield",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Verify campaign deployable placement and item retention on failed traces.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-portable-shield",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:ItemUse_Shield"
+          ],
+          "notes": "Delegate shield placement to the deployment path. Compare blocked placement and retention on failure.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-portable-shield",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Verify campaign deployable placement and item retention on failed traces.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-portable-shield",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:ItemUse_Shield"
+          ],
+          "notes": "Delegate shield placement to the deployment path. Compare blocked placement and retention on failure.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "weapon.ricochet-fx",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Emit the appropriate bounce or reflection event"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-ricochet-fx",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_missile.cpp:G_MissileBounceEffect",
+            "game/g_missile.cpp:G_MissileReflectEffect"
+          ],
+          "notes": "Weapon-specific bounce and reflection effects can fire before termination. Distinguish wall and blade impacts.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-ricochet-fx",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_missile.c:G_MissileImpact"
+          ],
+          "notes": "G_MissileImpact emits EV_GRENADE_BOUNCE and EV_SABER_BLOCK in distinct contact branches.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-ricochet-fx",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_missile.cpp:G_MissileBounceEffect",
+            "game/g_missile.cpp:G_MissileReflectEffect"
+          ],
+          "notes": "Weapon-specific bounce and reflection effects can fire before termination. Distinguish wall and blade impacts.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-ricochet-fx",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_missile.c:G_MissileBounceEffect"
+          ],
+          "notes": "Weapon-specific bounce and reflection effects can fire before termination. Distinguish wall and blade impacts.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        }
+      }
+    },
+    {
+      "id": "weapon.rolling-missile",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Continue missile motion along supporting planes"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-rolling-missile",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_missile.cpp:G_RollMissile"
+          ],
+          "notes": "Rolling contact projects velocity onto multiple planes. Check slopes and corners separately from free flight.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-rolling-missile",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "MP missile bounce handling lacks the dedicated campaign rolling solver."
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-rolling-missile",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_missile.cpp:G_RollMissile"
+          ],
+          "notes": "Rolling contact projects velocity onto multiple planes. Check slopes and corners separately from free flight.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-rolling-missile",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "MP missile bounce handling lacks the dedicated campaign rolling solver."
+        }
+      }
+    },
+    {
+      "id": "weapon.stuck-support",
+      "area": "weapon",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Respond to motion of a missile support"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-stuck-support",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_missile.cpp:G_RunStuckMissile"
+          ],
+          "notes": "A damageable embedded missile can be destroyed by translating or rotating support. Compare a moving door and a stationary wall.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-stuck-support",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_missile.c:G_RunStuckMissile"
+          ],
+          "notes": "A damageable embedded missile can be destroyed by translating or rotating support. Compare a moving door and a stationary wall.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3sp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-stuck-support",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_missile.cpp:G_RunStuckMissile"
+          ],
+          "notes": "A damageable embedded missile can be destroyed by translating or rotating support. Compare a moving door and a stationary wall.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-weapon-source-inventory.md#scope-weapon-stuck-support",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_missile.c:G_RunStuckMissile"
+          ],
+          "notes": "A damageable embedded missile can be destroyed by translating or rotating support. Compare a moving door and a stationary wall.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
         }
       }
     }

@@ -188,3 +188,83 @@ Resolverator traced [SaveGame](../../src/game/Game_local.cpp "idGameLocal::SaveG
 The SP function switches dispatch think and pain by saved callback identity. Resolverator found RunFrame reaching entity Think and damage reaching actor Pain. Q4 virtual dispatch and registered events support those paths. Review actual reactions per class. Academy's rail tracks have their own update deadlines. An active mover's sound also depends on the player being outside.
 
 SP allocations use the engine allocator. MP uses aligned arena storage and Academy MP guards nonpositive requests. These serve lifetime management. Dictionary lookup, parser access and string helpers have no independent match outcome. Cvar update callbacks and change announcements need separate tracing. Exclude generic VM and vector primitives from gameplay scope, keeping random draw order, color stripping and wire direction packing pending.
+
+## Consolidated discovery scope
+
+### Scope systems-campaign-start
+
+**Choose a campaign entry and reject occupied candidates** · `systems.campaign-start`
+
+Selecting the starting location precedes any attempt to damage overlapping occupants.
+
+- **JK2SP** · applies · Named entry and nearest-start retry precede placement. The default SP selector takes the first start. Candidate rejection by occupancy precedes spawn. KillBox handles overlap after selection. `game/g_client.cpp:SelectSpawnPoint`, `game/g_client.cpp:SpotWouldTelefrag`
+- **JK2MP** · excluded · Match spawn selection uses multiplayer spawn sets rather than campaign entry names.
+- **JK3SP** · applies · Named entry and nearest-start retry precede placement. The default SP selector takes the first start. Candidate rejection by occupancy precedes spawn. KillBox handles overlap after selection. `game/g_client.cpp:SelectSpawnPoint`, `game/g_client.cpp:SpotWouldTelefrag`
+- **JK3MP** · excluded · Match spawn selection uses multiplayer spawn sets rather than campaign entry names.
+
+Discovery evidence in [spawn and session discovery](jkx-modes-source-inventory.md#spawn-and-session-discovery).
+
+### Scope systems-client-end-frame
+
+**Order client effects and feedback before publishing health** · `systems.client-end-frame`
+
+The final player state depends on when effects, feedback and spectator returns happen.
+
+- **JK2SP** · applies · World effects, damage feedback and the final health view have observable ordering. MP adds a spectator branch before player updates. `game/g_active.cpp:ClientEndFrame`
+- **JK2MP** · applies · World effects, damage feedback and the final health view have observable ordering. MP adds a spectator branch before player updates. `game/g_active.c:ClientEndFrame`
+- **JK3SP** · applies · World effects, damage feedback and the final health view have observable ordering. MP adds a spectator branch before player updates. `game/g_active.cpp:ClientEndFrame`
+- **JK3MP** · applies · World effects, damage feedback and the final health view have observable ordering. MP adds a spectator branch before player updates. `game/g_active.c:ClientEndFrame`
+
+Discovery evidence in [native active client discovery](jkx-player-source-inventory.md#native-active-client-discovery).
+
+### Scope systems-server-cvar-change
+
+**Dispatch server setting changes and announce tracked values** · `systems.server-cvar-change`
+
+Registration does not process modification counters or dispatch their side effects.
+
+- **JK2SP** · excluded · Campaign cvars do not publish multiplayer server changes.
+- **JK2MP** · applies · Modification counts trigger change announcements and team shader remapping independently of cvar storage. `game/g_main.c:G_UpdateCvars`
+- **JK3SP** · excluded · Campaign cvars do not publish multiplayer server changes.
+- **JK3MP** · applies · G_UpdateCvars invokes the modification callback before optional broadcast from the server frame. `game/g_cvar.c:G_UpdateCvars`
+
+Discovery evidence in [match lifecycle discovery](jkx-modes-source-inventory.md#match-lifecycle-discovery).
+
+### Scope systems-trajectory-sampling
+
+**Evaluate trajectory position and velocity at a requested time** · `systems.trajectory-sampling`
+
+Timed sampling supplies callers outside live collision integration.
+
+- **JK2SP** · applies · Evaluate position and derivative at a requested time, including gravity and bounded motion. Check each Q4 consumer before assuming one physics path replaces all trajectory types. `game/bg_misc.cpp:EvaluateTrajectory`, `game/bg_misc.cpp:EvaluateTrajectoryDelta`
+- **JK2MP** · applies · Evaluate position and derivative at a requested time, including gravity and bounded motion. Check each Q4 consumer before assuming one physics path replaces all trajectory types. `game/bg_misc.c:BG_EvaluateTrajectory`, `game/bg_misc.c:BG_EvaluateTrajectoryDelta`
+- **JK3SP** · applies · Evaluate position and derivative at a requested time, including gravity and bounded motion. Check each Q4 consumer before assuming one physics path replaces all trajectory types. `game/bg_misc.cpp:EvaluateTrajectory`, `game/bg_misc.cpp:EvaluateTrajectoryDelta`
+- **JK3MP** · applies · Evaluate position and derivative at a requested time, including gravity and bounded motion. Check each Q4 consumer before assuming one physics path replaces all trajectory types. `game/bg_misc.c:BG_EvaluateTrajectory`, `game/bg_misc.c:BG_EvaluateTrajectoryDelta`
+
+Discovery evidence in [native active motion discovery](jkx-player-source-inventory.md#native-active-motion-discovery).
+
+### Scope systems-weapon-damage-stats
+
+**Credit damage and kills to mission weapon statistics** · `systems.weapon-damage-stats`
+
+The favorite weapon counter receives rounded-up damage in tens plus 30 for a kill. The inflictor can differ from the equipped weapon.
+
+- **JK2SP** · applies · Credit damage plus a kill bonus to the weapon inferred from inflictor or means of death. `game/g_combat.cpp:G_TrackWeaponUsage`
+- **JK2MP** · excluded · MP does not populate the campaign favorite weapon counter.
+- **JK3SP** · applies · Credit damage plus a kill bonus to the weapon inferred from inflictor or means of death. `game/g_combat.cpp:G_TrackWeaponUsage`
+- **JK3MP** · excluded · MP does not populate the campaign favorite weapon counter.
+
+Discovery evidence in [weapon statistics discovery](jkx-combat-source-inventory.md#weapon-statistics-discovery).
+
+### Scope systems-weapon-use-time
+
+**Accrue equipped seconds in mission weapon statistics** · `systems.weapon-use-time`
+
+The same weapon counter also advances without hits. This decision consumes the timer remainder independently of damage credit.
+
+- **JK2SP** · applies · Accumulate elapsed milliseconds and count equipped weapon seconds in mission statistics. Academy additionally handles overcharged health. `game/g_active.cpp:ClientTimerActions`
+- **JK2MP** · excluded · MP overhealth decay has no mission weapon usage counter.
+- **JK3SP** · applies · Accumulate elapsed milliseconds and count equipped weapon seconds in mission statistics. Academy additionally handles overcharged health. `game/g_active.cpp:ClientTimerActions`
+- **JK3MP** · excluded · MP overhealth decay has no mission weapon usage counter.
+
+Discovery evidence in [native active client discovery](jkx-player-source-inventory.md#native-active-client-discovery).
