@@ -381,3 +381,59 @@ Discovery evidence in [native active client discovery](jkx-player-source-invento
 These definitions already had candidate assignments. The findings below confirm only the source consumer or explain why it remains uncertain. They preserve the original comparison axes, implementation state and gameplay evidence.
 
 - mapped `player.mp-taunt` · JK3SP × 1 · `G_SetTauntAnim`. Academy SP ClientCommand invokes G_SetTauntAnim despite the mp-taunt ID. Free torso, legs, weapon and lock state gate the request before hilt or stance animation selection. The registered retail relationship is unresolved.
+
+### Retail first netplay
+
+Trace game rules and client protocol consumers independently. Native snapshot delivery cannot establish retail scoring, command acceptance or team policy.
+
+- new `network.skeletal-trace` · JK3MP × 1 · `CG_G2Trace`. Ghoul2 refinement in crosshair scans and third-person occlusion checks supplements the client collision trace.
+- supporting `network.command-replay` · JK3MP × 1 · `CG_PmoveClientPointerUpdate`. CG_Init supplies predicted client references to pmove before movement replay.
+- supporting `network.command-replay` · JK2MP × 1, JK3MP × 1 · `CG_TouchItem`. CG_TouchTriggerPrediction considers local pickup touch before authoritative confirmation.
+- supporting `network.snapshot` · JK2MP × 4, JK3MP × 4 · `CG_ReadNextSnapshot`, `CG_ResetEntity`, `CG_SetInitialSnapshot`, `CG_SetNextSnap`. CG_ProcessSnapshots selects initial and following states, resetting entity interpolation when CG_TransitionEntity detects discontinuity.
+- excluded · JK3MP × 1 · `Cmd_TeamTask_f`. The Academy teamtask command table entry is commented out.
+- excluded · JK2MP × 7, JK2SP × 14, JK3MP × 18, JK3SP × 15 · `CheatsOk`, `Cmd_KillOther_f`, `UserSpawn`. Developer and cheat commands bypass ordinary client inputs, inventory grants or mission activation. Presence in ClientCommand alone is not gameplay equivalence.
+- new `systems.client-commands` · JK2MP × 4, JK2SP × 4, JK3MP × 5, JK3SP × 4 · `ClientCommand`, `SanitizeString`, `cmdcmp`. ClientCommand identifies a client request and resolves argument text and recipients for the command handlers. This is independent of movement input.
+- supporting `bots.join` · JK3MP × 1 · `Cmd_AddBot_f`. Reject addbot issued by an Academy game client. Server-side administration remains separate.
+- new `modes.team-change` · JK2MP × 2, JK3MP × 2 · `BroadcastTeamChange`, `Cmd_Team_f`. Validate a requested team switch and broadcast the resulting team or spectator transition.
+- supporting `modes.team-vote` · JK2MP × 2, JK3MP × 3 · `Cmd_CallTeamVote_f`, `Cmd_TeamVote_f`, `G_TeamVoteLeader`. Route the team ballot and leadership proposal through team-only election checks.
+- new `modes.vote-kick` · JK3MP × 2 · `G_VoteClientkick`, `G_VoteKick`. Resolve a valid client slot or matching name before queuing a kick vote.
+- new `modes.vote-map` · JK3MP × 4 · `G_VoteGametype`, `G_VoteMap`, `G_VoteMapRestart`, `G_VoteNextmap`. Validate arena and mode requests or prepare nextmap and restart commands before voting.
+- new `modes.match-vote` · JK2MP × 2, JK3MP × 7 · `Cmd_CallVote_f`, `G_VoteFraglimit`, `Svcmd_ToggleAllowVote_f`. Check permitted vote commands, ballot eligibility and rule-limit changes separately from team votes.
+- new `modes.spectator-follow` · JK2MP × 2, JK3MP × 4 · `Cmd_FollowCycle_f`, `Cmd_FollowNext_f`, `Cmd_FollowPrev_f`, `Cmd_Follow_f`. Select or cycle valid follow targets with explicit direction and spectator state.
+- new `force.mp-validation` · JK2MP × 1, JK3MP × 1 · `Cmd_ForceChanged_f`. Reinitialize a spectator build immediately or notify an active player about delayed configuration changes.
+- new `modes.suicide` · JK2MP × 1, JK3MP × 2 · `Cmd_Kill_f`, `G_Kill`. Apply match and spectator restrictions before resolving an intentional self-kill.
+- new `modes.voice-command` · JK2MP × 5, JK3MP × 1 · `Cmd_VoiceCommand_f`, `Cmd_Voice_f`, `G_VoiceTo`. Route Outcast team, tell or taunt cues and Academy team voice events separately from text chat.
+- new `modes.chat` · JK2MP × 5, JK3MP × 6 · `Cmd_GameCommand_f`, `Cmd_Tell_f`, `G_SayTo`. Route text or fixed command messages to all players, allies or an addressed client.
+- excluded · JK2MP × 2, JK3MP × 2 · `Cmd_MapList_f`, `Cmd_Stats_f`, `Cmd_Where_f`. User-requested map, position or statistical output only. No vote, movement or score mutation.
+- new `modes.team-task` · JK2MP × 1 · `Cmd_TeamTask_f`. Store the Outcast team task in userinfo and notify the client-info consumer.
+- new `network.scoreboard-rows` · JK2MP × 1, JK3MP × 1 · `DeathmatchScoreboardMessage`. Encode the scoreboard rows for clients requesting current standings.
+- supporting `modes.duel-result` · JK2MP × 1 · `G_GetDuelWinner`. Find the duel winner from current participants before publishing results.
+- supporting `modes.private-duel` · JK2MP × 1, JK3MP × 1 · `G_OtherPlayersDueling`. Reject a concurrent private duel when another pairing is already active.
+- supporting `modes.power-duel` · JK3MP × 1 · `G_PowerDuelCheckFail`. Compare lone and paired occupancy against the requested role before allowing admission.
+- supporting `modes.siege-class` · JK3MP × 1 · `G_TeamForSiegeClass`. Resolve which team can select the supplied class.
+- new `saber.grapple` · JK3MP × 1 · `TryGrapple`. Check stance, equipment and animation availability before initiating a melee grapple.
+- new `network.address-filter` · JK2MP × 7, JK3MP × 8 · `AddIP`, `Svcmd_AddIP_f`, `UpdateIPBans`. Parse address filters and update the server ban list before admitting packets.
+- excluded · JK2MP × 1, JK3MP × 1 · `Svcmd_EntityList_f`. Administrative entity listing independent of simulation.
+- new `modes.team-change` · JK2MP × 1, JK3MP × 1 · `Svcmd_ForceTeam_f`. Resolve a client for an administrative team change before SetTeam.
+- new `modes.chat` · JK3MP × 1 · `Svcmd_Say_f`. Server console chat enters the broadcast path independently of player identity.
+- supporting `presentation.mover-view` · JK2SP × 1, JK3SP × 1 · `CG_OnMovingPlat`. Camera damping checks whether the player is moving with a platform.
+- supporting `player.view-input` · JK2SP × 2, JK3SP × 2 · `CG_CheckModifyUCmd`, `CG_SetClientViewAngles`. The campaign prediction path can modify the outgoing command and restore view angles on camera handoff.
+- new `weapon.pickup-touch` · JK2SP × 1, JK3SP × 1 · `CG_TouchItem`. Gate client-side pickup through distance and item eligibility before reporting the predicted event.
+- new `network.campaign-snapshots` · JK2SP × 6, JK3SP × 6 · `CG_ReadNextSnapshot`, `CG_SetEntityNextState`, `CG_SetNextSnap`. CG_ProcessSnapshots consumes campaign frame states and resets interpolation on restart. This is separate from MP command replay.
+- new `combat.campaign-suicide` · JK2SP × 1, JK3SP × 1 · `Cmd_Kill_f`. ClientCommand allows the campaign player to trigger the suicide path.
+- new `saber.drop-command` · JK3SP × 1 · `Cmd_SaberDrop_f`. Player command drops one or both equipped Academy sabers.
+- new `weapon.bacta` · JK2SP × 1, JK3SP × 1 · `Cmd_UseBacta_f`. Campaign item use checks and consumes the carried healing item.
+- new `weapon.campaign-binoculars` · JK2SP × 1, JK3SP × 1 · `Cmd_UseElectrobinoculars_f`. Enter or leave the active electrobinocular view from player input.
+- supporting `presentation.goggles` · JK2SP × 1, JK3SP × 1 · `Cmd_UseGoggles_f`. Toggle light amplification from the selected inventory item.
+- supporting `presentation.inventory-command` · JK2SP × 1, JK3SP × 1 · `Cmd_UseInventory_f`. Route the selected inventory item to its equipment-specific command.
+- new `weapon.outcast-seeker` · JK2SP × 1 · `Cmd_UseSeeker_f`. Choose a viable spawn point before deploying the personal seeker.
+- new `weapon.campaign-sentry` · JK2SP × 1, JK3SP × 1 · `Cmd_UseSentry_f`. Admit the campaign sentry request before creating the deployable NPC.
+- excluded · JK2SP × 2, JK3SP × 2 · `Cmd_ViewObjective_f`, `Cmd_Where_f`. Developer objective and position queries only. They do not change objective completion or movement.
+- new `player.campaign-taunt` · JK2SP × 2, JK3SP × 3 · `G_Taunt`, `G_TauntSound`, `G_Victory`. ClientCommand initiates a campaign taunt or victory cue independently of multiplayer gesture events.
+- supporting `mission.remote-view` · JK2SP × 4, JK3SP × 3 · `G_GetSelfForPlayerCmd`, `Svcmd_Control_f`, `Svcmd_ExitView_f`, `Svcmd_FollowProbe_f`. Resolve the controlled actor and initiate or release a remote view for player commands.
+- new `player.drag-target` · JK3SP × 3 · `G_GrabEntity`, `G_ReleaseEntity`, `Svcmd_Grab_f`. Establish or clear the selected held actor. The campaign drag update can also release its target.
+- supporting `player.academy-appearance` · JK3SP × 2 · `Svcmd_PlayerModel_f`, `Svcmd_PlayerTint_f`. Apply model or tint settings through the Academy console interface.
+- new `saber.configuration-command` · JK2SP × 1, JK3SP × 3 · `Svcmd_SaberBlade_f`, `Svcmd_SaberColor_f`, `Svcmd_Saber_f`. Change the selected hilt, blade activation or color from a campaign console command.
+- excluded · JK2SP × 9, JK3SP × 12 · `Svcmd_Difficulty_f`, `Svcmd_Knockdown_f`, `Svcmd_SetSaberAll_f`. Administrative diagnostics, skill, scripted test and cheat commands bypass ordinary mission progression and earned abilities.
+- unresolved · JK3MP × 1 · `StandardSetBodyAnim`. StandardSetBodyAnim has a body animation implementation in g_cmds but no proven command-table entry or direct caller.
+- new `systems.server-commands` · JK2MP × 2, JK2SP × 3, JK3MP × 3, JK3SP × 2 · `ClientForString`, `ConsoleCommand`, `svcmdcmp`. ConsoleCommand handles server-side command dispatch and server client lookup separately from player movement and user commands.
