@@ -1022,7 +1022,8 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Spawn and recover the master saber](#scope-modes-master-saber)
 
-- **JK2MP, JK3MP** · blocked. The supported match rules have no Jedi Master role. Generic loose saber ownership cannot supply the neutral Master pickup and relocation logic.
+- **JK3MP** · missing. JMSaberThink maintains a neutral pickup and its return deadline. JKX MP saber flight (88b7e2fb4) returns a thrown hilt to its owner. No Master mode transfers neutral ownership on touch.
+- **JK2MP** · missing. JMSaberThink maintains a neutral pickup and its return deadline. JKX MP saber flight (88b7e2fb4) returns a thrown hilt to its owner. No Master mode transfers neutral ownership on touch.
 
 ### Implementation modes-match-identity
 
@@ -1040,27 +1041,27 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Award points to the winning objective team](#scope-modes-objective-award)
 
-- **JK2MP** · blocked. Outcast Saga lacks an active objective graph in the match dispatcher. Its awards and broadcast consumers cannot be established from Academy SiegeTarget.
+- **JK2MP** · missing. SagaRoundComplete calls AddSagaWinningTeamPoints for the winning side and adds the final objective bonus only to the winner. The only objective chain in JKX is the Academy SiegeTarget path (4810a7b07). Outcast has no Saga mode entry.
 - **JK3MP** · missing. SiegeTarget::UseTargets activates target chains without awarding team victory points. Native frag scoring is independent.
 
 ### Implementation modes-objective-notice
 
 [Notify clients of completed objectives](#scope-modes-objective-notice)
 
-- **JK2MP** · blocked. Outcast Saga lacks an active objective graph in the match dispatcher. Its awards and broadcast consumers cannot be established from Academy SiegeTarget.
+- **JK2MP** · missing. BroadcastObjectiveCompletion checks the scoring client and team before broadcasting even when no individual award applies. The only objective chain in JKX is the Academy SiegeTarget path (4810a7b07). Outcast has no Saga mode entry.
 - **JK3MP** · missing. SiegeTarget records completion and emits a diagnostic line, without broadcasting the objective to the required client recipients.
 
 ### Implementation modes-saga-notice
 
 [Broadcast Saga objective and round results](#scope-modes-saga-notice)
 
-- **JK2MP** · blocked. Outcast Saga lacks an active objective graph in the match dispatcher. Its awards and broadcast consumers cannot be established from Academy SiegeTarget.
+- **JK2MP** · missing. SagaBroadcast_OBJECTIVECOMPLETE and SagaBroadcast_ROUNDOVER send broadcast events with team and client fields. JKX has no Saga event producer. The only objective chain in JKX is the Academy SiegeTarget path (4810a7b07). Outcast has no Saga mode entry.
 
 ### Implementation modes-saga-round
 
 [Run Outcast Saga objectives and rounds](#scope-modes-saga-round)
 
-- **JK2MP** · blocked. Outcast Saga lacks an active objective graph in the match dispatcher. Its awards and broadcast consumers cannot be established from Academy SiegeTarget.
+- **JK2MP** · missing. InitSagaMode reads the map .saga file in GT_SAGA. No JKX loader initializes the required team objective chain or its win condition. The only objective chain in JKX is the Academy SiegeTarget path (4810a7b07). Outcast has no Saga mode entry.
 
 ### Implementation modes-siege-carry
 
@@ -1078,13 +1079,13 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Resolve Siege item pain and death](#scope-modes-siege-item-damage)
 
-- **JK3MP** · blocked. SiegeBrush handles destructible brush pain. Objective item damage requires a distinct carried Siege item entity.
+- **JK3MP** · missing. Damageable misc_siege_item installs SiegeItemDie. ReadSiege supplies objective targets and solid brushes, with no loose or carried item owner to take damage and invoke item death.
 
 ### Implementation modes-siege-item-return
 
 [Return a Siege item to its origin](#scope-modes-siege-item-return)
 
-- **JK3MP** · blocked. SiegeTarget can activate named targets. No carried objective state exists here to return an item to its original placement.
+- **JK3MP** · missing. SiegeItemRespawnEffect uses the item return position. ReadSiege imports named targets and brushes, with no carried item, saved home transform or timed respawn effect.
 
 ### Implementation modes-siege-repair
 
@@ -1139,7 +1140,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Select authored team and Saga starts](#scope-modes-team-spawn)
 
-- **JK2MP** · blocked. Outcast Saga faction spawn eligibility requires the unavailable Saga objective mode. Generic team starts alone do not validate SelectSagaSpawnPoint.
+- **JK2MP** · missing. SP_info_player_imperial and rebel starts are gated on GT_SAGA. Q3Map imports deathmatch, CTF and Siege starts without these Saga faction classes.
 - **JK3MP** · partial · `modes.team-spawn.mp.owner1` · `src/game/jkx/jk3mp/CTF.inl:SelectRandomTeamSpawnPoint`. SelectSpawnPoint invokes SelectRandomTeamSpawnPoint for Academy Siege or CTF, filtering roles and occupied starts. Team FFA and all remaining fallback rules need comparison.
 
 ### Implementation modes-team-task
@@ -1176,7 +1177,7 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review modes-force-team-eligibility
 
-- **JK3MP** · Classify Force users before assigning a side and loadout · blocked. No Jedi versus mercenary admission mode consumes this distinction. Free saber allocation does not classify Levitation-only players. [Prior evidence](#scope-modes-force-team-eligibility)
+- **JK3MP** · missing. WP_HasForcePowers ignores rank-one Levitation alone when deciding team reassignment in ClientSpawn. JKX validates the Force budget without a Jedi versus mercenary role gate or reassignment. [Prior evidence](#scope-modes-force-team-eligibility)
 
 ### Review modes-initial-start
 
@@ -1193,7 +1194,7 @@ These findings trace the remaining open outcomes to active callers or missing de
 
 ### Review modes-jedi-mercenary
 
-- **JK3MP** · Disable incompatible Jedi versus mercenary rules · blocked. The match selector lacks Jedi versus mercenary rules. The saber-only loadout does not enable this mode or resolve its conflicts. [Prior evidence](#scope-modes-jedi-mercenary)
+- **JK3MP** · missing. ClientSpawn disables g_jediVmerc for Holocron, Jedi Master, saber-only or a disabled Force mask. The JKX match selector has no Jedi versus mercenary option to restrict. [Prior evidence](#scope-modes-jedi-mercenary)
 
 ### Review modes-outcast-ffa-starts
 
@@ -1226,7 +1227,7 @@ These findings trace the remaining open outcomes to active callers or missing de
 ### Review modes-siege-brush-damage
 
 - **JK2SP, JK3SP** · Reject protected or ineligible hits on destructible objectives · partial · `src/game/Misc.cpp:idDamagable::Damage` · `modes.siege-brush-damage.sp.review1`. Q3Convert emits campaign saber and heavy restrictions into named damage filters. Damage checks splash and filter keys without the complete retail means-of-death classification. [Prior evidence](#reverse-modes-siege-brush-damage)
-- **JK2MP** · Reject protected or ineligible hits on destructible objectives · blocked. No Saga brush import supplies the team damage restriction. Academy siegeBrush output belongs to a different match type. [Prior evidence](#reverse-modes-siege-brush-damage)
+- **JK2MP** · missing. G_Damage tests teamnodmg against g_ff_objectives. The Academy SiegeBrush filter does not register Outcast Saga targets. The only objective chain in JKX is the Academy SiegeTarget path (4810a7b07). Outcast has no Saga mode entry. [Prior evidence](#reverse-modes-siege-brush-damage)
 - **JK3MP** · Reject protected or ineligible hits on destructible objectives · partial · `src/game/jkx/jk3mp/SiegeBrush.cpp:jkxSiegeBrush::Damage` · `modes.siege-brush-damage.mp.review2`. The Korriban path (d18648548) gates team and heavy hits before native damage. Its damage-name list covers a subset of retail damage classes. [Prior evidence](#reverse-modes-siege-brush-damage)
 
 ### Review modes-siege-pain-trigger
