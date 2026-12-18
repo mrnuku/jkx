@@ -20712,6 +20712,5216 @@
       "responsibility": "force.throw",
       "caller": "ForceThrow, PlayerForce and Academy Drain",
       "decision": "Publish the requested pose and weapon hold for campaign Force gestures across both titles."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/ActorShock.h:PresentActorShock@1",
+          "commit": "234f2010ad33",
+          "digest": "e6a385421b719a3554540d6cb9a5d728b2c037c35262a71d3940a4993424c9ba"
+        }
+      ],
+      "responsibility": "presentation.actor-shock",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "mixed",
+      "caller": "jkxMultiplayerPlayer::PresentShock and jk2::PresentActorShock",
+      "decision": "CG_Player electrical overlay timing uses a randomized material and occasional crackle until the deadline. Native render state updates only when changed."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/ActorShock.h:PresentActorShock@2",
+          "commit": "9df065ccc8e8",
+          "digest": "bb8ef83e79d812862acc79a816fe48a4c6be2e617d95eaec80055cbe9592ac94"
+        }
+      ],
+      "responsibility": "presentation.actor-shock",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "idActor::Present",
+      "decision": "Campaign shockedUntil is read once per new frame, cleared at expiry and forwarded to the shared overlay. MP passes its own deadline."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/AlertEvents.cpp:ClearAlertEvents",
+          "commit": "e82d328d6bce",
+          "digest": "0b734c223a5ce9b631c6392a35059cfdf866accea3b708fc1371494a684679cd"
+        },
+        {
+          "target": "src/game/jkx/ai/AlertEvents.cpp:RestoreAlertEvents",
+          "commit": "e82d328d6bce",
+          "digest": "2494bc282b43f99367151142074fa4ffd488b90fb68a50b8538ecfb5522d5943"
+        },
+        {
+          "target": "src/game/jkx/ai/AlertEvents.cpp:SaveAlertEvents",
+          "commit": "e82d328d6bce",
+          "digest": "d626611482cef8854836267d9de7199e34ed3c1efa6ec164e2a5588fa71c1c1e"
+        }
+      ],
+      "responsibility": "npc.alert-pool",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "idGameLocal::MapShutdown, SaveGame and InitFromSaveGame",
+      "decision": "Clear the alert list and dependent sight and waypoint caches before rebuilding the SP event sequence. Save prunes expired events before serialization."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/AlertEvents.cpp:ClearLOS",
+          "commit": "e82d328d6bce",
+          "digest": "8ae3ddfdfc22bf28a5462a12547d9273eadb6144d7fb6ad7deb7e8ad013d7080"
+        },
+        {
+          "target": "src/game/jkx/ai/AlertEvents.cpp:DistanceSquared",
+          "commit": "e82d328d6bce",
+          "digest": "531dab6402d77c7c276c2bd09db22a5205ae8081f164bffd428ade6535f0296d"
+        },
+        {
+          "target": "src/game/jkx/ai/AlertEvents.cpp:HasOwner",
+          "commit": "5d6dcd4ed787",
+          "digest": "2e564b8873cfc28714ffaa3b3c1656e5c84965b3040e46a5b2bd18f783ed9578"
+        },
+        {
+          "target": "src/game/jkx/ai/AlertEvents.cpp:InFOV",
+          "commit": "e82d328d6bce",
+          "digest": "82f9387b84d7c856b86e6f30750aa10288ba5de33d451ef8f6b4a32d5fdbbc36"
+        }
+      ],
+      "responsibility": "npc.alert-pool",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "BestAlertEvent",
+      "decision": "Raven sound and sight selection checks owner lifetime, actor distance and viewing angles. The sight test uses a native eye trace."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/AlertEvents.cpp:RemoveExpired",
+          "commit": "e82d328d6bce",
+          "digest": "7dde02db3b1bfbdd1b50cdf068da6102d5d598cfcd97ecc5ec428d2d68593621"
+        }
+      ],
+      "responsibility": "npc.alert-pool",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "AddAlertEvent and CheckAlertEvents",
+      "decision": "Expire oldest events older than 200 ms on pool access, unlike the indexed frame sweep in ClearPlayerAlertEvents."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/CeilingTurret.cpp:jkxCeilingTurret::ApplyBarrelPitch",
+          "commit": "82db757bb398",
+          "digest": "5e2d1739f7691fa3c51e9a5edf57435dad98a6d04bbf2aaa168e209a6fde7c7a"
+        },
+        {
+          "target": "src/game/jkx/ai/CeilingTurret.cpp:jkxCeilingTurret::GetMuzzle",
+          "commit": "39f3ae23050e",
+          "digest": "8f00ab9de99c256ce7cb9dff754248af67971f302877059300aa4bc5cfe05c84"
+        },
+        {
+          "target": "src/game/jkx/ai/CeilingTurret.cpp:jkxCeilingTurret::ResolveJoints",
+          "commit": "654019771da0",
+          "digest": "7b08a82894861ca214c1e5ec45b04fe71f654ff1ca94f51fd97d70575aba0391"
+        }
+      ],
+      "responsibility": "world.ceiling-turret",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "support",
+      "caller": "jkxCeilingTurret::Spawn, Restore and Think",
+      "decision": "Resolve the turret pitch and muzzle joints and interpolate barrel pitch for the native firing transform used by turret_aim."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/CeilingTurret.cpp:jkxCeilingTurret::EndTracking",
+          "commit": "d2a2d29a6e15",
+          "digest": "b96e5d0a8c1de7c86a2ec2baac2e4244e0fa7dbc712427449454b4b843cf4d2d"
+        },
+        {
+          "target": "src/game/jkx/ai/CeilingTurret.cpp:jkxCeilingTurret::SetTrackingSound",
+          "commit": "d2a2d29a6e15",
+          "digest": "0087d57ea5469aa659f6da63b481b1a3c17f0c87963949868679e227b81dc7f1"
+        }
+      ],
+      "responsibility": "world.ceiling-turret",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "decision",
+      "caller": "jkxCeilingTurret::Think and Killed",
+      "decision": "End target tracking and stop the loop on loss or destruction. Tracking sound only changes on an edge."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/CeilingTurret.cpp:jkxCeilingTurret::Event_Toggle",
+          "commit": "39f3ae23050e",
+          "digest": "031833a5afdffaf35ff0ea6a1aedcbfb93e2da459c268edbc70fe852518977c4"
+        },
+        {
+          "target": "src/game/jkx/ai/CeilingTurret.cpp:jkxCeilingTurret::PublishState",
+          "commit": "39f3ae23050e",
+          "digest": "9a9738a174e95f5c080ce62312090b86be622a69a5d2186169230ec460d95a66"
+        }
+      ],
+      "responsibility": "world.ceiling-turret",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "decision",
+      "caller": "EV_Activate and jkxCeilingTurret::Spawn",
+      "decision": "The turret_base_use equivalent rejects dead or invulnerable bases and updates both targetability and shader mode when toggled."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/CeilingTurret.cpp:jkxCeilingTurret::Friendly",
+          "commit": "5b239f0d8b80",
+          "digest": "273ce97759f8baaf8bdd6554dfb74ef70bfcfcf41385dd41044232babcfb513a"
+        },
+        {
+          "target": "src/game/jkx/ai/CeilingTurret.h:ProtectedTeam",
+          "commit": "5918f2aba343",
+          "digest": "54dace4b9ee1a8aa0f10e59386e3b4b8c04d92aff05fef1096eb9ae33e6afa6c"
+        }
+      ],
+      "responsibility": "world.ceiling-turret",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "support",
+      "caller": "jkxCeilingTurret::CanSee and jkxNPC::HostileEnemy",
+      "decision": "Protected team determines friendly exclusion and lets NPCs evaluate the same allegiance when choosing targets."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/CeilingTurret.cpp:jkxCeilingTurret::Restore",
+          "commit": "39f3ae23050e",
+          "digest": "a84a6fe1c24f4244b79c0a32e929056b699887c20fa1612486edd7fa9747c28c"
+        },
+        {
+          "target": "src/game/jkx/ai/CeilingTurret.cpp:jkxCeilingTurret::Save",
+          "commit": "39f3ae23050e",
+          "digest": "9e66290d1fa2609f676e8c940240fb982616ff945062d26f3865feb0af3ed201"
+        }
+      ],
+      "responsibility": "world.ceiling-turret",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "support",
+      "caller": "Q4 save and restore class callbacks",
+      "decision": "Persist target, activation, fire and pitch state for the SP turret. Rebind joints on load."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/CeilingTurret.cpp:jkxCeilingTurret::Spawn",
+          "commit": "39f3ae23050e",
+          "digest": "59262b646f757319658c34b296a97a4a6b487fbca9f8206cca407d63863825f3"
+        }
+      ],
+      "responsibility": "world.ceiling-turret",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "decision",
+      "caller": "jkxCeilingTurret::Spawn via ceiling_turret",
+      "decision": "Reject multiplayer and non-Outcast instances before initializing the hanging SP turret. Academy turret definitions require their own dispatch check."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/GalakMech.cpp:jkxGalakMech::ResizeHull",
+          "commit": "1ec7b49d03e5",
+          "digest": "8eb320deecba62f7f2b80d2cad437e04116167b1885d8f45b5e80ef64e386302"
+        },
+        {
+          "target": "src/game/jkx/ai/GalakMech.cpp:jkxGalakMech::ShieldActive",
+          "commit": "1ec7b49d03e5",
+          "digest": "7076f8ec51388dbea969009ed2d60b05f792ff557a5eb9f9f980b00fcbd6a44a"
+        }
+      ],
+      "responsibility": "npc.galak",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "mixed",
+      "caller": "jkxGalakMech::Spawn, Think and AdjustHealthByDamage",
+      "decision": "Live armor switches the native hull between shielded and exposed sizes. The foot-origin adaptation preserves Galak shield reach."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/GalakMech.cpp:jkxGalakMech::Restore",
+          "commit": "1ec7b49d03e5",
+          "digest": "219dde67b4872789b9a8ed421c582a4d1964dabb60c3e3207bdd7a253e52c9f7"
+        },
+        {
+          "target": "src/game/jkx/ai/GalakMech.cpp:jkxGalakMech::Save",
+          "commit": "1ec7b49d03e5",
+          "digest": "d621f60a2d431e8dd17eff4995c3f949fc643b73d9f797fb8cc09bcc31bbbd04"
+        }
+      ],
+      "responsibility": "npc.galak",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "support",
+      "caller": "Q4 save and restore class callbacks",
+      "decision": "Persist shield capacity state, escalating recharge count and deadline for the Outcast mech."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/GalakShield.h:BreakGenerator",
+          "commit": "5b5f8aa77a73",
+          "digest": "36633aa26bf94cb47485e5d6a70fe5616a9cee42a8000ac3988c0a0d35ad1b56"
+        }
+      ],
+      "responsibility": "npc.galak",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "decision",
+      "caller": "jkxGalakMech::AdjustHealthByDamage",
+      "decision": "NPC_GM_Pain generator destruction cancels pending recharge only when the shield is down and location damage exceeds 25."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/GalakShield.h:NeedsClearance",
+          "commit": "5b5f8aa77a73",
+          "digest": "6d6d5a7899996d0a7e6f6cebb3f570f8644cdcfb4d4ac0b61919ff0e036ad2ca"
+        },
+        {
+          "target": "src/game/jkx/ai/GalakShield.h:Raise",
+          "commit": "5b5f8aa77a73",
+          "digest": "d17842c9ee0598edba044ee7ed88e33951dd7a512f226ef53b1a725a50fb0f54"
+        }
+      ],
+      "responsibility": "npc.galak",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "decision",
+      "caller": "jkxGalakMech::Think and Spawn",
+      "decision": "An exposed generator below threshold starts increasing five-second delays up to twelve increments. Restoration requires clearance and sets 500 armor."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/GalakShield.h:SaberDamage",
+          "commit": "5b5f8aa77a73",
+          "digest": "4d2589ddf2ec7f6e0afbd922f124b53b81b74d5d61514ab9d560c08cdabbf1e4"
+        }
+      ],
+      "responsibility": "npc.galak",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "decision",
+      "caller": "jkxGalakMech::AdjustHealthByDamage",
+      "decision": "CheckArmor and G_Damage consume saber hits in remaining shield armor or round exposed damage up to a quarter."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Gonk.cpp:jkxGonk::OnDeath",
+          "commit": "e1441733f9d5",
+          "digest": "bb382b1876de2ee621af06199eaa10e5a1e6f80b71da8ed61b31454fa3c4c663"
+        }
+      ],
+      "responsibility": "npc.gonk",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "mixed",
+      "caller": "idAI::Killed",
+      "decision": "Disable use and collision and terminate ground droid audio before Gonk death feedback. This is separate from energy dispensing."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/GroundDroid.cpp:jkxGroundDroid::CheckActions",
+          "commit": "0329f950c09a",
+          "digest": "6c224ededdc0e76bedac7f45b2300413a10a8d1514c821bc7222af493720553c"
+        }
+      ],
+      "responsibility": "npc.droid-patrol",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "decision",
+      "caller": "idAI::UpdateAction",
+      "decision": "Suppress inherited combat while the ground droid behavior owns the tick. Fall back to NPC actions when scripted or reassigned."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/GroundDroid.cpp:jkxGroundDroid::ClearRemoteCommand",
+          "commit": "ac399e9f709f",
+          "digest": "18afbdf8a61899c16ef4ac7f70fc06545ea50573e2a240ff214e7f95b158d265"
+        },
+        {
+          "target": "src/game/jkx/ai/GroundDroid.cpp:jkxGroundDroid::SetRemoteCommand",
+          "commit": "ac399e9f709f",
+          "digest": "1719a43ed51f3ac1a903a530c0c44d732d932ac7a89ef81e5099e02cd7f9481e"
+        }
+      ],
+      "responsibility": "npc.mouse-remote",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "support",
+      "caller": "jkxMouseCamera::UpdateCommand and ReleaseTarget",
+      "decision": "Camera possession assigns yaw and remote movement and hides the controlled surface in that view. Release clears remote control and returns heading to patrol."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/GroundDroid.cpp:jkxGroundDroid::DirectionalTurnToward",
+          "commit": "0329f950c09a",
+          "digest": "f741268e6b4770d3452746d3cbb4658966dd9475dcc16d35f5737bbe77f77ff3"
+        },
+        {
+          "target": "src/game/jkx/ai/GroundDroid.cpp:jkxGroundDroid::GroundSpeed",
+          "commit": "4ab8c533ce3a",
+          "digest": "c4c19437101b8d3cb6fca67481fa813fdf448731c4f1dad5cae3715ecf93e508"
+        },
+        {
+          "target": "src/game/jkx/ai/GroundDroid.cpp:jkxGroundDroid::UpdateRunStatus",
+          "commit": "0329f950c09a",
+          "digest": "d14849c4bd2cb2e5bbebf062adc9b2f0398794e9c44a42fdb9ca8cde340d93a7"
+        }
+      ],
+      "responsibility": "npc.droid-patrol",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "mixed",
+      "caller": "idAI::AnimMove, State_Legs_Move and jkxGroundDroid::Think",
+      "decision": "Droid_Patrol uses forward steering with authored weave. Looking for enemies selects walking and script speed overrides feed native movement."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/ImperialProbe.cpp:jkxImperialProbe::Chatter",
+          "commit": "4c69f23cf369",
+          "digest": "7277d488dc3cbb41643ad5db365055452221b1bb51999bca30ae3b5b6e5e109c"
+        }
+      ],
+      "responsibility": "npc.probe-chatter",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "decision",
+      "caller": "jkxImperialProbe::ThinkNPC",
+      "decision": "The probe patrol chatter check respects noChatter and the active probe speech deadline separately from motor audio."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/ImperialProbe.cpp:jkxImperialProbe::CheckActions",
+          "commit": "5e35cc7f3f3b",
+          "digest": "a7574501a7bb7f56729215bde3fd9c22bb4798bea83e299ace069570fd58c461"
+        },
+        {
+          "target": "src/game/jkx/ai/ImperialProbe.cpp:jkxImperialProbe::UsesProbeBehavior",
+          "commit": "4c69f23cf369",
+          "digest": "7896d3afe5c1441e8861884257069b10e79a5830135924c7d1b16a711591a9d5"
+        }
+      ],
+      "responsibility": "npc.probe-hunt",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "decision",
+      "caller": "idAI::UpdateAction and jkxImperialProbe::ThinkNPC",
+      "decision": "ImperialProbe dispatch defers to scripts, cinematic control and forced marching. Ordinary AI attacks cannot compete with probe tactics."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/ImperialProbe.cpp:jkxImperialProbe::Drift",
+          "commit": "34adb7d956d1",
+          "digest": "fd65ac8b0806130fdfceb7000fff0bfa330156b220911e9e76254ae99a282d2b"
+        },
+        {
+          "target": "src/game/jkx/ai/ImperialProbe.cpp:jkxImperialProbe::SetFlightClip",
+          "commit": "bf00c8484950",
+          "digest": "f137e726ab57d9c3cd78c24827e022d621f7e472d044438d3990d1d9e5b7894c"
+        },
+        {
+          "target": "src/game/jkx/ai/ImperialProbe.cpp:jkxImperialProbe::UpdateMotor",
+          "commit": "34adb7d956d1",
+          "digest": "fb2537048d4d0c0a38c704b0429611a58f9efcccf1e164b8304ef48a3b18e83c"
+        }
+      ],
+      "responsibility": "npc.probe-hunt",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "mixed",
+      "caller": "jkxImperialProbe::ThinkNPC",
+      "decision": "Apply commanded drift through native fly movement and update the flight clip and motor only on state changes. Independent of target choice."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/ImperialProbe.cpp:jkxImperialProbe::OnDeath",
+          "commit": "bf00c8484950",
+          "digest": "0d924fce87daf4e2b19e603542553683787079d06c1a7c1886c7b9e12eaf4606"
+        }
+      ],
+      "responsibility": "npc.probe-death",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "mixed",
+      "caller": "idAI::Killed",
+      "decision": "Outcast DeathFX places the probe blast 50 units above origin. JKX silences the motor and voice, removes collision and retains the hidden entity until death audio ends."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/ImperialProbe.cpp:jkxImperialProbe::Spawn",
+          "commit": "bf00c8484950",
+          "digest": "218dec6f7d9daebe5f4b1d48109f69fd66ef9cb60271be158aabd0abeb4af363"
+        }
+      ],
+      "responsibility": "npc.probe-spawn",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "decision",
+      "caller": "jkxImperialProbe::Spawn via probe_runtime.def",
+      "decision": "Outcast-only spawn scales base health by a quarter per skill level and starts flight in idle. No Academy roster credit."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Interrogator.cpp:jkxInterrogator::CheckActions",
+          "commit": "8a9354174928",
+          "digest": "24e3d7a0d491c1eb61568e8e947408f6d213a67150be9d7bde1547f618787aa4"
+        }
+      ],
+      "responsibility": "npc.interrogator",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "decision",
+      "caller": "idAI::UpdateAction",
+      "decision": "Suppress Q4 action selection for the independent interrogator hunt and injection loop."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Interrogator.cpp:jkxInterrogator::OnEnemyChange",
+          "commit": "8a9354174928",
+          "digest": "27c4a7f5949854f16e0c529afd136e801cbd8c3ce616900bb8e8bb3e5ee4d4b5"
+        }
+      ],
+      "responsibility": "npc.interrogator",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "decision",
+      "caller": "idAI::SetEnemy",
+      "decision": "A new non-null target plays the anger cue and suppresses interrogator chatter for four seconds."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Interrogator.cpp:jkxInterrogator::Spawn",
+          "commit": "8a9354174928",
+          "digest": "405b862819d47f7acd5a7d0c3fa85bdbb0bbb81e2fe47e0ad3647ee281ddde06"
+        }
+      ],
+      "responsibility": "npc.interrogator",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "support",
+      "caller": "jkxInterrogator::Spawn",
+      "decision": "Reject non-Outcast or MP actors before initializing the SP interrogation droid."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:BossCharacterJK3",
+          "commit": "5a73b003b2aa",
+          "digest": "e00d5b58a5ed2bf16f130fb1485170ed50a6f0862d1f0d0deefe97bbfec71291"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:DeflectGrab",
+          "commit": "5a73b003b2aa",
+          "digest": "9dd51d8a175eea434641a2ba5dace6fc4952cf75147c2f2757e6dd56d8ac65e2"
+        }
+      ],
+      "responsibility": "force.counter",
+      "variants": [
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "PainDefenseJK3, RepelDrain and RepelGrip",
+      "decision": "Academy distinguishes grab-deflecting named actors from the broader boss set used for pain defense and counters."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:ChaseWallLanding",
+          "commit": "44c90249bed8",
+          "digest": "d46708a78495fb9ae456e3632b0ed2e2b8d33e4c70f23424a1080eb90da74793"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:PreferredChaseArc",
+          "commit": "41352d5982dd",
+          "digest": "04c19bd9b896ec472bb6644b6be90a22cc976b44223719c547d2cebf93fbc68c"
+        }
+      ],
+      "responsibility": "jedi.flip-clearance",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "TryJumpChase",
+      "decision": "Test a candidate ballistic chase arc and wall landing against native contacts, excluding monster clip and non-world impacts from this landing branch."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:InChaseRoll",
+          "commit": "05662171be29",
+          "digest": "03dc4330dd86e3a09665674cbbd4a0364afd779bb65d35e9d6de864271f580d7"
+        }
+      ],
+      "responsibility": "jedi.busy",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "SaberBlockAt and TryJumpChase",
+      "decision": "Only a still-active roll clip blocks a new chase or defensive request."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:JediRandomInt",
+          "commit": "556ddc3a278f",
+          "digest": "b666f65cfe79c1696c9ca6b48c024fe877635bdef78f5e074101af5fa61dd5d7"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::Rank",
+          "commit": "383cbeee58ba",
+          "digest": "e31e9f14dabf5f6222caf8b887bd8c71bfb5e856d128a164954c572c6cca92b6"
+        }
+      ],
+      "responsibility": "jedi.spawn",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "jkxJedi::Spawn and ReactToPainSource",
+      "decision": "Decode authored rank and share the bounded draw source across AI_Jedi decisions. Individual thresholds remain with each caller."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:PainDefenseJK3",
+          "commit": "5a73b003b2aa",
+          "digest": "7578111ed5eac42030c517fb2705a10975cd21649ae4a0c145eb7fad6597813c"
+        }
+      ],
+      "responsibility": "jedi.pain",
+      "variants": [
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "DamageFrom",
+      "decision": "Academy checks hostile Force damage and boss eligibility before requesting defensive powers in reaction to pain."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:ProtectedPainLegs",
+          "commit": "27842ee81895",
+          "digest": "c6fc43f16f44dd06e5e01b2faae591be91b1ed94aadf273d3468c17627dd4c8a"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::HasProtectedPainPose",
+          "commit": "27842ee81895",
+          "digest": "0012f08823cfd5b67763c746e3f44e41a42ebcec7c23b44f6d4c4214e51aff95"
+        }
+      ],
+      "responsibility": "jedi.pain",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "ReactToPainSource",
+      "decision": "Protect active legs and torso animations from ordinary pain replacement. These checks occur before choosing a pain clip."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:ReadHiltSocket",
+          "commit": "991deebed6c5",
+          "digest": "836eca9500014abcaf6626196f63fc24cf96ead1cee6f311e86c2d0474afbadf"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ReadBladeSocket",
+          "commit": "4e99eeb16d9a",
+          "digest": "cfffcdf87a358b52dc3579edf4878324adacceea7dc1cc25b46ebf12fbd96995"
+        }
+      ],
+      "responsibility": "saber.mount",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "ReadBladeSocket, ReadBlade and UpdateSecondBlade",
+      "decision": "Resolve one-based hilt sockets from the equipped definition. Academy also samples additional blade attachments."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:RoshPartner",
+          "commit": "522ec254680c",
+          "digest": "0d942c28cb6e2ee62c9e89825357f6d8b9732ca0a78e7933b9550486f93ed8ef"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::AdjustHealthByDamage",
+          "commit": "522ec254680c",
+          "digest": "88e340401f9f4df8561431ae5e402d4571cd34456e06f03843707c9dfd5366bd"
+        }
+      ],
+      "responsibility": "npc.specialist-kothos",
+      "variants": [
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "idActor::Damage and UpdateTwinsJK3",
+      "decision": "Match live actors in the same encounter. A timed twin shield prevents damage and the linked Dark Rosh path checks surviving support before lethal damage."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:SaberRestrictsEvasionJK3",
+          "commit": "0c3ace3ccdca",
+          "digest": "2742e55016ebe3b1249978bd5a499046ee0aa35b3390ef1d15f2835e1e7550d0"
+        }
+      ],
+      "responsibility": "jedi.evade",
+      "variants": [
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "SaberBlockAt",
+      "decision": "Check both configured Academy hilts for cartwheel, wall run and wall flip vetoes before committing to an evasion."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:SpecialAttackPose",
+          "commit": "5fcbc9b2817c",
+          "digest": "83bd8a8f170172563dbef1c30ec80c895053094a295d88d02a95848af08d78f3"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:SpecialOnlySaberPose",
+          "commit": "207c12aa4687",
+          "digest": "cb256e5687fe939caf78e6e3eeadd5fcaf2365543c878fa48d9241f1f2909e2b"
+        }
+      ],
+      "responsibility": "jedi.busy",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "SaberBlockAt",
+      "decision": "Classify active special saber attacks using retail move clips and extra pose identities before selecting a defense."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:WallRunSide",
+          "commit": "07d8c3d784f5",
+          "digest": "b587a3eea4f8fc034989bd5ff4c2a0bfe833d2a2bc299008154158cbce738aee"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::UpdateWallRun",
+          "commit": "07d8c3d784f5",
+          "digest": "30d1a4a39fac9302dfd47fc3d30f5d555be164431d0049cfb20d16297ebf73cf"
+        }
+      ],
+      "responsibility": "jedi.evade",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "SaberBlockAt, JumpWithClearance and ThinkNPC",
+      "decision": "Track the active wall-run side and maintain the corresponding motion only while its wall pose retains ownership."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ActiveOffhandJK3",
+          "commit": "9efc343d36e8",
+          "digest": "f5786b40786930a59316bbe58a0e7ad17ff5458a42abd0099dfcce3864146a8c"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::OffhandHilt",
+          "commit": "4e99eeb16d9a",
+          "digest": "7d18190c495b22222570ce27b771047927e3540b2eb013e24b8a13f50ef332b2"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::SaberUnavailable",
+          "commit": "9efc343d36e8",
+          "digest": "8f669c20aaa9bacf7850dd3f2826d3624246a042d81cd1cacda67ec52f0197ad"
+        }
+      ],
+      "responsibility": "saber.throw",
+      "variants": [
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "SaberUnavailable, StartForcePower and UpdateBlade",
+      "decision": "An Academy Jedi with a live offhand can retain a held weapon during a primary throw. Resolve the second hilt by spawn identity."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::AlliedSplashDamage",
+          "commit": "7c368c593e75",
+          "digest": "30241b3941f1e1cdb98c257a3428b7e8fda7772005d18c672fab7870573bcc96"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::Damage",
+          "commit": "708481b576be",
+          "digest": "aebb665da6a13ba2369be4b831b40be20c0f2ead1d24231c146941a780431f96"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::DamageFrom",
+          "commit": "5a73b003b2aa",
+          "digest": "c9911ea3bb844fbfcbb0a39e82259e4c4f9908f9adbd3ab02b8fe63a7fedf382"
+        }
+      ],
+      "responsibility": "jedi.pain",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "idGameLocal::RadiusDamage and idEntity::Damage dispatch",
+      "decision": "Direct and allied splash calls preserve separate source context across nested damage. Academy additionally considers defensive powers."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ApplyChaseCommand",
+          "commit": "06db18cb72e1",
+          "digest": "e1364d010414706048c3b3f33185dd643d10017e2a98005967ac36b264d15db5"
+        },
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediChaseStep",
+          "commit": "e0852a7f092e",
+          "digest": "7978232aa919d35b8480a09abed1331e1b5379631a62c09cc1795c475519cde5"
+        }
+      ],
+      "responsibility": "jedi.hunt",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "TryJumpChase",
+      "decision": "Reject excessive lateral range and dangerous drops, including lower health limits. Accepted approach requests forward travel with existing strafe timers."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ApplyJumpCommand",
+          "commit": "5fb953683f7e",
+          "digest": "269f29acc8477bcfd5a5d049b192de89ea2e428c6fda34e5e3cf117a92ccf748"
+        }
+      ],
+      "responsibility": "jedi.evade",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "JumpWithClearance and ThinkNPC",
+      "decision": "Apply an accepted jump velocity once through Q4 physics and establish the airborne animation state for recovery."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ApplySpecialMoveDelta",
+          "commit": "847dce62267c",
+          "digest": "a1b9d8909320e662f664ac3e671621bb79f2f855423b47ff9a556b7dd7664295"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::CanMove",
+          "commit": "0c1d1277946c",
+          "digest": "af0d064fdfc24d19f3c6770b6561b99f8d30b8d29965fb755e43bb884b4ac105"
+        },
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediAllowsLocomotion",
+          "commit": "0c1d1277946c",
+          "digest": "281854d0f64c3e2caf9bbcb7feb2faa45f00ba76a6779faf61f8b58b35ddea42"
+        }
+      ],
+      "responsibility": "jedi.step",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "ApplyDuelistMovement and UpdateRunStatus",
+      "decision": "A committed special attack or active dodge can own translation. Check whether ordinary movement is allowed before accepting Q4 movement or applying the special delta."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ApplyThrowVelocity",
+          "commit": "ef373f35c594",
+          "digest": "475b412d86df9bf0c2747685fd4b1696a1d9b7527736e1bdb072a8b27be34dbf"
+        },
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediThrowStrength",
+          "commit": "ef373f35c594",
+          "digest": "ad51dca3af66f9a1e2eaf6de85238309be1b27014fdda5f16f06d7f47d2903a7"
+        }
+      ],
+      "responsibility": "force.throw",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "ReceiveForceThrow and StartForcePower",
+      "decision": "Compute direction and rank-dependent throw strength from actor origins. Native physics receives the resulting velocity. Academy Boba also uses the strength policy."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::BehaviorInterval",
+          "commit": "3507ba0c0ddd",
+          "digest": "f2fe569d35418b1783cac2197483922ba10d79b4a5c2b7ddb1ffb67f85930d58"
+        }
+      ],
+      "responsibility": "jedi.quick-reaction",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "ThinkNPC and InSpecialMoveJK3",
+      "decision": "Use a 50 ms tactical interval only above lieutenant junior grade on hard, otherwise 100 ms. This is separate from parry debounce."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::BreakForceJK3",
+          "commit": "d1972bd7743d",
+          "digest": "5351741ae30575120d5229073dfbe0d19200444970bc64d687dde50b3b3e584f"
+        }
+      ],
+      "responsibility": "force.counter",
+      "variants": [
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "BreakGrip and CheckForceDraineeStopMe",
+      "decision": "Academy rejects scripted and paired defenders before distinguishing grab and drain break requests and checking Push availability."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::CanFlipOver",
+          "commit": "9ea9d4bdc4c0",
+          "digest": "de8d3f6a2c596525c614863196f8f38b28f4185567076a232155763d1bc6f9bf"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ChooseFlipAttack",
+          "commit": "57a477781ee6",
+          "digest": "25a70cc3af79004235272d095930979bcfd0be32129987f49fdcb00d35d30807"
+        },
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediFlipTarget",
+          "commit": "9ea9d4bdc4c0",
+          "digest": "14dbb84f7f2d9527c9a527ac1d38b72e9bd174f663a09ffb34b968d9dd738d36"
+        },
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediTryFlipAttack",
+          "commit": "57a477781ee6",
+          "digest": "24a6c092fefaa98aa4b4f7deccd15cf03a0bdbd96e7ed4e978bc163f2a5c675f"
+        }
+      ],
+      "responsibility": "saber.flip",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "AttackForEnemyPos and SaberAttackForMovement",
+      "decision": "Gate flip-over requests by live target, style, rank, acrobatics, jump input and recent support before asking for clearance."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::CanGuardHeldBlade",
+          "commit": "3b394cc226d9",
+          "digest": "0b0a1611ab2338ec504e50a7fda61c1e2b2b0b03b390c6d543137ff52d810a9a"
+        }
+      ],
+      "responsibility": "saber.parry",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "jkxSaberMoveController::SubmitBlade",
+      "decision": "Reject held guard when no saber is available, a script or cinematic intervenes, or the actor is hidden. Contact resolution receives the resulting eligibility."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::CanStrongJump",
+          "commit": "ed940c29976a",
+          "digest": "69ed31340d7808980c929027214cb3672d3f0bd38db57fc2e3b8f809da49a971"
+        },
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediStrongJump",
+          "commit": "ed940c29976a",
+          "digest": "5d4d203d8d381b6909aa193d07e60f771c1292feac9d1a74f8c44cf4c7c38c57"
+        }
+      ],
+      "responsibility": "saber.strong-leap",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "TryAttack and JumpWithClearance",
+      "decision": "Attack style, committed cuts and the current leg pose gate a strong jump before a motion request is made."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::CanTurn",
+          "commit": "b088886fb1b0",
+          "digest": "47e6ff52d2163c5bb1f352e7f3881ddb06542984b5bf2097625e3f0b1136278e"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::HoldingStrongGrip",
+          "commit": "dd1f523c3426",
+          "digest": "8312c5c71486f78d55748822bffd198e1458a7e10d59cc22a09f86cde8595bcb"
+        }
+      ],
+      "responsibility": "jedi.facing",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "Combat and native CanTurn dispatch",
+      "decision": "Prevent ordinary yaw control during a scripted flip correction or sustained strong Grip. Script control can bypass the Grip turn restriction."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::CheckPainActions",
+          "commit": "440bcbd6868f",
+          "digest": "625cfdda47ed054886e8002c0d139fd074dc79536b43ffef6c004d4ba56b0508"
+        }
+      ],
+      "responsibility": "jedi.pain",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "CheckActions",
+      "decision": "Decline inherited Q4 pain action selection. The duelist responds through ReactToPainSource and its own phase arbitration."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ClearThrownSaber",
+          "commit": "28023321c200",
+          "digest": "ec38b60c2e8d3ef7af407687eff16ed864a791336141c961c174671bce6ee14e"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::~jkxJedi",
+          "commit": "28023321c200",
+          "digest": "898d40954b2465eb40466a2c3dd9fc959f9ac51fa66795a95a7194988399ce5e"
+        }
+      ],
+      "responsibility": "saber.hum",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "OnDeath, UpdateDroppedHilt and jkxJedi destruction",
+      "decision": "Clear flying saber audio and presentation state on teardown and release live Force effects when the actor is destroyed."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::CombatPhase",
+          "commit": "3439b1eda2e1",
+          "digest": "7d1c7c4c0a39fe48464c6430d72f343eb636d05bd075f0d3d05f7f9db9f2b717"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::WeaponBusy",
+          "commit": "dad19f63b7ce",
+          "digest": "b56a9b73594c49c82258466d1c46696fa306cecee9f205a7834bca4ba7033f5f"
+        }
+      ],
+      "responsibility": "jedi.busy",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "TryAttack, SaberBlockAt and StartPhase",
+      "decision": "Project controller state into AI phases, treating draw and putaway as recovery. Phase deadlines and controller commitment determine availability."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ControlledSaber",
+          "commit": "970317aaeec1",
+          "digest": "e8d5bf179b622794b635f488a3ffe81c86c566b1b65a9362ab6abf88da6f8e4a"
+        }
+      ],
+      "responsibility": "saber.input",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "ControlCommand",
+      "decision": "Controlled Jedi can ignite on attack and request moves only when the controller is neither committed nor paired. This path does not choose autonomous tactics."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::CurrentBladeLength",
+          "commit": "a6ee35dc03e8",
+          "digest": "b85b43b85ca705bee7c7f6c168c304077b6aaf7b344fcf396b622e6e7608dd9d"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::MaxBladeLength",
+          "commit": "217d27a1736f",
+          "digest": "e449452067ceb2b1e879274890410419593df64c9fc69390f5ffb2071be08d20"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::UpdateBladeTravel",
+          "commit": "2c808b33f7af",
+          "digest": "c8ca819db92768127b26ac5d570d1e9fecfe24d0eb6a9c82d536d677a68cb81b"
+        }
+      ],
+      "responsibility": "saber.blade",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "UpdateBlade, StartPhase and EnemyDistance",
+      "decision": "Use configured maximum length for reach and time-dependent extension for playback and live blade traces. Switching direction does not require full extension first."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::DeflectThrownHilt",
+          "commit": "2818fa897571",
+          "digest": "cc83436779aa5863f3dc7839662d686055cac1f38cca3dca1b3a28a303e34676"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::KnockAwayThrow",
+          "commit": "2818fa897571",
+          "digest": "761c41c79460a13fbc753a1facf2d4b284e131798964c76e0bbbc8eed93efd7c"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::KnocksAwayFlyingBlade",
+          "commit": "2818fa897571",
+          "digest": "26bc9d7e80d6fe0213aa27fd45e98067d726d84c58a7d2cb06622029c0fa6eda"
+        }
+      ],
+      "responsibility": "saber.flight-reflect",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "UpdateThrownSaber and jkxSaberMoveController::ResolveContacts",
+      "decision": "Distinguish a defensive hilt deflection from a forced loose drop. The active Galak shield check is Outcast-specific."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::DropThrownHilt",
+          "commit": "194487fc5a1d",
+          "digest": "cd8ca64d0963b4b7386ca920c8f28175647d55afa37df5dd72b9bfa4b6d4f135"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::LoseHeldSaber",
+          "commit": "4998a8d37456",
+          "digest": "0e51098a5300260357786d3f9be483e40c26b7cdda43cb36c96a59e72fe44256"
+        }
+      ],
+      "responsibility": "saber.disarm",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "DisarmHeldSaber and OnDeath",
+      "decision": "Reject an unavailable or already airborne held hilt before releasing it into native dropped motion and playing shutdown feedback."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::EndForceChannel",
+          "commit": "6e7cf271411c",
+          "digest": "eb0c4ee48cfd39cf1e1f3611453b07ac1634805d2ec61fbf1106034cf7018d0d"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ReleaseGripTarget",
+          "commit": "190b4a23ca03",
+          "digest": "d2dfad50a517d299904b5caade0e330d8348873e893ac7b1fe649de4631dc8c5"
+        }
+      ],
+      "responsibility": "force.lifecycle",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "OnDeath, StartPhase and Combat",
+      "decision": "Resolve the held target by spawn identity and release Grip and Force arc ownership when a channel ends or is interrupted."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::FaceChaseGoal@1",
+          "commit": "1223044b7e92",
+          "digest": "46c3ee16bf166805b6b6cd9ed451fa3728c6ae2b7a1bb0df0ba435c8885b9378"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::FaceChaseGoal@2",
+          "commit": "60a5e4f64d2d",
+          "digest": "def04606e69b609d2a53f04594b05ee39f55477af402cc7ca02eedb22506a2bf"
+        },
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediFacingCommand",
+          "commit": "60a5e4f64d2d",
+          "digest": "c0aa2f7f4c586a9197e4d7c7c259c91e82e1702be2ef1ee0d8b8fe61e630e7b2"
+        },
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediFacingEnemy",
+          "commit": "60a5e4f64d2d",
+          "digest": "febd155b301c494bf210376ee80d330e6c7b1639e3dfea03d206aedd644a6b9e"
+        }
+      ],
+      "responsibility": "jedi.facing",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "Hunt and StartForcePower",
+      "decision": "Convert the opponent or explicit spot to a view goal, normalize angular error and limit the turn command before judging facing."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ForceTrace",
+          "commit": "28023321c200",
+          "digest": "f6a282c13c3e9737b3445ab18163bbf174fa2f434af318a6105ef5a472ebbdbd"
+        }
+      ],
+      "responsibility": "force.eligibility",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "RequestEvasionPush, TryForcePower and UpdateForcePower",
+      "decision": "Trace from the caster eye toward the target and check power reach during both activation and sustain."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::GetWatchPoint",
+          "commit": "27578ecdcd30",
+          "digest": "2081c3d72be5ea90f906b275a9dda022ca8499bb2d5f95730c2f4d84a196565c"
+        }
+      ],
+      "responsibility": "saber.rear-facing",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "idAI::UpdateFocus",
+      "decision": "A rear attack may provide a temporary watch point. Otherwise delegate to normal NPC watch ownership."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::HoldForceThrow",
+          "commit": "894f46e2600f",
+          "digest": "e7223adf61da825274022936fe9c9fb1c70cf93ebdcf9a357b377e7c8874c44d"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::State_Legs_ForceThrow",
+          "commit": "21676bcc18a4",
+          "digest": "31fde71333b2923f4d3d013eb93a1904690faf6698ee20f75d669f01b5d2b507"
+        },
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:ForceThrowHold",
+          "commit": "21676bcc18a4",
+          "digest": "5d2315e6e2122bed7dbc7a755cc1b5e937e68ac7ab58d04f0764859415203d2a"
+        }
+      ],
+      "responsibility": "force.throw",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "StartForcePower, TryFootwork and Legs_ForceThrow state",
+      "decision": "Apply a 200 ms Pull or 650 ms Push hold modified by Speed. A mobile request can leave the legs independent and the state releases them at completion."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::IgniteBlade",
+          "commit": "c42f4809b915",
+          "digest": "a4f3d59db3ab7ccaaa1d3c05b7931d6fc5e50d15f3d7d070170569e1b137d518"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::PlayBladeSwitchSound",
+          "commit": "f109a73303f5",
+          "digest": "0700afb57298c9bd947648c08cad0396619fc8cbf2221a6f598b690ca1eb4f66"
+        }
+      ],
+      "responsibility": "saber.hum",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "ControlledSaber, ReadIncomingSwing and SetDefenseTimers",
+      "decision": "Do not re-ignite an active or submerged hilt. Switching state chooses the team-appropriate on or off cue."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::JumpFromSupport",
+          "commit": "531fc6158c55",
+          "digest": "c11eecb027f656d738f2bae9b543c40883e12d9e21fc526847d05de4f0db10db"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::JumpOffGroundActor",
+          "commit": "c57666a5ca55",
+          "digest": "2851b1e5d16a93de91ed7ba91bdd7db66745be32702214ea5c20dd9508b4948d"
+        },
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediJumpOffDirection",
+          "commit": "531fc6158c55",
+          "digest": "76b7dbdcca9fe407b812f9774ccdeaab7e937d07efcb601be3bda32b4396a188"
+        }
+      ],
+      "responsibility": "jedi.support-jump",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "ThinkNPC",
+      "decision": "Check whether a grounded Jedi is standing on another actor, reject script, cinematic and paired ownership, then select a direction if there is no existing jump input."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::LockInput",
+          "commit": "a0d4a97874f9",
+          "digest": "354388bceaeea00d46eccea61513a9a1c6830e4187fa1d1d5a70951dc551fe66"
+        },
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediLockInput",
+          "commit": "a0d4a97874f9",
+          "digest": "e5ec88728f81146ef1c27cad82bf3a5d22942b3ddcf8b0e14f02aec976bea810"
+        }
+      ],
+      "responsibility": "saber.lock-pressure",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "Pressure",
+      "decision": "Consider a late high-rank Push before the NPC press draw. Rank, difficulty and ongoing input influence lock pressure independently of client button sampling."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::LocomotionStyle",
+          "commit": "904ae8ff70d9",
+          "digest": "5914aaad848701863c82a1be3b726701c54bc7e7025180aeb4cd987d71e1b151"
+        }
+      ],
+      "responsibility": "jedi.style",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "UpdateGait",
+      "decision": "Supply the current saber animation level to NPC locomotion. The gait consumer owns dual and staff animation selection."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::PlayBladeReaction",
+          "commit": "3b394cc226d9",
+          "digest": "9da6908c61a15a232e3129e7d398da712c5d6285fc8d3cc47c51c9951f49dbda"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::RecordSaberEvent",
+          "commit": "02bb498f6987",
+          "digest": "dc04db32516da41b4e17b413860f3db1819496c9f4c80009759b670a32e0bdd7"
+        }
+      ],
+      "responsibility": "saber.bounce",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "jkxSaberMoveController::ResolveContacts and TrySaberMeleeParry",
+      "decision": "A contact reaction requests an authorized move before recording combat events. Melee and bolt parries share the pending event bitset."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::PlayJumpTakeoff",
+          "commit": "5235c6c41a9a",
+          "digest": "11277764e0fab097b8869cc89ffdba82968003c0338259f8315b91a0dc63e64d"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::State_Legs_JediJump",
+          "commit": "f33481b6758a",
+          "digest": "620a3d91ab9719d2148d6ff25de730f8bd6b029c418ca632c17f0e88d35a0173"
+        },
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediLandingClip",
+          "commit": "4bce694d18bf",
+          "digest": "649f7bbccffadfa13f95432ad7ae7d2e4d55967f56a05652251c92668dd37454"
+        },
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediTakeoffClip",
+          "commit": "5235c6c41a9a",
+          "digest": "23cb82dc72e1a17bb3b2546947b224e0fc669e2f9077509843799637d84380e0"
+        }
+      ],
+      "responsibility": "jedi.jump-pose",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "ApplyJumpCommand, TryJumpChase and Legs_JediJump state",
+      "decision": "Choose takeoff and recovery clips using charge, direction and rank. The registered legs state checks real support and motion before handing control back."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::PlayPainSound",
+          "commit": "0e2a30eb189d",
+          "digest": "79353068a246dc632846dc2ed882c747c652a3863a6bff657d41d8b98f071319"
+        }
+      ],
+      "responsibility": "jedi.pain",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "idActor::PlayPainSound virtual dispatch",
+      "decision": "Friendly pain selects a dedicated voice branch. Ordinary pain delegates to SDK sound handling."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::PlayStaffKnockdown",
+          "commit": "0c5485b48661",
+          "digest": "af62d3138ab12a14d68b593ccc858570e7516323d08a8d38534e045d5fab66e2"
+        }
+      ],
+      "responsibility": "saber.knockdown",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "StaffKnockdown",
+      "decision": "Reject scripted and dead targets, release a paired saber lock before requesting a staff knockdown phase."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::PlayerResistsThrow",
+          "commit": "b28b724979e8",
+          "digest": "501a81e9e957f2682548033fcb2a71beb309704468dcc63f8c62659bebf7ee68"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ResistPoseUsesBothChannels",
+          "commit": "b28b724979e8",
+          "digest": "0c30cb0f2f38c4b2baee8112f79cf6f12a1e38eabf95d5d1e0b553d00215d67b"
+        }
+      ],
+      "responsibility": "force.counter",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "StartForcePower, ResistLightning and ResistJediThrow",
+      "decision": "Evaluate player resistance before applying displacement. Grounded actors outside spinning, rolling and flip poses may give both channels to the reaction."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::PresentBlade",
+          "commit": "e4b731e635b4",
+          "digest": "bec0697d45cd5d7a6faa4675daa6218653918e8c42d55cbcdc6d3f785b0db407"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::PresentThrownHilt",
+          "commit": "28023321c200",
+          "digest": "78a411b64199157ca1e5ae60aee062f9cf092de270711d0ba17d7331b824a49f"
+        }
+      ],
+      "responsibility": "saber.blade",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "UpdateThrownSaber and UpdateBlade",
+      "decision": "Render the clipped blade and hilt with the active saber definition. Presentation receives contact geometry independently of damage."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::PushGripCaster",
+          "commit": "217dd1e2654f",
+          "digest": "b5d6700ee098dbb99368a196b7c163fcc5a2b72106e38ea75312d304dc1bb1f3"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::RepelGrip",
+          "commit": "d10fc8edb615",
+          "digest": "cbd081097b80f0ee517103b15d347237c550ebb570957a5726977528ec2cd9e5"
+        }
+      ],
+      "responsibility": "force.counter",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "RepelDrain, BreakForceJK3 and UpdateJK2ForceGrip",
+      "decision": "Evaluate counter-Push against a caster. Academy can deflect grabs by named class before attempting the ordinary Grip response."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::PushLockOpponent",
+          "commit": "a0d4a97874f9",
+          "digest": "80bab6931da56afd619a6775cfdc092ac71fc80039684500c5b3b8e843278dd8"
+        }
+      ],
+      "responsibility": "saber.lock-pressure",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "UpdateSaberLock",
+      "decision": "A selected lock Push still requires sufficient Force and successful StartForcePower before it takes effect."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ReactToProtectedThrowTargets",
+          "commit": "6bb3ec91010d",
+          "digest": "4cc3a6c55250181a71334d7e5ea5ab83be0762047563a867105a848a8c0a44ae"
+        },
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:ThrowRadius",
+          "commit": "6bb3ec91010d",
+          "digest": "679e61130f1c116e4f28aa0ddf9984193f65d8d34867f812dec099a3123f3ba0"
+        }
+      ],
+      "responsibility": "force.throw",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "StartForcePower and ForceThrow",
+      "decision": "Rank determines search radius. A native bounds query gathers protected actors for individual throw reactions."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ReadBlade@1",
+          "commit": "217d27a1736f",
+          "digest": "3c33cef5e6c6fbaeaed1cc45001aa40e831f71616a7d71ca8838a110072c0701"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ReadBlade@2",
+          "commit": "ed411a8e46e5",
+          "digest": "6430619d100b307321da1ce9412f20f5a95317e35d6606c8439a0f1d50040323"
+        }
+      ],
+      "responsibility": "saber.blade-history",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "ReadIncomingSwing and UpdateBlade",
+      "decision": "Resolve a full-length prediction or explicitly supplied live length from the same hilt transform and trace to solid geometry."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ReadLitThrow",
+          "commit": "6831ca1cfff3",
+          "digest": "9031fd6630790e4e7862224603a3ef6c590b41ae6eee8b86ad22c36b122679a2"
+        }
+      ],
+      "responsibility": "jedi.evade",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "CheckForEnemy and EvasionSaber",
+      "decision": "Read a live thrown saber through the matching player weapon or Jedi state before treating it as a threat."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ReceiveForceThrow",
+          "commit": "c92cd3f94a66",
+          "digest": "de244eaaba21d902d107efd6d923290a81b3c9eb98c3f0fd7e6a357b1f7e6c13"
+        }
+      ],
+      "responsibility": "force.throw",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "StartForcePower",
+      "decision": "Route player ally interactions separately from enemy throws before applying resistance and knockdown rules."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::RecordOpponentDeath",
+          "commit": "3507ba0c0ddd",
+          "digest": "36754e9f9689e1f01e1829df6a6c53b88b10a85c4357e22447cb1369390f503f"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::VictorySpeech",
+          "commit": "3507ba0c0ddd",
+          "digest": "7ea6b3d38be218b40b6e569ea49c832d2f2f8a71d03f0e20437163279c0836c8"
+        }
+      ],
+      "responsibility": "jedi.victory",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "idAI::Killed, idPlayer::Killed and ThinkNPC",
+      "decision": "Only Jedi killers record an opponent death for subsequent victory speech. The voice event and delay are selected on the combat update."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::RejectPhase",
+          "commit": "38554d020e21",
+          "digest": "f56593117d7c303a1dcbc16b7885c2c89341254786af3eda5ccf5a72ab11fb6d"
+        }
+      ],
+      "responsibility": "saber.playback",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "StartPhase",
+      "decision": "Trace a declined phase request when AI debugging is enabled. Rejection diagnostics have no independent combat outcome."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::RequestEvasionPush",
+          "commit": "ad53e09c0088",
+          "digest": "19d22c3a9f897a6d8a5bdf3b1621c4cbb6b2ddac05d22e379cf7055fbbd773a1"
+        }
+      ],
+      "responsibility": "jedi.evade",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "EvasionSaber",
+      "decision": "An evasion Push must pass rank, readiness, energy and line-of-effect checks before it can preempt saber defense."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ResistLightning",
+          "commit": "9e753edb97b0",
+          "digest": "d4b2ca08185f643175c2421b7cc044129d1fdea0d09caeedfe303807c5239a97"
+        }
+      ],
+      "responsibility": "force.lightning",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "ForceLightningDamage",
+      "decision": "Outcast limits this resistance branch to Luke and Desann. Academy uses the broader boss predicate and both paths reject dead targets."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::Restore",
+          "commit": "991deebed6c5",
+          "digest": "86ec69535fe2afe09fc858b08dfd5430ce6cc34a7b7ac3c34ffd37005bc02438"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::Save",
+          "commit": "991deebed6c5",
+          "digest": "fe52ba9f2010795b487a7dacde7750928a4920b55833292108dc785c09bc52b4"
+        }
+      ],
+      "responsibility": "jedi.spawn",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "Q4 save and restore class callbacks",
+      "decision": "Restore hilt and threat references plus active combat state. Style validation permits Academy dual and staff levels beyond Outcast."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::SaberInFlight",
+          "commit": "eeabcdaebb81",
+          "digest": "aeef40ae557304cecb1ae63ff62cad30683a615bf33c717e01cfec8e239c3523"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::SaberThrowButton",
+          "commit": "f98fe6e4f5a7",
+          "digest": "f6c661bd353b982434dcbb8530b69289c8c6167e6ed0c18369ccd8036eba3a00"
+        },
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediHoldThrow",
+          "commit": "3b8e67623710",
+          "digest": "f86278366bfd7e9d5d786e687a981f1fd7cdd2758eadf677d68a0a5939ebc841"
+        },
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediReleaseThrow",
+          "commit": "4674a4f03561",
+          "digest": "94e34120bd7db2285552aa8ccdb0a7d4e34f57d6ba7db4bf214fb3d780c7117a"
+        }
+      ],
+      "responsibility": "saber.throw",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "UpdateThrownSaber, ReconsiderEnemy and CheckDecreaseSaberAnimLevel",
+      "decision": "Distinguish a launched hilt from active throw input. Release depends on elapsed flight, rank, firing permission, Speed and broken guard state."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::SaberStartMissileBlockCheck",
+          "commit": "8d1407a5d5fd",
+          "digest": "71d3f3ae333dbd9b6698ee5f7ebdc7ff572098717bbdb0f35fcc7d0c2a5d6202"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::TrySaberBoltParry",
+          "commit": "991deebed6c5",
+          "digest": "0a8c83b4fee4d2039dc82aa372d6be91bdc1853b674018c32c93315d1a7f6b4f"
+        }
+      ],
+      "responsibility": "saber.bolt-guard",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "ThinkNPC and idProjectile::Collide",
+      "decision": "Anticipatory missile defense rejects script, flight, active casting and cooldown conflicts. A real projectile contact separately requests a parry or reflection."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::StartForcePower",
+          "commit": "28023321c200",
+          "digest": "662335f6b37bda97af7e9ccd076916d40c3badc31e0a39f17d383cc00db50fed"
+        },
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediCanStartChannel",
+          "commit": "d2a3b24ee484",
+          "digest": "d0741d23759dd03d6f2e63777b59279758ec4e6ee8c3de8784c122580a84f1f8"
+        }
+      ],
+      "responsibility": "force.lifecycle",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "TryForcePower, PushLockOpponent and RequestEvasionPush",
+      "decision": "Check Grip and Lightning resource thresholds and launch restrictions before assigning the active channel. Academy can select an Alora dual throw."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::StartMove",
+          "commit": "57a477781ee6",
+          "digest": "6add29366de7d2b6eb8cf03fbf38bed34ff6197ef6861359cb9e89f5c1c944e2"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::StartPhase",
+          "commit": "3439b1eda2e1",
+          "digest": "ad207585423aed98642f8d87d45f7778de5e9121e77c63520213836172d693d3"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::State_Torso_SaberMove",
+          "commit": "440bcbd6868f",
+          "digest": "703805b4b79eb17a2af6b797093988e4b99c99210a5e1e358e9a0fc20795bbb7"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::UpdatePhase",
+          "commit": "3439b1eda2e1",
+          "digest": "27e396ab895abcbb99ca2d29616ca9142400eb4b80e4778b4e67b50c79ace08f"
+        }
+      ],
+      "responsibility": "saber.playback",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "StartMove, StartPhase, ThinkNPC and Torso_SaberMove state",
+      "decision": "Reconcile requested style and controller commitment before setting the animation phase. Honor script takeovers and release completed holds without playing the weapon move twice."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::State_Legs_SaberDuck",
+          "commit": "b1cf59065448",
+          "digest": "935ec6f47f6b34bee7315ac87243cbd4b60b4818102f41eb512bc77968e369cc"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::State_Legs_SaberEvasion",
+          "commit": "07d8c3d784f5",
+          "digest": "c0b4525030220749cf23ab44af682be4f0d2b9ad63b4dfecd5d9acd15054b88c"
+        }
+      ],
+      "responsibility": "jedi.evade",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "Legs_SaberDuck and Legs_SaberEvasion state registrations",
+      "decision": "Keep the legs under a selected crouch or dodge until release or interruption. Script changes and active clip completion determine recovery."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::State_Legs_SaberPain",
+          "commit": "440bcbd6868f",
+          "digest": "2de17fd3e0d16b68d280f39bd494301fe2b584e75eaec2bc9e38054fb2ce600e"
+        }
+      ],
+      "responsibility": "jedi.pain",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "Legs_SaberPain state registration",
+      "decision": "Observe the actual legs clip deadline before returning locomotion after a pain reaction."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::State_Legs_SaberSpin",
+          "commit": "4dee173ce3b1",
+          "digest": "1aca998d7888b4a0e4885552ac608e916bc6d434a3296f30a9bf1eb186abc7af"
+        }
+      ],
+      "responsibility": "saber.playback",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "Legs_SaberSpin state registration",
+      "decision": "Retain the legs during a committed full-body saber move according to controller ownership."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ThrowViewAngles",
+          "commit": "3807663d0b9e",
+          "digest": "6f3742c649278f9997fbb2f5ef3d6e7defc2255ed2e626b80a13e325f542fecd"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::ThrownSaberAim",
+          "commit": "c198898c4716",
+          "digest": "2e84593c414c92da10f2a53cfcf07eb5e7ef139629aa7d366ff394de16e16032"
+        }
+      ],
+      "responsibility": "saber.throw-target",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "StartForcePower and UpdateThrownSaber",
+      "decision": "Derive throw aim from eye axes and route hand position and forward direction to shared thrown-saber targeting."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::TransferHeldHilt",
+          "commit": "2818fa897571",
+          "digest": "8151cbb7f9c9c1f02ccf683621d93ac972673579b34f62d2e0210b40f75f4e35"
+        }
+      ],
+      "responsibility": "combat.detach",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "jkxSeveredLimb::Detach",
+      "decision": "Resolve the currently held hilt when a limb detaches. Ownership transfer is separate from a tactical disarm request."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::TryForcePower",
+          "commit": "f7ed76bd2377",
+          "digest": "ad0b7cabfeae962871ff0f6902e7abec1aa9781cfd3bc9eed14090c974474c1d"
+        },
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediInPowerRange",
+          "commit": "888a7bc44fec",
+          "digest": "0d5e7d50db3536d537b9513530b5380114dd39a6a7e506b1c16e2cb82cbdd6b1"
+        },
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediRangedOpportunity",
+          "commit": "888a7bc44fec",
+          "digest": "61c7443e18eec89612eab6aa468592b2c6a3883095d5219c9780330611fc85b5"
+        }
+      ],
+      "responsibility": "jedi.power-choice",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "CombatDistance",
+      "decision": "Jedi_CombatDistance gates hand and thrown powers by availability, existing cast or flight, target viability and distance. Academy adds rank and line checks."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::TrySaberMeleeParry",
+          "commit": "3439b1eda2e1",
+          "digest": "ba0977be2eba35416aa24aadcb97310653528ea63a99b30b6d5503732bf46859"
+        }
+      ],
+      "responsibility": "saber.parry",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "TryBladeParry",
+      "decision": "A flying primary hilt or active grip vetoes this melee parry path. Otherwise test guard geometry and reaction timing before reporting a block."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::UpdateBlade",
+          "commit": "0a67c56545a9",
+          "digest": "7cdf21aa86490d6434dd514fd54d452443916e56372194a2a7c6d64ba3230186"
+        },
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::UpdateSecondBlade",
+          "commit": "4e99eeb16d9a",
+          "digest": "b1ee6414a3db524f0ec0316c8052c23e8ee4cf3ecaa1daa79d09d716708bc366"
+        }
+      ],
+      "responsibility": "saber.blade-history",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "ThinkNPC and ControlledSaber",
+      "decision": "Sample the primary blade and submit its active contact state. The additional indexed blade path applies to configured Academy equipment."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::UpdateRunStatus",
+          "commit": "d8c740c526ac",
+          "digest": "82eb57c6dfedadba8a7477bffad047b322f181f1996dd199c112e39d5b10b302"
+        },
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediWalkButton",
+          "commit": "d8c740c526ac",
+          "digest": "ed538504aac38614bac6df38eb78bc1ea8ebfe70eb0e315c31975dbe235e2011"
+        }
+      ],
+      "responsibility": "jedi.step",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "idAI::State_Legs_Move and ReconsiderEnemy",
+      "decision": "Duel footwork and taunting influence walk versus run requests. An Academy Destroyer chasing an opponent requests running independently."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::UpdateSpinFlip",
+          "commit": "b088886fb1b0",
+          "digest": "58a03d0c159c134e6fd23d50465ff687846a4e55b35dca9e8d717974a3bb3980"
+        },
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediFlipYaw",
+          "commit": "b088886fb1b0",
+          "digest": "cbe3f8e01c9d2d8d964ea6721b9a20d4e1fb572746291a85a9587c1eb4d586c3"
+        }
+      ],
+      "responsibility": "saber.flip",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "ThinkNPC",
+      "decision": "Change yaw only within the 300 to 1400 ms flip interval and cancel the override when script, death or camera ownership intervenes."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Jedi.h:HeldMoves",
+          "commit": "9659d1343c95",
+          "digest": "b8b014bc10795c998bc79cb4a3800e21ad42c408ac14efd69afc3026aca34935"
+        }
+      ],
+      "responsibility": "saber.playback",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "HeldController",
+      "decision": "Select the existing Jedi controller when resolving a shared saber interaction. No extra playback instance is created."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediAttackFromQuad",
+          "commit": "6e82e2098316",
+          "digest": "72a7606b825da5810dde4bd85f6fb988499fa3743bea5b7e7262e744ce37e2ee"
+        },
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediUsesAttackQuadrant",
+          "commit": "6e82e2098316",
+          "digest": "bbd771ee65bc97eacc96baf18106758574a221eaa2fa692ff44d9b5f5b63e18d"
+        }
+      ],
+      "responsibility": "saber.direction",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "SaberAttackFromQuad and SaberAttackForMovement",
+      "decision": "Style and rank gate attack quadrant reuse. A top start draws between two directions."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediAttackRequest",
+          "commit": "412c041ae418",
+          "digest": "f2eee9717e68cd375c9ef1daf762c7f29bd4a9851c9e190535e518c031c26ddd"
+        }
+      ],
+      "responsibility": "jedi.attack",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "AttackDecide",
+      "decision": "Arbitrate held lock, press and counter requests before ordinary close attacks."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediAttackStrafe",
+          "commit": "31a64f75e02b",
+          "digest": "0c1cbdb297167abf82575a997ed6516ba89ff3bdca49bc7625bff4fdeb478b9d"
+        }
+      ],
+      "responsibility": "jedi.strafe",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "Combat",
+      "decision": "Roll for a new strafe only for a cut request without an active strafe."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediAttackVoice",
+          "commit": "2a8916629222",
+          "digest": "bf3f9123b595fd44041454059571b9399b3b9699a6e2894176b9f63ef3524146"
+        }
+      ],
+      "responsibility": "npc.voice",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "jkxJedi::ThinkNPC",
+      "decision": "Style and health influence attack vocalization through successive draws."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediBreakGrip",
+          "commit": "556ddc3a278f",
+          "digest": "75ff43cbf9e8ebd1b5a8edded543a999c518c8b27d367aeb03c31c73c1144fdc"
+        }
+      ],
+      "responsibility": "force.counter",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "decision",
+      "caller": "BreakGrip",
+      "decision": "Outcast checks a skill and evasion draw before trying push against grip. Academy calls BreakForceJK3."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediButterfly",
+          "commit": "dd17f0a0e650",
+          "digest": "8dcf6bdb85ec892fca9e546140762658fa0c120dc1ed3a0009c3a8bd8ffa47b1"
+        }
+      ],
+      "responsibility": "jedi.evade",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "decision",
+      "caller": "SaberBlockAt",
+      "decision": "Outcast requires the Tavion ability, 225 charge and a free pose for a random butterfly. Academy has its own fast class gate."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediCanUseWall",
+          "commit": "07d8c3d784f5",
+          "digest": "450a90a1f71af52d9a4e60277493bf5586707cc02cc718c0e58ff30baaa8a769"
+        },
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediWallMove",
+          "commit": "07d8c3d784f5",
+          "digest": "33d5862660d4278c6467136a7348f8d8a82fe3153ddfa4176fc42f68d7c44914"
+        }
+      ],
+      "responsibility": "jedi.evade",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "SaberBlockAt",
+      "decision": "Reject bot clip or unsuitable approach and compare opposite wall probes to choose a wall maneuver."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediChaseLanding",
+          "commit": "de5191dcfac6",
+          "digest": "dfe42af6117f142932e667536d9fe9d3cee635153662fdf27a32c8369a9a5817"
+        }
+      ],
+      "responsibility": "jedi.hunt",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "TryJumpChase",
+      "decision": "Sample landing offsets near an enemy before committing to chase."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediChooseHandPower",
+          "commit": "888a7bc44fec",
+          "digest": "29cd92ef2c23f443257879cbcb3b258379a4df067d9fea1e6e8d71b202dfd27f"
+        },
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediGripThrower",
+          "commit": "244931ab25c1",
+          "digest": "cfd7f3650ce8cd37dcf1cf861ebbc8ba2b3bdfadc1221b20eacc9f12db93b328"
+        }
+      ],
+      "responsibility": "jedi.power-choice",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "TryForcePower",
+      "decision": "Test grip against an active thrower before choosing a ranged hand power. Academy also permits a non-saber hand-power branch."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediCloseDefense",
+          "commit": "ee52d7697709",
+          "digest": "22aeeea1147d57c0681fc98527894f4711a9e4ffbe2edbe774bb5a3a0d688f9d"
+        },
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediFailedStrafe",
+          "commit": "ad53e09c0088",
+          "digest": "08a607cdfff91dfc21bb131023717fe1099befa06f93cea296fd5d3dd1e6e9d4"
+        }
+      ],
+      "responsibility": "jedi.evade",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "EvasionSaber",
+      "decision": "Facing, reach and aggression bound the defense draw. Failed strafes distinguish lightning and thrown saber threats."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediCombatIdle",
+          "commit": "f3f0cbe9b105",
+          "digest": "c1dfc444c3cc5cd4b7247ce2d39d85ff11d8d88a320469a4072bcd64f4de3ee3"
+        }
+      ],
+      "responsibility": "jedi.idle",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "CombatIdle",
+      "decision": "Block idle selection at close range, during parry or with saber in flight."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediDuckDuration",
+          "commit": "b1cf59065448",
+          "digest": "4607b03ca071e2eb0836925f6df4b0f242b9e9a888fe8a3338e69097ec1ec57d"
+        },
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediGuardSide",
+          "commit": "412c041ae418",
+          "digest": "444358ebeebf4c3128efcd10e25ae40dccc8fa1c06414179f37b62f13473bfbc"
+        }
+      ],
+      "responsibility": "jedi.block-choice",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "SaberBlockAt",
+      "decision": "Local height and lateral offset classify guard side and grounded duck duration."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediEvasionCharge",
+          "commit": "281183583028",
+          "digest": "4994de6806a8235559be9b533c159d20c032aba037c90bbb452988ef08707236"
+        },
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediLowJump",
+          "commit": "1000f460c565",
+          "digest": "f8d2516e12b91ed75280e91a6a5968eb2444c634082006ade2f85e0e809c95d1"
+        }
+      ],
+      "responsibility": "jedi.evade",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "SaberBlockAt",
+      "decision": "Rank and random draws select a low evasion jump. Acrobatics and knockdown restrict the applied charge."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediGripTaunt",
+          "commit": "9c9e83786b5d",
+          "digest": "a6e9db3e85dd6e5c600a4e212c1ef1b19f0443526a0e3a9a3db0571091c9bd61"
+        }
+      ],
+      "responsibility": "jedi.taunt",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "TryForcePower",
+      "decision": "Honor chatter and speaker cooldowns for grip taunts."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediHitGloat",
+          "commit": "afc7830aa320",
+          "digest": "d78a9a71acc5495c8c7c9e5f84f4c0168c74757c888e68dfd3e897edb508857d"
+        }
+      ],
+      "responsibility": "jedi.taunt",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "ConsumeSaberEvents",
+      "decision": "Gate hit gloats on reaction draw, speech deadlines and pain."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediHuntResult",
+          "commit": "ca3a9d3507d0",
+          "digest": "c5f479c95af8db00383f603b62c2bafcbbf8a24e7ee7f989ef4c2042f1e8e42a"
+        },
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediRecentOpponent",
+          "commit": "75d24584a6d4",
+          "digest": "342d3b889044ecabfe76ca16bdd7ade741d7cdf4d7fd7dfe83e19ab97634eb7d"
+        }
+      ],
+      "responsibility": "jedi.hunt",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "Hunt",
+      "decision": "Resolve blocked destination and hold requests using a half-second same-opponent recency test."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediJumpFloorProbe",
+          "commit": "a9c66a5050cc",
+          "digest": "89673e8ee66738c7cef7f63cf5ab30ffc52b75a27e9df19112bf4dc4f4572a9a"
+        }
+      ],
+      "responsibility": "jedi.flip-clearance",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "EvasionJumpClear",
+      "decision": "Reject excessive drops before probing for floor support."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediJumpGuard",
+          "commit": "af5b041d5ec3",
+          "digest": "918e6da08c5af433af2a19c4775d8adee642975fd42e5d1c78860406daf6cd94"
+        }
+      ],
+      "responsibility": "jedi.evade",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "EvasionSaber",
+      "decision": "Draw the chase delay and jump defense intent together."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediLandingKnockdown",
+          "commit": "c57666a5ca55",
+          "digest": "d1b38a2449094be9741a14bcb2444a406069e9642517153d940d874182ec10b0"
+        }
+      ],
+      "responsibility": "jedi.support-jump",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "JumpOffGroundActor",
+      "decision": "Desann resists the support knockdown unless Luke jumps off him."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediLateralCommand",
+          "commit": "7ad653f3d943",
+          "digest": "c87149c7c0bedc14a1dea7ac3676811684065aa5fd744cca5d6795d22a3d9d74"
+        }
+      ],
+      "responsibility": "jedi.strafe",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "ApplyStrafe",
+      "decision": "Reapply active directional timers when no lateral request is supplied."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediLateralFlip",
+          "commit": "556ddc3a278f",
+          "digest": "d108b1bcaf227d04fbc7b2a5cc52acd1e02b0b5a3c1737d8ed695e4358c3b0d2"
+        }
+      ],
+      "responsibility": "jedi.evade",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "SaberBlockAt",
+      "decision": "Exclude Desann and ineligible ranks before drawing for a lateral flip."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediLockPressChance",
+          "commit": "c77823a38259",
+          "digest": "9126a94d9690b96db1a0817b3ce91cf7fbefff9def33925bdcad9d51986fa36e"
+        }
+      ],
+      "responsibility": "jedi.attack",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "decision",
+      "caller": "AttackDecide",
+      "decision": "Luke and Desann receive a higher lock press chance than Tavion. Academy dispatches a separate boss calculation."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediMatchSpeed",
+          "commit": "7f1cc7276b85",
+          "digest": "975af442092d3327fbeab6915c91be5da28649da3920877a82172973079e8916"
+        }
+      ],
+      "responsibility": "force.speed",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "jkxJedi::ThinkNPC",
+      "decision": "Difficulty, named actor and rank condition whether a Jedi tries to match player speed."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediOpeningStyle",
+          "commit": "e9085caf23a4",
+          "digest": "4f2d23b6efdc637464c037d84ace9ad16a29daf7d5f54af528432ee01584214a"
+        },
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediRankStyle",
+          "commit": "cf56f3a3c53f",
+          "digest": "be4d09a5981252ba77731ea53a29293a3a2e0f5ea17c61b92b1e2e754e99ff64"
+        }
+      ],
+      "responsibility": "jedi.style",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "Spawn, SaberStyleJK3 and JediSaberStyle",
+      "decision": "Prefer authored opening styles and use rank restrictions when no fixed style is supplied."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediPainDefenseDelay",
+          "commit": "93927ebe3fb0",
+          "digest": "f145f51ea23af6bec03188354f9b57a237e331e5c949acebbe6229fc7a7ce7bc"
+        }
+      ],
+      "responsibility": "jedi.pain",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "ReactToPainSource",
+      "decision": "Desann and high ranks use shorter defense delays after pain."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediPickBackStab",
+          "commit": "847dce62267c",
+          "digest": "5855d77096810a9487c3dedaec27b44ee65af3336d64ff2dd8c2a84648de2272"
+        },
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediRearAttack",
+          "commit": "0c1d1277946c",
+          "digest": "a46927aad1c3ff59a1a249368126e45bcde0791df83c73d5b50a9f757a16612a"
+        },
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediRearTraceRange",
+          "commit": "847dce62267c",
+          "digest": "a9032a128338c7d616b0e247f13a9fccdbe928a56f78206c3ea6e3902946b944"
+        }
+      ],
+      "responsibility": "saber.rear",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "AttackForEnemyPos",
+      "decision": "Distinguish positional rear traces from directional requests and restrict backstabs by class and stance."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediPositionalLunge",
+          "commit": "847dce62267c",
+          "digest": "84dd57835bc3f33cd26a5028fa4a53568ddac108269e114a251d39c8a2cc742a"
+        }
+      ],
+      "responsibility": "saber.lunge",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "AttackForEnemyPos",
+      "decision": "Rank gates positional lunges before the random selection."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediPursuitSpeech",
+          "commit": "ba732a4e8769",
+          "digest": "d7d8808b848a79f01dc2a0dbc0d3a2cdf929a042c6f7726ba28a793f4a4785a4"
+        }
+      ],
+      "responsibility": "jedi.taunt",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "PursuitSpeech",
+      "decision": "Hunting and chase speech use opposite sides of the 384 reach threshold."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediRetryFollowJump",
+          "commit": "cb799f547a90",
+          "digest": "66af8d9ee40debcedbc1bb2b48139a65a35645c1aa091a5b6a27ecd928a215e0"
+        }
+      ],
+      "responsibility": "jedi.follow",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "FollowLeaderJump",
+      "decision": "Retry blocked guide pursuit on substantial height changes."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediSaberStyle",
+          "commit": "cf56f3a3c53f",
+          "digest": "d8a428aa38ebee0c2c621be3f49e6df1d72c4b57ab2ddf31aa4104c773f82c31"
+        }
+      ],
+      "responsibility": "jedi.style",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "decision",
+      "caller": "AdjustSaberAnimLevel",
+      "decision": "Outcast applies rank restrictions after authored overrides. Academy checks known styles independently."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediSwingApproaches",
+          "commit": "b1cf59065448",
+          "digest": "2afbe6e0540a9ae1a457e6ff4216a45f4eb02fa4619e604385459264aa7dde28"
+        }
+      ],
+      "responsibility": "jedi.block-choice",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "SaberBlockGo",
+      "decision": "Reject swings with approach projection below 0.2."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediTauntEvent",
+          "commit": "d09b7ff36d07",
+          "digest": "dce1620df194b1a685f6b29cc25951d060ed4838e1664a745632e74099ef56ae"
+        }
+      ],
+      "responsibility": "jedi.taunt",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "BattleTaunt",
+      "decision": "Throttle battle speech through chatter, a one-in-four draw and speaker deadlines."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediTauntResponse",
+          "commit": "c42f4809b915",
+          "digest": "025e9c4545621f7f5b2a83b1ef773cb1a516a01e77744ec87823f8d96762d3c5"
+        }
+      ],
+      "responsibility": "jedi.distance",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "CombatDistance",
+      "decision": "Attack a nearby taunting opponent at 64 reach or less before considering ranged responses."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediTimerActive",
+          "commit": "3a900a4de91a",
+          "digest": "14f429014ceac25104d4d72e3d6f31205d6fbf100cf6f763f67492c85b4fd469"
+        }
+      ],
+      "responsibility": "jedi.timers",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "CheckForEnemy, UpdateGloat and UpdateRunStatus",
+      "decision": "A nonzero timer stays active through its deadline, matching the inclusive combat timer convention."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediUpdateLastSeenLocation",
+          "commit": "a95264686745",
+          "digest": "854e73d8dc18bfb9010518f63c9193c5a2019ee726a95443122d255fef561ace"
+        }
+      ],
+      "responsibility": "jedi.hunt",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "Combat",
+      "decision": "Suppress last-seen position replacement when origin is locked or either combatant is airborne against an actor."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/JediTactics.h:JediWallJumpEligible",
+          "commit": "940509315821",
+          "digest": "aab3f76db0c55540f61da727fe6696932ce7d1a9c1d6981b828e3654edba931a"
+        }
+      ],
+      "responsibility": "jedi.evade",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "JumpOffRunningWall",
+      "decision": "Require the qualifying rank and levitation before a running wall dismount."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/MouseDroid.cpp:jkxMouseDroid::Spawn",
+          "commit": "8d649d1c3234",
+          "digest": "2325f1eb50d82837885f9a960af93810b310c1354142d2616906e8daacb54d8d"
+        },
+        {
+          "target": "src/game/jkx/ai/MouseDroid.cpp:jkxMouseDroid::State_StaticPose",
+          "commit": "4ab8c533ce3a",
+          "digest": "d8a4455fd2a01770cc17eb8bc3ae8cb3d03e900eed086ccfa085d0a6c18013a4"
+        }
+      ],
+      "responsibility": "npc.mouse",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "support",
+      "caller": "jkxMouseDroid Spawn, Torso_Idle, Legs_Idle and Legs_Move registrations",
+      "decision": "Give the mouse an eight-unit step, ignore enemies and hold static poses while allowing movement."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/MouseSpawner.cpp:jkxMouseSpawner::Restore",
+          "commit": "1544a58551ef",
+          "digest": "d825e55f137a00dfa79f797f0831c12355de68cdc904fa05ae7e7dfd0d3ac8ed"
+        },
+        {
+          "target": "src/game/jkx/ai/MouseSpawner.cpp:jkxMouseSpawner::Save",
+          "commit": "1544a58551ef",
+          "digest": "d8a356849fca41031608ca423d7f6d2b72de3935c42c62082f2f2f40158b9d2a"
+        },
+        {
+          "target": "src/game/jkx/ai/MouseSpawner.cpp:jkxMouseSpawner::Spawn",
+          "commit": "1544a58551ef",
+          "digest": "3bfb4dc2d348e187c99dd76e2bfc0abdeef2136f0e22bbeb7b6b6fcbcf587c7d"
+        }
+      ],
+      "responsibility": "npc.mouse",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "support",
+      "caller": "jkxMouseSpawner lifecycle and Activate",
+      "decision": "Keep the spawn marker nonsolid and preserve its live mouse reference across saves."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:ActorSightPoints",
+          "commit": "c43dd1d17095",
+          "digest": "55b62af2f89c010729faef38e30be44987708b8f060561c64ed06ac81521a76d"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jk2::ActorInFOV",
+          "commit": "c43dd1d17095",
+          "digest": "195b21e2965ede2d1a262e4116db27007c59b7caf6c7ad903140f23a51716e69"
+        }
+      ],
+      "responsibility": "npc.stealth",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "ActorInFOV in surrender and follower targeting",
+      "decision": "Test several target heights against the observer view instead of relying exclusively on an origin point."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:AlertVoice",
+          "commit": "33c290b8d57b",
+          "digest": "6bb9330a27135dbe1a1673d4bea6de82291ea8079a86f6f8ffe353df594086cd"
+        }
+      ],
+      "responsibility": "npc.voice",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "PlayNumberedVoice and PlayCombatVoice",
+      "decision": "Classify alert cues for the combat voice path."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:DoorHasApproachTrigger",
+          "commit": "27578ecdcd30",
+          "digest": "6f378259b89d41b04a2e6a12d156a7d96adfb1e89a3b1a46e2ecb64ee6da9cf6"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:IsMovingLift",
+          "commit": "27578ecdcd30",
+          "digest": "ab7bbf36c1fc36c0d7f0a01ad779681c4d07a1acd429ea0c28caf1c0a8d90b0f"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:IsNavPlatform",
+          "commit": "524b5d11471c",
+          "digest": "6d58d4e37d11b7602c170a09ac28e4ab9ad27ff609ebd3bbbbb891e154601faa"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:VerticalLift",
+          "commit": "27578ecdcd30",
+          "digest": "6f380378527b4cf2577456b5f927ff7a5b02ef5b8032dd01657143bb482f5e53"
+        }
+      ],
+      "responsibility": "mission.navigation",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "DirectNavGoalDestination and Event_StartNavGoal",
+      "decision": "Identify vertical lifts, moving states and door approach triggers before routing to a script marker."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:FindActorTarget",
+          "commit": "27578ecdcd30",
+          "digest": "ad4569905254200488fbcd509c8c57ab84918c722ff53d99872080d14b28ace6"
+        }
+      ],
+      "responsibility": "mission.look",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "Event_LookTarget, Event_ViewTarget and Event_WatchTarget",
+      "decision": "Resolve the campaign player as kyle in Outcast or player in Academy before scanning entity aliases."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:RecoverableWeapon",
+          "commit": "e4998693fb75",
+          "digest": "7d35c4ac8ac283ddd17fde6b5d739a421b94bcda4b570512d0d4999e3734248f"
+        }
+      ],
+      "responsibility": "npc.weapon-recovery",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "UpdateWeaponGoal and TouchDroppedWeapons",
+      "decision": "Ignore drops younger than three seconds and unavailable items. Academy additionally accepts blaster pistol and concussion."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:SampleSightPose",
+          "commit": "fd88309b6d14",
+          "digest": "ebafa0439cbfec47b23cf1778acd680de754654bee43c00e39fd191703b9cfbd"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:SightBinding",
+          "commit": "f3ed81e40277",
+          "digest": "cdc4eea586f368b75ac54ddbdd21b64d53dd61eec4ec764044ff0879f4723915"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jk2::ActorHeadSpot",
+          "commit": "474707b24ba3",
+          "digest": "4f5b34aef16e3f4a0008c27888d9d09a780f427f1c1f0d88ccb7c7e122e67458"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jk2::ActorSightPose",
+          "commit": "7f8a545eb5cc",
+          "digest": "40a24255683de986a068215217fd9be874ddd2d6d15024d420174c654198af5b"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::ReadSightPose",
+          "commit": "f3ed81e40277",
+          "digest": "5c5673a03e4371c0d7e1138ef5770691a2b9b416665a32eccc047048c542c35a"
+        }
+      ],
+      "responsibility": "npc.animation-library",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "ActorInFOV, WatchHeadPoint, ForceTelepathy and Event_ViewTarget",
+      "decision": "Resolve the converted sight joint for the current model, sample transforms and retain eye position as fallback."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:ScriptJumpVelocity",
+          "commit": "3b9fbc31df47",
+          "digest": "1249ab8f8d00aeb63345e7b9469bc02840c4730f68424431d0ad93b8ff9d1881"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::JumpClip",
+          "commit": "3b9fbc31df47",
+          "digest": "6aeccc3ad14df4df6684e8df54e6000f724034770c71dd4d51bc6c306d258377"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::ClearJumpOrder",
+          "commit": "3b9fbc31df47",
+          "digest": "0693c4ca0d050f227757e516084cda0f8334df526579187970f4dd64903e98f9"
+        }
+      ],
+      "responsibility": "npc.jump-order",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "UpdateJumpOrder and SetBehaviorOrder",
+      "decision": "Construct the scripted launch velocity, select legs or whole-body jump clips and clear owned states on exit."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:SurrenderFOV",
+          "commit": "7d11281209ca",
+          "digest": "a02bfd2f082e50fb15694472530e2e29441c9800bae6caa4bff7fab8dec9e93e"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::SharesPVS",
+          "commit": "bb2465525290",
+          "digest": "0b6e827a7d3f7dab8011badc87f524365ddf4b721d24b372768f9fbd4914ee61"
+        }
+      ],
+      "responsibility": "npc.surrender",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "TrySurrender and CheckLeaderVisibility",
+      "decision": "Use the observer view and Q4 area visibility for threat and companion checks."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:TraceFollowLine",
+          "commit": "bb2465525290",
+          "digest": "286ce648ca79c88ec6410bfacff5a9ff408d6ddd7237ff94c74c22a5707644bd"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::CanShootAt",
+          "commit": "a97b2b7d85b7",
+          "digest": "5e0841947038ed3643ab6e7d67fc4144b5b16f84ce41496c736f20f92cbd3728"
+        }
+      ],
+      "responsibility": "npc.fire-lane",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "CheckLeaderVisibility, UpdateFollowerAim and AttackRanged",
+      "decision": "Trace candidate sight lines to a target volume and gate fire on the resolved obstruction."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:WatchHeadPoint",
+          "commit": "926222734df3",
+          "digest": "2490bdc17cff4db657dec84bc744a38e4e60554e1102e3fca14051f1138ad642"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::GetWatchPoint",
+          "commit": "27578ecdcd30",
+          "digest": "bfd932005839d6ab60b76d430bd3321637be3899b7d3933da322175f410b237f"
+        }
+      ],
+      "responsibility": "mission.look",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "idAI::UpdateFocus",
+      "decision": "Prioritize follower aim before falling back to actor head points or native watch behavior."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jk2::CrouchPose",
+          "commit": "5e4f5aa36c6e",
+          "digest": "ead708a290779972cffdd876d14c78a01fc471d96a7da6d051d38099eb69e477"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jk2::InKnockdown",
+          "commit": "72b591b4f054",
+          "digest": "6d19d5b21c26fa6b8072c3abab7be12e78a560eff57cd6716a9586866fc0e34e"
+        }
+      ],
+      "responsibility": "npc.pain",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "PainOnLegsOnly, ProtectedPainLegs and SaberBlockAt",
+      "decision": "Recognize seated, crouched and fallen animation names before replacing protected poses."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jk2::TraceMovementHull",
+          "commit": "5f61019e8b50",
+          "digest": "f5e1c3c4b5b9c3986ab2b10dcc150dd7f1c402b7e5874ef0b80e3c0a590b7ef2"
+        }
+      ],
+      "responsibility": "npc.route-clearance",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "ClearPathToSpot, ChaseWallLanding and PreferredChaseArc",
+      "decision": "Use Q4 swept actor bounds to evaluate candidate movement corridors."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::AcademyBehavior",
+          "commit": "8ac43df1bbbf",
+          "digest": "a1936245e013aed83cf7e535b2e77e4075c12741256dfab4f0fc2579ea6cace0"
+        }
+      ],
+      "responsibility": "npc.specialist-dispatch",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "jkxJedi::Spawn, Restore and Aggression",
+      "decision": "Select Academy campaign rules only for the JK3SP effective actor variant."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::ActivateBehaviorSlot",
+          "commit": "3cc3bd816fdb",
+          "digest": "3c5762c0cb35a107f0438417db31ecad1bdee9b042e31bbf5f4265552a3a9ce8"
+        }
+      ],
+      "responsibility": "npc.orders",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "State_WaitOrder, UpdateWaypointOrder and ActivatePainBehavior",
+      "decision": "Resolve a named behavior slot and skip absent scripts."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::AdvanceFightOrder",
+          "commit": "717dda4aed43",
+          "digest": "4146d8054d0d9e11431df0f5d7898c0bd8a35d981891bd6a2ecb257843c090d7"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::UsesDefaultSleep",
+          "commit": "3cc3bd816fdb",
+          "digest": "461ec8574245a4a46625491214fc8c4d32a136dffb1f1afad0031e7b6f578fe9"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::WaitingForOrder",
+          "commit": "2a9a858388d4",
+          "digest": "e0b463be99c9270bf836ab667f74e9acfb79a05feecc4c1ed4ddb44d9c0cb0ea"
+        }
+      ],
+      "responsibility": "npc.orders",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "WaitingForOrder, Think and CanAcceptSquadGoal",
+      "decision": "Reserve scripted states including advance fight, jump and default sleep before squad tactics."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::AlertOpponent",
+          "commit": "eb3cc6a8bc91",
+          "digest": "e72b68987447d72f762cfefca3388b5bc7a4aec35f305f6b8679f2a24350202b"
+        }
+      ],
+      "responsibility": "npc.alert-pool",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "AlertOpponent in CheckForEnemy",
+      "decision": "Followers require at least suspicious alerts. Outside follow mode request discovered threats, honoring ignore and scan flags."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::ApplySaberShoveDelta",
+          "commit": "d94ed1203c5b",
+          "digest": "c08d0ca813f979296748ba9e3bb52c2a9d1aca334ed4bffd6d9ed45bc328a2ca"
+        }
+      ],
+      "responsibility": "combat.momentum",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "ApplySpecialMoveDelta",
+      "decision": "Blend saber shove into grounded, living nonscripted movement for its limited duration, preserving vertical motion."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::ApplyScriptMoveSpeed",
+          "commit": "fe56e5d3e907",
+          "digest": "de90397a697d59016c3bc9ed6ebfa80f51a364276fea5c197f0b90d978cd69ba"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::CanMove",
+          "commit": "63e156b96673",
+          "digest": "65e6c2846f6e97f0aae3e4e8459c07c0c451855974ba4710fb470ef1bf71e598"
+        }
+      ],
+      "responsibility": "npc.desired-speed",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "idAI::AnimMove, RVMasterMove and UpdateRunStatus",
+      "decision": "March hold vetoes movement before SDK scaling. Follower backing and Academy evasion receive direction-specific speed handling."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::BeginControl",
+          "commit": "970317aaeec1",
+          "digest": "afbd8e750f31eb9518a1aef08c3304e2564c655ad124a56e449b9d011255619e"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::ControlCommand",
+          "commit": "970317aaeec1",
+          "digest": "33b5da7cf1690d6dc777dcffd58749703efcac8b2f3b30aba346765604e4f36d"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::EndControl",
+          "commit": "970317aaeec1",
+          "digest": "a525210c7f03bd9d7fb2c002cfef593902a595cebc361e331d6950ed8b340e39"
+        }
+      ],
+      "responsibility": "mission.remote-view",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "decision",
+      "caller": "jkxMouseCamera::Initialize, UpdateCommand and ReleaseTarget",
+      "decision": "Claim mouse control, cancel autonomous requests and apply player yaw until releasing controlled aim."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::Charm",
+          "commit": "30b7c55d082c",
+          "digest": "74a31b649ab84b66ebda1de40ba9ac2263998e380f7cbfaca63344d98764129c"
+        }
+      ],
+      "responsibility": "force.trick",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "ForceTelepathy",
+      "decision": "Save previous team and leader, clear hostility and switch allegiance to the caster for the charm interval."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::CheckForEnemy",
+          "commit": "eb3cc6a8bc91",
+          "digest": "a259c6f5a8c5bb816fccca9e62ba3db0636540326a78f57c1fd095e2bfc6af03"
+        }
+      ],
+      "responsibility": "npc.enemy-assignment",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "jkxNPC::ThinkNPC and companion reconsideration",
+      "decision": "Use companion scanning for active allies. Other teams and script-owned actors defer to idAI::CheckForEnemy."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::CheckLeaderVisibility",
+          "commit": "bb2465525290",
+          "digest": "62bf609dab9c73dcd750c7d9fa4ca9194c0090b6ee5d2569152a02359239e370"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::LeaderVisibleForFollow",
+          "commit": "bb2465525290",
+          "digest": "769c0da41186e0ecd90ca33aaf88837a7ce5cc90966ad63a3b39d7cb553747f2"
+        }
+      ],
+      "responsibility": "npc.leader",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "LeaderVisibleForFollow and ShouldCloseOnLeader",
+      "decision": "Cache leader visibility by spawn identity and reject hidden or disconnected leaders before testing sight."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::CinematicOrder",
+          "commit": "fe56e5d3e907",
+          "digest": "ee1a4d0de1670a7dfc289ef93faea4db804c15677e209a6784bad3524ad49040"
+        }
+      ],
+      "responsibility": "npc.cinematic",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "DirectionalTurnToward, ApplyScriptMoveSpeed and WaitingForOrder",
+      "decision": "Recognize bs_cinematic before turning and applying movement."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::ClearWaypointOrder",
+          "commit": "2a9a858388d4",
+          "digest": "aedff7dd277029f3c6d069a6060ba507c9080cadfa31fdd74c59d5f8934f039b"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::EndSearch",
+          "commit": "2a9a858388d4",
+          "digest": "2c670a47ad9705b882fdad6ffbed4c5d6402d9e167decc322f89997e7bac98dd"
+        }
+      ],
+      "responsibility": "npc.search",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "EndSearch, UpdateWaypointOrder and SetBehaviorOrder",
+      "decision": "Stop waypoint locomotion and distinguish temporary search cleanup from a persistent order."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::DecisionDelay",
+          "commit": "7c56998cbddd",
+          "digest": "03f5e882be0fca37601dc8521e14fdfa5e23331a62b0562cda442d083558064a"
+        }
+      ],
+      "responsibility": "npc.orders",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "Surrender, SearchNeighbor and CheckEnemyStealth",
+      "decision": "Use inclusive bounds for gameplay delay draws from the session RNG."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::DefaultLeaderIdle",
+          "commit": "ad2a5477ea22",
+          "digest": "5c7838a29741897f31d104b1124a7a71032c48eb8e9f9512ffe08265b5cbc9a4"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::FollowLeaderBlocked",
+          "commit": "06242b0d225a",
+          "digest": "b0d071cb38d6d53e63017bca044dafa8f2764587fd5c80bef94496ff56c0724d"
+        }
+      ],
+      "responsibility": "npc.leader",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "ThinkNPC, FollowBackupDistance and ShouldCloseOnLeader",
+      "decision": "Separate calm follower idle from combat, scripted, forced march and cinematic restrictions."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::DirectNavGoalDestination",
+          "commit": "27578ecdcd30",
+          "digest": "eebfd00178b7d62ae9eb325a7f18df2d28fea0b33f66c7a756694aa02d1e7b8d"
+        }
+      ],
+      "responsibility": "mission.navigation",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "Event_StartNavGoal, Event_NavGoalStatus and StartFallbackMove",
+      "decision": "Allow direct routing only within 384 horizontal and 64 vertical units under supported gravity and step conditions."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::Disarm",
+          "commit": "72b591b4f054",
+          "digest": "b9bcb901f6996dc92b54a49a28890459acf2bcd86419e7b2456b31494ab6e13a"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::EquipBlaster",
+          "commit": "385cab88b3d4",
+          "digest": "bbe9e37a8129a0b3c281b0dd52719436c1aa8bca64318d0ed9feea41a991a555"
+        }
+      ],
+      "responsibility": "npc.weapon-recovery",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "Event_SetActor, Surrender and TouchDroppedWeapons",
+      "decision": "Remove drop state when disarming and select the pistol or long weapon attachment when rearming."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::DoDormantTests",
+          "commit": "ff030613d188",
+          "digest": "a3f90d0dc4030458fdabd55297756bdfdf5257af132a414f7e46ccec0d369990"
+        }
+      ],
+      "responsibility": "npc.search",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "idAI dormancy tests",
+      "decision": "Keep a living visible searcher with an active home awake outside scripted control, otherwise use native dormancy policy."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::EnsureOrderLocomotion",
+          "commit": "596a4a46516a",
+          "digest": "13d458caf96eeab740255caa87bf265eea84feedd01b3967c813afdc551ee230"
+        }
+      ],
+      "responsibility": "npc.orders",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "State_WaitOrder, UpdateWaypointOrder and UpdateWeaponGoal",
+      "decision": "Restore locomotion channels that are idle while an order owns movement."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::Evade",
+          "commit": "97db62f22d66",
+          "digest": "a24744c85d2e444f07ec6bfba0b999a68f519339f4a02443cb05a5245742def9"
+        }
+      ],
+      "responsibility": "npc.avoidance",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "BackAwayFromLeader and UpdateFleeJK3",
+      "decision": "Construct escape movement away from the obstruction for companion separation and Academy flight."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::Event_CaptureGoal",
+          "commit": "1a1ad6c99d44",
+          "digest": "5e6c08d103038e9f38c83125a20a8ac1a43e857892b37a4f08d82a3e38bb22cd"
+        }
+      ],
+      "responsibility": "mission.navigation",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "AI_CaptureGoal event",
+      "decision": "Resolve target or navgoal aliases and record capture goal spawn identity with a 100-second deadline."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::Event_HoldAnim",
+          "commit": "27578ecdcd30",
+          "digest": "d6ed418e7a7d09f33dd632b4fb3ec2cb07fdd8ab897b63b9129a01c7ea2c1f84"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::Event_HoldUpperAnim",
+          "commit": "27578ecdcd30",
+          "digest": "3c6bf24f3bba06f7cc2aa1d07db0a9b6c92c4599f6f0dcef6719a77ec4cb2616"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::HoldAnimation",
+          "commit": "27578ecdcd30",
+          "digest": "332a37c367f1b7e12416aec6eaded06899e0d7720df4383e9956e3ef7bec7d1a"
+        }
+      ],
+      "responsibility": "mission.animation",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "AI_HoldAnim and AI_HoldUpperAnim events",
+      "decision": "Resolve the active animation before holding torso or full-body ownership and return success to the script."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::Event_PlayBodyAnim",
+          "commit": "27578ecdcd30",
+          "digest": "5695889e194492234daa2957319f37b6e8d5fad4486d771d41056fec2fa143c8"
+        }
+      ],
+      "responsibility": "mission.animation",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "AI_PlayBodyAnim event",
+      "decision": "Pass full-body selection to PlayAnimation and propagate the result."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::Event_PostSpawn",
+          "commit": "b451c0e63b93",
+          "digest": "e5986524ffeb13604da68a321c4e89a2ef471f9d1952e465497ef6c86c70d20e"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::InitAllyBehavior",
+          "commit": "b451c0e63b93",
+          "digest": "8626ed4871f26a671b4da9f3f8544a08377a393e1403d41eda7c350034318e2f"
+        }
+      ],
+      "responsibility": "npc.leader",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "idAI::Event_PostSpawn and InitAllyBehavior",
+      "decision": "After native initialization restrict companion defaults to eligible allies, respecting cinematic and Seeker exceptions."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetNamedEnemy",
+          "commit": "27578ecdcd30",
+          "digest": "02f72e75987e0c78b8126195c8b46057c4544e2629826dd56498e5ff38a339e4"
+        }
+      ],
+      "responsibility": "npc.enemy-assignment",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "AI_SetNamedEnemy event",
+      "decision": "Reject dead or noncampaign actors and clear scripted hostility on null or none."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetNamedLeader",
+          "commit": "27578ecdcd30",
+          "digest": "61d2eebb53ddfba0a0d78f43c4e9c276a15dbbeb78c9ade101610d7df9532b29"
+        }
+      ],
+      "responsibility": "npc.leader",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "AI_SetNamedLeader event",
+      "decision": "Resolve a non-self actor before assigning campaign leadership."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetUseScript",
+          "commit": "27578ecdcd30",
+          "digest": "4c07bb95aeb4659643c169ae9f89ad6bb97e280001e0117c6b05c0d81d029a98"
+        }
+      ],
+      "responsibility": "mission.affect",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "EV_SetUseScript event",
+      "decision": "Clear or select the authored use callback only in a live campaign."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::Event_ViewTarget",
+          "commit": "27578ecdcd30",
+          "digest": "ee3a1f173a371e6c44760dc73285bea6537ab7f05ecae51993be0d564a6cfe77"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::Event_WatchTarget",
+          "commit": "27578ecdcd30",
+          "digest": "a41185546a7504bc7ebbb46f5590b7e25d3117673c7143ecbc4313afc01b5f41"
+        }
+      ],
+      "responsibility": "mission.look",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "AI_ViewTarget and AI_WatchTarget events",
+      "decision": "Reject invalid look targets and support explicit clearing of the persistent watch reference."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::FilterTactical",
+          "commit": "eb3cc6a8bc91",
+          "digest": "eeee01c2a746e5b758993c0870011b679c08e0e33564f4c15e5bcdfdafc354c0"
+        }
+      ],
+      "responsibility": "npc.leader",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "idAI tactical selection via FilterTactical",
+      "decision": "Remove native follow movement while hunting before passing remaining tactics to the SDK."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::FindNavGoal",
+          "commit": "27578ecdcd30",
+          "digest": "83f6e0e0976baa0fd833e558bf69e7bbd6980ee30d96ac791a2fc84d4af37161"
+        }
+      ],
+      "responsibility": "mission.navigation",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "Event_StartNavGoal and Event_NavGoalStatus",
+      "decision": "Resolve named campaign destinations and reject empty or multiplayer queries."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::FollowDistance",
+          "commit": "06242b0d225a",
+          "digest": "e503717037fb6afd2988c2b093e079a04183eb77fbad9e66e566548305dc46eb"
+        }
+      ],
+      "responsibility": "npc.leader",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "FollowLeaderJump and native follow movement",
+      "decision": "Resolve authored follow distance through the title-sensitive LeaderDistance policy."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::ForwardGaitAlias",
+          "commit": "904ae8ff70d9",
+          "digest": "0040cf301f67ae7aefcba663f20a0daad27260e5c1c1fd62c340cc9286e95386"
+        }
+      ],
+      "responsibility": "npc.forward-gait",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "SaberGait, GaitBlendTime and UpdateGait",
+      "decision": "Translate retail and native walk/run aliases into common forward gait identities."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::HostileEnemy",
+          "commit": "5918f2aba343",
+          "digest": "dcd2aa453806876f9ec57ffee0cc09166160433aca8748408e8fcbdf17fcb636"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::LeaderOpponent",
+          "commit": "eb3cc6a8bc91",
+          "digest": "94567c054b73aa5eaec41c2ff93d7d56ab5dbc34ce60f0c14651c39c41318fda"
+        }
+      ],
+      "responsibility": "npc.enemy-assignment",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "FindFollowerEnemy and CheckForEnemy",
+      "decision": "Check a leader's assigned opponent against live hostile candidates before adopting the target."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::IsHoldingPosition",
+          "commit": "27578ecdcd30",
+          "digest": "ceb348cd3222b932ee1ef25737e4e6799f4253d3dc9de0e601d75b1e0623abb5"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::RangedChaseEnabled",
+          "commit": "27578ecdcd30",
+          "digest": "48cbb85061996f05de60d86ebbc21cdc027174b3462c8550e95594a7e63ba82d"
+        }
+      ],
+      "responsibility": "npc.advance",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "CanAcceptSquadGoal and UpdateInfantryCombat",
+      "decision": "Honor stationary orders and authored enemy chase prohibitions when considering pursuit."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::NavGoalOverlapDestination",
+          "commit": "27578ecdcd30",
+          "digest": "6099e74bcb06bcf2c4303f2bed0aeeae81a9b7b15a37093804782b58239e6f67"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::StartFallbackMove",
+          "commit": "27578ecdcd30",
+          "digest": "ce64119c500e22ef98d4bcf07025dadd5a88581edeb085d3b60cb926a141daa5"
+        }
+      ],
+      "responsibility": "mission.navigation",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "idAI fallback movement",
+      "decision": "Try an overlapping AAS destination and then direct movement when native routing to the script target fails."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::NearestVisibleEnemy",
+          "commit": "eb3cc6a8bc91",
+          "digest": "f1331b823f3a9d966e5267480da9c8c22eb95580fb1a44619b09f8f2d6da78fd"
+        }
+      ],
+      "responsibility": "npc.enemy-assignment",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "FindFollowerEnemy, ReconsiderEnemy and StandGuardWithoutLeader",
+      "decision": "Limit ranged acquisition by weapon reach and suppress FOV gating for stand-and-shoot and hunt-and-kill."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::NoticeEnemy",
+          "commit": "7c56998cbddd",
+          "digest": "c8174cb4dcc36c8e3db56cbdd000dbdb51ec1f5448b80e4365d9cfef6ea9f3f3"
+        }
+      ],
+      "responsibility": "npc.stealth",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "CheckEnemyStealth and CheckForEnemy",
+      "decision": "Only write reaction timing after native enemy assignment succeeds."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::PlayGuardPose",
+          "commit": "46c7bffe7ad6",
+          "digest": "28faf9899f26409e3f45dc7976c6a57ce1175482a4cca95e944d7ebdb90eaad1"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::ReleaseGuardPose",
+          "commit": "b2173c666b8e",
+          "digest": "958af905c2b9e2e485477bc9fcf52d3ca5a350f8fea00183175996f3e31f8b85"
+        }
+      ],
+      "responsibility": "npc.search",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "UpdateWaypointOrder and UpdateWanderJK3",
+      "decision": "Suppress locomotion during guard poses and release only the owned animation state."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::PlayerOpponent",
+          "commit": "eb3cc6a8bc91",
+          "digest": "c689ead80469bf17d99869aef3fe817e581018db53665c3684bf6911562022d6"
+        }
+      ],
+      "responsibility": "npc.pain",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "Pain, ReactToPainSource and ReceiveForceThrow",
+      "decision": "Resolve the player's recorded opponent by spawn identity for reaction checks."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::Present",
+          "commit": "2b48d06166ad",
+          "digest": "6dc11f9ad0be9f5dc797e676828bff92e15683009f39ff3d4fc518d53568547e"
+        }
+      ],
+      "responsibility": "npc.cinematic",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "Present override in native actor rendering",
+      "decision": "Temporarily widen animated bounds for a scripted render cull radius during visual refresh."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::SearchNode",
+          "commit": "46c7bffe7ad6",
+          "digest": "ea2a46517213e0319e14bd20cd99ba187190f342576fb7e16a513615d2edcfaf"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::SearchPosition",
+          "commit": "46c7bffe7ad6",
+          "digest": "dcb83958ebac5bd683d7229f5df87db33760e0330a18dae9bd148ac8754db6c8"
+        }
+      ],
+      "responsibility": "npc.search",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "SearchNeighbor, UpdateWaypointOrder and StartLostEnemySearch",
+      "decision": "Route Outcast search through waypoints and Academy through its own search-node representation."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::SetActorWidth",
+          "commit": "27578ecdcd30",
+          "digest": "20219f1d6312a4da4fa8c21704204fd29bd45aa844aa9478d8a7061bad425c64"
+        }
+      ],
+      "responsibility": "mission.actor-stats",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "Event_SetActor",
+      "decision": "Allow cinematic hull resizing only for trace models with integral half-width in the supported 1 to 128 range."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::Spawn",
+          "commit": "483f82373007",
+          "digest": "95a3d9dc69bb84b1a34735bf7f1a04cb15b6e2f53c06aee0c55288d99cb64a18"
+        }
+      ],
+      "responsibility": "vehicle.pilot",
+      "variants": [
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "jkxNPC class spawn",
+      "decision": "Infer Academy pilot eligibility from equipped weapon only when no authored pilot setting exists."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::StandGuardWithoutLeader",
+          "commit": "da873d8e343d",
+          "digest": "2a8ffef6cbb02ba4e8b4d669ddfd0676dabcf5192e99d2b644804c26b257b87a"
+        }
+      ],
+      "responsibility": "npc.leader",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "FollowLeaderUpdateLeaderJK3 and ThinkNPC",
+      "decision": "Enter temporary guard without a leader and probabilistically acquire a nearby visible enemy."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::State_DefaultCombat",
+          "commit": "1e712b72947c",
+          "digest": "1241b094ce8db9c8a9e38453c70856f2491a4b4c905fff4a5d1482405591276f"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::UsesDefaultBehavior",
+          "commit": "a0991d3e1d40",
+          "digest": "3452c357347b6194057ecbc830bb1ccd0200e402c18f9c0395d9b0ebd8aa41c8"
+        }
+      ],
+      "responsibility": "npc.specialist-dispatch",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "State_Trooper, State_Howler and ThinkNPC",
+      "decision": "Exclude temporary search from default behavior. Academy tests surrender for disarmed actors before normal combat."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::State_HeldPose",
+          "commit": "3b9fbc31df47",
+          "digest": "74b434622605cd41c1a7b791dc48d9c0dfb52a266dad997dcc929bc007ea5297"
+        }
+      ],
+      "responsibility": "npc.orders",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "GuardPose, JumpAnim, StaffFall and StaffAnim state registrations",
+      "decision": "Wait until the current action owner releases the channel."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::State_Legs_MarchHold",
+          "commit": "63e156b96673",
+          "digest": "84e330bd50f08f199022ad3830ae6a334fffb196339814632229a848ff493f1d"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::State_Torso_ForcedMarch",
+          "commit": "63e156b96673",
+          "digest": "e41d82308e4d3f20020a5bf1c412117e4692eddd1e23f3ab4b9eea8cd8175d15"
+        }
+      ],
+      "responsibility": "npc.orders",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "Legs_MarchHold and Torso_ForcedMarch state registrations",
+      "decision": "Keep forced march legs and torso independently held until the corresponding condition ends."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::State_Torso_Surrender",
+          "commit": "e386168940db",
+          "digest": "5a8cbfac50493280370da40dc7dcd6a215d0e2247df5abf443852bf2bf9ea903"
+        }
+      ],
+      "responsibility": "npc.surrender",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "Surrender via Torso_Surrender",
+      "decision": "Hold the last torso frame through the NPC_Surrender timer."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::UnderPlayerCrosshair",
+          "commit": "63e156b96673",
+          "digest": "dac427ce56dc8abc3caff0d0db7724865e8b2f618857e6e984c2c2802e88ed86"
+        }
+      ],
+      "responsibility": "npc.surrender",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "TrySurrender, CheckAmbushPlayer and Think",
+      "decision": "Test whether the player's aim covers the actor before threat-dependent reactions."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::UpdateFace",
+          "commit": "27578ecdcd30",
+          "digest": "93ca8bd89730a6fc6919a6a171a5ab964812935118ea067e29228cde8b446a64"
+        }
+      ],
+      "responsibility": "mission.voice",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "Actor face update through UpdateFace",
+      "decision": "Require a visible campaign model with a native head-channel face joint and no external head before facial playback."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::UpdateRunStatus",
+          "commit": "63e156b96673",
+          "digest": "50615ec14dba9b15611ca8d5ca3b2e31eb09f3d90a13d56e839b3cc0e94cc3d6"
+        }
+      ],
+      "responsibility": "npc.desired-speed",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "State_Legs_Move and State_Legs_MoveThink",
+      "decision": "Override running during nonscripted flight while retaining SDK locomotion checks."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPCPain.h:NPCPainChance",
+          "commit": "aa6289e47547",
+          "digest": "419f85510c71409d9203d35c63a59a808fcd0c239e2131b9817123d1ed33ad1c"
+        }
+      ],
+      "responsibility": "npc.pain",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "Pain and ReactToPainSource",
+      "decision": "Distinguish friendly player pain from ordinary and saber-dependent reaction chances."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC_Weapon.cpp:SniperFaceEnemyJK3",
+          "commit": "c78e75408160",
+          "digest": "7c1a1d634472933db02f483f9ccf95a50cb1678d166b9f848469c70e53e1a570"
+        }
+      ],
+      "responsibility": "npc.specialist-sniper",
+      "variants": [
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "AttackRanged",
+      "decision": "Resolve Academy deliberate sniper misses from bounded aim and previous shot count."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC_Weapon.cpp:idAI::UpdateAimSpine",
+          "commit": "679858f098eb",
+          "digest": "368415a9a11a06a0f7f282288c9429451934c3945be90de23efd3e3d5c66270c"
+        }
+      ],
+      "responsibility": "npc.aim",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "AttackRanged and actor animation update",
+      "decision": "Apply or release the upper-body spine correction for ranged aim."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::CanAimInfantryWeapon",
+          "commit": "9de1c6177f11",
+          "digest": "e48f666cd8f40a1b66a13406192e3a27906bf0061ed44b96038e2b74907a7b89"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::InInfantryFiringCone",
+          "commit": "9de1c6177f11",
+          "digest": "70d326bd86228fcfddfe6521a546442a80a7266bdeba7b47c32ccb059e7be110"
+        },
+        {
+          "target": "src/game/jkx/ai/StormtrooperTactics.h:InTrooperFiringCone",
+          "commit": "a3b53316ff6e",
+          "digest": "3db2c9ad983f2cd2b6f2cccb3e0ecaa1edb2bc9d7e47cc51a22fb0073cce6ec3"
+        }
+      ],
+      "responsibility": "npc.aim",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "InfantryShotAvailable, CheckAction_RangedAttack and CheckScoutArrival",
+      "decision": "Check live target eligibility and allow forward-facing or sufficiently close angular offsets."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::CancelScriptedShots",
+          "commit": "ba2611d76daa",
+          "digest": "8fd09ec9609d21951551eee1252789cd2eaefe590efccbcff1a5a66665ce1dc7"
+        }
+      ],
+      "responsibility": "weapon.npc-fire",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "BeginControl, Event_SetActor and SetAlternateFire",
+      "decision": "Cancel queued scripted E11 shots when ownership or attack selection changes."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::CancelWeaponCharge",
+          "commit": "ba2611d76daa",
+          "digest": "6f013b000c923c5891326169d21cdc1dacb7bbf4abbf7949974ee4a5911d21a5"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::ClearWeaponPresentation",
+          "commit": "ba2611d76daa",
+          "digest": "0c2cffc707c10c9eea73906253526e5bd69d207fdb75d53d9a001a8e128c845e"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::UpdateWeaponPresentation",
+          "commit": "ba2611d76daa",
+          "digest": "662f32e45487025139fce7d46334ab64211c3cefd7e55af42a57da9c917d522b"
+        }
+      ],
+      "responsibility": "weapon.npc-charge",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "UpdateWeaponPresentation, BeginControl and SetAlternateFire",
+      "decision": "Tear down pending charge and effects when dead, hidden, disarmed or unable to fire."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::CheckActions",
+          "commit": "ba2611d76daa",
+          "digest": "0aa3c4a9bb69ccdd2bdbe262380c60bba8a5c1fedf1df317d815afa0be73bb6f"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::PerformAction",
+          "commit": "ba2611d76daa",
+          "digest": "e9011a0520c1e902e908e3979dcd7ef5cfdc9cf008765a5cd9d7abb43a0dc311"
+        }
+      ],
+      "responsibility": "weapon.npc-fire",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "idAI::UpdateAction via CheckActions and PerformAction",
+      "decision": "Forced fire follows pain priority and protected opponent rejection. Normal requests retain SDK action scheduling."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::EnsureWeaponAttachment",
+          "commit": "ba2611d76daa",
+          "digest": "4dad003d612bad66fe83d25eb1aff815fe8a9db53b522f73c02bc71d287f7c39"
+        }
+      ],
+      "responsibility": "weapon.muzzle",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "TouchDroppedWeapons, StartStaffAttack and Attack",
+      "decision": "Resolve the equipped visual attachment from attack identity before firing or melee."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::Event_Attack",
+          "commit": "ba2611d76daa",
+          "digest": "2f286ba0ec0542805ff1a5b7f465550a0b7759857449682b2d0dce6eeeb254de"
+        }
+      ],
+      "responsibility": "weapon.npc-fire",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "AI_Attack event, PerformAction and Event_WeaponChargeFire",
+      "decision": "Suppress autonomous shots under direct player control and dispatch the requested NPC attack."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::Event_CombatE11Shot",
+          "commit": "ba2611d76daa",
+          "digest": "9a2a1904598cb4a003b898fdd6506b14212550ed5805531207f401efb4fe432e"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::Event_ScriptedE11Shot",
+          "commit": "ba2611d76daa",
+          "digest": "dbc8529869836f52f7f550aa9fdee17f762a4bd19414913d8eef5177434f915c"
+        }
+      ],
+      "responsibility": "weapon.npc-fire",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "AI_CombatE11Shot and AI_ScriptedE11Shot events",
+      "decision": "Recheck life and equipped attack before delayed E11 shots. Combat uses the current enemy."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::Event_WeaponChargeFire",
+          "commit": "ba2611d76daa",
+          "digest": "05b08ecf2abafb09d5d57840fe98c74f12c911e84904b3f104525f418669638f"
+        }
+      ],
+      "responsibility": "weapon.npc-charge",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "AI_WeaponChargeFire event",
+      "decision": "Check the current charged attack identity before dispatching delayed fire."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::GetFollowerAim",
+          "commit": "b99b00376bed",
+          "digest": "2fa9ac10c246a09122f12a30308b2f7ce09b795bdd211b15a849ccf79fd3fb45"
+        }
+      ],
+      "responsibility": "npc.leader",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "GetWatchPoint, AttackRanged and CheckAction_RangedAttack",
+      "decision": "Only use follower aim with an enemy and active follow behavior outside scripted control."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::HasRifleShot",
+          "commit": "e1172bcb8797",
+          "digest": "00bf2be6fc3225ea7f13e1e9b90cf69ddc1ca2c85945e27c2c6909b9bedcb826"
+        },
+        {
+          "target": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::InfantryMuzzle",
+          "commit": "914cc800cbc7",
+          "digest": "2e979b743c19d54b84c9a24e08722d5b53dd20fef07ee3c7fae0b16d859194e2"
+        }
+      ],
+      "responsibility": "npc.fire-lane",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "AttackRanged, UpdateFollowerAim and InfantryShotAvailable",
+      "decision": "Resolve attached muzzle or fallback and correct the trace origin for Bryar and blaster bolts."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::OnEnemyChange",
+          "commit": "c39ce55ee753",
+          "digest": "2b440c6ba25b1215defffa7945aa6a8b07d6f40c5a6a247a8d1bf683540bb79c"
+        }
+      ],
+      "responsibility": "npc.aim",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "idAI::SetEnemy via OnEnemyChange",
+      "decision": "After native enemy handling set response timing only on first acquisition by allies with eligible weapons."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::OnStopAction",
+          "commit": "b8f9a2fde174",
+          "digest": "37615c2557a7ad2c95623ae8b5a3455bfb3b64760de027d36860c936806dc62b"
+        }
+      ],
+      "responsibility": "npc.fire-lane",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "OnStopAction callback",
+      "decision": "Cancel remaining cover fire events when the action stops."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::RangedWeaponDistance",
+          "commit": "306e16f1c336",
+          "digest": "1f50562e3c649321ced09528a85fc589e77e3587acde04be895eea2c0f5c12da"
+        }
+      ],
+      "responsibility": "npc.aim",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "NearestVisibleEnemy, CheckForEnemy and UpdateAdvanceFight",
+      "decision": "Authored range supersedes the alternate disruptor range of 4096 and ordinary 1024 range."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::SetAlternateFire",
+          "commit": "259299f0c87d",
+          "digest": "7f2d40eacfc675235fef2d751d39978f1f26be49929e65501a0d221ccf66a0b9"
+        }
+      ],
+      "responsibility": "weapon.npc-fire",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "Event_SetActor, CheckActions and RangedAttackJK3",
+      "decision": "Change fire mode and cancel charge and scheduled shots tied to the previous mode."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::StartStaffAttack",
+          "commit": "99951d08aa7b",
+          "digest": "e42f066ef07841a695501f09462c0c7ff4868815d09887b518b4163739df4b08"
+        }
+      ],
+      "responsibility": "weapon.tusken-staff",
+      "variants": [
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "Attack",
+      "decision": "Select the dedicated lunge or one of three staff swings and verify the clip and attachment before committing."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::UpdateStaffFall",
+          "commit": "0c5485b48661",
+          "digest": "44446ff39e7db88a22dd5fe3a9cfc56b7cd0f5844c2222e1ef3fc4528f67919e"
+        }
+      ],
+      "responsibility": "weapon.tusken-staff",
+      "variants": [
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "jkxNPC::Think",
+      "decision": "Release a Tusken strike victim's fall channels when interrupted or when fall recovery completes."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/PortableSentry.cpp:jkxPortableSentry::ApplyAim",
+          "commit": "8222b613e3f5",
+          "digest": "6edf940f27d47dd3862f384a82dff502e19c34852c2360c62b37076a9b391a91"
+        }
+      ],
+      "responsibility": "npc.portable-target",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "Track, ThinkMP and ReadFromSnapshot",
+      "decision": "Apply derived turret heading through the native animator in local and replicated presentations."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/PortableSentry.cpp:jkxPortableSentry::ClientStale",
+          "commit": "2157a3b5f27f",
+          "digest": "636ec33598ca4e2dc446669bc0183d7b140469b25f1fda067a19febc746f4b41"
+        },
+        {
+          "target": "src/game/jkx/ai/PortableSentry.cpp:jkxPortableSentry::~jkxPortableSentry",
+          "commit": "8222b613e3f5",
+          "digest": "2c417a51d94ecede9824e98898c8803530df731e7e327044288f53949250907a"
+        }
+      ],
+      "responsibility": "npc.portable-target",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "ClientStale override and entity destructor",
+      "decision": "Track replicated sentry cleanup and stale notification through native entity lifetime."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/PortableSentry.cpp:jkxPortableSentry::KnockDown",
+          "commit": "894f46e2600f",
+          "digest": "4a6a30d758e0a51c68aae0ea8e61c83dfb4f65964d16c9ddaf256e2710bd7741"
+        }
+      ],
+      "responsibility": "jedi.distance",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "jkxJedi::CombatDistance",
+      "decision": "Latch the first topple, exhaust ammunition, cancel deployment and play shutdown."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/PortableSentry.cpp:jkxPortableSentry::ReadFromSnapshot",
+          "commit": "8222b613e3f5",
+          "digest": "c2e5d37bfdcf704ff27a7b41768590825eb7de5c85ca96ce2bdf423aa1059d8b"
+        },
+        {
+          "target": "src/game/jkx/ai/PortableSentry.cpp:jkxPortableSentry::WriteToSnapshot",
+          "commit": "8222b613e3f5",
+          "digest": "7a924ec79714bd6d90098df26128f3ec922cfb946c1dc0e8c260757828579c3d"
+        }
+      ],
+      "responsibility": "npc.portable-target",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "kind": "support",
+      "caller": "Native entity ReadFromSnapshot and WriteToSnapshot callbacks",
+      "decision": "Transfer physics, owner identity and sentry state for MP replication."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/PortableSentry.cpp:jkxPortableSentry::ReadMuzzle",
+          "commit": "d11c34e5c801",
+          "digest": "de16a8250cbead6fe9c958b2d524dcad8416f9482006eaec94bb5a3f62d664a9"
+        }
+      ],
+      "responsibility": "npc.portable-target",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "Track",
+      "decision": "Resolve the barrel joint in world space with the converted forward and origin offsets."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/PortableSentry.cpp:jkxPortableSentry::Restore",
+          "commit": "894f46e2600f",
+          "digest": "4bc9ac34f9981419ebcd704b660c67b2d889f2f5d6c3fcf6cac23deca21b3fcc"
+        },
+        {
+          "target": "src/game/jkx/ai/PortableSentry.cpp:jkxPortableSentry::Save",
+          "commit": "894f46e2600f",
+          "digest": "1edbe6aac5b9cd9e30548aa25652ec1684e5c1a9c5196ada98e0b71b24822721"
+        }
+      ],
+      "responsibility": "npc.portable-target",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "jkxPortableSentry save callbacks",
+      "decision": "Preserve sentry owner, enemy references and active state across campaign reloads."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/PortableSentry.cpp:jkxPortableSentry::Spawn",
+          "commit": "8222b613e3f5",
+          "digest": "fd5f5f19f850d7352d160e857e2d1372144839b0f28c8e51fb98839a9de10fb8"
+        }
+      ],
+      "responsibility": "npc.portable-deploy",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "Cmd_UseSentry_f and PlaceMP via Spawn",
+      "decision": "Default a zero ammo count to 150 and initialize damage and MP collision separately."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/PortableSentry.cpp:jkxPortableSentry::Visible",
+          "commit": "d11c34e5c801",
+          "digest": "576220c08f93815d7b02a4327c48b40fcb539826b76d4b47eb0a5f53ec1f9975"
+        }
+      ],
+      "responsibility": "npc.portable-target",
+      "variants": [
+        "jk2sp",
+        "jk2mp",
+        "jk3sp",
+        "jk3mp"
+      ],
+      "kind": "decision",
+      "caller": "FindEnemy, Track and ThinkMP",
+      "decision": "Accept unobstructed empty traces while acquiring, then require a target hit to maintain sight."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/PortableSentry.h:Ammo",
+          "commit": "894f46e2600f",
+          "digest": "6779acff6bc965a42656cdb2a3445316819d1587f04ef12ada6e4fdc3e3ae12b"
+        },
+        {
+          "target": "src/game/jkx/ai/PortableSentry.h:Owner",
+          "commit": "894f46e2600f",
+          "digest": "d658f11817d83c6306b43d7f2613321933f79cd3cea92f4071844bd8a0fecf28"
+        }
+      ],
+      "responsibility": "npc.portable-target",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "jkxJedi::ThinkNPC",
+      "decision": "Expose exhausted ammunition and the deployer reference for Jedi retargeting. The MP bot hazard scan also reads Owner."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/ProbeFlight.h:ProbeAdvances",
+          "commit": "4c69f23cf369",
+          "digest": "2ec57fdfc9350f66a597eea7b3a3057cdf1042a28fc15018677ba13f927fc924"
+        }
+      ],
+      "responsibility": "npc.probe-hunt",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "decision",
+      "caller": "jkxImperialProbe::Hunt",
+      "decision": "Advance outside the 128-unit horizontal ImperialProbe_Hunt threshold."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/ProbeFlight.h:ProbeDecay",
+          "commit": "4c69f23cf369",
+          "digest": "f45f6d4e3378f64248c0ff3ce3267f40eaa75f24655ff81830747635d767614c"
+        },
+        {
+          "target": "src/game/jkx/ai/ProbeFlight.h:ProbeRouteHeight",
+          "commit": "7866cb679776",
+          "digest": "7f65608136c0071d20f271844a1188a22dee7110980b25ef284007bfb028325e"
+        }
+      ],
+      "responsibility": "npc.probe-height",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "decision",
+      "caller": "jkxImperialProbe::ThinkNPC and AdjustFlySpeed",
+      "decision": "Damp velocity by 0.85, snap tiny speeds to zero and cap vertical route correction at 64 either way."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/ProbeFlight.h:ProbeDelayMaximum",
+          "commit": "7c56998cbddd",
+          "digest": "02bd43985c2caeb5f203ed08c130db9dee3ff52bc89d94414b5d30247bd62b33"
+        },
+        {
+          "target": "src/game/jkx/ai/ProbeFlight.h:ProbeDelayMinimum",
+          "commit": "7c56998cbddd",
+          "digest": "68a9fb0d323cc81fa6ae8edd4404b0f57cffb6c35d122cd0df88225b1f5fff16"
+        },
+        {
+          "target": "src/game/jkx/ai/ProbeFlight.h:ProbeMayShoot",
+          "commit": "7c56998cbddd",
+          "digest": "bd6651cd882bf9082a06fa5db4e65b6506780dea7ef2aa78c41a80e7da25c936"
+        }
+      ],
+      "responsibility": "npc.probe-fire",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "decision",
+      "caller": "jkxImperialProbe::ThinkNPC",
+      "decision": "Permit firing while visible or not chasing and choose difficulty-dependent shot delay bounds."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Sentry.cpp:jkxSentry::OnDeath",
+          "commit": "00eacaacab86",
+          "digest": "c7ad7aaad36dc912727838f620e3e2b0b7e80c319a4ec7ab40084c71e0fb4062"
+        }
+      ],
+      "responsibility": "npc.flying-sentry",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "mixed",
+      "caller": "idAI::Killed via OnDeath",
+      "decision": "Stop the flying sentry body sound after native death handling."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Sentry.cpp:jkxSentry::PlayClip",
+          "commit": "43039e060af7",
+          "digest": "7426cd4ea6b499bb493bdddc473f176c32f4a682c4a4e25d4e07b4382d9c38f0"
+        },
+        {
+          "target": "src/game/jkx/ai/Sentry.cpp:jkxSentry::ResolveMuzzles",
+          "commit": "43039e060af7",
+          "digest": "e0708f43c1fad2b00e0420e6a775757cb87e9d72367c40cff88bc54a5d499ca6"
+        }
+      ],
+      "responsibility": "npc.flying-sentry",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "support",
+      "caller": "Spawn, ThinkNPC, Restore and Damage",
+      "decision": "Resolve three muzzle joints after binding and look up each phase animation on the actor."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Sentry.cpp:jkxSentry::Restore",
+          "commit": "43039e060af7",
+          "digest": "4b9f43842b67089c95c3410525b82f5b0d1c8d5db4f6e58fa7ecaf7537fccf27"
+        },
+        {
+          "target": "src/game/jkx/ai/Sentry.cpp:jkxSentry::Save",
+          "commit": "43039e060af7",
+          "digest": "4b1dc90bb679fb17d70005b239e6c7b2791c4312e034032574c0a04ae809cf17"
+        }
+      ],
+      "responsibility": "npc.flying-sentry",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "support",
+      "caller": "jkxSentry save callbacks",
+      "decision": "Serialize the flying sentry phase and action deadline, then reacquire joints on reload."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Sentry.cpp:jkxSentry::SetPhase",
+          "commit": "43039e060af7",
+          "digest": "9726f9847d407a999a836d2a621bc585ec2443da930906aa0f84ac6a679bfbad"
+        }
+      ],
+      "responsibility": "npc.flying-sentry",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "decision",
+      "caller": "Spawn, ThinkNPC and Damage",
+      "decision": "Latch the current phase and next-action deadline for deployment and recovery."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Sentry.cpp:jkxSentry::Spawn",
+          "commit": "43039e060af7",
+          "digest": "4481bd310b5616a9081a23953459ebcd3262b1d4d9f3960994f26cde2ddde1d4"
+        },
+        {
+          "target": "src/game/jkx/ai/Sentry.h:CheckActions",
+          "commit": "1544a58551ef",
+          "digest": "77ef471df5eeb8dce44f33e1253101c23fff431568f2911bd019dcb99e3c38bf"
+        }
+      ],
+      "responsibility": "npc.flying-sentry",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "decision",
+      "caller": "Spawn and idAI::UpdateAction",
+      "decision": "Restrict the flying sentry to Outcast SP and disable competing native action selection."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/SightGrid.cpp:ClearSightGrid",
+          "commit": "a3b53316ff6e",
+          "digest": "3d3e5cc95a6201696b99f6d9f868e6593f78698325b02d0547674eec39d37341"
+        },
+        {
+          "target": "src/game/jkx/ai/SightGrid.cpp:LoadGrid",
+          "commit": "a3b53316ff6e",
+          "digest": "4b83d395eec400dced193ccf179c25d2af59469bcae3fdd08ef5e102044771e5"
+        }
+      ],
+      "responsibility": "npc.investigate",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "ClearAlertEvents and DirectedLightLevel",
+      "decision": "Clear cached sight samples and validate the STG1 light grid before evaluating noticeability."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Squad.cpp:ClearSquads",
+          "commit": "35d755a59d3e",
+          "digest": "73df65cdb68ccde51d0a46c54d05d3d143dba7e638adda2bcf5a8c3fbf6942f2"
+        },
+        {
+          "target": "src/game/jkx/ai/Squad.cpp:RestoreSquads",
+          "commit": "35d755a59d3e",
+          "digest": "78ce51cd919ddb130821cc721171b7eac45d0aaa62632d57e254768a9990413b"
+        },
+        {
+          "target": "src/game/jkx/ai/Squad.cpp:SaveSquads",
+          "commit": "35d755a59d3e",
+          "digest": "8b7520c6f951b3fc1bc15df1eba3babc7e5d01171e5c58b6dd89a04c742acf17"
+        }
+      ],
+      "responsibility": "npc.group",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "idGameLocal save, restore and map cleanup",
+      "decision": "Serialize squad members and shared state, invalidating stale refresh bookkeeping before restore."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Squad.cpp:CurrentSquadSize",
+          "commit": "72b591b4f054",
+          "digest": "54a6dfd819f0bcd58117413bf816882982520844f14fad211a231dc3410fca67"
+        }
+      ],
+      "responsibility": "npc.surrender",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "TrySurrender",
+      "decision": "Look up the current group size by spawn identity before surrender evaluation."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Squad.cpp:Resolve",
+          "commit": "35d755a59d3e",
+          "digest": "3539259f233824de72decdfd9f52631aa93b4340611e6d183f42f620899ea1dc"
+        }
+      ],
+      "responsibility": "npc.group",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "Squad refresh and commander lookups",
+      "decision": "Resolve enemy, member and commander references through native spawn identities."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Squad.cpp:jkxNPC::EvaluateCombatPoint",
+          "commit": "1e712b72947c",
+          "digest": "5a2763e58d971cf32a5dc45801de1690a1d3fa638063b2d28cd340c324308c4f"
+        },
+        {
+          "target": "src/game/jkx/ai/Squad.cpp:jkxNPC::RouteToFreePoint",
+          "commit": "1e712b72947c",
+          "digest": "38c391e6daf7267414d6e446cecde2870173be987f475936a72ec12dee4a0d1f"
+        }
+      ],
+      "responsibility": "npc.reserve",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "FindCombatPoint, MoveToRetreatPoint and InvestigationDestination",
+      "decision": "Defer ordinary point scoring to idAI. For squad routing reject occupied points held by live visible actors and require a route."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/SquadTactics.h:AllowsSquadWeapon",
+          "commit": "e4998693fb75",
+          "digest": "5ae6f8aa8a757ffb629b57f0d9385167532cc2e1bf091c803fdc9192af156be9"
+        }
+      ],
+      "responsibility": "npc.group",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "Eligible in Squad.cpp",
+      "decision": "Exclude saber, thermal and disruptor carriers from the ordinary squad weapon path."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/SquadTactics.h:CoverFireImpact",
+          "commit": "b8f9a2fde174",
+          "digest": "4c7617449fa6fd7840f285e81857c51b8cee03784d6929a781b8f9bcc4a0ea04"
+        },
+        {
+          "target": "src/game/jkx/ai/SquadTactics.h:CoverFireRecent",
+          "commit": "b8f9a2fde174",
+          "digest": "bbc33d68ac2c590a1b920b448f468233ac675b4d98f3f206bbba3b30333dae63"
+        }
+      ],
+      "responsibility": "npc.fire-lane",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "RequestCoverFire and AttackRanged",
+      "decision": "Use recent personal and squad sightings and distinguish explosive weapons when validating cover-fire impact."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/SquadTactics.h:EnemyMorale",
+          "commit": "35d755a59d3e",
+          "digest": "dd19e54963d1e961b482b9d7cd7ec7b67ceb71dec40f94928ca773202cef5345"
+        }
+      ],
+      "responsibility": "npc.group",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "Refresh in Squad.cpp",
+      "decision": "Increase morale against wounded enemies and lower it against saber or thermal threats."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/SquadTactics.h:RelaxPointFlags",
+          "commit": "35d755a59d3e",
+          "digest": "1998bcdff00b3ff4a45075540c5f007e1e0f2625c0234f065b04861decaf4fcc"
+        },
+        {
+          "target": "src/game/jkx/ai/SquadTactics.h:UnderFirePointFlags",
+          "commit": "29e5efee058c",
+          "digest": "1ab7bd1ad5064057fe3226ea8b126cfbb8ba83cb17e40ec1f01b6cbac562a775"
+        }
+      ],
+      "responsibility": "npc.reserve",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "AssignManeuver and FindCombatPoint",
+      "decision": "Select combat point flags for incoming fire, then progressively relax duck, nearest and flank requirements."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/SquadTactics.h:RetreatPointPass",
+          "commit": "4c1d4e37f2b8",
+          "digest": "2d7f52bed4f7818144ba17e6c7a0af5c3d56eca92c3bc00f46ac92ec7214a45a"
+        }
+      ],
+      "responsibility": "npc.flee",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "MoveToRetreatPoint",
+      "decision": "Prefer displaced concealed cover outside the PVS within 2048 units before shorter-range fallbacks."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Stormtrooper.cpp:SaboteurSkin",
+          "commit": "f60b9e0308cf",
+          "digest": "167fb0c6dee87fdf3b0c37657bff847e7896154bd636114b41317376668d488b"
+        },
+        {
+          "target": "src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::SaboteurCloak",
+          "commit": "f60b9e0308cf",
+          "digest": "8c415c20c77353d63e47986505d88f60d9a2f475836bb0281643732971cf5732"
+        }
+      ],
+      "responsibility": "npc.saboteur-cloak",
+      "variants": [
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "jkxStormtrooper::ThinkNPC and Pain",
+      "decision": "Academy saboteurs switch cloak using authored and firing conditions, preserving the original skin on each part."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Stormtrooper.cpp:TroopPosture",
+          "commit": "a2c6af6132c1",
+          "digest": "f08943fba5da692b7d90d915b20d2005239eab5c67e5d59e11ac33d400742fb1"
+        }
+      ],
+      "responsibility": "npc.specialist-troop",
+      "variants": [
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "State_PatrolTorso and State_PatrolLegs",
+      "decision": "Choose the Academy troop kneel or stand transition from the posture timestamp and direction."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::CanLookAround",
+          "commit": "daf2c34bc1f9",
+          "digest": "19c6c7fdc7146c9b55f705470691cbdae94b8580f28fa3187bbd5df3f5bc9785"
+        },
+        {
+          "target": "src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::GetWatchPoint",
+          "commit": "adc722cd0a28",
+          "digest": "d71861e1cf6fbd4efa81a4c1678530572af67b411448b9dc8f9f99126bb478a3"
+        },
+        {
+          "target": "src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::UpdatePatrolLook",
+          "commit": "daf2c34bc1f9",
+          "digest": "6cc9cdb754f43789e3c29b89ce1a1ee4eae77ac819d8660b1bf23c651839a4ba"
+        }
+      ],
+      "responsibility": "npc.investigate",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "Investigate and idAI::UpdateFocus",
+      "decision": "Prioritize the base watch point, then sample eligible patrol glances at 100 ms intervals and clear stale pitch."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::CheckAction_RangedAttack",
+          "commit": "e9256cb071a4",
+          "digest": "c841efb10b94afb481733da76d2e1067b9ba2d59b3aaba88fe733d39d5470d98"
+        }
+      ],
+      "responsibility": "npc.fire-lane",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "CheckAction_RangedAttack callback",
+      "decision": "Require hostile infantry to validate aim before allowing native ranged action evaluation."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::CheckActions",
+          "commit": "0ff0d321d28f",
+          "digest": "e57cf68f621478ff67f13f0000a72bb5cb1e7b7ff3fbfdb846d23f6da00169c7"
+        }
+      ],
+      "responsibility": "npc.specialist-dispatch",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "mixed",
+      "caller": "idAI::UpdateAction through jkxStormtrooper::CheckActions",
+      "decision": "Delegate allies and forced fire, then gate Academy hazard stun, pain and specialist animations before hostile attacks."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::InvestigationDestination",
+          "commit": "3a28bd81a465",
+          "digest": "07a791a92ca1a610473b4bfc7df7b8c134cc07d2e86aba1c05c1e61c69809cef"
+        }
+      ],
+      "responsibility": "npc.investigate",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "InvestigateEvent",
+      "decision": "Check whether the shifted actor hull fits an alert destination before selecting a movement goal."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::OfficerPatrolPose",
+          "commit": "daf2c34bc1f9",
+          "digest": "9540c5b4e6782b05ce924bb9dd1760b7bad735ebd24716c7d3152306feaba021"
+        },
+        {
+          "target": "src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::State_PatrolLegs",
+          "commit": "daf2c34bc1f9",
+          "digest": "6146ac49a421a1582c9208cb60301906c114e5d311a53d18db2a7107b1542055"
+        },
+        {
+          "target": "src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::State_PatrolTorso",
+          "commit": "daf2c34bc1f9",
+          "digest": "008f4b15657edab3236fa0628a4d7ca31116d00d99eb8ce7a6f519d6f55655ee"
+        }
+      ],
+      "responsibility": "npc.forward-gait",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "Torso_Idle and Legs_Idle registrations",
+      "decision": "Prefer stationary troop transitions and select idle officer or worker poses only outside combat and cinematics."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::Pain",
+          "commit": "29e5efee058c",
+          "digest": "01eb454d2381d342e0585a97d3d51e4cedae18a08beadb137de7b258027ff16c"
+        }
+      ],
+      "responsibility": "npc.pain",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "jkxStormtrooper::Pain override",
+      "decision": "Drop cloak on hit, clear duck and hide timers and request two seconds standing before base pain handling."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::Think",
+          "commit": "253b17a21eb0",
+          "digest": "d651f7f2a74a5ebcc808f08a5ef9348dfd0fe6a1eccded744f81563abce512e3"
+        }
+      ],
+      "responsibility": "npc.specialist-bounty",
+      "variants": [
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "jkxStormtrooper::Think frame callback",
+      "decision": "Update specialist reactions and remove interrupted or expired Boba evasion requests before normal NPC thinking."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::UpdateRunStatus",
+          "commit": "a3b53316ff6e",
+          "digest": "941e8519d6b7cefade559f7bb7cc7dc9a51ce6634828c7aa0d17430ad57ca7dd"
+        }
+      ],
+      "responsibility": "npc.investigate",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "State_Legs_Move and State_Legs_MoveThink",
+      "decision": "Prefer walking while the nonscripted investigate walk timer is active without an enemy."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::UpdateWeaponPresentation",
+          "commit": "03a3236a3a30",
+          "digest": "9555e4e745e44c9418540f02d368250c1fea435546a5e8f7d7c7bc8573b3ca24"
+        }
+      ],
+      "responsibility": "weapon.npc-fire",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "support",
+      "caller": "idAI weapon presentation callback",
+      "decision": "Maintain holster and attachment presentation for visible living imperial officers and workers before base weapon updates."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::UsesDefaultSleep",
+          "commit": "3cc3bd816fdb",
+          "digest": "15690bd9e61f6574695306231f35b698360af7bfbda1bcb631aa52dcb83178e1"
+        },
+        {
+          "target": "src/game/jkx/ai/StormtrooperTactics.h:SleepShuffle",
+          "commit": "d4f896c11f44",
+          "digest": "39b9dd61c7f31671e1aad263989c86e74ea5ad1d3f441ba813ad40cad23b7228"
+        }
+      ],
+      "responsibility": "npc.orders",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "kind": "decision",
+      "caller": "WaitingForOrder and jkxStormtrooper::CheckForEnemy",
+      "decision": "Hostile troopers bypass default sleep. Expired shuffle triggers stirring before the next sight check."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Waypoints.cpp:ClearPath",
+          "commit": "b2173c666b8e",
+          "digest": "d2bddc68e5658a8bf0dc6d30c109ee584654606bf044da48295e8de61334649e"
+        },
+        {
+          "target": "src/game/jkx/ai/Waypoints.cpp:NearestWaypoint",
+          "commit": "b2173c666b8e",
+          "digest": "2069d89e55c6cc9b46c5b7a4a7d508891352b44777231a8f65a290c316266e20"
+        }
+      ],
+      "responsibility": "npc.search",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "decision",
+      "caller": "SearchNode, UpdateFleeOrder and Commander",
+      "decision": "Prefer accessible previous-node neighbors and use visibility and direct path checks for Outcast waypoint choice."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Waypoints.cpp:ClearWaypoints",
+          "commit": "b2173c666b8e",
+          "digest": "72bea8d7c53dd033d50f1b2240fc91d936091bf928bfc78e3f7023b32c81a661"
+        },
+        {
+          "target": "src/game/jkx/ai/Waypoints.cpp:ReadGraph",
+          "commit": "b2173c666b8e",
+          "digest": "6944794a5edd5fc0e4e39dc2427ebc410dc469bdf90c9bfa314b3662886b75b8"
+        },
+        {
+          "target": "src/game/jkx/ai/Waypoints.cpp:Valid",
+          "commit": "b2173c666b8e",
+          "digest": "dfdc7794c91f9e9dc50b5bd038913922a9e0ad52b7581fcdd2f57868fd0bb6b6"
+        },
+        {
+          "target": "src/game/jkx/ai/Waypoints.cpp:WaypointPosition",
+          "commit": "b2173c666b8e",
+          "digest": "a8056ca309932fc660c9da3d4463bbdf9967800e2cde402deafa31726127f535"
+        }
+      ],
+      "responsibility": "npc.search",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "support",
+      "caller": "ClearAlertEvents, WaypointPosition and FleeWaypointEdge",
+      "decision": "Reset map-local caches, load converted waypoint data on demand and validate node references before reading feet positions."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Waypoints.cpp:FleeWaypointEdge",
+          "commit": "301e37c0907f",
+          "digest": "0bd694a49195f4e96ff4b6b8a0d38db63f2a40c8113a46b85a2634df79c03882"
+        }
+      ],
+      "responsibility": "npc.flee",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "decision",
+      "caller": "UpdateFleeOrder",
+      "decision": "Rank waypoint exits relative to the danger direction for Outcast retreat."
+    },
+    {
+      "targets": [
+        {
+          "target": "src/game/jkx/ai/Waypoints.cpp:WaypointPathCost",
+          "commit": "e68ada23fe00",
+          "digest": "563794641e42069eb6a576dff16c2da617029620e76fa58d64ba3afaaa60c901"
+        }
+      ],
+      "responsibility": "npc.search",
+      "variants": [
+        "jk2sp"
+      ],
+      "kind": "decision",
+      "caller": "StartLostEnemySearch and NearestWaypoint",
+      "decision": "Follow ranked graph edges with a bounded step count and return infinite cost for unreachable destinations."
     }
   ],
   "responsibilities": [
