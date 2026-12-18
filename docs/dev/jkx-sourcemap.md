@@ -203,7 +203,7 @@ Recorded evidence comes from earlier reports. Only a passing run for the review 
 | JK2SP | 1033 | 290.83 | 157.67 | 77 | 1.5 | 506 | 56.5 | 0 | 0 | 0 |
 | JK2MP | 791 | 125 | 151.5 | 71.33 | 23 | 420.17 | 57.5 | 0 | 0 | 0 |
 | JK3SP | 1220 | 238.24 | 251.92 | 153.33 | 20 | 556.5 | 46.43 | 0 | 0 | 0 |
-| JK3MP | 1269 | 86.67 | 241.67 | 303 | 39 | 598.67 | 39.83 | 0 | 0 | 0 |
+| JK3MP | 1269 | 86.67 | 241.67 | 303 | 41 | 596.67 | 39.83 | 0 | 0 | 0 |
 
 ## Outcast SP outcome audit
 
@@ -282,7 +282,7 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 | Combat | 2 | 8 | 0 | 0 | 15 | 1 | 0 |
 | World | 6 | 15 | 50 | 7 | 64 | 3 | 0 |
 | Presentation | 3 | 22 | 8 | 0 | 220 | 1 | 0 |
-| Systems | 6 | 6 | 1 | 2 | 5 | 1 | 0 |
+| Systems | 6 | 6 | 1 | 4 | 3 | 1 | 0 |
 | Npc | 0 | 1 | 66 | 0 | 147 | 0 | 0 |
 | Jedi | 0 | 0 | 39 | 0 | 13 | 0 | 0 |
 | Saber | 6 | 60 | 32 | 0 | 31 | 2 | 0 |
@@ -293,7 +293,7 @@ These are unweighted counts of individual JK3MP outcomes. Open means the compari
 | Modes | 8 | 23 | 14 | 3 | 17 | 5 | 0 |
 | Bots | 6 | 24 | 4 | 1 | 8 | 3 | 0 |
 | Vehicle | 0 | 0 | 6 | 18 | 7 | 0 | 0 |
-| Total | 90 | 247 | 303 | 39 | 600 | 25 | 0 |
+| Total | 90 | 247 | 303 | 41 | 598 | 25 | 0 |
 
 ## Decision ownership
 
