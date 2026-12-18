@@ -492,7 +492,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Release a dragged body outside reach](#scope-combat-body-drag)
 
-- **JK3SP** · open. Ragdoll simulation alone cannot release a player-held body. Confirm the player drag command and body reference before assigning the distance check.
+- **JK3SP** · blocked. G_BodyDragUpdate requires heldByClient and a valid dragger. No SP player corpse-grab linkage supplies the hand-to-torso constraint. Force displacement is a separate action.
 
 ### Implementation combat-campaign-suicide
 
@@ -504,13 +504,13 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Damage or remove a corpse](#scope-combat-corpse-damage)
 
-- **JK2MP, JK3MP** · open. Killed can start a ragdoll. Trace subsequent corpse collision and damageability before equating it to body_die and gibbing.
+- **JK2MP, JK3MP** · partial · `combat.corpse-damage.mp.owner1` · `src/game/Player.cpp:idPlayer::Killed`. MP Killed flags gibDeath for lethal overkill or Quad. UpdateDeathShader disables damage as sinking starts. This covers lethal gibs, not subsequent body_die damage on an independent corpse.
 
 ### Implementation combat-corpse-queue
 
 [Recycle multiplayer corpse slots](#scope-combat-corpse-queue)
 
-- **JK2MP, JK3MP** · open. The native dead actor and respawn paths do not directly expose a body queue. Follow detached corpse lifetime across respawn before assigning slot reuse or sinking.
+- **JK2MP, JK3MP** · partial · `combat.corpse-queue.mp.owner1` · `src/game/Player.cpp:idPlayer::UpdateDeathShader`. UpdateDeathShader starts timed corpse sinking and disables collision when g_corpseSink allows it (afd128e62). The player owns the corpse, without a separate rolling BodyQue after respawn.
 
 ### Implementation combat-damage-impulse
 
@@ -530,7 +530,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Initiate knockdown on qualifying impact](#scope-combat-knockdown-entry)
 
-- **JK2SP** · open. Check the Outcast damage-driven fall path. A recovery animation or Academy staff hit does not establish entry after other damage.
+- **JK2SP** · missing. G_CheckKnockdown accepts grounded humanoids hit by explosive or radius damage. Player and actor damage apply impulses without that fall-selection branch. Parry, staff and landing knockdowns have separate triggers.
 - **JK3SP** · partial · `combat.knockdown-entry.sp.owner1` · `src/game/jkx/ai/NPC_Weapon.cpp:jkxNPC::StaffKnockdown`. The staff contact path rejects active falls and selected rolls before initiating knockdown. This covers a weapon case, not every damage source.
 - **JK3MP** · partial · `combat.knockdown-entry.mp.owner2` · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::KnockDown`. ForceKickFlip enters predicted Knockdown with a deadline. Weapon and general damage entry conditions require separate comparison.
 
@@ -538,13 +538,16 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Choose NPC pain animation by hit region](#scope-combat-npc-pain-pose)
 
-- **JK2SP, JK3SP** · open. idAI::Pain and jkxNPC::ActivatePainBehavior accept wounds. Verify which posed hit location chooses a specific reaction clip before assigning the retail pain table.
+- **JK2SP, JK3SP** · partial · `combat.npc-pain-pose.sp.owner1` · `src/game/Actor.cpp:idActor::Pain`. idAI::Pain invokes idActor::Pain, choosing available pain_type_damageGroup then type or group fallbacks. This differs from G_PickPainAnim hit-location tables. Jedi choose separate flinch clips.
 
 ### Implementation combat-object-destruction
 
 [Resolve explosive object destruction](#scope-combat-object-destruction)
 
-- **JK2SP, JK2MP, JK3SP, JK3MP** · open. Native object death and JKX explosive callbacks vary by entity class. Verify ObjectDie target dispatch separately from immediate and deferred ExplodeDeath.
+- **JK2SP** · missing. CeilingTurret::Killed fires targets only when a damaged model exists. Retail turret death otherwise calls ObjectDie to fire targets and free itself. The deferred cargo barrel callback also lacks an import.
+- **JK2MP** · blocked. ExplodeDeath calls ObjectDie, but the g_items invocation is commented out and no active JK2MP callback assignment was found. Campaign breakables are separate.
+- **JK3SP** · blocked. SP_object_cargo_barrel1 assigns ExplodeDeath_Wait, but the converter does not emit that spawner. CeilingTurret rejects Academy, blocking the alternate turret ObjectDie caller.
+- **JK3MP** · blocked. Retail g_turret and g_turret_G2 invoke ObjectDie when no wreck model remains. CeilingTurret rejects MP, and SiegeBrush uses the separate funcBBrushDie path.
 
 ### Implementation combat-ragdoll-response
 
@@ -556,7 +559,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Reattach lost limbs and restore caps](#scope-combat-reattach)
 
-- **JK2MP, JK3MP** · open. SeveredLimb supports removal. Verify replicated cap visibility and the client restore path on model refresh before claiming CG_ReattachLimb.
+- **JK2MP, JK3MP** · blocked. Detach sets the victim renderEntity suppression mask. No corresponding MP cut-state or cap-restore record was found in the player snapshot or respawn path. A separate limb entity does not identify a reattachment.
 
 ### Implementation combat-region-multiplier
 
