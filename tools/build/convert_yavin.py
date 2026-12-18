@@ -1034,7 +1034,7 @@ def publish_movies(base, run):
     from shared_music import DESTINATION, validate_shared
     receipt = ROOT / ".tmp/jkx/jk3-movies.json"
     previous = json.loads(receipt.read_text()) if receipt.exists() else {}
-    names = ("jk0101_sw", "ja01", "ja02")
+    names = ("jk0101_sw", "ja01", "ja02", "ja03")
     game = RUNTIME / "jkx"
     scratch = PROFILE / "jkx"
     for key, digest in previous.items():
@@ -1047,6 +1047,8 @@ def publish_movies(base, run):
             validate_shared(scratch / DESTINATION, game / DESTINATION)
         elif "sound/jk3/crawl.wav" not in previous:
             raise ValueError("Unowned Academy crawl music")
+    names = [name for name in names if f"video/jk3/{name}.roq" not in previous]
+    if not names:
         return
     keys = [f"video/jk3/{name}.roq" for name in names]
     command = []
@@ -1064,7 +1066,7 @@ def publish_movies(base, run):
             (scratch / DESTINATION).rename(game / DESTINATION)
     for key in keys:
         require_file(scratch / key)
-        if (game / key).exists() or (game / key).resolve() != game / key:
+        if ((game / key).exists() and key not in previous) or (game / key).resolve() != game / key:
             raise FileExistsError(game / key)
     promote_scene(scratch, game, keys, previous, receipt)
 
