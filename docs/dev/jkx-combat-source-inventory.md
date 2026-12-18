@@ -312,3 +312,174 @@ Separate weapon eligibility, attack arbitration and the effects of a confirmed h
 - excluded · JK2SP × 1, JK3SP × 1 · `G_SetMissionStatusText`. Calls assigning death-specific mission text are commented out in each campaign death path.
 - new `combat.corpse-damage` · JK2MP × 3, JK3MP × 3 · `BodyRid`, `GibEntity`, `body_die`. Resolve damage to a dead body, gibbing and removal after lethal damage has already been processed.
 - new `combat.region-multiplier` · JK2SP × 1, JK3MP × 1, JK3SP × 1 · `G_LocationBasedDamageModifier`, `G_NonLocationSpecificDamage`. Choose whether a hit receives location scaling and apply the regional damage modifier after region identification.
+
+## Retail-first scope review
+
+### Scope combat-body-drag
+
+**Release a dragged body outside reach** · `combat.body-drag`
+
+Native ragdoll handling and player.drag-target are related. This update decides when to break an existing link.
+
+- **JK2SP** · uncertain · verify body drag reach after selection independently from ordinary Force pull or push.
+- **JK2MP** · uncertain · check whether MP player or NPC handlers release a dragged body outside reach under campaign conditions.
+- **JK3SP** · applies · G_BodyDragUpdate - Ragdoll update checks the grab distance and breaks the victim link outside reach. `game/g_main.cpp:G_BodyDragUpdate`
+- **JK3MP** · uncertain · verify actual MP drag input, victim link and ragdoll release distance.
+
+Discovery evidence in [retail first lifecycle](jkx-systems-source-inventory.md#retail-first-lifecycle).
+
+### Scope combat-campaign-suicide
+
+**Allow campaign suicide** · `combat.campaign-suicide`
+
+idPlayer::Damage handles lethal results. The campaign command gate precedes that path.
+
+- **JK2SP** · applies · Cmd_Kill_f - ClientCommand allows the campaign player to trigger the suicide path. `game/g_cmds.cpp:Cmd_Kill_f`
+- **JK2MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+- **JK3SP** · applies · Cmd_Kill_f - ClientCommand allows the campaign player to trigger the suicide path. `game/g_cmds.cpp:Cmd_Kill_f`
+- **JK3MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+
+Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#retail-first-netplay).
+
+### Scope combat-corpse-damage
+
+**Damage or remove a corpse** · `combat.corpse-damage`
+
+Corpse lifetime after death differs from idPlayer lethal damage and corpse queue allocation.
+
+- **JK2SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
+- **JK2MP** · applies · BodyRid - Resolve damage to a dead body, gibbing and removal after lethal damage has already been processed. `game/g_combat.c:BodyRid`, `game/g_combat.c:GibEntity`, `game/g_combat.c:body_die`
+- **JK3SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
+- **JK3MP** · applies · BodyRid - Resolve damage to a dead body, gibbing and removal after lethal damage has already been processed. `game/g_combat.c:BodyRid`, `game/g_combat.c:GibEntity`, `game/g_combat.c:body_die`
+
+Discovery evidence in [retail first equipment](jkx-combat-source-inventory.md#retail-first-equipment).
+
+### Scope combat-corpse-queue
+
+**Recycle multiplayer corpse slots** · `combat.corpse-queue`
+
+Q4 respawn and presentation must be checked for slot reuse and sinking independently of corpse damage.
+
+- **JK2SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
+- **JK2MP** · applies · BodySink - Initialize and recycle MP corpse slots during respawn or team transition, with timed sinking and removal. `game/g_client.c:BodySink`, `game/g_client.c:CopyToBodyQue`, `game/g_client.c:InitBodyQue`
+- **JK3SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
+- **JK3MP** · applies · BodySink - Initialize and recycle MP corpse slots during respawn or team transition, with timed sinking and removal. `game/g_client.c:BodySink`, `game/g_client.c:CopyToBodyQue`, `game/g_client.c:InitBodyQue`, `game/g_client.c:MaintainBodyQueue`
+
+Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
+
+### Scope combat-damage-impulse
+
+**Apply hit knockback and movement lock** · `combat.damage-impulse`
+
+idPlayer::Damage reaches native motion. This concerns victim impulse, separate from combat.momentum on saber contact.
+
+- **JK2SP** · applies · G_ApplyKnockback - G_ApplyKnockback uses the incoming direction and impulse to alter target velocity and movement timing. `game/g_combat.cpp:G_ApplyKnockback`
+- **JK2MP** · applies · G_ApplyKnockback - G_ApplyKnockback uses the incoming direction and impulse to alter target velocity and movement timing. `game/g_combat.c:G_ApplyKnockback`
+- **JK3SP** · applies · G_ApplyKnockback - G_ApplyKnockback uses the incoming direction and impulse to alter target velocity and movement timing. `game/g_combat.cpp:G_ApplyKnockback`
+- **JK3MP** · applies · G_ApplyKnockback - G_ApplyKnockback uses the incoming direction and impulse to alter target velocity and movement timing. `game/g_combat.c:G_ApplyKnockback`
+
+Discovery evidence in [retail first equipment](jkx-combat-source-inventory.md#retail-first-equipment).
+
+### Scope combat-environment
+
+**Apply water and hazard damage** · `combat.environment`
+
+idPlayer damage intake is downstream. World exposure, air deadlines and damage cadence need their own checks.
+
+- **JK2SP** · applies · P_WorldEffects - Client frame processing applies recurring drowning or damaging-liquid exposure independently of impact damage. `game/g_active.cpp:P_WorldEffects`
+- **JK2MP** · applies · P_WorldEffects - Client frame processing applies recurring drowning or damaging-liquid exposure independently of impact damage. `game/g_active.c:P_WorldEffects`
+- **JK3SP** · applies · P_WorldEffects - Client frame processing applies recurring drowning or damaging-liquid exposure independently of impact damage. `game/g_active.cpp:P_WorldEffects`
+- **JK3MP** · applies · P_WorldEffects - Client frame processing applies recurring drowning or damaging-liquid exposure independently of impact damage. `game/g_active.c:P_WorldEffects`
+
+Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
+
+### Scope combat-knockdown-entry
+
+**Initiate knockdown on qualifying impact** · `combat.knockdown-entry`
+
+jkxMultiplayerPlayer::KnockDown and SP reactions precede player.get-up. Audit initiation predicates separately.
+
+- **JK2SP** · applies · G_CheckKnockdown - Check and apply knockdown before later get-up selection. `game/g_combat.cpp:G_CheckKnockdown`, `game/g_combat.cpp:G_Knockdown`
+- **JK2MP** · uncertain · check whether server callers initiate knockdown on qualifying impact under the same conditions.
+- **JK3SP** · applies · G_CheckKnockdown - Check and apply knockdown before later get-up selection. `game/g_combat.cpp:G_CheckKnockdown`
+- **JK3MP** · applies · G_Knockdown enters the state whose animation G_InKnockDown recognizes. `game/g_combat.c:G_InKnockDown`, `game/g_combat.c:G_Knockdown`
+
+Discovery evidence in [retail first equipment](jkx-combat-source-inventory.md#retail-first-equipment).
+
+### Scope combat-limb-contact
+
+**Hand detached limbs to native collision** · `combat.limb-contact` → `combat.detach`
+
+The registered LimbTouch callbacks do nothing. Keep this as negative evidence under the existing limb physics outcome in combat.detach.
+
+- **JK2SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
+- **JK2MP** · applies · the limb registers LimbTouch but its empty body adds no custom hit reaction after detachment. `game/g_combat.c:LimbTouch`
+- **JK3SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
+- **JK3MP** · applies · the limb registers LimbTouch but its empty body adds no custom hit reaction after detachment. `game/g_combat.c:LimbTouch`
+
+Discovery evidence in [retail first equipment](jkx-combat-source-inventory.md#retail-first-equipment).
+
+### Scope combat-npc-pain-pose
+
+**Choose NPC pain animation by hit region** · `combat.npc-pain-pose`
+
+Actor wound pose selection differs from the player wound path in combat.pain.
+
+- **JK2SP** · applies · G_PickPainAnim - NPC_ChoosePainAnimation selects wound feedback from the hit region. `game/g_combat.cpp:G_PickPainAnim`
+- **JK2MP** · uncertain · check whether MP player or NPC handlers choose NPC pain animation by hit region under campaign conditions.
+- **JK3SP** · applies · G_PickPainAnim - NPC_ChoosePainAnimation selects wound feedback from the hit region. `game/g_combat.cpp:G_PickPainAnim`
+- **JK3MP** · excluded · NPC_reactions comments out the G_PickPainAnim branch and selects from generic pain clips.
+
+Discovery evidence in [retail first equipment](jkx-combat-source-inventory.md#retail-first-equipment).
+
+### Scope combat-object-destruction
+
+**Resolve explosive object destruction** · `combat.object-destruction`
+
+Native entity death dispatch alone does not determine explosion delay or target activation.
+
+- **JK2SP** · applies · ExplodeDeath@1 - Handle object death and immediate or scheduled explosion callbacks. `game/g_combat.cpp:ExplodeDeath@1`, `game/g_combat.cpp:ExplodeDeath@2`, `game/g_combat.cpp:ExplodeDeath_Wait`, `game/g_combat.cpp:GoExplodeDeath`, `game/g_combat.cpp:ObjectDie`
+- **JK2MP** · applies · ExplodeDeath - Handle object death and immediate or scheduled explosion callbacks. `game/g_combat.c:ExplodeDeath`, `game/g_combat.c:ObjectDie`
+- **JK3SP** · applies · ExplodeDeath@1 - Handle object death and immediate or scheduled explosion callbacks. `game/g_combat.cpp:ExplodeDeath@1`, `game/g_combat.cpp:ExplodeDeath@2`, `game/g_combat.cpp:ExplodeDeath_Wait`, `game/g_combat.cpp:GoExplodeDeath`, `game/g_combat.cpp:ObjectDie`
+- **JK3MP** · applies · ExplodeDeath - Handle object death and immediate or scheduled explosion callbacks. `game/g_combat.c:ExplodeDeath`, `game/g_combat.c:ObjectDie`
+
+Discovery evidence in [retail first equipment](jkx-combat-source-inventory.md#retail-first-equipment).
+
+### Scope combat-ragdoll-response
+
+**Switch a body to ragdoll simulation** · `combat.ragdoll-response`
+
+Q4 articulated physics provides execution. Rig admission and position adjustment precede the handoff.
+
+- **JK2SP** · uncertain · check whether campaign callers switch a body to ragdoll simulation under the same conditions.
+- **JK2MP** · uncertain · check whether MP player or NPC handlers switch a body to ragdoll simulation under campaign conditions.
+- **JK3SP** · applies · EffectorCollision - Rig eligibility, pose preparation and effector correction determine the transition from animated body to simulation. `game/g_main.cpp:EffectorCollision`, `game/g_main.cpp:G_RagAnimForPositioning`, `game/g_main.cpp:G_RagDoll`, `game/g_main.cpp:G_RagWantsHumanoidsOnly`
+- **JK3MP** · uncertain · check whether MP player or NPC handlers switch a body to ragdoll simulation under campaign conditions.
+
+Discovery evidence in [retail first lifecycle](jkx-systems-source-inventory.md#retail-first-lifecycle).
+
+### Scope combat-reattach
+
+**Reattach lost limbs and restore caps** · `combat.reattach`
+
+A remote model refresh must reverse surface state left by combat.detach.
+
+- **JK2SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
+- **JK2MP** · applies · CG_ReattachLimb - Restore a severed limb and hide the matching cap surfaces on reattachment. `cgame/cg_event.c:CG_ReattachLimb`
+- **JK3SP** · excluded · campaign players use a local state lifecycle outside server client admission and replication.
+- **JK3MP** · applies · CG_ReattachLimb - Restore a severed limb and hide the matching cap surfaces on reattachment. `cgame/cg_event.c:CG_ReattachLimb`
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+### Scope combat-region-multiplier
+
+**Scale damage by hit region** · `combat.region-multiplier`
+
+combat.hit-region locates the wound. Damage scaling and nonlocation exceptions are subsequent decisions.
+
+- **JK2SP** · applies · G_NonLocationSpecificDamage - Choose whether a hit receives location scaling and apply the regional damage modifier after region identification. `game/g_combat.cpp:G_NonLocationSpecificDamage`
+- **JK2MP** · uncertain · check whether server callers scale damage by hit region under the same conditions.
+- **JK3SP** · applies · G_NonLocationSpecificDamage - Choose whether a hit receives location scaling and apply the regional damage modifier after region identification. `game/g_combat.cpp:G_NonLocationSpecificDamage`
+- **JK3MP** · applies · G_LocationBasedDamageModifier - Choose whether a hit receives location scaling and apply the regional damage modifier after region identification. `game/g_combat.c:G_LocationBasedDamageModifier`
+
+Discovery evidence in [retail first equipment](jkx-combat-source-inventory.md#retail-first-equipment).

@@ -608,3 +608,304 @@ Trace command restrictions and mounted control separately from native movement e
 - new `vehicle.rider-pose` · JK3MP × 1, JK3SP × 1 · `AnimateRiders`. Coordinate mount and rider animation phases separately from directional control.
 - new `vehicle.rider-pose` · JK3MP × 2, JK3SP × 2 · `AnimateRiders`, `AnimateVehicle`. Choose speeder rider and chassis animations from actual motion.
 - new `vehicle.rider-pose` · JK3MP × 1, JK3SP × 1 · `AnimateVehicle`. Select configurable walker body animations during traversal.
+
+## Retail-first scope review
+
+### Scope vehicle-damage-volume
+
+**Probe the vehicle damage volume** · `vehicle.damage-volume`
+
+Mount collision supports native motion. Clearance-driven hit box sizing differs from trace orientation.
+
+- **JK2SP** · excluded · Outcast uses legacy walker and vehicleModel controls outside the Academy NPC_Vehicle family callbacks.
+- **JK2MP** · excluded · Outcast MP uses fixed emplacements without the Academy vehicle seat and profile system.
+- **JK3SP** · applies · G_VehicleDamageBoxSizing - Update the effective vehicle damage box from forward, rear and side clearance probes. `game/g_vehicles.cpp:G_VehicleDamageBoxSizing`
+- **JK3MP** · applies · Update calls G_VehicleDamageBoxSizing after surfaces have been removed. `game/g_vehicles.c:G_VehicleDamageBoxSizing`
+
+Discovery evidence in [retail first motion](jkx-vehicle-source-inventory.md#retail-first-motion).
+
+### Scope vehicle-ejection
+
+**Eject passengers and release vehicle attachments** · `vehicle.ejection`
+
+RemoveDriver handles seat release. Passenger and droid ejection need distinct evidence beyond mounting.
+
+- **JK2SP** · excluded · Outcast uses legacy walker and vehicleModel controls outside the Academy NPC_Vehicle family callbacks.
+- **JK2MP** · excluded · Outcast MP uses fixed emplacements without the Academy vehicle seat and profile system.
+- **JK3SP** · applies · EjectAll - Release occupants, including passengers or an attached droid, through ejection paths. `game/g_vehicles.cpp:EjectAll`, `game/g_vehicles.cpp:G_EjectDroidUnit`, `game/g_vehicles.cpp:G_KnockOffVehicle`, `game/g_vehicles.cpp:VEH_TryEject`
+- **JK3MP** · applies · Eject - Release occupants, including passengers or an attached droid, through ejection paths. `game/g_vehicles.c:Eject`, `game/g_vehicles.c:EjectAll`, `game/g_vehicles.c:G_EjectDroidUnit`, `game/g_vehicles.c:VEH_TryEject`
+
+Discovery evidence in [retail first motion](jkx-vehicle-source-inventory.md#retail-first-motion).
+
+### Scope vehicle-family-dispatch
+
+**Assign family-specific vehicle behavior** · `vehicle.family-dispatch` → `vehicle.boarding`
+
+Boarding includes spawning the correct family. Mount::Spawn and ProcessMoveCommandsJK3 select which controls run.
+
+- **JK2SP** · excluded · Outcast uses legacy walker and vehicleModel controls outside the Academy NPC_Vehicle family callbacks.
+- **JK2MP** · excluded · Outcast MP uses fixed emplacements without the Academy vehicle seat and profile system.
+- **JK3SP** · applies · family factories install callbacks. Base RegisterAssets is empty. Walker RegisterAssets delegates to the empty base outside the MP branch. `game/AnimalNPC.cpp:G_CreateAnimalNPC`, `game/SpeederNPC.cpp:G_CreateSpeederNPC`, `game/SpeederNPC.cpp:G_SetSpeederVehicleFunctions`, `game/WalkerNPC.cpp:G_CreateWalkerNPC`, `game/WalkerNPC.cpp:RegisterAssets`, `game/g_vehicles.cpp:G_SetSharedVehicleFunctions`, `game/g_vehicles.cpp:Initialize`, `game/g_vehicles.cpp:RegisterAssets`, `game/g_vehicles.cpp:SetParent`
+- **JK3MP** · applies · family factories install callbacks. Base RegisterAssets is empty. Walker RegisterAssets registers WP_TURRET before delegating. `game/AnimalNPC.c:G_CreateAnimalNPC`, `game/AnimalNPC.c:G_SetAnimalVehicleFunctions`, `game/SpeederNPC.c:G_CreateSpeederNPC`, `game/SpeederNPC.c:G_SetSpeederVehicleFunctions`, `game/WalkerNPC.c:G_CreateWalkerNPC`, `game/WalkerNPC.c:G_SetWalkerVehicleFunctions`, `game/WalkerNPC.c:RegisterAssets`, `game/g_vehicles.c:G_SetSharedVehicleFunctions`, `game/g_vehicles.c:Initialize`, `game/g_vehicles.c:RegisterAssets`, `game/g_vehicles.c:_SetParent`
+
+Discovery evidence in [retail first motion](jkx-vehicle-source-inventory.md#retail-first-motion).
+
+### Scope vehicle-fighter-animation
+
+**Animate fighter flight and landing** · `vehicle.fighter-animation`
+
+Mount animation for grounded vehicles cannot establish fighter animation transitions.
+
+- **JK2SP** · excluded · Outcast uses legacy walker and vehicleModel controls outside the Academy NPC_Vehicle family callbacks.
+- **JK2MP** · excluded · Outcast MP uses fixed emplacements without the Academy vehicle seat and profile system.
+- **JK3SP** · applies · AnimateVehicle - Select vehicle animation from flight and landing state independently of rider animation. `game/FighterNPC.cpp:AnimateVehicle`
+- **JK3MP** · applies · AnimateVehicle - Select vehicle animation from flight and landing state independently of rider animation. `game/FighterNPC.c:AnimateVehicle`
+
+Discovery evidence in [retail first encounters](jkx-systems-source-inventory.md#retail-first-encounters).
+
+### Scope vehicle-fighter-boarding
+
+**Complete fighter boarding after seat admission** · `vehicle.fighter-boarding`
+
+AddDriver transfers ownership before any fighter-specific boarding phase.
+
+- **JK2SP** · excluded · Outcast uses legacy walker and vehicleModel controls outside the Academy NPC_Vehicle family callbacks.
+- **JK2MP** · excluded · Outcast MP uses fixed emplacements without the Academy vehicle seat and profile system.
+- **JK3SP** · applies · Board - Apply fighter boarding state only after the base seat operation succeeds. `game/FighterNPC.cpp:Board`
+- **JK3MP** · applies · Board - Apply fighter boarding state only after the base seat operation succeeds. `game/FighterNPC.c:Board`
+
+Discovery evidence in [retail first encounters](jkx-systems-source-inventory.md#retail-first-encounters).
+
+### Scope vehicle-fighter-control
+
+**Drive fighter launch and space flight** · `vehicle.fighter-control`
+
+HoverSupport handles ground proximity. Fighter thrust and suspended state extend beyond pitch and yaw limits.
+
+- **JK2SP** · excluded · Outcast uses legacy walker and vehicleModel controls outside the Academy NPC_Vehicle family callbacks.
+- **JK2MP** · excluded · Outcast MP uses fixed emplacements without the Academy vehicle seat and profile system.
+- **JK3SP** · applies · BG_FighterUpdate - Interpret thrust and update airborne state across launch, suspension and space flight. `game/FighterNPC.cpp:BG_FighterUpdate`, `game/FighterNPC.cpp:FighterIsInSpace`, `game/FighterNPC.cpp:FighterIsLaunching`, `game/FighterNPC.cpp:FighterSuspended`, `game/FighterNPC.cpp:ProcessMoveCommands`, `game/FighterNPC.cpp:Update`
+- **JK3MP** · applies · BG_FighterUpdate - Interpret thrust and update airborne state across launch, suspension and space flight. `game/FighterNPC.c:BG_FighterUpdate`, `game/FighterNPC.c:FighterIsInSpace`, `game/FighterNPC.c:FighterIsLaunching`, `game/FighterNPC.c:FighterSuspended`, `game/FighterNPC.c:ProcessMoveCommands`, `game/FighterNPC.c:Update`
+
+Discovery evidence in [retail first encounters](jkx-systems-source-inventory.md#retail-first-encounters).
+
+### Scope vehicle-fighter-failure
+
+**Alter fighter control after damage** · `vehicle.fighter-failure`
+
+Walker component loss does not establish nose and wing failure effects on flight.
+
+- **JK2SP** · excluded · Outcast uses legacy walker and vehicleModel controls outside the Academy NPC_Vehicle family callbacks.
+- **JK2MP** · excluded · Outcast MP uses fixed emplacements without the Academy vehicle seat and profile system.
+- **JK3SP** · applies · FighterDamageRoutine - Change fighter control after component damage and evaluate wing and nose malfunction conditions. `game/FighterNPC.cpp:FighterDamageRoutine`, `game/FighterNPC.cpp:FighterNoseMalfunctionCheck`, `game/FighterNPC.cpp:FighterWingMalfunctionCheck`
+- **JK3MP** · applies · FighterDamageRoutine - Change fighter control after component damage and evaluate wing and nose malfunction conditions. `game/FighterNPC.c:FighterDamageRoutine`, `game/FighterNPC.c:FighterNoseMalfunctionCheck`, `game/FighterNPC.c:FighterWingMalfunctionCheck`
+
+Discovery evidence in [retail first encounters](jkx-systems-source-inventory.md#retail-first-encounters).
+
+### Scope vehicle-flight-control
+
+**Process vehicle flight and hover commands** · `vehicle.flight-control`
+
+RunPrePhysics reaches HoverSupport on configured mounts. Outcast uses a vehicleModel branch, separate from Academy fighter control.
+
+- **JK2SP** · applies · Pmove routes FLY_VEHICLE to PM_FlyVehicleMove from vehicleModel. Academy hover support is a separate extension. `game/bg_pmove.cpp:PM_FlyVehicleMove`
+- **JK2MP** · excluded · Outcast MP uses fixed emplacements without the Academy vehicle seat and profile system.
+- **JK3SP** · applies · PM_FlyVehicleMove - Sample hover support, orient the vehicle and enforce controlled turns during vehicle pmove. `game/bg_pmove.cpp:PM_FlyVehicleMove`, `game/bg_pmove.cpp:PM_HoverTrace`, `game/bg_pmove.cpp:PM_SetVehicleAngles`, `game/bg_pmove.cpp:PM_VehForcedTurning`
+- **JK3MP** · applies · PM_FlyVehicleMove - Sample hover support, orient the vehicle and enforce controlled turns during vehicle pmove. `game/bg_pmove.c:PM_FlyVehicleMove`, `game/bg_pmove.c:PM_HoverTrace`, `game/bg_pmove.c:PM_SetVehicleAngles`, `game/bg_pmove.c:PM_VehForcedTurning`, `game/bg_pmove.c:PM_pitch_roll_for_slope`
+
+Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
+
+### Scope vehicle-hyperspace
+
+**Align the craft for hyperspace** · `vehicle.hyperspace`
+
+Ordinary orientation constraints do not establish destination facing at a scripted transfer.
+
+- **JK2SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK2MP** · excluded · Outcast MP uses fixed emplacements without the Academy vehicle seat and profile system.
+- **JK3SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK3MP** · applies · PM_VehFaceHyperspacePoint@1 - Constrain ship facing to the hyperspace target before the transfer. `game/bg_pmove.c:PM_VehFaceHyperspacePoint@1`, `game/bg_pmove.c:PM_VehFaceHyperspacePoint@2`
+
+Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
+
+### Scope vehicle-mounted-aim
+
+**Aim from a mounted viewpoint** · `vehicle.mounted-aim`
+
+GetNominalShotRay supplies the JKX aim ray. Only MP implements camera correction and vehicle leading in the anchored weapon helpers.
+
+- **JK2SP** · excluded · Outcast uses legacy walker and vehicleModel controls outside the Academy NPC_Vehicle family callbacks.
+- **JK2MP** · excluded · Outcast MP uses fixed emplacements without the Academy vehicle seat and profile system.
+- **JK3SP** · applies · WP_VehCheckTraceFromCamPos always returns false and WP_VehLeadCrosshairVeh is empty. SP does not correct shots through these helpers. `game/g_weapon.cpp:WP_VehCheckTraceFromCamPos`, `game/g_weapon.cpp:WP_VehLeadCrosshairVeh`
+- **JK3MP** · applies · WP_VehCheckTraceFromCamPos checks the pilot and camera path and WP_VehLeadCrosshairVeh adjusts for moving targets. `game/bg_pmove.c:BG_VehTraceFromCamPos`, `game/bg_pmove.c:PM_VehicleViewAngles`, `game/g_weapon.c:G_EstimateCamPos`, `game/g_weapon.c:WP_GetVehicleCamPos`, `game/g_weapon.c:WP_VehCheckTraceFromCamPos`, `game/g_weapon.c:WP_VehLeadCrosshairVeh`
+
+Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion), [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope vehicle-mounted-fire
+
+**Fire a configured mounted weapon** · `vehicle.mounted-fire`
+
+FireVehicleWeapon and LaunchShot act after recharge eligibility and establish projectile ownership.
+
+- **JK2SP** · excluded · Outcast uses legacy walker and vehicleModel controls outside the Academy NPC_Vehicle family callbacks.
+- **JK2MP** · excluded · Outcast MP uses fixed emplacements without the Academy vehicle seat and profile system.
+- **JK3SP** · applies · FireVehicleWeapon - Compute the configured muzzle, dispatch the mounted shot and set missile ownership or impact behavior. `game/g_weapon.cpp:FireVehicleWeapon`, `game/g_weapon.cpp:WP_FireVehicleWeapon`
+- **JK3MP** · applies · FireVehicleWeapon - Compute the configured muzzle, dispatch the mounted shot and set missile ownership or impact behavior. `game/g_weapon.c:FireVehicleWeapon`, `game/g_weapon.c:G_VehMuzzleFireFX`, `game/g_weapon.c:WP_CalcVehMuzzle`, `game/g_weapon.c:WP_FireVehicleWeapon`, `game/g_weapon.c:WP_TouchVehMissile`, `game/g_weapon.c:WP_VehWeapSetSolidToOwner`
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope vehicle-rider-pose
+
+**Pose and attach mounted riders** · `vehicle.rider-pose`
+
+AttachRiders updates attachment after seat transfer. Pose transitions also follow vehicle movement.
+
+- **JK2SP** · excluded · Outcast uses legacy walker and vehicleModel controls outside the Academy NPC_Vehicle family callbacks.
+- **JK2MP** · excluded · Outcast MP uses fixed emplacements without the Academy vehicle seat and profile system.
+- **JK3SP** · applies · AttachRiders and AnimateRiders handle ride poses. Walker AnimateVehicle has gameplay animation logic but Speeder AnimateVehicle is empty. `game/AnimalNPC.cpp:AnimateRiders`, `game/SpeederNPC.cpp:AnimateRiders`, `game/SpeederNPC.cpp:AnimateVehicle`, `game/WalkerNPC.cpp:AnimateVehicle`, `game/bg_vehicleLoad.cpp:AttachRidersGeneric`, `game/g_vehicles.cpp:Animate`, `game/g_vehicles.cpp:AttachRiders`, `game/g_vehicles.cpp:Ghost`, `game/g_vehicles.cpp:UnGhost`, `game/g_vehicles.cpp:Vehicle_SetAnim`
+- **JK3MP** · applies · AttachRiders and AnimateRiders handle ride poses. Walker AnimateVehicle has gameplay animation logic but Speeder AnimateVehicle is empty. `game/AnimalNPC.c:AnimateRiders`, `game/SpeederNPC.c:AnimateRiders`, `game/SpeederNPC.c:AnimateVehicle`, `game/WalkerNPC.c:AnimateVehicle`, `game/bg_vehicleLoad.c:AttachRidersGeneric`, `game/g_vehicles.c:Animate`, `game/g_vehicles.c:AttachRiders`, `game/g_vehicles.c:FighterStorePilotViewAngles`, `game/g_vehicles.c:Ghost`, `game/g_vehicles.c:UnGhost`, `game/g_vehicles.c:UpdateRider`, `game/g_vehicles.c:Vehicle_SetAnim`
+
+Discovery evidence in [retail first motion](jkx-vehicle-source-inventory.md#retail-first-motion).
+
+### Scope vehicle-rider-weapon
+
+**Constrain rider weapons while mounted** · `vehicle.rider-weapon`
+
+RiderSaber handles mounted saber use. Other allowable equipment and fallback are separate from vehicle guns.
+
+- **JK2SP** · excluded · Outcast uses legacy walker and vehicleModel controls outside the Academy NPC_Vehicle family callbacks.
+- **JK2MP** · excluded · Outcast MP uses fixed emplacements without the Academy vehicle seat and profile system.
+- **JK3SP** · applies · PM_CheckInVehicleSaberAttackAnim - Choose an allowed rider weapon or fallback and manage its mounted animation. `game/bg_pmove.cpp:PM_CheckInVehicleSaberAttackAnim`, `game/bg_pmove.cpp:PM_VehicleWeapon`, `game/bg_pmove.cpp:PM_WeaponOkOnVehicle`
+- **JK3MP** · applies · PM_GetOkWeaponForVehicle - Choose an allowed rider weapon or fallback and manage its mounted animation. `game/bg_pmove.c:PM_GetOkWeaponForVehicle`, `game/bg_pmove.c:PM_VehicleWeaponAnimate`, `game/bg_pmove.c:PM_WeaponOkOnVehicle`
+
+Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
+
+### Scope vehicle-shield-state
+
+**Publish vehicle shield state** · `vehicle.shield-state`
+
+Native damage changes health. Profile shield feedback must also track shield loss.
+
+- **JK2SP** · excluded · Outcast uses legacy walker and vehicleModel controls outside the Academy NPC_Vehicle family callbacks.
+- **JK2MP** · excluded · Outcast MP uses fixed emplacements without the Academy vehicle seat and profile system.
+- **JK3SP** · applies · G_VehUpdateShields - Translate current vehicle shield strength into presentation state at initialization and after damage. `game/g_vehicles.cpp:G_VehUpdateShields`
+- **JK3MP** · applies · G_VehUpdateShields - Translate current vehicle shield strength into presentation state at initialization and after damage. `game/g_vehicles.c:G_VehUpdateShields`
+
+Discovery evidence in [retail first motion](jkx-vehicle-source-inventory.md#retail-first-motion).
+
+### Scope vehicle-spawn-activation
+
+**Activate a dormant vehicle spawner** · `vehicle.spawn-activation`
+
+Mount::Spawn initializes a live vehicle after any script-driven spawn gate.
+
+- **JK2SP** · excluded · Outcast uses legacy walker and vehicleModel controls outside the Academy NPC_Vehicle family callbacks.
+- **JK2MP** · excluded · Outcast MP uses fixed emplacements without the Academy vehicle seat and profile system.
+- **JK3SP** · applies · NPC_VehicleSpawnUse delegates directly to G_VehicleSpawn for a triggered vehicle spawn. `game/NPC_spawn.cpp:NPC_VehicleSpawnUse`
+- **JK3MP** · applies · NPC_VehicleSpawnUse - Respond to a use event for an authored vehicle spawner. `game/NPC_spawn.c:NPC_VehicleSpawnUse`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope vehicle-surface-damage
+
+**Locate and destroy vehicle surfaces** · `vehicle.surface-damage`
+
+Native collision can supply hit position. Surface detachment precedes component-specific flight failure.
+
+- **JK2SP** · excluded · Outcast uses legacy walker and vehicleModel controls outside the Academy NPC_Vehicle family callbacks.
+- **JK2MP** · excluded · Outcast MP uses fixed emplacements without the Academy vehicle seat and profile system.
+- **JK3SP** · applies · G_FlyVehicleDestroySurface - Resolve the impacted region, update damage flags and detach qualifying ship surfaces on destructive hits. `game/g_vehicles.cpp:G_FlyVehicleDestroySurface`, `game/g_vehicles.cpp:G_FlyVehicleImpactDir`, `game/g_vehicles.cpp:G_FlyVehicleSurfaceDestruction`, `game/g_vehicles.cpp:G_SetVehDamageFlags`, `game/g_vehicles.cpp:G_ShipSurfaceForSurfName`, `game/g_vehicles.cpp:G_VehicleSetDamageLocFlags`
+- **JK3MP** · applies · G_FlyVehicleDestroySurface - Resolve the impacted region, update damage flags and detach qualifying ship surfaces on destructive hits. `game/g_vehicles.c:G_FlyVehicleDestroySurface`, `game/g_vehicles.c:G_FlyVehicleImpactDir`, `game/g_vehicles.c:G_FlyVehicleSurfaceDestruction`, `game/g_vehicles.c:G_SetVehDamageFlags`, `game/g_vehicles.c:G_ShipSurfaceForSurfName`, `game/g_vehicles.c:G_VehicleSetDamageLocFlags`
+
+Discovery evidence in [retail first motion](jkx-vehicle-source-inventory.md#retail-first-motion).
+
+### Scope vehicle-transfer
+
+**Transfer a rider to a moving enemy vehicle** · `vehicle.transfer`
+
+Transfer.inl handles a second vehicle and its pilot, beyond ordinary vacant-seat admission.
+
+- **JK2SP** · excluded · Outcast uses legacy walker and vehicleModel controls outside the Academy NPC_Vehicle family callbacks.
+- **JK2MP** · excluded · fixed emplacement control cannot transfer pilots between moving vehicles.
+- **JK3SP** · applies · G_CanJumpToEnemyVeh - Check a nearby enemy vehicle and rider orientation before allowing a moving boarding transfer. `game/g_vehicles.cpp:G_CanJumpToEnemyVeh`
+- **JK3MP** · excluded · G_CanJumpToEnemyVeh explicitly returns zero.
+
+Discovery evidence in [retail first motion](jkx-vehicle-source-inventory.md#retail-first-motion).
+
+### Scope vehicle-turret-aim
+
+**Select and track an automatic vehicle turret target** · `vehicle.turret-aim`
+
+FireVehicleWeapon accepts a shot after automatic turret acquisition and tracking.
+
+- **JK2SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK2MP** · excluded · Outcast MP uses fixed emplacements without the Academy vehicle seat and profile system.
+- **JK3SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK3MP** · applies · VEH_TurretAim - Select, track and fire at vehicle turret targets. `game/g_vehicleTurret.c:VEH_TurretAim`, `game/g_vehicleTurret.c:VEH_TurretAnglesToEnemy`, `game/g_vehicleTurret.c:VEH_TurretCheckFire`, `game/g_vehicleTurret.c:VEH_TurretFindEnemies`, `game/g_vehicleTurret.c:VEH_TurretThink`
+
+Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
+
+### Scope vehicle-turret-passenger
+
+**Give a passenger control of a turret** · `vehicle.turret-passenger`
+
+AddDriver concerns a pilot. Passenger aim overrides independent automatic fire.
+
+- **JK2SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK2MP** · excluded · Outcast MP uses fixed emplacements without the Academy vehicle seat and profile system.
+- **JK3SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK3MP** · applies · VEH_TurretObeyPassengerControl - Transfer turret control to a passenger. `game/g_vehicleTurret.c:VEH_TurretObeyPassengerControl`
+
+Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
+
+### Scope vehicle-walker-components
+
+**Resolve walker component pain and loss** · `vehicle.walker-components` → `vehicle.autonomous`
+
+Walker.inl couples component damage and FireATST availability. The existing autonomous outcome already includes component loss.
+
+- **JK2SP** · applies · ATST_PlayEffect - Use pain location and component state for walker weapon damage and precached destruction effects. `game/AI_Atst.cpp:ATST_PlayEffect`, `game/AI_Atst.cpp:G_ATSTCheckPain`, `game/AI_Atst.cpp:NPC_ATST_Pain`, `game/AI_Atst.cpp:NPC_ATST_Precache`
+- **JK2MP** · excluded · Outcast MP has no AT-ST NPC pain dispatch. Walker hitboxes have a separate contract.
+- **JK3SP** · applies · ATST_PlayEffect - Use pain location and component state for walker weapon damage and precached destruction effects. `game/AI_Atst.cpp:ATST_PlayEffect`, `game/AI_Atst.cpp:G_ATSTCheckPain`, `game/AI_Atst.cpp:NPC_ATST_Pain`, `game/AI_Atst.cpp:NPC_ATST_Precache`
+- **JK3MP** · excluded · The Academy server plays damage sounds. Its G_ATSTCheckPain component loss branch is commented out and ATST_PlayEffect is disabled.
+
+Discovery evidence in [retail first motion](jkx-vehicle-source-inventory.md#retail-first-motion).
+
+### Scope vehicle-walker-fire
+
+**Fire the walker main or side weapon** · `vehicle.walker-fire`
+
+FireATST executes a selected weapon. AI attack choice and player switching are separate.
+
+- **JK2SP** · applies · WP_ATSTMainFire - FireWeapon dispatches the main AT-ST weapon and the side weapon primary or alternate shot. `game/wp_atst.cpp:WP_ATSTMainFire`, `game/wp_atst.cpp:WP_ATSTSideAltFire`, `game/wp_atst.cpp:WP_ATSTSideFire`
+- **JK2MP** · excluded · Outcast MP uses emplaced guns outside the SP walker fire command.
+- **JK3SP** · applies · WP_ATSTMainFire - FireWeapon dispatches the main AT-ST weapon and the side weapon primary or alternate shot. `game/wp_atst.cpp:WP_ATSTMainFire`, `game/wp_atst.cpp:WP_ATSTSideAltFire`, `game/wp_atst.cpp:WP_ATSTSideFire`
+- **JK3MP** · uncertain · g_weapon retains ATST constants but the configurable gun dispatch needs a separate trace.
+
+Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
+
+### Scope vehicle-walker-pose
+
+**Orient a multiplayer walker skeleton** · `vehicle.walker-pose`
+
+DriveATST updates movement, independent of the MP client and server pose.
+
+- **JK2SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK2MP** · excluded · Outcast MP uses fixed emplacements without the Academy vehicle seat and profile system.
+- **JK3SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
+- **JK3MP** · applies · BG_G2ATSTAngles - Resolve walker rig orientation for client and server pose construction. `game/bg_pmove.c:BG_G2ATSTAngles`
+
+Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
+
+### Scope vehicle-walker-weapon-switch
+
+**Switch the player walker weapon** · `vehicle.walker-weapon-switch`
+
+FireATST executes shots. Selecting the side weapon is a separate player request.
+
+- **JK2SP** · applies · CG_ToggleATSTWeapon - Alternate the player-controlled walker between main and side weapon. `cgame/cg_weapons.cpp:CG_ToggleATSTWeapon`
+- **JK2MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+- **JK3SP** · applies · CG_ToggleATSTWeapon - Alternate the player-controlled walker between main and side weapon. `cgame/cg_weapons.cpp:CG_ToggleATSTWeapon`
+- **JK3MP** · excluded · multiplayer uses a separate command and inventory path from SP.
+
+Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
