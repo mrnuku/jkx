@@ -61,6 +61,17 @@ Each independent responsibility counts once per variant. Pending scope stays in 
 | JK3SP | 628 | 159 | 89 |
 | JK3MP | 634 | 116 | 126 |
 
+#### Implementation of consolidated proposals
+
+Only source-identified outcomes enter this table. It includes both native-first and retail-first proposals. A partial match identifies a working subset. Blocked outcomes depend on another system or an inactive path. Runtime verification is counted separately.
+
+| Variant | Sourced outcomes | Implemented | Partial | Missing | Blocked | Open |
+|---|---:|---:|---:|---:|---:|---:|
+| JK2SP | 436 | 13 | 202 | 113 | 21 | 87 |
+| JK2MP | 297 | 4 | 111 | 60 | 60 | 62 |
+| JK3SP | 628 | 13 | 263 | 187 | 54 | 111 |
+| JK3MP | 634 | 6 | 148 | 212 | 145 | 123 |
+
 ### Pending source review
 
 The first two columns count unexamined definitions. Native and mixed leads come from related definitions or callers. Documented dependencies and proposals stay pending even when a caller changes. The register contains 0 distinct proposal IDs. Several definitions can support one proposal. No pending entry earns gameplay credit.

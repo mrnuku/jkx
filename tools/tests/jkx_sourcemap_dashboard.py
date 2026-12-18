@@ -172,6 +172,9 @@ class DashboardTest(unittest.TestCase):
         table = self.report().split("| Variant | Source identified | Excluded | Pending scope |")[1]
         self.assertIn("| JK2SP | 0 | 0 | 1 |", table)
         self.assertIn("| JK3SP | 1 | 0 | 0 |", table)
+        outcomes = table.split("#### Implementation of consolidated proposals")[1].split("### Pending")[0]
+        self.assertIn("| JK2SP | 0 | 0 | 0 | 0 | 0 | 0 |", outcomes)
+        self.assertIn("| JK3SP | 2 | 1 | 1 | 0 | 0 | 0 |", outcomes)
         with patch.dict(self.row["status"], {"a": "blocked"}), self.assertRaisesRegex(ValueError, "pending scope"):
             self.evaluate()
         self.data["approvedScope"]["jk2sp"] = "attempt"

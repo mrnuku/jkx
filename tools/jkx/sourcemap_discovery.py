@@ -173,6 +173,17 @@ def summary(sm, register, rows, calls=None):
             excluded = sum("excluded" in v for v in scopes)
             pending = sum(bool(v.get("scopePending")) for v in scopes)
             lines.append(f"| {variant.upper()} | {located} | {excluded} | {pending} |")
+        lines.extend(["", "#### Implementation of consolidated proposals", "",
+                      "Only source-identified outcomes enter this table. It includes both native-first and "
+                      "retail-first proposals. A partial match identifies a working subset. Blocked outcomes "
+                      "depend on another system or an inactive path. Runtime verification is counted separately.",
+                      "", "| Variant | Sourced outcomes | Implemented | Partial | Missing | Blocked | Open |",
+                      "|---|---:|---:|---:|---:|---:|---:|"])
+        for variant in sm.ROOTS:
+            states = Counter(state for p in independent if p["variants"][variant].get("source")
+                             for state in p["variants"][variant]["status"].values())
+            lines.append(f"| {variant.upper()} | {states.total()} | {states['implemented']} | {states['partial']} "
+                         f"| {states['missing']} | {states['blocked']} | {states['open']} |")
     lines.extend(["", *review_progress(sm, inventory), "", "### Registered progress by subsystem", "",
                   "Cells show **discovery · implementation · runtime verification**. Discovery uses the primary "
                   "source file's subsystem. Implementation counts completed individual outcomes divided by applicable "
