@@ -44,7 +44,7 @@ class SharingTests(unittest.TestCase):
         self.review(["jk3sp"])
         self.assertEqual(self.links[0]["history"][0]["previousSharing"][0]["review"]["variants"],
                          ["jk3sp", "jk3mp"])
-        self.assertIn("| Player | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 1 |",
+        self.assertIn("| Player | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 1 |",
                       sharing.summary(sharing.inventory(self.data), ["player"]))
 
     def test_same_text_elsewhere_and_unavailable(self):
@@ -56,6 +56,17 @@ class SharingTests(unittest.TestCase):
         first, second = sharing.inventory(self.data)
         self.assertEqual(first["candidate"], ["jk2sp", "jk3sp"])
         self.assertEqual(second["candidate"], [])
+
+    def test_inactive_is_explicit_and_never_credits_a_variant(self):
+        with self.assertRaises(ValueError):
+            self.review([])
+        sharing.review(self.data, self.report, self.links[0]["id"], 1, None, "Gate", "file.md#gate", inactive=True)
+        row, = sharing.inventory(self.data)
+        self.assertEqual(row["decisions"][0]["scope"], "inactive")
+        self.assertIn("| Common | 1 | 1 |", sharing.summary([row], ["player"]))
+        self.links[0]["jkx"][0]["sharing"]["variants"] = ["jk2sp"]
+        with self.assertRaises(ValueError):
+            blocks.validate_names(self.data)
 
     def test_guardrails(self):
         self.parent["variants"]["jk3mp"]["excluded"] = "unused"

@@ -6,6 +6,8 @@ import sourcemap_blocks as blocks
 
 def scope(variants):
     values = frozenset(variants)
+    if not values:
+        return "inactive"
     if values == frozenset(blocks.VARIANTS):
         return "common"
     if len(values) == 1:
@@ -44,19 +46,25 @@ def inventory(register):
 def summary(rows, areas):
     counts = defaultdict(Counter)
     candidates = Counter()
+    remaining = Counter()
     for row in rows:
         if row["candidate"]:
-            candidates[scope(row["candidate"])] += 1
+            category = scope(row["candidate"])
+            candidates[category] += 1
+            if any(d["scope"] == "pending" for d in row["decisions"]):
+                remaining[category] += 1
         for decision in row["decisions"]:
             counts[decision["subsystem"]][decision["scope"]] += 1
-    columns = ["common", "sp", "mp", "jk2", "jk3", *blocks.VARIANTS, "other", "pending"]
+    columns = ["common", "sp", "mp", "jk2", "jk3", *blocks.VARIANTS, "other", "inactive", "pending"]
     lines = ["## Implementation sharing", "",
              "Each JKX target has an independent review of which variants execute its decision. "
              "A repeated range can serve different decisions. Counts describe mapped targets, not unique "
              "functions, implementation credit or runtime verification.", "",
              "Common covers all four variants. SP and MP cover both titles in one mode. "
-             "JK2 and JK3 cover both modes of one title. Other covers the remaining combinations.", "",
-             "| Subsystem | Common | SP | MP | JK2 | JK3 | JK2SP | JK2MP | JK3SP | JK3MP | Other | Pending |",
+             "JK2 and JK3 cover both modes of one title. Other covers the remaining combinations. "
+             "Inactive means the mapped path cannot execute that decision in its indicated variants. "
+             "It does not exclude the retail responsibility. Use `--inactive` instead of `--variants` only with evidence of the gate.", "",
+             "| Subsystem | Common | SP | MP | JK2 | JK3 | JK2SP | JK2MP | JK3SP | JK3MP | Other | Inactive | Pending |",
              "|---|" + "---:|" * len(columns)]
     total = sum(counts.values(), Counter())
     for name in [*areas, "total"]:
@@ -66,13 +74,13 @@ def summary(rows, areas):
                   "The local `.tmp/sourcemap/sharing.json` queue groups exact clangd ranges and lists each mapping, "
                   "target number and applicable variants. A common address alone cannot establish shared behavior. "
                   "Only resolved, non-provisional ranges enter the counts below.", "",
-                  "| Mapped variants per distinct range | Ranges |", "|---|---:|"])
-    for label in columns[:-1]:
-        lines.append(f"| {label.upper() if label not in ('common', 'other') else label.title()} | {candidates[label]} |")
+                  "| Mapped variants per distinct range | Ranges | With pending reviews |", "|---|---:|---:|"])
+    for label in columns[:-2]:
+        lines.append(f"| {label.upper() if label not in ('common', 'other') else label.title()} | {candidates[label]} | {remaining[label]} |")
     return lines + [""]
 
 
-def review(register, report, identity, number, variants, notes, evidence):
+def review(register, report, identity, number, variants, notes, evidence, *, inactive=False):
     links = {link["id"]: link for _, link in blocks.mappings(register)}
     link = links.get(identity)
     if not link or not number or not 1 <= number <= len(link["jkx"]):
@@ -83,8 +91,12 @@ def review(register, report, identity, number, variants, notes, evidence):
     result = report["results"][identity][number - 1]
     if result["status"] not in blocks.OK or target["descriptor"]["provisional"]:
         raise ValueError("Sharing requires a resolved target")
+    if inactive and variants is not None:
+        raise ValueError("An inactive path cannot have participating variants")
     prior = target["sharing"]
     target["sharing"] = dict(variants=variants, notes=notes, evidence=evidence)
+    if inactive:
+        target["sharing"].update(inactive=True, variants=[])
     try:
         blocks.validate_names(register)
     except ValueError:

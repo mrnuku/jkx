@@ -713,7 +713,9 @@ def main():
     mode.add_argument("--reconcile", metavar="BLOCK_ID")
     mode.add_argument("--review-sharing", metavar="BLOCK_ID")
     parser.add_argument("--target", type=int, help="One-based JKX target within the mapping")
-    parser.add_argument("--variants", nargs="+", choices=blocks.VARIANTS)
+    reach = parser.add_mutually_exclusive_group()
+    reach.add_argument("--inactive", action="store_true", help="Reviewed unreachable implementation target")
+    reach.add_argument("--variants", nargs="+", choices=blocks.VARIANTS)
     parser.add_argument("--location", help="Reverse lookup path:line with --affected")
     parser.add_argument("--notes")
     parser.add_argument("--evidence")
@@ -753,7 +755,8 @@ def main():
         return
     report = blocks.check(register, index)
     if args.review_sharing:
-        sharing.review(register, report, args.review_sharing, args.target, args.variants, args.notes, args.evidence)
+        sharing.review(register, report, args.review_sharing, args.target, args.variants, args.notes, args.evidence,
+                       inactive=args.inactive)
         evaluate(register, index, records)
         blocks.save_links(REGISTER, register)
         return
