@@ -558,7 +558,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Reset campaign snapshot interpolation](#scope-network-campaign-snapshots)
 
-- **JK2SP, JK3SP** · open. Q4 single-player entities run locally. Verify discontinuity handling on level restart independently of MP snapshot interpolation.
+- **JK2SP, JK3SP** · blocked. SP runs local entities in one game module. There is no separate cgame snapshot stream to read or relink. LocalMapRestart clears entities, but its MP caller cannot establish campaign snapshot discontinuity handling.
 
 ### Implementation network-client-admission
 
@@ -570,7 +570,7 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Compress entity health for display](#scope-network-scaled-health)
 
-- **JK3MP** · open. SiegeBrush publishes broken state. Check high-health entity serializers and HUD consumers before assigning scaled display health.
+- **JK3MP** · partial · `network.scaled-health.mp.owner1` · `src/game/jkx/jk3mp/SiegeBrush.cpp:jkxSiegeBrush::WriteToSnapshot`. SiegeBrush transmits nonnegative health in 16 bits and ReadFromSnapshot restores the absolute value. This replaces scaling for breakables only, without the retail normalized max/current pair.
 
 ### Implementation network-scoreboard-rows
 
@@ -582,13 +582,13 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Refine client traces against posed bodies](#scope-network-skeletal-trace)
 
-- **JK3MP** · open. Movement traces and the saber resolver are separate from targeting and camera model refinement. Confirm a posed-body trace caller on the client.
+- **JK3MP** · partial · `network.skeletal-trace.mp.owner1` · `src/game/jkx/gamesys/Crosshair.inl:idPlayer::DrawReticle`. DrawReticle uses MASK_SHOT_RENDERMODEL for an unmounted 4096-unit trace and resolves the hit actor. This covers crosshair refinement only, not every CG_G2Trace camera and event consumer.
 
 ### Implementation network-team-command
 
 [Send a server command to one team](#scope-network-team-command)
 
-- **JK2MP, JK3MP** · open. ProcessChatMessage filters team text. Determine whether arbitrary team-only server commands use a matching recipient filter.
+- **JK2MP, JK3MP** · missing. Retail target_print sends team-filtered center prints through G_TeamCommand. No corresponding converted target_print or team center-print path exists. ProcessChatMessage filters chat alone.
 
 ### Implementation network-userinfo
 
