@@ -1,6 +1,16 @@
 #include "../../Game_local.h"
 #include "WeaponPresentation.h"
 
+static idCVar g_weaponBloom( "g_weaponBloom", "1", CVAR_GAME | CVAR_ARCHIVE | CVAR_BOOL,
+							 "use HDR emission for lightsabers and blaster bolts when bloom is active" );
+
+bool jkxWeaponPresentation::UseHDRBloom( ) {
+	// Match the normal HDR scene and bloom gates. Display HDR is independent.
+	return g_weaponBloom.GetBool( ) && cvarSystem->GetCVarBool( "r_bloom" ) &&
+		   cvarSystem->GetCVarFloat( "r_bloomIntensity" ) > 0.0001f && cvarSystem->GetCVarBool( "r_hdrSceneTarget" ) &&
+		   cvarSystem->GetCVarBool( "r_hdrToneMap" ) && !cvarSystem->GetCVarBool( "r_skipPostProcess" );
+}
+
 static idCVar g_chargeLight( "g_chargeLight", "1", CVAR_GAME | CVAR_BOOL,
 							 "cast a dynamic light while charging supported JKX weapons" );
 
