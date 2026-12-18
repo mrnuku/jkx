@@ -901,3 +901,187 @@ An accepted behavior suppresses subsequent fallback reactions. Kill attribution 
 - **JK3MP** · applies · Try the winner victory behavior before default speech or combat reactions. `game/g_combat.c:G_CheckVictoryScript`
 
 Discovery evidence in [lethal hit discovery](jkx-combat-source-inventory.md#lethal-hit-discovery).
+
+## JKX reverse scope
+
+### Reverse mission-academy-force-ranks
+
+**Apply Academy-only scripted Force ranks** · `mission.academy-force-ranks`
+
+Dynamic ICARUS assignment differs from initial known ranks and allocation. JKX also stops active powers when their rank reaches zero.
+
+- **JK2SP** · excluded · Q3_Set lacks the five Academy-specific level setters.
+- **JK2MP** · excluded · Outcast MP has no game-side ICARUS callbacks.
+- **JK3SP** · applies · SET_FORCE_RAGE_LEVEL through SET_FORCE_SIGHT_LEVEL permit changes during play. `game/Q3_Interface.cpp:CQuake3GameInterface::Set`, `game/Q3_Interface.cpp:Q3_SetForcePowerLevel`
+- **JK3MP** · excluded · The MP Q3_Set rank cases stop at SET_FORCE_LIGHTNING_LEVEL.
+
+JKX caller evidence in `reverseDiscovery` under `mission.academy-force-ranks` covers `jk3sp`.
+
+### Reverse mission-alignment-summary
+
+**Choose the alignment debrief response** · `mission.alignment-summary` → `mission.selection`
+
+The story outcome already includes alignment summaries. This selection is independent of mission.alignment allegiance changes.
+
+- **JK2SP** · excluded · Outcast advances directly between campaign levels without a selectable tier debrief.
+- **JK2MP** · excluded · Outcast MP arena selection has no campaign tier state.
+- **JK3SP** · applies · The menu evaluates allocated light and dark powers for the response. `ui/ui_main.cpp:UI_CalcForceStatus`, `ui/ui_main.cpp:UI_RunMenuScript`
+- **JK3MP** · excluded · Academy MP loadouts do not consume SP tier completion data.
+
+JKX caller evidence in `reverseDiscovery` under `mission.alignment-summary` covers `jk3sp`.
+
+### Reverse mission-summary-speaker
+
+**Select the tier debrief speaker** · `mission.summary-speaker` → `mission.selection`
+
+The story and response outcomes cover mission-specific speaker selection and suppressed story audio.
+
+- **JK2SP** · excluded · Outcast advances directly between campaign levels without a selectable tier debrief.
+- **JK2MP** · excluded · Outcast MP arena selection has no campaign tier state.
+- **JK3SP** · applies · Tier story metadata and Force status determine story and response context. `game/g_target.cpp:target_level_change_use`, `ui/ui_main.cpp:UI_CalcForceStatus`
+- **JK3MP** · excluded · Academy MP loadouts do not consume SP tier completion data.
+
+JKX caller evidence in `reverseDiscovery` under `mission.summary-speaker` covers `jk3sp`.
+
+### Reverse mission-camera-destruction
+
+**Fire camera destruction targets and release the viewer** · `mission.camera-destruction`
+
+A lethal camera hit fires closetarget even when nobody watches. Voluntary exits are mission.security-view. JKX currently uses the attacker as activator.
+
+- **JK2SP** · applies · Outcast clears a matching private view and fires closetarget. `game/g_misc.cpp:camera_die`
+- **JK2MP** · excluded · Outcast MP has no campaign camera_die chain.
+- **JK3SP** · applies · Academy fires target4 only when watched and always activates closetarget. `game/g_misc.cpp:camera_die`
+- **JK3MP** · excluded · Academy MP has no matching security camera death callback.
+
+JKX caller evidence in `reverseDiscovery` under `mission.camera-destruction` covers `jk2sp`, `jk3sp`.
+
+### Reverse mission-crystal-property
+
+**Set a scripted prop scale** · `mission.crystal-property`
+
+Generic visibility is already mission.solidity. The distinct setter is SET_SCALE. JKX limits scale to a specific crystal and stores an integer legacy value.
+
+- **JK2SP** · applies · Outcast stores the script value in entity state scale. `game/Q3_Interface.cpp:Q3_SetScale`
+- **JK2MP** · excluded · Outcast MP has no game-side ICARUS callbacks.
+- **JK3SP** · applies · Academy also assigns self->s.scale. `game/Q3_Interface.cpp:Q3_SetScale`
+- **JK3MP** · applies · Academy MP writes client iModelScale in percent when present. `game/g_ICARUScb.c:Q3_SetScale`
+
+JKX caller evidence in `reverseDiscovery` under `mission.crystal-property` covers `jk2sp`.
+
+### Reverse mission-location
+
+**Read the current scripted location** · `mission.location`
+
+Querying a location differs from assigning a navigation goal or waiting to enter one. JKX queries containing entity bounds.
+
+- **JK2SP** · applies · SET_LOCATION reads the containing Outcast location. `game/Q3_Interface.cpp:Q3_GetString`, `game/g_trigger.cpp:G_GetLocationForEnt`
+- **JK2MP** · excluded · Outcast MP has no game-side ICARUS callbacks.
+- **JK3SP** · applies · The Academy query fails on an empty location. `game/Q3_Interface.cpp:CQuake3GameInterface::GetString`, `game/g_trigger.cpp:G_GetLocationForEnt`
+- **JK3MP** · excluded · Q3_GetString returns zero for SET_LOCATION and Q3_SetLocation explicitly reports unsupported.
+
+JKX caller evidence in `reverseDiscovery` under `mission.location` covers `jk2sp`, `jk3sp`.
+
+### Reverse mission-loop-sound
+
+**Assign or stop a scripted sound loop** · `mission.loop-sound`
+
+The script changes the active sample independently of voice, score and renderer sound tracking. JKX treats an empty sample as stop.
+
+- **JK2SP** · applies · Outcast clears a loop for NULL or NONE. `game/Q3_Interface.cpp:Q3_SetLoopSound`
+- **JK2MP** · excluded · Outcast MP has no game-side ICARUS callbacks.
+- **JK3SP** · applies · Academy resolves a sample or clears the looping sound. `game/Q3_Interface.cpp:Q3_SetLoopSound`
+- **JK3MP** · applies · The MP callback also handles NULL and NONE. `game/g_ICARUScb.c:Q3_SetLoopSound`
+
+JKX caller evidence in `reverseDiscovery` under `mission.loop-sound` covers `jk2sp`, `jk3sp`.
+
+### Reverse mission-named-kill
+
+**Kill a scripted victim** · `mission.named-kill`
+
+KILL enters death handling and differs from removing an entity. JKX suppresses knockback before Killed.
+
+- **JK2SP** · applies · Resolve self, enemy or named target before invoking death. `game/Q3_Interface.cpp:Q3_Kill`
+- **JK2MP** · excluded · Outcast MP has no game-side ICARUS callbacks.
+- **JK3SP** · applies · The Academy interface dispatches the resolved victim through death handling. `game/Q3_Interface.cpp:CQuake3GameInterface::Kill`
+- **JK3MP** · applies · The Academy MP ICARUS game callback calls victim death logic. `game/g_ICARUScb.c:Q3_Kill`
+
+JKX caller evidence in `reverseDiscovery` under `mission.named-kill` covers `jk2sp`, `jk3sp`.
+
+### Reverse mission-named-removal
+
+**Remove scripted targets without combat death** · `mission.named-removal`
+
+REMOVE handles group cleanup separately from killing. JKX protects world and player and has no enemy operand in its translated remove path.
+
+- **JK2SP** · applies · Resolve self, enemy or named victims and schedule removal. `game/Q3_Interface.cpp:Q3_Remove`, `game/Q3_Interface.cpp:Q3_RemoveEnt`
+- **JK2MP** · excluded · Outcast MP has no game-side ICARUS callbacks.
+- **JK3SP** · applies · Academy forwards matches to entity cleanup without scripted kill. `game/Q3_Interface.cpp:Q3_Remove`, `game/Q3_Interface.cpp:Q3_RemoveEnt`
+- **JK3MP** · applies · The game callback forwards matching entities to Q3_RemoveEnt. `game/g_ICARUScb.c:Q3_Remove`, `game/g_ICARUScb.c:Q3_RemoveEnt`
+
+JKX caller evidence in `reverseDiscovery` under `mission.named-removal` covers `jk2sp`, `jk3sp`.
+
+### Reverse mission-runner-switch
+
+**Replace the use callback at runtime** · `mission.runner-switch`
+
+Raven can rewrite BSET_USE independently of runner delay or limit. JKX only accepts converter-enabled crystal alternates.
+
+- **JK2SP** · applies · SET_USESCRIPT replaces the Outcast use behavior. `game/Q3_Interface.cpp:Q3_Set`, `game/Q3_Interface.cpp:Q3_SetBehaviorSet`
+- **JK2MP** · excluded · Outcast MP has no game-side ICARUS callbacks.
+- **JK3SP** · applies · The Academy setter forwards SET_USESCRIPT to BSET_USE. `game/Q3_Interface.cpp:CQuake3GameInterface::Set`, `game/Q3_Interface.cpp:Q3_SetBehaviorSet`
+- **JK3MP** · applies · The MP ICARUS setter also selects BSET_USE. `game/g_ICARUScb.c:Q3_Set`, `game/g_ICARUScb.c:Q3_SetBehaviorSet`
+
+JKX caller evidence in `reverseDiscovery` under `mission.runner-switch` covers `jk2sp`.
+
+### Reverse mission-score-crossfade
+
+**Crossfade dynamic track transitions** · `mission.score-crossfade`
+
+After exit selection JKX alternates Q4 channels only on successful playback. Shared client/snd_dma.cpp is outside the indexed gameplay trees.
+
+- **JK2SP** · uncertain · Engine definition outside the gameplay index. S_UpdateBackgroundTrack updates the outgoing fade alongside current Outcast music.
+- **JK2MP** · excluded · Outcast MP plays the CS_MUSIC intro and loop without the campaign threat controller.
+- **JK3SP** · uncertain · Engine definition outside the gameplay index. S_UpdateBackgroundTrack_Actual applies iXFadeVolume to Academy dynamic tracks.
+- **JK3MP** · excluded · Academy MP map music does not run G_DynamicMusicUpdate.
+
+JKX caller evidence in `reverseDiscovery` under `mission.score-crossfade` covers `jk2sp`, `jk3sp`.
+
+### Reverse mission-score-exit
+
+**Admit a transition at an authored cue** · `mission.score-exit`
+
+JKX PassedExit checks the loop seam and 300 ms window. The retail decision is in client/snd_music.cpp outside the indexed gameplay trees.
+
+- **JK2SP** · uncertain · Engine definition outside the gameplay index. The shared SP sound engine tests exit markers in Music_AllowedToTransition for Outcast tracks.
+- **JK2MP** · excluded · Outcast MP plays the CS_MUSIC intro and loop without the campaign threat controller.
+- **JK3SP** · uncertain · Engine definition outside the gameplay index. Music_AllowedToTransition selects the exit and next entry point for Academy tracks.
+- **JK3MP** · excluded · Academy MP map music does not run G_DynamicMusicUpdate.
+
+JKX caller evidence in `reverseDiscovery` under `mission.score-exit` covers `jk2sp`, `jk3sp`.
+
+### Reverse mission-score-start
+
+**Start authored map music** · `mission.score-start`
+
+Choosing the initial track precedes music state overrides. JKX uses a title-qualified profile and rejects MP in StartMapScore.
+
+- **JK2SP** · applies · Outcast reads CS_MUSIC and starts the parsed intro and loop. `cgame/cg_main.cpp:CG_StartMusic`
+- **JK2MP** · applies · Outcast MP starts the configured pair through trap_S_StartBackgroundTrack. `cgame/cg_main.c:CG_StartMusic`
+- **JK3SP** · applies · Academy submits CS_MUSIC through the client background track API. `cgame/cg_main.cpp:CG_StartMusic`
+- **JK3MP** · applies · Academy MP parses both CS_MUSIC tokens and calls trap->S_StartBackgroundTrack. `cgame/cg_main.c:CG_StartMusic`
+
+JKX caller evidence in `reverseDiscovery` under `mission.score-start` covers `jk2sp`, `jk3sp`.
+
+### Reverse mission-score-threat
+
+**Switch combat music from nearby threats** · `mission.score-threat`
+
+Automatic exploration versus action selection differs from mission.music forced requests. JKX HostileThreat omits some retail danger tests.
+
+- **JK2SP** · applies · Outcast scans the 2048-unit region for combat and danger. `game/g_main.cpp:G_DynamicMusicUpdate`
+- **JK2MP** · excluded · Outcast MP plays the CS_MUSIC intro and loop without the campaign threat controller.
+- **JK3SP** · applies · Academy evaluates battle and danger before updating automatic music. `game/g_main.cpp:G_DynamicMusicUpdate`
+- **JK3MP** · excluded · Academy MP map music does not run G_DynamicMusicUpdate.
+
+JKX caller evidence in `reverseDiscovery` under `mission.score-threat` covers `jk2sp`, `jk3sp`.
