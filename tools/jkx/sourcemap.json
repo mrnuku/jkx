@@ -663,6 +663,160 @@
         "reason": "Effect registration resolves material handles used by clash presentation. Other consumers retain separate policies.",
         "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
         "parent": "saber.clash"
+      },
+      "cgame/cg_info.cpp:CG_LoadBar": {
+        "disposition": "supporting",
+        "reason": "Draw the stage-dependent load bar with end caps. Asset and progress sources vary by game.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "parent": "presentation.loading"
+      },
+      "cgame/cg_main.cpp:CG_ConfigString": {
+        "disposition": "supporting",
+        "reason": "Validate the configstring index before looking up shared client data. Q4 uses separate state channels for each payload.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "parent": "systems.client-frame"
+      },
+      "cgame/cg_playerstate.cpp:CG_TransitionPlayerState": {
+        "disposition": "new",
+        "reason": "Coordinate viewpoint changes, damage, respawn, ammunition warnings and view-height changes in a single transition.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "proposal": "presentation.state-transition"
+      },
+      "cgame/cg_predict.cpp:CG_TouchTriggerPrediction": {
+        "disposition": "excluded",
+        "reason": "The unconditional local interpolation return prevents SP from reaching the replay loop and its trigger predictor.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery"
+      },
+      "cgame/cg_servercmds.cpp:CG_ExecuteNewServerCommands": {
+        "disposition": "supporting",
+        "reason": "Process pending client commands before advancing the snapshot. Direct SP dispatch needs a per-command comparison.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "parent": "systems.client-frame"
+      },
+      "cgame/cg_snapshot.cpp:CG_ProcessSnapshots": {
+        "disposition": "native",
+        "reason": "SP consumes local simulation directly without maintaining a pair of network snapshots.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "owner": "src/game/Game_local.cpp:idGameLocal::RunFrame"
+      },
+      "cgame/cg_snapshot.cpp:CG_TransitionEntity": {
+        "disposition": "supporting",
+        "reason": "Promote entity state, reset discontinuities and dispatch events. Academy SP skips event checks on entity zero.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "parent": "systems.client-frame"
+      },
+      "cgame/cg_main.cpp:CG_Error": {
+        "disposition": "native",
+        "reason": "Forward formatted client failures to the engine. Q4 has a separate declaration-validation path.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "owner": "src/game/Game_local.cpp:idGameLocal::Error"
+      },
+      "cgame/cg_main.cpp:CG_Printf": {
+        "disposition": "native",
+        "reason": "Send formatted client text to the engine console.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "owner": "src/game/Game_local.cpp:idGameLocal::Printf"
+      },
+      "cgame/cg_main.cpp:CG_UpdateCvars": {
+        "disposition": "excluded",
+        "reason": "SP only refreshes VM mirrors. Direct Q4 cvar access requires no per-frame VM mirror synchronization.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery"
+      },
+      "cgame/cg_camera.cpp:CGCam_RenderScene": {
+        "disposition": "supporting",
+        "reason": "Update the scripted camera and calculate its view rectangle.",
+        "evidence": "jkx-presentation-source-inventory.md#client-camera-and-effect-discovery",
+        "parent": "mission.camera"
+      },
+      "cgame/cg_camera.cpp:CGCam_Smooth": {
+        "disposition": "new",
+        "reason": "Force Speed rising edge starts a timed camera smoothing request. This is separate from movement scaling.",
+        "evidence": "jkx-presentation-source-inventory.md#client-camera-and-effect-discovery",
+        "proposal": "presentation.speed-smoothing"
+      },
+      "cgame/cg_camera.cpp:CGCam_UpdateFade": {
+        "disposition": "new",
+        "reason": "Continue interpolating scripted RGBA after camera control ends and release the flag at the destination.",
+        "evidence": "jkx-presentation-source-inventory.md#client-camera-and-effect-discovery",
+        "proposal": "presentation.camera-fade"
+      },
+      "cgame/FxPrimitives.h:Draw": {
+        "disposition": "supporting",
+        "reason": "Submit an effect light with the authored position, radius and color.",
+        "evidence": "jkx-presentation-source-inventory.md#client-camera-and-effect-discovery",
+        "parent": "presentation.effect-player"
+      },
+      "cgame/FxPrimitives.cpp:GetDir": {
+        "disposition": "supporting",
+        "reason": "Read the client muzzle direction for attached primitives.",
+        "evidence": "jkx-presentation-source-inventory.md#client-camera-and-effect-discovery",
+        "parent": "presentation.effect-player"
+      },
+      "cgame/FxPrimitives.cpp:GetOrigin": {
+        "disposition": "supporting",
+        "reason": "Read the client muzzle point for attached primitives.",
+        "evidence": "jkx-presentation-source-inventory.md#client-camera-and-effect-discovery",
+        "parent": "presentation.effect-player"
+      },
+      "cgame/FxPrimitives.h:SetTimeEnd": {
+        "disposition": "supporting",
+        "reason": "Store the primitive deadline.",
+        "evidence": "jkx-presentation-source-inventory.md#client-camera-and-effect-discovery",
+        "parent": "presentation.effect-player"
+      },
+      "cgame/FxPrimitives.h:SetTimeStart": {
+        "disposition": "supporting",
+        "reason": "Assign start time and optionally synchronize shader phase.",
+        "evidence": "jkx-presentation-source-inventory.md#client-camera-and-effect-discovery",
+        "parent": "presentation.effect-player"
+      },
+      "cgame/FxPrimitives.h:Update": {
+        "disposition": "supporting",
+        "reason": "Reject a primitive whose start time is in the future.",
+        "evidence": "jkx-presentation-source-inventory.md#client-camera-and-effect-discovery",
+        "parent": "presentation.effect-player"
+      },
+      "cgame/FxPrimitives.h:UpdateRotation": {
+        "disposition": "supporting",
+        "reason": "Advance particle rotation from elapsed frame time.",
+        "evidence": "jkx-presentation-source-inventory.md#client-camera-and-effect-discovery",
+        "parent": "presentation.effect-player"
+      },
+      "cgame/FxUtil.cpp:FX_GetValidEffect": {
+        "disposition": "supporting",
+        "reason": "Try the cached slot and scan for a free primitive before recycling slot zero.",
+        "evidence": "jkx-presentation-source-inventory.md#client-camera-and-effect-discovery",
+        "parent": "presentation.effect-player"
+      },
+      "cgame/cg_scoreboard.cpp:CG_MissionCompletion": {
+        "disposition": "new",
+        "reason": "Outcast SP builds a mission statistics panel under the mission status screen gate.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "proposal": "presentation.campaign-summary"
+      },
+      "cgame/cg_main.cpp:CG_Argv": {
+        "disposition": "supporting",
+        "reason": "Read the indexed text argument for client command handlers. It does not own command semantics.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "parent": "systems.client-frame"
+      },
+      "cgame/cg_main.cpp:CG_ReadTheEvilCGHackStuff": {
+        "disposition": "new",
+        "reason": "Preserve both Force power and inventory selections through campaign save and restore.",
+        "evidence": "jkx-presentation-source-inventory.md#client-camera-and-effect-discovery",
+        "proposal": "presentation.selector-restore"
+      },
+      "cgame/cg_main.cpp:CG_WriteTheEvilCGHackStuff": {
+        "disposition": "new",
+        "reason": "Preserve both Force power and inventory selections through campaign save and restore.",
+        "evidence": "jkx-presentation-source-inventory.md#client-camera-and-effect-discovery",
+        "proposal": "presentation.selector-restore"
+      },
+      "cgame/cg_text.cpp:cg_SP_GetStringTextStringWithRetry": {
+        "disposition": "supporting",
+        "reason": "Resolve an explicit reference or retry the caption token with each level prefix.",
+        "evidence": "jkx-presentation-source-inventory.md#client-camera-and-effect-discovery",
+        "parent": "mission.captions"
       }
     },
     "jk2mp": {
@@ -1306,6 +1460,90 @@
         "reason": "Effect registration resolves material handles used by clash presentation. Other consumers retain separate policies.",
         "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
         "parent": "saber.clash"
+      },
+      "cgame/cg_info.c:CG_LoadBar": {
+        "disposition": "supporting",
+        "reason": "Draw the stage-dependent load bar with end caps. Asset and progress sources vary by game.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "parent": "presentation.loading"
+      },
+      "cgame/cg_main.c:CG_ConfigString": {
+        "disposition": "supporting",
+        "reason": "Validate the configstring index before looking up shared client data. Q4 uses separate state channels for each payload.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "parent": "systems.client-frame"
+      },
+      "cgame/cg_playerstate.c:CG_TransitionPlayerState": {
+        "disposition": "new",
+        "reason": "Coordinate viewpoint changes, damage, respawn, ammunition warnings and view-height changes in a single transition.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "proposal": "presentation.state-transition"
+      },
+      "cgame/cg_predict.c:CG_TouchTriggerPrediction": {
+        "disposition": "supporting",
+        "reason": "Predict pickup and trigger contact during local replay, including jump pads.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "parent": "network.command-replay"
+      },
+      "cgame/cg_servercmds.c:CG_ExecuteNewServerCommands": {
+        "disposition": "native",
+        "reason": "Native reliable message dispatch replaces the server-command feed. Check per-command ordering separately.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "owner": "src/game/Game_network.cpp:idGameLocal::ClientProcessReliableMessage"
+      },
+      "cgame/cg_snapshot.c:CG_ProcessSnapshots": {
+        "disposition": "native",
+        "reason": "Native client transport accepts a sequenced snapshot before entity payload dispatch. Interpolation timing needs separate comparison.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "owner": "src/game/Game_network.cpp:idGameLocal::ClientReadSnapshot"
+      },
+      "cgame/cg_snapshot.c:CG_TransitionEntity": {
+        "disposition": "supporting",
+        "reason": "Promote entity state, reset discontinuities and dispatch events. Academy SP skips event checks on entity zero.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "parent": "network.snapshot"
+      },
+      "cgame/cg_main.c:CG_Error": {
+        "disposition": "native",
+        "reason": "Forward formatted client failures to the engine. Q4 has a separate declaration-validation path.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "owner": "src/game/Game_local.cpp:idGameLocal::Error"
+      },
+      "cgame/cg_main.c:CG_Printf": {
+        "disposition": "native",
+        "reason": "Send formatted client text to the engine console.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "owner": "src/game/Game_local.cpp:idGameLocal::Printf"
+      },
+      "cgame/cg_main.c:CG_UpdateCvars": {
+        "disposition": "new",
+        "reason": "Client setting changes trigger team overlay and forced model handling in Outcast or registered callbacks in Academy.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "proposal": "presentation.cvar-reactions"
+      },
+      "cgame/cg_weapons.c:CG_CheckPlayerG2Weapons": {
+        "disposition": "new",
+        "reason": "Refresh equipped model attachments and saber state when the MP client weapon instance changes.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "proposal": "presentation.remote-weapon-binding"
+      },
+      "cgame/cg_main.c:CG_GetStripEdString": {
+        "disposition": "new",
+        "reason": "Resolve the combined section and reference name through the active MP language table.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "proposal": "presentation.localized-token"
+      },
+      "cgame/cg_servercmds.c:CG_PlayBufferedVoiceChats": {
+        "disposition": "new",
+        "reason": "Consume at most one playable queued voice chat on the one-second deadline.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "proposal": "presentation.voice-chat-buffer"
+      },
+      "cgame/cg_main.c:CG_Argv": {
+        "disposition": "supporting",
+        "reason": "Read the indexed text argument for client command handlers. It does not own command semantics.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "parent": "systems.client-frame"
       }
     },
     "jk3sp": {
@@ -2084,6 +2322,178 @@
         "reason": "Effect registration resolves material handles used by clash presentation. Other consumers retain separate policies.",
         "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
         "parent": "saber.clash"
+      },
+      "cgame/cg_info.cpp:CG_LoadBar": {
+        "disposition": "supporting",
+        "reason": "Draw the stage-dependent load bar with end caps. Asset and progress sources vary by game.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "parent": "presentation.loading"
+      },
+      "cgame/cg_main.cpp:CG_ConfigString": {
+        "disposition": "supporting",
+        "reason": "Validate the configstring index before looking up shared client data. Q4 uses separate state channels for each payload.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "parent": "systems.client-frame"
+      },
+      "cgame/cg_playerstate.cpp:CG_TransitionPlayerState": {
+        "disposition": "new",
+        "reason": "Coordinate viewpoint changes, damage, respawn, ammunition warnings and view-height changes in a single transition.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "proposal": "presentation.state-transition"
+      },
+      "cgame/cg_predict.cpp:CG_TouchTriggerPrediction": {
+        "disposition": "excluded",
+        "reason": "The unconditional local interpolation return prevents SP from reaching the replay loop and its trigger predictor.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery"
+      },
+      "cgame/cg_servercmds.cpp:CG_ExecuteNewServerCommands": {
+        "disposition": "supporting",
+        "reason": "Process pending client commands before advancing the snapshot. Direct SP dispatch needs a per-command comparison.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "parent": "systems.client-frame"
+      },
+      "cgame/cg_snapshot.cpp:CG_ProcessSnapshots": {
+        "disposition": "native",
+        "reason": "SP consumes local simulation directly without maintaining a pair of network snapshots.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "owner": "src/game/Game_local.cpp:idGameLocal::RunFrame"
+      },
+      "cgame/cg_snapshot.cpp:CG_TransitionEntity": {
+        "disposition": "supporting",
+        "reason": "Promote entity state, reset discontinuities and dispatch events. Academy SP skips event checks on entity zero.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "parent": "systems.client-frame"
+      },
+      "cgame/cg_main.cpp:CG_Error": {
+        "disposition": "native",
+        "reason": "Forward formatted client failures to the engine. Q4 has a separate declaration-validation path.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "owner": "src/game/Game_local.cpp:idGameLocal::Error"
+      },
+      "cgame/cg_main.cpp:CG_Printf": {
+        "disposition": "native",
+        "reason": "Send formatted client text to the engine console.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "owner": "src/game/Game_local.cpp:idGameLocal::Printf"
+      },
+      "cgame/cg_main.cpp:CG_UpdateCvars": {
+        "disposition": "excluded",
+        "reason": "SP only refreshes VM mirrors. Direct Q4 cvar access requires no per-frame VM mirror synchronization.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery"
+      },
+      "cgame/cg_camera.cpp:CGCam_RenderScene": {
+        "disposition": "supporting",
+        "reason": "Update the scripted camera and calculate its view rectangle.",
+        "evidence": "jkx-presentation-source-inventory.md#client-camera-and-effect-discovery",
+        "parent": "mission.camera"
+      },
+      "cgame/cg_camera.cpp:CGCam_Smooth": {
+        "disposition": "new",
+        "reason": "Force Speed rising edge starts a timed camera smoothing request. This is separate from movement scaling.",
+        "evidence": "jkx-presentation-source-inventory.md#client-camera-and-effect-discovery",
+        "proposal": "presentation.speed-smoothing"
+      },
+      "cgame/cg_camera.cpp:CGCam_UpdateFade": {
+        "disposition": "new",
+        "reason": "Continue interpolating scripted RGBA after camera control ends and release the flag at the destination.",
+        "evidence": "jkx-presentation-source-inventory.md#client-camera-and-effect-discovery",
+        "proposal": "presentation.camera-fade"
+      },
+      "cgame/FxPrimitives.h:Draw": {
+        "disposition": "supporting",
+        "reason": "Submit an effect light with the authored position, radius and color.",
+        "evidence": "jkx-presentation-source-inventory.md#client-camera-and-effect-discovery",
+        "parent": "presentation.effect-player"
+      },
+      "cgame/FxPrimitives.cpp:GetDir": {
+        "disposition": "supporting",
+        "reason": "Read the client muzzle direction for attached primitives.",
+        "evidence": "jkx-presentation-source-inventory.md#client-camera-and-effect-discovery",
+        "parent": "presentation.effect-player"
+      },
+      "cgame/FxPrimitives.cpp:GetOrigin": {
+        "disposition": "supporting",
+        "reason": "Read the client muzzle point for attached primitives.",
+        "evidence": "jkx-presentation-source-inventory.md#client-camera-and-effect-discovery",
+        "parent": "presentation.effect-player"
+      },
+      "cgame/FxPrimitives.h:SetTimeEnd": {
+        "disposition": "supporting",
+        "reason": "Store the primitive deadline.",
+        "evidence": "jkx-presentation-source-inventory.md#client-camera-and-effect-discovery",
+        "parent": "presentation.effect-player"
+      },
+      "cgame/FxPrimitives.h:SetTimeStart": {
+        "disposition": "supporting",
+        "reason": "Assign start time and optionally synchronize shader phase.",
+        "evidence": "jkx-presentation-source-inventory.md#client-camera-and-effect-discovery",
+        "parent": "presentation.effect-player"
+      },
+      "cgame/FxPrimitives.h:Update": {
+        "disposition": "supporting",
+        "reason": "Reject a primitive whose start time is in the future.",
+        "evidence": "jkx-presentation-source-inventory.md#client-camera-and-effect-discovery",
+        "parent": "presentation.effect-player"
+      },
+      "cgame/FxPrimitives.h:UpdateRotation": {
+        "disposition": "supporting",
+        "reason": "Advance particle rotation from elapsed frame time.",
+        "evidence": "jkx-presentation-source-inventory.md#client-camera-and-effect-discovery",
+        "parent": "presentation.effect-player"
+      },
+      "cgame/FxUtil.cpp:FX_GetValidEffect": {
+        "disposition": "supporting",
+        "reason": "Try the cached slot and scan for a free primitive before recycling slot zero.",
+        "evidence": "jkx-presentation-source-inventory.md#client-camera-and-effect-discovery",
+        "parent": "presentation.effect-player"
+      },
+      "cgame/cg_info.cpp:CG_DrawLoadingScreen": {
+        "disposition": "supporting",
+        "reason": "Build the Academy SP levelshot, weapon and Force panels before the load bar.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "parent": "presentation.loading"
+      },
+      "cgame/cg_main.cpp:CG_DrawMiscEnts": {
+        "disposition": "new",
+        "reason": "Academy SP checks PVS and distance before submitting scaled miscellaneous models.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "proposal": "presentation.static-visibility"
+      },
+      "cgame/cg_main.cpp:CG_Argv": {
+        "disposition": "supporting",
+        "reason": "Read the indexed text argument for client command handlers. It does not own command semantics.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "parent": "systems.client-frame"
+      },
+      "cgame/cg_main.cpp:CG_ReadTheEvilCGHackStuff": {
+        "disposition": "new",
+        "reason": "Preserve both Force power and inventory selections through campaign save and restore.",
+        "evidence": "jkx-presentation-source-inventory.md#client-camera-and-effect-discovery",
+        "proposal": "presentation.selector-restore"
+      },
+      "cgame/cg_main.cpp:CG_WriteTheEvilCGHackStuff": {
+        "disposition": "new",
+        "reason": "Preserve both Force power and inventory selections through campaign save and restore.",
+        "evidence": "jkx-presentation-source-inventory.md#client-camera-and-effect-discovery",
+        "proposal": "presentation.selector-restore"
+      },
+      "cgame/cg_text.cpp:cg_SP_GetStringTextStringWithRetry": {
+        "disposition": "supporting",
+        "reason": "Resolve an explicit reference or retry the caption token with each level prefix.",
+        "evidence": "jkx-presentation-source-inventory.md#client-camera-and-effect-discovery",
+        "parent": "mission.captions"
+      },
+      "cgame/FxScheduler.cpp:FX_Read": {
+        "disposition": "new",
+        "reason": "Preserve Academy SP looping effects and their source names for registration on restore.",
+        "evidence": "jkx-presentation-source-inventory.md#client-camera-and-effect-discovery",
+        "proposal": "presentation.looped-fx-restore"
+      },
+      "cgame/FxScheduler.cpp:FX_Write": {
+        "disposition": "new",
+        "reason": "Preserve Academy SP looping effects and their source names for registration on restore.",
+        "evidence": "jkx-presentation-source-inventory.md#client-camera-and-effect-discovery",
+        "proposal": "presentation.looped-fx-restore"
       }
     },
     "jk3mp": {
@@ -2953,6 +3363,90 @@
         "reason": "Effect registration resolves material handles used by clash presentation. Other consumers retain separate policies.",
         "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
         "parent": "saber.clash"
+      },
+      "cgame/cg_info.c:CG_LoadBar": {
+        "disposition": "supporting",
+        "reason": "Draw the stage-dependent load bar with end caps. Asset and progress sources vary by game.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "parent": "presentation.loading"
+      },
+      "cgame/cg_main.c:CG_ConfigString": {
+        "disposition": "supporting",
+        "reason": "Validate the configstring index before looking up shared client data. Q4 uses separate state channels for each payload.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "parent": "systems.client-frame"
+      },
+      "cgame/cg_playerstate.c:CG_TransitionPlayerState": {
+        "disposition": "new",
+        "reason": "Coordinate viewpoint changes, damage, respawn, ammunition warnings and view-height changes in a single transition.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "proposal": "presentation.state-transition"
+      },
+      "cgame/cg_predict.c:CG_TouchTriggerPrediction": {
+        "disposition": "supporting",
+        "reason": "Predict pickup and trigger contact during local replay, including jump pads.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "parent": "network.command-replay"
+      },
+      "cgame/cg_servercmds.c:CG_ExecuteNewServerCommands": {
+        "disposition": "native",
+        "reason": "Native reliable message dispatch replaces the server-command feed. Check per-command ordering separately.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "owner": "src/game/Game_network.cpp:idGameLocal::ClientProcessReliableMessage"
+      },
+      "cgame/cg_snapshot.c:CG_ProcessSnapshots": {
+        "disposition": "native",
+        "reason": "Native client transport accepts a sequenced snapshot before entity payload dispatch. Interpolation timing needs separate comparison.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "owner": "src/game/Game_network.cpp:idGameLocal::ClientReadSnapshot"
+      },
+      "cgame/cg_snapshot.c:CG_TransitionEntity": {
+        "disposition": "supporting",
+        "reason": "Promote entity state, reset discontinuities and dispatch events. Academy SP skips event checks on entity zero.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "parent": "network.snapshot"
+      },
+      "cgame/cg_weapons.c:CG_CheckPlayerG2Weapons": {
+        "disposition": "new",
+        "reason": "Refresh equipped model attachments and saber state when the MP client weapon instance changes.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "proposal": "presentation.remote-weapon-binding"
+      },
+      "cgame/cg_cvar.c:CG_UpdateCvars": {
+        "disposition": "new",
+        "reason": "Client setting changes trigger team overlay and forced model handling in Outcast or registered callbacks in Academy.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "proposal": "presentation.cvar-reactions"
+      },
+      "cgame/cg_main.c:CG_GetStringEdString": {
+        "disposition": "new",
+        "reason": "Resolve the combined section and reference name through the active MP language table.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "proposal": "presentation.localized-token"
+      },
+      "cgame/cg_predict.c:CG_InterpolateVehiclePlayerState": {
+        "disposition": "supporting",
+        "reason": "Interpolate mounted state or filter rider and vehicle trace hits. Requires Academy MP vehicle ownership.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "parent": "network.vehicle-replay"
+      },
+      "cgame/cg_predict.c:CG_UsingEWeb": {
+        "disposition": "supporting",
+        "reason": "Detect a mounted E-Web through the emplaced index and gun weapon state to bypass ordinary MP prediction.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "parent": "network.command-replay"
+      },
+      "cgame/cg_predict.c:CG_VehicleClipCheck": {
+        "disposition": "supporting",
+        "reason": "Interpolate mounted state or filter rider and vehicle trace hits. Requires Academy MP vehicle ownership.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "parent": "network.vehicle-replay"
+      },
+      "cgame/cg_main.c:CG_Argv": {
+        "disposition": "supporting",
+        "reason": "Read the indexed text argument for client command handlers. It does not own command semantics.",
+        "evidence": "jkx-presentation-source-inventory.md#client-transition-discovery",
+        "parent": "systems.client-frame"
       }
     }
   },
