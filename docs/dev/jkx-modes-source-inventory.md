@@ -180,6 +180,8 @@ The two-client Outcast Pit bacta retest at 100 ms recorded a sole self match for
 
 ## Siege spawn groups
 
+2026-12-18. Rechecked `modes.siege-round.mp.8` after 7d990b519 extended the shared [start export loop](../../src/tools/q3converter/Q3Map.cpp "WriteCollisionMap"). The additional spawn flag read requires an Academy scene with multiplayer disabled. Siege still calls PlayerStartClass with multiplayer enabled and reaches the existing team, startoff and spawn group writes. The native RBSP fixture passed both Siege team roles, the inactive stage2 group and absence of keep_prev in MP. This refreshes source reconciliation only. Existing live Korriban evidence retains its original date.
+
 Academy MP alone uses SP_info_player_siegeteam1 and SP_info_player_siegeteam2. They set genericValue1 from startoff and install SiegePointUse. SelectRandomTeamSpawnPoint filters occupied and inactive spots, prefers idealclass when available and falls back to the first matching point when the pool is empty. The two campaign paths and Outcast MP have no Siege ruleset.
 
 The converter recognizes Siege independently of FFA, CTF and team deathmatch. It maps the team markers to native info_player_team, preserving arena_start, source_targetname, startoff, pose and source identity. The Raven text and RBSP fixtures cover exclusive Siege metadata, variant isolation, both sides and an initially disabled group. This verifies import policy only. The runtime still needs Siege dispatch, relay toggles, class preference, wave timing and round logic.
