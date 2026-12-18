@@ -98,6 +98,123 @@
         "disposition": "unresolved",
         "reason": "Review saved objectives and session team across campaign transitions separately from multiplayer session restore.",
         "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery"
+      },
+      "cgame/cg_draw.cpp:CG_DrawActive": {
+        "disposition": "supporting",
+        "reason": "Submit the scene and 2D layers after loading and view gates. Mode-specific overlays remain separate.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "parent": "systems.client-frame"
+      },
+      "cgame/cg_ents.cpp:CG_AddPacketEntities": {
+        "disposition": "supporting",
+        "reason": "Submit visible entities to the scene. Multiplayer also prepares the predicted local body and weapon.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "parent": "systems.client-frame"
+      },
+      "cgame/cg_ents.cpp:CG_AdjustPositionForMover": {
+        "disposition": "new",
+        "reason": "Apply platform trajectory displacement to a rendered origin. Rendering offsets differ from physics push velocity.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "proposal": "presentation.mover-view"
+      },
+      "cgame/cg_ents.cpp:ScaleModelAxis": {
+        "disposition": "new",
+        "reason": "Apply nonzero per-axis model scale at presentation time independently of collision.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "proposal": "presentation.model-axis"
+      },
+      "cgame/cg_localents.cpp:CG_AddLocalEntities": {
+        "disposition": "native",
+        "reason": "Dispatch client-only visual updates each frame. Lifetime checks move to individual effect owners.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "owner": "src/game/Game_local.cpp:idGameLocal::RunFrame"
+      },
+      "cgame/cg_localents.cpp:CG_AllocLocalEntity": {
+        "disposition": "native",
+        "reason": "Register client-only visuals for frame processing. Exhaustion policy differs from Raven oldest-first recycling.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "owner": "src/game/Game_local.cpp:idGameLocal::RegisterClientEntity"
+      },
+      "cgame/cg_localents.cpp:CG_FragmentBounceSound": {
+        "disposition": "supporting",
+        "reason": "Consume the fragment bounce sound selector. Outcast MP has no active sound call. Other variants sample rock and metal impacts.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "parent": "presentation.fragments"
+      },
+      "cgame/cg_localents.cpp:CG_FreeLocalEntity": {
+        "disposition": "native",
+        "reason": "Release the local entity slot and remove the instance from active iteration.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "owner": "src/game/Game_local.cpp:idGameLocal::UnregisterClientEntity"
+      },
+      "cgame/cg_localents.cpp:CG_ReflectVelocity": {
+        "disposition": "supporting",
+        "reason": "Reflect and attenuate fragment velocity after impact and settle slow fragments. Check native bounce and rest separately.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "parent": "presentation.fragments"
+      },
+      "cgame/cg_marks.cpp:CG_AddMarks": {
+        "disposition": "supporting",
+        "reason": "Expire and fade persistent mark polygons. Initial decal projection alone does not establish equivalent lifetime.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "parent": "presentation.impact"
+      },
+      "cgame/cg_players.cpp:CG_CustomSound": {
+        "disposition": "new",
+        "reason": "Resolve model-specific sound tokens and directly register ordinary names. This is separate from speech timing.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "proposal": "presentation.custom-sound"
+      },
+      "cgame/cg_view.cpp:CG_AddTestModel": {
+        "disposition": "excluded",
+        "reason": "Developer test-model preview requires the diagnostic model handle.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery"
+      },
+      "cgame/cg_view.cpp:CG_CalcViewValues": {
+        "disposition": "new",
+        "reason": "Choose the active first or third person camera and FOV before rendering. View overrides require independent comparison.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "proposal": "presentation.view-selection"
+      },
+      "cgame/cg_view.cpp:CG_DamageBlendBlob": {
+        "disposition": "supporting",
+        "reason": "Render the time-limited first-person damage sprite. Native damage blobs use different gates.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "parent": "presentation.hit-feedback"
+      },
+      "cgame/cg_view.cpp:CG_PowerupTimerSounds": {
+        "disposition": "excluded",
+        "reason": "Expiration or blink checks have no active sound emission or state mutation in this implementation.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery"
+      },
+      "cgame/cg_drawtools.cpp:CG_DrawProportionalString": {
+        "disposition": "new",
+        "reason": "Draw text with retail font metrics and style. MP also adjusts horizontal alignment using text width.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "proposal": "presentation.proportional-text"
+      },
+      "cgame/cg_ents.cpp:CG_Cube": {
+        "disposition": "excluded",
+        "reason": "Navigation and NPC diagnostics draw a debug volume outside ordinary gameplay.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery"
+      },
+      "cgame/cg_view.cpp:CG_RunEmplacedWeapon": {
+        "disposition": "new",
+        "reason": "Force third person and reposition the camera for a locked gun other than an E-Web.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "proposal": "presentation.gun-camera"
+      },
+      "cgame/cg_effects.cpp:CG_MiscModelExplosion": {
+        "disposition": "new",
+        "reason": "Select one or more destruction effects by material and size independently of brush removal.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "proposal": "presentation.break-effects"
+      },
+      "cgame/cg_ents.cpp:CAS_GetBModelSound": {
+        "disposition": "new",
+        "reason": "Retrieve a brush sound from the authored set and stage.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "proposal": "presentation.brush-sound-stage"
       }
     },
     "jk2mp": {
@@ -267,6 +384,148 @@
         "reason": "Outcast uses its own attack and defense goal flags after early weapon collection.",
         "evidence": "jkx-bots-source-inventory.md#objective-priority-leads",
         "proposal": "bots.saga-orders"
+      },
+      "cgame/cg_draw.c:CG_DrawActive": {
+        "disposition": "supporting",
+        "reason": "Submit the scene and 2D layers after loading and view gates. Mode-specific overlays remain separate.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "parent": "systems.client-frame"
+      },
+      "cgame/cg_ents.c:CG_AddPacketEntities": {
+        "disposition": "supporting",
+        "reason": "Submit visible entities to the scene. Multiplayer also prepares the predicted local body and weapon.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "parent": "systems.client-frame"
+      },
+      "cgame/cg_ents.c:CG_AdjustPositionForMover": {
+        "disposition": "new",
+        "reason": "Apply platform trajectory displacement to a rendered origin. Rendering offsets differ from physics push velocity.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "proposal": "presentation.mover-view"
+      },
+      "cgame/cg_ents.c:ScaleModelAxis": {
+        "disposition": "new",
+        "reason": "Apply nonzero per-axis model scale at presentation time independently of collision.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "proposal": "presentation.model-axis"
+      },
+      "cgame/cg_localents.c:CG_AddLocalEntities": {
+        "disposition": "native",
+        "reason": "Dispatch client-only visual updates each frame. Lifetime checks move to individual effect owners.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "owner": "src/game/Game_network.cpp:idGameLocal::ClientPrediction"
+      },
+      "cgame/cg_localents.c:CG_AllocLocalEntity": {
+        "disposition": "native",
+        "reason": "Register client-only visuals for frame processing. Exhaustion policy differs from Raven oldest-first recycling.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "owner": "src/game/Game_local.cpp:idGameLocal::RegisterClientEntity"
+      },
+      "cgame/cg_localents.c:CG_FragmentBounceSound": {
+        "disposition": "supporting",
+        "reason": "Consume the fragment bounce sound selector. Outcast MP has no active sound call. Other variants sample rock and metal impacts.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "parent": "presentation.fragments"
+      },
+      "cgame/cg_localents.c:CG_FreeLocalEntity": {
+        "disposition": "native",
+        "reason": "Release the local entity slot and remove the instance from active iteration.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "owner": "src/game/Game_local.cpp:idGameLocal::UnregisterClientEntity"
+      },
+      "cgame/cg_localents.c:CG_ReflectVelocity": {
+        "disposition": "supporting",
+        "reason": "Reflect and attenuate fragment velocity after impact and settle slow fragments. Check native bounce and rest separately.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "parent": "presentation.fragments"
+      },
+      "cgame/cg_marks.c:CG_AddMarks": {
+        "disposition": "supporting",
+        "reason": "Expire and fade persistent mark polygons. Initial decal projection alone does not establish equivalent lifetime.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "parent": "presentation.impact"
+      },
+      "cgame/cg_players.c:CG_CustomSound": {
+        "disposition": "new",
+        "reason": "Resolve model-specific sound tokens and directly register ordinary names. This is separate from speech timing.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "proposal": "presentation.custom-sound"
+      },
+      "cgame/cg_view.c:CG_AddTestModel": {
+        "disposition": "excluded",
+        "reason": "Developer test-model preview requires the diagnostic model handle.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery"
+      },
+      "cgame/cg_view.c:CG_CalcViewValues": {
+        "disposition": "new",
+        "reason": "Choose the active first or third person camera and FOV before rendering. View overrides require independent comparison.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "proposal": "presentation.view-selection"
+      },
+      "cgame/cg_view.c:CG_DamageBlendBlob": {
+        "disposition": "supporting",
+        "reason": "Render the time-limited first-person damage sprite. Native damage blobs use different gates.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "parent": "presentation.hit-feedback"
+      },
+      "cgame/cg_view.c:CG_PowerupTimerSounds": {
+        "disposition": "excluded",
+        "reason": "Expiration or blink checks have no active sound emission or state mutation in this implementation.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery"
+      },
+      "cgame/cg_draw.c:CG_AddLagometerFrameInfo": {
+        "disposition": "supporting",
+        "reason": "Record client time minus latest snapshot time. Q4 ping and loss do not supply this sample.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "parent": "presentation.lagometer"
+      },
+      "cgame/cg_localents.c:CG_BloodTrail": {
+        "disposition": "supporting",
+        "reason": "Emit time-stepped puffs behind eligible moving fragments.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "parent": "presentation.fragments"
+      },
+      "cgame/cg_localents.c:CG_FragmentBounceMark": {
+        "disposition": "supporting",
+        "reason": "Clear the mark selector after impact. Only Outcast MP actively projects blood or burn marks.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "parent": "presentation.fragments"
+      },
+      "cgame/cg_players.c:CG_ActualLoadDeferredPlayers": {
+        "disposition": "new",
+        "reason": "Resolve deferred client models. Outcast also tests remaining memory before loading.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "proposal": "presentation.deferred-models"
+      },
+      "cgame/cg_view.c:CG_CalcScreenEffects": {
+        "disposition": "new",
+        "reason": "Update view shake and music volume state before rendering.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "proposal": "presentation.screen-effects"
+      },
+      "cgame/cg_view.c:CG_PlayBufferedSounds": {
+        "disposition": "new",
+        "reason": "Drain queued local announcements at the sound playback deadline.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "proposal": "presentation.buffered-announcements"
+      },
+      "cgame/cg_view.c:CG_UpdateSoundTrackers": {
+        "disposition": "new",
+        "reason": "Update sound trackers from the associated entity position. Academy also updates looping sounds.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "proposal": "presentation.sound-tracking"
+      },
+      "cgame/cg_drawtools.c:UI_DrawProportionalString": {
+        "disposition": "new",
+        "reason": "Draw text with retail font metrics and style. MP also adjusts horizontal alignment using text width.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "proposal": "presentation.proportional-text"
+      },
+      "cgame/cg_marks.c:CG_AddParticles": {
+        "disposition": "supporting",
+        "reason": "Advance and submit client particles. Validate active particle families independently.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "parent": "presentation.effect-player"
       }
     },
     "jk3sp": {
@@ -366,6 +625,135 @@
         "disposition": "unresolved",
         "reason": "Review saved objectives and session team across campaign transitions separately from multiplayer session restore.",
         "evidence": "jkx-modes-source-inventory.md#spawn-and-session-discovery"
+      },
+      "cgame/cg_draw.cpp:CG_DrawActive": {
+        "disposition": "supporting",
+        "reason": "Submit the scene and 2D layers after loading and view gates. Mode-specific overlays remain separate.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "parent": "systems.client-frame"
+      },
+      "cgame/cg_ents.cpp:CG_AddPacketEntities": {
+        "disposition": "supporting",
+        "reason": "Submit visible entities to the scene. Multiplayer also prepares the predicted local body and weapon.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "parent": "systems.client-frame"
+      },
+      "cgame/cg_ents.cpp:CG_AdjustPositionForMover": {
+        "disposition": "new",
+        "reason": "Apply platform trajectory displacement to a rendered origin. Rendering offsets differ from physics push velocity.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "proposal": "presentation.mover-view"
+      },
+      "cgame/cg_ents.cpp:ScaleModelAxis": {
+        "disposition": "new",
+        "reason": "Apply nonzero per-axis model scale at presentation time independently of collision.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "proposal": "presentation.model-axis"
+      },
+      "cgame/cg_localents.cpp:CG_AddLocalEntities": {
+        "disposition": "native",
+        "reason": "Dispatch client-only visual updates each frame. Lifetime checks move to individual effect owners.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "owner": "src/game/Game_local.cpp:idGameLocal::RunFrame"
+      },
+      "cgame/cg_localents.cpp:CG_AllocLocalEntity": {
+        "disposition": "native",
+        "reason": "Register client-only visuals for frame processing. Exhaustion policy differs from Raven oldest-first recycling.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "owner": "src/game/Game_local.cpp:idGameLocal::RegisterClientEntity"
+      },
+      "cgame/cg_localents.cpp:CG_FragmentBounceSound": {
+        "disposition": "supporting",
+        "reason": "Consume the fragment bounce sound selector. Outcast MP has no active sound call. Other variants sample rock and metal impacts.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "parent": "presentation.fragments"
+      },
+      "cgame/cg_localents.cpp:CG_FreeLocalEntity": {
+        "disposition": "native",
+        "reason": "Release the local entity slot and remove the instance from active iteration.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "owner": "src/game/Game_local.cpp:idGameLocal::UnregisterClientEntity"
+      },
+      "cgame/cg_localents.cpp:CG_ReflectVelocity": {
+        "disposition": "supporting",
+        "reason": "Reflect and attenuate fragment velocity after impact and settle slow fragments. Check native bounce and rest separately.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "parent": "presentation.fragments"
+      },
+      "cgame/cg_marks.cpp:CG_AddMarks": {
+        "disposition": "supporting",
+        "reason": "Expire and fade persistent mark polygons. Initial decal projection alone does not establish equivalent lifetime.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "parent": "presentation.impact"
+      },
+      "cgame/cg_players.cpp:CG_CustomSound": {
+        "disposition": "new",
+        "reason": "Resolve model-specific sound tokens and directly register ordinary names. This is separate from speech timing.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "proposal": "presentation.custom-sound"
+      },
+      "cgame/cg_view.cpp:CG_AddTestModel": {
+        "disposition": "excluded",
+        "reason": "Developer test-model preview requires the diagnostic model handle.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery"
+      },
+      "cgame/cg_view.cpp:CG_CalcViewValues": {
+        "disposition": "new",
+        "reason": "Choose the active first or third person camera and FOV before rendering. View overrides require independent comparison.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "proposal": "presentation.view-selection"
+      },
+      "cgame/cg_view.cpp:CG_DamageBlendBlob": {
+        "disposition": "supporting",
+        "reason": "Render the time-limited first-person damage sprite. Native damage blobs use different gates.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "parent": "presentation.hit-feedback"
+      },
+      "cgame/cg_view.cpp:CG_PowerupTimerSounds": {
+        "disposition": "excluded",
+        "reason": "Expiration or blink checks have no active sound emission or state mutation in this implementation.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery"
+      },
+      "cgame/cg_drawtools.cpp:CG_DrawProportionalString": {
+        "disposition": "new",
+        "reason": "Draw text with retail font metrics and style. MP also adjusts horizontal alignment using text width.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "proposal": "presentation.proportional-text"
+      },
+      "cgame/cg_ents.cpp:CG_Cube": {
+        "disposition": "excluded",
+        "reason": "Navigation and NPC diagnostics draw a debug volume outside ordinary gameplay.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery"
+      },
+      "cgame/cg_view.cpp:CG_DrawSkyBoxPortal": {
+        "disposition": "new",
+        "reason": "Build a separate sky view using Academy configstring parameters. Native portal rendering does not establish import.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "proposal": "presentation.sky-portal"
+      },
+      "cgame/cg_view.cpp:CG_RunEmplacedWeapon": {
+        "disposition": "new",
+        "reason": "Force third person and reposition the camera for a locked gun other than an E-Web.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "proposal": "presentation.gun-camera"
+      },
+      "cgame/cg_draw.cpp:CG_ClearHealthBarEnts": {
+        "disposition": "new",
+        "reason": "Clear the per-frame list of actors eligible for Academy SP health bars before refilling it.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "proposal": "presentation.actor-health-bars"
+      },
+      "cgame/cg_effects.cpp:CG_MiscModelExplosion": {
+        "disposition": "new",
+        "reason": "Select one or more destruction effects by material and size independently of brush removal.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "proposal": "presentation.break-effects"
+      },
+      "cgame/cg_ents.cpp:CAS_GetBModelSound": {
+        "disposition": "new",
+        "reason": "Retrieve a brush sound from the authored set and stage.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "proposal": "presentation.brush-sound-stage"
       }
     },
     "jk3mp": {
@@ -553,6 +941,177 @@
         "reason": "Academy Siege objective assignment requires team orders and usable routes despite suppressed automatic population.",
         "evidence": "jkx-bots-source-inventory.md#objective-priority-leads",
         "proposal": "bots.siege-orders"
+      },
+      "cgame/cg_draw.c:CG_DrawActive": {
+        "disposition": "supporting",
+        "reason": "Submit the scene and 2D layers after loading and view gates. Mode-specific overlays remain separate.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "parent": "systems.client-frame"
+      },
+      "cgame/cg_ents.c:CG_AddPacketEntities": {
+        "disposition": "supporting",
+        "reason": "Submit visible entities to the scene. Multiplayer also prepares the predicted local body and weapon.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "parent": "systems.client-frame"
+      },
+      "cgame/cg_ents.c:CG_AdjustPositionForMover": {
+        "disposition": "new",
+        "reason": "Apply platform trajectory displacement to a rendered origin. Rendering offsets differ from physics push velocity.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "proposal": "presentation.mover-view"
+      },
+      "cgame/cg_ents.c:ScaleModelAxis": {
+        "disposition": "new",
+        "reason": "Apply nonzero per-axis model scale at presentation time independently of collision.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "proposal": "presentation.model-axis"
+      },
+      "cgame/cg_localents.c:CG_AddLocalEntities": {
+        "disposition": "native",
+        "reason": "Dispatch client-only visual updates each frame. Lifetime checks move to individual effect owners.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "owner": "src/game/Game_network.cpp:idGameLocal::ClientPrediction"
+      },
+      "cgame/cg_localents.c:CG_AllocLocalEntity": {
+        "disposition": "native",
+        "reason": "Register client-only visuals for frame processing. Exhaustion policy differs from Raven oldest-first recycling.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "owner": "src/game/Game_local.cpp:idGameLocal::RegisterClientEntity"
+      },
+      "cgame/cg_localents.c:CG_FragmentBounceSound": {
+        "disposition": "supporting",
+        "reason": "Consume the fragment bounce sound selector. Outcast MP has no active sound call. Other variants sample rock and metal impacts.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "parent": "presentation.fragments"
+      },
+      "cgame/cg_localents.c:CG_FreeLocalEntity": {
+        "disposition": "native",
+        "reason": "Release the local entity slot and remove the instance from active iteration.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "owner": "src/game/Game_local.cpp:idGameLocal::UnregisterClientEntity"
+      },
+      "cgame/cg_localents.c:CG_ReflectVelocity": {
+        "disposition": "supporting",
+        "reason": "Reflect and attenuate fragment velocity after impact and settle slow fragments. Check native bounce and rest separately.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "parent": "presentation.fragments"
+      },
+      "cgame/cg_marks.c:CG_AddMarks": {
+        "disposition": "supporting",
+        "reason": "Expire and fade persistent mark polygons. Initial decal projection alone does not establish equivalent lifetime.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "parent": "presentation.impact"
+      },
+      "cgame/cg_players.c:CG_CustomSound": {
+        "disposition": "new",
+        "reason": "Resolve model-specific sound tokens and directly register ordinary names. This is separate from speech timing.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "proposal": "presentation.custom-sound"
+      },
+      "cgame/cg_view.c:CG_AddTestModel": {
+        "disposition": "excluded",
+        "reason": "Developer test-model preview requires the diagnostic model handle.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery"
+      },
+      "cgame/cg_view.c:CG_CalcViewValues": {
+        "disposition": "new",
+        "reason": "Choose the active first or third person camera and FOV before rendering. View overrides require independent comparison.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "proposal": "presentation.view-selection"
+      },
+      "cgame/cg_view.c:CG_DamageBlendBlob": {
+        "disposition": "supporting",
+        "reason": "Render the time-limited first-person damage sprite. Native damage blobs use different gates.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "parent": "presentation.hit-feedback"
+      },
+      "cgame/cg_view.c:CG_PowerupTimerSounds": {
+        "disposition": "excluded",
+        "reason": "Expiration or blink checks have no active sound emission or state mutation in this implementation.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery"
+      },
+      "cgame/cg_drawtools.c:CG_DrawProportionalString": {
+        "disposition": "new",
+        "reason": "Draw text with retail font metrics and style. MP also adjusts horizontal alignment using text width.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "proposal": "presentation.proportional-text"
+      },
+      "cgame/cg_ents.c:CG_Cube": {
+        "disposition": "excluded",
+        "reason": "Navigation and NPC diagnostics draw a debug volume outside ordinary gameplay.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery"
+      },
+      "cgame/cg_draw.c:CG_AddLagometerFrameInfo": {
+        "disposition": "supporting",
+        "reason": "Record client time minus latest snapshot time. Q4 ping and loss do not supply this sample.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "parent": "presentation.lagometer"
+      },
+      "cgame/cg_localents.c:CG_BloodTrail": {
+        "disposition": "supporting",
+        "reason": "Emit time-stepped puffs behind eligible moving fragments.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "parent": "presentation.fragments"
+      },
+      "cgame/cg_localents.c:CG_FragmentBounceMark": {
+        "disposition": "supporting",
+        "reason": "Clear the mark selector after impact. Only Outcast MP actively projects blood or burn marks.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "parent": "presentation.fragments"
+      },
+      "cgame/cg_players.c:CG_ActualLoadDeferredPlayers": {
+        "disposition": "new",
+        "reason": "Resolve deferred client models. Outcast also tests remaining memory before loading.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "proposal": "presentation.deferred-models"
+      },
+      "cgame/cg_view.c:CG_CalcScreenEffects": {
+        "disposition": "new",
+        "reason": "Update view shake and music volume state before rendering.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "proposal": "presentation.screen-effects"
+      },
+      "cgame/cg_view.c:CG_DrawSkyBoxPortal": {
+        "disposition": "new",
+        "reason": "Build a separate sky view using Academy configstring parameters. Native portal rendering does not establish import.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "proposal": "presentation.sky-portal"
+      },
+      "cgame/cg_view.c:CG_PlayBufferedSounds": {
+        "disposition": "new",
+        "reason": "Drain queued local announcements at the sound playback deadline.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "proposal": "presentation.buffered-announcements"
+      },
+      "cgame/cg_view.c:CG_UpdateSoundTrackers": {
+        "disposition": "new",
+        "reason": "Update sound trackers from the associated entity position. Academy also updates looping sounds.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "proposal": "presentation.sound-tracking"
+      },
+      "cgame/cg_players.c:CG_G2TraceCollide": {
+        "disposition": "supporting",
+        "reason": "Refine an Academy multiplayer trace against the skeletal model. Bounding-box traces alone leave this unresolved.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "parent": "network.solids"
+      },
+      "cgame/cg_view.c:CG_DrawAutoMap": {
+        "disposition": "new",
+        "reason": "Draw the Academy MP overhead map only when enabled and the viewed player is alive and participating.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "proposal": "presentation.automap"
+      },
+      "cgame/cg_view.c:CG_SetupFrustum": {
+        "disposition": "supporting",
+        "reason": "Build four side planes after view selection for client-side culling.",
+        "evidence": "jkx-presentation-source-inventory.md#client-scene-discovery",
+        "parent": "systems.client-frame"
+      },
+      "cgame/cg_effects.c:CG_MiscModelExplosion": {
+        "disposition": "new",
+        "reason": "Select one or more destruction effects by material and size independently of brush removal.",
+        "evidence": "jkx-presentation-source-inventory.md#client-effects-discovery",
+        "proposal": "presentation.break-effects"
       }
     }
   },
