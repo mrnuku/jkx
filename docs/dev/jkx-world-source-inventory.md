@@ -340,3 +340,187 @@ The SP client spawn paths invoke `G_KillBox` before linking. [SpawnToPoint](../.
 Both SP trigger paths check delayed execution and inactive state. Academy also handles flag 32. Outcast MP tests use and team flags. Academy MP adds Siege round, team, class and carried-item checks. Compare multi-class conditions with a single name because the class helper splits its first argument and the call supplies the active class first. [Event_Touch](../../src/game/Trigger.cpp "idTrigger_Multi::Event_Touch") supplies native trigger gates and JKX campaign routing. Point containment includes the bounds faces. Both MP muzzle paths check the entire shot box. The two SP box helpers and Outcast MP point helper have no active callers in the indexed game trees. View-directed use, shader remaps and fighter flybys remain proposals. The SP fighter banks with motion and fires blaster bolts. Breakable setup and chunk precaching belong to the separate damage-brush path.
 
 SP sends player-zero events via player state while other entities use changing event bits. MP selects client external events or entity events. Transient carriers are freed after dispatch. SP strips effect and sound extensions before indexing. [StartSoundShader](../../src/game/Entity.cpp "idEntity::StartSoundShader") and [StopSound](../../src/game/Entity.cpp "idEntity::StopSound") already supplied positioned channel playback and replicated events at the SDK baseline. Resolverator confirmed calls from combat and client event paths. Tracked-channel replacement and mute cleanup remain distinct from channel playback. SP custom fallbacks, Academy's high-timescale gate and global dialogue across visibility boundaries require dedicated checks. Academy MP use actions also select an actor animation set and hold flags via BG_SetAnim. This review establishes source ownership only.
+
+## Consolidated discovery scope
+
+### Scope world-actor-animation-request
+
+**Route animation requests to the actor channel arbiter** · `world.actor-animation-request` → `player.channel-holds`
+
+The active G_SetAnim wrapper passes localAnimIndex clips, requested channels and flags directly to BG_SetAnim. No independent world-entity policy precedes the request.
+
+- **JK2SP** · applies · NPC_SetAnim supplies channel requests through SP actor animation handling.
+- **JK2MP** · applies · PM_ForceLegsAnim and PM_StartTorsoAnim cover movement-generated channel requests.
+- **JK3SP** · applies · NPC_SetAnim checks live channel locks before requesting changes.
+- **JK3MP** · applies · G_SetAnim routes the active actor library and request to BG_SetAnim. `game/g_utils.c:G_SetAnim`
+
+Discovery evidence in [world utility discovery](jkx-world-source-inventory.md#world-utility-discovery).
+
+### Scope world-door-unlock
+
+**Clear locks and update linked door activation state** · `world.door-unlock`
+
+Use_BinaryMover controls travel and reversal. Unlocking the linked set and changing future target activation precede the motion decision.
+
+- **JK2SP** · applies · UnLockDoors clears linked locks and non-toggle target names. `game/g_mover.cpp:UnLockDoors`
+- **JK2MP** · uncertain · The Outcast MP mover uses targetname and health for activation. Check remote unlock equivalents before excluding the group rule.
+- **JK3SP** · applies · UnLockDoors updates linked door state on successful unlocking. `game/g_mover.cpp:UnLockDoors`
+- **JK3MP** · applies · The MP door activation path calls UnLockDoors before ordinary travel. `game/g_mover.c:UnLockDoors`
+
+Discovery evidence in [native mover and object discovery](jkx-player-source-inventory.md#native-mover-and-object-discovery).
+
+### Scope world-dropped-item-motion
+
+**Advance dropped pickups through bounce and no-drop removal** · `world.dropped-item-motion`
+
+After launch the moving item can settle or disappear. Native DropItem initialization does not prove subsequent pickup-specific bounce or no-drop behavior.
+
+- **JK2SP** · applies · G_RunItem switches to gravity and tests CONTENTS_NODROP before bounce. `game/g_items.cpp:G_RunItem`
+- **JK2MP** · applies · G_RunItem handles moving pickups in the server item loop. `game/g_items.c:G_RunItem`
+- **JK3SP** · applies · G_RunItem applies gravity and tests no-drop contents before G_BounceItem. `game/g_items.cpp:G_RunItem`
+- **JK3MP** · applies · The server frame runs G_RunItem for moving pickups. `game/g_items.c:G_RunItem`
+
+Discovery evidence in [native active motion discovery](jkx-player-source-inventory.md#native-active-motion-discovery).
+
+### Scope world-fighter-flyby
+
+**Bank a scripted fighter and evaluate flyby fire** · `world.fighter-flyby`
+
+TieFighterThink belongs to authored scenery movement and player-targeted fire, independent of controllable fighter landing and steering.
+
+- **JK2SP** · applies · The breakable spawn assigns thinkF_TieFighterThink and the frame loop processes flybys. `game/g_breakable.cpp:TieFighterThink`
+- **JK2MP** · uncertain · Verify whether any moving MP model owns equivalent player-directed flyby fire.
+- **JK3SP** · applies · The SP frame loop invokes TieFighterThink despite disabled breakable think assignment. `game/g_breakable.cpp:TieFighterThink`
+- **JK3MP** · uncertain · Check map-driven fighter passes separately from pilot-controlled Academy vehicles.
+
+Discovery evidence in [world utility discovery](jkx-world-source-inventory.md#world-utility-discovery).
+
+### Scope world-goodie-unlock
+
+**Consume a goodie key to unlock a mover** · `world.goodie-unlock`
+
+world.goodie-key covers the grant. Checking and consuming a key to release a lock differs from granting one or activating a typed security panel.
+
+- **JK2SP** · applies · Mover activation checks INV_GoodieKeyCheck before spending a key. `game/g_inventory.cpp:INV_GoodieKeyCheck`
+- **JK2MP** · excluded · Outcast MP target and health activation lacks the campaign goodie key inventory.
+- **JK3SP** · applies · The mover checks the goodie count and navigation also consults it for passage. `game/g_inventory.cpp:INV_GoodieKeyCheck`
+- **JK3MP** · excluded · Academy MP UnLockDoors does not consume campaign goodie keys.
+
+Discovery evidence in [equipment utility discovery](jkx-weapon-source-inventory.md#equipment-utility-discovery).
+
+### Scope world-item-launch
+
+**Launch dropped items relative to actor facing** · `world.item-launch`
+
+Drop_Item chooses the initial impulse, separate from subsequent collision and removal in world.dropped-item-motion. Q4 DropItem accepts an explicit velocity or chooses a throw.
+
+- **JK2SP** · applies · Drop_Item uses actor yaw and a vertical contribution before launching a pickup. `game/g_items.cpp:Drop_Item`
+- **JK2MP** · applies · Drop_Item supplies an offset heading for server drops. `game/g_items.c:Drop_Item`
+- **JK3SP** · applies · Drop_Item computes the initial trajectory before item gravity takes over. `game/g_items.cpp:Drop_Item`
+- **JK3MP** · applies · Drop_Item selects initial velocity independently of MP item frame updates. `game/g_items.c:Drop_Item`
+
+Discovery evidence in [native active motion discovery](jkx-player-source-inventory.md#native-active-motion-discovery).
+
+### Scope world-npc-relocation
+
+**Invalidate NPC route state on origin reassignment** · `world.npc-relocation`
+
+Setting an origin does not necessarily invalidate the old path. Q4 StopMove clears movement state when requested. Check that the teleport invokes cancellation before assigning equivalent behavior.
+
+- **JK2SP** · uncertain · G_SetOrigin sets position. Verify any NPC caller invalidating cached waypoints separately.
+- **JK2MP** · excluded · The Outcast MP origin setter has no SP NPC route owner. Bot route resets remain separate.
+- **JK3SP** · applies · G_SetOrigin clears NPC waypoint and route bookkeeping during relocation. `game/g_utils.cpp:G_SetOrigin`
+- **JK3MP** · uncertain · Check NPC relocation callers outside the native origin setter for waypoint invalidation.
+
+Discovery evidence in [world utility discovery](jkx-world-source-inventory.md#world-utility-discovery).
+
+### Scope world-object-slope
+
+**Align settled bodies and objects to the support plane** · `world.object-slope`
+
+Pitch, roll and origin correction change the resting pose separately from movement integration or a standing player slope animation.
+
+- **JK2SP** · applies · G_RunObject and the actor frame loop call pitch_roll_for_slope on support. `game/NPC.cpp:pitch_roll_for_slope`
+- **JK2MP** · applies · G_RunObject passes the contact plane for settled entities. `game/g_object.c:pitch_roll_for_slope`
+- **JK3SP** · applies · pitch_roll_for_slope uses a supplied normal or traces support for the body. `game/NPC.cpp:pitch_roll_for_slope`
+- **JK3MP** · applies · NPC body handling and G_RunObject both use pitch_roll_for_slope. `game/NPC.c:pitch_roll_for_slope`
+
+Discovery evidence in [native npc context discovery](jkx-npc-source-inventory.md#native-npc-context-discovery), [native mover and object discovery](jkx-player-source-inventory.md#native-mover-and-object-discovery).
+
+### Scope world-object-trajectory
+
+**Advance loose world objects and resolve blocked motion** · `world.object-trajectory`
+
+world.loose-object explicitly tracks detached limbs. Other breakables, deployables and dropped weapons use general object movement with owner filtering and impact handling.
+
+- **JK2SP** · applies · Breakables assign thinkF_G_RunObject and the SP think table dispatches it. `game/g_object.cpp:G_RunObject`
+- **JK2MP** · applies · G_RunObject also moves deployed equipment and dropped saber entities outside LimbThink. `game/g_object.c:G_RunObject`
+- **JK3SP** · applies · Breakable objects install the G_RunObject think callback. `game/g_object.cpp:G_RunObject`
+- **JK3MP** · applies · Weapon and item callers invoke G_RunObject separately from G_RunExPhys limb motion. `game/g_object.c:G_RunObject`
+
+Discovery evidence in [native mover and object discovery](jkx-player-source-inventory.md#native-mover-and-object-discovery).
+
+### Scope world-rail-schedule
+
+**Schedule rail traffic and gate passing sounds** · `world.rail-schedule`
+
+Track-specific deadlines and exterior audibility are separate from binary mover wait and reversal.
+
+- **JK2SP** · uncertain · Check Outcast train scheduling for independently timed passing sounds before mapping rail traffic.
+- **JK2MP** · uncertain · Check MP path-corner trains for the same exterior sound gate.
+- **JK3SP** · applies · The SP frame calls Rail_Update and Active gates a passing sound per mover. `game/g_rail.cpp:Rail_Update`, `game/g_rail.cpp:Active`
+- **JK3MP** · uncertain · Check multiplayer train actors for autonomous rail scheduling beyond ordinary path following.
+
+Discovery evidence in [serialization and support discovery](jkx-systems-source-inventory.md#serialization-and-support-discovery).
+
+### Scope world-shader-remap
+
+**Replicate shader remaps with activation time offsets** · `world.shader-remap`
+
+G_UseTargets can change an existing mapping and publish state for clients. world.activate covers forwarding the activator and mission.model-frames covers changing a frame on one entity.
+
+- **JK2SP** · excluded · The SP activation path does not publish an MP remap configuration string.
+- **JK2MP** · applies · G_UseTargets calls AddRemap and publishes BuildShaderStateConfig. `game/g_utils.c:AddRemap`, `game/g_utils.c:BuildShaderStateConfig`
+- **JK3SP** · excluded · Campaign model frame controls do not publish multiplayer remap state.
+- **JK3MP** · applies · MP target activation updates the remap table and publishes shader state. `game/g_utils.c:AddRemap`, `game/g_utils.c:BuildShaderStateConfig`
+
+Discovery evidence in [world utility discovery](jkx-world-source-inventory.md#world-utility-discovery).
+
+### Scope world-spawn-telefrag
+
+**Resolve player spawn overlap with telefrag damage** · `world.spawn-telefrag`
+
+Spawn clearance has a distinct victim damage outcome. world.spawn resolves classes and modes.respawn resets resources. Native SpawnToPoint restricts KillBox to multiplayer.
+
+- **JK2SP** · applies · ClientSpawn invokes G_KillBox before linking the SP client. `game/g_utils.cpp:G_KillBox`
+- **JK2MP** · applies · G_KillBox uses MP spawn overlap damage already represented by the native placement path. `game/g_client.c:ClientSpawn`
+- **JK3SP** · applies · ClientSpawn checks G_KillBox after view setup and before entity linking. `game/g_utils.cpp:G_KillBox`
+- **JK3MP** · applies · G_KillBox handles occupied MP spawns through the dedicated overlap check. `game/g_client.c:ClientSpawn`
+
+Discovery evidence in [world utility discovery](jkx-world-source-inventory.md#world-utility-discovery).
+
+### Scope world-swept-triggers
+
+**Sample trigger contacts along the completed movement segment** · `world.swept-triggers`
+
+Q4 TouchTriggers runs from movement and prediction. Checking intermediate origins to catch a thin volume is distinct from mission.trigger admission and solid-contact deduplication.
+
+- **JK2SP** · applies · G_TouchTriggersLerped samples the old to new SP origin segment. `game/g_active.cpp:G_TouchTriggersLerped`
+- **JK2MP** · excluded · G_TouchTriggers scans current bounds rather than the SP interpolation loop.
+- **JK3SP** · applies · Client processing calls G_TouchTriggersLerped after movement. `game/g_active.cpp:G_TouchTriggersLerped`
+- **JK3MP** · excluded · G_TouchTriggers checks MP contacts around the current position without SP segment sampling.
+
+Discovery evidence in [native active motion discovery](jkx-player-source-inventory.md#native-active-motion-discovery).
+
+### Scope world-use-trace
+
+**Select a reachable use target from the view** · `world.use-trace`
+
+TryUse resolves input eligibility and the aimed-at actor before activation. world.activate forwards targets and world.usable governs the selected object cooldown.
+
+- **JK2SP** · applies · TryUse filters the SP user and tests the view direction. `game/g_utils.cpp:TryUse`
+- **JK2MP** · applies · Client processing invokes TryUse for an eligible multiplayer use request. `game/g_utils.c:TryUse`
+- **JK3SP** · applies · TryUse checks the SP actor and resolves a use candidate before target dispatch. `game/g_utils.cpp:TryUse`
+- **JK3MP** · applies · TryUse handles MP target eligibility and can request a held button animation. `game/g_utils.c:TryUse`
+
+Discovery evidence in [world utility discovery](jkx-world-source-inventory.md#world-utility-discovery).

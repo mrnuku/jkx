@@ -444,3 +444,83 @@ In d71d53e the SP callbacks are in SpeederNPC.c, AnimalNPC.c and WalkerNPC.c. Fo
 **JK3SP** Pilot_MasterUpdate in AI_GalakMech.cpp handles lost enemies before vehicle search. The Academy Think guard yields the tick only when PilotMasterUpdate accepts control. No suitable ride releases the previous approach and permits ordinary behavior. Raven requests upward input 128 on opponent loss. OpenJK changes that to 127. JKX uses native exit and a separate confused-vehicle response. Check a blocked exit and a stolen ride while an unrelated move order is active.
 
 VH04 maps the early return in [Think](../../src/game/jkx/ai/NPC.cpp "jkxNPC::Think") leading to [PilotMasterUpdate](../../src/game/jkx/jk3sp/vehicle/Pilot.inl "jkxNPC::PilotMasterUpdate"). A campaign pilot decision cannot establish bot behavior in either MP title.
+
+## Consolidated discovery scope
+
+### Scope vehicle-death-delay
+
+**Schedule vehicle destruction from override and profile delays** · `vehicle.death-delay`
+
+A destruction deadline precedes removal and can change when a rider must escape. Configuration lookup in vehicle.profile and seat release in vehicle.boarding do not decide that deadline.
+
+- **JK2SP** · excluded · Outcast SP uses the legacy G_DriveATST path without Academy vehicle profiles.
+- **JK2MP** · excluded · Outcast MP handles the walker through usingATST without Academy vehicle profiles.
+- **JK3SP** · applies · StartDeathDelay receives immediate, default and explicit delays from vehicle state changes. `game/g_vehicles.cpp:StartDeathDelay`
+- **JK3MP** · applies · StartDeathDelay sets the MP vehicle deadline with override and profile fallback. `game/g_vehicles.c:StartDeathDelay`
+
+Discovery evidence in [native active equipment discovery](jkx-player-source-inventory.md#native-active-equipment-discovery).
+
+### Scope vehicle-fighter-landing
+
+**Classify a stopped fighter as landed** · `vehicle.fighter-landing`
+
+The surface and speed predicate affects orientation and damage while an actor remains aboard. This deferred aircraft scope extends beyond vehicle.boarding.
+
+- **JK2SP** · excluded · Outcast SP uses the legacy G_DriveATST path without Academy vehicle profiles.
+- **JK2MP** · excluded · Outcast MP handles the walker through usingATST without Academy vehicle profiles.
+- **JK3SP** · applies · FighterIsLanded combines support and speed for fighter control. `game/FighterNPC.cpp:FighterIsLanded`
+- **JK3MP** · applies · FighterIsLanded also gates collision and missile handling of a grounded fighter. `game/FighterNPC.c:FighterIsLanded`
+
+Discovery evidence in [native npc context discovery](jkx-npc-source-inventory.md#native-npc-context-discovery).
+
+### Scope vehicle-fighter-turn
+
+**Limit fighter pitch and yaw by speed and control mode** · `vehicle.fighter-turn`
+
+The fighter steering limits use profile and alternate-control decisions independent of vehicle.speeder and vehicle.walker.
+
+- **JK2SP** · excluded · Outcast SP uses the legacy G_DriveATST path without Academy vehicle profiles.
+- **JK2MP** · excluded · Outcast MP handles the walker through usingATST without Academy vehicle profiles.
+- **JK3SP** · applies · BG_VehicleTurnRateForSpeed computes overrides while BG_UnrestrainedPitchRoll declines free rotation. `game/bg_pmove.cpp:BG_UnrestrainedPitchRoll`, `game/bg_pmove.cpp:BG_VehicleTurnRateForSpeed`
+- **JK3MP** · applies · Fighter orientation consumes turn-rate overrides and the alternate-control predicate. `game/bg_pmove.c:BG_UnrestrainedPitchRoll`, `game/bg_pmove.c:BG_VehicleTurnRateForSpeed`
+
+Discovery evidence in [native movement discovery](jkx-player-source-inventory.md#native-movement-discovery).
+
+### Scope vehicle-mp-impact
+
+**Resolve vehicle impact severity and exemptions** · `vehicle.mp-impact`
+
+Ordinary contact damage does not decide vehicle mass scaling, collision partner exemptions or flight behavior. Review the vehicle branch separately from player.collision-impact.
+
+- **JK2SP** · excluded · Outcast SP uses the legacy G_DriveATST path without Academy vehicle profiles.
+- **JK2MP** · excluded · Outcast MP handles the walker through usingATST without Academy vehicle profiles.
+- **JK3SP** · applies · DoImpact in g_active.cpp checks both vehicle identities and profile mass before vehicle damage. `game/g_active.cpp:DoImpact`
+- **JK3MP** · applies · Slide movement routes vehicles to PM_VehicleImpact and checks fighter landing state. `game/bg_slidemove.c:PM_VehicleImpact`
+
+Discovery evidence in [native movement discovery](jkx-player-source-inventory.md#native-movement-discovery).
+
+### Scope vehicle-mp-walker-boxes
+
+**Maintain dedicated walker head and leg hitboxes** · `vehicle.mp-walker-boxes`
+
+The legacy usingATST hitbox lifecycle changes shot collision independently of player movement and vehicle.autonomous component attack choices. The two MP definitions differ in reachability.
+
+- **JK2SP** · excluded · G_DriveATST swaps the SP rig without the MP usingATST shot proxies.
+- **JK2MP** · applies · ClientThink_real enables CONTENTS_NOSHOT and calls ATST_ManageDamageBoxes for living walker users. `game/g_misc.c:ATST_ManageDamageBoxes`
+- **JK3SP** · excluded · Academy SP uses actor and vehicle models independently of the MP shot proxies.
+- **JK3MP** · excluded · The call in g_active.c is commented out in favor of server Ghoul2. The retained definition does not establish a live MP hitbox path. `game/g_misc.c:ATST_ManageDamageBoxes`
+
+Discovery evidence in [native npc context discovery](jkx-npc-source-inventory.md#native-npc-context-discovery), [scope vehicle mp walker boxes](jkx-vehicle-source-inventory.md#scope-vehicle-mp-walker-boxes).
+
+### Scope vehicle-oriented-hull
+
+**Choose static or orientation-dependent vehicle collision bounds** · `vehicle.oriented-hull`
+
+Hull dimensions and orientation affect trace feasibility before movement. network.vehicle-replay covers ownership and reconciliation, independently of this collision decision.
+
+- **JK2SP** · excluded · Outcast SP uses the legacy G_DriveATST path without Academy vehicle profiles.
+- **JK2MP** · excluded · Outcast MP handles the walker through usingATST without Academy vehicle profiles.
+- **JK3SP** · uncertain · Check SP fighter and flier movement for runtime hull rotation beyond assigning initial dimensions.
+- **JK3MP** · applies · BG_VehicleAdjustBBoxForOrientation selects dynamic bounds for fighters and fliers and static bounds for other dimensioned profiles. `game/bg_pmove.c:BG_VehicleAdjustBBoxForOrientation`
+
+Discovery evidence in [native movement discovery](jkx-player-source-inventory.md#native-movement-discovery).
