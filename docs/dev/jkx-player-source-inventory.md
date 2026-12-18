@@ -1357,3 +1357,158 @@ Player torso arbitration differs from the renderer's foliage displacement.
 - **JK3MP** · uncertain · check whether MP player or NPC handlers brace the torso against environmental wind under campaign conditions.
 
 Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
+
+## Retail-first implementation review
+
+Source comparison against `3f31f11e2`. Each block names the primary implementation under review. The linked scope lists the retail functions and variant exclusions. A primary owner does not establish a one-to-one binding for every helper. Runtime tests and unconfirmed axes remain separate.
+
+### Implementation player-animation-events
+
+[Bind animation events to frames](#scope-player-animation-events)
+
+- **JK3MP** · open. LoadAnimationLibrary resolves converted clips. Trace the model event conversion and MP frame command delivery before equating this with animation event files.
+
+### Implementation player-animation-library
+
+[Resolve model clips and durations](#scope-player-animation-library)
+
+- **JK2SP, JK3SP** · partial · `player.animation-library.sp.owner1` · `src/game/anim/Anim_Blend.cpp:idDeclModelDef::LoadAnimationLibrary`. Model declaration parsing invokes LoadAnimationLibrary for jk2, jk3 and shared model namespaces, validates the sidecar link and registers clips. Random clip choice and retail range validation remain separate.
+- **JK2MP, JK3MP** · partial · `player.animation-library.mp.owner2` · `src/game/anim/Anim_Blend.cpp:idDeclModelDef::LoadAnimationLibrary`. Model declaration parsing invokes LoadAnimationLibrary for jk2, jk3 and shared model namespaces, validates the sidecar link and registers clips. Random clip choice and retail range validation remain separate.
+
+### Implementation player-animation-timescale
+
+[Scale campaign animation time](#scope-player-animation-timescale)
+
+- **JK2SP, JK3SP** · open. SaberStartTransAnimJK3 changes selected saber rates. The global SP PM_GetTimeScaleMod adjustment still needs a caller-level comparison with the native animator clock.
+
+### Implementation player-campaign-model-swap
+
+[Refresh equipment after changing character](#scope-player-campaign-model-swap)
+
+- **JK3SP** · partial · `player.campaign-model-swap.sp.owner1` · `src/game/jkx/jk3sp/Character.cpp:ChangePlayerModel`. Model and tint requests call ChangePlayerModel. It checks the full rig, resets movement, replaces the model and cycles idle. Independent equipment refresh during an active switch needs verification.
+
+### Implementation player-campaign-taunt
+
+[Admit campaign taunts and victory gestures](#scope-player-campaign-taunt)
+
+- **JK2SP, JK3SP** · open. GestureTime serves MP, and NPC taunts have a different owner. Confirm an SP player taunt request before crediting speech and victory variants.
+
+### Implementation player-campaign-userinfo
+
+[Initialize campaign player information](#scope-player-campaign-userinfo)
+
+- **JK2SP, JK3SP** · open. Native SetUserInfo updates a client and Academy selection applies appearance. Verify campaign name sanitation and connection initialization separately.
+
+### Implementation player-cartwheel-input
+
+[Recognize cartwheel requests](#scope-player-cartwheel-input)
+
+- **JK3SP** · partial · `player.cartwheel-input.sp.owner1` · `src/game/jkx/jk3sp/Movement.h:TryingCartwheelJK3`. SelectSpecial checks TryingCartwheelJK3 with jump rank, right movement, attack and jump timing. Other input consumers and aerial restrictions remain unverified.
+
+### Implementation player-drag-target
+
+[Select and release a draggable body](#scope-player-drag-target)
+
+- **JK3SP** · missing. Campaign Force manipulation handles impulses but the player command set has no grab-and-release target pair for Svcmd_Grab_f.
+
+### Implementation player-flight-dispatch
+
+[Choose ground, flight or hover movement](#scope-player-flight-dispatch)
+
+- **JK2SP** · open. Review MT_FLYSWIM and vehicleModel selection against native NPC movement. DriveATST alone does not establish solver dispatch.
+- **JK3SP** · partial · `player.flight-dispatch.sp.owner1` · `src/game/jkx/vehicle/Mount.cpp:jkxMount::ProcessMoveCommandsJK3`. RunPrePhysics dispatches ProcessMoveCommandsJK3. A speeder uses HoverSupport while grounded mounts resume normal movement. This does not cover fighters or all NPC flight modes.
+- **JK3MP** · blocked. BeginMove operates on MP players. Non-player vehicle hover and fighter dispatch depend on unported MP vehicles.
+
+### Implementation player-hazard-loop
+
+[Select looping hazard audio](#scope-player-hazard-loop)
+
+- **JK2SP, JK3SP** · open. The retail G_SetClientSound hook is empty in SP. Check native liquid and other loop emitters before asserting deliberate silence.
+- **JK2MP, JK3MP** · open. UpdateLiquid emits transition sounds. Verify a continuous slime or lava loop in addition to entry sounds and Academy hacking or medical loop priority.
+
+### Implementation player-limb-ik
+
+[Drive a limb to a constrained target](#scope-player-limb-ik)
+
+- **JK3SP, JK3MP** · open. Native joint transforms and walk IK provide limb infrastructure. No verified arm-target caller for the held-actor or constrained-arm cases has been mapped.
+
+### Implementation player-monster-capture
+
+[Constrain a captured player to the monster](#scope-player-monster-capture)
+
+- **JK3SP, JK3MP** · blocked. The Rancor interaction lacks a verified capturing actor and animated attachment path. Recognizing the class in threat selection cannot position a held client.
+
+### Implementation player-movement-trace
+
+[Filter server movement traces](#scope-player-movement-trace)
+
+- **JK3MP** · partial · `player.movement-trace.mp.owner1` · `src/game/physics/Physics_Player.cpp:idPhysics_Player::SlideMove`. BeginMove hands movement to Q4 player physics. SlideMove traces the player hull and clips contacts. Compare special pass entities and server mask exceptions separately.
+
+### Implementation player-mp-flip-pose
+
+[Classify airborne flip phases](#scope-player-mp-flip-pose)
+
+- **JK2MP, JK3MP** · partial · `player.mp-flip-pose.mp.owner1` · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::JumpPose`. StartJumpMove records predicted move and time. JumpPose resolves the directional clip and duration before rendering. Mid-flip phase gates remain unverified.
+
+### Implementation player-mp-wall-traversal
+
+[Direct Academy wall traversal in multiplayer](#scope-player-mp-wall-traversal)
+
+- **JK3MP** · partial · `player.mp-wall-traversal.mp.owner1` · `src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::AdjustAngleForWallRun`. BeginMove calls AdjustAngleForWallRun for lateral contact, dismounts and stops. No vertical rebound hold and directional release state is represented in that path.
+
+### Implementation player-network-pose
+
+[Build the multiplayer torso and head pose](#scope-player-network-pose)
+
+- **JK2MP, JK3MP** · open. UpdateAnimState plays channel clips on networked bodies. Check model-axis swing, neck and spine overrides separately from gait animation.
+
+### Implementation player-pose-bounds
+
+[Set the campaign posture hull](#scope-player-pose-bounds)
+
+- **JK2SP, JK3SP** · partial · `player.pose-bounds.sp.owner1` · `src/game/Player.cpp:idPlayer::SetClipModel`. SetClipModel uses 16-unit half width and MovementHullHeight outside spectator mode. Compare special actor bounds before treating this as all PM_SetBounds cases.
+
+### Implementation player-roll-command
+
+[Drive directional movement during a roll](#scope-player-roll-command)
+
+- **JK2SP, JK3SP** · partial · `player.roll-command.sp.owner1` · `src/game/Player.cpp:idPlayer::Move`. Move replays roll_direction until roll_until, writes cardinal commands of magnitude 127, holds crouch and selects speed 400. Compare exact direction changes and recovery edges.
+- **JK2MP, JK3MP** · missing. BeginMove uses jump, saber and knockdown requests. The roll_direction override in idPlayer::Move is campaign-only, leaving MP without BG_CmdForRoll.
+
+### Implementation player-turn-pose
+
+[Select matching turn poses](#scope-player-turn-pose)
+
+- **JK2SP, JK3SP** · open. UpdateAnimState switches stand and move clips. Confirm yaw-dependent matching turn substitutions before counting PM_GetTurnAnim.
+
+### Implementation player-use-repeat
+
+[Debounce held use commands](#scope-player-use-repeat)
+
+- **JK2SP, JK2MP, JK3SP, JK3MP** · open. Native use impulses and repeated action handling have different entry points. Locate the held-button cooldown and release path before assigning PM_Use.
+
+### Implementation player-walk-classification
+
+[Identify walk clips for pose decisions](#scope-player-walk-classification)
+
+- **JK2SP, JK3SP** · partial · `player.walk-classification.sp.owner1` · `src/game/jkx/gamesys/PlayerAnimation.inl:idPlayer::UpdateAnimState`. UpdateAnimState recognizes Academy SP BOTH_WALK prefixes and a narrower BOTH_WALK1 fallback for other players, feeding the running saber torso choice. Other weapon and walk variants remain.
+- **JK3MP** · partial · `player.walk-classification.mp.owner2` · `src/game/jkx/gamesys/PlayerAnimation.inl:idPlayer::UpdateAnimState`. UpdateAnimState recognizes Academy SP BOTH_WALK prefixes and a narrower BOTH_WALK1 fallback for other players, feeding the running saber torso choice. Other weapon and walk variants remain.
+
+### Implementation player-wall-interruption
+
+[Break wall attachment on impact](#scope-player-wall-interruption)
+
+- **JK3MP** · blocked. AdjustAngleForWallRun maintains lateral wall runs. The Academy rebound grab state needed for G_LetGoOfWall interruption is absent from predicted MP movement.
+
+### Implementation player-water-events
+
+[Emit immersion transition events](#scope-player-water-events)
+
+- **JK2SP, JK3SP** · partial · `player.water-events.sp.owner1` · `src/game/Player.cpp:idPlayer::UpdateLiquid`. UpdateLiquid compares previous and current immersion and plays entry, leave, under and clear sounds. Check speed and material gates against PM_WaterEvents.
+- **JK2MP, JK3MP** · partial · `player.water-events.mp.owner2` · `src/game/Player.cpp:idPlayer::UpdateLiquid`. UpdateLiquid compares previous and current immersion and plays entry, leave, under and clear sounds. Check speed and material gates against PM_WaterEvents.
+
+### Implementation player-wind-pose
+
+[Brace the torso against environmental wind](#scope-player-wind-pose)
+
+- **JK3SP** · missing. UpdateAnimState prioritizes weapons and traversal without an environmental wind test for the torso. Rendered vegetation wind has no authority over player poses.
