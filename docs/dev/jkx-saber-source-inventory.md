@@ -1,5 +1,15 @@
 # Lightsaber source inventory and function crosswalk
 
+## Blade animation and optional HDR presentation
+
+Both OpenJK SP versions of `CG_DoSaber` vary core and glow radii independently and widen short blades. JKX samples smooth waves from simulation time and actor identity instead of drawing random numbers per view. At full extension the white core varies by up to 9.5% and the colored layers by up to 4.5%. The short-blade multiplier is bounded and uses extension before wall clipping. The light retains its material hum with up to 2.4% additional modulation. Bound render updates reuse the same sampling rule.
+
+These are JKX presentation choices. With HDR scene rendering, tone mapping and bloom active, `g_weaponBloom 1` halves the added motion halo and changes the nominal white core width from 1.85 to 1.55. Both paths use the rounded free tip, a more saturated edge and wider diffuse spill. Blade reach, sweep history and contact decisions stay independent of the renderer. See the [bolt comparison settings](jkx-weapon-source-inventory.md#optional-hdr-bolt-presentation).
+
+First shimmer pass (before amplitude and rate tuning). Vulkan comparison at 1920×1080 on Pit2 and Yavin1b, with bloom disabled and with the HDR preset, used 180 fixed ticks per take. Start, swing and return animations and durations matched the preceding build. At row 540 on Pit2, 34 idle samples across the blade above red channel 200 spanned 10–13 pixels without bloom and 18–24 with HDR bloom. The earlier cores stayed at 14 and 28 pixels respectively. This measures the displayed highlight at one view, not collision radius.
+
+Reduced shimmer pass. Pit2 idle, Vulkan at 1920×1080, 51 samples per side at 30 Hz from the encoded comparison. Measured the median red-channel 200 crossing width across 210 rows, correcting for the blade angle. Mean absolute frame-to-frame change divided by mean width fell from 12.6% to 5.3% without bloom and from 13.1% to 5.1% with HDR bloom. This checks presentation only.
+
 ## SP phase and transition review
 
 The native discovery review traced `Phase` through guard and contact users and `Chain` through Successor. Both SP `PM_SaberInAttack` predicates accept ordinary cuts. Academy also lists dual, staff and aerial specials beyond Outcast's back and jumping attacks. Preserve the existing partial behavior review. Q4 channel playback cannot decide membership in the attack or return sets. The reviewed assignments cover both chain and phase consumers without adding a second discovery count.
