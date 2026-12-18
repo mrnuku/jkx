@@ -194,9 +194,12 @@ class LauncherTest(unittest.TestCase):
                 argv = plan["command"]
                 settings = {argv[i + 1]: argv[i + 2] for i, arg in enumerate(argv) if arg == "+set"}
                 for key, value in dict(r_renderApi="vulkan", r_useShadowMap="1", r_shadowMapCSM="1",
+                                       r_shadowMapSunSize="2048", r_shadowMapAtlasSize="8192",
                                        r_shadows="1", r_borderless="1", r_fullscreen="0", r_screen="0",
                                        r_windowWidth="3840", r_windowHeight="2160").items():
                     self.assertEqual(settings[key], value, key)
+                self.assertNotIn("r_shadowMapSize", settings)
+                self.assertNotIn("r_shadowMapPointSize", settings)
                 self.assertNotIn("com_maxfps", settings)
                 self.assertNotIn("r_swapInterval", settings)
 

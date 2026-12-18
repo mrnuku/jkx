@@ -346,7 +346,9 @@ def launch_plan(args: argparse.Namespace) -> dict:
         settings.update(r_customWidth=3840, r_customHeight=2160, r_windowWidth=3840,
                         r_windowHeight=2160, r_screenFraction=100)
     if args.vulkan_shadows:
-        settings.update(r_renderApi="vulkan", r_useShadowMap=1, r_shadowMapCSM=1)
+        # Two independent 2x2 cascade blocks can be live for the same sun.
+        settings.update(r_renderApi="vulkan", r_useShadowMap=1, r_shadowMapCSM=1,
+                        r_shadowMapSunSize=2048, r_shadowMapAtlasSize=8192)
     if args.skip_roqs:
         settings["com_skipLogoVideos"] = 1
         settings["com_skipModVideos"] = 1
