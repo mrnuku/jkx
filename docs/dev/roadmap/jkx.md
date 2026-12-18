@@ -47,7 +47,9 @@ Each active definition has one discovery disposition. A reviewed assignment is m
 | excluded | None | Explain why this definition lies outside the variant's intended scope. |
 | new | `proposal` | Suggest a subsystem-qualified ID. Replace the rule with a scored assignment after review. |
 
-Discovery credit accounts for definitions only. A helper, exclusion or native disposition adds no outcome weight. Keep independently observable native decisions in the responsibility register. An unreviewed assignment or new proposal blocks scope approval. Historical evidence and forecasts cannot establish current verification.
+Use `unresolved` with a reason and evidence link when inspection finds a concrete remaining dependency. Keep the entry pending even if later caller reviews remove its original lead. Discovery credit accounts for definitions only. A helper, exclusion or native disposition adds no outcome weight. Keep independently observable native decisions in the responsibility register. An unreviewed assignment or new proposal blocks scope approval. Historical evidence and forecasts cannot establish current verification.
+
+The native-first review starting at `098d4eeac` covered 611 groups and 1,236 definitions. It found 152 standalone native replacements, 588 supporting definitions, 79 exclusions and 10 previously assigned definitions with review evidence. Another 368 definitions pointed to 142 proposals, including the two previously flagged campaign score definitions. The remaining 39 required specific follow-up. The [dashboard](../jkx-sourcemap.md#pending-source-review) reports the current queue across all discovery passes. A fresh lead can appear when a new owner or caller is indexed.
 
 After reviewing every assignment and exclusion, copy the variant's audit scope hash into `approvedScope`. For the next comparison retain the old hash and exact implemented weight in `previous` under that variant as `scope` and `implemented`. A changed denominator requires a fresh review. The dashboard suppresses the delta across different scopes.
 
