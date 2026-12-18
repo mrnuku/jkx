@@ -7406,6 +7406,359 @@
       "caller": "idProjectile::ReadFromSnapshot",
       "decision": "On first local-owner launch replication, JKX checks profile and launch time and retires only the pending direction closest to this bolt. The CG_Missile equivalent takes over without a second impact.",
       "digest": "892cd04e978001c129a7666ccc8eea521aec99e6f3f2e84d3fb94e8dd5a1965a"
+    },
+    {
+      "target": "src/game/jkx/entity/Maglock.cpp:jkxMaglock::Event_Link",
+      "responsibility": "world.maglock",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "a4146a08c26e",
+      "caller": "jkxMaglock::Spawn via EV_MaglockLink",
+      "decision": "Both SP maglock_link paths prefer the door trigger. JKX retries the trace every 100 ms, counts locks on the receiver and disables the first receiver before enabling damage. This precedes ordinary UnLockDoors handling.",
+      "proposal": true,
+      "digest": "69d0b3ea5cf82bb352bda08e4a142e3f80f64dd6a60c892b78a4e8355be66dab"
+    },
+    {
+      "target": "src/game/jkx/entity/Maglock.cpp:jkxMaglock::Killed",
+      "responsibility": "world.maglock",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "050c60eb04df",
+      "caller": "idEntity::ApplyDamage",
+      "decision": "Like maglock_die, only the last destroyed lock releases the receiver. JKX filters saber damage, forwards targets under the attacker and hides the lock. This does not establish WP_Explode parity.",
+      "proposal": true,
+      "digest": "c8f7c789fef6212dd91ac777eb1cee806c271a5cd1b2e3021676f04f69190a64"
+    },
+    {
+      "target": "src/game/jkx/entity/MovingBeamTarget.cpp:jkxMovingBeamTarget::BeginLeg",
+      "responsibility": "world.beam-train",
+      "variants": [
+        "jk2sp"
+      ],
+      "commit": "654019771da0",
+      "caller": "jkxMovingBeamTarget::Think",
+      "decision": "Kejim Post moving_beam_target legs dispatch departure targets before computing the next timed move. A reentry guard and checked entity pointer handle removal. This is path_corner movement independent of fx_target_beam_fire pulse timing.",
+      "proposal": true,
+      "digest": "5e3d0f8be729dc4f7a9cb23e257505bf473fa694e3c2a2edd440109f0cd98a6f"
+    },
+    {
+      "target": "src/game/jkx/entity/ToggleFloor.cpp:jkxToggleFloor::SetBlocked",
+      "responsibility": "world.tree-passage",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "afb5eb1bf0a9",
+      "caller": "jkxToggleFloor::Hide / jkxToggleFloor::Show",
+      "decision": "Converted Yavin toggle_floor volumes use an AAS obstacle while hidden and remove it when shown. Spawn and restore rebuild this route constraint independently of the visible brush and treefall script.",
+      "digest": "8c060f954bc71773afd49438f9186cf9462510f37de1f08b1d35f58651081669"
+    },
+    {
+      "target": "src/game/jkx/gamesys/PlayerAnimation.inl:idPlayer::UpdateUsePose",
+      "responsibility": "player.channel-holds",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "5ddd9d74acc3",
+      "caller": "idPlayer::UpdateAnimState",
+      "decision": "After TryUse requests BOTH_BUTTON_HOLD, JKX freezes the final torso frame until release and allows the release clip to finish. Force, weapon and roll pose arbitration can bypass this update. The retail legs request is separate.",
+      "digest": "afa082df5a8f58d054ae6d11f3a2a0ae97ae8b2d40e0564a2726ceff11c4ecf5"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/Character.cpp:UsesAcademyCharacter",
+      "responsibility": "player.academy-appearance",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "d94816e3a198",
+      "caller": "jkx::InitPlayerFromCvars",
+      "decision": "G_InitPlayerFromCvars covers the client and cinematic doubles. JKX requires effective JK3SP plus custom_character before admitting character settings, so a shared map alone cannot opt in an actor.",
+      "digest": "cbfe343d89f94b145d66294b646a678f21857e1c5063ef01752fdfd2efd428d1"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/Movement.h:SaberGaitJK3",
+      "responsibility": "player.saber-gait",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "866affc89a0f",
+      "caller": "idPlayer::BodyLegClip",
+      "decision": "The PM_Footsteps saber gait branch chooses dual and staff forward locomotion and backward walking. Backward running uses BOTH_RUNBACK2. Missing clips fall through to ordinary gait. This selects the pose independently of step cadence.",
+      "proposal": true,
+      "digest": "5ced7f73fbdfe4c5a9bbacf7ef4df6717b415583ed5dc230c9629896e0282912"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/Movement.h:CanReboundJK3",
+      "responsibility": "player.academy-traversal",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "e74c14aae799",
+      "caller": "CheckJumpJK3",
+      "decision": "The PM_CheckJump rebound gate requires rank three, more than ten power, over 250 ms airborne, less than 250 units ascent and vertical speed above -1200 before testing contact.",
+      "digest": "c0676ff416b6e944d0b3dbd8e067f6efaf9e5448fe9518eb4e0dc2dc0a9a0350"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/Movement.h:CanLongLeapJK3",
+      "responsibility": "player.academy-traversal",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "981fa72645f6",
+      "caller": "CheckJumpJK3",
+      "decision": "The PM_CheckJump long leap gate requires a forward-only press on takeoff during active Speed, activation age 0 to 250 ms, rank three and at least 20 power. Launch and energy handling follow acceptance.",
+      "digest": "4a8ced5a4a747d6ea2132881e35bb49c829feab916f2e3b76e7a0dd7630962e4"
+    },
+    {
+      "target": "src/game/jkx/sp/ForceJump.inl:JumpCameraAllowsFlip",
+      "responsibility": "player.force-jump",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "16bd2e869909",
+      "caller": "SelectRisingPose",
+      "decision": "Before the held-jump flip decision JKX checks third person and rejects zoom, binoculars, goggles and disruptor aim. The common PM_CheckJump camera gate does not select a direction.",
+      "digest": "a7a50aa5cc4949a68ae9966fbd0f9b0f20d5006a4c54f44d500ce13e3989174d"
+    },
+    {
+      "target": "src/game/jkx/sp/Roll.h:RollLandingSeverity",
+      "responsibility": "player.roll",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "2397784981c2",
+      "caller": "idPlayer::CrashLand",
+      "decision": "Both SP PM_CrashLand paths reduce landing severity after successful PM_TryRoll. JKX halves the native severity only for an accepted landing roll.",
+      "digest": "c179ec7e8c95983d732339d3f843c63bfb55ddcfe597434e00ce8dbe36f5204a"
+    },
+    {
+      "target": "src/game/jkx/sp/Roll.h:RollPathClear",
+      "responsibility": "player.roll",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "fe49d37b674f",
+      "caller": "CanRollTo",
+      "decision": "The SP PM_TryRoll obstacle check accepts glass or an unlocked door on a blocked sweep and requires support on a clear sweep. The selected live enemy bypass precedes this rule.",
+      "digest": "945971a9597802b99de3c246a3a50bfbf3e8a382d566f5ec757babedf61943d1"
+    },
+    {
+      "target": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::ForceKickFlip",
+      "responsibility": "player.kick-flip-contact",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "4e93be8cb796",
+      "caller": "jkxMultiplayerPlayer::CheckGroundJump",
+      "decision": "Both MP ClientThink_real paths consume forceKickFlip. JKX resolves a non-run jump contact on the server, filters team damage, plays the punch even for a lethal or downed hit and limits further push and knockdown to eligible survivors.",
+      "proposal": true,
+      "digest": "71d9d57f4439e918608f9257db6147d7ca787718f0c4de92d75cd3bde0c84eeb"
+    },
+    {
+      "target": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::TossClientWeapon",
+      "responsibility": "world.weapon-toss",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "0bc06fe402f3",
+      "caller": "jkxMultiplayerPlayer::ApplyThrow",
+      "decision": "Both MP w_force paths call TossClientWeapon with speed 500. JKX debits the bounded ammunition packet only after pickup creation and tags spawn identity and 1500 ms reclaim time. This is directed disarmament, distinct from Drop_Item yaw launch.",
+      "proposal": true,
+      "digest": "9d3076742aa096532223d09633efeb2358f92ab64b67f0e441cf0072a927d66f"
+    },
+    {
+      "target": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::PickupDroppedWeapon",
+      "responsibility": "world.weapon-toss",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "2820bcb9dd31",
+      "caller": "idItem::GiveToPlayer",
+      "decision": "The MP disarm pickup checks the original thrower lifetime and reclaim deadline, excludes dead and spectating players, restores the weapon bit and clamps added ammunition without reducing an existing over-cap reserve.",
+      "proposal": true,
+      "digest": "af516da8ea6143f29f1f5cff29b561fcb0304972045ddccb86e6298fe4d9ab2a"
+    },
+    {
+      "target": "src/game/jkx/vehicle/Mount.cpp:jkxMount::Killed",
+      "responsibility": "vehicle.death-delay",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "12e3b5bf3b81",
+      "caller": "rvVehicle::Damage",
+      "decision": "JKX schedules one native death event 4000 to 5500 ms after depletion and resolves legacy walkers and animals immediately. This covers one G_Damage path, not arbitrary StartDeathDelay profile defaults or overrides.",
+      "digest": "59c031927b32c026aac7ea138c430b905a474848c4cfda761859951442424b79"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/vehicle/Transfer.inl:jkxMount::AbandonSpeeder",
+      "responsibility": "vehicle.death-delay",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "561f52496e19",
+      "caller": "jkxMount::Event_Transfer",
+      "decision": "The G_CanJumpToEnemyVeh transfer path uses a 10000 ms destruction override for the abandoned speeder. JKX preserves runaway velocity, disables interaction and avoids posting twice or destroying an occupied vehicle.",
+      "digest": "b355960ac3af0f6a10a0e70f14dafc5c939e3d55e738aec4a00666d61872137d"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/vehicle/Movement.h:SpeederImpact",
+      "responsibility": "vehicle.mp-impact",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "5607f1365148",
+      "caller": "jkxMount::Collide",
+      "decision": "The Academy SP DoImpact branch scales severity by incidence and toughness, with turbo and glancing-ground exceptions. This JKX call handles world hits by occupied or runaway speeders using native pre-step momentum. No MP vehicle policy is inferred.",
+      "digest": "ac07dcca47740e10fe8033ac9792f4e03c08210ff83841dde8cf1332938524d0"
+    },
+    {
+      "target": "src/game/jkx/sp/vehicle/Walker.inl:jkxMount::ExitWeapon",
+      "responsibility": "vehicle.legacy",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "76c3fe23df8b",
+      "caller": "idPlayer::ExitVehicle",
+      "decision": "G_DriveATST restores the Bryar in Outcast and blaster or none in Academy. JKX selects the candidate by vehicle title and the rider checks availability. Academy fallback to no weapon remains separate.",
+      "digest": "c19ae5c1a22fae9fb40353b42e3d132d2c4b35030f4c7d04531a6e2b8e277130"
+    },
+    {
+      "target": "src/game/jkx/vehicle/Mount.cpp:jkxMount::RouteToGoal",
+      "responsibility": "vehicle.autonomous",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "fe9822df5eba",
+      "caller": "jkxMount::ATSTAttack",
+      "decision": "For the NPC_BSATST_Default approach JKX projects both positions into the configured AAS and accepts only a walking path. This replaces route execution, independent of the attack range and weapon choice.",
+      "digest": "57fe68e42f8a7722b3dfb7c87a1b1af176b3046265fe3805fea0cfebf1c05552"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/vehicle/Animal.inl:jkxMount::AnimalUpdateLeader",
+      "responsibility": "vehicle.animal",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "22410ad553a4",
+      "caller": "jkxMount::AnimalDefault",
+      "decision": "NPC_AnimalUpdateLeader uses separate join and leave distances. JKX keeps a valid previous unoccupied leader through 1000 units or seeks an unscripted leader within 800 using native live actor references.",
+      "digest": "6692adafe86b8b6f684895271a1e49d5c1261382a2e1776169a06e1c64059995"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/vehicle/Movement.h:VehicleTurboReadyJK3",
+      "responsibility": "vehicle.speeder",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "c301ff1c09ea",
+      "caller": "jkxMount::ProcessMoveCommandsJK3",
+      "decision": "The configured turbo gate requires positive speed and duration and strictly more elapsed time than the recharge interval. The caller handles player input and trigger effects separately.",
+      "digest": "92d2722a18399a67ebdc1a961b339cbf0c068558c54bf330f7e0d4a099080e47"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/vehicle/Movement.h:StartSlideBrake",
+      "responsibility": "vehicle.speeder",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "561f52496e19",
+      "caller": "jkxMount::ProcessMoveCommandsJK3",
+      "decision": "The SpeederNPC slide-brake onset requires reverse input on the ground after turbo, with bank exceeding 25 degrees in either direction. Maintaining and releasing braking are separate checks.",
+      "digest": "fde3b23cf49713bb554a5c4da2c0ca207adba41f1a84a43b11b917e1b4c1f913"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/vehicle/Speeder.inl:jkxMount::StrafeRam",
+      "responsibility": "vehicle.strafe-ram",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "7b203b0fca82",
+      "caller": "jkxMount::ProcessMoveCommandsJK3",
+      "decision": "Like VEH_StartStrafeRam, a released side tap under 300 ms at speed above 400 can request a ram. JKX remembers the side and drives roll and velocity through the remaining maneuver frames.",
+      "proposal": true,
+      "digest": "f5f0c4be41e19845e3f48eb3abf2d04b725f57493bb8cab2924996c6d886c353"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/vehicle/Transfer.inl:jkxMount::JumpToEnemyVeh",
+      "responsibility": "vehicle.boarding",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "8cf49b7ee8bf",
+      "caller": "jkxMount::RunPrePhysics",
+      "decision": "G_CanJumpToEnemyVeh checks relative alignment, side, speed and height. JKX picks the nearest eligible enemy pilot with the throwee animation and rejects locked, frozen, flipped, scripted or still-boarding mounts.",
+      "digest": "3489e5c6924152fb2ed2df9d083725bdcc564469a6aa340701b9b634bcacf16c"
+    },
+    {
+      "target": "src/game/jkx/vehicle/Mount.cpp:jkxMount::UpdateWeapons",
+      "responsibility": "vehicle.weapon-recharge",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "8649e198cb41",
+      "caller": "jkxMount::RunPrePhysics",
+      "decision": "Academy g_vehicles weaponStatus lastAmmoInc governs replenishment. JKX increments each equipped slot by one on expiry and separately gates firing by rider saber, driver health, cooldown, ammunition and shooting permission. This excludes legacy AT-ST guns.",
+      "proposal": true,
+      "digest": "df5368de08a194522567c30926ac82ef279457a0706821a3709921262378c897"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/vehicle/Pilot.inl:jkxNPC::PilotUpdateEnemy",
+      "responsibility": "vehicle.pilot",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "8e9d1af9d788",
+      "caller": "jkxNPC::PilotMasterUpdate",
+      "decision": "Pilot_Update_Enemy samples contact every 1000 to 2000 ms. JKX renews 20 seconds for nearby opponents or clear sight including a hit on their mount. Timeout removes the pilot and only removes a vehicle still owned by that pilot.",
+      "digest": "b9aa8fb349d50fd0821e527ee7e5fe5629a7445696e0fbbf9c0eb5c528b44aed"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/vehicle/Pilot.inl:PilotCrossingTraffic",
+      "responsibility": "vehicle.pilot-traffic",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "4a7388cde1dd",
+      "caller": "jkxNPC::PilotSteerVehicle",
+      "decision": "JKX extends Pilot_Steer_Vehicle with a native bounds sweep. It caps follow speed using the nearest occupied same-direction hull even when stopped and tests relative motion separately for crossing traffic. The combat target is excluded.",
+      "proposal": true,
+      "digest": "3fd5571ed1168a2920af2fc963ad2b4632b74267581c584b7ac05e43b9c93bb8"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/vehicle/Pilot.inl:PilotPassOpposing",
+      "responsibility": "vehicle.pilot-traffic",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "64769f46e4a2",
+      "caller": "jkxNPC::PilotSteerVehicle",
+      "decision": "For an opposing occupied speeder JKX retains a right-hand passing lane by spawn identity and tests merge and forward clearance. Combat targets are excluded. This is a JKX steering extension beyond the retail pursuit decision.",
+      "proposal": true,
+      "digest": "59a997677060007344d72d5ea87701a0a70506cd6fca6ab73584d70b71e121ad"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/vehicle/Movement.h:PilotBrakeForTurn",
+      "responsibility": "vehicle.pilot-traffic",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "c9f1a9bee3a6",
+      "caller": "jkxNPC::PilotSteerVehicle",
+      "decision": "Outside a crossing conflict JKX releases throttle and turbo for a destination behind the pilot unless holding direction, flanking, avoiding, flying or ramming. This is a native-navigation adaptation of Pilot_Steer_Vehicle.",
+      "proposal": true,
+      "digest": "3296ba49728ea5bfd6c8db3aff4e7731e67233d2367d545db6b545084d054013"
     }
   ],
   "responsibilities": [
