@@ -1327,3 +1327,876 @@ Follow script dispatch from typed operands to the receiver and completion. Compa
 - excluded · JK2SP × 63, JK3MP × 63 · `CParseBlock::CParseBlock`, `CParseMemory::NextChar`, `CParseToken::~CParseToken`. Source streams, macro definitions and character pushback feed the compiler tokenizer. The game builds consume compiled commands.
 - excluded · JK2SP × 47, JK3MP × 47 · `CTokenizer::AddDefineSymbol`, `CTokenizer::HandleIdentifier`, `CTokenizer::~CTokenizer`. Source token scanning and lexical errors are absent from game runtime builds, which omit Tokenizer.cpp.
 - excluded · JK2SP × 15, JK3MP × 15 · `CTokenizerHolderState::CTokenizerHolderState`, `CTokenizerState::Create`, `CTokenizerState::~CTokenizerState`. Compiler conditional directives and skipped source regions use these holder states, distinct from runtime IF and ELSE branches.
+
+## Retail-first scope review
+
+### Scope mission-actor-gait
+
+**Apply scripted movement and yaw rates** · `mission.actor-gait`
+
+ApplyScriptMoveSpeed is a rate consumer, not a destination.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_SetRunSpeed. Set authored run, walk and turn rates rather than issuing a new movement goal. `game/Q3_Interface.cpp:Q3_SetRunSpeed`, `game/Q3_Interface.cpp:Q3_SetWalkSpeed`, `game/Q3_Interface.cpp:Q3_SetYawSpeed`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Q3_SetRunSpeed. Set authored run, walk and turn rates rather than issuing a new movement goal. `game/Q3_Interface.cpp:Q3_SetRunSpeed`, `game/Q3_Interface.cpp:Q3_SetWalkSpeed`, `game/Q3_Interface.cpp:Q3_SetYawSpeed`
+- **JK3MP** · applies · g_ICARUScb.c Q3_SetRunSpeed. Set authored run, walk and turn rates rather than issuing a new movement goal. `game/g_ICARUScb.c:Q3_SetRunSpeed`, `game/g_ICARUScb.c:Q3_SetWalkSpeed`, `game/g_ICARUScb.c:Q3_SetYawSpeed`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-actor-gravity
+
+**Override scripted gravity and friction** · `mission.actor-gravity`
+
+Event_SetActor property handling is distinct from scripted jumps.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_SetFriction. Override local friction or gravity for subsequent motion. `game/Q3_Interface.cpp:Q3_SetFriction`, `game/Q3_Interface.cpp:Q3_SetGravity`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Q3_SetFriction. Override local friction or gravity for subsequent motion. `game/Q3_Interface.cpp:Q3_SetFriction`, `game/Q3_Interface.cpp:Q3_SetGravity`
+- **JK3MP** · applies · g_ICARUScb.c Q3_SetGravity. Set gravity on a script-selected entity. `game/g_ICARUScb.c:Q3_SetGravity`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-actor-heading
+
+**Override actor heading or facing locks** · `mission.actor-heading`
+
+Event_SetActor orientation differs from assigning a look entity.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_SetAngles. Set actor facing, desired pitch or yaw and control facing locks independently of translation. `game/Q3_Interface.cpp:Q3_SetAngles`, `game/Q3_Interface.cpp:Q3_SetDPitch`, `game/Q3_Interface.cpp:Q3_SetDYaw`, `game/Q3_Interface.cpp:Q3_SetFaceMoveDir`, `game/Q3_Interface.cpp:Q3_SetLockAngle`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Q3_SetAngles. Set actor facing, desired pitch or yaw and control facing locks independently of translation. `game/Q3_Interface.cpp:Q3_SetAngles`, `game/Q3_Interface.cpp:Q3_SetDPitch`, `game/Q3_Interface.cpp:Q3_SetDYaw`, `game/Q3_Interface.cpp:Q3_SetFaceMoveDir`, `game/Q3_Interface.cpp:Q3_SetLockAngle`
+- **JK3MP** · applies · g_ICARUScb.c Q3_SetAngles. Set actor facing, desired pitch or yaw and control facing locks independently of translation. `game/g_ICARUScb.c:Q3_SetAngles`, `game/g_ICARUScb.c:Q3_SetDPitch`, `game/g_ICARUScb.c:Q3_SetDYaw`, `game/g_ICARUScb.c:Q3_SetFaceMoveDir`, `game/g_ICARUScb.c:Q3_SetLockAngle`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-actor-name
+
+**Set the displayed actor name** · `mission.actor-name`
+
+FindActorTarget resolves aliases independently of display text.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_SetFullName. Set the display name independently of targetname or script lookup. `game/Q3_Interface.cpp:Q3_SetFullName`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · uncertain · compare display metadata against Academy profile loading and SET routing.
+- **JK3MP** · applies · g_ICARUScb.c Q3_SetFullName. Set the display name independently of targetname or script lookup. `game/g_ICARUScb.c:Q3_SetFullName`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-actor-relocation
+
+**Relocate an actor or postpone an occupied teleport** · `mission.actor-relocation`
+
+Event_SetScriptOrigin writes a transform rather than navigating toward a goal.
+
+- **JK2SP** · applies · Q3_Interface.cpp MoveOwner. Relocate to a specified position or another entity. `game/Q3_Interface.cpp:MoveOwner`, `game/Q3_Interface.cpp:Q3_SetCopyOrigin`, `game/Q3_Interface.cpp:Q3_SetOrigin`, `game/Q3_Interface.cpp:Q3_SetOriginOffset`, `game/Q3_Interface.cpp:Q3_SetTeleportDest`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp MoveOwner. Relocate to a specified position or another entity. `game/Q3_Interface.cpp:MoveOwner`, `game/Q3_Interface.cpp:Q3_SetCopyOrigin`, `game/Q3_Interface.cpp:Q3_SetOrigin`, `game/Q3_Interface.cpp:Q3_SetOriginOffset`, `game/Q3_Interface.cpp:Q3_SetTeleportDest`
+- **JK3MP** · applies · g_ICARUScb.c MoveOwner. Relocate to a specified position or another entity. `game/g_ICARUScb.c:MoveOwner`, `game/g_ICARUScb.c:Q3_SetCopyOrigin`, `game/g_ICARUScb.c:Q3_SetOrigin`, `game/g_ICARUScb.c:Q3_SetOriginOffset`, `game/g_ICARUScb.c:Q3_SetTeleportDest`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-actor-senses
+
+**Change hearing and vision thresholds** · `mission.actor-senses`
+
+ActorInFOV and CheckForEnemy consume perception inputs separately from alert ranking.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_SetEarshot. Write hearing, field-of-view, vigilance and sight thresholds used by NPC detection. `game/Q3_Interface.cpp:Q3_SetEarshot`, `game/Q3_Interface.cpp:Q3_SetHFOV`, `game/Q3_Interface.cpp:Q3_SetVFOV`, `game/Q3_Interface.cpp:Q3_SetVigilance`, `game/Q3_Interface.cpp:Q3_SetVisrange`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Q3_SetEarshot. Write hearing, field-of-view, vigilance and sight thresholds used by NPC detection. `game/Q3_Interface.cpp:Q3_SetEarshot`, `game/Q3_Interface.cpp:Q3_SetHFOV`, `game/Q3_Interface.cpp:Q3_SetVFOV`, `game/Q3_Interface.cpp:Q3_SetVigilance`, `game/Q3_Interface.cpp:Q3_SetVisrange`
+- **JK3MP** · applies · g_ICARUScb.c Q3_SetEarshot. Write hearing, field-of-view, vigilance and sight thresholds used by NPC detection. `game/g_ICARUScb.c:Q3_SetEarshot`, `game/g_ICARUScb.c:Q3_SetHFOV`, `game/g_ICARUScb.c:Q3_SetVFOV`, `game/g_ICARUScb.c:Q3_SetVigilance`, `game/g_ICARUScb.c:Q3_SetVisrange`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-actor-vitals
+
+**Write current health and armor** · `mission.actor-vitals`
+
+Event_SetActor updates vitals separately from lethal damage guards.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_SetArmor. Change current health or armor through script commands, separate from undying and threshold policy. `game/Q3_Interface.cpp:Q3_SetArmor`, `game/Q3_Interface.cpp:Q3_SetHealth`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Q3_SetArmor. Change current health or armor through script commands, separate from undying and threshold policy. `game/Q3_Interface.cpp:Q3_SetArmor`, `game/Q3_Interface.cpp:Q3_SetHealth`
+- **JK3MP** · applies · g_ICARUScb.c Q3_SetArmor. Change current health or armor through script commands, separate from undying and threshold policy. `game/g_ICARUScb.c:Q3_SetArmor`, `game/g_ICARUScb.c:Q3_SetHealth`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-actor-width
+
+**Resize a scripted actor hull** · `mission.actor-width`
+
+SetActorWidth changes dimensions rather than enabling solidity.
+
+- **JK2SP** · applies · Q3_Interface.cpp InflateOwner. Resize the hull through SET_WIDTH and retry expansion while occupied. `game/Q3_Interface.cpp:InflateOwner`, `game/Q3_Interface.cpp:Q3_SetWidth`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp InflateOwner. Resize the hull through SET_WIDTH and retry expansion while occupied. `game/Q3_Interface.cpp:InflateOwner`, `game/Q3_Interface.cpp:Q3_SetWidth`
+- **JK3MP** · excluded · server callback warns that InflateOwner is unsupported.
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-aim-parameters
+
+**Set aim, range or firing intervals** · `mission.aim-parameters`
+
+Event_SetActor changes inputs before HasRifleShot checks clearance.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_SetAim. Set weapon aim, shooting distance or shot spacing through the command interface. `game/Q3_Interface.cpp:Q3_SetAim`, `game/Q3_Interface.cpp:Q3_SetShootDist`, `game/Q3_Interface.cpp:Q3_SetShotSpacing`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Q3_SetAim. Set weapon aim, shooting distance or shot spacing through the command interface. `game/Q3_Interface.cpp:Q3_SetAim`, `game/Q3_Interface.cpp:Q3_SetShootDist`, `game/Q3_Interface.cpp:Q3_SetShotSpacing`
+- **JK3MP** · applies · g_ICARUScb.c Q3_SetAim. Set weapon aim, shooting distance or shot spacing through the command interface. `game/g_ICARUScb.c:Q3_SetAim`, `game/g_ICARUScb.c:Q3_SetShootDist`, `game/g_ICARUScb.c:Q3_SetShotSpacing`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-allegiance
+
+**Reassign player and enemy teams** · `mission.allegiance`
+
+HostileEnemy consumes team state independently of explicit enemy assignment.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_SetEnemyTeam. Change the actor's own or hostile team through an ICARUS assignment. `game/Q3_Interface.cpp:Q3_SetEnemyTeam`, `game/Q3_Interface.cpp:Q3_SetPlayerTeam`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Q3_SetEnemyTeam. Change the actor's own or hostile team through an ICARUS assignment. `game/Q3_Interface.cpp:Q3_SetEnemyTeam`, `game/Q3_Interface.cpp:Q3_SetPlayerTeam`
+- **JK3MP** · excluded · server callback warns that Q3_SetEnemyTeam is unsupported.
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-animation-hold
+
+**Extend a scripted animation hold** · `mission.animation-hold`
+
+HoldAnimation owns duration apart from starting a clip.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_SetAnimHoldTime. Extend or alter scripted animation hold time independently of animation selection. `game/Q3_Interface.cpp:Q3_SetAnimHoldTime`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Q3_SetAnimHoldTime. Extend or alter scripted animation hold time independently of animation selection. `game/Q3_Interface.cpp:Q3_SetAnimHoldTime`
+- **JK3MP** · excluded · server callback warns that Q3_SetAnimHoldTime is unsupported.
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-animation-query
+
+**Read active actor animations** · `mission.animation-query`
+
+PlayAnimation selects clips and does not establish a script query.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_GetAnimBoth. Read active upper or lower animation state for script expressions. `game/Q3_Interface.cpp:Q3_GetAnimBoth`, `game/Q3_Interface.cpp:Q3_GetAnimLower`, `game/Q3_Interface.cpp:Q3_GetAnimUpper`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Q3_GetAnimBoth. Read active upper or lower animation state for script expressions. `game/Q3_Interface.cpp:Q3_GetAnimBoth`, `game/Q3_Interface.cpp:Q3_GetAnimLower`, `game/Q3_Interface.cpp:Q3_GetAnimUpper`
+- **JK3MP** · applies · g_ICARUScb.c Q3_GetAnimBoth. Read active upper or lower animation state for script expressions. `game/g_ICARUScb.c:Q3_GetAnimBoth`, `game/g_ICARUScb.c:Q3_GetAnimLower`, `game/g_ICARUScb.c:Q3_GetAnimUpper`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-area-portal
+
+**Control area portal adjustment** · `mission.area-portal`
+
+PropertyEvents handles brush state separately from renderer portal linkage.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_SetAdjustAreaPortals. Set scripted area portal adjustment policy. `game/Q3_Interface.cpp:Q3_SetAdjustAreaPortals`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Q3_SetAdjustAreaPortals. Set scripted area portal adjustment policy. `game/Q3_Interface.cpp:Q3_SetAdjustAreaPortals`
+- **JK3MP** · excluded · server callback warns that Q3_SetAdjustAreaPortals is unsupported.
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-attack-callback
+
+**Fire the attack behavior slot on attack input** · `mission.attack-callback`
+
+ActivateBehaviorSlot is distinct from weapon admission and confirmed hits.
+
+- **JK2SP** · applies · NPC_CheckAttackScript dispatches BSET_ATTACK on BUTTON_ATTACK. `game/NPC.cpp:NPC_CheckAttackScript`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · NPC_CheckAttackScript dispatches BSET_ATTACK on BUTTON_ATTACK. `game/NPC.cpp:NPC_CheckAttackScript`
+- **JK3MP** · applies · NPC_CheckAttackScript dispatches BSET_ATTACK on BUTTON_ATTACK. `game/NPC.c:NPC_CheckAttackScript`
+
+Discovery evidence in [retail first actors](jkx-npc-source-inventory.md#retail-first-actors).
+
+### Scope mission-autosave
+
+**Request a checkpoint on target use** · `mission.autosave`
+
+ScriptRunner activation is separate from writing a campaign save.
+
+- **JK2SP** · applies · g_target.cpp SP_target_autosave. Request a campaign checkpoint from a used target. `game/g_target.cpp:SP_target_autosave`, `game/g_target.cpp:target_autosave_use`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · g_target.cpp SP_target_autosave. Request a campaign checkpoint from a used target. `game/g_target.cpp:SP_target_autosave`, `game/g_target.cpp:target_autosave_use`
+- **JK3MP** · excluded · multiplayer round state does not use this campaign progression decision.
+
+Discovery evidence in [retail first entities](jkx-world-source-inventory.md#retail-first-entities).
+
+### Scope mission-camera-ownership
+
+**Transfer view control to a cinematic camera** · `mission.camera-ownership`
+
+SecurityViewCamera owns private use views, not general cinematic takeover.
+
+- **JK2SP** · applies · cg_camera.cpp CGCam_Init. Initialize camera state and transfer active view control when cinematics begin or end. `cgame/cg_camera.cpp:CGCam_Init`, `cgame/cg_camera.cpp:CMD_CGCam_Disable`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · cg_camera.cpp CGCam_Init. Initialize camera state and transfer active view control when cinematics begin or end. `cgame/cg_camera.cpp:CGCam_Init`, `cgame/cg_camera.cpp:CMD_CGCam_Disable`, `game/Q3_Interface.cpp:CQuake3GameInterface::CameraDisable`, `game/Q3_Interface.cpp:CQuake3GameInterface::CameraEnable`
+- **JK3MP** · excluded · the MP camera bridge warns rather than executing campaign cinematic commands.
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-camera-roll
+
+**Apply camera roll** · `mission.camera-roll`
+
+Camera pan and follow do not establish roll interpolation.
+
+- **JK2SP** · applies · cg_camera.cpp CGCam_Roll. Change scripted roll independently of position and pan. `cgame/cg_camera.cpp:CGCam_Roll`, `cgame/cg_camera.cpp:CGCam_SetRoll`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · cg_camera.cpp CGCam_Roll. Change scripted roll independently of position and pan. `cgame/cg_camera.cpp:CGCam_Roll`, `cgame/cg_camera.cpp:CGCam_SetRoll`, `game/Q3_Interface.cpp:CQuake3GameInterface::CameraRoll`
+- **JK3MP** · excluded · server callback warns that CGCam_Roll is unsupported.
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-camera-smoothing
+
+**Smooth camera movement over a timed interval** · `mission.camera-smoothing`
+
+Following the subject and smoothing the resulting trajectory are independent.
+
+- **JK2SP** · applies · cg_camera.cpp CGCam_UpdateSmooth. Filter camera movement over the requested smoothing interval. `cgame/cg_camera.cpp:CGCam_UpdateSmooth`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · cg_camera.cpp CGCam_UpdateSmooth. Filter camera movement over the requested smoothing interval. `cgame/cg_camera.cpp:CGCam_UpdateSmooth`
+- **JK3MP** · excluded · the MP camera bridge warns rather than executing campaign cinematic commands.
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-camera-zoom
+
+**Zoom the cinematic camera** · `mission.camera-zoom`
+
+Camera lens changes are independent of scripted position and pan.
+
+- **JK2SP** · applies · cg_camera.cpp CGCam_SetFOV. Change scripted field of view, including accelerated zoom and direct FOV updates. `cgame/cg_camera.cpp:CGCam_SetFOV`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · cg_camera.cpp CGCam_Zoom2. Change scripted field of view, including accelerated zoom and direct FOV updates. `cgame/cg_camera.cpp:CGCam_SetFOV`, `cgame/cg_camera.cpp:CGCam_Zoom2`, `cgame/cg_camera.cpp:CGCam_ZoomAccel`, `game/Q3_Interface.cpp:CQuake3GameInterface::CameraZoom`
+- **JK3MP** · excluded · the MP camera bridge warns rather than executing campaign cinematic commands.
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-cleanup-damage
+
+**Remove lingering damaging entities** · `mission.cleanup-damage`
+
+Event_RemoveNamedTarget addresses a name rather than a damage class.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_SetCleanDamagingEnts. Remove existing threats at a scripted cleanup boundary. `game/Q3_Interface.cpp:Q3_SetCleanDamagingEnts`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Q3_SetCleanDamagingEnts. Remove existing threats at a scripted cleanup boundary. `game/Q3_Interface.cpp:Q3_SetCleanDamagingEnts`
+- **JK3MP** · excluded · server callback warns that Q3_SetCleanDamagingEnts is unsupported.
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-condition
+
+**Select a conditional ICARUS branch** · `mission.condition`
+
+Event_TestFloatVar handles one predicate, not all branch types.
+
+- **JK2SP** · applies · Sequencer.cpp ParseIf. Parse conditional branches, evaluate comparison results and select the alternative. `game/Q3_Interface.cpp:Q3_Evaluate`, `icarus/Sequencer.cpp:CSequencer::CheckIf`, `icarus/Sequencer.cpp:CSequencer::EvaluateConditional`, `icarus/Sequencer.cpp:CSequencer::ParseElse`, `icarus/Sequencer.cpp:CSequencer::ParseIf`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Sequencer.cpp ParseIf. Parse conditional branches, evaluate comparison results and select the alternative. `game/Q3_Interface.cpp:CQuake3GameInterface::Evaluate`, `icarus/Sequencer.cpp:CSequencer::CheckIf`, `icarus/Sequencer.cpp:CSequencer::EvaluateConditional`, `icarus/Sequencer.cpp:CSequencer::ParseElse`, `icarus/Sequencer.cpp:CSequencer::ParseIf`
+- **JK3MP** · applies · Sequencer.cpp ParseIf. Parse conditional branches, evaluate comparison results and select the alternative. `icarus/Q3_Interface.cpp:Q3_Evaluate`, `icarus/Sequencer.cpp:CSequencer::CheckIf`, `icarus/Sequencer.cpp:CSequencer::EvaluateConditional`, `icarus/Sequencer.cpp:CSequencer::ParseElse`, `icarus/Sequencer.cpp:CSequencer::ParseIf`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-damage-guards
+
+**Set actor damage permissions** · `mission.damage-guards`
+
+Event_SetActor supplies flags beyond the existing undying and knockback outcomes.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_SetDismemberable. Apply script-driven vulnerability, dismemberment, impact, shield or vampire policies. `game/Q3_Interface.cpp:Q3_SetDismemberable`, `game/Q3_Interface.cpp:Q3_SetDmgByHeavyWeapOnly`, `game/Q3_Interface.cpp:Q3_SetForceInvincible`, `game/Q3_Interface.cpp:Q3_SetIgnorePain`, `game/Q3_Interface.cpp:Q3_SetInvincible`, `game/Q3_Interface.cpp:Q3_SetNoImpactDamage`, `game/Q3_Interface.cpp:Q3_SetShielded`, `game/Q3_Interface.cpp:Q3_SetShields`, `game/Q3_Interface.cpp:Q3_SetVampire`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Q3_SetDismemberable. Apply script-driven vulnerability, dismemberment, impact, shield or vampire policies. `game/Q3_Interface.cpp:Q3_SetDismemberable`, `game/Q3_Interface.cpp:Q3_SetDmgByHeavyWeapOnly`, `game/Q3_Interface.cpp:Q3_SetForceInvincible`, `game/Q3_Interface.cpp:Q3_SetIgnorePain`, `game/Q3_Interface.cpp:Q3_SetInvincible`, `game/Q3_Interface.cpp:Q3_SetNoImpactDamage`, `game/Q3_Interface.cpp:Q3_SetShielded`, `game/Q3_Interface.cpp:Q3_SetShields`, `game/Q3_Interface.cpp:Q3_SetVampire`
+- **JK3MP** · applies · game-side damage flags in g_ICARUScb. Warning-only shield and vampire setters do not count. `game/g_ICARUScb.c:Q3_SetIgnorePain`, `game/g_ICARUScb.c:Q3_SetInvincible`, `game/g_ICARUScb.c:Q3_SetNoFallToDeath`, `game/g_ICARUScb.c:Q3_SetNoKnockback`, `game/g_ICARUScb.c:Q3_SetUndying`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-enemy-orders
+
+**Set enemy locks and attention permissions** · `mission.enemy-orders`
+
+Event_SetNamedEnemy and CheckForEnemy separate script policy from acquisition.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_SetEnemy. Assign, ignore or lock enemies and change actor scan and target permissions. `game/Q3_Interface.cpp:Q3_SetEnemy`, `game/Q3_Interface.cpp:Q3_SetIgnoreAlerts`, `game/Q3_Interface.cpp:Q3_SetIgnoreEnemies`, `game/Q3_Interface.cpp:Q3_SetLockedEnemy`, `game/Q3_Interface.cpp:Q3_SetLookForEnemies`, `game/Q3_Interface.cpp:Q3_SetNoTarget`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Q3_SetEnemy. Assign, ignore or lock enemies and change actor scan and target permissions. `game/Q3_Interface.cpp:Q3_SetEnemy`, `game/Q3_Interface.cpp:Q3_SetIgnoreAlerts`, `game/Q3_Interface.cpp:Q3_SetIgnoreEnemies`, `game/Q3_Interface.cpp:Q3_SetLockedEnemy`, `game/Q3_Interface.cpp:Q3_SetLookForEnemies`, `game/Q3_Interface.cpp:Q3_SetNoTarget`
+- **JK3MP** · applies · g_ICARUScb.c Q3_SetEnemy. Assign a target or change perception and targeting permissions. `game/g_ICARUScb.c:Q3_SetEnemy`, `game/g_ICARUScb.c:Q3_SetIgnoreAlerts`, `game/g_ICARUScb.c:Q3_SetLookForEnemies`, `game/g_ICARUScb.c:Q3_SetNoTarget`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-entity-count
+
+**Change an entity counter** · `mission.entity-count`
+
+Event_GetWaitParm handles parameter slots independently of entity counts.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_SetCount. SET_COUNT changes the entity counter rather than a script parameter slot. `game/Q3_Interface.cpp:Q3_SetCount`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Q3_SetCount. SET_COUNT changes the entity counter rather than a script parameter slot. `game/Q3_Interface.cpp:Q3_SetCount`
+- **JK3MP** · applies · g_ICARUScb.c Q3_SetCount. SET_COUNT changes the entity counter rather than a script parameter slot. `game/g_ICARUScb.c:Q3_SetCount`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-entity-delay
+
+**Retune entity waits and delayed scripts** · `mission.entity-delay`
+
+ScriptRunner cooldown differs from changing authored timing fields.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_SetDelayScriptTime. Alter wait or delayed-script timing on the entity independently of ICARUS WAIT. `game/Q3_Interface.cpp:Q3_SetDelayScriptTime`, `game/Q3_Interface.cpp:Q3_SetWait`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Q3_SetDelayScriptTime. Alter wait or delayed-script timing on the entity independently of ICARUS WAIT. `game/Q3_Interface.cpp:Q3_SetDelayScriptTime`, `game/Q3_Interface.cpp:Q3_SetWait`
+- **JK3MP** · applies · Q3_SetWait changes entity wait. Delayed script timing is not established. `game/g_ICARUScb.c:Q3_SetWait`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-equip-item
+
+**Give inventory through a script** · `mission.equip-item`
+
+idPlayer::Event_SetActor is the player property boundary, separate from weapon switching.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_SetItem. Grant a script-selected inventory item. `game/Q3_Interface.cpp:Q3_SetItem`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Q3_SetItem. Grant a script-selected inventory item. `game/Q3_Interface.cpp:Q3_SetItem`
+- **JK3MP** · excluded · server callback warns that Q3_SetItem is unsupported.
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-equip-weapon
+
+**Change equipment through a script** · `mission.equip-weapon`
+
+EquipBlaster changes carried equipment independently of weapon recovery.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_SetWeapon. Translate requested campaign weapon identifiers before changing an actor's equipment. `game/Q3_Interface.cpp:Q3_SetWeapon`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp G_SetWeapon. Translate requested campaign weapon identifiers before changing an actor's equipment. `game/Q3_Interface.cpp:G_SetWeapon`, `game/Q3_Interface.cpp:Q3_SetWeapon`
+- **JK3MP** · applies · g_ICARUScb.c Q3_SetWeapon. Equip an actor through a script-driven weapon assignment. `game/g_ICARUScb.c:Q3_SetWeapon`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-face-expression
+
+**Drive a scripted facial expression** · `mission.face-expression`
+
+UpdateFace owns facial playback apart from dialogue timing.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_Face. Request an actor-specific facial expression and hold. `game/Q3_Interface.cpp:Q3_Face`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Q3_Face. Request an actor-specific facial expression and hold. `game/Q3_Interface.cpp:Q3_Face`
+- **JK3MP** · excluded · server callback warns that Q3_Face is unsupported.
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-failure
+
+**Fail a mission and choose status text** · `mission.failure`
+
+SetObjective covers individual goals separately from terminal mission status.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_SetMissionFailed. Register the failure state and associated mission status message. `game/Q3_Interface.cpp:Q3_SetMissionFailed`, `game/Q3_Interface.cpp:Q3_SetStatusText`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Q3_SetMissionFailed. Register the failure state and associated mission status message. `game/Q3_Interface.cpp:Q3_SetMissionFailed`, `game/Q3_Interface.cpp:Q3_SetStatusText`
+- **JK3MP** · excluded · multiplayer round state does not use this campaign progression decision.
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-fire-policy
+
+**Override firing permissions and fire mode** · `mission.fire-policy`
+
+Event_SetActor and SetAlternateFire precede executing a weapon attack.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_SetAltFire. Select alternate or forced fire and independent fire or targeting restrictions. `game/Q3_Interface.cpp:Q3_SetAltFire`, `game/Q3_Interface.cpp:Q3_SetDontFire`, `game/Q3_Interface.cpp:Q3_SetDontShoot`, `game/Q3_Interface.cpp:Q3_SetFireWeapon`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Q3_SetAltFire. Select alternate or forced fire and independent fire or targeting restrictions. `game/Q3_Interface.cpp:Q3_SetAltFire`, `game/Q3_Interface.cpp:Q3_SetDontFire`, `game/Q3_Interface.cpp:Q3_SetDontShoot`, `game/Q3_Interface.cpp:Q3_SetFireWeapon`
+- **JK3MP** · applies · g_ICARUScb.c Q3_SetAltFire. Set fire mode, forced shooting and restrictions on firing or being shot. `game/g_ICARUScb.c:Q3_SetAltFire`, `game/g_ICARUScb.c:Q3_SetDontFire`, `game/g_ICARUScb.c:Q3_SetDontShoot`, `game/g_ICARUScb.c:Q3_SetFireWeapon`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-freeze
+
+**Freeze or resume an ICARUS owner** · `mission.freeze`
+
+ScriptRunner scheduling is distinct from suspending one interpreter context.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_SetICARUSFreeze. Inspect or change the execution freeze state of an ICARUS owner. `game/Q3_Interface.cpp:Q3_SetICARUSFreeze`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp IsFrozen. Inspect or change the execution freeze state of an ICARUS owner. `game/Q3_Interface.cpp:CQuake3GameInterface::IsFrozen`, `game/Q3_Interface.cpp:Q3_SetICARUSFreeze`
+- **JK3MP** · applies · g_ICARUScb.c Q3_SetICARUSFreeze. Suspend and resume a named script owner. `game/g_ICARUScb.c:Q3_SetICARUSFreeze`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-hand-props
+
+**Attach or remove hand props** · `mission.hand-props`
+
+Event_SetActor prop handling differs from equipped combat weapons.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_AddLHandModel. Add or remove a model on the actor's left or right hand. `game/Q3_Interface.cpp:Q3_AddLHandModel`, `game/Q3_Interface.cpp:Q3_AddRHandModel`, `game/Q3_Interface.cpp:Q3_RemoveLHandModel`, `game/Q3_Interface.cpp:Q3_RemoveRHandModel`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Q3_AddLHandModel. Add or remove a model on the actor's left or right hand. `game/Q3_Interface.cpp:Q3_AddLHandModel`, `game/Q3_Interface.cpp:Q3_AddRHandModel`, `game/Q3_Interface.cpp:Q3_RemoveLHandModel`, `game/Q3_Interface.cpp:Q3_RemoveRHandModel`
+- **JK3MP** · excluded · server callback warns that Q3_AddLHandModel is unsupported.
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-ibi-decoding
+
+**Decode typed IBI blocks** · `mission.ibi-decoding`
+
+Q3Icarus translates compiled inputs before Q4 executes any script.
+
+- **JK2SP** · applies · BlockStream.cpp ReadBlock. Read the compiled IBI stream and own decoded typed command blocks, member payloads and flags for sequence dispatch. `icarus/BlockStream.cpp:CBlock::AddMember`, `icarus/BlockStream.cpp:CBlock::CBlock`, `icarus/BlockStream.cpp:CBlock::Create`, `icarus/BlockStream.cpp:CBlock::Duplicate`, `icarus/BlockStream.cpp:CBlock::Free`, `icarus/BlockStream.cpp:CBlock::GetMember`, `icarus/BlockStream.cpp:CBlock::GetMemberData`, `icarus/BlockStream.cpp:CBlock::Init`, `icarus/BlockStream.cpp:CBlock::Write@1`, `icarus/BlockStream.cpp:CBlock::Write@2`, `icarus/BlockStream.cpp:CBlock::Write@3`, `icarus/BlockStream.cpp:CBlock::Write@4`, `icarus/BlockStream.cpp:CBlock::Write@5`, `icarus/BlockStream.cpp:CBlock::~CBlock`, `icarus/BlockStream.cpp:CBlockMember::CBlockMember`, `icarus/BlockStream.cpp:CBlockMember::Duplicate`, `icarus/BlockStream.cpp:CBlockMember::Free`, `icarus/BlockStream.cpp:CBlockMember::GetInfo`, `icarus/BlockStream.cpp:CBlockMember::ReadMember`, `icarus/BlockStream.cpp:CBlockMember::SetData@1`, `icarus/BlockStream.cpp:CBlockMember::SetData@2`, `icarus/BlockStream.cpp:CBlockMember::SetData@3`, `icarus/BlockStream.cpp:CBlockMember::~CBlockMember`, `icarus/BlockStream.cpp:CBlockStream::BlockAvailable`, `icarus/BlockStream.cpp:CBlockStream::CBlockStream`, `icarus/BlockStream.cpp:CBlockStream::Create`, `icarus/BlockStream.cpp:CBlockStream::Free`, `icarus/BlockStream.cpp:CBlockStream::GetChar`, `icarus/BlockStream.cpp:CBlockStream::GetFloat`, `icarus/BlockStream.cpp:CBlockStream::GetInteger`, `icarus/BlockStream.cpp:CBlockStream::GetLong`, `icarus/BlockStream.cpp:CBlockStream::GetUnsignedInteger`, `icarus/BlockStream.cpp:CBlockStream::Init`, `icarus/BlockStream.cpp:CBlockStream::Open`, `icarus/BlockStream.cpp:CBlockStream::ReadBlock`, `icarus/BlockStream.cpp:CBlockStream::~CBlockStream`, `icarus/blockstream.h:GetBlockID`, `icarus/blockstream.h:GetData`, `icarus/blockstream.h:GetFlags`, `icarus/blockstream.h:GetID`, `icarus/blockstream.h:GetNumMembers`, `icarus/blockstream.h:GetSize`, `icarus/blockstream.h:HasFlag`, `icarus/blockstream.h:SetFlag`, `icarus/blockstream.h:SetFlags`, `icarus/blockstream.h:SetID`, `icarus/blockstream.h:SetSize`, `icarus/blockstream.h:WriteData`, `icarus/blockstream.h:WriteDataPointer`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · BlockStream.cpp ReadBlock. Read the compiled IBI stream and own decoded typed command blocks, member payloads and flags for sequence dispatch. `icarus/BlockStream.cpp:CBlock::AddMember`, `icarus/BlockStream.cpp:CBlock::Create`, `icarus/BlockStream.cpp:CBlock::Duplicate`, `icarus/BlockStream.cpp:CBlock::Free`, `icarus/BlockStream.cpp:CBlock::GetMember`, `icarus/BlockStream.cpp:CBlock::GetMemberData`, `icarus/BlockStream.cpp:CBlock::Init`, `icarus/BlockStream.cpp:CBlock::Write@1`, `icarus/BlockStream.cpp:CBlock::Write@2`, `icarus/BlockStream.cpp:CBlock::Write@3`, `icarus/BlockStream.cpp:CBlock::Write@4`, `icarus/BlockStream.cpp:CBlock::Write@5`, `icarus/BlockStream.cpp:CBlockMember::CBlockMember`, `icarus/BlockStream.cpp:CBlockMember::Duplicate`, `icarus/BlockStream.cpp:CBlockMember::Free`, `icarus/BlockStream.cpp:CBlockMember::GetInfo`, `icarus/BlockStream.cpp:CBlockMember::ReadMember`, `icarus/BlockStream.cpp:CBlockMember::SetData@1`, `icarus/BlockStream.cpp:CBlockMember::SetData@2`, `icarus/BlockStream.cpp:CBlockMember::SetData@3`, `icarus/BlockStream.cpp:CBlockMember::~CBlockMember`, `icarus/BlockStream.cpp:CBlockStream::BlockAvailable`, `icarus/BlockStream.cpp:CBlockStream::Create`, `icarus/BlockStream.cpp:CBlockStream::Free`, `icarus/BlockStream.cpp:CBlockStream::Init`, `icarus/BlockStream.cpp:CBlockStream::Open`, `icarus/BlockStream.cpp:CBlockStream::ReadBlock`, `icarus/blockstream.h:CBlock`, `icarus/blockstream.h:CBlockStream`, `icarus/blockstream.h:GetBlockID`, `icarus/blockstream.h:GetData`, `icarus/blockstream.h:GetFlags`, `icarus/blockstream.h:GetID`, `icarus/blockstream.h:GetNumMembers`, `icarus/blockstream.h:GetSize`, `icarus/blockstream.h:HasFlag`, `icarus/blockstream.h:SetFlag`, `icarus/blockstream.h:SetFlags`, `icarus/blockstream.h:SetID`, `icarus/blockstream.h:SetSize`, `icarus/blockstream.h:WriteData`, `icarus/blockstream.h:WriteDataPointer`, `icarus/blockstream.h:operator delete@1`, `icarus/blockstream.h:operator delete@2`, `icarus/blockstream.h:operator delete@3`, `icarus/blockstream.h:operator new@1`, `icarus/blockstream.h:operator new@2`, `icarus/blockstream.h:operator new@3`, `icarus/blockstream.h:~CBlock`, `icarus/blockstream.h:~CBlockStream`
+- **JK3MP** · applies · BlockStream.cpp ReadBlock. Read the compiled IBI stream and own decoded typed command blocks, member payloads and flags for sequence dispatch. `icarus/BlockStream.cpp:CBlock::AddMember`, `icarus/BlockStream.cpp:CBlock::CBlock`, `icarus/BlockStream.cpp:CBlock::Create`, `icarus/BlockStream.cpp:CBlock::Duplicate`, `icarus/BlockStream.cpp:CBlock::Free`, `icarus/BlockStream.cpp:CBlock::GetMember`, `icarus/BlockStream.cpp:CBlock::GetMemberData`, `icarus/BlockStream.cpp:CBlock::Init`, `icarus/BlockStream.cpp:CBlock::Write@1`, `icarus/BlockStream.cpp:CBlock::Write@2`, `icarus/BlockStream.cpp:CBlock::Write@3`, `icarus/BlockStream.cpp:CBlock::Write@4`, `icarus/BlockStream.cpp:CBlock::Write@5`, `icarus/BlockStream.cpp:CBlock::~CBlock`, `icarus/BlockStream.cpp:CBlockMember::CBlockMember`, `icarus/BlockStream.cpp:CBlockMember::Duplicate`, `icarus/BlockStream.cpp:CBlockMember::Free`, `icarus/BlockStream.cpp:CBlockMember::GetInfo`, `icarus/BlockStream.cpp:CBlockMember::ReadMember`, `icarus/BlockStream.cpp:CBlockMember::SetData@1`, `icarus/BlockStream.cpp:CBlockMember::SetData@2`, `icarus/BlockStream.cpp:CBlockMember::SetData@3`, `icarus/BlockStream.cpp:CBlockMember::~CBlockMember`, `icarus/BlockStream.cpp:CBlockStream::BlockAvailable`, `icarus/BlockStream.cpp:CBlockStream::CBlockStream`, `icarus/BlockStream.cpp:CBlockStream::Create`, `icarus/BlockStream.cpp:CBlockStream::Free`, `icarus/BlockStream.cpp:CBlockStream::GetChar`, `icarus/BlockStream.cpp:CBlockStream::GetFloat`, `icarus/BlockStream.cpp:CBlockStream::GetInteger`, `icarus/BlockStream.cpp:CBlockStream::GetLong`, `icarus/BlockStream.cpp:CBlockStream::GetUnsignedInteger`, `icarus/BlockStream.cpp:CBlockStream::Init`, `icarus/BlockStream.cpp:CBlockStream::Open`, `icarus/BlockStream.cpp:CBlockStream::ReadBlock`, `icarus/BlockStream.cpp:CBlockStream::~CBlockStream`, `icarus/blockstream.h:GetBlockID`, `icarus/blockstream.h:GetData`, `icarus/blockstream.h:GetFlags`, `icarus/blockstream.h:GetID`, `icarus/blockstream.h:GetNumMembers`, `icarus/blockstream.h:GetSize`, `icarus/blockstream.h:HasFlag`, `icarus/blockstream.h:SetFlag`, `icarus/blockstream.h:SetFlags`, `icarus/blockstream.h:SetID`, `icarus/blockstream.h:SetSize`, `icarus/blockstream.h:WriteData`, `icarus/blockstream.h:WriteDataPointer`, `icarus/blockstream.h:operator delete`, `icarus/blockstream.h:operator new`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-interface
+
+**Toggle scripted interface visibility** · `mission.interface`
+
+Campaign drawing is independent of script-requested HUD suppression.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_SetInterface. Set cg_drawStatus through the campaign interface command. `game/Q3_Interface.cpp:Q3_SetInterface`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Q3_SetInterface. Set cg_drawStatus through the campaign interface command. `game/Q3_Interface.cpp:Q3_SetInterface`
+- **JK3MP** · excluded · server callback warns that Q3_SetInterface is unsupported.
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-interpreter-lifetime
+
+**Manage interpreter contexts and handles** · `mission.interpreter-lifetime`
+
+Q4 script threads replace retail interpreter lifetimes, separate from IBI decoding.
+
+- **JK2SP** · applies · Instance.cpp GetSequence. Acquire, track and release interpreter instances, actor sequencers and sequence handles. `game/Q3_Interface.cpp:ICARUS_Free`, `game/Q3_Interface.cpp:ICARUS_Malloc`, `game/Q3_Interface.cpp:Interface_Init`, `icarus/Instance.cpp:ICARUS_Instance::Delete`, `icarus/Instance.cpp:ICARUS_Instance::DeleteSequence`, `icarus/Instance.cpp:ICARUS_Instance::DeleteSequencer`, `icarus/Instance.cpp:ICARUS_Instance::Free`, `icarus/Instance.cpp:ICARUS_Instance::GetSequence@1`, `icarus/Instance.cpp:ICARUS_Instance::GetSequence@2`, `icarus/Instance.cpp:ICARUS_Instance::GetSequencer`, `icarus/Instance.cpp:ICARUS_Instance::ICARUS_Instance`, `icarus/Instance.cpp:ICARUS_Instance::~ICARUS_Instance`, `icarus/instance.h:GetInterface`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · IcarusImplementation.cpp GetSequence. Acquire, track and release interpreter instances, actor sequencers and sequence handles. `game/Q3_Interface.cpp:CQuake3GameInterface::CQuake3GameInterface`, `game/Q3_Interface.cpp:CQuake3GameInterface::CreateIcarus`, `game/Q3_Interface.cpp:CQuake3GameInterface::Free`, `game/Q3_Interface.cpp:CQuake3GameInterface::GetFlavor`, `game/Q3_Interface.cpp:CQuake3GameInterface::LinkGame`, `game/Q3_Interface.cpp:CQuake3GameInterface::Malloc`, `game/Q3_Interface.cpp:CQuake3GameInterface::MaxFloat`, `game/Q3_Interface.cpp:CQuake3GameInterface::~CQuake3GameInterface`, `game/Q3_Interface.cpp:IGameInterface::Destroy`, `game/Q3_Interface.cpp:IGameInterface::GetGame`, `game/Q3_Interface.cpp:IGameInterface::~IGameInterface`, `icarus/IcarusImplementation.cpp:CIcarus::CIcarus`, `icarus/IcarusImplementation.cpp:CIcarus::Delete`, `icarus/IcarusImplementation.cpp:CIcarus::DeleteIcarusID`, `icarus/IcarusImplementation.cpp:CIcarus::DeleteSequence`, `icarus/IcarusImplementation.cpp:CIcarus::FindSequencer`, `icarus/IcarusImplementation.cpp:CIcarus::Free`, `icarus/IcarusImplementation.cpp:CIcarus::GetFlavor`, `icarus/IcarusImplementation.cpp:CIcarus::GetIcarusID`, `icarus/IcarusImplementation.cpp:CIcarus::GetSequence@1`, `icarus/IcarusImplementation.cpp:CIcarus::GetSequence@2`, `icarus/IcarusImplementation.cpp:CIcarus::Precache`, `icarus/IcarusImplementation.cpp:CIcarus::~CIcarus`, `icarus/IcarusImplementation.cpp:IIcarusInterface::DestroyIcarus`, `icarus/IcarusImplementation.cpp:IIcarusInterface::~IIcarusInterface`, `icarus/IcarusImplementation.h:operator delete`, `icarus/IcarusImplementation.h:operator new`
+- **JK3MP** · applies · Instance.cpp GetSequence. Acquire, track and release interpreter instances, actor sequencers and sequence handles. `icarus/Instance.cpp:ICARUS_Instance::Delete`, `icarus/Instance.cpp:ICARUS_Instance::DeleteSequence`, `icarus/Instance.cpp:ICARUS_Instance::DeleteSequencer`, `icarus/Instance.cpp:ICARUS_Instance::Free`, `icarus/Instance.cpp:ICARUS_Instance::GetSequence@1`, `icarus/Instance.cpp:ICARUS_Instance::GetSequence@2`, `icarus/Instance.cpp:ICARUS_Instance::GetSequencer`, `icarus/Instance.cpp:ICARUS_Instance::ICARUS_Instance`, `icarus/Instance.cpp:ICARUS_Instance::~ICARUS_Instance`, `icarus/Memory.cpp:ICARUS_Free`, `icarus/Memory.cpp:ICARUS_Malloc`, `icarus/instance.h:GetInterface`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-interrupt
+
+**Recall an interrupted task** · `mission.interrupt`
+
+FlushActorCallbacks alone cannot establish resumable task recall.
+
+- **JK2SP** · applies · Sequencer.cpp Recall. Recall the current task and preserve pending commands for resumed execution. `icarus/Sequencer.cpp:CSequencer::Interrupt`, `icarus/Sequencer.cpp:CSequencer::Recall`, `icarus/TaskManager.cpp:CTaskManager::RecallTask`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Sequencer.cpp Recall. Recall the current task and preserve pending commands for resumed execution. `icarus/Sequencer.cpp:CSequencer::Interrupt`, `icarus/Sequencer.cpp:CSequencer::Recall`, `icarus/TaskManager.cpp:CTaskManager::RecallTask`
+- **JK3MP** · applies · Sequencer.cpp Recall. Recall the current task and preserve pending commands for resumed execution. `icarus/Sequencer.cpp:CSequencer::Interrupt`, `icarus/Sequencer.cpp:CSequencer::Recall`, `icarus/TaskManager.cpp:CTaskManager::RecallTask`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-letterbox
+
+**Animate cinematic letterboxing** · `mission.letterbox`
+
+Scene framing is independent of view-motion interpolation.
+
+- **JK2SP** · applies · cg_camera.cpp CGCam_DrawWideScreen. Update and draw the widescreen bars independently of a camera color fade. `cgame/cg_camera.cpp:CGCam_DrawWideScreen`, `cgame/cg_camera.cpp:CGCam_UpdateBarFade`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · cg_camera.cpp CGCam_DrawWideScreen. Update and draw the widescreen bars independently of a camera color fade. `cgame/cg_camera.cpp:CGCam_DrawWideScreen`, `cgame/cg_camera.cpp:CGCam_UpdateBarFade`
+- **JK3MP** · excluded · the MP camera bridge warns rather than executing campaign cinematic commands.
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-location-wait
+
+**Wait for an actor to enter a named location** · `mission.location-wait`
+
+Event_GetLocation reads position state without proving pending task completion.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_SetLocation. Compare the current location and leave a pending task when the requested location has not been reached. `game/Q3_Interface.cpp:Q3_SetLocation`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Q3_SetLocation. Compare the current location and leave a pending task when the requested location has not been reached. `game/Q3_Interface.cpp:Q3_SetLocation`
+- **JK3MP** · excluded · server callback warns that Q3_SetLocation is unsupported.
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-loop
+
+**Repeat an ICARUS loop body** · `mission.loop`
+
+Q3Icarus sequence generation is distinct from actor death stopping root loops.
+
+- **JK2SP** · applies · Sequencer.cpp CheckLoop. Execute counted or indefinite script repetitions. `icarus/Sequencer.cpp:CSequencer::CheckLoop`, `icarus/Sequencer.cpp:CSequencer::ParseLoop`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Sequencer.cpp CheckLoop. Execute counted or indefinite script repetitions. `icarus/Sequencer.cpp:CSequencer::CheckLoop`, `icarus/Sequencer.cpp:CSequencer::ParseLoop`
+- **JK3MP** · applies · Sequencer.cpp CheckLoop. Execute counted or indefinite script repetitions. `icarus/Sequencer.cpp:CSequencer::CheckLoop`, `icarus/Sequencer.cpp:CSequencer::ParseLoop`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-lower-animation
+
+**Request a legs-only animation** · `mission.lower-animation`
+
+PlayAnimation and Event_PlayUpperAnim distinguish body channel ownership.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_SetAnimLower. Schedule a legs animation with its own completion task. `game/Q3_Interface.cpp:Q3_SetAnimLower`, `game/Q3_Interface.cpp:SetLowerAnim`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Q3_SetAnimLower. Schedule a legs animation with its own completion task. `game/Q3_Interface.cpp:Q3_SetAnimLower`, `game/Q3_Interface.cpp:SetLowerAnim`
+- **JK3MP** · applies · g_ICARUScb.c Q3_SetAnimLower. Schedule a legs animation with its own completion task. `game/g_ICARUScb.c:Q3_SetAnimLower`, `game/g_ICARUScb.c:SetLowerAnim`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-model-playback
+
+**Enable model looping or shader animation** · `mission.model-playback`
+
+Event_SetBrushFrame supplies frame values separately from playback mode.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_SetDisableShaderAnims. Enable or suppress shader playback and looping separately from explicit frame assignment. `game/Q3_Interface.cpp:Q3_SetDisableShaderAnims`, `game/Q3_Interface.cpp:Q3_SetLoopAnim`, `game/Q3_Interface.cpp:Q3_SetShaderAnim`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Q3_SetDisableShaderAnims. Enable or suppress shader playback and looping separately from explicit frame assignment. `game/Q3_Interface.cpp:Q3_SetDisableShaderAnims`, `game/Q3_Interface.cpp:Q3_SetLoopAnim`, `game/Q3_Interface.cpp:Q3_SetShaderAnim`
+- **JK3MP** · excluded · server callback warns that Q3_SetDisableShaderAnims is unsupported.
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-motion-input
+
+**Force movement input or velocity** · `mission.motion-input`
+
+Event_SetActor changes command inputs independently of destination assignment.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_SetForwardMove. Write forced movement input or velocity directly rather than authoring a navigation goal. `game/Q3_Interface.cpp:Q3_SetForwardMove`, `game/Q3_Interface.cpp:Q3_SetRightMove`, `game/Q3_Interface.cpp:Q3_SetVelocity`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Q3_SetForwardMove. Write forced movement input or velocity directly rather than authoring a navigation goal. `game/Q3_Interface.cpp:Q3_SetForwardMove`, `game/Q3_Interface.cpp:Q3_SetRightMove`, `game/Q3_Interface.cpp:Q3_SetVelocity`
+- **JK3MP** · applies · g_ICARUScb.c Q3_SetVelocity. Write forced movement input or velocity directly rather than authoring a navigation goal. `game/g_ICARUScb.c:Q3_SetVelocity`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-movement-orders
+
+**Set pursuit and movement permission flags** · `mission.movement-orders`
+
+ForcedMarch and RangedChaseEnabled feed action selection before locomotion.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_SetChaseEnemies. Modify march, stance, movement speed mode, chase and routing preferences. `game/Q3_Interface.cpp:Q3_SetChaseEnemies`, `game/Q3_Interface.cpp:Q3_SetCrouched`, `game/Q3_Interface.cpp:Q3_SetDontFlee`, `game/Q3_Interface.cpp:Q3_SetForcedMarch`, `game/Q3_Interface.cpp:Q3_SetLean`, `game/Q3_Interface.cpp:Q3_SetNoAvoid`, `game/Q3_Interface.cpp:Q3_SetRunning`, `game/Q3_Interface.cpp:Q3_SetUseCpNearest`, `game/Q3_Interface.cpp:Q3_SetWalking`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Q3_SetChaseEnemies. Modify march, stance, movement speed mode, chase and routing preferences. `game/Q3_Interface.cpp:Q3_SetChaseEnemies`, `game/Q3_Interface.cpp:Q3_SetCrouched`, `game/Q3_Interface.cpp:Q3_SetDontFlee`, `game/Q3_Interface.cpp:Q3_SetForcedMarch`, `game/Q3_Interface.cpp:Q3_SetLean`, `game/Q3_Interface.cpp:Q3_SetNoAvoid`, `game/Q3_Interface.cpp:Q3_SetRunning`, `game/Q3_Interface.cpp:Q3_SetUseCpNearest`, `game/Q3_Interface.cpp:Q3_SetWalking`
+- **JK3MP** · applies · g_ICARUScb.c Q3_SetChaseEnemies. Change chase, flee, stance, march, route preference and avoidance flags. `game/g_ICARUScb.c:Q3_SetChaseEnemies`, `game/g_ICARUScb.c:Q3_SetCrouched`, `game/g_ICARUScb.c:Q3_SetDontFlee`, `game/g_ICARUScb.c:Q3_SetForcedMarch`, `game/g_ICARUScb.c:Q3_SetNoAvoid`, `game/g_ICARUScb.c:Q3_SetRunning`, `game/g_ICARUScb.c:Q3_SetUseCpNearest`, `game/g_ICARUScb.c:Q3_SetWalking`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-mover-interpolation
+
+**Interpolate and complete mover commands** · `mission.mover-interpolation`
+
+Native mover execution must resolve movement and facing separately from actor relocation.
+
+- **JK2SP** · applies · Q3_Interface.cpp Blocked_Mover. MOVE and ROTATE interpolate position and angles, handle blocked travel and release the corresponding navigation and facing tasks. `game/Q3_Interface.cpp:Blocked_Mover`, `game/Q3_Interface.cpp:Q3_Lerp2Angles`, `game/Q3_Interface.cpp:Q3_Lerp2End`, `game/Q3_Interface.cpp:Q3_Lerp2Origin`, `game/Q3_Interface.cpp:Q3_Lerp2Pos`, `game/Q3_Interface.cpp:Q3_Lerp2Start`, `game/Q3_Interface.cpp:anglerCallback`, `game/Q3_Interface.cpp:moveAndRotateCallback`, `game/Q3_Interface.cpp:moverCallback`, `icarus/TaskManager.cpp:CTaskManager::Move`, `icarus/TaskManager.cpp:CTaskManager::Rotate`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Lerp2Pos. MOVE and ROTATE interpolate position and angles, handle blocked travel and release the corresponding navigation and facing tasks. `game/Q3_Interface.cpp:Blocked_Mover`, `game/Q3_Interface.cpp:CQuake3GameInterface::Lerp2Angles`, `game/Q3_Interface.cpp:CQuake3GameInterface::Lerp2Pos`, `game/Q3_Interface.cpp:Q3_Lerp2Origin`, `game/Q3_Interface.cpp:anglerCallback`, `game/Q3_Interface.cpp:moveAndRotateCallback`, `game/Q3_Interface.cpp:moverCallback`, `icarus/TaskManager.cpp:CTaskManager::Move`, `icarus/TaskManager.cpp:CTaskManager::Rotate`
+- **JK3MP** · applies · g_ICARUScb.c Blocked_Mover. MOVE and ROTATE interpolate position and angles, handle blocked travel and release the corresponding navigation and facing tasks. `game/g_ICARUScb.c:Blocked_Mover`, `game/g_ICARUScb.c:Q3_Lerp2Angles`, `game/g_ICARUScb.c:Q3_Lerp2End`, `game/g_ICARUScb.c:Q3_Lerp2Origin`, `game/g_ICARUScb.c:Q3_Lerp2Pos`, `game/g_ICARUScb.c:Q3_Lerp2Start`, `game/g_ICARUScb.c:anglerCallback`, `game/g_ICARUScb.c:moveAndRotateCallback`, `game/g_ICARUScb.c:moverCallback`, `icarus/Q3_Interface.cpp:Q3_Lerp2Angles`, `icarus/Q3_Interface.cpp:Q3_Lerp2End`, `icarus/Q3_Interface.cpp:Q3_Lerp2Origin`, `icarus/Q3_Interface.cpp:Q3_Lerp2Pos`, `icarus/Q3_Interface.cpp:Q3_Lerp2Start`, `icarus/TaskManager.cpp:CTaskManager::Move`, `icarus/TaskManager.cpp:CTaskManager::Rotate`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-named-task
+
+**Group and complete named ICARUS tasks** · `mission.named-task`
+
+ScriptThread execution is independent of task grouping and named completion.
+
+- **JK2SP** · applies · Sequencer.cpp ParseTask. Resolve declared tasks by name and route DO callbacks through the selected sequence. `icarus/Sequencer.cpp:CSequencer::AddTaskSequence`, `icarus/Sequencer.cpp:CSequencer::Callback`, `icarus/Sequencer.cpp:CSequencer::CheckDo`, `icarus/Sequencer.cpp:CSequencer::GetTaskSequence`, `icarus/Sequencer.cpp:CSequencer::ParseTask`, `icarus/TaskManager.cpp:CTaskGroup::Add`, `icarus/TaskManager.cpp:CTaskGroup::CTaskGroup`, `icarus/TaskManager.cpp:CTaskGroup::Init`, `icarus/TaskManager.cpp:CTaskGroup::MarkTaskComplete`, `icarus/TaskManager.cpp:CTaskGroup::SetGUID`, `icarus/TaskManager.cpp:CTaskGroup::~CTaskGroup`, `icarus/TaskManager.cpp:CTaskManager::AddTaskGroup`, `icarus/TaskManager.cpp:CTaskManager::GetTaskGroup@1`, `icarus/TaskManager.cpp:CTaskManager::GetTaskGroup@2`, `icarus/TaskManager.cpp:CTaskManager::MarkTask`, `icarus/taskmanager.h:GetParent`, `icarus/taskmanager.h:SetParent`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Sequencer.cpp ParseTask. Resolve declared tasks by name and route DO callbacks through the selected sequence. `icarus/Sequencer.cpp:CSequencer::AddTaskSequence`, `icarus/Sequencer.cpp:CSequencer::Callback`, `icarus/Sequencer.cpp:CSequencer::CheckDo`, `icarus/Sequencer.cpp:CSequencer::GetTaskSequence`, `icarus/Sequencer.cpp:CSequencer::ParseTask`, `icarus/TaskManager.cpp:CTaskGroup::Add`, `icarus/TaskManager.cpp:CTaskGroup::CTaskGroup`, `icarus/TaskManager.cpp:CTaskGroup::Init`, `icarus/TaskManager.cpp:CTaskGroup::MarkTaskComplete`, `icarus/TaskManager.cpp:CTaskGroup::SetGUID`, `icarus/TaskManager.cpp:CTaskGroup::~CTaskGroup`, `icarus/TaskManager.cpp:CTaskManager::AddTaskGroup`, `icarus/TaskManager.cpp:CTaskManager::GetTaskGroup@1`, `icarus/TaskManager.cpp:CTaskManager::GetTaskGroup@2`, `icarus/TaskManager.cpp:CTaskManager::MarkTask`, `icarus/taskmanager.h:GetParent`, `icarus/taskmanager.h:SetParent`
+- **JK3MP** · applies · Sequencer.cpp ParseTask. Resolve declared tasks by name and route DO callbacks through the selected sequence. `icarus/Sequencer.cpp:CSequencer::AddTaskSequence`, `icarus/Sequencer.cpp:CSequencer::Callback`, `icarus/Sequencer.cpp:CSequencer::CheckDo`, `icarus/Sequencer.cpp:CSequencer::GetTaskSequence`, `icarus/Sequencer.cpp:CSequencer::ParseTask`, `icarus/TaskManager.cpp:CTaskGroup::Add`, `icarus/TaskManager.cpp:CTaskGroup::CTaskGroup`, `icarus/TaskManager.cpp:CTaskGroup::Init`, `icarus/TaskManager.cpp:CTaskGroup::MarkTaskComplete`, `icarus/TaskManager.cpp:CTaskGroup::SetGUID`, `icarus/TaskManager.cpp:CTaskGroup::~CTaskGroup`, `icarus/TaskManager.cpp:CTaskManager::AddTaskGroup`, `icarus/TaskManager.cpp:CTaskManager::GetTaskGroup@1`, `icarus/TaskManager.cpp:CTaskManager::GetTaskGroup@2`, `icarus/TaskManager.cpp:CTaskManager::MarkTask`, `icarus/taskmanager.h:GetParent`, `icarus/taskmanager.h:SetParent`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-named-use
+
+**Invoke a named target as the script owner** · `mission.named-use`
+
+ActivateNamedTargets is distinct from suspending or inserting an AFFECT receiver.
+
+- **JK2SP** · applies · TaskManager.cpp Use. ICARUS USE resolves a target operand and issues activation as the script owner, including the SP walker handling where available. `icarus/TaskManager.cpp:CTaskManager::Use`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Use. ICARUS USE resolves a target operand and issues activation as the script owner, including the SP walker handling where available. `game/Q3_Interface.cpp:CQuake3GameInterface::Use`, `icarus/TaskManager.cpp:CTaskManager::Use`
+- **JK3MP** · applies · Q3_Interface.cpp Q3_Use. ICARUS USE resolves a target operand and issues activation as the script owner, including the SP walker handling where available. `icarus/Q3_Interface.cpp:Q3_Use`, `icarus/TaskManager.cpp:CTaskManager::Use`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-objective-reset
+
+**Clear the objective collection** · `mission.objective-reset`
+
+SetObjective normally addresses one objective rather than a full reset.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_ObjectiveClearAll. Clear objective state en masse apart from the display and completion operations. `game/Q3_Interface.cpp:Q3_ObjectiveClearAll`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Q3_ObjectiveClearAll. Clear objective state en masse apart from the display and completion operations. `game/Q3_Interface.cpp:Q3_ObjectiveClearAll`
+- **JK3MP** · excluded · multiplayer round state does not use this campaign progression decision.
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-player-lock
+
+**Gate player input and weapon access** · `mission.player-lock`
+
+idPlayer::Event_SetActor is distinct from presentation-only cinematic state.
+
+- **JK2SP** · applies · Q3_SetPlayerLocked and Q3_SetLockPlayerWeapons gate control separately. `game/Q3_Interface.cpp:Q3_SetLockPlayerWeapons`, `game/Q3_Interface.cpp:Q3_SetPlayerLocked`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_SetPlayerLocked and Q3_SetLockPlayerWeapons gate control separately. `game/Q3_Interface.cpp:Q3_SetLockPlayerWeapons`, `game/Q3_Interface.cpp:Q3_SetPlayerLocked`
+- **JK3MP** · excluded · server callback warns that Q3_SetLockPlayerWeapons is unsupported.
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-power-limits
+
+**Apply script Force ranks and prohibitions** · `mission.power-limits`
+
+Event_SetActor changes gameplay permissions independently of Force execution.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_SetForcePowerLevel. Set Force power ranks and restrictions on Force use, mind tricks or acrobatics. `game/Q3_Interface.cpp:Q3_SetForcePowerLevel`, `game/Q3_Interface.cpp:Q3_SetNoAcrobatics`, `game/Q3_Interface.cpp:Q3_SetNoForce`, `game/Q3_Interface.cpp:Q3_SetNoMindTrick`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Q3_SetNoAcrobatics. Set Force power ranks and restrictions on Force use, mind tricks or acrobatics. `game/Q3_Interface.cpp:Q3_SetNoAcrobatics`, `game/Q3_Interface.cpp:Q3_SetNoForce`, `game/Q3_Interface.cpp:Q3_SetNoMindTrick`
+- **JK3MP** · applies · g_ICARUScb.c Q3_SetForcePowerLevel. Set available power rank and actor movement or Force restrictions. `game/g_ICARUScb.c:Q3_SetForcePowerLevel`, `game/g_ICARUScb.c:Q3_SetNoAcrobatics`, `game/g_ICARUScb.c:Q3_SetNoForce`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-prisoner-count
+
+**Update prisoner progress on variable writes** · `mission.prisoner-count`
+
+Event_TestFloatVar does not establish objective-specific callbacks.
+
+- **JK2SP** · uncertain · check jk2sp script or game callbacks for PrisonerObjCheck.
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp PrisonerObjCheck. Update the prisoner objective counter on a matching script variable change. `game/Q3_Interface.cpp:CQuake3GameInterface::PrisonerObjCheck`
+- **JK3MP** · excluded · multiplayer round state does not use this campaign progression decision.
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-property-dispatch
+
+**Dispatch SET by property type** · `mission.property-dispatch`
+
+Q3Icarus and Event_SetActor route setter requests before domain-specific decisions.
+
+- **JK2SP** · applies · TaskManager.cpp SetCommand. SET resolves property and value operands and forwards the command to the game-side setter. `icarus/TaskManager.cpp:CTaskManager::SetCommand`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · TaskManager.cpp SetCommand. SET resolves property and value operands and forwards the command to the game-side setter. `icarus/TaskManager.cpp:CTaskManager::SetCommand`
+- **JK3MP** · applies · Q3_Interface.cpp Q3_Set. SET resolves property and value operands and forwards the command to the game-side setter. `icarus/Q3_Interface.cpp:Q3_Set`, `icarus/TaskManager.cpp:CTaskManager::SetCommand`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-random
+
+**Draw a random ICARUS operand** · `mission.random`
+
+Q3Icarus expression handling is distinct from conditional branch evaluation.
+
+- **JK2SP** · uncertain · check jk2sp script or game callbacks for Random.
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Random. Draw script-requested random values from the gameplay generator. `game/Q3_Interface.cpp:CQuake3GameInterface::Random`
+- **JK3MP** · uncertain · inspect the server script bridge for the Random decision.
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-render-flags
+
+**Set actor visibility and lighting policy** · `mission.render-flags`
+
+Event_SetScriptInvisible is distinct from broadcast, culling radius and additional lighting.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_SetMoreLight. Set broadcast, extra lighting and cinematic cull radius independently of gameplay targeting. `game/Q3_Interface.cpp:Q3_SetMoreLight`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Q3_SetBroadcast. Set broadcast, extra lighting and cinematic cull radius independently of gameplay targeting. `game/Q3_Interface.cpp:Q3_SetBroadcast`, `game/Q3_Interface.cpp:Q3_SetMoreLight`, `game/Q3_Interface.cpp:Q3_SetRenderCullRadius`
+- **JK3MP** · excluded · server callback warns that Q3_SetMoreLight is unsupported.
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-retarget
+
+**Rewrite entity targets and aliases** · `mission.retarget`
+
+FindActorTarget reads the namespace while retargeting changes it.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_SetPainTarget. Replace pain and removal recipients, trigger targets or lookup identity. `game/Q3_Interface.cpp:Q3_SetPainTarget`, `game/Q3_Interface.cpp:Q3_SetRemoveTarget`, `game/Q3_Interface.cpp:Q3_SetTarget`, `game/Q3_Interface.cpp:Q3_SetTarget2`, `game/Q3_Interface.cpp:Q3_SetTargetName`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Q3_SetPainTarget. Replace pain and removal recipients, trigger targets or lookup identity. `game/Q3_Interface.cpp:Q3_SetPainTarget`, `game/Q3_Interface.cpp:Q3_SetRemoveTarget`, `game/Q3_Interface.cpp:Q3_SetTarget`, `game/Q3_Interface.cpp:Q3_SetTarget2`, `game/Q3_Interface.cpp:Q3_SetTargetName`
+- **JK3MP** · applies · g_ICARUScb.c Q3_SetRemoveTarget. Replace a script recipient, removal target or lookup name. `game/g_ICARUScb.c:Q3_SetRemoveTarget`, `game/g_ICARUScb.c:Q3_SetTarget`, `game/g_ICARUScb.c:Q3_SetTargetName`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-roff-event
+
+**Dispatch MP ROFF notetrack cues** · `mission.roff-event`
+
+Campaign ROFF transforms and events do not prove a multiplayer callback.
+
+- **JK2SP** · uncertain · additional scope. Related source SP track cues under mission.roff, separate from the MP server callback.
+- **JK2MP** · applies · G_ROFF_NotetrackCallback interprets server track events separately from playback. `game/g_utils.c:G_ROFF_NotetrackCallback`
+- **JK3SP** · uncertain · additional scope. Related source SP track cues under mission.roff, separate from the MP server callback.
+- **JK3MP** · applies · G_ROFF_NotetrackCallback interprets server track events separately from playback. `game/g_utils.c:G_ROFF_NotetrackCallback`
+
+Discovery evidence in [retail first lifecycle](jkx-systems-source-inventory.md#retail-first-lifecycle).
+
+### Scope mission-script-association
+
+**Associate script owners with entities** · `mission.script-association`
+
+FindAffectReceiver performs lookup independently of interpreter registration lifetime.
+
+- **JK2SP** · applies · g_ICARUS.cpp ICARUS_AssociateEnt. Bind a game entity to the interpreter and maintain its association on removal. `game/g_ICARUS.cpp:ICARUS_AssociateEnt`, `game/g_ICARUS.cpp:ICARUS_LinkEntity`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp AssociateEntity. Bind a game entity to the interpreter and maintain its association on removal. `game/Q3_Interface.cpp:CQuake3GameInterface::AssociateEntity`, `game/Q3_Interface.cpp:CQuake3GameInterface::FreeEntity`, `game/Q3_Interface.cpp:CQuake3GameInterface::InitEntity`, `game/Q3_Interface.cpp:CQuake3GameInterface::ValidEntity`
+- **JK3MP** · applies · GameInterface.cpp ICARUS_AssociateEnt. Bind a game entity to the interpreter and maintain its association on removal. `icarus/GameInterface.cpp:ICARUS_AssociateEnt`, `icarus/GameInterface.cpp:ICARUS_LinkEntity`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-script-registry
+
+**Register and precache script dependencies** · `mission.script-registry`
+
+Q3Icarus resolves dependencies before ScriptRunner activation.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_ReadScript. Register and retrieve compiled scripts and precache dependencies before execution. `game/Q3_Interface.cpp:Q3_ReadScript`, `game/g_ICARUS.cpp:ICARUS_GetScript`, `game/g_ICARUS.cpp:ICARUS_InterrogateScript`, `game/g_ICARUS.cpp:ICARUS_PrecacheEnt`, `game/g_ICARUS.cpp:ICARUS_RegisterScript`, `game/g_ICARUS.cpp:ICARUS_Shutdown`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp RegisterScript. Register and retrieve compiled scripts and precache dependencies before execution. `game/Q3_Interface.cpp:CQuake3GameInterface::LoadFile`, `game/Q3_Interface.cpp:CQuake3GameInterface::MakeValidScriptName`, `game/Q3_Interface.cpp:CQuake3GameInterface::PrecacheEntity`, `game/Q3_Interface.cpp:CQuake3GameInterface::PrecacheFromSet`, `game/Q3_Interface.cpp:CQuake3GameInterface::PrecacheScript`, `game/Q3_Interface.cpp:CQuake3GameInterface::PrecacheSound`, `game/Q3_Interface.cpp:CQuake3GameInterface::RegisterScript`
+- **JK3MP** · applies · GameInterface.cpp ICARUS_GetIDForString. Register and retrieve compiled scripts and precache dependencies before execution. `icarus/GameInterface.cpp:ICARUS_GetIDForString`, `icarus/GameInterface.cpp:ICARUS_GetScript`, `icarus/GameInterface.cpp:ICARUS_Init`, `icarus/GameInterface.cpp:ICARUS_InterrogateScript`, `icarus/GameInterface.cpp:ICARUS_PrecacheEnt`, `icarus/GameInterface.cpp:ICARUS_RegisterScript`, `icarus/GameInterface.cpp:ICARUS_Shutdown`, `icarus/GameInterface.cpp:ICARUS_SoundPrecache`, `icarus/Q3_Interface.cpp:Interface_Init`, `icarus/Q3_Interface.cpp:Q3_ReadScript`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-sequence-dispatch
+
+**Execute nested sequences and restore continuations** · `mission.sequence-dispatch`
+
+Q3Icarus lowering and native threads separate nested runs from actor callback insertion.
+
+- **JK2SP** · applies · Sequencer.cpp ParseRun. Order commands in child sequences, route nested runs and restore the return sequence on completion. `icarus/Sequence.cpp:CSequence::AddChild`, `icarus/Sequence.cpp:CSequence::CSequence`, `icarus/Sequence.cpp:CSequence::Create`, `icarus/Sequence.cpp:CSequence::Delete`, `icarus/Sequence.cpp:CSequence::GetChild`, `icarus/Sequence.cpp:CSequence::HasChild`, `icarus/Sequence.cpp:CSequence::HasFlag`, `icarus/Sequence.cpp:CSequence::PopCommand`, `icarus/Sequence.cpp:CSequence::PushCommand`, `icarus/Sequence.cpp:CSequence::RemoveChild`, `icarus/Sequence.cpp:CSequence::RemoveFlag`, `icarus/Sequence.cpp:CSequence::SetFlag`, `icarus/Sequence.cpp:CSequence::SetParent`, `icarus/Sequence.cpp:CSequence::SetReturn`, `icarus/Sequence.cpp:CSequence::~CSequence`, `icarus/Sequencer.cpp:CSequencer::AddSequence@1`, `icarus/Sequencer.cpp:CSequencer::AddSequence@2`, `icarus/Sequencer.cpp:CSequencer::AddStream`, `icarus/Sequencer.cpp:CSequencer::CSequencer`, `icarus/Sequencer.cpp:CSequencer::CheckRun`, `icarus/Sequencer.cpp:CSequencer::Create`, `icarus/Sequencer.cpp:CSequencer::DeleteStream`, `icarus/Sequencer.cpp:CSequencer::DestroySequence`, `icarus/Sequencer.cpp:CSequencer::Free`, `icarus/Sequencer.cpp:CSequencer::GetSequence`, `icarus/Sequencer.cpp:CSequencer::Init`, `icarus/Sequencer.cpp:CSequencer::ParseRun`, `icarus/Sequencer.cpp:CSequencer::PopCommand`, `icarus/Sequencer.cpp:CSequencer::Prep`, `icarus/Sequencer.cpp:CSequencer::Prime`, `icarus/Sequencer.cpp:CSequencer::PushCommand`, `icarus/Sequencer.cpp:CSequencer::RemoveSequence`, `icarus/Sequencer.cpp:CSequencer::ReturnSequence`, `icarus/Sequencer.cpp:CSequencer::Route`, `icarus/Sequencer.cpp:CSequencer::~CSequencer`, `icarus/sequence.h:GetFlags`, `icarus/sequence.h:GetID`, `icarus/sequence.h:GetIterations`, `icarus/sequence.h:GetNumChildren`, `icarus/sequence.h:GetNumCommands`, `icarus/sequence.h:GetParent`, `icarus/sequence.h:GetReturn`, `icarus/sequence.h:SetFlags`, `icarus/sequence.h:SetID`, `icarus/sequence.h:SetIterations`, `icarus/sequence.h:SetOwner`, `icarus/sequencer.h:GetInterface`, `icarus/sequencer.h:GetOwner`, `icarus/sequencer.h:GetOwnerID`, `icarus/sequencer.h:GetTaskManager`, `icarus/sequencer.h:SetOwnerID`, `icarus/sequencer.h:SetTaskManager`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Sequencer.cpp ParseRun. Order commands in child sequences, route nested runs and restore the return sequence on completion. `game/Q3_Interface.cpp:CQuake3GameInterface::RunScript`, `icarus/IcarusImplementation.cpp:CIcarus::Run`, `icarus/IcarusImplementation.cpp:CIcarus::Update`, `icarus/Sequence.cpp:CSequence::AddChild`, `icarus/Sequence.cpp:CSequence::CSequence`, `icarus/Sequence.cpp:CSequence::Create`, `icarus/Sequence.cpp:CSequence::Delete`, `icarus/Sequence.cpp:CSequence::GetChildByID`, `icarus/Sequence.cpp:CSequence::GetChildByIndex`, `icarus/Sequence.cpp:CSequence::HasChild`, `icarus/Sequence.cpp:CSequence::HasFlag`, `icarus/Sequence.cpp:CSequence::PopCommand`, `icarus/Sequence.cpp:CSequence::PushCommand`, `icarus/Sequence.cpp:CSequence::RemoveChild`, `icarus/Sequence.cpp:CSequence::RemoveFlag`, `icarus/Sequence.cpp:CSequence::SetFlag`, `icarus/Sequence.cpp:CSequence::SetParent`, `icarus/Sequence.cpp:CSequence::SetReturn`, `icarus/Sequence.cpp:CSequence::~CSequence`, `icarus/Sequencer.cpp:CSequencer::AddSequence@1`, `icarus/Sequencer.cpp:CSequencer::AddSequence@2`, `icarus/Sequencer.cpp:CSequencer::AddStream`, `icarus/Sequencer.cpp:CSequencer::CSequencer`, `icarus/Sequencer.cpp:CSequencer::CheckRun`, `icarus/Sequencer.cpp:CSequencer::Create`, `icarus/Sequencer.cpp:CSequencer::DeleteStream`, `icarus/Sequencer.cpp:CSequencer::DestroySequence`, `icarus/Sequencer.cpp:CSequencer::Free`, `icarus/Sequencer.cpp:CSequencer::GetSequence`, `icarus/Sequencer.cpp:CSequencer::Init`, `icarus/Sequencer.cpp:CSequencer::ParseRun`, `icarus/Sequencer.cpp:CSequencer::PopCommand`, `icarus/Sequencer.cpp:CSequencer::Prep`, `icarus/Sequencer.cpp:CSequencer::Prime`, `icarus/Sequencer.cpp:CSequencer::PushCommand`, `icarus/Sequencer.cpp:CSequencer::RemoveSequence`, `icarus/Sequencer.cpp:CSequencer::ReturnSequence`, `icarus/Sequencer.cpp:CSequencer::Route`, `icarus/Sequencer.cpp:CSequencer::~CSequencer`, `icarus/sequence.h:GetFlags`, `icarus/sequence.h:GetID`, `icarus/sequence.h:GetIterations`, `icarus/sequence.h:GetNumChildren`, `icarus/sequence.h:GetNumCommands`, `icarus/sequence.h:GetParent`, `icarus/sequence.h:GetReturn`, `icarus/sequence.h:SetFlags`, `icarus/sequence.h:SetID`, `icarus/sequence.h:SetIterations`, `icarus/sequence.h:operator delete`, `icarus/sequence.h:operator new`, `icarus/sequencer.h:GetID`, `icarus/sequencer.h:GetOwnerID`, `icarus/sequencer.h:GetTaskManager`, `icarus/sequencer.h:SetOwnerID`, `icarus/sequencer.h:SetTaskManager`, `icarus/sequencer.h:operator delete`, `icarus/sequencer.h:operator new`
+- **JK3MP** · applies · Sequencer.cpp ParseRun. Order commands in child sequences, route nested runs and restore the return sequence on completion. `icarus/Sequence.cpp:CSequence::AddChild`, `icarus/Sequence.cpp:CSequence::CSequence`, `icarus/Sequence.cpp:CSequence::Create`, `icarus/Sequence.cpp:CSequence::Delete`, `icarus/Sequence.cpp:CSequence::GetChildByIndex`, `icarus/Sequence.cpp:CSequence::HasChild`, `icarus/Sequence.cpp:CSequence::HasFlag`, `icarus/Sequence.cpp:CSequence::PopCommand`, `icarus/Sequence.cpp:CSequence::PushCommand`, `icarus/Sequence.cpp:CSequence::RemoveChild`, `icarus/Sequence.cpp:CSequence::RemoveFlag`, `icarus/Sequence.cpp:CSequence::SetFlag`, `icarus/Sequence.cpp:CSequence::SetParent`, `icarus/Sequence.cpp:CSequence::SetReturn`, `icarus/Sequence.cpp:CSequence::~CSequence`, `icarus/Sequencer.cpp:CSequencer::AddSequence@1`, `icarus/Sequencer.cpp:CSequencer::AddSequence@2`, `icarus/Sequencer.cpp:CSequencer::AddStream`, `icarus/Sequencer.cpp:CSequencer::CSequencer`, `icarus/Sequencer.cpp:CSequencer::CheckRun`, `icarus/Sequencer.cpp:CSequencer::Create`, `icarus/Sequencer.cpp:CSequencer::DeleteStream`, `icarus/Sequencer.cpp:CSequencer::DestroySequence`, `icarus/Sequencer.cpp:CSequencer::Free`, `icarus/Sequencer.cpp:CSequencer::GetSequence`, `icarus/Sequencer.cpp:CSequencer::Init`, `icarus/Sequencer.cpp:CSequencer::ParseRun`, `icarus/Sequencer.cpp:CSequencer::PopCommand`, `icarus/Sequencer.cpp:CSequencer::Prep`, `icarus/Sequencer.cpp:CSequencer::Prime`, `icarus/Sequencer.cpp:CSequencer::PushCommand`, `icarus/Sequencer.cpp:CSequencer::RemoveSequence`, `icarus/Sequencer.cpp:CSequencer::ReturnSequence`, `icarus/Sequencer.cpp:CSequencer::Route`, `icarus/Sequencer.cpp:CSequencer::~CSequencer`, `icarus/sequence.h:GetFlags`, `icarus/sequence.h:GetID`, `icarus/sequence.h:GetIterations`, `icarus/sequence.h:GetNumChildren`, `icarus/sequence.h:GetNumCommands`, `icarus/sequence.h:GetParent`, `icarus/sequence.h:GetReturn`, `icarus/sequence.h:SetFlags`, `icarus/sequence.h:SetID`, `icarus/sequence.h:SetIterations`, `icarus/sequence.h:SetOwner`, `icarus/sequence.h:operator delete`, `icarus/sequence.h:operator new`, `icarus/sequencer.h:GetInterface`, `icarus/sequencer.h:GetOwner`, `icarus/sequencer.h:GetOwnerID`, `icarus/sequencer.h:GetTaskManager`, `icarus/sequencer.h:SetOwnerID`, `icarus/sequencer.h:SetTaskManager`, `icarus/sequencer.h:operator delete`, `icarus/sequencer.h:operator new`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-sequence-flush
+
+**Flush queued sequences** · `mission.sequence-flush`
+
+FlushActorCallbacks is also relevant outside the cinematic skip route.
+
+- **JK2SP** · applies · Sequencer.cpp CheckFlush. Process an explicit ID_FLUSH by dropping pending sequences. `icarus/Sequencer.cpp:CSequencer::CheckFlush`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Sequencer.cpp CheckFlush. Process an explicit ID_FLUSH by dropping pending sequences. `icarus/Sequencer.cpp:CSequencer::CheckFlush`
+- **JK3MP** · applies · Sequencer.cpp CheckFlush. Process an explicit ID_FLUSH by dropping pending sequences. `icarus/Sequencer.cpp:CSequencer::CheckFlush`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-server-aggression
+
+**Write MP NPC aggression** · `mission.server-aggression`
+
+Event_SetActor campaign aggression has separate scope and explicit MP exclusion.
+
+- **JK2SP** · uncertain · additional scope. See mission.actor-stats via Q3_SetAggression.
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · uncertain · additional scope. See mission.actor-stats via Q3_SetAggression.
+- **JK3MP** · applies · g_ICARUScb.c Q3_SetAggression. Server script setter overrides combat aggression in NPC stats. `game/g_ICARUScb.c:Q3_SetAggression`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-server-variables
+
+**Resolve server script variables** · `mission.server-variables`
+
+Event_FloatVar belongs to campaign scripting, outside the server game bridge.
+
+- **JK2SP** · uncertain · additional scope. See mission.variables via Q3_DeclareVariable.
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · uncertain · additional scope. See mission.variables via Q3_DeclareVariable.
+- **JK3MP** · applies · g_ICARUScb.c Q3_GetFloat. Propagate typed ICARUS values through the server register and game callback path. `game/g_ICARUScb.c:Q3_GameSideCheckStringCounterIncrement`, `game/g_ICARUScb.c:Q3_GetFloat`, `game/g_ICARUScb.c:Q3_GetString`, `game/g_ICARUScb.c:Q3_GetVector`, `icarus/Q3_Interface.cpp:Q3_CheckStringCounterIncrement`, `icarus/Q3_Interface.cpp:Q3_GetFloat`, `icarus/Q3_Interface.cpp:Q3_GetString`, `icarus/Q3_Interface.cpp:Q3_GetVector`, `icarus/Q3_Interface.cpp:Q3_SetVar`, `icarus/Q3_Registers.cpp:Q3_DeclareVariable`, `icarus/Q3_Registers.cpp:Q3_FreeVariable`, `icarus/Q3_Registers.cpp:Q3_GetFloatVariable`, `icarus/Q3_Registers.cpp:Q3_GetStringVariable`, `icarus/Q3_Registers.cpp:Q3_GetVectorVariable`, `icarus/Q3_Registers.cpp:Q3_InitVariables`, `icarus/Q3_Registers.cpp:Q3_SetFloatVariable`, `icarus/Q3_Registers.cpp:Q3_SetStringVariable`, `icarus/Q3_Registers.cpp:Q3_SetVectorVariable`, `icarus/Q3_Registers.cpp:Q3_VariableDeclared`, `icarus/TaskManager.cpp:CTaskManager::Check`, `icarus/TaskManager.cpp:CTaskManager::DeclareVariable`, `icarus/TaskManager.cpp:CTaskManager::FreeVariable`, `icarus/TaskManager.cpp:CTaskManager::Get`, `icarus/TaskManager.cpp:CTaskManager::GetFloat`, `icarus/TaskManager.cpp:CTaskManager::GetVector`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-speech-policy
+
+**Apply actor speech permissions** · `mission.speech-policy`
+
+PlayCombatVoice consumes speech policy separately from squad cooldowns.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_SetAlertTalk. Enable or suppress alert chatter, combat speech, greetings and responses per actor before squad debouncing. `game/Q3_Interface.cpp:Q3_SetAlertTalk`, `game/Q3_Interface.cpp:Q3_SetCombatTalk`, `game/Q3_Interface.cpp:Q3_SetGreetAllies`, `game/Q3_Interface.cpp:Q3_SetNoResponse`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Q3_SetAlertTalk. Enable or suppress alert chatter, combat speech, greetings and responses per actor before squad debouncing. `game/Q3_Interface.cpp:Q3_SetAlertTalk`, `game/Q3_Interface.cpp:Q3_SetCombatTalk`, `game/Q3_Interface.cpp:Q3_SetGreetAllies`, `game/Q3_Interface.cpp:Q3_SetNoResponse`
+- **JK3MP** · applies · g_ICARUScb.c Q3_SetAlertTalk. Enable or suppress alert chatter, combat speech, greetings and responses per actor before squad debouncing. `game/g_ICARUScb.c:Q3_SetAlertTalk`, `game/g_ICARUScb.c:Q3_SetCombatTalk`, `game/g_ICARUScb.c:Q3_SetGreetAllies`, `game/g_ICARUScb.c:Q3_SetNoResponse`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-squad-permission
+
+**Change script permission to join groups** · `mission.squad-permission`
+
+CombatSquad handles eligibility before tactical membership refresh.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_SetNoGroups. Apply the Outcast SCF_NO_GROUPS flag without inferring the Academy Hazard troop controller. `game/Q3_Interface.cpp:Q3_SetNoGroups`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · uncertain · additional scope. Related source Q3_SetNoGroups via npc.specialist-troop. Membership recomputation is a distinct consequence.
+- **JK3MP** · excluded · server callback warns that Q3_SetNoGroups is unsupported.
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-subtitle-policy
+
+**Override subtitle permission** · `mission.subtitle-policy`
+
+Dialogue cue lifetime is independent of per-actor subtitle policy.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_SetUseSubtitles. Override the actor subtitle policy before deciding whether to show a cue. `game/Q3_Interface.cpp:Q3_SetUseSubtitles`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Q3_SetUseSubtitles. Override the actor subtitle policy before deciding whether to show a cue. `game/Q3_Interface.cpp:Q3_SetUseSubtitles`
+- **JK3MP** · excluded · server callback warns that Q3_SetUseSubtitles is unsupported.
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-task-dispatch
+
+**Schedule and retire individual script commands** · `mission.task-dispatch`
+
+Q4 thread execution is the comparison point for per-command callbacks, apart from named task groups.
+
+- **JK2SP** · applies · TaskManager.cpp Update. Queue executable commands under their task IDs, run the current task and deliver its callback to the sequencer. `icarus/TaskManager.cpp:CTask::CTask`, `icarus/TaskManager.cpp:CTask::Create`, `icarus/TaskManager.cpp:CTask::Free`, `icarus/TaskManager.cpp:CTask::~CTask`, `icarus/TaskManager.cpp:CTaskManager::CTaskManager`, `icarus/TaskManager.cpp:CTaskManager::CallbackCommand`, `icarus/TaskManager.cpp:CTaskManager::Create`, `icarus/TaskManager.cpp:CTaskManager::Free`, `icarus/TaskManager.cpp:CTaskManager::GetCurrentTask`, `icarus/TaskManager.cpp:CTaskManager::Init`, `icarus/TaskManager.cpp:CTaskManager::IsRunning`, `icarus/TaskManager.cpp:CTaskManager::PopTask`, `icarus/TaskManager.cpp:CTaskManager::PushTask`, `icarus/TaskManager.cpp:CTaskManager::Update`, `icarus/TaskManager.cpp:CTaskManager::~CTaskManager`, `icarus/taskmanager.h:GetGUID@1`, `icarus/taskmanager.h:GetGUID@2`, `icarus/taskmanager.h:GetID`, `icarus/taskmanager.h:SetBlock`, `icarus/taskmanager.h:SetGUID`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · TaskManager.cpp Update. Queue executable commands under their task IDs, run the current task and deliver its callback to the sequencer. `icarus/TaskManager.cpp:CTask::CTask`, `icarus/TaskManager.cpp:CTask::Create`, `icarus/TaskManager.cpp:CTask::Free`, `icarus/TaskManager.cpp:CTask::~CTask`, `icarus/TaskManager.cpp:CTaskManager::CTaskManager`, `icarus/TaskManager.cpp:CTaskManager::CallbackCommand`, `icarus/TaskManager.cpp:CTaskManager::Create`, `icarus/TaskManager.cpp:CTaskManager::Free`, `icarus/TaskManager.cpp:CTaskManager::GetCurrentTask`, `icarus/TaskManager.cpp:CTaskManager::GetID`, `icarus/TaskManager.cpp:CTaskManager::Init`, `icarus/TaskManager.cpp:CTaskManager::PopTask`, `icarus/TaskManager.cpp:CTaskManager::PushTask`, `icarus/TaskManager.cpp:CTaskManager::Update`, `icarus/TaskManager.cpp:CTaskManager::~CTaskManager`, `icarus/taskmanager.h:GetGUID@1`, `icarus/taskmanager.h:GetGUID@2`, `icarus/taskmanager.h:GetID`, `icarus/taskmanager.h:IsResident`, `icarus/taskmanager.h:IsRunning`, `icarus/taskmanager.h:SetBlock`, `icarus/taskmanager.h:SetGUID`, `icarus/taskmanager.h:operator delete@1`, `icarus/taskmanager.h:operator delete@2`, `icarus/taskmanager.h:operator delete@3`, `icarus/taskmanager.h:operator new@1`, `icarus/taskmanager.h:operator new@2`, `icarus/taskmanager.h:operator new@3`
+- **JK3MP** · applies · TaskManager.cpp Update. Queue executable commands under their task IDs, run the current task and deliver its callback to the sequencer. `icarus/TaskManager.cpp:CTask::CTask`, `icarus/TaskManager.cpp:CTask::Create`, `icarus/TaskManager.cpp:CTask::Free`, `icarus/TaskManager.cpp:CTask::~CTask`, `icarus/TaskManager.cpp:CTaskManager::CTaskManager`, `icarus/TaskManager.cpp:CTaskManager::CallbackCommand`, `icarus/TaskManager.cpp:CTaskManager::Create`, `icarus/TaskManager.cpp:CTaskManager::Free`, `icarus/TaskManager.cpp:CTaskManager::GetCurrentTask`, `icarus/TaskManager.cpp:CTaskManager::Init`, `icarus/TaskManager.cpp:CTaskManager::IsRunning`, `icarus/TaskManager.cpp:CTaskManager::PopTask`, `icarus/TaskManager.cpp:CTaskManager::PushTask`, `icarus/TaskManager.cpp:CTaskManager::Update`, `icarus/TaskManager.cpp:CTaskManager::~CTaskManager`, `icarus/taskmanager.h:GetGUID@1`, `icarus/taskmanager.h:GetGUID@2`, `icarus/taskmanager.h:GetID`, `icarus/taskmanager.h:SetBlock`, `icarus/taskmanager.h:SetGUID`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-text-display
+
+**Send scripted text and select colors** · `mission.text-display`
+
+Objective presentation and voice cues do not account for arbitrary center or scroll text.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_CenterPrint. Send centered or scrolling messages and select separate script text colors. `game/Q3_Interface.cpp:Q3_CenterPrint`, `game/Q3_Interface.cpp:Q3_LCARSText`, `game/Q3_Interface.cpp:Q3_ScrollText`, `game/Q3_Interface.cpp:Q3_SetCaptionTextColor`, `game/Q3_Interface.cpp:Q3_SetCenterTextColor`, `game/Q3_Interface.cpp:Q3_SetScrollTextColor`, `game/Q3_Interface.cpp:SetTextColor`, `icarus/TaskManager.cpp:CTaskManager::Print`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp CenterPrint. Send centered or scrolling messages and select separate script text colors. `game/Q3_Interface.cpp:CQuake3GameInterface::CenterPrint`, `game/Q3_Interface.cpp:Q3_LCARSText`, `game/Q3_Interface.cpp:Q3_ScrollText`, `game/Q3_Interface.cpp:Q3_SetCaptionTextColor`, `game/Q3_Interface.cpp:Q3_SetCenterTextColor`, `game/Q3_Interface.cpp:Q3_SetScrollTextColor`, `game/Q3_Interface.cpp:SetTextColor`, `icarus/TaskManager.cpp:CTaskManager::Print`
+- **JK3MP** · applies · Q3_CenterPrint sends cp. Scroll and color operations remain separate. `icarus/Q3_Interface.cpp:Q3_CenterPrint`, `icarus/TaskManager.cpp:CTaskManager::Print`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+### Scope mission-time-scale
+
+**Scale scripted time** · `mission.time-scale`
+
+ScriptRunner deadlines alone do not account for scaling the simulation clock.
+
+- **JK2SP** · applies · Q3_Interface.cpp Q3_SetTimeScale. Change the game time scale during scripted execution. `game/Q3_Interface.cpp:Q3_SetTimeScale`
+- **JK2MP** · excluded · Outcast MP uses player and bot commands without an ICARUS game interface.
+- **JK3SP** · applies · Q3_Interface.cpp Q3_SetTimeScale. Change the game time scale during scripted execution. `game/Q3_Interface.cpp:Q3_SetTimeScale`
+- **JK3MP** · applies · g_ICARUScb.c Q3_SetTimeScale. Set the simulation timescale through script. `game/g_ICARUScb.c:Q3_SetTimeScale`
+
+Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
