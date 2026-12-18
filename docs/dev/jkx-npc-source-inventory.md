@@ -1296,3 +1296,343 @@ Discovery evidence in [native npc context discovery](jkx-npc-source-inventory.md
 ## JKX reverse discovery of companion and seeker targeting
 
 [FindEnemy](../../src/game/jkx/jk3sp/ai/Seeker.cpp "jkxSeeker::FindEnemy") compares squared 3D distances with a strict less-than test. Academy Seeker_FindEnemy uses horizontal distance and replaces on ties. Test two visible enemies with different elevations and a second pair at equal horizontal range. This affects target choice independently of navigation. The campaign NPC path is distinct from the multiplayer device. The [reverse register](../../tools/jkx/sourcemap.json) also separates the scout arrival decision from the delay before scouting.
+
+## JKX reverse scope
+
+### Reverse npc-boba-flame
+
+**Sustain flame attacks and apply damage** · `npc.boba-flame`
+
+Tactical selection and escape belong to npc.specialist-bounty. Here the torso hold, trace cadence and target damage persist after selection. JKX throttles sweeps to 100 ms.
+
+- **JK2SP** · excluded · Outcast SP has no Boba Fett combat class or corresponding AI_Jedi fallback.
+- **JK2MP** · excluded · Outcast MP has no Boba Fett NPC combat dispatcher.
+- **JK3SP** · applies · Boba_Tactics and Boba_Flee sustain close attacks and release the flame loop. `game/AI_BobaFett.cpp:Boba_DoFlameThrower`, `game/AI_BobaFett.cpp:Boba_FireFlameThrower`, `game/AI_BobaFett.cpp:Boba_StopFlameThrower`
+- **JK3MP** · applies · Boba_FireDecide uses close range and FOV or a running flame timer. The server draws 20 to 30 damage. `game/NPC_AI_Jedi.c:Boba_FireDecide`, `game/NPC_AI_Jedi.c:Boba_DoFlameThrower`, `game/NPC_AI_Jedi.c:Boba_FireFlameThrower`
+
+JKX caller evidence in `reverseDiscovery` under `npc.boba-flame` covers `jk3sp`.
+
+### Reverse npc-boba-knockdown
+
+**Resist knockdown or select a directional evasion** · `npc.boba-knockdown`
+
+A successful resistance can preserve push momentum. JKX chooses roll or flip only after the external impulse and restores the crouch hull if pose acquisition fails.
+
+- **JK2SP** · excluded · Outcast SP has no Boba Fett combat class or corresponding AI_Jedi fallback.
+- **JK2MP** · excluded · Outcast MP has no Boba Fett NPC combat dispatcher.
+- **JK3SP** · applies · The saber Force-knockdown path checks flight and directional evasion before allowing a fall. `game/wp_saber.cpp:WP_ForceKnockdown`, `game/AI_BobaFett.cpp:Boba_StopKnockdown`
+- **JK3MP** · excluded · NPC_AI_Jedi defines Boba_StopKnockdown but no codemp caller invokes it. Boba_FireDecide does not establish a knockdown path.
+
+JKX caller evidence in `reverseDiscovery` under `npc.boba-knockdown` covers `jk3sp`.
+
+### Reverse npc-boba-survival
+
+**Keep Boba alive and extend early escape windows** · `npc.boba-survival`
+
+Preserve the lethal damage floor and encounter-count bonus separately from ordinary pursuit and escape selection in npc.specialist-bounty.
+
+- **JK2SP** · excluded · Outcast SP has no Boba Fett combat class or corresponding AI_Jedi fallback.
+- **JK2MP** · excluded · Outcast MP has no Boba Fett NPC combat dispatcher.
+- **JK3SP** · applies · Spawn sets FL_UNDYING. Boba_Update adds one second of surrender time per encounter short of six. `game/NPC_spawn.cpp:NPC_SetMiscDefaultData`, `game/g_combat.cpp:G_Damage`, `game/AI_BobaFett.cpp:Boba_Update`
+- **JK3MP** · excluded · NPC_SetMiscDefaultData grants levitation and script flags but lacks the SP undying flag and serial retreat bonus.
+
+JKX caller evidence in `reverseDiscovery` under `npc.boba-survival` covers `jk3sp`.
+
+### Reverse npc-footstep-alert
+
+**Emit AI sound and sight alerts on footfalls** · `npc.footstep-alert`
+
+player.stride owns audible steps and npc.alert-pool ranks existing events. Emission chooses alert sense and severity from locomotion and immersion. Check Academy-only low-level notices independently.
+
+- **JK2SP** · applies · Running, ladder and water steps emit campaign alerts with depth-specific sound and sight significance. `game/bg_pmove.cpp:PM_Footsteps`
+- **JK2MP** · excluded · Outcast predictable footsteps and bot hearing do not implement the SP sight and sound alert pair.
+- **JK3SP** · applies · The Academy SP footstep path also emits short-range minor alerts and passes additional sound policy flags. `game/bg_pmove.cpp:PM_Footsteps`
+- **JK3MP** · excluded · Server footstep events do not directly emit the campaign AddSoundEvent and AddSightEvent pair.
+
+JKX caller evidence in `reverseDiscovery` under `npc.footstep-alert` covers `jk2sp`, `jk3sp`.
+
+### Reverse npc-hazard-throw
+
+**Resist Force throws and choose stumble direction** · `npc.hazard-throw`
+
+The living Hazard trooper intercepts ForceThrow before ordinary knockback. The direction uses front alignment and push versus pull at rank three. Boba has separate resistance.
+
+- **JK2SP** · excluded · Outcast ForceThrow has no Hazard receiver.
+- **JK2MP** · excluded · Outcast MP applies player Force interactions without Hazard NPCs.
+- **JK3SP** · applies · Living Hazard targets leave the generic throw loop after the dedicated response. `game/wp_saber.cpp:ForceThrow`, `game/wp_saber.cpp:WP_ForceThrowHazardTrooper`
+- **JK3MP** · excluded · The codemp Force path has no WP_ForceThrowHazardTrooper receiver.
+
+JKX caller evidence in `reverseDiscovery` under `npc.hazard-throw` covers `jk3sp`.
+
+### Reverse npc-howler-contact
+
+**Resolve Howler attack contacts** · `npc.howler-contact`
+
+Keep attack selection under npc.specialist-howler. Contact decides which victim is struck by a timed bite or tongue trace. JKX requires both tongue joints and rejects same-species hits.
+
+- **JK2SP** · applies · The older Howler attacks the current enemy with a timed five-damage trace. `game/AI_Howler.cpp:Howler_Attack`, `game/AI_Howler.cpp:Howler_TryDamage`
+- **JK2MP** · excluded · Outcast MP has no Howler AI or timed creature contact.
+- **JK3SP** · applies · The attack and downed-target paths test separate forward and extended tongue segments. `game/AI_Howler.cpp:Howler_Attack`, `game/AI_Howler.cpp:Howler_TryDamage`, `game/AI_Howler.cpp:Howler_Combat`
+- **JK3MP** · applies · The server NPC attacks its enemy with the older five-damage path without the Academy SP tongue branch. `game/NPC_AI_Howler.c:Howler_Attack`, `game/NPC_AI_Howler.c:Howler_TryDamage`
+
+JKX caller evidence in `reverseDiscovery` under `npc.howler-contact` covers `jk3sp`.
+
+### Reverse npc-howler-pain
+
+**Interrupt Howler attacks and choose a pain response** · `npc.howler-pain`
+
+Unlike npc.howler-pursuit or ordinary npc.pain, this callback decides whether to cancel an attack, grant immunity or change the creature temperament.
+
+- **JK2SP** · applies · Hits of at least ten remove attacking and set 2900 ms of pain. `game/NPC_spawn.cpp:NPC_PainFunc`, `game/AI_Howler.cpp:NPC_Howler_Pain`
+- **JK2MP** · excluded · Outcast MP lacks a Howler pain callback.
+- **JK3SP** · applies · Berserk, low health and escape decisions alter the reaction and interrupt the active howl. `game/NPC_spawn.cpp:NPC_PainFunc`, `game/AI_Howler.cpp:NPC_Howler_Pain`
+- **JK3MP** · applies · The server registers the ten-damage, 2900 ms reaction rather than the SP temperament branches. `game/NPC_spawn.c:NPC_PainFunc`, `game/NPC_AI_Howler.c:NPC_Howler_Pain`
+
+JKX caller evidence in `reverseDiscovery` under `npc.howler-pain` covers `jk3sp`.
+
+### Reverse npc-howler-sonic
+
+**Apply radial howl damage and sonic holds** · `npc.howler-sonic`
+
+The radius, inner damage zone, victim hold and interruption cleanup are observable after npc.specialist-howler chooses an attack.
+
+- **JK2SP** · excluded · Howler_Attack only invokes contact damage.
+- **JK2MP** · excluded · Outcast MP has no Howler attacks.
+- **JK3SP** · applies · The SP attack excludes other Howlers, damages the inner zone and interrupts its sound on pain. `game/AI_Howler.cpp:Howler_Howl`, `game/AI_Howler.cpp:Howler_Attack`, `game/AI_Howler.cpp:NPC_Howler_Pain`
+- **JK3MP** · excluded · NPC_AI_Howler only runs the contact attack and has no radial howl.
+
+JKX caller evidence in `reverseDiscovery` under `npc.howler-sonic` covers `jk3sp`.
+
+### Reverse npc-howler-voice
+
+**Schedule idle and combat Howler calls** · `npc.howler-voice`
+
+Chatter and the damaging sonic attack have separate deadlines. JKX reserves the voice channel while the howl owns it.
+
+- **JK2SP** · excluded · NPC_BSHowler_Default has no dedicated speaking timer.
+- **JK2MP** · excluded · Outcast MP lacks a Howler voice dispatcher.
+- **JK3SP** · applies · Movement and combat context choose sounds and speaking intervals. `game/AI_Howler.cpp:NPC_BSHowler_Default`, `game/AI_Howler.cpp:Howler_ClearTimers`
+- **JK3MP** · excluded · The codemp Howler dispatcher lacks the SP speaking timer.
+
+JKX caller evidence in `reverseDiscovery` under `npc.howler-voice` covers `jk3sp`.
+
+### Reverse npc-jet-cycle
+
+**Start powered flight and gate repeat activation** · `npc.jet-cycle`
+
+Own recharge admission and flight duration here. Keep forced shutdown under npc.mp-flight-stop and ordinary tactical mode choice under npc.specialist-rocket and npc.specialist-bounty.
+
+- **JK2SP** · excluded · Outcast SP has no Boba Fett combat class or corresponding AI_Jedi fallback.
+- **JK2MP** · excluded · Outcast MP has no Boba Fett NPC combat dispatcher.
+- **JK3SP** · applies · Rocket troopers receive indefinite pack time while Boba receives a 3 to 10 second window. Both reset recharge on stop. `game/AI_RocketTrooper.cpp:RT_FlyStart`, `game/AI_BobaFett.cpp:Boba_FlyStart`, `game/AI_RocketTrooper.cpp:RT_FlyStop`, `game/AI_BobaFett.cpp:Boba_FlyStop`
+- **JK3MP** · applies · Boba alone starts timed flight subject to jetRecharge. Death clears gravity overrides. `game/NPC_AI_Jedi.c:Boba_FireDecide`, `game/NPC_AI_Jedi.c:Boba_FlyStart`, `game/NPC_AI_Jedi.c:Boba_FlyStop`
+
+JKX caller evidence in `reverseDiscovery` under `npc.jet-cycle` covers `jk3sp`.
+
+### Reverse npc-jet-jump
+
+**Check a jet-assisted chase jump** · `npc.jet-jump`
+
+The jump probe decides whether to attempt a crossing before flight begins. Ordinary Jedi chase and Howler launch policies do not cover the jet-specific reach.
+
+- **JK2SP** · excluded · Outcast SP has no Boba Fett combat class or corresponding AI_Jedi fallback.
+- **JK2MP** · excluded · Outcast MP has no Boba Fett NPC combat dispatcher.
+- **JK3SP** · applies · The two goal overloads default to 1200 horizontal units for rocket troopers and 750 otherwise before the shared launch test. `game/NPC_move.cpp:NPC_TryJump@1`, `game/NPC_move.cpp:NPC_TryJump@2`, `game/NPC_move.cpp:NPC_TryJump@3`, `game/AI_BobaFett.cpp:Boba_DoSniper`, `game/AI_BobaFett.cpp:Boba_Flee`
+- **JK3MP** · applies · Boba has separate chase-jump branches in the Jedi server controller. The SP rocket-trooper distance split does not follow from these. `game/NPC_AI_Jedi.c:Jedi_TryJump`
+
+JKX caller evidence in `reverseDiscovery` under `npc.jet-jump` covers `jk3sp`.
+
+### Reverse npc-mouse-death
+
+**Place the mouse droid death effect and sound** · `npc.mouse-death` → `presentation.npc-death-effects`
+
+DeathFX already belongs to presentation.npc-death-effects. JKX also clears control, collision and aliases before notifying an authored respawn target. That lifecycle work does not establish a retail respawn rule.
+
+- **JK2SP** · applies · The mouse death effect is twenty units below the actor, with a matching death sound. `game/g_combat.cpp:DeathFX`, `game/g_combat.cpp:player_die`
+- **JK2MP** · excluded · Outcast MP has no mechanical NPC death dispatcher.
+- **JK3SP** · applies · Mouse destruction uses the same class-specific downward offset and death cue. `game/g_combat.cpp:DeathFX`, `game/g_combat.cpp:player_die`
+- **JK3MP** · applies · The server emits the mouse effect and sound from the entity death path. `game/g_combat.c:DeathFX`, `game/g_combat.c:player_die`
+
+JKX caller evidence in `reverseDiscovery` under `npc.mouse-death` covers `jk2sp`.
+
+### Reverse npc-mouse-motor
+
+**Drive the mouse motor loop from movement input** · `npc.mouse-motor`
+
+Motor playback follows travel intent even when blocked, distinct from patrol and tread contact. JKX handles reverse camera input and excludes turning alone.
+
+- **JK2SP** · applies · Movement commands toggle the mouse travel loop. `game/g_active.cpp:G_CheckMovingLoopingSounds`, `game/g_active.cpp:ClientThink_real`
+- **JK2MP** · excluded · Outcast MP lacks the mouse movement sound switch.
+- **JK3SP** · applies · The mouse movement loop is selected independently from droid patrol. `game/g_active.cpp:G_CheckMovingLoopingSounds`, `game/g_active.cpp:ClientThink_real`
+- **JK3MP** · applies · Server commands drive the CLASS_MOUSE loop even without script possession. `game/g_active.c:G_CheckMovingLoopingSounds`, `game/g_active.c:ClientThink_real`
+
+JKX caller evidence in `reverseDiscovery` under `npc.mouse-motor` covers `jk2sp`.
+
+### Reverse npc-mouse-remote
+
+**Steer a remotely controlled actor and release its view** · `npc.mouse-remote` → `mission.remote-view`
+
+The mouse motor delta and return to patrol implement the steer and restore outcomes of mission.remote-view. Academy campaign applicability does not establish a converted Academy mouse.
+
+- **JK2SP** · applies · View ownership redirects actor control and releases the private view. `game/g_active.cpp:G_SetViewEntity`, `game/g_active.cpp:ClientThink`, `game/g_active.cpp:G_ClearViewEntity`
+- **JK2MP** · excluded · Outcast MP has no campaign remote actor control.
+- **JK3SP** · applies · The campaign also routes remote input through the controlled view entity. `game/g_active.cpp:G_SetViewEntity`, `game/g_active.cpp:ClientThink`, `game/g_active.cpp:G_ClearViewEntity`
+- **JK3MP** · excluded · Q3_SetViewEntity explicitly warns that MP view control is unsupported.
+
+JKX caller evidence in `reverseDiscovery` under `npc.mouse-remote` covers `jk2sp`.
+
+### Reverse npc-opponent-memory
+
+**Remember the local player opponent after damage** · `npc.opponent-memory`
+
+The player damage relationship feeds follower and surrender selection independently of NPC G_SetEnemy replacement. JKX stores a spawn identity rather than a raw entity pointer.
+
+- **JK2SP** · applies · Incoming and outgoing hostile damage update player enemy identity with saber and relationship exceptions. `game/g_combat.cpp:G_Damage`
+- **JK2MP** · excluded · MP death attribution lacks the local campaign opponent and its follower consumers.
+- **JK3SP** · applies · The campaign keeps an existing saber opponent over an unrelated shooter under the protected conditions. `game/g_combat.cpp:G_Damage`
+- **JK3MP** · excluded · Server last-attacker tracking is not campaign player-opponent memory.
+
+JKX caller evidence in `reverseDiscovery` under `npc.opponent-memory` covers `jk2sp`, `jk3sp`.
+
+### Reverse npc-portable-deploy
+
+**Initialize a deployed portable sentry** · `npc.portable-deploy`
+
+This concerns initial ammunition, damageability and collision once a sentry exists. Keep placement, rejection and inventory consumption in weapon.sentry and target selection in npc.portable-target. JKX pas_mp supplies 40 explicitly despite the 150 zero-count fallback.
+
+- **JK2SP** · applies · The player-created PAS defaults to 150 rounds. `game/g_turret.cpp:SP_PAS`, `game/g_turret.cpp:place_portable_assault_sentry`
+- **JK2MP** · applies · The MP item creates a PAS with 40 rounds by default. `game/g_items.c:SP_PAS`, `game/g_items.c:ItemUse_Sentry`
+- **JK3SP** · applies · The campaign turret initializer also supplies 150 on a zero count. `game/g_turret.cpp:SP_PAS`, `game/g_turret.cpp:place_portable_assault_sentry`
+- **JK3MP** · applies · The server gives TURRET_AMMO_COUNT of 40 to an unconfigured PAS. `game/g_items.c:SP_PAS`, `game/g_items.c:ItemUse_Sentry`
+
+JKX caller evidence in `reverseDiscovery` under `npc.portable-deploy` covers `jk2mp`, `jk2sp`, `jk3mp`, `jk3sp`.
+
+### Reverse npc-probe-chatter
+
+**Throttle probe patrol and combat chatter** · `npc.probe-chatter`
+
+The patrolNoise speech deadline is independent of movement loops and attack timing. JKX imposes noChatter and a local voice deadline.
+
+- **JK2SP** · applies · Both SP patrol and combat use patrolNoise for probe speech. `game/AI_ImperialProbe.cpp:ImperialProbe_Patrol`, `game/AI_ImperialProbe.cpp:ImperialProbe_AttackDecision`
+- **JK2MP** · excluded · Outcast MP does not dispatch Imperial Probe NPCs.
+- **JK3SP** · applies · Probe calls remain timed in quiet patrol and combat. `game/AI_ImperialProbe.cpp:ImperialProbe_Patrol`, `game/AI_ImperialProbe.cpp:ImperialProbe_AttackDecision`
+- **JK3MP** · applies · The NPC server also emits probe talk on patrolNoise expiry. `game/NPC_AI_ImperialProbe.c:ImperialProbe_Patrol`, `game/NPC_AI_ImperialProbe.c:ImperialProbe_AttackDecision`
+
+JKX caller evidence in `reverseDiscovery` under `npc.probe-chatter` covers `jk2sp`.
+
+### Reverse npc-probe-route-height
+
+**Correct flight height toward scripted route goals** · `npc.probe-route-height`
+
+npc.probe-height covers combat correction. This branch uses current or previous navigation goals and the scripted walking override outside combat. JKX limits correction to marked goals.
+
+- **JK2SP** · applies · Patrol moves to the goal, with explicit script movement flags and noncombat height correction. `game/AI_ImperialProbe.cpp:ImperialProbe_MaintainHeight`, `game/AI_ImperialProbe.cpp:ImperialProbe_Patrol`, `game/NPC.cpp:NPC_ApplyScriptFlags`
+- **JK2MP** · excluded · Outcast MP does not dispatch Imperial Probe NPCs.
+- **JK3SP** · applies · The probe also considers its last goal outside opponent tracking. `game/AI_ImperialProbe.cpp:ImperialProbe_MaintainHeight`, `game/AI_ImperialProbe.cpp:ImperialProbe_Patrol`, `game/NPC.cpp:NPC_ApplyScriptFlags`
+- **JK3MP** · applies · The server probe path reads NPCS current and previous goals independently from combat height. `game/NPC_AI_ImperialProbe.c:ImperialProbe_MaintainHeight`, `game/NPC_AI_ImperialProbe.c:ImperialProbe_Patrol`, `game/NPC.c:NPC_ApplyScriptFlags`
+
+JKX caller evidence in `reverseDiscovery` under `npc.probe-route-height` covers `jk2sp`.
+
+### Reverse npc-probe-spawn
+
+**Initialize probe flight and difficulty-scaled health** · `npc.probe-spawn`
+
+Default flight and skill-scaled health precede all ImperialProbe combat decisions. JKX currently gates the class to JK2SP.
+
+- **JK2SP** · applies · Probe initialization applies custom zero gravity and non-Jedi health scaling. `game/NPC_spawn.cpp:NPC_SetMiscDefaultData`, `game/NPC_spawn.cpp:NPC_Begin`
+- **JK2MP** · excluded · Outcast MP does not dispatch Imperial Probe NPCs.
+- **JK3SP** · applies · The flying class and normal quarter-health increment apply outside the named boss exception. `game/NPC_spawn.cpp:NPC_SetMiscDefaultData`, `game/NPC_spawn.cpp:NPC_Begin`
+- **JK3MP** · applies · Server NPC setup uses flight flags and g_npcspskill for ordinary difficulty scaling. `game/NPC_spawn.c:NPC_SetMiscDefaultData`, `game/NPC_spawn.c:NPC_Begin`
+
+JKX caller evidence in `reverseDiscovery` under `npc.probe-spawn` covers `jk2sp`.
+
+### Reverse npc-saber-flight-alert
+
+**Emit danger sight events during saber flight** · `npc.saber-flight-alert`
+
+This emission precedes npc.alert-pool ranking and differs from npc.alert-renewal. JKX uses the lit blade and a one-in-eleven draw at three blade lengths.
+
+- **JK2SP** · applies · A danger sight event uses the flying saber origin and three times saberLength. `game/wp_saber.cpp:WP_RunSaber`
+- **JK2MP** · excluded · The MP saber flight path has no campaign danger alert pool.
+- **JK3SP** · applies · The corresponding danger range uses SaberLength() for the configured saber. `game/wp_saber.cpp:WP_RunSaber`
+- **JK3MP** · excluded · The MP thrown saber routine does not emit this campaign sight alert.
+
+JKX caller evidence in `reverseDiscovery` under `npc.saber-flight-alert` covers `jk2sp`, `jk3sp`.
+
+### Reverse npc-saboteur-cloak
+
+**Cloak and reveal a saboteur** · `npc.saboteur-cloak`
+
+Independent from sniper aiming and Shadow Trooper Force cloaking, the saboteur hides between attacks and reveals on pain. JKX restores saved skins on the actor and equipment.
+
+- **JK2SP** · excluded · Outcast stormtroopers lack the Academy Saboteur_Cloak path.
+- **JK2MP** · excluded · Player cloak devices do not establish NPC saboteur behavior.
+- **JK3SP** · applies · Sniper attack and pain dispatch dedicated visibility transitions. `game/AI_Stormtrooper.cpp:Saboteur_Cloak`, `game/AI_Stormtrooper.cpp:Saboteur_Decloak`, `game/AI_Sniper.cpp:NPC_BSSniper_Attack`, `game/AI_Sniper.cpp:NPC_Sniper_Pain`
+- **JK3MP** · excluded · The MP sniper and trooper sources have no Saboteur_Cloak or matching NPC dispatch.
+
+JKX caller evidence in `reverseDiscovery` under `npc.saboteur-cloak` covers `jk3sp`.
+
+### Reverse npc-scout-arrival
+
+**Release scouts when their movement goal is satisfied** · `npc.scout-arrival`
+
+npc.scout owns dispatch delay. Arrival consumes visibility, assigned points, shot opportunity or proximity and sets post-arrival timers. Compare the Academy goal-reached path separately.
+
+- **JK2SP** · applies · SQUAD_SCOUT releases on enemy approach or position arrival under separate movement tests. `game/AI_Stormtrooper.cpp:ST_CheckMoveState`, `game/AI_Stormtrooper.cpp:NPC_BSST_Attack`
+- **JK2MP** · excluded · Outcast MP bots have no stormtrooper squad movement owner.
+- **JK3SP** · applies · The shared goal-reached switch handles SQUAD_SCOUT, applies attackDelay and starts roamTime. `game/AI_Stormtrooper.cpp:ST_CheckMoveState`, `game/AI_Stormtrooper.cpp:NPC_BSST_Attack`
+- **JK3MP** · applies · The server retains the dedicated scout branch and checks the ICARUS movement task. `game/NPC_AI_Stormtrooper.c:ST_CheckMoveState`, `game/NPC_AI_Stormtrooper.c:NPC_BSST_Attack`
+
+JKX caller evidence in `reverseDiscovery` under `npc.scout-arrival` covers `jk2sp`, `jk3sp`.
+
+### Reverse npc-seeker-acquisition
+
+**Choose a visible enemy for a Seeker NPC** · `npc.seeker-acquisition`
+
+Distinguish targeting from npc.specialist-seeker-ai pursuit and weapon.seeker device logic. Horizontal distance and equal-distance replacement can disagree with the JKX strict three-dimensional comparison.
+
+- **JK2SP** · applies · Player-follow AI scans for visible enemies by horizontal distance. `game/AI_Seeker.cpp:Seeker_FindEnemy`, `game/AI_Seeker.cpp:Seeker_FollowPlayer`
+- **JK2MP** · excluded · Outcast MP runs a holdable seeker device, without Seeker NPC AI.
+- **JK3SP** · applies · The SP scan compares horizontal distances and replaces the winner on ties. `game/AI_Seeker.cpp:Seeker_FindEnemy`, `game/AI_Seeker.cpp:Seeker_FollowPlayer`
+- **JK3MP** · applies · The server NPC follows an owner and also ranks candidates horizontally. `game/NPC_AI_Seeker.c:Seeker_FindEnemy`, `game/NPC_AI_Seeker.c:Seeker_FollowOwner`
+
+JKX caller evidence in `reverseDiscovery` under `npc.seeker-acquisition` covers `jk3sp`.
+
+### Reverse npc-seeker-fire
+
+**Spend Seeker ammunition and schedule the next shot** · `npc.seeker-fire`
+
+The firing timer, projectile origin and round consumption are independent of follow movement. JKX spends the round after successful native projectile creation.
+
+- **JK2SP** · applies · The attack delay gates creation of the forward-offset seeker bolt and count depletion. `game/AI_Seeker.cpp:Seeker_Ranged`, `game/AI_Seeker.cpp:Seeker_Fire`
+- **JK2MP** · excluded · Outcast MP runs a holdable seeker device, without Seeker NPC AI.
+- **JK3SP** · applies · The personal Seeker spends ammunition under a timed firing gate. `game/AI_Seeker.cpp:Seeker_Ranged`, `game/AI_Seeker.cpp:Seeker_Fire`
+- **JK3MP** · applies · Server NPC firing excludes Boba from the ordinary round budget and uses a 250 to 2500 ms cooldown. `game/NPC_AI_Seeker.c:Seeker_Ranged`, `game/NPC_AI_Seeker.c:Seeker_Fire`
+
+JKX caller evidence in `reverseDiscovery` under `npc.seeker-fire` covers `jk3sp`.
+
+### Reverse npc-specialist-reaction
+
+**Hold and release a specialist reaction animation** · `npc.specialist-reaction` → `player.channel-holds`
+
+StartReaction and UpdateReaction implement common channel ownership for several Academy-only reactions. Keep that adapter with player.channel-holds. Hazard resistance, troop melee and Boba evasion decide the requested action independently.
+
+- **JK2SP** · excluded · The specific Hazard, troop and Boba reaction requests are absent from Outcast NPCs.
+- **JK2MP** · excluded · Outcast MP has no corresponding specialist NPC requests.
+- **JK3SP** · applies · Specialists request full-body overrides through NPC_SetAnim. JKX checks script control and releases its owned states on interruption. `game/AI_HazardTrooper.cpp:Trooper_SmackAway`, `game/wp_saber.cpp:WP_ForceThrowHazardTrooper`, `game/AI_BobaFett.cpp:Boba_StopKnockdown`, `game/NPC.cpp:NPC_SetAnim`
+- **JK3MP** · excluded · Server Boba_StopKnockdown has no active caller and the Academy campaign troop controller is absent.
+
+JKX caller evidence in `reverseDiscovery` under `npc.specialist-reaction` covers `jk3sp`.
+
+### Reverse npc-troop-flank
+
+**Select and retain troop flanking destinations** · `npc.troop-flank`
+
+Formation eligibility belongs to npc.specialist-troop. Flank orders independently partition a large troop and assign destinations. JKX ranks points by cover and approach and retains valid spawn identities.
+
+- **JK2SP** · excluded · Outcast ST_Commander flank preferences do not implement TS_ATTACK_FLANK troop partitioning.
+- **JK2MP** · excluded · Outcast MP team bots lack the Academy troop formation controller.
+- **JK3SP** · applies · The Academy troop leader assigns different positions after selecting the flank formation. `game/AI_HazardTrooper.cpp:LeaderIssueAndUpdateOrders`, `game/AI_HazardTrooper.cpp:Trooper_Think`
+- **JK3MP** · excluded · Server stormtrooper combat points do not use the SP troop leader and TS_ATTACK_FLANK formation.
+
+JKX caller evidence in `reverseDiscovery` under `npc.troop-flank` covers `jk3sp`.

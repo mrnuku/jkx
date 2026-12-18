@@ -26950,6 +26950,206 @@
         "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::PickupDroppedWeapon",
         "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::TossClientWeapon"
       ]
+    },
+    "npc.boba-flame": {
+      "target": "npc.boba-flame",
+      "reference": "jkx-npc-source-inventory.md#reverse-npc-boba-flame",
+      "definitions": [
+        "src/game/jkx/jk3sp/ai/BobaFett.inl:jkxStormtrooper::BobaFireFlameThrower",
+        "src/game/jkx/jk3sp/ai/BobaFett.inl:jkxStormtrooper::State_BobaFlame"
+      ]
+    },
+    "npc.boba-knockdown": {
+      "target": "npc.boba-knockdown",
+      "reference": "jkx-npc-source-inventory.md#reverse-npc-boba-knockdown",
+      "definitions": [
+        "src/game/jkx/jk3sp/ai/BobaFett.inl:jkxStormtrooper::BobaStopKnockdown",
+        "src/game/jkx/jk3sp/ai/BobaFett.inl:jkxStormtrooper::ReceiveBobaThrow",
+        "src/game/jkx/jk3sp/ai/Infantry.h:BobaDirection",
+        "src/game/jkx/jk3sp/ai/Infantry.h:BobaResponse"
+      ]
+    },
+    "npc.boba-survival": {
+      "target": "npc.boba-survival",
+      "reference": "jkx-npc-source-inventory.md#reverse-npc-boba-survival",
+      "definitions": [
+        "src/game/jkx/jk3sp/ai/BobaFett.inl:jkxStormtrooper::AdjustHealthByDamage",
+        "src/game/jkx/jk3sp/ai/Infantry.h:BobaFleeBonus"
+      ]
+    },
+    "npc.footstep-alert": {
+      "target": "npc.footstep-alert",
+      "reference": "jkx-npc-source-inventory.md#reverse-npc-footstep-alert",
+      "definitions": [
+        "src/game/jkx/ai/AlertEvents.cpp:PlayerFootstepAlert"
+      ]
+    },
+    "npc.hazard-throw": {
+      "target": "npc.hazard-throw",
+      "reference": "jkx-npc-source-inventory.md#reverse-npc-hazard-throw",
+      "definitions": [
+        "src/game/jkx/jk3sp/ai/Infantry.h:HazardStumble",
+        "src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::ForceThrowReceiver",
+        "src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::ReceiveForceThrow"
+      ]
+    },
+    "npc.howler-contact": {
+      "target": "npc.howler-contact",
+      "reference": "jkx-npc-source-inventory.md#reverse-npc-howler-contact",
+      "definitions": [
+        "src/game/jkx/jk3sp/ai/Howler.cpp:jkxHowler::EnemyDown",
+        "src/game/jkx/jk3sp/ai/Howler.cpp:jkxHowler::TryDamage"
+      ]
+    },
+    "npc.howler-pain": {
+      "target": "npc.howler-pain",
+      "reference": "jkx-npc-source-inventory.md#reverse-npc-howler-pain",
+      "definitions": [
+        "src/game/jkx/jk3sp/ai/Howler.cpp:jkxHowler::Pain"
+      ]
+    },
+    "npc.howler-sonic": {
+      "target": "npc.howler-sonic",
+      "reference": "jkx-npc-source-inventory.md#reverse-npc-howler-sonic",
+      "definitions": [
+        "src/game/jkx/jk3sp/ai/Howler.cpp:jkxHowler::Howl",
+        "src/game/jkx/jk3sp/ai/Howler.cpp:jkxHowler::PlayPainSound",
+        "src/game/jkx/jk3sp/ai/Howler.cpp:jkxHowler::StopHowl",
+        "src/game/jkx/jk3sp/ai/Howler.cpp:jkxHowler::Think"
+      ]
+    },
+    "npc.howler-voice": {
+      "target": "npc.howler-voice",
+      "reference": "jkx-npc-source-inventory.md#reverse-npc-howler-voice",
+      "definitions": [
+        "src/game/jkx/jk3sp/ai/Howler.cpp:jkxHowler::SpeakHowler"
+      ]
+    },
+    "npc.jet-cycle": {
+      "target": "npc.jet-cycle",
+      "reference": "jkx-npc-source-inventory.md#reverse-npc-jet-cycle",
+      "definitions": [
+        "src/game/jkx/jk3sp/ai/RocketTrooper.inl:jkxStormtrooper::FlyStartJK3",
+        "src/game/jkx/jk3sp/ai/RocketTrooper.inl:jkxStormtrooper::FlyStopJK3"
+      ]
+    },
+    "npc.jet-jump": {
+      "target": "npc.jet-jump",
+      "reference": "jkx-npc-source-inventory.md#reverse-npc-jet-jump",
+      "definitions": [
+        "src/game/jkx/jk3sp/ai/Infantry.h:JetJumpRange",
+        "src/game/jkx/jk3sp/ai/RocketTrooper.inl:jkxStormtrooper::CheckJetJump"
+      ]
+    },
+    "npc.mouse-death": {
+      "target": "presentation.npc-death-effects",
+      "reference": "jkx-npc-source-inventory.md#reverse-npc-mouse-death",
+      "definitions": [
+        "src/game/jkx/ai/MouseDroid.cpp:jkxMouseDroid::OnDeath"
+      ]
+    },
+    "npc.mouse-motor": {
+      "target": "npc.mouse-motor",
+      "reference": "jkx-npc-source-inventory.md#reverse-npc-mouse-motor",
+      "definitions": [
+        "src/game/jkx/ai/MouseDroid.cpp:jkxMouseDroid::Think"
+      ]
+    },
+    "npc.mouse-remote": {
+      "target": "mission.remote-view",
+      "reference": "jkx-npc-source-inventory.md#reverse-npc-mouse-remote",
+      "definitions": [
+        "src/game/jkx/ai/GroundDroid.cpp:jkxGroundDroid::Think"
+      ]
+    },
+    "npc.opponent-memory": {
+      "target": "npc.opponent-memory",
+      "reference": "jkx-npc-source-inventory.md#reverse-npc-opponent-memory",
+      "definitions": [
+        "src/game/jkx/ai/NPC.cpp:jkxNPC::RecordPlayerOpponent"
+      ]
+    },
+    "npc.portable-deploy": {
+      "target": "npc.portable-deploy",
+      "reference": "jkx-npc-source-inventory.md#reverse-npc-portable-deploy",
+      "definitions": [
+        "src/game/jkx/ai/PortableSentry.cpp:jkxPortableSentry::Spawn"
+      ]
+    },
+    "npc.probe-chatter": {
+      "target": "npc.probe-chatter",
+      "reference": "jkx-npc-source-inventory.md#reverse-npc-probe-chatter",
+      "definitions": [
+        "src/game/jkx/ai/ImperialProbe.cpp:jkxImperialProbe::Chatter"
+      ]
+    },
+    "npc.probe-route-height": {
+      "target": "npc.probe-route-height",
+      "reference": "jkx-npc-source-inventory.md#reverse-npc-probe-route-height",
+      "definitions": [
+        "src/game/jkx/ai/ImperialProbe.cpp:jkxImperialProbe::AdjustFlySpeed"
+      ]
+    },
+    "npc.probe-spawn": {
+      "target": "npc.probe-spawn",
+      "reference": "jkx-npc-source-inventory.md#reverse-npc-probe-spawn",
+      "definitions": [
+        "src/game/jkx/ai/ImperialProbe.cpp:jkxImperialProbe::Spawn"
+      ]
+    },
+    "npc.saber-flight-alert": {
+      "target": "npc.saber-flight-alert",
+      "reference": "jkx-npc-source-inventory.md#reverse-npc-saber-flight-alert",
+      "definitions": [
+        "src/game/jkx/ai/AlertEvents.cpp:ThrownSaberAlert"
+      ]
+    },
+    "npc.saboteur-cloak": {
+      "target": "npc.saboteur-cloak",
+      "reference": "jkx-npc-source-inventory.md#reverse-npc-saboteur-cloak",
+      "definitions": [
+        "src/game/jkx/ai/Stormtrooper.cpp:SaboteurSkin",
+        "src/game/jkx/ai/Stormtrooper.cpp:jkxStormtrooper::SaboteurCloak"
+      ]
+    },
+    "npc.scout-arrival": {
+      "target": "npc.scout-arrival",
+      "reference": "jkx-npc-source-inventory.md#reverse-npc-scout-arrival",
+      "definitions": [
+        "src/game/jkx/ai/Squad.cpp:jkxNPC::CheckScoutArrival"
+      ]
+    },
+    "npc.seeker-acquisition": {
+      "target": "npc.seeker-acquisition",
+      "reference": "jkx-npc-source-inventory.md#reverse-npc-seeker-acquisition",
+      "definitions": [
+        "src/game/jkx/jk3sp/ai/Seeker.cpp:jkxSeeker::FindEnemy",
+        "src/game/jkx/jk3sp/ai/Seeker.cpp:jkxSeeker::Visible"
+      ]
+    },
+    "npc.seeker-fire": {
+      "target": "npc.seeker-fire",
+      "reference": "jkx-npc-source-inventory.md#reverse-npc-seeker-fire",
+      "definitions": [
+        "src/game/jkx/jk3sp/ai/Seeker.cpp:jkxSeeker::Fire"
+      ]
+    },
+    "npc.specialist-reaction": {
+      "target": "player.channel-holds",
+      "reference": "jkx-npc-source-inventory.md#reverse-npc-specialist-reaction",
+      "definitions": [
+        "src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::StartReaction",
+        "src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::State_Reaction",
+        "src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::UpdateReaction"
+      ]
+    },
+    "npc.troop-flank": {
+      "target": "npc.troop-flank",
+      "reference": "jkx-npc-source-inventory.md#reverse-npc-troop-flank",
+      "definitions": [
+        "src/game/jkx/jk3sp/ai/Infantry.h:TroopPointPass",
+        "src/game/jkx/jk3sp/ai/Troop.inl:jkxStormtrooper::TroopFlank"
+      ]
     }
   },
   "responsibilities": [
@@ -983140,6 +983340,1682 @@
             "game/g_combat.c:TossClientWeapon",
             "game/g_items.c:G_RunItem"
           ]
+        }
+      }
+    },
+    {
+      "id": "npc.boba-flame",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Sustain flame attacks and apply damage"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-boba-flame",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast SP has no Boba Fett combat class or corresponding AI_Jedi fallback."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-boba-flame",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP has no Boba Fett NPC combat dispatcher."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-boba-flame",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_BobaFett.cpp:Boba_DoFlameThrower",
+            "game/AI_BobaFett.cpp:Boba_FireFlameThrower",
+            "game/AI_BobaFett.cpp:Boba_StopFlameThrower"
+          ],
+          "notes": "Boba_Tactics and Boba_Flee sustain close attacks and release the flame loop.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/AI_BobaFett.cpp:Boba_DoFlameThrower",
+            "game/AI_BobaFett.cpp:Boba_FireFlameThrower",
+            "game/AI_BobaFett.cpp:Boba_StopFlameThrower"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-boba-flame",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC_AI_Jedi.c:Boba_FireDecide",
+            "game/NPC_AI_Jedi.c:Boba_DoFlameThrower",
+            "game/NPC_AI_Jedi.c:Boba_FireFlameThrower"
+          ],
+          "notes": "Boba_FireDecide uses close range and FOV or a running flame timer. The server draws 20 to 30 damage.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/NPC_AI_Jedi.c:Boba_FireDecide",
+            "game/NPC_AI_Jedi.c:Boba_DoFlameThrower",
+            "game/NPC_AI_Jedi.c:Boba_FireFlameThrower"
+          ]
+        }
+      }
+    },
+    {
+      "id": "npc.boba-knockdown",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Resist knockdown or select a directional evasion"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-boba-knockdown",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast SP has no Boba Fett combat class or corresponding AI_Jedi fallback."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-boba-knockdown",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP has no Boba Fett NPC combat dispatcher."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-boba-knockdown",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/wp_saber.cpp:WP_ForceKnockdown",
+            "game/AI_BobaFett.cpp:Boba_StopKnockdown"
+          ],
+          "notes": "The saber Force-knockdown path checks flight and directional evasion before allowing a fall.",
+          "classification": "exclusive",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/wp_saber.cpp:WP_ForceKnockdown",
+            "game/AI_BobaFett.cpp:Boba_StopKnockdown"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-boba-knockdown",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "NPC_AI_Jedi defines Boba_StopKnockdown but no codemp caller invokes it. Boba_FireDecide does not establish a knockdown path."
+        }
+      }
+    },
+    {
+      "id": "npc.boba-survival",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Keep Boba alive and extend early escape windows"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-boba-survival",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast SP has no Boba Fett combat class or corresponding AI_Jedi fallback."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-boba-survival",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP has no Boba Fett NPC combat dispatcher."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-boba-survival",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC_spawn.cpp:NPC_SetMiscDefaultData",
+            "game/g_combat.cpp:G_Damage",
+            "game/AI_BobaFett.cpp:Boba_Update"
+          ],
+          "notes": "Spawn sets FL_UNDYING. Boba_Update adds one second of surrender time per encounter short of six.",
+          "classification": "exclusive",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/NPC_spawn.cpp:NPC_SetMiscDefaultData",
+            "game/g_combat.cpp:G_Damage",
+            "game/AI_BobaFett.cpp:Boba_Update"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-boba-survival",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "NPC_SetMiscDefaultData grants levitation and script flags but lacks the SP undying flag and serial retreat bonus."
+        }
+      }
+    },
+    {
+      "id": "npc.footstep-alert",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Emit AI sound and sight alerts on footfalls"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-footstep-alert",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.cpp:PM_Footsteps"
+          ],
+          "notes": "Running, ladder and water steps emit campaign alerts with depth-specific sound and sight significance.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/bg_pmove.cpp:PM_Footsteps"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-footstep-alert",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast predictable footsteps and bot hearing do not implement the SP sight and sound alert pair."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-footstep-alert",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/bg_pmove.cpp:PM_Footsteps"
+          ],
+          "notes": "The Academy SP footstep path also emits short-range minor alerts and passes additional sound policy flags.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/bg_pmove.cpp:PM_Footsteps"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-footstep-alert",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Server footstep events do not directly emit the campaign AddSoundEvent and AddSightEvent pair."
+        }
+      }
+    },
+    {
+      "id": "npc.hazard-throw",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Resist Force throws and choose stumble direction"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-hazard-throw",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast ForceThrow has no Hazard receiver."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-hazard-throw",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP applies player Force interactions without Hazard NPCs."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-hazard-throw",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/wp_saber.cpp:ForceThrow",
+            "game/wp_saber.cpp:WP_ForceThrowHazardTrooper"
+          ],
+          "notes": "Living Hazard targets leave the generic throw loop after the dedicated response.",
+          "classification": "exclusive",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/wp_saber.cpp:ForceThrow",
+            "game/wp_saber.cpp:WP_ForceThrowHazardTrooper"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-hazard-throw",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "The codemp Force path has no WP_ForceThrowHazardTrooper receiver."
+        }
+      }
+    },
+    {
+      "id": "npc.howler-contact",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Resolve Howler attack contacts"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-howler-contact",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_Howler.cpp:Howler_Attack",
+            "game/AI_Howler.cpp:Howler_TryDamage"
+          ],
+          "notes": "The older Howler attacks the current enemy with a timed five-damage trace.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/AI_Howler.cpp:Howler_Attack",
+            "game/AI_Howler.cpp:Howler_TryDamage"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-howler-contact",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP has no Howler AI or timed creature contact."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-howler-contact",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_Howler.cpp:Howler_Attack",
+            "game/AI_Howler.cpp:Howler_TryDamage",
+            "game/AI_Howler.cpp:Howler_Combat"
+          ],
+          "notes": "The attack and downed-target paths test separate forward and extended tongue segments.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/AI_Howler.cpp:Howler_Attack",
+            "game/AI_Howler.cpp:Howler_TryDamage",
+            "game/AI_Howler.cpp:Howler_Combat"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-howler-contact",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC_AI_Howler.c:Howler_Attack",
+            "game/NPC_AI_Howler.c:Howler_TryDamage"
+          ],
+          "notes": "The server NPC attacks its enemy with the older five-damage path without the Academy SP tongue branch.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/NPC_AI_Howler.c:Howler_Attack",
+            "game/NPC_AI_Howler.c:Howler_TryDamage"
+          ]
+        }
+      }
+    },
+    {
+      "id": "npc.howler-pain",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Interrupt Howler attacks and choose a pain response"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-howler-pain",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC_spawn.cpp:NPC_PainFunc",
+            "game/AI_Howler.cpp:NPC_Howler_Pain"
+          ],
+          "notes": "Hits of at least ten remove attacking and set 2900 ms of pain.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/NPC_spawn.cpp:NPC_PainFunc",
+            "game/AI_Howler.cpp:NPC_Howler_Pain"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-howler-pain",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP lacks a Howler pain callback."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-howler-pain",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC_spawn.cpp:NPC_PainFunc",
+            "game/AI_Howler.cpp:NPC_Howler_Pain"
+          ],
+          "notes": "Berserk, low health and escape decisions alter the reaction and interrupt the active howl.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/NPC_spawn.cpp:NPC_PainFunc",
+            "game/AI_Howler.cpp:NPC_Howler_Pain"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-howler-pain",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC_spawn.c:NPC_PainFunc",
+            "game/NPC_AI_Howler.c:NPC_Howler_Pain"
+          ],
+          "notes": "The server registers the ten-damage, 2900 ms reaction rather than the SP temperament branches.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/NPC_spawn.c:NPC_PainFunc",
+            "game/NPC_AI_Howler.c:NPC_Howler_Pain"
+          ]
+        }
+      }
+    },
+    {
+      "id": "npc.howler-sonic",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Apply radial howl damage and sonic holds"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-howler-sonic",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Howler_Attack only invokes contact damage."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-howler-sonic",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP has no Howler attacks."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-howler-sonic",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_Howler.cpp:Howler_Howl",
+            "game/AI_Howler.cpp:Howler_Attack",
+            "game/AI_Howler.cpp:NPC_Howler_Pain"
+          ],
+          "notes": "The SP attack excludes other Howlers, damages the inner zone and interrupts its sound on pain.",
+          "classification": "exclusive",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/AI_Howler.cpp:Howler_Howl",
+            "game/AI_Howler.cpp:Howler_Attack",
+            "game/AI_Howler.cpp:NPC_Howler_Pain"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-howler-sonic",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "NPC_AI_Howler only runs the contact attack and has no radial howl."
+        }
+      }
+    },
+    {
+      "id": "npc.howler-voice",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Schedule idle and combat Howler calls"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-howler-voice",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "NPC_BSHowler_Default has no dedicated speaking timer."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-howler-voice",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP lacks a Howler voice dispatcher."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-howler-voice",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_Howler.cpp:NPC_BSHowler_Default",
+            "game/AI_Howler.cpp:Howler_ClearTimers"
+          ],
+          "notes": "Movement and combat context choose sounds and speaking intervals.",
+          "classification": "exclusive",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/AI_Howler.cpp:NPC_BSHowler_Default",
+            "game/AI_Howler.cpp:Howler_ClearTimers"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-howler-voice",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "The codemp Howler dispatcher lacks the SP speaking timer."
+        }
+      }
+    },
+    {
+      "id": "npc.jet-cycle",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Start powered flight and gate repeat activation"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-jet-cycle",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast SP has no Boba Fett combat class or corresponding AI_Jedi fallback."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-jet-cycle",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP has no Boba Fett NPC combat dispatcher."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-jet-cycle",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_RocketTrooper.cpp:RT_FlyStart",
+            "game/AI_BobaFett.cpp:Boba_FlyStart",
+            "game/AI_RocketTrooper.cpp:RT_FlyStop",
+            "game/AI_BobaFett.cpp:Boba_FlyStop"
+          ],
+          "notes": "Rocket troopers receive indefinite pack time while Boba receives a 3 to 10 second window. Both reset recharge on stop.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/AI_RocketTrooper.cpp:RT_FlyStart",
+            "game/AI_BobaFett.cpp:Boba_FlyStart",
+            "game/AI_RocketTrooper.cpp:RT_FlyStop",
+            "game/AI_BobaFett.cpp:Boba_FlyStop"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-jet-cycle",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC_AI_Jedi.c:Boba_FireDecide",
+            "game/NPC_AI_Jedi.c:Boba_FlyStart",
+            "game/NPC_AI_Jedi.c:Boba_FlyStop"
+          ],
+          "notes": "Boba alone starts timed flight subject to jetRecharge. Death clears gravity overrides.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/NPC_AI_Jedi.c:Boba_FireDecide",
+            "game/NPC_AI_Jedi.c:Boba_FlyStart",
+            "game/NPC_AI_Jedi.c:Boba_FlyStop"
+          ]
+        }
+      }
+    },
+    {
+      "id": "npc.jet-jump",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Check a jet-assisted chase jump"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-jet-jump",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast SP has no Boba Fett combat class or corresponding AI_Jedi fallback."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-jet-jump",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP has no Boba Fett NPC combat dispatcher."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-jet-jump",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC_move.cpp:NPC_TryJump@1",
+            "game/NPC_move.cpp:NPC_TryJump@2",
+            "game/NPC_move.cpp:NPC_TryJump@3",
+            "game/AI_BobaFett.cpp:Boba_DoSniper",
+            "game/AI_BobaFett.cpp:Boba_Flee"
+          ],
+          "notes": "The two goal overloads default to 1200 horizontal units for rocket troopers and 750 otherwise before the shared launch test.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/NPC_move.cpp:NPC_TryJump@1",
+            "game/NPC_move.cpp:NPC_TryJump@2",
+            "game/NPC_move.cpp:NPC_TryJump@3",
+            "game/AI_BobaFett.cpp:Boba_DoSniper",
+            "game/AI_BobaFett.cpp:Boba_Flee"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-jet-jump",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC_AI_Jedi.c:Jedi_TryJump"
+          ],
+          "notes": "Boba has separate chase-jump branches in the Jedi server controller. The SP rocket-trooper distance split does not follow from these.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/NPC_AI_Jedi.c:Jedi_TryJump"
+          ]
+        }
+      }
+    },
+    {
+      "id": "npc.mouse-motor",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Drive the mouse motor loop from movement input"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-mouse-motor",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.cpp:G_CheckMovingLoopingSounds",
+            "game/g_active.cpp:ClientThink_real"
+          ],
+          "notes": "Movement commands toggle the mouse travel loop.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_active.cpp:G_CheckMovingLoopingSounds",
+            "game/g_active.cpp:ClientThink_real"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-mouse-motor",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP lacks the mouse movement sound switch."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-mouse-motor",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.cpp:G_CheckMovingLoopingSounds",
+            "game/g_active.cpp:ClientThink_real"
+          ],
+          "notes": "The mouse movement loop is selected independently from droid patrol.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_active.cpp:G_CheckMovingLoopingSounds",
+            "game/g_active.cpp:ClientThink_real"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-mouse-motor",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_active.c:G_CheckMovingLoopingSounds",
+            "game/g_active.c:ClientThink_real"
+          ],
+          "notes": "Server commands drive the CLASS_MOUSE loop even without script possession.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_active.c:G_CheckMovingLoopingSounds",
+            "game/g_active.c:ClientThink_real"
+          ]
+        }
+      }
+    },
+    {
+      "id": "npc.opponent-memory",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Remember the local player opponent after damage"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-opponent-memory",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.cpp:G_Damage"
+          ],
+          "notes": "Incoming and outgoing hostile damage update player enemy identity with saber and relationship exceptions.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_combat.cpp:G_Damage"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-opponent-memory",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "MP death attribution lacks the local campaign opponent and its follower consumers."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-opponent-memory",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_combat.cpp:G_Damage"
+          ],
+          "notes": "The campaign keeps an existing saber opponent over an unrelated shooter under the protected conditions.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_combat.cpp:G_Damage"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-opponent-memory",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Server last-attacker tracking is not campaign player-opponent memory."
+        }
+      }
+    },
+    {
+      "id": "npc.portable-deploy",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Initialize a deployed portable sentry"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-portable-deploy",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_turret.cpp:SP_PAS",
+            "game/g_turret.cpp:place_portable_assault_sentry"
+          ],
+          "notes": "The player-created PAS defaults to 150 rounds.",
+          "classification": "parameterized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_turret.cpp:SP_PAS",
+            "game/g_turret.cpp:place_portable_assault_sentry"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-portable-deploy",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:SP_PAS",
+            "game/g_items.c:ItemUse_Sentry"
+          ],
+          "notes": "The MP item creates a PAS with 40 rounds by default.",
+          "classification": "parameterized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_items.c:SP_PAS",
+            "game/g_items.c:ItemUse_Sentry"
+          ]
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-portable-deploy",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_turret.cpp:SP_PAS",
+            "game/g_turret.cpp:place_portable_assault_sentry"
+          ],
+          "notes": "The campaign turret initializer also supplies 150 on a zero count.",
+          "classification": "parameterized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_turret.cpp:SP_PAS",
+            "game/g_turret.cpp:place_portable_assault_sentry"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-portable-deploy",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_items.c:SP_PAS",
+            "game/g_items.c:ItemUse_Sentry"
+          ],
+          "notes": "The server gives TURRET_AMMO_COUNT of 40 to an unconfigured PAS.",
+          "classification": "parameterized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_items.c:SP_PAS",
+            "game/g_items.c:ItemUse_Sentry"
+          ]
+        }
+      }
+    },
+    {
+      "id": "npc.probe-chatter",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Throttle probe patrol and combat chatter"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-probe-chatter",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_ImperialProbe.cpp:ImperialProbe_Patrol",
+            "game/AI_ImperialProbe.cpp:ImperialProbe_AttackDecision"
+          ],
+          "notes": "Both SP patrol and combat use patrolNoise for probe speech.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/AI_ImperialProbe.cpp:ImperialProbe_Patrol",
+            "game/AI_ImperialProbe.cpp:ImperialProbe_AttackDecision"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-probe-chatter",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP does not dispatch Imperial Probe NPCs."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-probe-chatter",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_ImperialProbe.cpp:ImperialProbe_Patrol",
+            "game/AI_ImperialProbe.cpp:ImperialProbe_AttackDecision"
+          ],
+          "notes": "Probe calls remain timed in quiet patrol and combat.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/AI_ImperialProbe.cpp:ImperialProbe_Patrol",
+            "game/AI_ImperialProbe.cpp:ImperialProbe_AttackDecision"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-probe-chatter",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC_AI_ImperialProbe.c:ImperialProbe_Patrol",
+            "game/NPC_AI_ImperialProbe.c:ImperialProbe_AttackDecision"
+          ],
+          "notes": "The NPC server also emits probe talk on patrolNoise expiry.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/NPC_AI_ImperialProbe.c:ImperialProbe_Patrol",
+            "game/NPC_AI_ImperialProbe.c:ImperialProbe_AttackDecision"
+          ]
+        }
+      }
+    },
+    {
+      "id": "npc.probe-route-height",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Correct flight height toward scripted route goals"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-probe-route-height",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_ImperialProbe.cpp:ImperialProbe_MaintainHeight",
+            "game/AI_ImperialProbe.cpp:ImperialProbe_Patrol",
+            "game/NPC.cpp:NPC_ApplyScriptFlags"
+          ],
+          "notes": "Patrol moves to the goal, with explicit script movement flags and noncombat height correction.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/AI_ImperialProbe.cpp:ImperialProbe_MaintainHeight",
+            "game/AI_ImperialProbe.cpp:ImperialProbe_Patrol",
+            "game/NPC.cpp:NPC_ApplyScriptFlags"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-probe-route-height",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP does not dispatch Imperial Probe NPCs."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-probe-route-height",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_ImperialProbe.cpp:ImperialProbe_MaintainHeight",
+            "game/AI_ImperialProbe.cpp:ImperialProbe_Patrol",
+            "game/NPC.cpp:NPC_ApplyScriptFlags"
+          ],
+          "notes": "The probe also considers its last goal outside opponent tracking.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/AI_ImperialProbe.cpp:ImperialProbe_MaintainHeight",
+            "game/AI_ImperialProbe.cpp:ImperialProbe_Patrol",
+            "game/NPC.cpp:NPC_ApplyScriptFlags"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-probe-route-height",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC_AI_ImperialProbe.c:ImperialProbe_MaintainHeight",
+            "game/NPC_AI_ImperialProbe.c:ImperialProbe_Patrol",
+            "game/NPC.c:NPC_ApplyScriptFlags"
+          ],
+          "notes": "The server probe path reads NPCS current and previous goals independently from combat height.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/NPC_AI_ImperialProbe.c:ImperialProbe_MaintainHeight",
+            "game/NPC_AI_ImperialProbe.c:ImperialProbe_Patrol",
+            "game/NPC.c:NPC_ApplyScriptFlags"
+          ]
+        }
+      }
+    },
+    {
+      "id": "npc.probe-spawn",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Initialize probe flight and difficulty-scaled health"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-probe-spawn",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC_spawn.cpp:NPC_SetMiscDefaultData",
+            "game/NPC_spawn.cpp:NPC_Begin"
+          ],
+          "notes": "Probe initialization applies custom zero gravity and non-Jedi health scaling.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/NPC_spawn.cpp:NPC_SetMiscDefaultData",
+            "game/NPC_spawn.cpp:NPC_Begin"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-probe-spawn",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP does not dispatch Imperial Probe NPCs."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-probe-spawn",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC_spawn.cpp:NPC_SetMiscDefaultData",
+            "game/NPC_spawn.cpp:NPC_Begin"
+          ],
+          "notes": "The flying class and normal quarter-health increment apply outside the named boss exception.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/NPC_spawn.cpp:NPC_SetMiscDefaultData",
+            "game/NPC_spawn.cpp:NPC_Begin"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-probe-spawn",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC_spawn.c:NPC_SetMiscDefaultData",
+            "game/NPC_spawn.c:NPC_Begin"
+          ],
+          "notes": "Server NPC setup uses flight flags and g_npcspskill for ordinary difficulty scaling.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/NPC_spawn.c:NPC_SetMiscDefaultData",
+            "game/NPC_spawn.c:NPC_Begin"
+          ]
+        }
+      }
+    },
+    {
+      "id": "npc.saber-flight-alert",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Emit danger sight events during saber flight"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-saber-flight-alert",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/wp_saber.cpp:WP_RunSaber"
+          ],
+          "notes": "A danger sight event uses the flying saber origin and three times saberLength.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/wp_saber.cpp:WP_RunSaber"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-saber-flight-alert",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "The MP saber flight path has no campaign danger alert pool."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-saber-flight-alert",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/wp_saber.cpp:WP_RunSaber"
+          ],
+          "notes": "The corresponding danger range uses SaberLength() for the configured saber.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/wp_saber.cpp:WP_RunSaber"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-saber-flight-alert",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "The MP thrown saber routine does not emit this campaign sight alert."
+        }
+      }
+    },
+    {
+      "id": "npc.saboteur-cloak",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Cloak and reveal a saboteur"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-saboteur-cloak",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast stormtroopers lack the Academy Saboteur_Cloak path."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-saboteur-cloak",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Player cloak devices do not establish NPC saboteur behavior."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-saboteur-cloak",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_Stormtrooper.cpp:Saboteur_Cloak",
+            "game/AI_Stormtrooper.cpp:Saboteur_Decloak",
+            "game/AI_Sniper.cpp:NPC_BSSniper_Attack",
+            "game/AI_Sniper.cpp:NPC_Sniper_Pain"
+          ],
+          "notes": "Sniper attack and pain dispatch dedicated visibility transitions.",
+          "classification": "exclusive",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/AI_Stormtrooper.cpp:Saboteur_Cloak",
+            "game/AI_Stormtrooper.cpp:Saboteur_Decloak",
+            "game/AI_Sniper.cpp:NPC_BSSniper_Attack",
+            "game/AI_Sniper.cpp:NPC_Sniper_Pain"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-saboteur-cloak",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "The MP sniper and trooper sources have no Saboteur_Cloak or matching NPC dispatch."
+        }
+      }
+    },
+    {
+      "id": "npc.scout-arrival",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Release scouts when their movement goal is satisfied"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-scout-arrival",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_Stormtrooper.cpp:ST_CheckMoveState",
+            "game/AI_Stormtrooper.cpp:NPC_BSST_Attack"
+          ],
+          "notes": "SQUAD_SCOUT releases on enemy approach or position arrival under separate movement tests.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/AI_Stormtrooper.cpp:ST_CheckMoveState",
+            "game/AI_Stormtrooper.cpp:NPC_BSST_Attack"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-scout-arrival",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP bots have no stormtrooper squad movement owner."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-scout-arrival",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_Stormtrooper.cpp:ST_CheckMoveState",
+            "game/AI_Stormtrooper.cpp:NPC_BSST_Attack"
+          ],
+          "notes": "The shared goal-reached switch handles SQUAD_SCOUT, applies attackDelay and starts roamTime.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/AI_Stormtrooper.cpp:ST_CheckMoveState",
+            "game/AI_Stormtrooper.cpp:NPC_BSST_Attack"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-scout-arrival",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC_AI_Stormtrooper.c:ST_CheckMoveState",
+            "game/NPC_AI_Stormtrooper.c:NPC_BSST_Attack"
+          ],
+          "notes": "The server retains the dedicated scout branch and checks the ICARUS movement task.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/NPC_AI_Stormtrooper.c:ST_CheckMoveState",
+            "game/NPC_AI_Stormtrooper.c:NPC_BSST_Attack"
+          ]
+        }
+      }
+    },
+    {
+      "id": "npc.seeker-acquisition",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Choose a visible enemy for a Seeker NPC"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-seeker-acquisition",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_Seeker.cpp:Seeker_FindEnemy",
+            "game/AI_Seeker.cpp:Seeker_FollowPlayer"
+          ],
+          "notes": "Player-follow AI scans for visible enemies by horizontal distance.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/AI_Seeker.cpp:Seeker_FindEnemy",
+            "game/AI_Seeker.cpp:Seeker_FollowPlayer"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-seeker-acquisition",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP runs a holdable seeker device, without Seeker NPC AI."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-seeker-acquisition",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_Seeker.cpp:Seeker_FindEnemy",
+            "game/AI_Seeker.cpp:Seeker_FollowPlayer"
+          ],
+          "notes": "The SP scan compares horizontal distances and replaces the winner on ties.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/AI_Seeker.cpp:Seeker_FindEnemy",
+            "game/AI_Seeker.cpp:Seeker_FollowPlayer"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-seeker-acquisition",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC_AI_Seeker.c:Seeker_FindEnemy",
+            "game/NPC_AI_Seeker.c:Seeker_FollowOwner"
+          ],
+          "notes": "The server NPC follows an owner and also ranks candidates horizontally.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/NPC_AI_Seeker.c:Seeker_FindEnemy",
+            "game/NPC_AI_Seeker.c:Seeker_FollowOwner"
+          ]
+        }
+      }
+    },
+    {
+      "id": "npc.seeker-fire",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Spend Seeker ammunition and schedule the next shot"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-seeker-fire",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_Seeker.cpp:Seeker_Ranged",
+            "game/AI_Seeker.cpp:Seeker_Fire"
+          ],
+          "notes": "The attack delay gates creation of the forward-offset seeker bolt and count depletion.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/AI_Seeker.cpp:Seeker_Ranged",
+            "game/AI_Seeker.cpp:Seeker_Fire"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-seeker-fire",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP runs a holdable seeker device, without Seeker NPC AI."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-seeker-fire",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_Seeker.cpp:Seeker_Ranged",
+            "game/AI_Seeker.cpp:Seeker_Fire"
+          ],
+          "notes": "The personal Seeker spends ammunition under a timed firing gate.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/AI_Seeker.cpp:Seeker_Ranged",
+            "game/AI_Seeker.cpp:Seeker_Fire"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-seeker-fire",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/NPC_AI_Seeker.c:Seeker_Ranged",
+            "game/NPC_AI_Seeker.c:Seeker_Fire"
+          ],
+          "notes": "Server NPC firing excludes Boba from the ordinary round budget and uses a 250 to 2500 ms cooldown.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/NPC_AI_Seeker.c:Seeker_Ranged",
+            "game/NPC_AI_Seeker.c:Seeker_Fire"
+          ]
+        }
+      }
+    },
+    {
+      "id": "npc.troop-flank",
+      "area": "npc",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Select and retain troop flanking destinations"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-troop-flank",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast ST_Commander flank preferences do not implement TS_ATTACK_FLANK troop partitioning."
+        },
+        "jk2mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-troop-flank",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP team bots lack the Academy troop formation controller."
+        },
+        "jk3sp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-troop-flank",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/AI_HazardTrooper.cpp:LeaderIssueAndUpdateOrders",
+            "game/AI_HazardTrooper.cpp:Trooper_Think"
+          ],
+          "notes": "The Academy troop leader assigns different positions after selecting the flank formation.",
+          "classification": "exclusive",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/AI_HazardTrooper.cpp:LeaderIssueAndUpdateOrders",
+            "game/AI_HazardTrooper.cpp:Trooper_Think"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-npc-source-inventory.md#reverse-npc-troop-flank",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Server stormtrooper combat points do not use the SP troop leader and TS_ATTACK_FLANK formation."
         }
       }
     }
