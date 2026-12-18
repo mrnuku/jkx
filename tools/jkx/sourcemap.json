@@ -1385,6 +1385,84 @@
         "reason": "Convert a steering vector to yaw in degrees.",
         "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
         "parent": "npc.avoidance"
+      },
+      "game/Q3_Registers.cpp:Q3_VariableSave": {
+        "disposition": "supporting",
+        "reason": "Campaign variable storage handles float, string and vector state.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.variables"
+      },
+      "game/Q3_Registers.cpp:Q3_VariableLoad": {
+        "disposition": "supporting",
+        "reason": "Campaign variable storage handles float, string and vector state.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.variables"
+      },
+      "game/Q3_Interface.cpp:Q3_TaskIDClear": {
+        "disposition": "supporting",
+        "reason": "Task group completion and replacement of a pending channel govern explicit waits. A scheduled deadline alone cannot cancel a prior wait.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.wait"
+      },
+      "game/Q3_Interface.cpp:Q3_TaskIDPending": {
+        "disposition": "supporting",
+        "reason": "Task group completion and replacement of a pending channel govern explicit waits. A scheduled deadline alone cannot cancel a prior wait.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.wait"
+      },
+      "game/Q3_Interface.cpp:Q3_TaskIDSet": {
+        "disposition": "supporting",
+        "reason": "Task group completion and replacement of a pending channel govern explicit waits. A scheduled deadline alone cannot cancel a prior wait.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.wait"
+      },
+      "icarus/taskmanager.h:Complete": {
+        "disposition": "supporting",
+        "reason": "Task group completion and replacement of a pending channel govern explicit waits. A scheduled deadline alone cannot cancel a prior wait.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.wait"
+      },
+      "icarus/taskmanager.h:GetBlock": {
+        "disposition": "supporting",
+        "reason": "Block identity and timestamps support the task manager. Compare blocked and resumed tasks at the wait owner.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.wait"
+      },
+      "icarus/taskmanager.h:GetTimeStamp": {
+        "disposition": "supporting",
+        "reason": "Block identity and timestamps support the task manager. Compare blocked and resumed tasks at the wait owner.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.wait"
+      },
+      "icarus/taskmanager.h:SetTimeStamp": {
+        "disposition": "supporting",
+        "reason": "Block identity and timestamps support the task manager. Compare blocked and resumed tasks at the wait owner.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.wait"
+      },
+      "game/g_ICARUS.cpp:ICARUS_FreeEnt": {
+        "disposition": "supporting",
+        "reason": "Script target names and behavior slots determine registration and cleanup. Check cancellation on entity removal.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.runner"
+      },
+      "game/g_ICARUS.cpp:ICARUS_InitEnt": {
+        "disposition": "supporting",
+        "reason": "Script target names and behavior slots determine registration and cleanup. Check cancellation on entity removal.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.runner"
+      },
+      "game/g_ICARUS.cpp:ICARUS_ValidEnt": {
+        "disposition": "supporting",
+        "reason": "Script target names and behavior slots determine registration and cleanup. Check cancellation on entity removal.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.runner"
+      },
+      "icarus/Instance.cpp:ICARUS_Instance::Create": {
+        "disposition": "supporting",
+        "reason": "Interface and instance access supports script dispatch. Use the existing native interpreter, without assuming matching title or mode semantics.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.runner"
       }
     },
     "jk2mp": {
@@ -4363,6 +4441,84 @@
         "reason": "Play an available precached sound on the positioned entity.",
         "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
         "owner": "src/game/Entity.cpp:idEntity::StartSoundShader"
+      },
+      "game/Q3_Interface.cpp:Q3_TaskIDClear": {
+        "disposition": "supporting",
+        "reason": "Task group completion and replacement of a pending channel govern explicit waits. A scheduled deadline alone cannot cancel a prior wait.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.wait"
+      },
+      "game/Q3_Interface.cpp:Q3_TaskIDPending": {
+        "disposition": "supporting",
+        "reason": "Task group completion and replacement of a pending channel govern explicit waits. A scheduled deadline alone cannot cancel a prior wait.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.wait"
+      },
+      "game/Q3_Interface.cpp:Q3_TaskIDSet": {
+        "disposition": "supporting",
+        "reason": "Task group completion and replacement of a pending channel govern explicit waits. A scheduled deadline alone cannot cancel a prior wait.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.wait"
+      },
+      "icarus/taskmanager.h:Complete": {
+        "disposition": "supporting",
+        "reason": "Task group completion and replacement of a pending channel govern explicit waits. A scheduled deadline alone cannot cancel a prior wait.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.wait"
+      },
+      "icarus/taskmanager.h:GetBlock": {
+        "disposition": "supporting",
+        "reason": "Block identity and timestamps support the task manager. Compare blocked and resumed tasks at the wait owner.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.wait"
+      },
+      "icarus/taskmanager.h:GetTimeStamp": {
+        "disposition": "supporting",
+        "reason": "Block identity and timestamps support the task manager. Compare blocked and resumed tasks at the wait owner.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.wait"
+      },
+      "icarus/taskmanager.h:SetTimeStamp": {
+        "disposition": "supporting",
+        "reason": "Block identity and timestamps support the task manager. Compare blocked and resumed tasks at the wait owner.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.wait"
+      },
+      "icarus/IcarusImplementation.h:GetGame": {
+        "disposition": "supporting",
+        "reason": "Interface and instance access supports script dispatch. Use the existing native interpreter, without assuming matching title or mode semantics.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.runner"
+      },
+      "icarus/IcarusImplementation.cpp:IIcarusInterface::GetIcarus": {
+        "disposition": "supporting",
+        "reason": "Interface and instance access supports script dispatch. Use the existing native interpreter, without assuming matching title or mode semantics.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.runner"
+      },
+      "game/Q3_Interface.h:Quake3Game": {
+        "disposition": "supporting",
+        "reason": "Interface and instance access supports script dispatch. Use the existing native interpreter, without assuming matching title or mode semantics.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.runner"
+      },
+      "game/Q3_Interface.h:ClearEntityList": {
+        "disposition": "supporting",
+        "reason": "Campaign restoration must rebuild the script entity lookup after clearing stale identities.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "systems.save"
+      },
+      "game/Q3_Interface.cpp:G_AddSexToPlayerString": {
+        "disposition": "supporting",
+        "reason": "Select gender-specific player voice paths separately from positional playback.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.voice"
+      },
+      "game/Q3_Interface.cpp:VALIDSTRING": {
+        "disposition": "supporting",
+        "reason": "Validate string presence before consuming command parameters.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.parameters"
       }
     },
     "jk3mp": {
@@ -6031,6 +6187,104 @@
         "reason": "Reject inactive entities or absent callbacks before forwarding use.",
         "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
         "parent": "world.activate"
+      },
+      "icarus/Sequencer.cpp:CSequencer::Load": {
+        "disposition": "excluded",
+        "reason": "Academy multiplayer disables the serialized sequencer body under #if 0.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery"
+      },
+      "icarus/Sequencer.cpp:CSequencer::Save": {
+        "disposition": "excluded",
+        "reason": "Academy multiplayer disables the serialized sequencer body under #if 0.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery"
+      },
+      "icarus/Q3_Registers.cpp:Q3_VariableSave": {
+        "disposition": "unresolved",
+        "reason": "No active caller found for multiplayer register persistence. Confirm engine entry and save requirements independently of SP.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery"
+      },
+      "icarus/Q3_Registers.cpp:Q3_VariableLoad": {
+        "disposition": "unresolved",
+        "reason": "No active caller found for multiplayer register persistence. Confirm engine entry and save requirements independently of SP.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery"
+      },
+      "icarus/TaskManager.cpp:CTaskManager::Go": {
+        "disposition": "supporting",
+        "reason": "MP task dispatch and engine shared-memory sound requests require independent server playback checks.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.voice"
+      },
+      "icarus/Q3_Interface.cpp:Q3_PlaySound": {
+        "disposition": "supporting",
+        "reason": "MP task dispatch and engine shared-memory sound requests require independent server playback checks.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.voice"
+      },
+      "icarus/Q3_Interface.cpp:Q3_TaskIDClear": {
+        "disposition": "supporting",
+        "reason": "Task group completion and replacement of a pending channel govern explicit waits. A scheduled deadline alone cannot cancel a prior wait.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.wait"
+      },
+      "icarus/Q3_Interface.cpp:Q3_TaskIDPending": {
+        "disposition": "supporting",
+        "reason": "Task group completion and replacement of a pending channel govern explicit waits. A scheduled deadline alone cannot cancel a prior wait.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.wait"
+      },
+      "icarus/Q3_Interface.cpp:Q3_TaskIDSet": {
+        "disposition": "supporting",
+        "reason": "Task group completion and replacement of a pending channel govern explicit waits. A scheduled deadline alone cannot cancel a prior wait.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.wait"
+      },
+      "icarus/taskmanager.h:Complete": {
+        "disposition": "supporting",
+        "reason": "Task group completion and replacement of a pending channel govern explicit waits. A scheduled deadline alone cannot cancel a prior wait.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.wait"
+      },
+      "icarus/taskmanager.h:GetBlock": {
+        "disposition": "supporting",
+        "reason": "Block identity and timestamps support the task manager. Compare blocked and resumed tasks at the wait owner.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.wait"
+      },
+      "icarus/taskmanager.h:GetTimeStamp": {
+        "disposition": "supporting",
+        "reason": "Block identity and timestamps support the task manager. Compare blocked and resumed tasks at the wait owner.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.wait"
+      },
+      "icarus/taskmanager.h:SetTimeStamp": {
+        "disposition": "supporting",
+        "reason": "Block identity and timestamps support the task manager. Compare blocked and resumed tasks at the wait owner.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.wait"
+      },
+      "icarus/GameInterface.cpp:ICARUS_FreeEnt": {
+        "disposition": "supporting",
+        "reason": "Script target names and behavior slots determine registration and cleanup. Check cancellation on entity removal.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.runner"
+      },
+      "icarus/GameInterface.cpp:ICARUS_InitEnt": {
+        "disposition": "supporting",
+        "reason": "Script target names and behavior slots determine registration and cleanup. Check cancellation on entity removal.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.runner"
+      },
+      "icarus/GameInterface.cpp:ICARUS_ValidEnt": {
+        "disposition": "supporting",
+        "reason": "Script target names and behavior slots determine registration and cleanup. Check cancellation on entity removal.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.runner"
+      },
+      "icarus/Instance.cpp:ICARUS_Instance::Create": {
+        "disposition": "supporting",
+        "reason": "Interface and instance access supports script dispatch. Use the existing native interpreter, without assuming matching title or mode semantics.",
+        "evidence": "jkx-mission-source-inventory.md#script-service-discovery",
+        "parent": "mission.runner"
       }
     }
   },
