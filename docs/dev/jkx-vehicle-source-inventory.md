@@ -909,3 +909,148 @@ FireATST executes shots. Selecting the side weapon is a separate player request.
 - **JK3MP** · excluded · multiplayer uses a separate command and inventory path from SP.
 
 Discovery evidence in [retail first presentation](jkx-presentation-source-inventory.md#retail-first-presentation).
+
+## Retail-first implementation review
+
+Source comparison against `3f31f11e2`. Each block names the primary implementation under review. The linked scope lists the retail functions and variant exclusions. A primary owner does not establish a one-to-one binding for every helper. Runtime tests and unconfirmed axes remain separate.
+
+### Implementation vehicle-damage-volume
+
+[Probe the vehicle damage volume](#scope-vehicle-damage-volume)
+
+- **JK3SP** · blocked. WriteCampaignVehicles defers fighter profiles. Ground mounts do not exercise post-wing-loss collision box.
+- **JK3MP** · blocked. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for damage-volume.
+
+### Implementation vehicle-ejection
+
+[Eject passengers and release vehicle attachments](#scope-vehicle-ejection)
+
+- **JK3SP** · partial · `vehicle.ejection.sp.owner1` · `src/game/jkx/vehicle/Mount.cpp:jkxMount::RemoveDriver`. RemoveDriver gates cleanup on successful seat release and stops rider attacks and pilot orders. No droid or full passenger sweep.
+- **JK3MP** · blocked. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for ejection.
+
+### Implementation vehicle-fighter-animation
+
+[Animate fighter flight and landing](#scope-vehicle-fighter-animation)
+
+- **JK3SP** · blocked. WriteCampaignVehicles defers fighter profiles. Ground mounts do not exercise fighter pose.
+- **JK3MP** · blocked. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for fighter-animation.
+
+### Implementation vehicle-fighter-boarding
+
+[Complete fighter boarding after seat admission](#scope-vehicle-fighter-boarding)
+
+- **JK3SP** · blocked. WriteCampaignVehicles defers fighter profiles. Ground mounts do not exercise fighter boarding.
+- **JK3MP** · blocked. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for fighter-boarding.
+
+### Implementation vehicle-fighter-control
+
+[Drive fighter launch and space flight](#scope-vehicle-fighter-control)
+
+- **JK3SP** · blocked. WriteCampaignVehicles defers fighter profiles. Ground mounts do not exercise launch and suspended flight.
+- **JK3MP** · blocked. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for fighter-control.
+
+### Implementation vehicle-fighter-failure
+
+[Alter fighter control after damage](#scope-vehicle-fighter-failure)
+
+- **JK3SP** · blocked. WriteCampaignVehicles defers fighter profiles. Ground mounts do not exercise wing and nose malfunctions.
+- **JK3MP** · blocked. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for fighter-failure.
+
+### Implementation vehicle-flight-control
+
+[Process vehicle flight and hover commands](#scope-vehicle-flight-control)
+
+- **JK2SP** · open. DriveATST walks the legacy mount. Reachability of the separate PM_FlyVehicleMove vehicleModel path in Outcast remains untraced.
+- **JK3SP** · partial · `vehicle.flight-control.sp.owner1` · `src/game/jkx/vehicle/Mount.cpp:jkxMount::HoverSupport`. ProcessMoveCommandsJK3 probes speeder support and slope before MoveSpeeder. This covers hover steering, not general spacecraft flight.
+- **JK3MP** · blocked. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for flight-control.
+
+### Implementation vehicle-hyperspace
+
+[Align the craft for hyperspace](#scope-vehicle-hyperspace)
+
+- **JK3MP** · blocked. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for hyperspace.
+
+### Implementation vehicle-mounted-aim
+
+[Aim from a mounted viewpoint](#scope-vehicle-mounted-aim)
+
+- **JK3SP** · partial · `vehicle.mounted-aim.sp.owner1` · `src/game/jkx/vehicle/Mount.cpp:jkxMount::FireVehicleWeapon`. FireVehicleWeapon retains SP mount direction, consistent with the false camera hook and empty lead stub. View alignment has separate seat and reticle paths.
+- **JK3MP** · blocked. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for mounted-aim.
+
+### Implementation vehicle-mounted-fire
+
+[Fire a configured mounted weapon](#scope-vehicle-mounted-fire)
+
+- **JK3SP** · partial · `vehicle.mounted-fire.sp.owner1` · `src/game/jkx/vehicle/Mount.cpp:jkxMount::FireVehicleWeapon`. Seat fire resolves slot ammunition and muzzle direction for LaunchShot. No fighter missile touch and delayed solid-owner audit.
+- **JK3MP** · blocked. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for mounted-fire.
+
+### Implementation vehicle-rider-pose
+
+[Pose and attach mounted riders](#scope-vehicle-rider-pose)
+
+- **JK3SP** · partial · `vehicle.rider-pose.sp.owner1` · `src/game/jkx/vehicle/Mount.cpp:jkxMount::AttachRiders`. RunPrePhysics updates the visible driver from its tag and selects animal or speeder turbo, airborne, lean and landing poses after boarding. No fighter ghost path.
+- **JK3MP** · blocked. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for rider-pose.
+
+### Implementation vehicle-rider-weapon
+
+[Constrain rider weapons while mounted](#scope-vehicle-rider-weapon)
+
+- **JK3SP** · partial · `vehicle.rider-weapon.sp.owner1` · `src/game/jkx/vehicle/Mount.cpp:jkxMount::AttachRiders`. AttachRiders gates rider saber requests on toggle, turbo and health, supplying seat direction to RiderAttack. Full weapon whitelist and fallback selection remain unverified.
+- **JK3MP** · blocked. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for rider-weapon.
+
+### Implementation vehicle-shield-state
+
+[Publish vehicle shield state](#scope-vehicle-shield-state)
+
+- **JK3SP** · open. Mount health and walker armDamage do not show G_VehUpdateShields shield fractions. Need a supported authored shield-bearing profile.
+- **JK3MP** · blocked. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for shield-state.
+
+### Implementation vehicle-spawn-activation
+
+[Activate a dormant vehicle spawner](#scope-vehicle-spawn-activation)
+
+- **JK3SP** · missing. WriteCampaignVehicles counts targetnamed NPC_Vehicle and spawnscript entities as deferred and skips writing them. Event_Mount only activates existing seats.
+- **JK3MP** · blocked. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for spawn-activation.
+
+### Implementation vehicle-surface-damage
+
+[Locate and destroy vehicle surfaces](#scope-vehicle-surface-damage)
+
+- **JK3SP** · blocked. WriteCampaignVehicles defers fighter profiles. Ground mounts do not exercise impact-driven ship surface loss.
+- **JK3MP** · blocked. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for surface-damage.
+
+### Implementation vehicle-transfer
+
+[Transfer a rider to a moving enemy vehicle](#scope-vehicle-transfer)
+
+- **JK3SP** · partial · `src/game/jkx/jk3sp/vehicle/Transfer.inl:jkxMount::JumpToEnemyVeh`. RunPrePhysics routes lateral jump input into JumpToEnemyVeh before ordinary movement. Transfer contention and every rejection boundary remain unverified. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+
+### Implementation vehicle-turret-aim
+
+[Select and track an automatic vehicle turret target](#scope-vehicle-turret-aim)
+
+- **JK3MP** · blocked. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for turret-aim.
+
+### Implementation vehicle-turret-passenger
+
+[Give a passenger control of a turret](#scope-vehicle-turret-passenger)
+
+- **JK3MP** · blocked. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for turret-passenger.
+
+### Implementation vehicle-walker-fire
+
+[Fire the walker main or side weapon](#scope-vehicle-walker-fire)
+
+- **JK2SP, JK3SP** · partial · `src/game/jkx/sp/vehicle/Walker.inl:jkxMount::FireATST`. RunPrePhysics and ATSTAttack route surviving bolt indexes through FireATST to main, side and rocket definitions, including AI skill variants. Projectile balance parity unconfirmed. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+
+### Implementation vehicle-walker-pose
+
+[Orient a multiplayer walker skeleton](#scope-vehicle-walker-pose)
+
+- **JK3MP** · blocked. WriteCampaignVehicles skips multiplayerArena. Campaign seats cannot establish a replicated MP vehicle for walker-pose.
+
+### Implementation vehicle-walker-weapon-switch
+
+[Switch the player walker weapon](#scope-vehicle-walker-weapon-switch)
+
+- **JK2SP, JK3SP** · partial · `vehicle.walker-weapon-switch.sp.owner1` · `src/game/jkx/vehicle/Mount.cpp:jkxMount::RunPrePhysics`. Legacy seat handling toggles sideGuns on next or previous impulse edges with no positive upmove, selecting the next FireATST index. Client-side weapon display timing remains separate.
