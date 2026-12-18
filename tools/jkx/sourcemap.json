@@ -1593,6 +1593,134 @@
         "evidence": "jkx-combat-source-inventory.md#client-rig-discovery",
         "disposition": "new",
         "proposal": "player.humanoid-binding"
+      },
+      "game/NPC.cpp:ClearNPCGlobals": {
+        "disposition": "supporting",
+        "parent": "systems.frame",
+        "reason": "Saving and switching the Raven NPC command context supports nested frame dispatch. Q4 runs Think on an actor instance and JKX keeps actor decisions there.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC.cpp:RestoreNPCGlobals": {
+        "disposition": "supporting",
+        "parent": "systems.frame",
+        "reason": "Saving and switching the Raven NPC command context supports nested frame dispatch. Q4 runs Think on an actor instance and JKX keeps actor decisions there.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC.cpp:SaveNPCGlobals": {
+        "disposition": "supporting",
+        "parent": "systems.frame",
+        "reason": "Saving and switching the Raven NPC command context supports nested frame dispatch. Q4 runs Think on an actor instance and JKX keeps actor decisions there.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC.cpp:SetNPCGlobals": {
+        "disposition": "supporting",
+        "parent": "systems.frame",
+        "reason": "Saving and switching the Raven NPC command context supports nested frame dispatch. Q4 runs Think on an actor instance and JKX keeps actor decisions there.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC.cpp:NPC_SetAnim": {
+        "disposition": "new",
+        "proposal": "player.channel-holds",
+        "reason": "Review forced channel changes, independent torso and legs holds and the Academy live animation lock before sharing animation requests.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC.cpp:NPC_ShowDebugInfo": {
+        "disposition": "excluded",
+        "reason": "Developer-only telemetry and dumps have no autonomous decision or movement result.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC_stats.cpp:SpewDebugStuffToFile": {
+        "disposition": "excluded",
+        "reason": "Developer-only telemetry and dumps have no autonomous decision or movement result.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/g_nav.cpp:NAV_ShowDebugInfo": {
+        "disposition": "excluded",
+        "reason": "Developer-only telemetry and dumps have no autonomous decision or movement result.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC.cpp:pitch_roll_for_slope": {
+        "disposition": "new",
+        "proposal": "world.object-slope",
+        "reason": "Check surface pitch and roll for bodies and objects against each caller and its origin correction.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC_combat.cpp:G_SetEnemy": {
+        "disposition": "new",
+        "proposal": "npc.enemy-assignment",
+        "reason": "Review enemy assignment, target eligibility and replacement side effects before equating native SetEnemy with Raven.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC_combat.cpp:NPC_FreeCombatPoint": {
+        "disposition": "supporting",
+        "parent": "npc.reserve",
+        "reason": "Reservation release and last failed point bookkeeping belong to combat point ownership. Compare JKX reservation removal and retry state.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC_senses.cpp:ClearPlayerAlertEvents": {
+        "disposition": "supporting",
+        "parent": "npc.alert-pool",
+        "reason": "Expired event compaction is part of alert lifetime. JKX prunes on pool operations.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/AI_Utils.cpp:AI_UpdateGroups": {
+        "disposition": "supporting",
+        "parent": "npc.group",
+        "reason": "Membership pruning and removal maintain the group that supplies squad decisions.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/AI_Utils.cpp:AI_DeleteSelfFromGroup": {
+        "disposition": "supporting",
+        "parent": "npc.group",
+        "reason": "Membership pruning and removal maintain the group that supplies squad decisions.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/g_nav.cpp:NAV_FindPlayerWaypoint": {
+        "disposition": "native",
+        "owner": "src/game/ai/AI_Move.cpp:idAI::PointReachableAreaNum",
+        "reason": "Q4 resolves the reachable navigation area at a player position on demand. This replaces waypoint lookup only, excluding NPC activation policy.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/AI_Utils.cpp:AI_GroupMemberKilled": {
+        "disposition": "new",
+        "proposal": "npc.officer-loss",
+        "reason": "Check rank-dependent group morale and retreat decisions after a member dies.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC_senses.cpp:G_FindLocalInterestPoint": {
+        "disposition": "new",
+        "proposal": "npc.interest-gaze",
+        "reason": "Review nearest visible local interest selection and the resulting gaze independently of scripted look orders.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC_senses.cpp:InFront": {
+        "disposition": "unresolved",
+        "reason": "Resolve caller-specific horizontal facing thresholds for AI and Force requests before associating this predicate with one decision.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC_utils.cpp:NPC_SetLookTarget": {
+        "disposition": "supporting",
+        "parent": "mission.look",
+        "reason": "Target identity and expiry support look orders. Academy MP additionally checks held state.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/AI_Mark1.cpp:Mark1_die": {
+        "disposition": "new",
+        "proposal": "npc.mark1-death",
+        "reason": "Check Mark I death animation and randomized sound selection independently of component failure.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC_stats.cpp:G_LoadAnimFileSet": {
+        "disposition": "new",
+        "proposal": "npc.animation-library",
+        "reason": "Resolve actor animation configuration from model skeleton and Academy character substitution.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/g_navigator.h:GetNumEdges": {
+        "disposition": "supporting",
+        "parent": "npc.search",
+        "reason": "The waypoint edge count supplies traversal candidates. Q4 AAS uses its own graph.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
       }
     },
     "jk2mp": {
@@ -3076,6 +3204,12 @@
         "evidence": "jkx-combat-source-inventory.md#client-rig-discovery",
         "disposition": "supporting",
         "parent": "player.network-appearance"
+      },
+      "game/g_misc.c:ATST_ManageDamageBoxes": {
+        "disposition": "new",
+        "proposal": "vehicle.mp-walker-boxes",
+        "reason": "Review independent MP walker head and leg collision entities and their lifecycle.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
       }
     },
     "jk3sp": {
@@ -4858,6 +4992,227 @@
         "evidence": "jkx-combat-source-inventory.md#client-rig-discovery",
         "disposition": "supporting",
         "parent": "player.academy-appearance"
+      },
+      "game/NPC.cpp:ClearNPCGlobals": {
+        "disposition": "supporting",
+        "parent": "systems.frame",
+        "reason": "Saving and switching the Raven NPC command context supports nested frame dispatch. Q4 runs Think on an actor instance and JKX keeps actor decisions there.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC.cpp:RestoreNPCGlobals": {
+        "disposition": "supporting",
+        "parent": "systems.frame",
+        "reason": "Saving and switching the Raven NPC command context supports nested frame dispatch. Q4 runs Think on an actor instance and JKX keeps actor decisions there.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC.cpp:SaveNPCGlobals": {
+        "disposition": "supporting",
+        "parent": "systems.frame",
+        "reason": "Saving and switching the Raven NPC command context supports nested frame dispatch. Q4 runs Think on an actor instance and JKX keeps actor decisions there.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC.cpp:SetNPCGlobals": {
+        "disposition": "supporting",
+        "parent": "systems.frame",
+        "reason": "Saving and switching the Raven NPC command context supports nested frame dispatch. Q4 runs Think on an actor instance and JKX keeps actor decisions there.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC.cpp:NPC_SetAnim": {
+        "disposition": "new",
+        "proposal": "player.channel-holds",
+        "reason": "Review forced channel changes, independent torso and legs holds and the Academy live animation lock before sharing animation requests.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC.cpp:NPC_ShowDebugInfo": {
+        "disposition": "excluded",
+        "reason": "Developer-only telemetry and dumps have no autonomous decision or movement result.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC_stats.cpp:SpewDebugStuffToFile": {
+        "disposition": "excluded",
+        "reason": "Developer-only telemetry and dumps have no autonomous decision or movement result.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/g_navigator.cpp:NAV::ShowDebugInfo": {
+        "disposition": "excluded",
+        "reason": "Developer-only telemetry and dumps have no autonomous decision or movement result.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC.cpp:pitch_roll_for_slope": {
+        "disposition": "new",
+        "proposal": "world.object-slope",
+        "reason": "Check surface pitch and roll for bodies and objects against each caller and its origin correction.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC_combat.cpp:G_SetEnemy": {
+        "disposition": "new",
+        "proposal": "npc.enemy-assignment",
+        "reason": "Review enemy assignment, target eligibility and replacement side effects before equating native SetEnemy with Raven.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC_combat.cpp:NPC_FreeCombatPoint": {
+        "disposition": "supporting",
+        "parent": "npc.reserve",
+        "reason": "Reservation release and last failed point bookkeeping belong to combat point ownership. Compare JKX reservation removal and retry state.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC_senses.cpp:ClearPlayerAlertEvents": {
+        "disposition": "supporting",
+        "parent": "npc.alert-pool",
+        "reason": "Expired event compaction is part of alert lifetime. JKX prunes on pool operations.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/AI_Utils.cpp:AI_UpdateGroups": {
+        "disposition": "supporting",
+        "parent": "npc.group",
+        "reason": "Membership pruning and removal maintain the group that supplies squad decisions.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/AI_Utils.cpp:AI_DeleteSelfFromGroup": {
+        "disposition": "supporting",
+        "parent": "npc.group",
+        "reason": "Membership pruning and removal maintain the group that supplies squad decisions.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/AI_BobaFett.cpp:Boba_DustFallNear": {
+        "disposition": "new",
+        "proposal": "presentation.boba-dust",
+        "reason": "Check traced dust placement near the fake landing point during Boba deception.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/AI_GalakMech.cpp:Pilot_Update": {
+        "disposition": "supporting",
+        "parent": "vehicle.pilot",
+        "reason": "Pilot population updates schedule per-actor control. JKX dispatches eligible live pilots during NPC think.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/AI_GalakMech.cpp:Vehicle_Remove": {
+        "disposition": "excluded",
+        "reason": "Empty registration removal hook has no active runtime effect.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/AI_HazardTrooper.cpp:Troop_Update": {
+        "disposition": "supporting",
+        "parent": "npc.specialist-troop",
+        "reason": "Troop maintenance and exit support Academy formations independently of ordinary squad membership.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/AI_HazardTrooper.cpp:NPC_LeaveTroop": {
+        "disposition": "supporting",
+        "parent": "npc.specialist-troop",
+        "reason": "Troop maintenance and exit support Academy formations independently of ordinary squad membership.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/g_navigator.cpp:NAV::DecayDangerSenses": {
+        "disposition": "new",
+        "proposal": "npc.route-danger",
+        "reason": "Review actor-local route danger decay and its effect on subsequent path selection.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/g_navigator.cpp:NAV::WayEdgesNowClear": {
+        "disposition": "new",
+        "proposal": "npc.route-clearance",
+        "reason": "Verify when formerly blocked edges become usable after their blocking entity clears.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/AI_Rancor.cpp:Rancor_DropVictim": {
+        "disposition": "supporting",
+        "parent": "npc.specialist-rancor",
+        "reason": "Victim release restores held state and target ownership during Rancor interactions.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/AI_Utils.cpp:AI_GroupMemberKilled": {
+        "disposition": "excluded",
+        "reason": "Academy SP leaves this particular death callback empty. Group maintenance elsewhere remains in scope.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC_senses.cpp:G_FindLocalInterestPoint": {
+        "disposition": "new",
+        "proposal": "npc.interest-gaze",
+        "reason": "Review nearest visible local interest selection and the resulting gaze independently of scripted look orders.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC_senses.cpp:InFront": {
+        "disposition": "unresolved",
+        "reason": "Resolve caller-specific horizontal facing thresholds for AI and Force requests before associating this predicate with one decision.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC_utils.cpp:NPC_SetLookTarget": {
+        "disposition": "supporting",
+        "parent": "mission.look",
+        "reason": "Target identity and expiry support look orders. Academy MP additionally checks held state.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/AI_Mark1.cpp:Mark1_die": {
+        "disposition": "new",
+        "proposal": "npc.mark1-death",
+        "reason": "Check Mark I death animation and randomized sound selection independently of component failure.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/FighterNPC.cpp:Eject": {
+        "disposition": "supporting",
+        "parent": "vehicle.boarding",
+        "reason": "Fighter ejection delegates control release to the vehicle base implementation.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/FighterNPC.cpp:FighterIsLanded": {
+        "disposition": "new",
+        "proposal": "vehicle.fighter-landing",
+        "reason": "Determine when landing surface and speed allow the fighter to count as landed.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC_stats.cpp:G_LoadAnimFileSet": {
+        "disposition": "new",
+        "proposal": "npc.animation-library",
+        "reason": "Resolve actor animation configuration from model skeleton and Academy character substitution.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/AI_GalakMech.cpp:Pilot_ActivePilotCount": {
+        "disposition": "new",
+        "proposal": "mission.pilot-quota",
+        "reason": "Check active pilot count at trigger admission against the autonomous pilot cap.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/AI_Wampa.cpp:Wampa_DropVictim": {
+        "disposition": "supporting",
+        "parent": "npc.specialist-wampa",
+        "reason": "Dropping a Wampa victim releases ownership and changes the surviving captor recovery state.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/g_navigator.cpp:NAV::ClearPath": {
+        "disposition": "native",
+        "owner": "src/game/ai/AI_Move.cpp:idAI::StopMove",
+        "reason": "Q4 clears the active movement command, goal entity and area when cancelling a route.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/g_navigator.cpp:NAV::HasPath": {
+        "disposition": "unresolved",
+        "reason": "Raven checks a retained successful path to a target. Trace consumers before equating that predicate with a new Q4 route query.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/g_navigator.cpp:TestCollision": {
+        "disposition": "supporting",
+        "parent": "npc.avoidance",
+        "reason": "Collision probing supports obstacle handling during movement.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC.cpp:G_JediInNormalAI": {
+        "disposition": "supporting",
+        "parent": "npc.specialist-dispatch",
+        "reason": "Behavior state gates normal Jedi dispatch before specialized tactical execution.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC_utils.cpp:G_CheckCharmed": {
+        "disposition": "supporting",
+        "parent": "force.trick",
+        "reason": "Charm expiry and death release temporary allegiance and leadership.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC_utils.cpp:JET_FlyStop": {
+        "disposition": "supporting",
+        "parent": "npc.specialist-rocket",
+        "reason": "The shared jet shutdown dispatch selects the matching flight owner for rocket troopers and Boba.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
       }
     },
     "jk3mp": {
@@ -6797,6 +7152,146 @@
         "evidence": "jkx-combat-source-inventory.md#client-rig-discovery",
         "disposition": "supporting",
         "parent": "saber.blade"
+      },
+      "game/NPC.c:ClearNPCGlobals": {
+        "disposition": "supporting",
+        "parent": "systems.frame",
+        "reason": "Saving and switching the Raven NPC command context supports nested frame dispatch. Q4 runs Think on an actor instance and JKX keeps actor decisions there.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC.c:RestoreNPCGlobals": {
+        "disposition": "supporting",
+        "parent": "systems.frame",
+        "reason": "Saving and switching the Raven NPC command context supports nested frame dispatch. Q4 runs Think on an actor instance and JKX keeps actor decisions there.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC.c:SaveNPCGlobals": {
+        "disposition": "supporting",
+        "parent": "systems.frame",
+        "reason": "Saving and switching the Raven NPC command context supports nested frame dispatch. Q4 runs Think on an actor instance and JKX keeps actor decisions there.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC.c:SetNPCGlobals": {
+        "disposition": "supporting",
+        "parent": "systems.frame",
+        "reason": "Saving and switching the Raven NPC command context supports nested frame dispatch. Q4 runs Think on an actor instance and JKX keeps actor decisions there.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC.c:NPC_SetAnim": {
+        "disposition": "new",
+        "proposal": "player.channel-holds",
+        "reason": "Review forced channel changes, independent torso and legs holds and the Academy live animation lock before sharing animation requests.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC.c:NPC_ShowDebugInfo": {
+        "disposition": "excluded",
+        "reason": "Developer-only telemetry and dumps have no autonomous decision or movement result.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC_stats.c:SpewDebugStuffToFile": {
+        "disposition": "excluded",
+        "reason": "Developer-only telemetry and dumps have no autonomous decision or movement result.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/g_nav.c:NAV_ShowDebugInfo": {
+        "disposition": "excluded",
+        "reason": "Developer-only telemetry and dumps have no autonomous decision or movement result.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC.c:pitch_roll_for_slope": {
+        "disposition": "new",
+        "proposal": "world.object-slope",
+        "reason": "Check surface pitch and roll for bodies and objects against each caller and its origin correction.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC_combat.c:G_SetEnemy": {
+        "disposition": "new",
+        "proposal": "npc.enemy-assignment",
+        "reason": "Review enemy assignment, target eligibility and replacement side effects before equating native SetEnemy with Raven.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC_combat.c:NPC_FreeCombatPoint": {
+        "disposition": "supporting",
+        "parent": "npc.reserve",
+        "reason": "Reservation release and last failed point bookkeeping belong to combat point ownership. Compare JKX reservation removal and retry state.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC_senses.c:ClearPlayerAlertEvents": {
+        "disposition": "supporting",
+        "parent": "npc.alert-pool",
+        "reason": "Expired event compaction is part of alert lifetime. JKX prunes on pool operations.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC_AI_Utils.c:AI_DeleteSelfFromGroup": {
+        "disposition": "supporting",
+        "parent": "npc.group",
+        "reason": "Membership pruning and removal maintain the group that supplies squad decisions.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC_AI_Utils.c:AI_UpdateGroups": {
+        "disposition": "supporting",
+        "parent": "npc.group",
+        "reason": "Membership pruning and removal maintain the group that supplies squad decisions.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/g_nav.c:NAV_FindPlayerWaypoint": {
+        "disposition": "native",
+        "owner": "src/game/ai/AI_Move.cpp:idAI::PointReachableAreaNum",
+        "reason": "Q4 resolves the reachable navigation area at a player position on demand. This replaces waypoint lookup only, excluding NPC activation policy.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC_AI_Jedi.c:Boba_FlyStop": {
+        "disposition": "new",
+        "proposal": "npc.mp-flight-stop",
+        "reason": "Audit MP Boba gravity restoration, flight timers and looping sound on stopping flight.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC_AI_Rancor.c:Rancor_DropVictim": {
+        "disposition": "supporting",
+        "parent": "npc.specialist-rancor",
+        "reason": "Victim release restores held state and target ownership during Rancor interactions.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC_AI_Utils.c:AI_GroupMemberKilled": {
+        "disposition": "new",
+        "proposal": "npc.officer-loss",
+        "reason": "Check rank-dependent group morale and retreat decisions after a member dies.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC_senses.c:G_FindLocalInterestPoint": {
+        "disposition": "new",
+        "proposal": "npc.interest-gaze",
+        "reason": "Review nearest visible local interest selection and the resulting gaze independently of scripted look orders.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC_senses.c:InFront": {
+        "disposition": "unresolved",
+        "reason": "Resolve caller-specific horizontal facing thresholds for AI and Force requests before associating this predicate with one decision.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/NPC_utils.c:NPC_SetLookTarget": {
+        "disposition": "supporting",
+        "parent": "mission.look",
+        "reason": "Target identity and expiry support look orders. Academy MP additionally checks held state.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/FighterNPC.c:Eject": {
+        "disposition": "supporting",
+        "parent": "vehicle.boarding",
+        "reason": "Fighter ejection delegates control release to the vehicle base implementation.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/FighterNPC.c:FighterIsLanded": {
+        "disposition": "new",
+        "proposal": "vehicle.fighter-landing",
+        "reason": "Determine when landing surface and speed allow the fighter to count as landed.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
+      },
+      "game/g_misc.c:ATST_ManageDamageBoxes": {
+        "disposition": "new",
+        "proposal": "vehicle.mp-walker-boxes",
+        "reason": "Review independent MP walker head and leg collision entities and their lifecycle.",
+        "evidence": "jkx-npc-source-inventory.md#native-npc-context-discovery"
       }
     }
   },
