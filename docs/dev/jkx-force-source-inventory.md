@@ -628,3 +628,7 @@ Mapped blocks `force.drain.sp.1`.
 **JK2MP, JK3MP** Raven MP uses a held attack with hand, weapon, energy and debounce gates. Damage consumes victim Force and can heal the caster. RunHeldPowers serves Grip and Lightning only. Neither MP variant supplies Drain. The SP health fallback and overheal cannot be assumed for empty MP victims.
 
 2f656ea6c owns selection and 358aeedae owns transfer. Keep the low-energy continuation check separate from the start minimum.
+
+## Reverse discovery of MP interruption and recovery
+
+[KeepGrip](../../src/game/jkx/jk2mp/ForcePowers.h "KeepGrip") is shared by both titles through [DoGripAction](../../src/game/jkx/mp/Player.cpp "jkxMultiplayerPlayer::DoGripAction"). At rank three within 256 units, JKX ignores obstruction and facing. Outcast 85f5846 exempts both. Academy d71d53e and OpenJK retain the obstruction test. A wall should release Academy Grip. Check a covered target and a clear target behind the caster separately. The existing JK2CombatPolicyTest assertion covers Outcast. [ForceRegenIntervalJK3MP](../../src/game/jkx/jk3mp/ForceRegen.h "ForceRegenIntervalJK3MP") handles lone-duelist scaling but lacks Siege class rates. These are source findings without live qualification.
