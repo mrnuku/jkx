@@ -57,6 +57,24 @@ class SharingTests(unittest.TestCase):
         self.review(["jk2sp"])
         self.assertIn("1 have no confirmed", " ".join(sharing.summary(sharing.inventory(self.data), ["player"])))
 
+    def test_campaign_overlap_needs_both_titles_per_decision(self):
+        self.links.pop()
+        targets = self.links[0]["jkx"]
+        targets.append(deepcopy(targets[0]))
+
+        def report():
+            return " ".join(sharing.summary(sharing.inventory(self.data), ["player"]))
+
+        self.report["results"]["player.test.sp"].append(dict(status="unchanged"))
+        self.review(list(blocks.VARIANTS))
+        self.assertIn("Of 0 fully reviewed [SP ranges]", report())
+        self.review(["jk2sp", "jk3sp", "jk3mp"], 2)
+        self.assertIn("every mapped decision in 1", report())
+        self.review(["jk3sp"], 2)
+        self.assertIn("some decisions in 1", report())
+        self.review(["jk2sp"])
+        self.assertIn("no confirmed decision in 1", report())
+
     def test_same_text_elsewhere_and_unavailable(self):
         d = self.links[1]["jkx"][0]["descriptor"]
         d["line"] += 1
