@@ -3264,3 +3264,7 @@ Profile lookup and keyword parsing are shared dependencies of several independen
 - **JK3MP** · applies · The MP parser resolves the requested block or its fallback for Siege and NPC loadouts. `game/bg_saberLoad.c:WP_SaberParseParms`
 
 Discovery evidence in [equipment utility discovery](jkx-weapon-source-inventory.md#equipment-utility-discovery).
+
+## Reverse discovery of MP steering and Siege contact
+
+[SteeringSpeed](../../src/game/jkx/jk2mp/SaberThrow.h "SteeringSpeed") receives time and attack input for both titles. Compare Academy saberBackToOwner at 256, 128 and 64 units. The shared return path lacks the approach reductions. [SaberBodyDamageJK3MP](../../src/game/jkx/jk3mp/SaberContact.h "SaberBodyDamageJK3MP") reduces ordinary attacks on saber users without a mode parameter. Check identical nonspecial cuts in FFA and Siege against the Siege exception in CheckSaberDamage. These findings require behavioral qualification.

@@ -8331,6 +8331,417 @@
       "caller": "jkxCampaign::Draw",
       "decision": "Render the fixed saber and pistol plus two gun slots and one explosive slot. Confirm mode replaces focus feedback with mission briefing text. Compare UI_AddWeaponSelection independently of committing the loadout.",
       "digest": "24631826d521c77846231b25809d4e54c0798b8af26138f08503fcd8a958b77e"
+    },
+    {
+      "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::BreakGrip",
+      "responsibility": "force.grip",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "d1972bd7743d",
+      "caller": "UpdateForcePower and UpdateJK2ForceGrip",
+      "decision": "Academy delegates to BreakForceJK3. Outcast requires a saber and Push before the evasion and difficulty check. This dispatch separates the two Escape decisions.",
+      "digest": "4e97d644b635925b374d2eaf63e7a552891ba43313fcdfa13c7a264cf42a4bdf"
+    },
+    {
+      "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::RepelDrain",
+      "responsibility": "force.drain",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "d1972bd7743d",
+      "caller": "ForceDrainJK3",
+      "decision": "DeflectGrab can bypass exclusions for Alora, high rank, weapon busy and civilians. Accepted resistance plays a deflection and pushes the caster.",
+      "digest": "a39e2fe0196395ed678bba7638699b86d2f92033811618315b24329cd4f98c61"
+    },
+    {
+      "target": "src/game/jkx/force/Powers.h:CanHoldJK3",
+      "responsibility": "force.hold-immunity",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "d1972bd7743d",
+      "caller": "CanGripJK2Actor and ForceDrainJK3",
+      "decision": "Grip and Drain reject emplaced actors, hazard troopers, Rancors and Wampas. Drain additionally rejects rocket troopers and specified animal classes.",
+      "proposal": true,
+      "digest": "48f636f29bc92b0c15825776e45dce6bbbd4e5cfcc538e09114eb7b41c007dda"
+    },
+    {
+      "target": "src/game/jkx/force/Powers.h:StopForceDefenses",
+      "responsibility": "force.lifecycle",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "d1972bd7743d",
+      "caller": "StartForcePower and UpdateJK2ForceLightning",
+      "decision": "Campaign Academy actors stop Protect then Absorb on conflicting offensive actions. The helper is inert outside Academy SP.",
+      "digest": "410a5974f693bca82a08da5e2cc8fa58f8d1b54822738c2e35609f6cb3da3788"
+    },
+    {
+      "target": "src/game/jkx/force/Powers.h:RageRecoveryActive",
+      "responsibility": "force.rage",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "b676d69ca601",
+      "caller": "AdjustSaberDamage and AdjustSpeed",
+      "decision": "The recovery modifier applies strictly before the Academy recovery deadline. Expiry at the current tick restores ordinary decisions.",
+      "digest": "12b43aef925584f9af1b8f625ab113ef1a5072332d6c4045f917c52cc441f71f"
+    },
+    {
+      "target": "src/game/jkx/force/Powers.h:ActiveRank",
+      "responsibility": "force.lifecycle",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "c70a3908f49f",
+      "caller": "PainDefenseJK3 and UpdateForcePower",
+      "decision": "An active Academy power requires a nonzero deadline through the current tick and clamps the configured level to 0 through 3. Rage recovery uses a different boundary.",
+      "digest": "1a9f105f028ebfea1d6d4ee0d20a95bf6ebd8d21101e87e004d870a6725421b9"
+    },
+    {
+      "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::LateralEvasionActive",
+      "responsibility": "jedi.evade",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "f532ea51cfba",
+      "caller": "ApplyJumpCommand and SaberBlockGo",
+      "decision": "Read the playing leg clip and its completion time. Only an unfinished aerial or cartwheel keeps the lateral evasion active.",
+      "digest": "dc2656d75ca1269c2776fb19ac3885d3acc751686f0b5bea135eeee5eaa6ef84"
+    },
+    {
+      "target": "src/game/jkx/ai/Jedi.cpp:SlapsThrownSaber",
+      "responsibility": "saber.hilt-swat",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "2cbf28ba5389",
+      "caller": "DeflectThrownHilt and RequestsHiltPickup",
+      "decision": "A living shielded Galak or a Jedi identified as Luke, Tavion or Desann can slap the thrown saber. Eligibility is independent of the later hilt drop.",
+      "proposal": true,
+      "digest": "0eae8c8fd3762b97d7dd9f5e36da6ccedbaf452ad11df9477d495ad70f927827"
+    },
+    {
+      "target": "src/game/jkx/weapon/WeaponSaber.cpp:ForceGestureOwnsTorso",
+      "responsibility": "saber.flight-gesture",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "151eb3a262f2",
+      "caller": "UpdateGuidingPose",
+      "decision": "Force gestures reserve the torso during guidance. A finite clip with fewer than 300 ms remaining releases that reservation.",
+      "proposal": true,
+      "digest": "96a6a8d2d1aaf0c0245248b2662bfe5107eb07186b10ac9531380c69f0a6d218"
+    },
+    {
+      "target": "src/game/jkx/weapon/WeaponSaber.cpp:PlayerBlocksSaberLaunch",
+      "responsibility": "saber.throw",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "f4d03c456ad7",
+      "caller": "LaunchSaber and LoseHeldSaber",
+      "decision": "Weapon lock, vehicle occupancy, optics, cinematics and both camera owners veto a launch. Checking this helper alone does not establish spend or recall timing.",
+      "digest": "334649bab57bac3a289007b837f07413f14100982f3054dea3cfdb3be2cccebc"
+    },
+    {
+      "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::StorePlayerStyle",
+      "responsibility": "saber.style-persistence",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "62ee35f41545",
+      "caller": "SaveGame and SavePersistantInfo",
+      "decision": "Academy copies equipped saber state from the active actor. The Outcast path persists the global saberAnimLevel.",
+      "proposal": true,
+      "digest": "96d3f777c5d37f30716740552874eb6819b6e633dd1a8e2e36e285af7af06a96"
+    },
+    {
+      "target": "src/game/jkx/weapon/WeaponSaber.cpp:jkxWeaponSaber::ToggleSaber",
+      "responsibility": "saber.mp-toggle",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "c8145321c3ac",
+      "caller": "PerformImpulse and Reload",
+      "decision": "The shared handler consumes non-held multiplayer toggles before switching saber_active. Compare Cmd_ToggleSaber_f grip and weapon gates separately.",
+      "digest": "dbe930cb4e76e10c473c548d3eda2f683c49e191dedb9acaf0f9aeb5ed3c6564"
+    },
+    {
+      "target": "src/game/jkx/weapon/WeaponFire.cpp:WeaponSelectableJK3",
+      "responsibility": "weapon.depletion",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "a8ea492c7af8",
+      "caller": "CycleWeaponJK3",
+      "decision": "After CanSelectWeapon, exempt remote, saber, baton and melee. Otherwise check the cheaper firing mode against either the JKX reserve or the inventory pool.",
+      "digest": "e422ca56fb2723220fd50bf051dec94e2ea000aef841fdbd63a846c1e2c8f97e"
+    },
+    {
+      "target": "src/game/jkx/weapon/WeaponFire.cpp:AimThermalAtEnemy",
+      "responsibility": "weapon.thermal",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "b5f8c2ef6b34",
+      "caller": "FinishProjectile",
+      "decision": "NPC thermal targeting requires an enemy and projectile hull. Targets at or below launch height receive a random shortfall before the aim-dependent error.",
+      "digest": "deaca7ebf373c68b9fcbfd1273cafd7de0cbd01cdfc23cf3a76cd8a82542add1"
+    },
+    {
+      "target": "src/game/jkx/mp/Player.cpp:jkxMultiplayerPlayer::HoldCharge",
+      "responsibility": "weapon.charge",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "689cbb15ae19",
+      "caller": "jkxWeaponFire::HoldCharge",
+      "decision": "Remote clients and replay frames return before advancing a charge. An accepted title-specific charge step debits the assigned reserve or weapon ammo.",
+      "digest": "d4f59a225333fb0adde6bf4601cbe2282335995644acf024c7f59e94d3059f3a"
+    },
+    {
+      "target": "src/game/jkx/jk2mp/ForcePowers.h:CanPullWeapon",
+      "responsibility": "force.throw",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "0bc06fe402f3",
+      "caller": "jkxMultiplayerPlayer::ApplyThrow",
+      "decision": "The ForceThrow disarm gate uses an inclusive draw out of ten with rank thresholds 3, 7 and 10. JKX requires the accepted counter below the pull rank and distance at most 256 before TossClientWeapon.",
+      "digest": "01beb9a2cead4436aa813983ecd7374d62768594102c5c785147e2452f9b764c"
+    },
+    {
+      "target": "src/game/jkx/jk2mp/ForcePowers.h:ThrowKnockdown",
+      "responsibility": "force.counter",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "2ace422779ec",
+      "caller": "jkxMultiplayerPlayer::ApplyThrow",
+      "decision": "JKX tests rank three, distance at most 128 and weaker movement-adjusted defense before applying a quick knockdown. The defense value can survive a rejected counter. Check Raven ForceThrow airborne resistance separately.",
+      "digest": "01963c6603ce98296104edb5a30ac5c75b42916a5a0f42f7c102bad943789dc2"
+    },
+    {
+      "target": "src/game/jkx/jk2mp/ForcePowers.h:KeepGrip",
+      "responsibility": "force.grip",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "dddb2faed951",
+      "caller": "jkxMultiplayerPlayer::DoGripAction",
+      "decision": "JKX retains a target within 256 at rank three even through cover. Outcast DoGripAction exempts rank three from facing and obstruction, but Academy d71d53e and OpenJK exempt facing only. An intervening wall should interrupt Academy Grip.",
+      "digest": "ad4e73fc483f4d0e204ba1ed5963b6b9093813f6b4053826d1676d5d85b0c5d8"
+    },
+    {
+      "target": "src/game/jkx/jk2mp/ForcePowers.h:GripSqueeze",
+      "responsibility": "force.grip",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "dddb2faed951",
+      "caller": "jkxMultiplayerPlayer::DoGripAction",
+      "decision": "Both DoGripAction paths guard the squeeze independently of periodic damage. JKX requires more than 3000 ms and no prior squeeze, dealing 20 at rank two or 40 at rank three.",
+      "digest": "1c21b218c1559407ec13826c3b253e717bac9930de9e4e304e60ef2e763fd995"
+    },
+    {
+      "target": "src/game/jkx/jk2mp/ForcePowers.h:LightningProjectileTarget",
+      "responsibility": "force.lightning",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "9a5d6848215c",
+      "caller": "jkxMultiplayerPlayer::ForceShootLightning",
+      "decision": "ForceShootLightning skips the caster’s own nonthermal projectiles in the area pass. JKX checks Q4 projectile ownership and the thermal subclass after range, visibility and trace checks.",
+      "digest": "21fef65b477651ef93e1d30ffb5ba95f877fc15a9fbaf5a0cfd67252da74fc4f"
+    },
+    {
+      "target": "src/game/jkx/jk2mp/ForcePowers.h:ElectrifyTime",
+      "responsibility": "force.lightning",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "9df065ccc8e8",
+      "caller": "jkxMultiplayerPlayer::ForceLightningDamage",
+      "decision": "Both ForceLightningDamage variants refresh the victim deadline to 800 ms only below 400 ms remaining. JKX stores that time on the victim separately from the damage roll.",
+      "digest": "17d7c7a5588f6a4ba34601dc5c4c66d9a44f9b4e93547e296dd7c950d77e8417"
+    },
+    {
+      "target": "src/game/jkx/jk2mp/ForcePowers.h:MindTrickTarget",
+      "responsibility": "force.trick",
+      "variants": [
+        "jk2mp"
+      ],
+      "commit": "76d54c8b64d4",
+      "caller": "jkxMultiplayerPlayer::ForceTelepathy",
+      "decision": "Outcast ForceTelepathy accepts one aimed target, rank-two box occupants or rank-three PVS members. JKX runs this predicate after excluding allies, dead players and other instances.",
+      "digest": "b9ea10b01abf76ed62d28a3b79edad5031179a2f2f87d4141bb12e3abe70d2ab"
+    },
+    {
+      "target": "src/game/jkx/jk3mp/Telepathy.h:MindTrickTargetJK3MP",
+      "responsibility": "force.trick",
+      "variants": [
+        "jk3mp"
+      ],
+      "commit": "c4da0e8735be",
+      "caller": "jkxMultiplayerPlayer::ForceTelepathy",
+      "decision": "Academy ForceTelepathy checks the caster box and both axes of the rank-two 180-degree arc. Rank three accepts the expanded box without the Outcast PVS rule.",
+      "digest": "49396bc58d00133a8b4927475d1507184515b22fc8396f48eb79913199d61fbf"
+    },
+    {
+      "target": "src/game/jkx/jk3mp/ForceRegen.h:ForceRegenIntervalJK3MP",
+      "responsibility": "force.reserve",
+      "variants": [
+        "jk3mp"
+      ],
+      "commit": "985cfba13e10",
+      "caller": "jkxMultiplayerPlayer::BeginMove",
+      "decision": "Academy WP_ForcePowersUpdate scales lone Power Duel regeneration from 60 percent of the interval by win progress, or 70 percent without a limit. JKX clamps to one millisecond but omits Siege class multipliers.",
+      "digest": "35a60bd28cdf28dea1e5778e4dfb8a95b2aa671e49d8401a4bf58b9d923e8227"
+    },
+    {
+      "target": "src/game/jkx/jk3mp/ForceRegen.h:SaberInSpecialJK3MP",
+      "responsibility": "force.reserve",
+      "variants": [
+        "jk3mp"
+      ],
+      "commit": "985cfba13e10",
+      "caller": "jkxMultiplayerPlayer::BeginMove",
+      "decision": "BG_SaberInSpecial blocks Academy Force regeneration by move identity. JKX checks the backstab through flip-slash and cartwheel through hilt-bash ranges independently from the playing animation.",
+      "digest": "4f64d381a2bc7b2ba62505629a7e6db50e17ee4122ab221942422d277a14d96d"
+    },
+    {
+      "target": "src/game/jkx/jk2mp/SaberThrow.h:ShouldReturn",
+      "responsibility": "saber.flight-steering",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "802191c94ea6",
+      "caller": "jkxMultiplayerPlayer::RunSaberThrow",
+      "decision": "Both saberFirstThrown paths return at 700 units per throw rank, after 6000 ms or on release after 500 ms. JKX tests range against actor origin before checking hand catch distance.",
+      "digest": "a51357e72ceb53c022d9bf669c4824ef0853195e9f7ae155854ce51e3eb6cb0a"
+    },
+    {
+      "target": "src/game/jkx/jk2mp/SaberThrow.h:SteeringSpeed",
+      "responsibility": "saber.flight-steering",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "802191c94ea6",
+      "caller": "jkxMultiplayerPlayer::RunSaberThrow",
+      "decision": "JKX uses Outcast saberBackToOwner speed 700 or 1200 with rank-three attack held. Academy d71d53e uses 900 at rank three and reduces speed below 256, 128 and 64 units. The shared path lacks this approach braking.",
+      "digest": "376451325f78dea511d3cf52ab36da8bad6a526526bfb2212c26d934d1ca1d0f"
+    },
+    {
+      "target": "src/game/jkx/jk2mp/SaberThrow.h:Catch",
+      "responsibility": "saber.catch",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "802191c94ea6",
+      "caller": "jkxMultiplayerPlayer::RunSaberThrow",
+      "decision": "For a returning blade within 32 units, JKX clears flight rank and starts the 300 ms saberBackToOwner throw delay. This does not cover recovery of a disarmed Academy hilt.",
+      "digest": "f7112c6f8e1d664e4efd277167fc6a1df6a6c9994394c89ffd09fe7585e36e99"
+    },
+    {
+      "target": "src/game/jkx/jk2mp/SaberContact.h:SaberBodyDamage",
+      "responsibility": "saber.contact",
+      "variants": [
+        "jk2mp"
+      ],
+      "commit": "4a15a0b3313f",
+      "caller": "PrepareDuelDamage",
+      "decision": "Outcast CheckSaberDamage raises unblockable rear cuts by 20 and the overhead jump by 40. JKX boosts results above five by half against a player lacking saber offense.",
+      "digest": "cb1e4db5f3c6f328f66f64dc676d7e5dc8908b8150bd783f966d85ec527b9b63"
+    },
+    {
+      "target": "src/game/jkx/jk3mp/SaberContact.h:SaberBodyDamageJK3MP",
+      "responsibility": "saber.contact",
+      "variants": [
+        "jk3mp"
+      ],
+      "commit": "c8145321c3ac",
+      "caller": "PrepareDuelDamage",
+      "decision": "JKX reduces basic cuts on saber wielders from 35 to 24 or otherwise by half above idle. Academy CheckSaberDamage exempts Siege, while the JKX reduction receives no mode and also bypasses all specials.",
+      "digest": "b7aca1af5856c54924fcfc4a8816dee63f35ad1773d7ac023d5e2ea9a9e1b36b"
+    },
+    {
+      "target": "src/game/jkx/jk3mp/SaberContact.h:AttackDamageJK3MP",
+      "responsibility": "saber.attack-window",
+      "variants": [
+        "jk3mp"
+      ],
+      "commit": "c8145321c3ac",
+      "caller": "SaberTraceDamageJK3MP",
+      "decision": "Academy G_GetAttackDamage uses remaining torso time. JKX applies a move-dependent peak to the controller duration and clamps at two. This does not establish all retail minimum damage values.",
+      "digest": "32d1d26dd6ed5e566fb884a04fe10e31c9643089dee149e4315b96e2129d7ce6"
+    },
+    {
+      "target": "src/game/jkx/jk3mp/SaberContact.h:RecordSaberWoundJK3MP",
+      "responsibility": "saber.contact",
+      "variants": [
+        "jk3mp"
+      ],
+      "commit": "c8145321c3ac",
+      "caller": "jkxMultiplayerPlayer::ReplaySaberWounds",
+      "decision": "JKX rebuilds Academy CheckSaberDamage timing after a nonmiss with a 350 ms idle deadline and 100 ms attack delay only for a hit. It uses fixed values rather than all configurable wound intervals.",
+      "digest": "a8335831ef7fe3015b4f27cddfa2132f9fbb32462b79899b5e49fc5c6928c9b1"
+    },
+    {
+      "target": "src/game/jkx/mp/Pickup.h:ArenaAmmoLimit",
+      "responsibility": "weapon.pickup",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "afa30a89e265",
+      "caller": "jkxMultiplayerPlayer::PickupArenaItem",
+      "decision": "JKX maps the retail ammoData caps into native slots. Rockets stop at 25, explosive reserves at 10 and metal bolts at 300. The blaster pool uses the inventory definition.",
+      "digest": "206a5e022081d5bce012878d5defee4c8e79a73ce68da232079499560e3d8a6e"
+    },
+    {
+      "target": "src/game/jkx/jk2mp/ForcePowers.h:RemoveOnToss",
+      "responsibility": "world.weapon-toss",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "0bc06fe402f3",
+      "caller": "jkxMultiplayerPlayer::TossClientWeapon",
+      "decision": "Both TossClientWeapon variants remove ordinary tossed weapons, retain a detpack remote and retain thermal or mine slots until empty. JKX tests the remaining reserve after creating the dropped item. This is separate from the Force disarm draw.",
+      "proposal": true,
+      "digest": "bd5c45b42b0d5ba576e71415bfe1487dcd0d87c95d1330d9ae587f6c767ac230"
+    },
+    {
+      "target": "src/game/jkx/jk2mp/ForcePowers.h:CanGrabToss",
+      "responsibility": "world.weapon-toss",
+      "variants": [
+        "jk2mp",
+        "jk3mp"
+      ],
+      "commit": "0bc06fe402f3",
+      "caller": "jkxMultiplayerPlayer::PickupDroppedWeapon",
+      "decision": "Raven TossClientWeapon and G_RunItem protect the prior owner for 1500 ms. JKX compares spawn identity and allows that owner to reclaim only strictly after the deadline. Other players may reclaim immediately, including at full ammo.",
+      "proposal": true,
+      "digest": "b6605fa5a5e0a9d602edaa15046a2ce4959eb9df16912f8ad92137f9a8d503a2"
     }
   ],
   "responsibilities": [
