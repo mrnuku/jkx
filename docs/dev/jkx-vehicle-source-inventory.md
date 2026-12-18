@@ -1024,7 +1024,9 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Transfer a rider to a moving enemy vehicle](#scope-vehicle-transfer)
 
-- **JK3SP** · partial · `src/game/jkx/jk3sp/vehicle/Transfer.inl:jkxMount::JumpToEnemyVeh`. RunPrePhysics routes lateral jump input into JumpToEnemyVeh before ordinary movement. Transfer contention and every rejection boundary remain unverified. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+- **JK3SP** · partial · `src/game/jkx/jk3sp/vehicle/Transfer.inl:jkxMount::JumpToEnemyVeh`. RunPrePhysics routes lateral jump input into JumpToEnemyVeh before ordinary movement. Transfer contention and every rejection boundary remain unverified. Bound through `vehicle.transfer.sp.candidate`.
+  - Direct structure, adapted call tree. Raven d71d53e g_vehicles.c and OpenJK g_vehicles.cpp use the rider enemy and cache the safe side for 3–4 seconds. RunPrePhysics tries JumpToEnemyVeh before exit (8cf49b7ee). It tests the same height, range, speed and dot limits but selects the nearest hostile NPC pilot targeting the rider, uses vehicle axes and posts a seat transfer without the grace window. The MP function returns zero.
+  - `G_CanJumpToEnemyVeh → JumpToEnemyVeh`
 
 ### Implementation vehicle-turret-aim
 
@@ -1042,7 +1044,10 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Fire the walker main or side weapon](#scope-vehicle-walker-fire)
 
-- **JK2SP, JK3SP** · partial · `src/game/jkx/sp/vehicle/Walker.inl:jkxMount::FireATST`. RunPrePhysics and ATSTAttack route surviving bolt indexes through FireATST to main, side and rocket definitions, including AI skill variants. Projectile balance parity unconfirmed. The indexed owner is identified. Keep behavior pending until clangd resolves the implementation block.
+- **JK2SP, JK3SP** · partial · `src/game/jkx/sp/vehicle/Walker.inl:jkxMount::FireATST`. RunPrePhysics and ATSTAttack route surviving bolt indexes through FireATST to main, side and rocket definitions, including AI skill variants. Projectile balance parity unconfirmed. Bound through `vehicle.walker-fire.sp.candidate`.
+  - Mixed structure, adapted call tree. Raven 85f5846 g_weapon.cpp dispatches three AT-ST shots now split into OpenJK wp_atst.cpp. RunPrePhysics and ATSTAttack call FireATST (74b349e51). Index selects main, side or rocket, NPC side damage varies by skill and LaunchShot uses the surviving muzzle. Main speed is 6400 for drivers and 4000 for AI. Heavy damage and lightsaber clip-mask equivalence through native projectile definitions remains unconfirmed.
+  - JK3SP. Raven d71d53e g_weapon.cpp dispatches three AT-ST shots now split into OpenJK wp_atst.cpp. RunPrePhysics and ATSTAttack call FireATST (74b349e51). Index selects main, side or rocket, NPC side damage varies by skill and LaunchShot uses the surviving muzzle. Main speed is 6400 for drivers and 4000 for AI. Heavy damage and lightsaber clip-mask equivalence through native projectile definitions remains unconfirmed.
+  - `WP_ATSTMainFire → FireATST, LaunchShot / WP_ATSTSideAltFire → FireATST, LaunchShot / WP_ATSTSideFire → FireATST, LaunchShot`
 
 ### Implementation vehicle-walker-pose
 
