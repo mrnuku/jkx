@@ -27301,6 +27301,142 @@
       "definitions": [
         "src/game/jkx/jk2mp/ForcePowers.h:TossQuantity"
       ]
+    },
+    "mission.academy-force-ranks": {
+      "target": "mission.academy-force-ranks",
+      "reference": "jkx-mission-source-inventory.md#reverse-mission-academy-force-ranks",
+      "definitions": [
+        "src/game/jkx/jk3sp/script/ForceRanks.h:ForceRankJK3"
+      ]
+    },
+    "mission.alignment-summary": {
+      "target": "mission.selection",
+      "reference": "jkx-mission-source-inventory.md#reverse-mission-alignment-summary",
+      "definitions": [
+        "src/game/jkx/jk3sp/script/Campaign.cpp:ForceStatus"
+      ]
+    },
+    "mission.summary-speaker": {
+      "target": "mission.selection",
+      "reference": "jkx-mission-source-inventory.md#reverse-mission-summary-speaker",
+      "definitions": [
+        "src/game/jkx/jk3sp/script/Campaign.cpp:Summary",
+        "src/game/jkx/jk3sp/script/Campaign.cpp:SummaryPage"
+      ]
+    },
+    "mission.camera-destruction": {
+      "target": "mission.camera-destruction",
+      "reference": "jkx-mission-source-inventory.md#reverse-mission-camera-destruction",
+      "definitions": [
+        "src/game/jkx/jk2sp/camera/SecurityViewCamera.cpp:jkxSecurityViewCamera::Killed",
+        "src/game/jkx/jk2sp/camera/SecurityViewCamera.cpp:jkxSecurityViewCamera::Stop",
+        "src/game/jkx/jk2sp/camera/SecurityViewCamera.cpp:jkxSecurityViewCamera::~jkxSecurityViewCamera"
+      ]
+    },
+    "mission.crystal-property": {
+      "target": "mission.crystal-property",
+      "reference": "jkx-mission-source-inventory.md#reverse-mission-crystal-property",
+      "definitions": [
+        "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_CrystalProperty"
+      ]
+    },
+    "mission.location": {
+      "target": "mission.location",
+      "reference": "jkx-mission-source-inventory.md#reverse-mission-location",
+      "definitions": [
+        "src/game/jkx/sp/script/AffectEvents.inl:idEntity::Event_GetLocation"
+      ]
+    },
+    "mission.loop-sound": {
+      "target": "mission.loop-sound",
+      "reference": "jkx-mission-source-inventory.md#reverse-mission-loop-sound",
+      "definitions": [
+        "src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_LoopSound"
+      ]
+    },
+    "mission.named-kill": {
+      "target": "mission.named-kill",
+      "reference": "jkx-mission-source-inventory.md#reverse-mission-named-kill",
+      "definitions": [
+        "src/game/jkx/sp/script/TargetEvents.inl:idEntity::Event_Kill"
+      ]
+    },
+    "mission.named-removal": {
+      "target": "mission.named-removal",
+      "reference": "jkx-mission-source-inventory.md#reverse-mission-named-removal",
+      "definitions": [
+        "src/game/jkx/sp/script/TargetEvents.inl:idEntity::Event_RemoveNamedTarget"
+      ]
+    },
+    "mission.runner-switch": {
+      "target": "mission.runner-switch",
+      "reference": "jkx-mission-source-inventory.md#reverse-mission-runner-switch",
+      "definitions": [
+        "src/game/jkx/sp/script/ScriptRunner.cpp:jkxScriptRunner::Event_SetUseScript"
+      ]
+    },
+    "mission.score-crossfade": {
+      "target": "mission.score-crossfade",
+      "reference": "jkx-mission-source-inventory.md#reverse-mission-score-crossfade",
+      "definitions": [
+        "src/game/jkx/sp/script/Score.cpp:jkxScore::Play"
+      ]
+    },
+    "mission.score-exit": {
+      "target": "mission.score-exit",
+      "reference": "jkx-mission-source-inventory.md#reverse-mission-score-exit",
+      "definitions": [
+        "src/game/jkx/sp/script/Score.cpp:jkxScore::PassedExit"
+      ]
+    },
+    "mission.score-start": {
+      "target": "mission.score-start",
+      "reference": "jkx-mission-source-inventory.md#reverse-mission-score-start",
+      "definitions": [
+        "src/game/jkx/sp/script/Score.cpp:StartMapScore"
+      ]
+    },
+    "mission.score-threat": {
+      "target": "mission.score-threat",
+      "reference": "jkx-mission-source-inventory.md#reverse-mission-score-threat",
+      "definitions": [
+        "src/game/jkx/sp/script/Score.cpp:jkxScore::HostileThreat"
+      ]
+    },
+    "systems.actor-title": {
+      "target": "extension",
+      "reference": "jkx-systems-source-inventory.md#reverse-systems-actor-title",
+      "definitions": [
+        "src/game/jkx/GameVariant.h:EffectiveTitle"
+      ]
+    },
+    "systems.campaign-boundary": {
+      "target": "extension",
+      "reference": "jkx-systems-source-inventory.md#reverse-systems-campaign-boundary",
+      "definitions": [
+        "src/game/jkx/GameVariant.h:CampaignTitle"
+      ]
+    },
+    "systems.map-title": {
+      "target": "extension",
+      "reference": "jkx-systems-source-inventory.md#reverse-systems-map-title",
+      "definitions": [
+        "src/game/jkx/GameTitle.h:ParseGameTitle"
+      ]
+    },
+    "systems.variant-dispatch": {
+      "target": "extension",
+      "reference": "jkx-systems-source-inventory.md#reverse-systems-variant-dispatch",
+      "definitions": [
+        "src/game/jkx/GameVariant.h:GameVariant"
+      ]
+    },
+    "systems.force-use-stats": {
+      "target": "systems.force-use-stats",
+      "reference": "jkx-systems-source-inventory.md#reverse-systems-force-use-stats",
+      "definitions": [
+        "src/game/jkx/jk3sp/script/Campaign.cpp:jkxCampaign::RecordPower"
+      ]
     }
   },
   "responsibilities": [
@@ -986543,6 +986679,926 @@
             "game/w_force.c:ForceThrow",
             "game/g_combat.c:TossClientWeapon"
           ]
+        }
+      }
+    },
+    {
+      "id": "mission.academy-force-ranks",
+      "area": "mission",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Apply Academy-only scripted Force ranks"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-academy-force-ranks",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Q3_Set lacks the five Academy-specific level setters."
+        },
+        "jk2mp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-academy-force-ranks",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP has no game-side ICARUS callbacks."
+        },
+        "jk3sp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-academy-force-ranks",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/Q3_Interface.cpp:CQuake3GameInterface::Set",
+            "game/Q3_Interface.cpp:Q3_SetForcePowerLevel"
+          ],
+          "notes": "SET_FORCE_RAGE_LEVEL through SET_FORCE_SIGHT_LEVEL permit changes during play.",
+          "classification": "exclusive",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/Q3_Interface.cpp:CQuake3GameInterface::Set",
+            "game/Q3_Interface.cpp:Q3_SetForcePowerLevel"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-academy-force-ranks",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "The MP Q3_Set rank cases stop at SET_FORCE_LIGHTNING_LEVEL."
+        }
+      }
+    },
+    {
+      "id": "mission.camera-destruction",
+      "area": "mission",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Fire camera destruction targets and release the viewer"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-camera-destruction",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_misc.cpp:camera_die"
+          ],
+          "notes": "Outcast clears a matching private view and fires closetarget.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_misc.cpp:camera_die"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-camera-destruction",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP has no campaign camera_die chain."
+        },
+        "jk3sp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-camera-destruction",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_misc.cpp:camera_die"
+          ],
+          "notes": "Academy fires target4 only when watched and always activates closetarget.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_misc.cpp:camera_die"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-camera-destruction",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy MP has no matching security camera death callback."
+        }
+      }
+    },
+    {
+      "id": "mission.crystal-property",
+      "area": "mission",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Set a scripted prop scale"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-crystal-property",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/Q3_Interface.cpp:Q3_SetScale"
+          ],
+          "notes": "Outcast stores the script value in entity state scale.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/Q3_Interface.cpp:Q3_SetScale"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-crystal-property",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP has no game-side ICARUS callbacks."
+        },
+        "jk3sp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-crystal-property",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/Q3_Interface.cpp:Q3_SetScale"
+          ],
+          "notes": "Academy also assigns self->s.scale.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/Q3_Interface.cpp:Q3_SetScale"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-crystal-property",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_ICARUScb.c:Q3_SetScale"
+          ],
+          "notes": "Academy MP writes client iModelScale in percent when present.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_ICARUScb.c:Q3_SetScale"
+          ]
+        }
+      }
+    },
+    {
+      "id": "mission.location",
+      "area": "mission",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Read the current scripted location"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-location",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/Q3_Interface.cpp:Q3_GetString",
+            "game/g_trigger.cpp:G_GetLocationForEnt"
+          ],
+          "notes": "SET_LOCATION reads the containing Outcast location.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/Q3_Interface.cpp:Q3_GetString",
+            "game/g_trigger.cpp:G_GetLocationForEnt"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-location",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP has no game-side ICARUS callbacks."
+        },
+        "jk3sp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-location",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/Q3_Interface.cpp:CQuake3GameInterface::GetString",
+            "game/g_trigger.cpp:G_GetLocationForEnt"
+          ],
+          "notes": "The Academy query fails on an empty location.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/Q3_Interface.cpp:CQuake3GameInterface::GetString",
+            "game/g_trigger.cpp:G_GetLocationForEnt"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-location",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Q3_GetString returns zero for SET_LOCATION and Q3_SetLocation explicitly reports unsupported."
+        }
+      }
+    },
+    {
+      "id": "mission.loop-sound",
+      "area": "mission",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Assign or stop a scripted sound loop"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-loop-sound",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/Q3_Interface.cpp:Q3_SetLoopSound"
+          ],
+          "notes": "Outcast clears a loop for NULL or NONE.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/Q3_Interface.cpp:Q3_SetLoopSound"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-loop-sound",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP has no game-side ICARUS callbacks."
+        },
+        "jk3sp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-loop-sound",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/Q3_Interface.cpp:Q3_SetLoopSound"
+          ],
+          "notes": "Academy resolves a sample or clears the looping sound.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/Q3_Interface.cpp:Q3_SetLoopSound"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-loop-sound",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_ICARUScb.c:Q3_SetLoopSound"
+          ],
+          "notes": "The MP callback also handles NULL and NONE.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_ICARUScb.c:Q3_SetLoopSound"
+          ]
+        }
+      }
+    },
+    {
+      "id": "mission.named-kill",
+      "area": "mission",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Kill a scripted victim"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-named-kill",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/Q3_Interface.cpp:Q3_Kill"
+          ],
+          "notes": "Resolve self, enemy or named target before invoking death.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/Q3_Interface.cpp:Q3_Kill"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-named-kill",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP has no game-side ICARUS callbacks."
+        },
+        "jk3sp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-named-kill",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/Q3_Interface.cpp:CQuake3GameInterface::Kill"
+          ],
+          "notes": "The Academy interface dispatches the resolved victim through death handling.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/Q3_Interface.cpp:CQuake3GameInterface::Kill"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-named-kill",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_ICARUScb.c:Q3_Kill"
+          ],
+          "notes": "The Academy MP ICARUS game callback calls victim death logic.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_ICARUScb.c:Q3_Kill"
+          ]
+        }
+      }
+    },
+    {
+      "id": "mission.named-removal",
+      "area": "mission",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Remove scripted targets without combat death"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-named-removal",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/Q3_Interface.cpp:Q3_Remove",
+            "game/Q3_Interface.cpp:Q3_RemoveEnt"
+          ],
+          "notes": "Resolve self, enemy or named victims and schedule removal.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/Q3_Interface.cpp:Q3_Remove",
+            "game/Q3_Interface.cpp:Q3_RemoveEnt"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-named-removal",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP has no game-side ICARUS callbacks."
+        },
+        "jk3sp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-named-removal",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/Q3_Interface.cpp:Q3_Remove",
+            "game/Q3_Interface.cpp:Q3_RemoveEnt"
+          ],
+          "notes": "Academy forwards matches to entity cleanup without scripted kill.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/Q3_Interface.cpp:Q3_Remove",
+            "game/Q3_Interface.cpp:Q3_RemoveEnt"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-named-removal",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_ICARUScb.c:Q3_Remove",
+            "game/g_ICARUScb.c:Q3_RemoveEnt"
+          ],
+          "notes": "The game callback forwards matching entities to Q3_RemoveEnt.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_ICARUScb.c:Q3_Remove",
+            "game/g_ICARUScb.c:Q3_RemoveEnt"
+          ]
+        }
+      }
+    },
+    {
+      "id": "mission.runner-switch",
+      "area": "mission",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Replace the use callback at runtime"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-runner-switch",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/Q3_Interface.cpp:Q3_Set",
+            "game/Q3_Interface.cpp:Q3_SetBehaviorSet"
+          ],
+          "notes": "SET_USESCRIPT replaces the Outcast use behavior.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/Q3_Interface.cpp:Q3_Set",
+            "game/Q3_Interface.cpp:Q3_SetBehaviorSet"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-runner-switch",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP has no game-side ICARUS callbacks."
+        },
+        "jk3sp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-runner-switch",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/Q3_Interface.cpp:CQuake3GameInterface::Set",
+            "game/Q3_Interface.cpp:Q3_SetBehaviorSet"
+          ],
+          "notes": "The Academy setter forwards SET_USESCRIPT to BSET_USE.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/Q3_Interface.cpp:CQuake3GameInterface::Set",
+            "game/Q3_Interface.cpp:Q3_SetBehaviorSet"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-runner-switch",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_ICARUScb.c:Q3_Set",
+            "game/g_ICARUScb.c:Q3_SetBehaviorSet"
+          ],
+          "notes": "The MP ICARUS setter also selects BSET_USE.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_ICARUScb.c:Q3_Set",
+            "game/g_ICARUScb.c:Q3_SetBehaviorSet"
+          ]
+        }
+      }
+    },
+    {
+      "id": "mission.score-crossfade",
+      "area": "mission",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Crossfade dynamic track transitions"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-score-crossfade",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Engine definition outside the gameplay index. S_UpdateBackgroundTrack updates the outgoing fade alongside current Outcast music.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-score-crossfade",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP plays the CS_MUSIC intro and loop without the campaign threat controller."
+        },
+        "jk3sp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-score-crossfade",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Engine definition outside the gameplay index. S_UpdateBackgroundTrack_Actual applies iXFadeVolume to Academy dynamic tracks.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-score-crossfade",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy MP map music does not run G_DynamicMusicUpdate."
+        }
+      }
+    },
+    {
+      "id": "mission.score-exit",
+      "area": "mission",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Admit a transition at an authored cue"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-score-exit",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Engine definition outside the gameplay index. The shared SP sound engine tests exit markers in Music_AllowedToTransition for Outcast tracks.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk2mp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-score-exit",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP plays the CS_MUSIC intro and loop without the campaign threat controller."
+        },
+        "jk3sp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-score-exit",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "scopePending": true,
+          "source": [],
+          "notes": "Engine definition outside the gameplay index. Music_AllowedToTransition selects the exit and next entry point for Academy tracks.",
+          "classification": "unresolved",
+          "status": {
+            "rule": "open"
+          }
+        },
+        "jk3mp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-score-exit",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy MP map music does not run G_DynamicMusicUpdate."
+        }
+      }
+    },
+    {
+      "id": "mission.score-start",
+      "area": "mission",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Start authored map music"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-score-start",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_main.cpp:CG_StartMusic"
+          ],
+          "notes": "Outcast reads CS_MUSIC and starts the parsed intro and loop.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "cgame/cg_main.cpp:CG_StartMusic"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-score-start",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_main.c:CG_StartMusic"
+          ],
+          "notes": "Outcast MP starts the configured pair through trap_S_StartBackgroundTrack.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "cgame/cg_main.c:CG_StartMusic"
+          ]
+        },
+        "jk3sp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-score-start",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_main.cpp:CG_StartMusic"
+          ],
+          "notes": "Academy submits CS_MUSIC through the client background track API.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "cgame/cg_main.cpp:CG_StartMusic"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-score-start",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "cgame/cg_main.c:CG_StartMusic"
+          ],
+          "notes": "Academy MP parses both CS_MUSIC tokens and calls trap->S_StartBackgroundTrack.",
+          "classification": "specialized",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "cgame/cg_main.c:CG_StartMusic"
+          ]
+        }
+      }
+    },
+    {
+      "id": "mission.score-threat",
+      "area": "mission",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Switch combat music from nearby threats"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-score-threat",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_main.cpp:G_DynamicMusicUpdate"
+          ],
+          "notes": "Outcast scans the 2048-unit region for combat and danger.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_main.cpp:G_DynamicMusicUpdate"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-score-threat",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast MP plays the CS_MUSIC intro and loop without the campaign threat controller."
+        },
+        "jk3sp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-score-threat",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/g_main.cpp:G_DynamicMusicUpdate"
+          ],
+          "notes": "Academy evaluates battle and danger before updating automatic music.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/g_main.cpp:G_DynamicMusicUpdate"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-mission-source-inventory.md#reverse-mission-score-threat",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy MP map music does not run G_DynamicMusicUpdate."
+        }
+      }
+    },
+    {
+      "id": "systems.force-use-stats",
+      "area": "systems",
+      "weight": 1,
+      "outcomes": {
+        "rule": "Count campaign uses by Force power"
+      },
+      "variants": {
+        "jk2sp": {
+          "reference": "jkx-systems-source-inventory.md#reverse-systems-force-use-stats",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/wp_saber.cpp:WP_ForcePowerStart"
+          ],
+          "notes": "Outcast increments missionStats.forceUsed by activated power.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/wp_saber.cpp:WP_ForcePowerStart"
+          ]
+        },
+        "jk2mp": {
+          "reference": "jkx-systems-source-inventory.md#reverse-systems-force-use-stats",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Outcast match stats have no campaign Force usage ledger."
+        },
+        "jk3sp": {
+          "reference": "jkx-systems-source-inventory.md#reverse-systems-force-use-stats",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "source": [
+            "game/wp_saber.cpp:WP_ForcePowerStart"
+          ],
+          "notes": "Academy increments per-power totals consumed by tier reports.",
+          "classification": "common",
+          "status": {
+            "rule": "open"
+          },
+          "reviewed": [
+            "game/wp_saber.cpp:WP_ForcePowerStart"
+          ]
+        },
+        "jk3mp": {
+          "reference": "jkx-systems-source-inventory.md#reverse-systems-force-use-stats",
+          "reconciliation": {
+            "structure": "pending",
+            "callTree": "pending",
+            "behavior": "pending"
+          },
+          "excluded": "Academy MP UI Force allocation points are not mission-use counters."
         }
       }
     }

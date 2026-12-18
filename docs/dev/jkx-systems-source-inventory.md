@@ -268,3 +268,70 @@ The same weapon counter also advances without hits. This decision consumes the t
 - **JK3MP** · excluded · MP overhealth decay has no mission weapon usage counter.
 
 Discovery evidence in [native active client discovery](jkx-player-source-inventory.md#native-active-client-discovery).
+
+## JKX reverse scope
+
+### Reverse systems-actor-title
+
+**Inherit or override the actor title** · `systems.actor-title` → `extension`
+
+Each retail build has no JKX cross-title actor override or unset-map guard.
+
+- **JK2SP** · excluded · Outcast SP has no JKX cross-title actor override or unset-map guard.
+- **JK2MP** · excluded · Outcast MP has no JKX cross-title actor override or unset-map guard.
+- **JK3SP** · excluded · Academy SP has no JKX cross-title actor override or unset-map guard.
+- **JK3MP** · excluded · Academy MP has no JKX cross-title actor override or unset-map guard.
+
+JKX caller evidence in `reverseDiscovery` under `systems.actor-title` covers `jk2mp`, `jk2sp`, `jk3mp`, `jk3sp`.
+
+### Reverse systems-campaign-boundary
+
+**Keep match state out of campaign consumers** · `systems.campaign-boundary` → `extension`
+
+Each retail build uses separate title and mode code instead of a runtime campaign-title gate.
+
+- **JK2SP** · excluded · Outcast SP uses separate title and mode code instead of a runtime campaign-title gate.
+- **JK2MP** · excluded · Outcast MP uses separate title and mode code instead of a runtime campaign-title gate.
+- **JK3SP** · excluded · Academy SP uses separate title and mode code instead of a runtime campaign-title gate.
+- **JK3MP** · excluded · Academy MP uses separate title and mode code instead of a runtime campaign-title gate.
+
+JKX caller evidence in `reverseDiscovery` under `systems.campaign-boundary` covers `jk2mp`, `jk2sp`, `jk3mp`, `jk3sp`.
+
+### Reverse systems-map-title
+
+**Read a title from world metadata** · `systems.map-title` → `extension`
+
+Each retail build uses a fixed title instead of JKX worldspawn title parsing and serialization.
+
+- **JK2SP** · excluded · Outcast SP uses a fixed title instead of JKX worldspawn title parsing and serialization.
+- **JK2MP** · excluded · Outcast MP uses a fixed title instead of JKX worldspawn title parsing and serialization.
+- **JK3SP** · excluded · Academy SP uses a fixed title instead of JKX worldspawn title parsing and serialization.
+- **JK3MP** · excluded · Academy MP uses a fixed title instead of JKX worldspawn title parsing and serialization.
+
+JKX caller evidence in `reverseDiscovery` under `systems.map-title` covers `jk2mp`, `jk2sp`, `jk3mp`, `jk3sp`.
+
+### Reverse systems-variant-dispatch
+
+**Resolve the active title and session mode** · `systems.variant-dispatch` → `extension`
+
+Each retail build does not dispatch all four variants through one game module.
+
+- **JK2SP** · excluded · Outcast SP does not dispatch all four variants through one game module.
+- **JK2MP** · excluded · Outcast MP does not dispatch all four variants through one game module.
+- **JK3SP** · excluded · Academy SP does not dispatch all four variants through one game module.
+- **JK3MP** · excluded · Academy MP does not dispatch all four variants through one game module.
+
+JKX caller evidence in `reverseDiscovery` under `systems.variant-dispatch` covers `jk2mp`, `jk2sp`, `jk3mp`, `jk3sp`.
+
+### Reverse systems-force-use-stats
+
+**Count campaign uses by Force power** · `systems.force-use-stats`
+
+Recording activation counts precedes the menu statistics and is distinct from weapon time or damage. JKX RecordPower only records Academy local play.
+
+- **JK2SP** · applies · Outcast increments missionStats.forceUsed by activated power. `game/wp_saber.cpp:WP_ForcePowerStart`
+- **JK2MP** · excluded · Outcast match stats have no campaign Force usage ledger.
+- **JK3SP** · applies · Academy increments per-power totals consumed by tier reports. `game/wp_saber.cpp:WP_ForcePowerStart`, `game/g_target.cpp:set_mission_stats_cvars`
+- **JK3MP** · excluded · Academy MP UI Force allocation points are not mission-use counters.
+
+JKX caller evidence in `reverseDiscovery` under `systems.force-use-stats` covers `jk3sp`.
