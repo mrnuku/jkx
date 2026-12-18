@@ -6038,3 +6038,207 @@ Additional variants reviewed against `2909bd671`
 
 - **JK2SP, JK3SP** · partial · `presentation.zoom-mask.sp.owner1` · `src/game/jkx/gamesys/LightAmpGoggles.inl:idPlayerView::DrawGoggles`. PlayerView selects the scope or binocular mask, accounts for aspect and rotates scope scale by optics FOV. Both titles currently use jk2 optics assets. See f18c209da.
 - **JK2MP, JK3MP** · partial · `presentation.zoom-mask.mp.owner2` · `src/game/jkx/gamesys/LightAmpGoggles.inl:idPlayerView::DrawGoggles`. PlayerView selects the scope or binocular mask, accounts for aspect and rotates scope scale by optics FOV. Both titles currently use jk2 optics assets. See f18c209da.
+
+## Open outcome review at d4b7b7584
+
+These findings trace the remaining open outcomes to active callers or missing dependencies. Each block identifies the primary owner for comparison. Source findings do not establish runtime verification.
+
+### Review presentation-dials
+
+- **JK2SP** · Match warning and animation timing · missing. DrawHUDJK2 colors the empty ammo number and displays current ticks. The timed low-resource warning and pickup flash envelopes are absent from this path. [Prior evidence](#presentation-dials)
+- **JK2MP** · Match warning and animation timing · missing. DrawHUDJK2 colors the empty ammo number and displays current ticks. The timed low-resource warning and pickup flash envelopes are absent from this path. [Prior evidence](../../tools/jkx/jk2mp_crosswalk.txt)
+- **JK3SP** · Match warning and animation timing · partial · `src/game/jkx/hud/ClassicHudJK3.cpp:jkxClassicHud::DrawHUDJK3` · `presentation.dials.sp.2`. DrawHUDJK3 uses a 400 ms warning phase, low armor blink and a 200 ms ammo increase flash. Verify all warning producers and retrigger timing. [Prior evidence](jkx-sp-sourcemap.md#academy-graphical-hud)
+- **JK3MP** · Match warning and animation timing · partial · `src/game/jkx/hud/ClassicHudJK3.cpp:jkxClassicHud::DrawHUDJK3` · `presentation.dials.mp.2`. DrawHUDJK3 uses a 400 ms warning phase, low armor blink and a 200 ms ammo increase flash. Verify all warning producers and retrigger timing. [Prior evidence](#academy-multiplayer-classic)
+
+### Review presentation-actor-health-bars
+
+- **JK3SP, JK3MP** · Display health for eligible world entities · missing. The Classic player and boss meters consume the player or assigned boss health. Neither the Academy SP entity projection list nor an MP target maxhealth bar is drawn. [Prior evidence](#scope-presentation-actor-health-bars)
+
+### Review presentation-ambient-sets
+
+- **JK2SP** · Update map ambience at the listener · missing. ExportLocalAmbience converts position-based target_speaker sets on the Outcast runner path. It does not select and refresh a global sound set relative to each rendered listener. [Prior evidence](#scope-presentation-ambient-sets)
+- **JK3SP, JK3MP** · Update map ambience at the listener · missing. ReadAcademyScenery handles selected effect and brush sounds. Player view audio updates the listener without dispatching a map-wide ambient set at that position. [Prior evidence](#scope-presentation-ambient-sets)
+
+### Review presentation-automap
+
+- **JK3MP** · Gate the live team automap · missing. Classic DrawMatch shows team scores and flag state but has no automap projection or local team, alive and follow visibility gate. [Prior evidence](#scope-presentation-automap)
+
+### Review presentation-boba-dust
+
+- **JK3SP** · Place Boba encounter dust near traced impacts · missing. BobaUpdate requests jet and flamethrower effects. Combat and projectile impacts do not trace nearby surfaces for the additional localized dust bursts. [Prior evidence](#scope-presentation-boba-dust)
+
+### Review presentation-break-effects
+
+- **JK2SP** · Choose break effects by material and size · partial · `src/tools/q3converter/Q3Map.cpp:WriteCollisionMap` · `presentation.break-effects.sp.review1`. WriteCollisionMap distinguishes heavy, glass and thin breakables and emits the corresponding fx_break key. It does not reproduce the full debris material and size matrix. [Prior evidence](#scope-presentation-break-effects)
+- **JK3SP, JK3MP** · Choose break effects by material and size · missing. ReadAcademyScenery marks supported breakables breakableNoExplosion. The map writer suppresses the generic heavy explosion rather than choosing an authored material and size effect. [Prior evidence](#scope-presentation-break-effects)
+
+### Review presentation-brush-sound-stage
+
+- **JK2SP, JK3SP** · Select authored brush audio by mover phase · partial · `src/tools/q3converter/Q3Convert.cpp:CollectDoorSounds` · `presentation.brush-sound-stage.sp.review1`. The map converter resolves named door sound sets into open, close, moving and endpoint keys for native mover playback. Supported door stages are covered, with other brush types and fallback banks pending (65078dbaf, eedb5667a). [Prior evidence](#scope-presentation-brush-sound-stage)
+- **JK3MP** · Select authored brush audio by mover phase · partial · `src/tools/q3converter/Q3Convert.cpp:CollectDoorSounds` · `presentation.brush-sound-stage.mp.review2`. The map converter resolves named door sound sets into open, close, moving and endpoint keys for native mover playback. Supported door stages are covered, with other brush types and fallback banks pending (65078dbaf, eedb5667a). [Prior evidence](#scope-presentation-brush-sound-stage)
+
+### Review presentation-buffered-announcements
+
+- **JK2MP, JK3MP** · Schedule queued announcer sounds · partial · `src/game/MultiplayerGame.cpp:idMultiplayerGame::PlayAnnouncerSounds` · `presentation.buffered-announcements.mp.review1`. ScheduleAnnouncerSound queues timed cues. PlayAnnouncerSounds checks playback deadlines, override and arena ownership before playing. Raven queue spacing and overflow policy remain unverified. [Prior evidence](#scope-presentation-buffered-announcements)
+
+### Review presentation-campaign-summary
+
+- **JK2SP** · Show mission statistics during campaign loading · missing. Outcast loading uses the native loading screen. The mission summary painter in jkxCampaign::Draw requires GAME_JK3 and cannot show Kyle’s completion statistics. [Prior evidence](#scope-presentation-campaign-summary)
+
+### Review presentation-custom-sound
+
+- **JK2SP** · Resolve character-specific sound names · partial · `src/game/jkx/ai/NPC.cpp:jkxNPC::BindVoiceProfile` · `presentation.custom-sound.sp.review1`. AI spawn calls BindVoiceProfile to map numbered retail actor cues from the selected voice declaration onto Q4 sound keys. Player and uncommon token fallback coverage remains unverified. [Prior evidence](#scope-presentation-custom-sound)
+- **JK3SP** · Resolve character-specific sound names · partial · `src/game/jkx/jk3sp/Character.cpp:CharacterSound` · `presentation.custom-sound.sp.review2`. Campaign sound playback calls CharacterSound with the speaker or local character voice profile. A missing remap preserves the original Academy path. NPC-specific token sets require separate comparison. [Prior evidence](#scope-presentation-custom-sound)
+- **JK2MP, JK3MP** · Resolve character-specific sound names · partial · `src/tools/q3converter/Q3Convert.cpp:ExportBotVoice` · `presentation.custom-sound.mp.review3`. ExportBotRoster calls ExportBotVoice to resolve model voice directories and fallback samples into per-profile sound keys. Arbitrary MP custom sounds and NPC extensions are not established. [Prior evidence](#scope-presentation-custom-sound)
+
+### Review presentation-cvar-reactions
+
+- **JK2MP** · Refresh client presentation after setting changes · missing. UserInfoChanged reaches UpdateModelSetup, but the JKX route only processes Academy roster models. The Outcast forced model refresh and team overlay setting callbacks are not consumed. [Prior evidence](#scope-presentation-cvar-reactions)
+- **JK3MP** · Refresh client presentation after setting changes · partial · `src/game/jkx/jk3mp/Character.inl:jkxMultiplayerPlayer::SetupGameModelJK3MP`. UserInfoChanged reaches SetupGameModelJK3MP to apply validated model and team skin changes. General modified-cvar callback coverage remains unverified (571fe5c9d). The primary owner lacks a confirmed clangd block. [Prior evidence](#scope-presentation-cvar-reactions)
+
+### Review presentation-deferred-models
+
+- **JK2MP, JK3MP** · Replace deferred multiplayer client models · missing. UpdateModelSetup skips the Q4 player model chooser for JKX. Outcast keeps its predefined model and Academy applies compatible roster models synchronously. Neither queues replacement based on remaining memory. [Prior evidence](#scope-presentation-deferred-models)
+
+### Review presentation-flag-messages
+
+- **JK2MP, JK3MP** · Announce flag events with team and actor names · partial · `src/game/mp/GameState.cpp:rvCTFGameState::GameStateChanged` · `presentation.flag-messages.mp.review1`. GameStateChanged selects flag drop and return announcements by listener team and updates flag HUD events. The retail text variants with explicit actor and team names remain unverified. [Prior evidence](#scope-presentation-flag-messages)
+
+### Review presentation-gun-camera
+
+- **JK2SP** · Position the locked gun camera · partial · `src/game/jkx/vehicle/Emplaced.cpp:jkxEmplaced::AddDriver` · `presentation.gun-camera.sp.review1`. AddDriver binds the player to the emplaced seat and initializes aim. Native camera offsets follow that mount. Verify the conditional lift and backoff against both gun poses. [Prior evidence](#scope-presentation-gun-camera)
+- **JK3SP** · Position the locked gun camera · missing. jkxEmplaced::Spawn removes the gun outside Outcast SP. Ground mount cameras do not implement the Academy locked weapon view or bounceCount exclusion. [Prior evidence](#scope-presentation-gun-camera)
+
+### Review presentation-landing-fx
+
+- **JK3SP, JK3MP** · Emit surface effects on dry hard landings · missing. CrashLand evaluates velocity and water, sound and damage. It does not submit surface-specific dust or impact FX for a dry landing above the retail speed threshold. [Prior evidence](#scope-presentation-landing-fx)
+
+### Review presentation-localized-token
+
+- **JK2MP, JK3MP** · Resolve section-qualified multiplayer strings · partial · `src/game/jkx/mp/hud/ClassicHud.cpp:jkxClassicMatchHud::DrawMatch` · `presentation.localized-token.mp.review1`. DrawMatch translates score, status and countdown keys through common->GetLocalizedString. Converted Q4 keys cover these messages without arbitrary section-plus-name lookup. [Prior evidence](#scope-presentation-localized-token)
+
+### Review presentation-looped-fx-restore
+
+- **JK3SP** · Restore active looping effects by name · partial · `src/game/Effect.cpp:rvEffect::Restore` · `presentation.looped-fx-restore.sp.review1`. rvEffect::Save records loop, effect name, endpoint and client effect reference. Restore resolves the declaration by name and restores the client reference. Verify attachment and repeat phase after reload. [Prior evidence](#scope-presentation-looped-fx-restore)
+
+### Review presentation-model-axis
+
+- **JK2SP, JK3SP** · Scale each rendered model axis independently · partial · `src/tools/q3converter/Q3Convert.cpp:ReadPlacedModel` · `presentation.model-axis.sp.review1`. ReadPlacedModel parses per-axis or uniform scale for supported scenery. Conversion applies it to model vertices. This leaves dynamic per-axis changes and collision-independent runtime scaling unverified. [Prior evidence](#scope-presentation-model-axis)
+- **JK3MP** · Scale each rendered model axis independently · partial · `src/tools/q3converter/Q3Convert.cpp:ReadPlacedModel` · `presentation.model-axis.mp.review2`. ReadPlacedModel parses per-axis or uniform scale for supported scenery. Conversion applies it to model vertices. This leaves dynamic per-axis changes and collision-independent runtime scaling unverified. [Prior evidence](#scope-presentation-model-axis)
+- **JK2MP** · Scale each rendered model axis independently · blocked. ReadMultiplayerArena and ExportArenaItems do not establish whether Outcast MP scaled entities use a model transform independent of collision. Trace a qualifying nonuniform placement through native conversion. [Prior evidence](#scope-presentation-model-axis)
+
+### Review presentation-mover-view
+
+- **JK2SP, JK3SP** · Offset rendered origins for platform travel · partial · `src/game/Player.cpp:idPlayer::CanInterpolatePresentationView` · `presentation.mover-view.sp.review1`. CanInterpolatePresentationView checks the ground, bound or vehicle carrier and stays on its clock when it cannot interpolate. Q4 handles displacement through SetPushed. Verify render offsets across mover switches (cf941f179). [Prior evidence](#scope-presentation-mover-view)
+- **JK2MP, JK3MP** · Offset rendered origins for platform travel · partial · `src/game/Player.cpp:idPlayer::CanInterpolatePresentationView` · `presentation.mover-view.mp.review2`. CanInterpolatePresentationView checks the ground, bound or vehicle carrier and stays on its clock when it cannot interpolate. Q4 handles displacement through SetPushed. Verify render offsets across mover switches (cf941f179). [Prior evidence](#scope-presentation-mover-view)
+
+### Review presentation-moving-loops
+
+- **JK2SP** · Start and clear class-specific movement sounds · partial · `src/game/jkx/ai/MouseDroid.cpp:jkxMouseDroid::Think` · `presentation.moving-loops.sp.review1`. MouseDroid::Think starts snd_motor on commanded movement and stops the body channel on rest. Other droid and flight loop policies require separate checks. [Prior evidence](#scope-presentation-moving-loops)
+- **JK3SP** · Start and clear class-specific movement sounds · partial · `src/game/jkx/jk3sp/ai/RocketTrooper.inl:jkxStormtrooper::FlyStartJK3`. FlyStartJK3 starts the body jet loop and FlyStopJK3 releases flight sound with the movement state. This covers rocket flight, not the full retail class and velocity switch. The primary owner lacks a confirmed clangd block. [Prior evidence](#scope-presentation-moving-loops)
+- **JK3MP** · Start and clear class-specific movement sounds · blocked. The on-foot MP update has player sound handling but lacks the flying and ground NPC state needed to drive the Academy class-specific moving loops. [Prior evidence](#scope-presentation-moving-loops)
+
+### Review presentation-npc-death-effects
+
+- **JK2SP** · Place mechanical destruction effects by NPC class · partial · `src/game/jkx/ai/MouseDroid.cpp:jkxMouseDroid::OnDeath` · `presentation.npc-death-effects.sp.review1`. Mouse droid death plays fx_death at the Q4 actor origin plus four and disables collision. Probe, Sentry and Interrogator have separate OnDeath handlers. Verify offset equivalence with Raven model origins. [Prior evidence](#scope-presentation-npc-death-effects)
+- **JK3SP** · Place mechanical destruction effects by NPC class · blocked. The converted Outcast probe, sentry and interrogator spawn paths reject Academy actors. Class-specific Academy mechanical destruction needs independent actor and FX bindings. [Prior evidence](#scope-presentation-npc-death-effects)
+- **JK3MP** · Place mechanical destruction effects by NPC class · blocked. Academy multiplayer export supplies roster players and bots without the corresponding replicated mechanical NPC class and death event. Player death effects are separate. [Prior evidence](#scope-presentation-npc-death-effects)
+
+### Review presentation-proportional-text
+
+- **JK2SP** · Align and style proportional text · blocked. ClassicSelection publishes a localized selector label to the objective GUI. Proportional clipping and alignment of that SP text need the retained GUI painting owner outside the game index. [Prior evidence](#scope-presentation-proportional-text)
+- **JK2MP, JK3MP** · Align and style proportional text · partial · `src/game/jkx/mp/hud/ClassicHud.cpp:jkxClassicMatchHud::Text` · `presentation.proportional-text.mp.review1`. Classic selectors and match text use BuildHudText glyph extents, center or right alignment, aspect correction, scale and a shadow pass. The full Raven font and style set is not reproduced. [Prior evidence](#scope-presentation-proportional-text)
+- **JK3SP** · Align and style proportional text · partial · `src/game/jkx/mp/hud/ClassicHud.cpp:jkxClassicMatchHud::Text` · `presentation.proportional-text.sp.review2`. Classic selectors and match text use BuildHudText glyph extents, center or right alignment, aspect correction, scale and a shadow pass. The full Raven font and style set is not reproduced. [Prior evidence](#scope-presentation-proportional-text)
+
+### Review presentation-range-fog
+
+- **JK3SP** · Adjust and release fog range while zooming · missing. GetPresentationFov interpolates scope changes and the player draws the zoom mask. Neither the zoom entry nor exit sets or clears a renderer range fog override. [Prior evidence](#scope-presentation-range-fog)
+
+### Review presentation-remote-weapon-binding
+
+- **JK2MP, JK3MP** · Refresh multiplayer character weapon attachments · partial · `src/game/Player.cpp:idPlayer::ReadFromSnapshot` · `presentation.remote-weapon-binding.mp.review1`. ReadFromSnapshot compares weapon view and world spawn IDs, invalidates a changed weapon and restores valid models on the player instance. Follow, death and thrown hilt exceptions need separate comparison. [Prior evidence](#scope-presentation-remote-weapon-binding)
+
+### Review presentation-screen-effects
+
+- **JK2MP, JK3MP** · Update view shake and music modulation before rendering · partial · `src/game/PlayerView.cpp:idPlayerView::CalculateShake` · `presentation.screen-effects.mp.review1`. ShakeOffsets obtains audio-driven angular shake from CalculateShake. The MP view path has no matching ordered music modulation step after shake. [Prior evidence](#scope-presentation-screen-effects)
+
+### Review presentation-selector-restore
+
+- **JK2SP, JK3SP** · Restore the selected power and inventory slot · missing. CycleJK2ForceSelection writes selectedForcePower as a cvar. Player initialization clears classicSelector and save restoration does not restore the pair of saved Force and inventory selections. [Prior evidence](#scope-presentation-selector-restore)
+
+### Review presentation-sky-portal
+
+- **JK3SP, JK3MP** · Build a separate view from the sky portal configuration · missing. ExportSkyMaterial emits a skybox texture stage. CalculateRenderView does not derive a separate portal scene from the retail alternate origin and portal configuration. [Prior evidence](#scope-presentation-sky-portal)
+
+### Review presentation-slow-death
+
+- **JK2SP, JK3SP** · Select encounter slow motion and duration · missing. The player death view selects camera position and damage feedback. Force and weapon wheel time scaling do not start a timed Matrix shot on falling deaths or Jedi encounters. [Prior evidence](#scope-presentation-slow-death)
+
+### Review presentation-sound-tracking
+
+- **JK2MP, JK3MP** · Track and mute networked sounds on moving actors · partial · `src/game/Entity.cpp:idEntity::UpdateSound` · `presentation.sound-tracking.mp.review1`. idEntity::UpdateSound follows physics position, transform and velocity on the allocated emitter. StopSound mutes channels separately. This does not establish indexed tracker reassignment or local listener substitution. [Prior evidence](#scope-presentation-sound-tracking)
+
+### Review presentation-speed-smoothing
+
+- **JK2SP, JK3SP** · Start camera smoothing on Force Speed activation · missing. ForceSpeed spends energy, records the active deadline and plays a cue. CalculateRenderView uses ordinary interpolation without starting a one-shot speed camera smoothing window. [Prior evidence](#scope-presentation-speed-smoothing)
+
+### Review presentation-state-transition
+
+- **JK2SP, JK3SP** · Reset view interpolation and order player feedback · partial · `src/game/Player.cpp:idPlayer::Teleport` · `presentation.state-transition.sp.review1`. Teleport clears velocity and resets the view and smoothing at relocation. SP damage and pickup feedback arrive separately rather than through an ordered old/new player state transition. [Prior evidence](#scope-presentation-state-transition)
+- **JK2MP, JK3MP** · Reset view interpolation and order player feedback · partial · `src/game/Player.cpp:idPlayer::ReadFromSnapshot` · `presentation.state-transition.mp.review2`. ReadFromSnapshot resets smoothing when the spectator target changes and reconciles weapons and death state. Restart and local sound ordering relative to a new spawn still need review. [Prior evidence](#scope-presentation-state-transition)
+
+### Review presentation-static-visibility
+
+- **JK3SP, JK3MP** · Cull client static models before submission · blocked. ReadAcademyScenery emits placed models for native rendering. Portal culling after idEntity::Present submits them lies outside the game index. Verify scene visibility and radius-adjusted distance rejection against the renderer. [Prior evidence](#scope-presentation-static-visibility)
+
+### Review presentation-view-selection
+
+- **JK2SP, JK3SP** · Choose the active viewpoint and FOV · partial · `src/game/Player.cpp:idPlayer::CalculateRenderView` · `presentation.view-selection.sp.review1`. CalculateRenderView selects private and cinematic cameras, vehicle, chase and first-person poses before deriving the presentation FOV. SP remote player and scripted override precedence remains unverified. [Prior evidence](#scope-presentation-view-selection)
+- **JK2MP, JK3MP** · Choose the active viewpoint and FOV · partial · `src/game/Player.cpp:idPlayer::CalculateRenderView` · `presentation.view-selection.mp.review2`. CalculateRenderView selects the local or followed perspective and uses presentation FOV. Native spectator and match transitions still need comparison against the early MP intermission return. [Prior evidence](#scope-presentation-view-selection)
+
+### Review presentation-voice-chat-buffer
+
+- **JK2MP** · Throttle queued voice chat playback · missing. VoiceChat throttles the sender for one second. ProcessVoiceChat immediately plays or routes each accepted cue with chat. It does not dequeue received speech on a playback deadline. [Prior evidence](#scope-presentation-voice-chat-buffer)
+
+### Review presentation-muzzle-charge
+
+- **JK2SP, JK3SP** · Display charging at the weapon muzzle · partial · `src/game/jkx/weapon/WeaponPresentation.cpp:jkxWeaponPresentation::PresentCharge` · `presentation.muzzle-charge.sp.review1`. rvWeapon::PresentCharge selects a view or world muzzle joint and falls back to the world model front extent. PresentCharge applies weapon-specific visual feedback. Full clip and remote muzzle coverage remains unverified. [Prior evidence](#reverse-presentation-muzzle-charge)
+- **JK2MP, JK3MP** · Display charging at the weapon muzzle · partial · `src/game/jkx/weapon/WeaponPresentation.cpp:jkxWeaponPresentation::PresentCharge` · `presentation.muzzle-charge.mp.review2`. rvWeapon::PresentCharge selects a view or world muzzle joint and falls back to the world model front extent. PresentCharge applies weapon-specific visual feedback. Full clip and remote muzzle coverage remains unverified. [Prior evidence](#reverse-presentation-muzzle-charge)
+
+### Review presentation-emplaced-health
+
+- **JK2SP** · Draw mounted gun health · partial · `src/game/jkx/hud/ClassicHudJK2.cpp:jkxClassicHud::DrawClassicEmplaced` · `presentation.emplaced-health.sp.review1`. DrawHUD calls DrawClassicEmplaced for the stationary seat. It chooses the damageable gun health or the player health fallback. Authored maximum and damage updates require verification. [Prior evidence](#reverse-presentation-emplaced-health)
+- **JK3SP, JK3MP** · Draw mounted gun health · blocked. The stationary gun rejects Academy actors and MP. The E-Web and Academy SP gun health source cannot be verified through the supported walker HUD. [Prior evidence](#reverse-presentation-emplaced-health)
+
+### Review presentation-inventory-command
+
+- **JK2SP** · Cycle usable campaign inventory · missing. InventoryCommand returns for a campaign title other than GAME_JK3. The Outcast first-press display and usable inventory cycling do not run. [Prior evidence](#reverse-presentation-inventory-command)
+- **JK3SP** · Cycle usable campaign inventory · partial · `src/game/jkx/hud/ClassicHudJK3.cpp:jkxClassicHud::InventoryCommand` · `presentation.inventory-command.sp.review1`. InventoryCommand cycles both directions, tests HasItem and times the strip outside cinematic and datapad modes. The converted item table covers only supported equipment. [Prior evidence](#reverse-presentation-inventory-command)
+
+### Review presentation-objective-notice
+
+- **JK2SP** · Flash the objective update indicator · partial · `src/game/jkx/hud/ClassicHudJK2.cpp:jkxClassicHud::DrawHUDJK2` · `presentation.objective-notice.sp.review1`. Objective changes arm a pending message. UpdateObjectiveNotice suspends it during private views and schedules the Classic close event. DrawHUDJK2 pulses the icon on 600 ms intervals. Verify sound and display restart ordering (37369158b). [Prior evidence](#reverse-presentation-objective-notice)
+- **JK3SP** · Flash the objective update indicator · partial · `src/game/jkx/hud/ClassicHud.cpp:jkxClassicHud::DrawClassicHud` · `presentation.objective-notice.sp.review2`. UpdateObjectiveNotice schedules a Classic close event outside camera takeover. DrawClassicHud publishes mission_notice_jk3 to the objective GUI. The authored flashing cadence needs separate GUI verification (37369158b). [Prior evidence](#reverse-presentation-objective-notice)
+
+### Review presentation-selector-timing
+
+- **JK2SP** · Animate selection changes and expiration · partial · `src/game/jkx/hud/ClassicHudJK2.cpp:DrawClassicSelector` · `presentation.selector-timing.sp.review1`. DrawHUDJK2 routes weapon and Force deadlines through DrawClassicSelector. Its opening and closing travel lasts 130 ms. Inventory arbitration is separate in MP and absent from the SP strip. [Prior evidence](#reverse-presentation-selector-timing)
+- **JK2MP** · Animate selection changes and expiration · partial · `src/game/jkx/hud/ClassicHudJK2.cpp:DrawClassicSelector` · `presentation.selector-timing.mp.review2`. DrawHUDJK2 routes weapon and Force deadlines through DrawClassicSelector. Its opening and closing travel lasts 130 ms. Inventory arbitration is separate in MP and absent from the SP strip. [Prior evidence](#reverse-presentation-selector-timing)
+- **JK3SP** · Animate selection changes and expiration · partial · `src/game/jkx/hud/ClassicHudJK3.cpp:DrawSelection` · `presentation.selector-timing.sp.review3`. DrawHUDJK3 calls DrawSelection to compare weapon, holdable and Force expiry times and suppress expired strips. Verify input overlap and priority when deadlines tie. [Prior evidence](#reverse-presentation-selector-timing)
+- **JK3MP** · Animate selection changes and expiration · partial · `src/game/jkx/hud/ClassicHudJK3.cpp:DrawSelection` · `presentation.selector-timing.mp.review4`. DrawHUDJK3 calls DrawSelection to compare weapon, holdable and Force expiry times and suppress expired strips. Verify input overlap and priority when deadlines tie. [Prior evidence](#reverse-presentation-selector-timing)
+
+### Review presentation-shield-impact
+
+- **JK2SP, JK3SP** · Show shield impacts after absorption · partial · `src/game/jkx/gamesys/ShieldImpact.inl:idPlayerView::AddShieldHit` · `presentation.shield-impact.sp.review1`. Damage queues an absorbed hit at the contacted or nearest joint. PresentShieldShell tracks two joint-relative hits for 500 ms. Other actors and retail shader timing are not covered. [Prior evidence](#reverse-presentation-shield-impact)
+- **JK2MP, JK3MP** · Show shield impacts after absorption · missing. Damage gates AddShieldHit on IsJK2ForceWorld, which excludes MP. Armor loss remains visible on the meter without the directional impact duration on the remote model. [Prior evidence](#reverse-presentation-shield-impact)
+
+### Review presentation-vehicle-gauges
+
+- **JK2SP** · Show vehicle condition and available resources · partial · `src/game/jkx/hud/ClassicHudJK3.cpp:jkxClassicHud::DrawVehicleHud` · `presentation.vehicle-gauges.sp.review1`. DrawHUD dispatches mounted players to DrawVehicleHud. Outcast uses combined player and walker health against their combined maxima. Verify legacy damage updates separately. [Prior evidence](#reverse-presentation-vehicle-gauges)
+- **JK3SP** · Show vehicle condition and available resources · partial · `src/game/jkx/hud/ClassicHudJK3.cpp:jkxClassicHud::DrawVehicleHud` · `presentation.vehicle-gauges.sp.review1`. DrawHUD routes mounts to a legacy health display or Academy health, speed, turbo and primary ammunition ticks. Fighter shield gauges and unsupported equipment remain outside this path. [Prior evidence](#reverse-presentation-vehicle-gauges)
+- **JK3MP** · Show vehicle condition and available resources · blocked. jkxMount rejects multiplayer. DrawVehicleHud requires a mounted actor, so linked weapon and vehicle resource feedback depend on replicated vehicle state. [Prior evidence](#reverse-presentation-vehicle-gauges)
+
+### Review presentation-weapon-discharge
+
+- **JK2SP, JK3SP** · Play discharge audio and muzzle flash · partial · `src/game/jkx/weapon/WeaponPresentation.cpp:jkxWeaponPresentation::Fired` · `presentation.weapon-discharge.sp.review1`. rvWeapon invokes Fired for shared non-saber discharges. It chooses alternate or fallback audio and FX, suppresses baton muzzle effects and updates light. Full per-weapon sound variation and exceptions remain unverified. [Prior evidence](#reverse-presentation-weapon-discharge)
+- **JK2MP, JK3MP** · Play discharge audio and muzzle flash · partial · `src/game/jkx/weapon/WeaponPresentation.cpp:jkxWeaponPresentation::Fired` · `presentation.weapon-discharge.mp.review2`. rvWeapon invokes Fired for shared non-saber discharges. It chooses alternate or fallback audio and FX, suppresses baton muzzle effects and updates light. Full per-weapon sound variation and exceptions remain unverified. [Prior evidence](#reverse-presentation-weapon-discharge)
