@@ -8742,6 +8742,485 @@
       "decision": "Raven TossClientWeapon and G_RunItem protect the prior owner for 1500 ms. JKX compares spawn identity and allows that owner to reclaim only strictly after the deadline. Other players may reclaim immediately, including at full ammo.",
       "proposal": true,
       "digest": "b6605fa5a5e0a9d602edaa15046a2ce4959eb9df16912f8ad92137f9a8d503a2"
+    },
+    {
+      "target": "src/game/jkx/ai/AlertEvents.cpp:RecordSightTurn",
+      "responsibility": "npc.stealth",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "8aa1df5c7f8d",
+      "caller": "UpdateViewAngles and Think",
+      "decision": "Accumulate signed pitch and yaw deltas for the stealth turn factor. Opposite axes can cancel. A stationary sample clears both cached keys.",
+      "digest": "c38da980c4cf56685cc1edb3d246ec21ba71844bbab40d0158825de1fdc2eaff"
+    },
+    {
+      "target": "src/game/jkx/ai/AlertEvents.cpp:SightTurn",
+      "responsibility": "npc.stealth",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "8aa1df5c7f8d",
+      "caller": "CheckEnemyStealth",
+      "decision": "The target turn factor is readable in the sampled frame and the next frame only, insulating NPC perception from actor update order.",
+      "digest": "b535fd9cd77dcebe5141fef526ca22fb8d10688ce70a1b03675f747d22e73a7d"
+    },
+    {
+      "target": "src/game/jkx/ai/AlertEvents.cpp:ThrownSaberAlert",
+      "responsibility": "npc.saber-flight-alert",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "3bb0030ce883",
+      "caller": "RunThrownSaber and UpdateThrownSaber",
+      "decision": "A lit thrown blade has a one-in-eleven chance to emit a danger sight event at three blade lengths. Flight updates do not establish persistent thermal or object renewal in G_CheckSpecialPersistentEvents.",
+      "proposal": true,
+      "digest": "a04c81ef6df618199204934ce65fa86e1810a08142f227a691fdc3e2cceda6fd"
+    },
+    {
+      "target": "src/game/jkx/ai/AlertEvents.cpp:PlayerFootstepAlert",
+      "responsibility": "npc.footstep-alert",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "dc505dc904cb",
+      "caller": "idPlayer::BobCycle",
+      "decision": "PM_Footsteps distinguishes ladders, running and water depth. JKX emits sound plus sight in water and swaps which sense is suspicious at waist depth. Ordinary dry steps require grounded running input without crouching.",
+      "proposal": true,
+      "digest": "936db42e922caee12b7a9d895d42fadb9c457de7c7958c8f893bc0ed2cf4bc2b"
+    },
+    {
+      "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::RespondToMindTrick",
+      "responsibility": "force.trick",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "42a4c33cc4f7",
+      "caller": "ForceTelepathy",
+      "decision": "Speaking and blocked speech suppress an attempted reaction. A free gaze can turn to the caster for 1 to 3 seconds. This does not decide the rank check.",
+      "digest": "67f97d1dc31e09d5bcb258dec9d3398f1ea5f964d1aac2564b361afedf151a9e"
+    },
+    {
+      "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::RestoreCharm",
+      "responsibility": "force.trick",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "30b7c55d082c",
+      "caller": "Think and Killed",
+      "decision": "On expiry or death, clear the current enemy, restore prior team membership and look up the saved leader by spawn identity before discarding the charm keys.",
+      "digest": "9dd318403b1c1ac78f8e4f612c55fc2b0ad6ac3014d25417f8f2fadc44451b79"
+    },
+    {
+      "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::ForcedMarch",
+      "responsibility": "npc.orders",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "e4998693fb75",
+      "caller": "WaitingForOrder",
+      "decision": "Only living, noncinematic nonsaber actors obey forced_march. A leader changes whether the order is a wait.",
+      "digest": "68aee57edee5032befeb45bca61a3985db9f6518ad1fb156fa9f9a868583f0a6"
+    },
+    {
+      "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::FollowerHoldsFire",
+      "responsibility": "npc.leader",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "7358ae987b20",
+      "caller": "ProtectedOpponent",
+      "decision": "In Academy a non-scripted follower with no forced shot holds fire while healing Rosh or waiting for attackDelay. The other title bypasses this veto.",
+      "digest": "c2537dc49ab76f3bdb8ab420083b785ff42d3e3930d6a8d521a9346f2beebd98"
+    },
+    {
+      "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::LeaderOwnsMovement",
+      "responsibility": "npc.leader",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "7358ae987b20",
+      "caller": "CanAcceptSquadGoal",
+      "decision": "A leader normally excludes squad destination ownership. Hunting followers and default allied combat against a living enemy can relinquish that claim unless marching.",
+      "digest": "9f52e272b330560581c7af2108256ec57d4716e47547dc2b5ef7a4d0831f3a04"
+    },
+    {
+      "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::CheckSurrender",
+      "responsibility": "npc.surrender",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "7d11281209ca",
+      "caller": "State_DefaultCombat and State_WaitOrder",
+      "decision": "The base NPC dispatch enters the Academy surrender check only when unarmed. Trooper overrides independently call TrySurrender.",
+      "digest": "b836cf5bcf310342ddfcef4d24ed82be23988f90f9899dc6f5e01d3259546c34"
+    },
+    {
+      "target": "src/game/jkx/ai/SquadTactics.h:CanYieldWeapon",
+      "responsibility": "npc.surrender",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "e4998693fb75",
+      "caller": "TrySurrender",
+      "decision": "NPC_CheckSurrender allows unarmed actors through the weapon gate and rejects rockets, repeaters, flechettes and sabers. Other weapons require wounded health at or below 25 plus a threat.",
+      "digest": "e683704cfcd8b56f4f6665eb06681434439331a295a4b56bc065e610092945d0"
+    },
+    {
+      "target": "src/game/jkx/ai/SquadTactics.h:SurrenderToOpponent",
+      "responsibility": "npc.surrender",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "72b591b4f054",
+      "caller": "TrySurrender",
+      "decision": "Player targeting and a facing saber threat have separate predicates. Against nonplayers the helper requires a closer visible threat. The caller passes a group size of one here.",
+      "digest": "7c36ae2fbaba34f91707e45dbef8b9be7967396294cc9d1d6dc489442ed7420c"
+    },
+    {
+      "target": "src/game/jkx/ai/Squad.cpp:jkxNPC::StartLostEnemySearch",
+      "responsibility": "npc.search",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "46c7bffe7ad6",
+      "caller": "Commander",
+      "decision": "After squad goal admission preserve last-known position before releasing the combat point and enemy. Academy uses SearchNode while Outcast looks up waypoints directly.",
+      "digest": "c0de47c5f99247a04d2c4dbfbcd59b349a6c18a48d5e44302c27c18a5063198d"
+    },
+    {
+      "target": "src/game/jkx/ai/Squad.cpp:jkxNPC::CheckScoutArrival",
+      "responsibility": "npc.scout-arrival",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "914cc800cbc7",
+      "caller": "UpdateInfantryCombat",
+      "decision": "Only a visible target with no assigned combat point can release the scout. Enemy-directed travel requires a firing cone and rifle shot. Position travel requires 100-unit proximity and delays attack and roam.",
+      "proposal": true,
+      "digest": "5f848259acf49935d7a9e3bf71e897fc05df519c30df2573bfc9089e80a563be"
+    },
+    {
+      "target": "src/game/jkx/ai/NPC.cpp:jkxNPC::RecordPlayerOpponent",
+      "responsibility": "npc.opponent-memory",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "dc505dc904cb",
+      "caller": "Damage and PlayerOpponent",
+      "decision": "Campaign damage involving the local player supplies an opponent identity for follow and surrender decisions. MP and unrelated actor damage are rejected.",
+      "proposal": true,
+      "digest": "8e8b91164f8779cdc367ac3750ade2ea7493bd78695d0612c79d538090cba12f"
+    },
+    {
+      "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::CanCounter",
+      "responsibility": "jedi.attack",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "e63a82559ff3",
+      "caller": "AttackDecide and TryAttack",
+      "decision": "Counter eligibility stays within the knockaway through parry range. Academy consults FastParryJK3 and class plus rank. Outcast uses Tavion and ranked definition-name checks.",
+      "digest": "5673c21566a8d97d0ec3c2a92f4c005c9ba68f035cc52f65ce2435b5b0b70c49"
+    },
+    {
+      "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::PursuitSpeech",
+      "responsibility": "jedi.pursuit-speech",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "ba732a4e8769",
+      "caller": "Hunt and TryFootwork",
+      "decision": "Jedi_Hunt and approach speech share team and speaker cooldowns. A nonzero event reserves both for three seconds, including a suppressed voice draw.",
+      "proposal": true,
+      "digest": "d75c7ad44827f844497ce2b879acea5a1e2db4fd6d0fd04377906b65ffa40806"
+    },
+    {
+      "target": "src/game/jkx/ai/Jedi.cpp:jkxJedi::PlayLockPushedVoice",
+      "responsibility": "saber.lock-loss-voice",
+      "variants": [
+        "jk2sp",
+        "jk3sp"
+      ],
+      "commit": "f9d994c4ee48",
+      "caller": "PlayLockLossVoice",
+      "decision": "Clear the previous voice deadline before testing life and active speech. Eligible losers play the selected pushed line and reserve 500 ms.",
+      "proposal": true,
+      "digest": "388e0b72363cf34fbcd95adba1f528dd829ddf902a57cc3d621f5f320f667f2e"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/ai/Howler.cpp:jkxHowler::Howl",
+      "responsibility": "npc.howler-sonic",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "19d36bdfae20",
+      "caller": "jkxHowler::Attack",
+      "decision": "Howler_Howl excludes Howlers and limits difficulty-dependent damage to the inner half of a 128 or 256 unit radius. JKX measures to actor bounds centers and refreshes sonic pain near clip end. Player input and NPC attackDelay consume the hold independently of attack selection.",
+      "proposal": true,
+      "digest": "f2a77eb8bd6290c631b5c8a2894469f9151b1fe05bbb347a98330355656718ad"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/ai/Howler.cpp:jkxHowler::Pain",
+      "responsibility": "npc.howler-pain",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "c08ed9b3c4ca",
+      "caller": "idActor::Damage",
+      "decision": "NPC_Howler_Pain distinguishes berserk immunity, low-health flight or berserk, retreat and running. JKX lets script ownership preempt an autonomous reaction and cancels attack, howl and movement before playing pain.",
+      "proposal": true,
+      "digest": "71ea503085da349c1359a7b9cd21adc4af000df4240e6ea6778d6f485252bfdc"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/ai/Howler.cpp:jkxHowler::SpeakHowler",
+      "responsibility": "npc.howler-voice",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "19d36bdfae20",
+      "caller": "jkxHowler::State_Howler",
+      "decision": "NPC_BSHowler_Default uses separate idle, fighting and urgent speech deadlines. JKX picks hiss, talk or yell by enemy and movement state and prevents chatter from interrupting an active howl.",
+      "proposal": true,
+      "digest": "3d84bb7c2561667045835b2fe8fc425f108c6f84de48691ee0d40995b4571602"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/ai/Howler.cpp:jkxHowler::StopHowl",
+      "responsibility": "npc.howler-sonic",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "19d36bdfae20",
+      "caller": "jkxHowler::Think",
+      "decision": "Raven NPC_Howler_Pain stops sonic effects on interruption. JKX also clears the loop and timer on script takeover or attack expiry. Death clears the voice flag first to preserve the replacement death sound.",
+      "proposal": true,
+      "digest": "124ae933ad86196ddb1c9448f7979a9ee200478ee1169477998a8c7400fadce9"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/ai/Howler.cpp:jkxHowler::TryDamage",
+      "responsibility": "npc.howler-contact",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "16129531f436",
+      "caller": "jkxHowler::Attack",
+      "decision": "Howler_TryDamage traces a forward bite or extends a tongue segment by 16 units. JKX uses the bounds center or Tongue01 and Tongue08, rejects same-species hits and requires both tongue joints. The dormant retail knockdown parameter is unused by these calls.",
+      "proposal": true,
+      "digest": "1dd5fb2864cd178703fa757b29189bd18b7e2181652e826d9c24d104319e4c68"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/ai/Seeker.cpp:SeekerPathToGoal",
+      "responsibility": "npc.specialist-seeker-ai",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "49bea8c3ef16",
+      "caller": "jkxSeeker::Think",
+      "decision": "For a blocked personal seeker approach JKX replaces Seeker_Hunt and Seeker_FollowPlayer routing with a native fly path only between distinct reachable areas. A failed query leaves the direct goal unchanged.",
+      "digest": "60f975b3064f8c5ca4ff025a006417513ccf609c71153a63dd3d0d130b262cc8"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/ai/Seeker.cpp:jkxSeeker::FindEnemy",
+      "responsibility": "npc.seeker-acquisition",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "c17f6d932ea0",
+      "caller": "jkxSeeker::Think",
+      "decision": "Seeker_FindEnemy ranks visible hostiles by horizontal distance. JKX reacquires within 1024 units using strict three-dimensional distance and a 500 ms search deadline. This can change the choice between elevated and level targets.",
+      "proposal": true,
+      "digest": "2ba32bf0b64ededcc736bc8743133f6feb683276ead2f1232635dc436f06f191"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/ai/Seeker.cpp:jkxSeeker::Fire",
+      "responsibility": "npc.seeker-fire",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "c17f6d932ea0",
+      "caller": "jkxSeeker::Think",
+      "decision": "Seeker_Ranged and Seeker_Fire govern personal seeker shots. JKX starts a native projectile 15 units toward the target eye and spends one round with a 250 to 2500 ms delay only after successful creation. This excludes the separate MP device.",
+      "proposal": true,
+      "digest": "f6e9c47f05600b35d0dff0eb8a09984e43e808c8a2cdafb03e3019f49134a3ef"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/ai/BobaFett.inl:jkxStormtrooper::AdjustHealthByDamage",
+      "responsibility": "npc.boba-survival",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "d54677cdcce9",
+      "caller": "idActor::Damage",
+      "decision": "NPC_spawn marks Boba FL_UNDYING. The converted boba_undying flag clamps a lethal hit to leave one health while allowing earlier damage to trigger retreat. This differs from blocking all damage.",
+      "proposal": true,
+      "digest": "1653d8ac5f723ad369cf567fc0a82742ab45425efe84ae30d87cb35faa0afcfe"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/ai/BobaFett.inl:jkxStormtrooper::BobaFireFlameThrower",
+      "responsibility": "npc.boba-flame",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "0ff0d321d28f",
+      "caller": "jkxStormtrooper::BobaUpdate",
+      "decision": "Boba_FireFlameThrower traces from 40 units above the origin across 150 units. JKX throttles native hull sweeps to 100 ms, applies a 1 to 5 damage scale and pushes surviving actors. Retail armor and team flags need separate comparison.",
+      "proposal": true,
+      "digest": "07c374eeea690a0ceaa33f2abd879fc7c704ac27f1e1185c69692ed0bd260410"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/ai/BobaFett.inl:jkxStormtrooper::BobaPoint",
+      "responsibility": "npc.specialist-bounty",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "2b66984a0a3d",
+      "caller": "jkxStormtrooper::BobaTacticsSelect",
+      "decision": "Boba_DoSniper and Boba_Respawn use different combat point purposes. JKX excludes the current perch during sniper reselection, tests native route and sight, and reserves the selected point. Reentry uses floor clearance and sampled enemy travel.",
+      "digest": "ad79167fccf33049bae659feadc70dbf91315c4f063aa978d70bb2206f633919"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/ai/BobaFett.inl:jkxStormtrooper::BobaStopKnockdown",
+      "responsibility": "npc.boba-knockdown",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "253b17a21eb0",
+      "caller": "jkxNPC::StaffKnockdown",
+      "decision": "Boba_StopKnockdown distinguishes flight from grounded responses. JKX rejects knockdown during flight, preserves active evasion and restores the crouch hull if a selected roll cannot acquire its clip. Academy MP has separate NPC_AI_Jedi logic.",
+      "proposal": true,
+      "digest": "2488c5e7897140192db36f93b703278b8752c6177ccc4ed8f4e3283a913a8c28"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/ai/BobaFett.inl:jkxStormtrooper::BobaTacticsSelect",
+      "responsibility": "npc.specialist-bounty",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "2b66984a0a3d",
+      "caller": "jkxStormtrooper::BobaUpdate",
+      "decision": "Boba_TacticsSelect prioritizes close flame, then a disruptor opportunity after losing sight, then ranged rockets. JKX requires owned equipment and a reserved perch for sniping, applies a 120 second sniper lockout and releases stale perch movement on weapon change.",
+      "digest": "3d2cd55bf1c1cc972410c56fddc4f763dd421bbb4064c61a8f8b78f48fdd28ac"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/ai/BobaFett.inl:jkxStormtrooper::Event_BobaRespawn",
+      "responsibility": "npc.specialist-bounty",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "845d5038e4fe",
+      "caller": "jkxStormtrooper::BobaUpdate via AI_BobaRespawn",
+      "decision": "Boba_Flee and Boba_Respawn drive the hidden interval. JKX samples moving opponents until the final three seconds. Failed return selection clears the reservation and flee state and schedules a one-second retry before showing the actor.",
+      "digest": "b2387ec70506ecde04d1060d48a0d7ad542f7b8dd64f22a976a3d5b029606fa6"
+    },
+    {
+      "target": "src/game/jkx/jk3sp/ai/BobaFett.inl:jkxStormtrooper::ReceiveBobaThrow",
+      "responsibility": "npc.boba-knockdown",
+      "variants": [
+        "jk3sp"
+      ],
+      "commit": "e67bfe26353b",
+      "caller": "jkxStormtrooper::ReceiveForceThrow",
+      "decision": "The Boba_StopKnockdown counter follows a separate Force impulse. JKX computes push or pull from rank, distance, mass and gravity, marks a 600 ms push reaction and requests the shared knockdown decision. Resisting the fall does not undo momentum.",
+      "proposal": true,
+      "digest": "3fd1bfd12d345b455756242f12657118b322442b7b58031818809882fd891e36"
+    },
+    {
+      "target": "src/game/jkx/ai/GroundDroid.cpp:jkxGroundDroid::Think",
+      "responsibility": "npc.mouse-remote",
+      "variants": [
+        "jk2sp"
+      ],
+      "commit": "ac399e9f709f",
+      "caller": "jkxMouseDroid::Think",
+      "decision": "Mouse camera control replaces ordinary Droid_Patrol while a remoteForward command exists. JKX selects forward, reverse or idle gait, submits a native movement delta and touches triggers. Clearing remote control restores NPC think.",
+      "proposal": true,
+      "digest": "28fcca92cdeeb9cbc27073b30f6a081cfd578178fa21833313a52b4e3d457a9a"
+    },
+    {
+      "target": "src/game/jkx/ai/MouseDroid.cpp:jkxMouseDroid::OnDeath",
+      "responsibility": "npc.mouse-death",
+      "variants": [
+        "jk2sp"
+      ],
+      "commit": "4ab8c533ce3a",
+      "caller": "idAI::Killed",
+      "decision": "Outcast DeathFX handles mouse destruction. JKX clears remote control, collision and source aliases before activating the configured respawn target, then waits for the sound or one second before removal. This is separate from original spawner activation.",
+      "proposal": true,
+      "digest": "c9bd177d9515938739fbdd52411df2e6b4a00405939ac26ca8bae51a162f9329"
+    },
+    {
+      "target": "src/game/jkx/ai/MouseDroid.cpp:jkxMouseDroid::Think",
+      "responsibility": "npc.mouse-motor",
+      "variants": [
+        "jk2sp"
+      ],
+      "commit": "aa6289e47547",
+      "caller": "idGameLocal::RunFrame via Think",
+      "decision": "G_CheckMovingLoopingSounds follows movement intent. JKX keeps the motor running for commanded travel against an obstruction, including reverse camera input. Spinning alone does not count as travel.",
+      "proposal": true,
+      "digest": "27aa62bc0af3640ec204b5954557608522b8f7856d4152e969e82b8ec84acc99"
+    },
+    {
+      "target": "src/game/jkx/ai/ImperialProbe.cpp:jkxImperialProbe::AdjustFlySpeed",
+      "responsibility": "npc.probe-route-height",
+      "variants": [
+        "jk2sp"
+      ],
+      "commit": "7866cb679776",
+      "caller": "idAI::FlyMove",
+      "decision": "ImperialProbe_Patrol walk requests can be overridden by NPC_ApplyScriptFlags. JKX uses noWalk to choose scripted speed and adjusts vertical velocity toward marked navigation goals only. This is distinct from combat height maintenance.",
+      "proposal": true,
+      "digest": "1aac361feb45ba3eaa74b926cc4fe805e4af87c20912e89a359881805cebb8c4"
+    },
+    {
+      "target": "src/game/jkx/ai/ImperialProbe.cpp:jkxImperialProbe::Damage",
+      "responsibility": "npc.probe-drop",
+      "variants": [
+        "jk2sp"
+      ],
+      "commit": "34adb7d956d1",
+      "caller": "jkxBoltProjectile::AltRadiusDamage",
+      "decision": "G_Damage multiplies DEMP2 probe damage by five. JKX distinguishes radius pulses from direct hits while delegating damage so NPC_Probe_Pain drop checks receive the current damage mode. It restores earlier flags on return.",
+      "digest": "03f0e3347d660e146cf9b82f8cf0c22296cf472f6d906c8d186a82718f4cb759"
+    },
+    {
+      "target": "src/game/jkx/ai/CeilingTurret.cpp:jkxCeilingTurret::Damage",
+      "responsibility": "world.turret-disruption",
+      "variants": [
+        "jk2sp"
+      ],
+      "commit": "5b239f0d8b80",
+      "caller": "jkxBoltProjectile::AltRadiusDamage",
+      "decision": "Outcast G_Damage multiplies electrical turret damage by six. TurretPain adds a firing delay and extra sparks for surviving DEMP2 hits. JKX delays nextFireCheck by 800 to 1299 ms independently of normal target acquisition.",
+      "proposal": true,
+      "digest": "fd12dd6505c36e6124dcd92fd41d6e6a06418c7b3963dee5d655b0896d9e59c0"
+    },
+    {
+      "target": "src/game/jkx/ai/CeilingTurret.cpp:jkxCeilingTurret::ExplosionDamage",
+      "responsibility": "world.turret-splash",
+      "variants": [
+        "jk2sp"
+      ],
+      "commit": "5b239f0d8b80",
+      "caller": "jkxCeilingTurret::Killed",
+      "decision": "Outcast turret_die passes the attacker as the excluded splash target. JKX checks authored radius and damage, excludes the attacker, applies bounds-distance falloff and requires native CanDamage. This is separate from stopping tracking on death.",
+      "proposal": true,
+      "digest": "f9c08dadd69ac830f2995c72a52bab7e2fedb983c95b90d91cd0b57ea691364f"
     }
   ],
   "responsibilities": [
