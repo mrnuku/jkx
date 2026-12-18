@@ -90,6 +90,25 @@ class ReviewTests(unittest.TestCase):
             self.assertEqual(query.call_args.args[0][0]["line"], 99)
             self.assertEqual(status["test"][0]["status"], "extracted")
 
+    def test_whole_function_and_nested_queries(self):
+        target = deepcopy(self.links["saber.bounce.sp.1"]["jkx"][0])
+        target["symbol"] = "src/file.cpp:Phase"
+        whole = target["descriptor"]
+        whole.update(kind="Function", context=[], column=2)
+        targets = [target]
+        reg = {"responsibilities": [{"blockMap": [{"id": "test", "jkx": targets}]}]}
+        index = {target["symbol"]: [("src/file.cpp", 99, "Phase")]}
+        with patch.object(blocks, "query", side_effect=[[[]], [[whole]]]) as query:
+            self.assertEqual(blocks.inspect_targets(reg, index)["test"][0]["status"], "unchanged")
+            self.assertEqual([c.args[0][0]["operation"] for c in query.call_args_list],
+                             ["block-at", "block-list"])
+        branch = dict(whole, kind="If", context=["Function", "Compound"])
+        targets.append(dict(target, descriptor=branch))
+        with patch.object(blocks, "query", return_value=[[whole, branch]]) as query:
+            for result in blocks.inspect_targets(reg, index)["test"]:
+                self.assertEqual(result["status"], "unchanged")
+            self.assertEqual(query.call_args.args[0][0]["operation"], "block-list")
+
     def test_sibling_and_evidence(self):
         row = self.rows["mission.signal"]["variants"]["jk2sp"]["reconciliation"]
         row["behavior"] = {"result": "matched", "evidence": "kept"}
