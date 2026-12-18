@@ -120,7 +120,7 @@ def inventory(sm, register, index):
     return rows
 
 
-def summary(sm, rows):
+def summary(sm, rows, detailed=False):
     if not rows:
         return []
     linked = sum(bool(r["links"]) for r in rows.values())
@@ -140,9 +140,22 @@ def summary(sm, rows):
         keys = {d["responsibility"] for d in reviews}
         proposals = {d["responsibility"] for d in reviews if d.get("proposal")}
         lines.append(f"| {variant.upper()} | {linked} | {len(functions)} | {len(keys - proposals)} | {len(proposals)} |")
-    return lines + ["", "Run `--discover-jkx` for the local function inventory, Git line attribution and caller leads. "
+    lines.extend(["", "Run `--discover-jkx` for the local function inventory, Git line attribution and caller leads. "
                     "Only explicit review records identify JKX policy. Links, file locations and lexical calls do not "
-                    "establish ownership or behavior. Unlisted variants remain unassessed by this pass.", ""]
+                    "establish ownership or behavior. Unlisted variants remain unassessed by this pass.", ""])
+    reviews = [d for row in rows.values() for d in row["decisions"]]
+    proposed = sorted({d["responsibility"] for d in reviews if d.get("proposal")})
+    if proposed:
+        lines.extend(["Pending JKX-first proposals outside the scored register include "
+                      + ", ".join(f"`{key}`" for key in proposed) + ".", ""])
+    if detailed:
+        for item in sorted(reviews, key=lambda d: (d["responsibility"], d["target"])):
+            row = rows[item["target"]]
+            lines.extend([f"- **{item['responsibility']}** ({', '.join(item['variants'])}) · "
+                          f"[`{item['target'].partition(':')[2]}`](../../{row['file']}#L{row['line']}) · "
+                          f"`{item['commit']}` · {item['caller']}. {item['decision']}"])
+        lines.append("")
+    return lines
 
 
 def queue(rows):
