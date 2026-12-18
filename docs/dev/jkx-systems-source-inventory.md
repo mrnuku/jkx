@@ -1,5 +1,15 @@
 # Outcast and JKX game lifecycle and timers
 
+## Local frame and collision discovery
+
+In both SP trees at OpenJK `260c59c2`, `CG_DrawActiveFrame` calls `CG_BuildSolidList` and `CG_PredictPlayerState`. The latter always takes the `CG_InterpolatePlayerState(qtrue)` return before command replay. Q4's [RunFrame](../../src/game/Game_local.cpp "idGameLocal::RunFrame") supplies local simulation directly. Interpolation also samples local angles and guards teleport boundaries. Those details remain under `systems.client-frame` for separate comparison. MP prediction still owns replay. Both SP `Pmove` bodies also adjust attack input and respawn flags. Academy clears the bumped flag and handles vehicle commands. Keep that broader dispatch unresolved.
+
+The SP camera calls `CG_Trace` and `CG_ClipMoveToEntities` against world and moving solids. [OffsetThirdPersonView](../../src/game/Player.cpp "idPlayer::OffsetThirdPersonView") reaches Q4's clip world via `TraceBounds`. [GetTraceClipModels](../../src/game/physics/Clip.cpp "idClip::GetTraceClipModels") collects linked candidates for [TranslationTrm](../../src/game/physics/Clip.cpp "idClip::TranslationTrm"). These inherited operations replace building a snapshot list and clipping against each entity. Retail samples interpolated movers. Q4 uses current clip transforms. Trigger masks and camera policy remain caller decisions.
+
+Outcast combines point contents from the map and brush models. Academy defines `USE_SV_PNT_CONTENTS` as 1, so only the first definition delegates to `gi.pointcontents`. [Contents](../../src/game/physics/Clip.cpp "idClip::Contents") provides the query via `idGameLocal::Contents`. The SDK already owned all three operations at `9453fe45b`. Subsequent filtering and fast paths do not establish matching view or water effects.
+
+Both SP `AddScore` functions update a client's persistent score. Death handling and `target_score` call them, and NPC diagnostics read the score. Track `combat.campaign-score` as a proposal pending consumer review. MP scoring cannot settle that question. This is a source review only.
+
 ## Meshless MP declarations
 
 The first native Pit MP connection reached LoadAnimationLibrary with a null mesh on both peers (JKX Release RVA 0x3C4E0B). MP accepts meshless declarations. Restrict library binding to actual meshes. The next join passed that point and exposed the separate missing neck joint on the player.

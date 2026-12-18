@@ -18,6 +18,42 @@
         "proposal": "world.door-touch",
         "reason": "Door activation eligibility precedes binary mover travel and reversal.",
         "evidence": "jkx-world-source-inventory.md#push-and-teleport-volumes"
+      },
+      "cgame/cg_predict.cpp:CG_BuildSolidList": {
+        "disposition": "native",
+        "reason": "Gather linked solids on demand in the active clip world.",
+        "evidence": "jkx-systems-source-inventory.md#local-frame-and-collision-discovery",
+        "owner": "src/game/physics/Clip.cpp:idClip::GetTraceClipModels"
+      },
+      "cgame/cg_predict.cpp:CG_ClipMoveToEntities": {
+        "disposition": "native",
+        "reason": "Fold moving entity hits into the camera hull sweep while ignoring the viewer.",
+        "evidence": "jkx-systems-source-inventory.md#local-frame-and-collision-discovery",
+        "owner": "src/game/physics/Clip.cpp:idClip::TranslationTrm"
+      },
+      "cgame/cg_predict.cpp:CG_PointContents": {
+        "disposition": "native",
+        "reason": "Query world and linked contents through the local clip world.",
+        "evidence": "jkx-systems-source-inventory.md#local-frame-and-collision-discovery",
+        "owner": "src/game/physics/Clip.cpp:idClip::Contents"
+      },
+      "cgame/cg_predict.cpp:CG_PredictPlayerState": {
+        "disposition": "native",
+        "reason": "The unconditional SP interpolation return bypasses replay. Q4 renders the locally simulated state.",
+        "evidence": "jkx-systems-source-inventory.md#local-frame-and-collision-discovery",
+        "owner": "src/game/Game_local.cpp:idGameLocal::RunFrame"
+      },
+      "cgame/cg_predict.cpp:CG_InterpolatePlayerState": {
+        "disposition": "supporting",
+        "reason": "Local view input accompanies SP frame presentation. Teleport and camera interpolation need separate checks.",
+        "evidence": "jkx-systems-source-inventory.md#local-frame-and-collision-discovery",
+        "parent": "systems.client-frame"
+      },
+      "game/g_combat.cpp:AddScore": {
+        "disposition": "new",
+        "reason": "SP deaths and target_score change persistent actor score independently of MP ranking.",
+        "evidence": "jkx-systems-source-inventory.md#local-frame-and-collision-discovery",
+        "proposal": "combat.campaign-score"
       }
     },
     "jk2mp": {
@@ -46,6 +82,47 @@
         "proposal": "world.door-touch",
         "reason": "Door activation eligibility precedes binary mover travel and reversal.",
         "evidence": "jkx-world-source-inventory.md#push-and-teleport-volumes"
+      },
+      "cgame/cg_predict.cpp:CG_BuildSolidList": {
+        "disposition": "native",
+        "reason": "Gather linked solids on demand in the active clip world.",
+        "evidence": "jkx-systems-source-inventory.md#local-frame-and-collision-discovery",
+        "owner": "src/game/physics/Clip.cpp:idClip::GetTraceClipModels"
+      },
+      "cgame/cg_predict.cpp:CG_ClipMoveToEntities": {
+        "disposition": "native",
+        "reason": "Fold moving entity hits into the camera hull sweep while ignoring the viewer.",
+        "evidence": "jkx-systems-source-inventory.md#local-frame-and-collision-discovery",
+        "owner": "src/game/physics/Clip.cpp:idClip::TranslationTrm"
+      },
+      "cgame/cg_predict.cpp:CG_PointContents@1": {
+        "disposition": "native",
+        "reason": "Query world and linked contents through the local clip world.",
+        "evidence": "jkx-systems-source-inventory.md#local-frame-and-collision-discovery",
+        "owner": "src/game/physics/Clip.cpp:idClip::Contents"
+      },
+      "cgame/cg_predict.cpp:CG_PointContents@2": {
+        "disposition": "excluded",
+        "reason": "USE_SV_PNT_CONTENTS selects the first definition in Academy SP.",
+        "evidence": "jkx-systems-source-inventory.md#local-frame-and-collision-discovery"
+      },
+      "cgame/cg_predict.cpp:CG_PredictPlayerState": {
+        "disposition": "native",
+        "reason": "The unconditional SP interpolation return bypasses replay. Q4 renders the locally simulated state.",
+        "evidence": "jkx-systems-source-inventory.md#local-frame-and-collision-discovery",
+        "owner": "src/game/Game_local.cpp:idGameLocal::RunFrame"
+      },
+      "cgame/cg_predict.cpp:CG_InterpolatePlayerState": {
+        "disposition": "supporting",
+        "reason": "Local view input accompanies SP frame presentation. Teleport and camera interpolation need separate checks.",
+        "evidence": "jkx-systems-source-inventory.md#local-frame-and-collision-discovery",
+        "parent": "systems.client-frame"
+      },
+      "game/g_combat.cpp:AddScore": {
+        "disposition": "new",
+        "reason": "SP deaths and target_score change persistent actor score independently of MP ranking.",
+        "evidence": "jkx-systems-source-inventory.md#local-frame-and-collision-discovery",
+        "proposal": "combat.campaign-score"
       }
     },
     "jk3mp": {
