@@ -1052,9 +1052,9 @@ Trace command restrictions and mounted control separately from native movement e
 
 PlayerAnimation dispatches poses. Frame event parsing determines when ancillary events become eligible.
 
-- **JK2SP** · uncertain · check whether campaign callers bind animation events to frames under the same conditions.
-- **JK2MP** · uncertain · check whether server callers bind animation events to frames under the same conditions.
-- **JK3SP** · uncertain · check whether campaign callers bind animation events to frames under the same conditions.
+- **JK2SP** · excluded · CG_ParseAnimationSndFile binds sounds only, already covered by presentation.animation-cues. There is no separate player animation event parser.
+- **JK2MP** · excluded · BG_ParseAnimationFile loads clip timing. CG_FootStep and predictable events do not parse a frame-event binding library.
+- **JK3SP** · applies · G_ParseAnimationEvtFile delegates upper and lower animation blocks to ParseAnimationEvtBlock for frame-relative event binding. `game/NPC_stats.cpp:G_ParseAnimationEvtFile`, `game/NPC_stats.cpp:ParseAnimationEvtBlock`
 - **JK3MP** · applies · BG_ParseAnimationEvtFile - Parse model event timing and retain the intended event of each type per frame. `game/bg_panimate.c:BG_ParseAnimationEvtFile`, `game/bg_panimate.c:CheckAnimFrameForEventType`, `game/bg_panimate.c:ParseAnimationEvtBlock`
 
 Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
@@ -1079,9 +1079,9 @@ Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retai
 Native playback rate changes precede clip looping. A correct loop alone cannot qualify altered time scales.
 
 - **JK2SP** · applies · PM_GetTimeScaleMod - Derive animation playback time scaling before applying a campaign animation. `game/bg_panimate.cpp:PM_GetTimeScaleMod`
-- **JK2MP** · uncertain · check whether MP player or NPC handlers scale campaign animation time under campaign conditions.
+- **JK2MP** · excluded · Network animation follows command time and replicated power state. Force Speed and Rage playback modifiers do not compensate for campaign slow motion.
 - **JK3SP** · applies · PM_GetTimeScaleMod - Derive animation playback time scaling before applying a campaign animation. `game/bg_panimate.cpp:PM_GetTimeScaleMod`
-- **JK3MP** · uncertain · check whether MP player or NPC handlers scale campaign animation time under campaign conditions.
+- **JK3MP** · excluded · Network animation follows command time and replicated power state. Force Speed and Rage playback modifiers do not compensate for campaign slow motion.
 
 Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
 
@@ -1091,7 +1091,7 @@ Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retai
 
 Campaign model removal must rebind the equipped weapons. Appearance selection alone does not ensure this.
 
-- **JK2SP** · uncertain · check whether campaign callers refresh equipment after changing character under the same conditions.
+- **JK2SP** · excluded · The only player swap in G_DriveATST restores Kyle on exit under vehicle.legacy. G_SetG2PlayerModel does not provide a general campaign character change.
 - **JK2MP** · excluded · multiplayer uses a separate command and inventory path from SP.
 - **JK3SP** · applies · G_AddWeaponModels - G_ChangePlayerModel detaches the old representation and refreshes the selected weapon models. `game/g_client.cpp:G_AddWeaponModels`, `game/g_client.cpp:G_RemovePlayerModel`
 - **JK3MP** · excluded · multiplayer uses a separate command and inventory path from SP.
@@ -1105,9 +1105,9 @@ Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retai
 Campaign pose requests use actor channels outside the MP gesture timer.
 
 - **JK2SP** · applies · G_Taunt - ClientCommand initiates a campaign taunt or victory cue independently of multiplayer gesture events. `game/g_cmds.cpp:G_Taunt`, `game/g_cmds.cpp:G_Victory`
-- **JK2MP** · uncertain · check whether MP player or NPC handlers admit campaign taunts and victory gestures under campaign conditions.
+- **JK2MP** · excluded · PM_Animate consumes BUTTON_GESTURE. It does not evaluate campaign taunt and post-victory requests.
 - **JK3SP** · applies · G_Taunt - ClientCommand initiates a campaign taunt or victory cue independently of multiplayer gesture events. `game/g_cmds.cpp:G_Taunt`, `game/g_cmds.cpp:G_TauntSound`, `game/g_cmds.cpp:G_Victory`
-- **JK3MP** · uncertain · check whether MP player or NPC handlers admit campaign taunts and victory gestures under campaign conditions.
+- **JK3MP** · excluded · G_SetTauntAnim selects multiplayer gestures under match and equipment rules. Campaign victory AI is a separate caller.
 
 Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#retail-first-netplay).
 
@@ -1130,10 +1130,10 @@ Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retai
 
 SpecialAttackJK3 and movement admission need consistent input interpretation before applying a lateral launch.
 
-- **JK2SP** · uncertain · check whether campaign callers recognize cartwheel requests under the same conditions.
-- **JK2MP** · uncertain · check whether MP player or NPC handlers recognize cartwheel requests under campaign conditions.
+- **JK2SP** · excluded · PM_CheckJump can choose a forward aerial. Lateral cartwheels belong to Jedi evasion, without a dedicated player cartwheel request.
+- **JK2MP** · excluded · BG_FlippingAnim recognizes clips, but PM_CheckJump has no lateral cartwheel attack request.
 - **JK3SP** · applies · G_TryingCartwheel - PM_CheckJump and attack selection share the cartwheel input predicate. `game/wp_saber.cpp:G_TryingCartwheel`
-- **JK3MP** · uncertain · check whether MP player or NPC handlers recognize cartwheel requests under campaign conditions.
+- **JK3MP** · applies · PM_SaberAttackForMovement tests lateral input and equipment restrictions before selecting the left or right aerial attack. `game/bg_saber.c:PM_SaberAttackForMovement`
 
 Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#retail-first-equipment).
 
@@ -1143,10 +1143,10 @@ Discovery evidence in [retail first equipment](jkx-saber-source-inventory.md#ret
 
 The selection command establishes the link monitored later by combat.body-drag.
 
-- **JK2SP** · uncertain · check whether campaign callers select and release a draggable body under the same conditions.
-- **JK2MP** · uncertain · check whether MP player or NPC handlers select and release a draggable body under campaign conditions.
+- **JK2SP** · excluded · Use and Force acquisition do not establish a persistent dragged-body link. There is no grab/release body command pair.
+- **JK2MP** · excluded · Use and Force acquisition do not establish a persistent dragged-body link. There is no grab/release body command pair.
 - **JK3SP** · applies · G_GrabEntity - Establish or clear the selected held actor. `game/g_svcmds.cpp:G_GrabEntity`, `game/g_svcmds.cpp:G_ReleaseEntity`, `game/g_svcmds.cpp:Svcmd_Grab_f`
-- **JK3MP** · uncertain · check whether MP player or NPC handlers select and release a draggable body under campaign conditions.
+- **JK3MP** · excluded · TryUse retains cleanup but its bodyGrabIndex assignment for ET_BODY is under #if 0. ClientSpawn initializes the index to ENTITYNUM_NONE.
 
 Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#retail-first-netplay).
 
@@ -1157,7 +1157,7 @@ Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#ret
 HoverSupport executes a selected mount path. The earlier solver choice depends on actor identity.
 
 - **JK2SP** · applies · PM_SetSpecialMoveValues selects FLY_NORMAL for flying NPCs or FLY_VEHICLE for vehicleModel. `game/bg_pmove.cpp:PM_SetSpecialMoveValues`
-- **JK2MP** · uncertain · check whether server callers choose ground, flight or hover movement under the same conditions.
+- **JK2MP** · applies · PmoveSingle dispatches PM_FLOAT to PM_FlyMove before ordinary ground or air integration. There is no configurable vehicle hover path. `game/bg_pmove.c:PmoveSingle`, `game/bg_pmove.c:PM_FlyMove`
 - **JK3SP** · applies · PM_SetSpecialMoveValues - Set the movement solver mode from actor flight state. `game/bg_pmove.cpp:PM_SetSpecialMoveValues`
 - **JK3MP** · applies · PM_SetSpecialMoveValues - Set the movement solver mode from actor flight state. `game/bg_pmove.c:PM_SetSpecialMoveValues`
 
@@ -1182,8 +1182,8 @@ Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retai
 
 Native animator joints permit arm targeting. player.ground-ik applies to feet under different ownership.
 
-- **JK2SP** · uncertain · check whether campaign callers drive a limb to a constrained target under the same conditions.
-- **JK2MP** · uncertain · check whether server callers drive a limb to a constrained target under the same conditions.
+- **JK2SP** · excluded · Ghoul2 pose overrides and bolt lookups do not run the Academy limb-target IK solve or its release path.
+- **JK2MP** · excluded · Ghoul2 pose overrides and bolt lookups do not run the Academy limb-target IK solve or its release path.
 - **JK3SP** · applies · BG_IK_MoveLimb - Drive the constrained limb toward its target using the active rig. `game/bg_pangles.cpp:BG_IK_MoveLimb`
 - **JK3MP** · applies · BG_IK_MoveArm - Drive the constrained limb toward its target using the active rig. `game/bg_pmove.c:BG_IK_MoveArm`
 
@@ -1209,7 +1209,7 @@ Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retai
 Q4 player physics uses its own trace mask. Compare server filtering separately from network replay.
 
 - **JK2SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
-- **JK2MP** · uncertain · check whether server callers filter server movement traces under the same conditions.
+- **JK2MP** · applies · ClientThink_real assigns trap_Trace and varies the solid mask for dead players and bots. SpectatorThink removes body collisions separately. `game/g_active.c:ClientThink_real`
 - **JK3SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
 - **JK3MP** · applies · SV_PMTrace - Provide the authoritative trace hook used by player movement. `game/g_active.c:SV_PMTrace`
 
@@ -1235,7 +1235,7 @@ Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retai
 AdjustAngleForWallRun serves MP. Holds and rebounds need distinct checks from lateral wall facing.
 
 - **JK2SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
-- **JK2MP** · uncertain · check whether server callers direct Academy wall traversal in multiplayer under the same conditions.
+- **JK2MP** · excluded · Side runs and dismounts belong to player.force-jump and player.wall-facing. Outcast lacks the Academy rebound, release and vertical traversal path.
 - **JK3SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
 - **JK3MP** · applies · BG_InReboundJump - Pmove tests wall contact and updates direction during runs, holds and rebounds. `game/bg_panimate.c:BG_InReboundJump`, `game/bg_panimate.c:BG_InReboundRelease`, `game/bg_pmove.c:BG_ForceWallJumpStrength`, `game/bg_pmove.c:PM_AdjustAngleForWallJump`, `game/bg_pmove.c:PM_AdjustAngleForWallRunUp`, `game/bg_pmove.c:PM_AdjustAnglesForWallRunUpFlipAlt`, `game/bg_pmove.c:PM_GrabWallForJump`
 
@@ -1261,9 +1261,9 @@ Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retai
 Q4 sets collision dimensions before testing whether standing clearance allows a posture change.
 
 - **JK2SP** · applies · PM_SetBounds - Pmove sets the applicable player hull before posture handling. `game/bg_pmove.cpp:PM_SetBounds`
-- **JK2MP** · uncertain · check whether MP player or NPC handlers set the campaign posture hull under campaign conditions.
+- **JK2MP** · applies · PM_CheckDuck selects fixed dead, duck and standing bounds and checks the expanded hull before standing. `game/bg_pmove.c:PM_CheckDuck`
 - **JK3SP** · applies · PM_SetBounds - Pmove sets the applicable player hull before posture handling. `game/bg_pmove.cpp:PM_SetBounds`
-- **JK3MP** · uncertain · check whether MP player or NPC handlers set the campaign posture hull under campaign conditions.
+- **JK3MP** · applies · PM_CheckDuck uses standheight and crouchheight plus the dead and roll cases to set the player hull. `game/bg_pmove.c:PM_CheckDuck`
 
 Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
 
@@ -1287,9 +1287,9 @@ Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retai
 UpdateAnimState chooses locomotion. Standing turn substitution depends on the active pose.
 
 - **JK2SP** · applies · PM_GetTurnAnim - CG_PlayerAnimation and torso processing classify standing clips and choose matching directional turn animations. `game/bg_panimate.cpp:PM_GetTurnAnim`, `game/bg_panimate.cpp:PM_StandingAnim`, `game/bg_panimate.cpp:PM_TurnAnimForLegsAnim`
-- **JK2MP** · uncertain · check whether MP player or NPC handlers select matching turn poses under campaign conditions.
+- **JK2MP** · excluded · CG_PlayerAnimation guards the LEGS_TURN1 shuffle with if (0). The live path plays the replicated legsAnim.
 - **JK3SP** · applies · PM_GetTurnAnim - CG_PlayerAnimation and torso processing classify standing clips and choose matching directional turn animations. `game/bg_panimate.cpp:PM_GetTurnAnim`, `game/bg_panimate.cpp:PM_StandingAnim`, `game/bg_panimate.cpp:PM_TurnAnimForLegsAnim`
-- **JK3MP** · uncertain · check whether MP player or NPC handlers select matching turn poses under campaign conditions.
+- **JK3MP** · excluded · Player yaw uses Ghoul2 angle adjustment. R2D2_TurnAnims is an NPC-specific selector and cannot supply a player turn pose.
 
 Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
 
@@ -1313,7 +1313,7 @@ Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retai
 FootStep and UpdateAnimState are consumers to compare. Walk classification is separate from replaying a clip suffix.
 
 - **JK2SP** · applies · PM_WalkingAnim - PM_TorsoAnimation recognizes walking cycles when selecting the upper body pose. `game/bg_pmove.cpp:PM_WalkingAnim`
-- **JK2MP** · uncertain · verify walking pose predicates in Outcast torso animation before grouping with PM_WalkingAnim.
+- **JK2MP** · applies · PM_WeaponLightsaber tests the masked BOTH_WALK1 clip when matching torso and leg playback. CG_InWalkingAnim is a separate presentation predicate. `game/bg_saber.c:PM_WeaponLightsaber`
 - **JK3SP** · applies · PM_WalkingAnim - PM_TorsoAnimation recognizes walking cycles when selecting the upper body pose. `game/bg_pmove.cpp:PM_WalkingAnim`
 - **JK3MP** · applies · PM_WalkingAnim - Identify walking poses for multiplayer movement and animation decisions. `game/bg_pmove.c:PM_WalkingAnim`
 
@@ -1326,7 +1326,7 @@ Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retai
 MP jump handling must release contact on an external hit, independently from ordinary rebounding.
 
 - **JK2SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
-- **JK2MP** · uncertain · check whether server callers break wall attachment on impact under the same conditions.
+- **JK2MP** · excluded · Side runs end through contact and dismount handling. No held wall attachment exists for a damage-driven G_LetGoOfWall release.
 - **JK3SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
 - **JK3MP** · applies · G_LetGoOfWall - Damage or a Force throw can interrupt the current wall attachment. `game/w_force.c:G_LetGoOfWall`
 
@@ -1351,10 +1351,10 @@ Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retai
 
 Player torso arbitration differs from the renderer's foliage displacement.
 
-- **JK2SP** · uncertain · check whether campaign callers brace the torso against environmental wind under the same conditions.
-- **JK2MP** · uncertain · check whether MP player or NPC handlers brace the torso against environmental wind under campaign conditions.
+- **JK2SP** · excluded · Locomotion and torso weapon selection have no wind-exposure branch that requests a bracing pose. A world wind effect does not select torso animation.
+- **JK2MP** · excluded · Locomotion and torso weapon selection have no wind-exposure branch that requests a bracing pose. A world wind effect does not select torso animation.
 - **JK3SP** · applies · TorsoAgainstWindTest - PM_TorsoAnimation can substitute an environmental wind reaction when the player is free to pose. `game/bg_panimate.cpp:TorsoAgainstWindTest`
-- **JK3MP** · uncertain · check whether MP player or NPC handlers brace the torso against environmental wind under campaign conditions.
+- **JK3MP** · excluded · Locomotion and torso weapon selection have no wind-exposure branch that requests a bracing pose. A world wind effect does not select torso animation.
 
 Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
 
