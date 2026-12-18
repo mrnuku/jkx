@@ -140,9 +140,22 @@ The [register](../jkx-sourcemap.md#registered-outcome-weight) at `d4b7b7584` had
 
 The source comparison used the variant references, JKX history and active callers. For example, [turret destruction](../jkx-world-source-inventory.md#review-world-turret-splash) excludes the attacker on Kejim and the device for the Outcast MP portable sentry. The [weapon toss](../jkx-world-source-inventory.md#review-world-weapon-toss) shares code but Academy lacks the slot declarations needed to create the pickup. Blockers include missing imported entities, unavailable modes and retail paths whose applicability still needs proof.
 
-The [block inventory](../jkx-sourcemap.md#semantic-blocks) adds 175 explicit mappings. Prior descriptors were reused with an unchanged source tree. Fresh clangd queries did not yield trackable bodies for 15 inline owners across 17 variant entries, including five implementation matches. These remain unbound. The [behavior review](../jkx-sourcemap.md#source-reconciliation) adds 25 matched, 248 partial and 138 missing findings. The Academy signal latch already had a behavior review. Structure, call tree, multi-outcome dependencies and runtime evidence retain their independent review requirements.
+The [block inventory](../jkx-sourcemap.md#semantic-blocks) adds 175 explicit mappings. Prior descriptors were reused with an unchanged source tree. Fresh clangd queries did not yield trackable bodies for 15 inline owners across 17 variant entries, including five implementation matches. The inline review below resolves these bindings. The [behavior review](../jkx-sourcemap.md#source-reconciliation) adds 25 matched, 248 partial and 138 missing findings. The Academy signal latch already had a behavior review. Structure, call tree, multi-outcome dependencies and runtime evidence retain their independent review requirements.
 
 Across the register, 839 outcomes are implemented, 1,593 partial, 1,068 missing and 494 blocked. All 3,388 previously classified outcomes retain their status. No gameplay or runtime evidence changed. Scope approval and the 60% gates remain pending.
+
+#### Inline owner reconciliation, 2026-12-18
+
+Resolverator `18dd5cc` resolved all 15 formerly unavailable definitions from the 606-outcome review. The [dashboard](../jkx-sourcemap.md#semantic-blocks) adds 17 mappings with 34 target references across 27 distinct functions, including supporting callers and split implementations. The [workflow](../clangd-workflow.md#implementation-fragments) explains how to reproduce the check.
+
+| Variant | Matched | Partial | Missing | Blocked | Excluded | Newly bound |
+|---|---:|---:|---:|---:|---:|---:|
+| JK2SP | 0 | 1 | 0 | 0 | 16 | 0 |
+| JK2MP | 0 | 0 | 1 | 0 | 16 | 0 |
+| JK3SP | 5 | 11 | 0 | 0 | 1 | 16 |
+| JK3MP | 0 | 1 | 1 | 8 | 7 | 1 |
+
+Each row covers the same 17 responsibilities. The new reviews close structure, call tree and behavior for the 17 Academy bindings. Prior outcomes and runtime evidence stay unchanged. Outcast retains its mouse motor loop and missing forced-model callback. Academy MP model refresh reaches its own player definition. Its bot commands do not enter SP trooper flight or Jedi special phases. Compare [model refresh](../jkx-presentation-source-inventory.md#review-presentation-cvar-reactions), [flight](../jkx-npc-source-inventory.md#review-npc-jet-cycle), [ram selection](../jkx-vehicle-source-inventory.md#review-vehicle-strafe-ram), [attack motion](../jkx-saber-source-inventory.md#review-saber-attack-motion) and [special phases](../jkx-jedi-source-inventory.md#review-jedi-special-phase).
 
 For JKX-first proposals retain the complete original `reverseDiscovery` evidence. Record the original ID in `reverseConsolidation` with its sorted decision definitions, four-variant crosswalk reference and canonical responsibility. Use `extension` only for additions with no retail decision to score. Link narrower adaptations to the existing decision they implement. Recheck the target when the definition set changes. A consolidated proposal retains its original name for traceability. The dashboard resolves it before counting pending proposals and registered decisions.
 
