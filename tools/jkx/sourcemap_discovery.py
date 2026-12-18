@@ -71,7 +71,6 @@ def classify(sm, register, index, records, mapped, reviewed):
     parents = {p["id"]: p for p in register["responsibilities"]}
     result = {}
     for variant, definitions in records.items():
-        root = sm.ROOTS[variant]
         rows = result[variant] = {}
         for key, (area, state) in definitions.items():
             if state == "X":
@@ -82,7 +81,7 @@ def classify(sm, register, index, records, mapped, reviewed):
             suffix = f"@{matches.index(key) + 1}" if len(matches) > 1 else ""
             ids = sorted(mapped[variant].get(key, []))
             kind = "mapped" if ids and key in reviewed[variant] else "unresolved"
-            item = dict(area=area, symbol=full.removeprefix(root) + suffix, assigned=ids,
+            item = dict(area=area, symbol=sm.retail_path(variant, path) + ":" + name + suffix, assigned=ids,
                         disposition=kind, reviewed=key in reviewed[variant])
             # Existing reviewed native replacements identify an owner in the MP crosswalk.
             if not ids and state == "N":
@@ -91,7 +90,7 @@ def classify(sm, register, index, records, mapped, reviewed):
         sm.require(isinstance(rules.get(variant, {}), dict), f"Invalid discovery rules for {variant}")
         seen = set()
         for symbol, rule in rules.get(variant, {}).items():
-            key = sm.resolve(index, root + symbol)
+            key = sm.resolve(index, sm.retail_root(variant, symbol) + symbol)
             label = f"{variant}/{symbol}"
             sm.require(key in rows and key not in seen and rows[key]["disposition"] == "unresolved",
                        f"Conflicting discovery rule {label}")

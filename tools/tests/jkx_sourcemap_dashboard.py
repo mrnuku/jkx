@@ -159,6 +159,16 @@ class DashboardTest(unittest.TestCase):
                                                 reconciliation=self.row["reconciliation"])
         self.evaluate()
 
+    def test_shared_ui_preserves_variant_and_physical_source(self):
+        symbol = "ui/ui_main.cpp:UI_RunMenuScript"
+        path = sourcemap.ROOTS["jk3sp"] + "ui/ui_main.cpp"
+        self.assertEqual(sourcemap.retail_root("jk2sp", symbol), sourcemap.ROOTS["jk3sp"])
+        self.assertEqual(sourcemap.retail_path("jk2sp", path), "ui/ui_main.cpp")
+        for variant in ("jk2mp", "jk3sp", "jk3mp"):
+            self.assertEqual(sourcemap.retail_root(variant, symbol), sourcemap.ROOTS[variant])
+        for other in ("ui/gameinfo.cpp:Parse", "game/g_main.cpp:G_InitGame"):
+            self.assertEqual(sourcemap.retail_root("jk2sp", other), sourcemap.ROOTS["jk2sp"])
+
     def test_unlocated_variant_stays_in_scope_without_credit(self):
         self.row.pop("reviewed")
         self.row.pop("owner")
