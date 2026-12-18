@@ -12,6 +12,7 @@ import re
 import jk2mp_crosswalk as mp
 import ownership
 import sourcemap_blocks as blocks
+import sourcemap_discovery as discovery
 from report_links import expand_symbols, local_links
 
 ROOT = mp.ROOT
@@ -86,6 +87,8 @@ class DefinitionIndex(defaultdict):
     def __init__(self):
         super().__init__(list)
         self.ends = {}
+        self.native = {}
+        self.calls = defaultdict(set)
 
 
 def source_index(data):
@@ -103,12 +106,22 @@ def source_index(data):
     counts, rows, skipped = mp.collect(data, groups)
     decisions = {(mp.BASE + file, line): state for file, line, _, state, *_ in rows}
     definitions = DefinitionIndex()
+    for file, line, name, state, target, at, symbol, reason in rows:
+        if state == "N":
+            definitions.native[mp.BASE + file, line, name] = dict(
+                owner=f"{target}:{symbol}", ownerLine=at, reason=reason, evidence="jk2mp_crosswalk.txt")
     records = {v: {} for v in ROOTS}
     artifacts = Counter()
     for path, symbols in data.items():
         variant = next((v for v, root in ROOTS.items() if path.startswith(root)), None)
         if variant:
             require(path in areas and areas[path] in AREAS, f"Unclassified {path}")
+            caller = None
+            for line, kind, name, end in sorted(symbols, key=lambda s: (s[0], s[1] != "function")):
+                if kind == "function" and name != "if":
+                    caller, last = (path, line, name), end
+                elif kind == "call" and caller and line <= last:
+                    definitions.calls[caller].add(name)
         for line, kind, name, end in symbols:
             if kind != "function":
                 continue
@@ -340,9 +353,12 @@ def evaluate(register, index, records, audit=None):
                 for target, labels in evidence.items():
                     details[-1] += f" [{', '.join(labels)} · {row['revision']}]({target})"
         details.append("")
+    found = discovery.classify(sys.modules[__name__], register, index, records, mapped, reviewed)
     approved = {}
     for v in ROOTS:
-        payload = [register["retail"][v], sorted(scope[v]), sorted(records[v])]
+        payload = [register["retail"][v], sorted(scope[v]), sorted(records[v]),
+                   sorted((k, row["disposition"], row.get("parent"), row.get("owner"))
+                          for k, row in found[v].items())]
         digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
         if audit is not None:
             total = sum(scores[v].values(), Counter())
@@ -351,13 +367,14 @@ def evaluate(register, index, records, audit=None):
                         "ownership": [item for item in decisions if item["variant"] == v],
                         "budget": str(total["total"]), "definitions": [
                 {"file": path, "line": line, "name": name, "area": area, "reviewed": k in reviewed[v],
-                 "inactive": state == "X", "assigned": mapped[v].get(k, [])}
+                 "inactive": state == "X", "assigned": mapped[v].get(k, []),
+                 "disposition": found[v][k]["disposition"] if state != "X" else "inactive"}
                 for k, (area, state) in records[v].items() for path, line, name in [k]]}
         approved[v] = v in register["approvedScope"]
         if approved[v]:
             require(register["approvedScope"][v] == digest, f"Scope or weight drift for {v}")
-            require(all(k in mapped[v] or state == "X" for k, (_, state) in records[v].items()),
-                    f"Unassigned definitions in {v}")
+            require(all(row["disposition"] not in ("new", "unresolved") for row in found[v].values()),
+                    f"Unassigned or unresolved definitions in {v}")
     return mapped, reviewed, scores, approved, details
 
 
@@ -602,7 +619,7 @@ def publish(path, text, write):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group(required=True)
-    for name in ("write", "check", "audit", "migrate", "check-blocks", "generate-candidates"):
+    for name in ("write", "check", "audit", "discover", "migrate", "check-blocks", "generate-candidates"):
         mode.add_argument("--" + name, action="store_true")
     mode.add_argument("--affected", action="store_true")
     mode.add_argument("--reconcile", metavar="BLOCK_ID")
@@ -627,6 +644,13 @@ def main():
         print(candidates["summary"], candidates["pairs"])
         return
     blocks.require_bindings(register)
+    if args.discover:
+        mapped, reviewed, *_ = evaluate(register, index, records)
+        found = discovery.classify(sys.modules[__name__], register, index, records, mapped, reviewed)
+        inventory = discovery.export(sys.modules[__name__], register, found, pairs, index.calls)
+        blocks.write_local("discovery.json", inventory)
+        print(json.dumps(inventory["summary"], indent=2))
+        return
     report = blocks.check(register, index)
     if args.reconcile:
         blocks.accept(register, report, args.reconcile, args.notes, args.evidence)
