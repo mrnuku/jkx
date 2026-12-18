@@ -114626,7 +114626,8 @@
           "owner": "src/game/jkx/sp/script/Objectives.inl:idPlayer::SetObjective",
           "reference": "jkx-mission-source-inventory.md#outcast-single-player-reconciliation",
           "reviewed": [
-            "game/Q3_Interface.cpp:Q3_SetObjective"
+            "game/Q3_Interface.cpp:Q3_SetObjective",
+            "game/g_objectives.cpp:OBJ_SetPendingObjectives"
           ]
         },
         "jk2mp": {
@@ -114716,7 +114717,8 @@
             "isolate": "recorded"
           },
           "reviewed": [
-            "game/Q3_Interface.cpp:Q3_SetObjective"
+            "game/Q3_Interface.cpp:Q3_SetObjective",
+            "game/g_objectives.cpp:OBJ_SetPendingObjectives"
           ]
         },
         "jk3mp": {
@@ -298228,7 +298230,8 @@
           "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1",
           "reference": "jkx-saber-source-inventory.md",
           "reviewed": [
-            "game/bg_panimate.cpp:PM_SaberInTransition"
+            "game/bg_panimate.cpp:PM_SaberInTransition",
+            "game/bg_panimate.cpp:PM_SaberInTransitionAny"
           ]
         },
         "jk2mp": {
@@ -298306,7 +298309,10 @@
           "status": {
             "range": "implemented"
           },
-          "reference": "jkx-saber-source-inventory.md#academy-controller-outcomes"
+          "reference": "jkx-saber-source-inventory.md#academy-controller-outcomes",
+          "reviewed": [
+            "game/bg_panimate.cpp:PM_SaberInTransitionAny"
+          ]
         },
         "jk3mp": {
           "reconciliation": {
@@ -315048,7 +315054,9 @@
           "owner": "src/game/Entity.cpp:idEntity::Event_StartSoundShader",
           "reference": "jkx-mission-source-inventory.md",
           "reviewed": [
-            "icarus/TaskManager.cpp:CTaskManager::Sound"
+            "icarus/TaskManager.cpp:CTaskManager::Sound",
+            "icarus/TaskManager.cpp:CTaskManager::Go",
+            "game/Q3_Interface.cpp:Q3_PlaySound"
           ],
           "fixture": "tools/tests/jkx_yavin_opening.py"
         },
@@ -315134,7 +315142,9 @@
           "owner": "src/game/Entity.cpp:idEntity::Event_StartSoundShader",
           "reference": "jkx-mission-source-inventory.md",
           "reviewed": [
-            "icarus/TaskManager.cpp:CTaskManager::Sound"
+            "icarus/TaskManager.cpp:CTaskManager::Sound",
+            "icarus/TaskManager.cpp:CTaskManager::Go",
+            "game/Q3_Interface.cpp:CQuake3GameInterface::PlayIcarusSound"
           ],
           "fixture": "tools/tests/jkx_yavin_opening.py"
         },
@@ -789327,7 +789337,8 @@
           "decisionOwner": "JKX",
           "reviewed": [
             "game/bg_panimate.cpp:PM_SaberAnimTransitionAnim",
-            "game/bg_panimate.cpp:PM_SaberStartTransAnim"
+            "game/bg_panimate.cpp:PM_SaberStartTransAnim",
+            "game/bg_panimate.cpp:PM_SaberInAttack"
           ]
         },
         "jk2mp": {
@@ -789440,7 +789451,10 @@
           },
           "reference": "jkx-saber-source-inventory.md#academy-controller-outcomes",
           "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Chain",
-          "decisionOwner": "JKX"
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "game/bg_panimate.cpp:PM_SaberInAttack"
+          ]
         },
         "jk3mp": {
           "reconciliation": {
@@ -791010,7 +791024,10 @@
           },
           "reference": "jkx-saber-source-inventory.md#outcast-single-player-reconciliation",
           "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1",
-          "decisionOwner": "JKX"
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "game/bg_panimate.cpp:PM_SaberInAttack"
+          ]
         },
         "jk2mp": {
           "reconciliation": {
@@ -791148,7 +791165,10 @@
           },
           "reference": "jkx-saber-source-inventory.md#academy-controller-outcomes",
           "owner": "src/game/jkx/weapon/SaberMoveController.cpp:jkxSaberMoveController::Phase@1",
-          "decisionOwner": "JKX"
+          "decisionOwner": "JKX",
+          "reviewed": [
+            "game/bg_panimate.cpp:PM_SaberInAttack"
+          ]
         },
         "jk3mp": {
           "reconciliation": {

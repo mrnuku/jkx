@@ -2,6 +2,8 @@
 
 ## SP phase and transition review
 
+The native discovery review traced `Phase` through guard and contact users and `Chain` through Successor. Both SP `PM_SaberInAttack` predicates accept ordinary cuts. Academy also lists dual, staff and aerial specials beyond Outcast's back and jumping attacks. Preserve the existing partial behavior review. Q4 channel playback cannot decide membership in the attack or return sets. The reviewed assignments cover both chain and phase consumers without adding a second discovery count.
+
 Source review on 2026-12-16 checked the original JK2 and JK3 SP tables and both clean OpenJK trees. The registered phase predicate bodies in each title agree with their original releases. The identical `PM_SaberInTransitionAny` bodies call different return tests.
 
 - **Narrow transition.** [Phase](../../src/game/jkx/weapon/SaberMoveController.cpp "jkxSaberMoveController::Phase@1") and both retail predicates include exactly `LS_T1_BR__R` through `LS_T1_BL__L`. Start and return moves are separate.
