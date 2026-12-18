@@ -623,3 +623,369 @@ Trace game rules and client protocol consumers independently. Native snapshot de
 - supporting `modes.team-status` · JK2MP × 4, JK3MP × 4 · `SortClients`, `Team_GetLocation`, `Team_GetLocationMsg`, `TeamplayInfoMessage`. Locate teammates and construct the team status payload or its client ordering.
 - new `modes.team-spawn` · JK2MP × 1 · `SelectSagaSpawnPoint`. Outcast ClientSpawn resolves the Saga faction start appropriate to the team.
 - supporting `modes.ctf` · JK2MP × 12, JK3MP × 11 · `OtherTeamName`, `TeamColorString`, `Team_InitGame`. Initialize team flag state, register CTF starts, handle dropped flag cleanup and route team-item touches. Formatting and gesture helpers only support those transitions.
+
+## Retail-first scope review
+
+### Scope modes-chat
+
+**Route chat to eligible recipients** · `modes.chat`
+
+Native multiplayer chat can carry text. Recipient filtering precedes Classic HUD display.
+
+- **JK2SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK2MP** · applies · Cmd_GameCommand_f - Route text or fixed command messages to all players, allies or an addressed client. `game/g_cmds.c:Cmd_GameCommand_f`, `game/g_cmds.c:Cmd_Say_f`, `game/g_cmds.c:Cmd_Tell_f`, `game/g_cmds.c:G_Say`, `game/g_cmds.c:G_SayTo`
+- **JK3SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK3MP** · applies · Cmd_GameCommand_f - Route text or fixed command messages to all players, allies or an addressed client. `game/g_cmds.c:Cmd_GameCommand_f`, `game/g_cmds.c:Cmd_SayTeam_f`, `game/g_cmds.c:Cmd_Say_f`, `game/g_cmds.c:Cmd_Tell_f`, `game/g_cmds.c:G_Say`, `game/g_cmds.c:G_SayTo`, `game/g_svcmds.c:Svcmd_Say_f`
+
+Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#retail-first-netplay).
+
+### Scope modes-dispenser-transfer
+
+**Choose a dispenser recipient and grant supplies** · `modes.dispenser-transfer`
+
+Use on a teammate is distinct from weapon.dispenser item spawning and from health pickup caps.
+
+- **JK2SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK2MP** · excluded · the Outcast holdable table does not supply the Academy health or ammo dispenser.
+- **JK3SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK3MP** · applies · G_CanUseDispOn - Check recipient eligibility and grant health or ammunition on dispenser use. `game/g_utils.c:G_CanUseDispOn`, `game/g_utils.c:G_UseDispenserOn`
+
+Discovery evidence in [retail first lifecycle](jkx-systems-source-inventory.md#retail-first-lifecycle).
+
+### Scope modes-intermission-camera
+
+**Choose the intermission camera and facing** · `modes.intermission-camera`
+
+Q4 match transitions still need a camera. Selecting an authored point precedes placing clients under modes.intermission-pose.
+
+- **JK2SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK2MP** · applies · FindIntermissionPoint - Choose intermission origin, fallback spawn and target-facing view before applying the player pose. `game/g_main.c:FindIntermissionPoint`
+- **JK3SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK3MP** · applies · FindIntermissionPoint - Choose intermission origin, fallback spawn and target-facing view before applying the player pose. `game/g_main.c:FindIntermissionPoint`
+
+Discovery evidence in [retail first lifecycle](jkx-systems-source-inventory.md#retail-first-lifecycle).
+
+### Scope modes-map-rotation
+
+**Choose a compatible next map** · `modes.map-rotation`
+
+Native map cycling and arena declarations are inputs. Eligibility is separate from a Duel win limit.
+
+- **JK2SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK2MP** · applies · G_DoesMapSupportGametype - Parse arena mode eligibility and choose a compatible next map for rotation or a vote. `game/g_bot.c:G_DoesMapSupportGametype`, `game/g_bot.c:G_GetArenaInfoByMap`, `game/g_bot.c:G_GetMapTypeBits`, `game/g_bot.c:G_LoadArenas`, `game/g_bot.c:G_LoadArenasFromFile`, `game/g_bot.c:G_RefreshNextMap`
+- **JK3SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK3MP** · applies · BG_GetGametypeForString - Convert an arena mode string for game-type caching and vote validation. `game/bg_misc.c:BG_GetGametypeForString`, `game/g_bot.c:G_DoesMapSupportGametype`, `game/g_bot.c:G_GetArenaInfoByMap`, `game/g_bot.c:G_GetMapTypeBits`, `game/g_bot.c:G_LoadArenas`, `game/g_bot.c:G_LoadArenasFromFile`, `game/g_bot.c:G_RefreshNextMap`
+
+Discovery evidence in [retail first botlib](jkx-bots-source-inventory.md#retail-first-botlib), [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
+
+### Scope modes-master-saber
+
+**Spawn and recover the master saber** · `modes.master-saber`
+
+Native item activation would need neutral hilt ownership and respawn independent of modes.jedi-master power restrictions.
+
+- **JK2SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK2MP** · applies · JMSaberThink - Install the neutral saber pickup and maintain its touch and respawn behavior. `game/g_client.c:JMSaberThink`, `game/g_client.c:JMSaberTouch`, `game/g_client.c:SP_info_jedimaster_start`
+- **JK3SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK3MP** · applies · JMSaberThink - Install the neutral saber pickup and maintain its touch and respawn behavior. `game/g_client.c:JMSaberThink`, `game/g_client.c:JMSaberTouch`, `game/g_client.c:SP_info_jedimaster_start`, `game/g_client.c:SelectRandomDeathmatchSpawnPoint`
+
+Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
+
+### Scope modes-match-identity
+
+**Cache level and game type identity** · `modes.match-identity`
+
+JKX title dispatch derives a variant. Match name and game type caching has separate consumers.
+
+- **JK2SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK2MP** · uncertain · check whether server callers cache level and game type identity under the same conditions.
+- **JK3SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK3MP** · applies · G_CacheGametype - Resolve level and gametype strings for match consumers before mode-specific checks. `game/g_main.c:G_CacheGametype`, `game/g_main.c:G_CacheMapname`
+
+Discovery evidence in [retail first lifecycle](jkx-systems-source-inventory.md#retail-first-lifecycle).
+
+### Scope modes-match-vote
+
+**Accept a global vote and count ballots** · `modes.match-vote`
+
+Q4 voting is a candidate. Global request eligibility differs from team voting and client withdrawal.
+
+- **JK2SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK2MP** · applies · Cmd_CallVote_f - Check permitted vote commands, ballot eligibility and rule-limit changes separately from team votes. `game/g_cmds.c:Cmd_CallVote_f`, `game/g_cmds.c:Cmd_Vote_f`
+- **JK3SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK3MP** · applies · Cmd_CallVote_f - Check permitted vote commands, ballot eligibility and rule-limit changes separately from team votes. `game/g_cmds.c:Cmd_CallVote_f`, `game/g_cmds.c:Cmd_Vote_f`, `game/g_cmds.c:G_VoteCapturelimit`, `game/g_cmds.c:G_VoteFraglimit`, `game/g_cmds.c:G_VoteTimelimit`, `game/g_cmds.c:G_VoteWarmup`, `game/g_cmds.c:Svcmd_ToggleAllowVote_f`
+
+Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#retail-first-netplay).
+
+### Scope modes-objective-award
+
+**Award points to the winning objective team** · `modes.objective-award`
+
+SiegeTarget activates targets. Team victory payout belongs to the scoring path.
+
+- **JK2SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK2MP** · applies · AddSagaWinningTeamPoints - Credit eligible members of the winning side independently of round activation. `game/g_saga.c:AddSagaWinningTeamPoints`
+- **JK3SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK3MP** · applies · AddSiegeWinningTeamPoints - Credit eligible members of the winning side independently of round activation. `game/g_saga.c:AddSiegeWinningTeamPoints`
+
+Discovery evidence in [retail first encounters](jkx-systems-source-inventory.md#retail-first-encounters).
+
+### Scope modes-objective-notice
+
+**Notify clients of completed objectives** · `modes.objective-notice`
+
+SiegeTarget server activation precedes client visibility and payload selection.
+
+- **JK2SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK2MP** · applies · BroadcastObjectiveCompletion - Select the receiving clients and transmit the completed team objective. `game/g_saga.c:BroadcastObjectiveCompletion`
+- **JK3SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK3MP** · applies · BroadcastObjectiveCompletion - Select the receiving clients and transmit the completed team objective. `game/g_saga.c:BroadcastObjectiveCompletion`
+
+Discovery evidence in [retail first encounters](jkx-systems-source-inventory.md#retail-first-encounters).
+
+### Scope modes-saga-notice
+
+**Broadcast Saga objective and round results** · `modes.saga-notice`
+
+Saga-specific message encoding covers both objective and round results. SiegeTarget provides no Outcast message contract.
+
+- **JK2SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK2MP** · applies · SagaBroadcast_OBJECTIVECOMPLETE - Notify the team and client of objective and round completion through the Saga message path. `game/g_saga.c:SagaBroadcast_OBJECTIVECOMPLETE`, `game/g_saga.c:SagaBroadcast_ROUNDOVER`
+- **JK3SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK3MP** · excluded · Academy uses the Siege message contract under modes.objective-notice.
+
+Discovery evidence in [retail first encounters](jkx-systems-source-inventory.md#retail-first-encounters).
+
+### Scope modes-saga-round
+
+**Run Outcast Saga objectives and rounds** · `modes.saga-round`
+
+Academy SiegeTarget is gated by SiegeJK3MP. The Saga script graph and finish decision require separate review.
+
+- **JK2SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK2MP** · applies · InitSagaMode - Load the map .saga file only for GT_SAGA and advance the corresponding team objective chain to the winning condition. `game/g_saga.c:InitSagaMode`, `game/g_saga.c:SP_info_saga_objective`, `game/g_saga.c:SagaObjectiveCompleted`, `game/g_saga.c:SagaRoundComplete`, `game/g_saga.c:StripTabs`, `game/g_saga.c:UseSagaTarget`, `game/g_saga.c:sagaTriggerUse`
+- **JK3SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK3MP** · excluded · Academy runs the separate Siege state machine.
+
+Discovery evidence in [retail first encounters](jkx-systems-source-inventory.md#retail-first-encounters).
+
+### Scope modes-siege-carry
+
+**Transfer a carried Siege item** · `modes.siege-carry`
+
+SiegeTarget handles activation counts. Carrier ownership and detachment require an item path.
+
+- **JK2SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK2MP** · excluded · Outcast Saga uses its own objective graph without Academy Siege classes and carried items.
+- **JK3SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK3MP** · applies · SP_misc_siege_item - Bind a mission item to an eligible carrier and manage its use and release separately from objective counters. `game/g_saga.c:SP_misc_siege_item`, `game/g_saga.c:SiegeItemRemoveOwner`, `game/g_saga.c:SiegeItemThink`, `game/g_saga.c:SiegeItemTouch`, `game/g_saga.c:SiegeItemUse`
+
+Discovery evidence in [retail first encounters](jkx-systems-source-inventory.md#retail-first-encounters).
+
+### Scope modes-siege-definitions
+
+**Load Siege teams and class equipment** · `modes.siege-definitions`
+
+SiegeSpawnRole selects a spawn role. Class definition lookup is upstream of client loadout validation.
+
+- **JK2SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK2MP** · excluded · Outcast Saga uses its own objective graph without Academy Siege classes and carried items.
+- **JK3SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK3MP** · applies · BG_PrecacheSabersForSiegeTeam - Parse class files, team themes, Force selections and equipment tables before validating a client class. `game/bg_saga.c:BG_PrecacheSabersForSiegeTeam`, `game/bg_saga.c:BG_SiegeFindTeamForTheme`, `game/bg_saga.c:BG_SiegeFindThemeForTeam`, `game/bg_saga.c:BG_SiegeGetPairedValue`, `game/bg_saga.c:BG_SiegeLoadClasses`, `game/bg_saga.c:BG_SiegeLoadTeams`, `game/bg_saga.c:BG_SiegeParseClassFile`, `game/bg_saga.c:BG_SiegeParseTeamFile`, `game/bg_saga.c:BG_SiegeSetTeamTheme`, `game/bg_saga.c:BG_SiegeStripTabs`, `game/bg_saga.c:BG_SiegeTranslateForcePowers`, `game/bg_saga.c:BG_SiegeTranslateGenericTable`
+
+Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
+
+### Scope modes-siege-item-damage
+
+**Resolve Siege item pain and death** · `modes.siege-item-damage`
+
+SiegeBrush handles brush damage. Carried objective entities have a different damage lifetime.
+
+- **JK2SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK2MP** · excluded · Outcast Saga uses its own objective graph without Academy Siege classes and carried items.
+- **JK3SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK3MP** · applies · SiegeItemDie - Respond to damage or destruction of the carried or loose objective object independently of a brush target. `game/g_saga.c:SiegeItemDie`, `game/g_saga.c:SiegeItemPain`
+
+Discovery evidence in [retail first encounters](jkx-systems-source-inventory.md#retail-first-encounters).
+
+### Scope modes-siege-item-return
+
+**Return a Siege item to its origin** · `modes.siege-item-return`
+
+A carried item reset has its own origin, timing and effect independent of SiegeTarget completion.
+
+- **JK2SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK2MP** · excluded · Outcast Saga uses its own objective graph without Academy Siege classes and carried items.
+- **JK3SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK3MP** · applies · SiegeItemRespawnEffect - Reset the objective item at its authored point and emit respawn feedback. `game/g_saga.c:SiegeItemRespawnEffect`, `game/g_saga.c:SiegeItemRespawnOnOriginalSpot`
+
+Discovery evidence in [retail first encounters](jkx-systems-source-inventory.md#retail-first-encounters).
+
+### Scope modes-siege-repair
+
+**Repair eligible Siege targets** · `modes.siege-repair`
+
+SiegeBrush damage and breakage do not establish class-gated repair.
+
+- **JK2SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK2MP** · excluded · Outcast Saga uses its own objective graph without Academy Siege classes and carried items.
+- **JK3SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK3MP** · applies · TryHeal - Siege use checks which damaged targets the acting class can repair before restoring health. `game/g_utils.c:TryHeal`
+
+Discovery evidence in [retail first lifecycle](jkx-systems-source-inventory.md#retail-first-lifecycle).
+
+### Scope modes-siege-round-spawn
+
+**Release queued Siege reinforcements** · `modes.siege-round-spawn`
+
+SiegeSpawnRole determines placement. Reinforcement deadlines determine when spawning is allowed.
+
+- **JK2SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK2MP** · excluded · Outcast Saga uses its own objective graph without Academy Siege classes and carried items.
+- **JK3SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK3MP** · applies · SiegeRespawn - At round start, switch to siegeDesiredTeam when it differs from sessionTeam and call ClientSpawn otherwise. `game/g_saga.c:SiegeRespawn`
+
+Discovery evidence in [retail first encounters](jkx-systems-source-inventory.md#retail-first-encounters).
+
+### Scope modes-siege-switch
+
+**Transfer teams between Siege rounds** · `modes.siege-switch`
+
+Changing team membership on round turnover differs from choosing spawn roles and ordinary team commands.
+
+- **JK2SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK2MP** · excluded · Outcast Saga uses its own objective graph without Academy Siege classes and carried items.
+- **JK3SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK3MP** · applies · SiegeClearSwitchData - Carry side-switch state into the next round and clear it after assignment. `game/g_saga.c:SiegeClearSwitchData`, `game/g_saga.c:SiegeDoTeamAssign`, `game/g_saga.c:SiegeTeamSwitch`
+
+Discovery evidence in [retail first encounters](jkx-systems-source-inventory.md#retail-first-encounters).
+
+### Scope modes-siege-undo
+
+**Revoke Siege objective completion** · `modes.siege-undo`
+
+SiegeTarget guards completed activations. Reopening authored objectives needs its own transition.
+
+- **JK2SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK2MP** · excluded · Outcast Saga uses its own objective graph without Academy Siege classes and carried items.
+- **JK3SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK3MP** · applies · SP_info_siege_decomplete - Reverse an already completed objective when the authored decomplete trigger fires. `game/g_saga.c:SP_info_siege_decomplete`, `game/g_saga.c:decompTriggerUse`
+
+Discovery evidence in [retail first encounters](jkx-systems-source-inventory.md#retail-first-encounters).
+
+### Scope modes-spectator-follow
+
+**Enter and cycle spectator follow** · `modes.spectator-follow`
+
+Native spectating is a candidate for following. Classic HUD reads the viewed actor after target selection.
+
+- **JK2SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK2MP** · applies · SpectatorClientEndFrame - ClientEndFrame copies the followed player state or leaves follow mode if the subject is no longer valid. `game/g_active.c:SpectatorClientEndFrame`, `game/g_cmds.c:Cmd_FollowCycle_f`, `game/g_cmds.c:Cmd_Follow_f`
+- **JK3SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK3MP** · applies · SpectatorClientEndFrame - ClientEndFrame copies the followed player state or leaves follow mode if the subject is no longer valid. `game/g_active.c:SpectatorClientEndFrame`, `game/g_cmds.c:Cmd_FollowCycle_f`, `game/g_cmds.c:Cmd_FollowNext_f`, `game/g_cmds.c:Cmd_FollowPrev_f`, `game/g_cmds.c:Cmd_Follow_f`
+
+Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#retail-first-netplay), [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
+
+### Scope modes-suicide
+
+**Admit a multiplayer suicide request** · `modes.suicide`
+
+Match command restrictions are independent of idPlayer lethal damage.
+
+- **JK2SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK2MP** · applies · Cmd_Kill_f - Apply match and spectator restrictions before resolving an intentional self-kill. `game/g_cmds.c:Cmd_Kill_f`
+- **JK3SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK3MP** · applies · Cmd_Kill_f delegates directly to G_Kill for suicide eligibility and execution. `game/g_cmds.c:Cmd_Kill_f`, `game/g_cmds.c:G_Kill`
+
+Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#retail-first-netplay).
+
+### Scope modes-team-change
+
+**Request or force a team change** · `modes.team-change`
+
+Native team membership and notices differ from modes.auto-team tie breaking.
+
+- **JK2SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK2MP** · applies · BroadcastTeamChange - Validate a requested team switch and broadcast the resulting team or spectator transition. `game/g_cmds.c:BroadcastTeamChange`, `game/g_cmds.c:Cmd_Team_f`, `game/g_svcmds.c:Svcmd_ForceTeam_f`
+- **JK3SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK3MP** · applies · BroadcastTeamChange - Validate a requested team switch and broadcast the resulting team or spectator transition. `game/g_cmds.c:BroadcastTeamChange`, `game/g_cmds.c:Cmd_Team_f`, `game/g_svcmds.c:Svcmd_ForceTeam_f`
+
+Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#retail-first-netplay).
+
+### Scope modes-team-leader
+
+**Select and replace a team leader** · `modes.team-leader`
+
+Team leader choice governs command authority after team changes, separately from voting.
+
+- **JK2SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK2MP** · applies · TeamLeader - SetTeam searches current team leadership before transferring leader status. `game/g_client.c:TeamLeader`, `game/g_main.c:CheckTeamLeader`, `game/g_main.c:PrintTeam`, `game/g_main.c:SetLeader`
+- **JK3SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK3MP** · applies · TeamLeader - SetTeam searches current team leadership before transferring leader status. `game/g_client.c:TeamLeader`, `game/g_main.c:CheckTeamLeader`, `game/g_main.c:PrintTeam`, `game/g_main.c:SetLeader`
+
+Discovery evidence in [retail first motion](jkx-player-source-inventory.md#retail-first-motion), [retail first lifecycle](jkx-systems-source-inventory.md#retail-first-lifecycle).
+
+### Scope modes-team-spawn
+
+**Select authored team and Saga starts** · `modes.team-spawn`
+
+SiegeSpawnRole and FFA placement require distinct evidence for authored team filtering outside ordinary CTF.
+
+- **JK2SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK2MP** · applies · SP_info_player_imperial - Register faction and team starts for subsequent spawn selection. `game/g_client.c:SP_info_player_imperial`, `game/g_client.c:SP_info_player_rebel`, `game/g_team.c:SelectSagaSpawnPoint`
+- **JK3SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK3MP** · applies · SP_info_player_start_blue - Register faction and team starts for subsequent spawn selection. `game/g_client.c:SP_info_player_start_blue`, `game/g_client.c:SP_info_player_start_red`
+
+Discovery evidence in [retail first netplay](jkx-modes-source-inventory.md#retail-first-netplay), [retail first motion](jkx-player-source-inventory.md#retail-first-motion).
+
+### Scope modes-team-task
+
+**Publish Outcast team task changes** · `modes.team-task`
+
+Userinfo synchronization is only transport for an Outcast client task selection.
+
+- **JK2SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK2MP** · applies · Cmd_TeamTask_f - Store the Outcast team task in userinfo and notify the client-info consumer. `game/g_cmds.c:Cmd_TeamTask_f`
+- **JK3SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK3MP** · excluded · Cmd_TeamTask_f is compiled out and the command table entry is commented out.
+
+Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#retail-first-netplay).
+
+### Scope modes-voice-command
+
+**Route voice commands and taunts** · `modes.voice-command`
+
+Bot chat and native text routing do not establish client voice recipients or restrictions.
+
+- **JK2SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK2MP** · applies · Cmd_VoiceTaunt_f - Route Outcast team, tell or taunt cues and Academy team voice events separately from text chat. `game/g_cmds.c:Cmd_VoiceTaunt_f`, `game/g_cmds.c:Cmd_VoiceTell_f`, `game/g_cmds.c:Cmd_Voice_f`, `game/g_cmds.c:G_Voice`, `game/g_cmds.c:G_VoiceTo`
+- **JK3SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK3MP** · applies · Cmd_VoiceCommand_f - Route Outcast team, tell or taunt cues and Academy team voice events separately from text chat. `game/g_cmds.c:Cmd_VoiceCommand_f`
+
+Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#retail-first-netplay).
+
+### Scope modes-vote-kick
+
+**Resolve a kick vote target** · `modes.vote-kick`
+
+Q4 ballot counting is downstream of name and slot validation.
+
+- **JK2SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK2MP** · applies · Cmd_CallVote_f accepts kick and clientkick inline. `game/g_cmds.c:Cmd_CallVote_f`
+- **JK3SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK3MP** · applies · G_VoteClientkick - Resolve a valid client slot or matching name before queuing a kick vote. `game/g_cmds.c:G_VoteClientkick`, `game/g_cmds.c:G_VoteKick`
+
+Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#retail-first-netplay).
+
+### Scope modes-vote-map
+
+**Validate map and game type votes** · `modes.vote-map`
+
+Native voting accepts a request before map compatibility and next-map handling are reconciled.
+
+- **JK2SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK2MP** · applies · Cmd_CallVote_f validates nextmap and preserves rotation across map changes. `game/g_cmds.c:Cmd_CallVote_f`
+- **JK3SP** · excluded · campaign scripts and objectives do not use team match rules.
+- **JK3MP** · applies · G_VoteGametype - Validate arena and mode requests or prepare nextmap and restart commands before voting. `game/g_cmds.c:G_VoteGametype`, `game/g_cmds.c:G_VoteMap`, `game/g_cmds.c:G_VoteMapRestart`, `game/g_cmds.c:G_VoteNextmap`
+
+Discovery evidence in [retail first netplay](jkx-network-source-inventory.md#retail-first-netplay).
