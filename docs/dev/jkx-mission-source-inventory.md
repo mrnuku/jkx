@@ -806,6 +806,8 @@ Mapped blocks `mission.forced-pull.sp.1`. See [target selection](../../src/game/
 
 The subsequent getdown encounter requests cultist_01 before the trooper counter creates actor 196. Academy CSequencer::ParseAffect (code/icarus/Sequencer.cpp) warns and skips an unresolved target. Do not replay that block on a later spawn. The controlled chain observed both troopers and actor 196 after their deaths. Empty removals of already absent Howlers remain visible diagnostics.
 
+The 2026-12-18 controlled chain completed 22 outro shots, the Academy ceremony and its yavin2 request. That run exposed an empty cinematic hilt despite reaching the exit. After [correcting the second hilt setting](jkx-saber-source-inventory.md#implementation-saber-campaign-hilt-selection), the encounter fixture observed Jaden's prop and animation, the cultist hunting player1 and both authored skips. The isolated pull fixture now skips the opening cinematic and waits for grounded actors. Cancellation kept X at -90.50 and one impulse moved Jaden to -111.67 at the earlier 24-frame sample. These checks use placement and damage commands. They do not prove an uninterrupted playthrough.
+
 ### Mission display-hilt
 
 Mapped blocks `mission.display-hilt.sp.1`.

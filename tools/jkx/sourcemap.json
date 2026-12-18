@@ -34445,7 +34445,7 @@
         {
           "target": "src/game/jkx/jk3sp/weapon/Saber.inl:InitSabers",
           "commit": "62ee35f41545",
-          "digest": "0016a1c10684c3c0323b1393924b4269678f823e1d14203deeeee0051546dc1d"
+          "digest": "9dbddcfc0c4fe057887dee6be942087ac275f31f87b5328ffcd6b96acad52129"
         },
         {
           "target": "src/game/jkx/jk3sp/weapon/Saber.inl:SetSaber",
@@ -1542694,14 +1542694,14 @@
             "callTree": "pending",
             "behavior": {
               "result": "partial",
-              "notes": "Think invokes InitSabers for an owner without sab_primary and passes both campaign cvars through SetSaber. Item replacement and invalid fallback semantics remain to check.",
+              "notes": "For an unconfigured owner, InitSabers follows G_SetSabersFromCVars and treats none and NULL as an empty off hand before validating equipment. This keeps the primary hilt available to cinematic Jaden. Item replacement and invalid first-hilt fallback remain to check.",
               "evidence": "jkx-saber-source-inventory.md#implementation-saber-campaign-hilt-selection"
             }
           },
           "source": [
             "game/g_client.cpp:G_SetSabersFromCVars"
           ],
-          "notes": "G_SetSabersFromCVars - G_InitPlayerFromCvars and Pickup_Saber resolve the selected Academy hilt names into equipment. Think invokes InitSabers for an owner without sab_primary and passes both campaign cvars through SetSaber. Item replacement and invalid fallback semantics remain to check.",
+          "notes": "G_SetSabersFromCVars - G_InitPlayerFromCvars and Pickup_Saber resolve the selected Academy hilt names into equipment. For an unconfigured owner, InitSabers follows G_SetSabersFromCVars and treats none and NULL as an empty off hand before validating equipment. This keeps the primary hilt available to cinematic Jaden. Item replacement and invalid first-hilt fallback remain to check.",
           "classification": "specialized",
           "status": {
             "rule": "partial"
@@ -1542738,11 +1542738,11 @@
                 "context": [],
                 "line": 39,
                 "column": 1,
-                "endLine": 44,
+                "endLine": 51,
                 "endColumn": 2,
                 "provisional": false,
-                "fingerprint": "26224393a09eea83645a9af1d425600b0acfd42fdbf8ea28c18a2df6df1ea8ee",
-                "structure": "c9570aef35fc6259089b72acafc87d0e2fe6653fbecb360d7eb2f7495235264e",
+                "fingerprint": "8b67a63b0244c5c8a6a5aa4bc3f04099660ad8820b0c4141f67b4352844e220d",
+                "structure": "aee9743e422b21f0bc7dae50cf65a473518ae7414315ec2df81fce88fb48e707",
                 "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
                 "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
                 "guards": [],
@@ -1542773,6 +1542773,41 @@
                     "usr": ""
                   },
                   {
+                    "kind": "Member",
+                    "name": "GetString",
+                    "usr": "c:@S@idCVar@F@GetString#1"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "g_saber2",
+                    "usr": "c:Saber.inl@N@jkx@g_saber2"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "second",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "Icmp",
+                    "usr": "c:@S@idStr"
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "second",
+                    "usr": ""
+                  },
+                  {
+                    "kind": "DeclRef",
+                    "name": "second",
+                    "usr": ""
+                  },
+                  {
                     "kind": "DeclRef",
                     "name": "SetSaber",
                     "usr": "c:Saber.inl@N@jkx@F@SetSaber#&$@S@idPlayer#*1C#S2_#"
@@ -1542793,14 +1542828,9 @@
                     "usr": "c:Saber.inl@N@jkx@g_saber"
                   },
                   {
-                    "kind": "Member",
-                    "name": "GetString",
-                    "usr": "c:@S@idCVar@F@GetString#1"
-                  },
-                  {
                     "kind": "DeclRef",
-                    "name": "g_saber2",
-                    "usr": "c:Saber.inl@N@jkx@g_saber2"
+                    "name": "second",
+                    "usr": ""
                   },
                   {
                     "kind": "Member",
@@ -1542824,6 +1542854,157 @@
           "jk3": [
             {
               "symbol": "game/g_client.cpp:G_SetSabersFromCVars"
+            }
+          ],
+          "history": [
+            {
+              "notes": "G_SetSabersFromCVars treats none and NULL as absent before checking the second hilt. Existing authored primary selections stay intact. The same binding still drives activation, style cycling and command handling.",
+              "evidence": "jkx-saber-source-inventory.md#implementation-saber-campaign-hilt-selection",
+              "impacts": [
+                {
+                  "id": "saber.campaign-hilt-selection",
+                  "variant": "jk3sp",
+                  "chain": [
+                    "saber.campaign-hilt-selection.sp.owner1"
+                  ],
+                  "axes": [
+                    "behavior",
+                    "callTree",
+                    "structure"
+                  ],
+                  "runtime": true
+                },
+                {
+                  "id": "saber.activation",
+                  "variant": "jk3sp",
+                  "chain": [
+                    "saber.campaign-hilt-selection.sp.owner1",
+                    "saber.activation.sp.owner1"
+                  ],
+                  "axes": [
+                    "behavior",
+                    "callTree"
+                  ],
+                  "runtime": true
+                },
+                {
+                  "id": "saber.configuration-command",
+                  "variant": "jk3sp",
+                  "chain": [
+                    "saber.campaign-hilt-selection.sp.owner1",
+                    "saber.configuration-command.sp.owner2"
+                  ],
+                  "axes": [
+                    "behavior",
+                    "callTree"
+                  ],
+                  "runtime": true
+                },
+                {
+                  "id": "saber.style-cycle",
+                  "variant": "jk3sp",
+                  "chain": [
+                    "saber.campaign-hilt-selection.sp.owner1",
+                    "saber.style-cycle.sp.2"
+                  ],
+                  "axes": [
+                    "behavior",
+                    "callTree"
+                  ],
+                  "runtime": true
+                }
+              ],
+              "previous": [
+                {
+                  "file": "src/game/jkx/jk3sp/weapon/Saber.inl",
+                  "function": "jkx::InitSabers",
+                  "usr": "c:Saber.inl@N@jkx@F@InitSabers#&$@S@idPlayer#",
+                  "kind": "Function",
+                  "context": [],
+                  "line": 39,
+                  "column": 1,
+                  "endLine": 44,
+                  "endColumn": 2,
+                  "provisional": false,
+                  "fingerprint": "26224393a09eea83645a9af1d425600b0acfd42fdbf8ea28c18a2df6df1ea8ee",
+                  "structure": "c9570aef35fc6259089b72acafc87d0e2fe6653fbecb360d7eb2f7495235264e",
+                  "before": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "after": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+                  "guards": [],
+                  "dependencies": [
+                    {
+                      "kind": "DeclRef",
+                      "name": "AcademySaber",
+                      "usr": "c:Saber.inl@N@jkx@F@AcademySaber#*1$@S@idPlayer#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "actor",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "FindKey",
+                      "usr": "c:@S@idDict@F@FindKey#*1C#1"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "actor",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "SetSaber",
+                      "usr": "c:Saber.inl@N@jkx@F@SetSaber#&$@S@idPlayer#*1C#S2_#"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "actor",
+                      "usr": ""
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetString",
+                      "usr": "c:@S@idCVar@F@GetString#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "g_saber",
+                      "usr": "c:Saber.inl@N@jkx@g_saber"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "GetString",
+                      "usr": "c:@S@idCVar@F@GetString#1"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "g_saber2",
+                      "usr": "c:Saber.inl@N@jkx@g_saber2"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "Set",
+                      "usr": "c:@S@idDict@F@Set#*1C#S0_#"
+                    },
+                    {
+                      "kind": "Member",
+                      "name": "spawnArgs",
+                      "usr": "c:@S@idEntity@FI@spawnArgs"
+                    },
+                    {
+                      "kind": "DeclRef",
+                      "name": "actor",
+                      "usr": ""
+                    }
+                  ]
+                }
+              ]
             }
           ]
         }
