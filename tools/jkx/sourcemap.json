@@ -521,6 +521,148 @@
         "parent": "combat.death",
         "reason": "Choose a random available animation with bounded retries. Native name lookup alone does not reproduce random selection.",
         "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "cgame/cg_syscalls.cpp:cgi_CM_BoxTrace": {
+        "disposition": "native",
+        "reason": "Native bounded sweep covers static world and transformed candidates. Special hit filters and mask choices remain caller policy.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "owner": "src/game/physics/Clip.cpp:idClip::TranslationTrm"
+      },
+      "cgame/cg_syscalls.cpp:cgi_CM_SnapPVS": {
+        "disposition": "supporting",
+        "reason": "Frame preparation uses the current Q4 world and view. No separate snapshot scene collection is required.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "systems.client-frame"
+      },
+      "cgame/cg_syscalls.cpp:cgi_R_ClearScene": {
+        "disposition": "supporting",
+        "reason": "Frame preparation uses the current Q4 world and view. No separate snapshot scene collection is required.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "systems.client-frame"
+      },
+      "cgame/cg_syscalls.cpp:cgi_SP_GetStringTextString": {
+        "disposition": "supporting",
+        "reason": "The loading presentation consumes font and material services. Glyph metrics and mip choices need visual comparison.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "presentation.loading"
+      },
+      "cgame/cg_syscalls.cpp:cgi_R_Font_DrawString": {
+        "disposition": "supporting",
+        "reason": "The loading presentation consumes font and material services. Glyph metrics and mip choices need visual comparison.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "presentation.loading"
+      },
+      "cgame/cg_syscalls.cpp:cgi_R_Font_StrLenPixels": {
+        "disposition": "supporting",
+        "reason": "The loading presentation consumes font and material services. Glyph metrics and mip choices need visual comparison.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "presentation.loading"
+      },
+      "cgame/cg_syscalls.cpp:cgi_R_RegisterShaderNoMip": {
+        "disposition": "supporting",
+        "reason": "The loading presentation consumes font and material services. Glyph metrics and mip choices need visual comparison.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "presentation.loading"
+      },
+      "cgame/cg_syscalls.cpp:cgi_R_Font_HeightPixels": {
+        "disposition": "supporting",
+        "reason": "Caption layout or timing depends on this import. Verify wrapping and voice duration per locale independently.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "mission.captions"
+      },
+      "cgame/cg_syscalls.cpp:cgi_AnyLanguage_ReadCharFromString@1": {
+        "disposition": "supporting",
+        "reason": "Caption layout or timing depends on this import. Verify wrapping and voice duration per locale independently.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "mission.captions"
+      },
+      "cgame/cg_syscalls.cpp:cgi_AnyLanguage_ReadCharFromString@2": {
+        "disposition": "supporting",
+        "reason": "Caption layout or timing depends on this import. Verify wrapping and voice duration per locale independently.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "mission.captions"
+      },
+      "cgame/cg_syscalls.cpp:cgi_Language_IsAsian": {
+        "disposition": "supporting",
+        "reason": "Caption layout or timing depends on this import. Verify wrapping and voice duration per locale independently.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "mission.captions"
+      },
+      "cgame/cg_syscalls.cpp:cgi_Language_UsesSpaces": {
+        "disposition": "supporting",
+        "reason": "Caption layout or timing depends on this import. Verify wrapping and voice duration per locale independently.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "mission.captions"
+      },
+      "cgame/cg_syscalls.cpp:cgi_S_GetSampleLength": {
+        "disposition": "supporting",
+        "reason": "Caption layout or timing depends on this import. Verify wrapping and voice duration per locale independently.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "mission.captions"
+      },
+      "cgame/cg_syscalls.cpp:cgi_R_SetColor": {
+        "disposition": "supporting",
+        "reason": "Classic HUD rendering consumes layout, localized text and drawing services. Menu behavior remains a separate review.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "presentation.dials"
+      },
+      "cgame/cg_syscalls.cpp:cgi_UI_GetMenuByName": {
+        "disposition": "supporting",
+        "reason": "Classic HUD rendering consumes layout, localized text and drawing services. Menu behavior remains a separate review.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "presentation.dials"
+      },
+      "cgame/cg_syscalls.cpp:cgi_UI_Menu_Paint": {
+        "disposition": "supporting",
+        "reason": "Classic HUD rendering consumes layout, localized text and drawing services. Menu behavior remains a separate review.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "presentation.dials"
+      },
+      "cgame/cg_syscalls.cpp:cgi_S_ClearLoopingSounds": {
+        "disposition": "unresolved",
+        "reason": "Compare frame-local loop clearing with persistent emitter teardown on pause, travel and removal.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries"
+      },
+      "cgame/cg_syscalls.cpp:cgi_S_Respatialize": {
+        "disposition": "native",
+        "reason": "Place the listener at the current rendered view origin and orientation.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "owner": "src/game/PlayerView.cpp:idPlayerView::RenderPlayerView"
+      },
+      "cgame/cg_syscalls.cpp:cgi_S_StartSound": {
+        "disposition": "native",
+        "reason": "Submit positional sound through the entity emitter. Routing global voices remains a script decision.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "owner": "src/game/Entity.cpp:idEntity::StartSound"
+      },
+      "cgame/cg_syscalls.cpp:cgi_S_UpdateAmbientSet": {
+        "disposition": "new",
+        "reason": "Map ambient set changes can affect subsequent sound selection independently of music.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "proposal": "presentation.ambient-sets"
+      },
+      "cgame/cg_syscalls.cpp:cgi_SetUserCmdValue": {
+        "disposition": "unresolved",
+        "reason": "Trace pitch, yaw and sensitivity overrides separately from multiplayer Force and inventory selection.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries"
+      },
+      "cgame/cg_syscalls.cpp:cgi_R_RegisterModel": {
+        "disposition": "supporting",
+        "reason": "Terminal effects consume line or model primitives. Shape and event timing remain caller decisions.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "weapon.terminal-fx"
+      },
+      "cgame/cg_syscalls.cpp:cgi_R_DrawScreenShot": {
+        "disposition": "supporting",
+        "reason": "Loading presentation consumes the captured image. This does not verify its fallback.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "presentation.loading"
+      },
+      "cgame/cg_syscalls.cpp:cgi_R_RegisterShader": {
+        "disposition": "supporting",
+        "reason": "Effect registration resolves material handles used by clash presentation. Other consumers retain separate policies.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "saber.clash"
       }
     },
     "jk2mp": {
@@ -994,6 +1136,176 @@
         "parent": "combat.death",
         "reason": "Distinguish a grounded corpse or fallen pose from a standing death. The animation category alone cannot establish physical ground contact.",
         "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/g_syscalls.c:trap_AdjustAreaPortalState": {
+        "disposition": "native",
+        "reason": "Forward mover portal changes to the render world. Door open and close policy stays with the mover.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "owner": "src/game/Game_local.cpp:idGameLocal::SetPortalState"
+      },
+      "game/g_syscalls.c:trap_BotUserCommand": {
+        "disposition": "supporting",
+        "reason": "The server submits the chosen command through the bot manager.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "bots.frame"
+      },
+      "game/g_syscalls.c:trap_EntitiesInBox": {
+        "disposition": "native",
+        "reason": "Collect bounds candidates before callers apply team, distance and damage filters.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "owner": "src/game/Game_local.cpp:idGameLocal::EntitiesTouchingBounds"
+      },
+      "game/g_syscalls.c:trap_InPVS": {
+        "disposition": "supporting",
+        "reason": "Waypoint visibility consumes native PVS membership before the solid sweep. Other callers retain separate eligibility rules.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "bots.nearest"
+      },
+      "game/g_syscalls.c:trap_LinkEntity": {
+        "disposition": "native",
+        "reason": "Insert or move collision bounds in the active clip world. Snapshot publication is separate.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "owner": "src/game/physics/Clip.cpp:idClipModel::Link@2"
+      },
+      "game/g_syscalls.c:trap_UnlinkEntity": {
+        "disposition": "native",
+        "reason": "Remove collision membership without deciding when to remove the entity.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "owner": "src/game/physics/Clip.cpp:idClipModel::Unlink"
+      },
+      "game/g_syscalls.c:trap_LocateGameData": {
+        "disposition": "supporting",
+        "reason": "Q4 owns entity arrays directly. No VM stride negotiation is required.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "systems.lifetime"
+      },
+      "game/g_syscalls.c:trap_PointContents": {
+        "disposition": "native",
+        "reason": "Collect world and linked model contents with native transforms and masks. Caller eligibility remains separate.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "owner": "src/game/physics/Clip.cpp:idClip::Contents"
+      },
+      "cgame/cg_syscalls.c:trap_CM_PointContents": {
+        "disposition": "native",
+        "reason": "Collect world and linked model contents with native transforms and masks. Caller eligibility remains separate.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "owner": "src/game/physics/Clip.cpp:idClip::Contents"
+      },
+      "cgame/cg_syscalls.c:trap_CM_TransformedPointContents": {
+        "disposition": "native",
+        "reason": "Collect world and linked model contents with native transforms and masks. Caller eligibility remains separate.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "owner": "src/game/physics/Clip.cpp:idClip::Contents"
+      },
+      "game/g_syscalls.c:trap_SendServerCommand": {
+        "disposition": "unresolved",
+        "reason": "Split reliable announcements, chat, bot responses and per-client commands by receiver and payload.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries"
+      },
+      "game/g_syscalls.c:trap_SetBrushModel": {
+        "disposition": "supporting",
+        "reason": "Bind moving brush geometry and collision. Native inline model resolution replaces the BSP model index.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "world.binary-mover"
+      },
+      "game/g_syscalls.c:trap_SetConfigstring": {
+        "disposition": "unresolved",
+        "reason": "Separate replicated match fields, appearance and resource tables before attributing configstring updates.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries"
+      },
+      "game/g_syscalls.c:trap_Trace": {
+        "disposition": "native",
+        "reason": "Native bounded sweep covers static world and transformed candidates. Special hit filters and mask choices remain caller policy.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "owner": "src/game/physics/Clip.cpp:idClip::TranslationTrm"
+      },
+      "cgame/cg_syscalls.c:trap_CM_BoxTrace": {
+        "disposition": "native",
+        "reason": "Native bounded sweep covers static world and transformed candidates. Special hit filters and mask choices remain caller policy.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "owner": "src/game/physics/Clip.cpp:idClip::TranslationTrm"
+      },
+      "cgame/cg_syscalls.c:trap_CM_TransformedBoxTrace": {
+        "disposition": "native",
+        "reason": "Native bounded sweep covers static world and transformed candidates. Special hit filters and mask choices remain caller policy.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "owner": "src/game/physics/Clip.cpp:idClip::TranslationTrm"
+      },
+      "game/g_syscalls.c:trap_GetUserinfo": {
+        "disposition": "native",
+        "reason": "Native client dictionaries carry user settings. Loadout validation and team assignment stay with consumers.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "owner": "src/game/Game_local.cpp:idGameLocal::GetUserInfo"
+      },
+      "game/g_syscalls.c:trap_SetUserinfo": {
+        "disposition": "native",
+        "reason": "Native client dictionaries carry user settings. Loadout validation and team assignment stay with consumers.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "owner": "src/game/Game_local.cpp:idGameLocal::SetUserInfo"
+      },
+      "cgame/cg_syscalls.c:trap_CM_InlineModel": {
+        "disposition": "supporting",
+        "reason": "Inline solids and encoded hulls feed predicted collision. Q4 links their clip models directly.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "network.solids"
+      },
+      "cgame/cg_syscalls.c:trap_CM_TempBoxModel": {
+        "disposition": "supporting",
+        "reason": "Inline solids and encoded hulls feed predicted collision. Q4 links their clip models directly.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "network.solids"
+      },
+      "cgame/cg_syscalls.c:trap_GetCurrentCmdNumber": {
+        "disposition": "supporting",
+        "reason": "The native client supplies buffered commands to ClientPrediction. No command authority is transferred.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "network.command-replay"
+      },
+      "cgame/cg_syscalls.c:trap_GetUserCmd": {
+        "disposition": "supporting",
+        "reason": "The native client supplies buffered commands to ClientPrediction. No command authority is transferred.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "network.command-replay"
+      },
+      "cgame/cg_syscalls.c:trap_S_ClearLoopingSounds": {
+        "disposition": "unresolved",
+        "reason": "Compare frame-local loop clearing with persistent emitter teardown on pause, travel and removal.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries"
+      },
+      "cgame/cg_syscalls.c:trap_S_Respatialize": {
+        "disposition": "native",
+        "reason": "Place the listener at the current rendered view origin and orientation.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "owner": "src/game/PlayerView.cpp:idPlayerView::RenderPlayerView"
+      },
+      "cgame/cg_syscalls.c:trap_SetUserCmdValue": {
+        "disposition": "unresolved",
+        "reason": "Trace pitch, yaw and sensitivity overrides separately from multiplayer Force and inventory selection.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries"
+      },
+      "cgame/cg_syscalls.c:trap_FX_AdjustTime": {
+        "disposition": "supporting",
+        "reason": "Effect frame time and scheduled updates support the client effect owner. Outcast also passes the view transform.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "systems.client-frame"
+      },
+      "cgame/cg_syscalls.c:trap_FX_AddScheduledEffects": {
+        "disposition": "supporting",
+        "reason": "Effect frame time and scheduled updates support the client effect owner. Outcast also passes the view transform.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "systems.client-frame"
+      },
+      "cgame/cg_syscalls.c:trap_FX_AddLine": {
+        "disposition": "supporting",
+        "reason": "Terminal effects consume line or model primitives. Shape and event timing remain caller decisions.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "weapon.terminal-fx"
+      },
+      "cgame/cg_syscalls.c:trap_R_RegisterShader": {
+        "disposition": "supporting",
+        "reason": "Effect registration resolves material handles used by clash presentation. Other consumers retain separate policies.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "saber.clash"
       }
     },
     "jk3sp": {
@@ -1630,6 +1942,148 @@
         "parent": "saber.playback",
         "reason": "Distinguish draw and putaway transitions from active style stances before replacing a channel.",
         "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "cgame/cg_syscalls.cpp:cgi_CM_BoxTrace": {
+        "disposition": "native",
+        "reason": "Native bounded sweep covers static world and transformed candidates. Special hit filters and mask choices remain caller policy.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "owner": "src/game/physics/Clip.cpp:idClip::TranslationTrm"
+      },
+      "cgame/cg_syscalls.cpp:cgi_CM_SnapPVS": {
+        "disposition": "supporting",
+        "reason": "Frame preparation uses the current Q4 world and view. No separate snapshot scene collection is required.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "systems.client-frame"
+      },
+      "cgame/cg_syscalls.cpp:cgi_R_ClearScene": {
+        "disposition": "supporting",
+        "reason": "Frame preparation uses the current Q4 world and view. No separate snapshot scene collection is required.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "systems.client-frame"
+      },
+      "cgame/cg_syscalls.cpp:cgi_SP_GetStringTextString": {
+        "disposition": "supporting",
+        "reason": "The loading presentation consumes font and material services. Glyph metrics and mip choices need visual comparison.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "presentation.loading"
+      },
+      "cgame/cg_syscalls.cpp:cgi_R_Font_DrawString": {
+        "disposition": "supporting",
+        "reason": "The loading presentation consumes font and material services. Glyph metrics and mip choices need visual comparison.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "presentation.loading"
+      },
+      "cgame/cg_syscalls.cpp:cgi_R_Font_StrLenPixels": {
+        "disposition": "supporting",
+        "reason": "The loading presentation consumes font and material services. Glyph metrics and mip choices need visual comparison.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "presentation.loading"
+      },
+      "cgame/cg_syscalls.cpp:cgi_R_RegisterShaderNoMip": {
+        "disposition": "supporting",
+        "reason": "The loading presentation consumes font and material services. Glyph metrics and mip choices need visual comparison.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "presentation.loading"
+      },
+      "cgame/cg_syscalls.cpp:cgi_R_Font_HeightPixels": {
+        "disposition": "supporting",
+        "reason": "Caption layout or timing depends on this import. Verify wrapping and voice duration per locale independently.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "mission.captions"
+      },
+      "cgame/cg_syscalls.cpp:cgi_AnyLanguage_ReadCharFromString": {
+        "disposition": "supporting",
+        "reason": "Caption layout or timing depends on this import. Verify wrapping and voice duration per locale independently.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "mission.captions"
+      },
+      "cgame/cg_syscalls.cpp:cgi_Language_IsAsian": {
+        "disposition": "supporting",
+        "reason": "Caption layout or timing depends on this import. Verify wrapping and voice duration per locale independently.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "mission.captions"
+      },
+      "cgame/cg_syscalls.cpp:cgi_Language_UsesSpaces": {
+        "disposition": "supporting",
+        "reason": "Caption layout or timing depends on this import. Verify wrapping and voice duration per locale independently.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "mission.captions"
+      },
+      "cgame/cg_syscalls.cpp:cgi_S_GetSampleLength": {
+        "disposition": "supporting",
+        "reason": "Caption layout or timing depends on this import. Verify wrapping and voice duration per locale independently.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "mission.captions"
+      },
+      "cgame/cg_syscalls.cpp:cgi_R_SetColor": {
+        "disposition": "supporting",
+        "reason": "Classic HUD rendering consumes layout, localized text and drawing services. Menu behavior remains a separate review.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "presentation.dials"
+      },
+      "cgame/cg_syscalls.cpp:cgi_UI_GetMenuByName": {
+        "disposition": "supporting",
+        "reason": "Classic HUD rendering consumes layout, localized text and drawing services. Menu behavior remains a separate review.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "presentation.dials"
+      },
+      "cgame/cg_syscalls.cpp:cgi_UI_Menu_Paint": {
+        "disposition": "supporting",
+        "reason": "Classic HUD rendering consumes layout, localized text and drawing services. Menu behavior remains a separate review.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "presentation.dials"
+      },
+      "cgame/cg_syscalls.cpp:cgi_S_ClearLoopingSounds": {
+        "disposition": "unresolved",
+        "reason": "Compare frame-local loop clearing with persistent emitter teardown on pause, travel and removal.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries"
+      },
+      "cgame/cg_syscalls.cpp:cgi_S_Respatialize": {
+        "disposition": "native",
+        "reason": "Place the listener at the current rendered view origin and orientation.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "owner": "src/game/PlayerView.cpp:idPlayerView::RenderPlayerView"
+      },
+      "cgame/cg_syscalls.cpp:cgi_S_StartSound": {
+        "disposition": "native",
+        "reason": "Submit positional sound through the entity emitter. Routing global voices remains a script decision.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "owner": "src/game/Entity.cpp:idEntity::StartSound"
+      },
+      "cgame/cg_syscalls.cpp:cgi_S_StopSounds": {
+        "disposition": "supporting",
+        "reason": "Campaign transition cleanup requests audio termination. Verify global channel and music exceptions.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "mission.change-level"
+      },
+      "cgame/cg_syscalls.cpp:cgi_S_UpdateAmbientSet": {
+        "disposition": "new",
+        "reason": "Map ambient set changes can affect subsequent sound selection independently of music.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "proposal": "presentation.ambient-sets"
+      },
+      "cgame/cg_syscalls.cpp:cgi_SetUserCmdValue": {
+        "disposition": "unresolved",
+        "reason": "Trace pitch, yaw and sensitivity overrides separately from multiplayer Force and inventory selection.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries"
+      },
+      "cgame/cg_syscalls.cpp:cgi_R_RegisterModel": {
+        "disposition": "supporting",
+        "reason": "Terminal effects consume line or model primitives. Shape and event timing remain caller decisions.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "weapon.terminal-fx"
+      },
+      "cgame/cg_syscalls.cpp:cgi_R_SetRangeFog": {
+        "disposition": "new",
+        "reason": "Compare per-view range overrides separately from static world fog materials.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "proposal": "presentation.range-fog"
+      },
+      "cgame/cg_syscalls.cpp:cgi_R_RegisterShader": {
+        "disposition": "supporting",
+        "reason": "Effect registration resolves material handles used by clash presentation. Other consumers retain separate policies.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "saber.clash"
       }
     },
     "jk3mp": {
@@ -2329,6 +2783,176 @@
         "parent": "saber.stance",
         "reason": "Dual and staff require the second holster state to count as fully off.",
         "evidence": "jkx-player-source-inventory.md#native-movement-discovery"
+      },
+      "game/g_syscalls.c:trap_AdjustAreaPortalState": {
+        "disposition": "native",
+        "reason": "Forward mover portal changes to the render world. Door open and close policy stays with the mover.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "owner": "src/game/Game_local.cpp:idGameLocal::SetPortalState"
+      },
+      "game/g_syscalls.c:trap_BotUserCommand": {
+        "disposition": "supporting",
+        "reason": "The server submits the chosen command through the bot manager.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "bots.frame"
+      },
+      "game/g_syscalls.c:trap_EntitiesInBox": {
+        "disposition": "native",
+        "reason": "Collect bounds candidates before callers apply team, distance and damage filters.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "owner": "src/game/Game_local.cpp:idGameLocal::EntitiesTouchingBounds"
+      },
+      "game/g_syscalls.c:trap_InPVS": {
+        "disposition": "supporting",
+        "reason": "Waypoint visibility consumes native PVS membership before the solid sweep. Other callers retain separate eligibility rules.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "bots.nearest"
+      },
+      "game/g_syscalls.c:trap_LinkEntity": {
+        "disposition": "native",
+        "reason": "Insert or move collision bounds in the active clip world. Snapshot publication is separate.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "owner": "src/game/physics/Clip.cpp:idClipModel::Link@2"
+      },
+      "game/g_syscalls.c:trap_UnlinkEntity": {
+        "disposition": "native",
+        "reason": "Remove collision membership without deciding when to remove the entity.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "owner": "src/game/physics/Clip.cpp:idClipModel::Unlink"
+      },
+      "game/g_syscalls.c:trap_LocateGameData": {
+        "disposition": "supporting",
+        "reason": "Q4 owns entity arrays directly. No VM stride negotiation is required.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "systems.lifetime"
+      },
+      "game/g_syscalls.c:trap_PointContents": {
+        "disposition": "native",
+        "reason": "Collect world and linked model contents with native transforms and masks. Caller eligibility remains separate.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "owner": "src/game/physics/Clip.cpp:idClip::Contents"
+      },
+      "cgame/cg_syscalls.c:trap_CM_PointContents": {
+        "disposition": "native",
+        "reason": "Collect world and linked model contents with native transforms and masks. Caller eligibility remains separate.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "owner": "src/game/physics/Clip.cpp:idClip::Contents"
+      },
+      "cgame/cg_syscalls.c:trap_CM_TransformedPointContents": {
+        "disposition": "native",
+        "reason": "Collect world and linked model contents with native transforms and masks. Caller eligibility remains separate.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "owner": "src/game/physics/Clip.cpp:idClip::Contents"
+      },
+      "game/g_syscalls.c:trap_SendServerCommand": {
+        "disposition": "unresolved",
+        "reason": "Split reliable announcements, chat, bot responses and per-client commands by receiver and payload.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries"
+      },
+      "game/g_syscalls.c:trap_SetBrushModel": {
+        "disposition": "supporting",
+        "reason": "Bind moving brush geometry and collision. Native inline model resolution replaces the BSP model index.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "world.binary-mover"
+      },
+      "game/g_syscalls.c:trap_SetConfigstring": {
+        "disposition": "unresolved",
+        "reason": "Separate replicated match fields, appearance and resource tables before attributing configstring updates.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries"
+      },
+      "game/g_syscalls.c:trap_Trace": {
+        "disposition": "native",
+        "reason": "Native bounded sweep covers static world and transformed candidates. Special hit filters and mask choices remain caller policy.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "owner": "src/game/physics/Clip.cpp:idClip::TranslationTrm"
+      },
+      "cgame/cg_syscalls.c:trap_CM_BoxTrace": {
+        "disposition": "native",
+        "reason": "Native bounded sweep covers static world and transformed candidates. Special hit filters and mask choices remain caller policy.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "owner": "src/game/physics/Clip.cpp:idClip::TranslationTrm"
+      },
+      "cgame/cg_syscalls.c:trap_CM_TransformedBoxTrace": {
+        "disposition": "native",
+        "reason": "Native bounded sweep covers static world and transformed candidates. Special hit filters and mask choices remain caller policy.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "owner": "src/game/physics/Clip.cpp:idClip::TranslationTrm"
+      },
+      "game/g_syscalls.c:trap_GetUserinfo": {
+        "disposition": "native",
+        "reason": "Native client dictionaries carry user settings. Loadout validation and team assignment stay with consumers.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "owner": "src/game/Game_local.cpp:idGameLocal::GetUserInfo"
+      },
+      "game/g_syscalls.c:trap_SetUserinfo": {
+        "disposition": "native",
+        "reason": "Native client dictionaries carry user settings. Loadout validation and team assignment stay with consumers.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "owner": "src/game/Game_local.cpp:idGameLocal::SetUserInfo"
+      },
+      "cgame/cg_syscalls.c:trap_CM_InlineModel": {
+        "disposition": "supporting",
+        "reason": "Inline solids and encoded hulls feed predicted collision. Q4 links their clip models directly.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "network.solids"
+      },
+      "cgame/cg_syscalls.c:trap_CM_TempBoxModel": {
+        "disposition": "supporting",
+        "reason": "Inline solids and encoded hulls feed predicted collision. Q4 links their clip models directly.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "network.solids"
+      },
+      "cgame/cg_syscalls.c:trap_GetCurrentCmdNumber": {
+        "disposition": "supporting",
+        "reason": "The native client supplies buffered commands to ClientPrediction. No command authority is transferred.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "network.command-replay"
+      },
+      "cgame/cg_syscalls.c:trap_GetUserCmd": {
+        "disposition": "supporting",
+        "reason": "The native client supplies buffered commands to ClientPrediction. No command authority is transferred.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "network.command-replay"
+      },
+      "cgame/cg_syscalls.c:trap_S_ClearLoopingSounds": {
+        "disposition": "unresolved",
+        "reason": "Compare frame-local loop clearing with persistent emitter teardown on pause, travel and removal.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries"
+      },
+      "cgame/cg_syscalls.c:trap_S_Respatialize": {
+        "disposition": "native",
+        "reason": "Place the listener at the current rendered view origin and orientation.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "owner": "src/game/PlayerView.cpp:idPlayerView::RenderPlayerView"
+      },
+      "cgame/cg_syscalls.c:trap_SetUserCmdValue": {
+        "disposition": "unresolved",
+        "reason": "Trace pitch, yaw and sensitivity overrides separately from multiplayer Force and inventory selection.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries"
+      },
+      "cgame/cg_syscalls.c:trap_FX_AdjustTime": {
+        "disposition": "supporting",
+        "reason": "Effect frame time and scheduled updates support the client effect owner. Outcast also passes the view transform.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "systems.client-frame"
+      },
+      "cgame/cg_syscalls.c:trap_FX_AddScheduledEffects": {
+        "disposition": "supporting",
+        "reason": "Effect frame time and scheduled updates support the client effect owner. Outcast also passes the view transform.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "systems.client-frame"
+      },
+      "cgame/cg_syscalls.c:trap_FX_AddLine": {
+        "disposition": "supporting",
+        "reason": "Terminal effects consume line or model primitives. Shape and event timing remain caller decisions.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "weapon.terminal-fx"
+      },
+      "cgame/cg_syscalls.c:trap_R_RegisterShader": {
+        "disposition": "supporting",
+        "reason": "Effect registration resolves material handles used by clash presentation. Other consumers retain separate policies.",
+        "evidence": "jkx-systems-source-inventory.md#client-and-server-service-boundaries",
+        "parent": "saber.clash"
       }
     }
   },
