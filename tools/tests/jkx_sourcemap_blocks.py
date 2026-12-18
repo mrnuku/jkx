@@ -137,7 +137,7 @@ class ReviewTests(unittest.TestCase):
 
     @unittest.skipUnless(os.environ.get("JKX_LIVE_INLINE") == "1", "requires warm jkx service")
     def test_live_inline_contexts(self):
-        links = [link for key, link in self.links.items() if key.endswith(".inline")]
+        links = [link for key, link in self.links.items() if key.endswith((".inline", ".mp.power-jk3", "saber.attack-window.mp.2"))]
         self.assertTrue(links)
         register = {"responsibilities": [{"blockMap": links}]}
         import sourcemap as sm
@@ -148,6 +148,22 @@ class ReviewTests(unittest.TestCase):
             self.assertEqual(len(entries), len(link["jkx"]))
             for entry in entries:
                 self.assertIn(entry["status"], blocks.OK, link["id"])
+
+    def test_academy_aerial_damage_invalidation(self):
+        keys = ("saber.attack-window.mp.2", "saber.flip.mp.power-jk3", "saber.strong-leap.mp.power-jk3")
+        for helper in ("SaberTraceDamageJK3MP", "AttackDamageJK3MP"):
+            results = deepcopy(self.results)
+            for key in keys:
+                targets = self.links[key]["jkx"]
+                index, = [i for i, t in enumerate(targets) if t["symbol"].endswith(":" + helper)]
+                self.assertFalse(targets[index]["descriptor"]["provisional"])
+                results[key][index] = dict(status="modified", changed=["fingerprint"])
+            affected = blocks.impacts(self.data, results)
+            self.assertEqual({i["id"] for i in affected if len(i["chain"]) == 1},
+                             {"saber.attack-window", "saber.flip", "saber.strong-leap"})
+            for item in affected:
+                self.assertEqual(item["variant"], "jk3mp")
+                self.assertEqual(item["axes"], ["behavior"])
 
     def test_sibling_and_evidence(self):
         row = self.rows["mission.signal"]["variants"]["jk2sp"]["reconciliation"]
