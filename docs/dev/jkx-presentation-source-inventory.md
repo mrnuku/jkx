@@ -4814,7 +4814,8 @@ Additional variants reviewed against `2909bd671`
 
 [Resolve particle impacts and rebound](#scope-presentation-effect-collision)
 
-- **JK2SP, JK3SP** · blocked. BSE_Particle.cpp Bounce uses particle elasticity and ParseImpact accepts child effects. A time-stepped impact binding in a shipped JKX declaration is still required. Gameplay projectile collisions bypass those particle parameters.
+- **JK2SP** · partial · `presentation.effect-collision.sp.native`. Thermal detonation binds q4base pak001.pk4 medium.fx (d0ca926db). The chunks segment requests 0.4 bounce. BSE_SegmentRuntime invokes rvParticle::RunPhysics with bse_physics and the particle physics flag. This is native collision support, without general retail impact mapping.
+- **JK3SP** · partial · `presentation.effect-collision.sp.native`. Thermal detonation binds q4base pak001.pk4 medium.fx (d0ca926db). The chunks segment requests 0.4 bounce. BSE_SegmentRuntime invokes rvParticle::RunPhysics with bse_physics and the particle physics flag. This is native collision support, without general retail impact mapping.
 
 Additional variants reviewed against `2909bd671`
 
@@ -4860,7 +4861,8 @@ Additional variants reviewed against `2909bd671`
 
 Additional variants reviewed against `2909bd671`
 
-- **JK2MP, JK3MP** · blocked. PresentForceArc issues immediate pulses from the gesture clock. A delayed MP spawner with a confirmed BSE scheduling consumer is unverified. Campaign explosion delays cannot establish this path.
+- **JK2MP** · partial · `presentation.effect-delay.mp.native`. Both multiplayer players bind weapon_thermal. PublishThermalDefinition supplies medium.fx (d0ca926db), whose smoke segment starts at 0.6 s. rvSegment::InitTime and Check gate that spawn by segment time. Native scheduling exists, without proof of retail portal scheduling.
+- **JK3MP** · partial · `presentation.effect-delay.mp.native`. Both multiplayer players bind weapon_thermal. PublishThermalDefinition supplies medium.fx (d0ca926db), whose smoke segment starts at 0.6 s. rvSegment::InitTime and Check gate that spawn by segment time. Native scheduling exists, without proof of retail portal scheduling.
 
 ### Implementation presentation-effect-electricity
 
@@ -5584,7 +5586,7 @@ Additional variants reviewed against `2909bd671`
 
 [Send the selected quick chat order](#scope-presentation-quick-chat)
 
-- **JK3MP** · blocked. idPlayer::UpdateQuickChat in src/game/QuickChat.inl sends sayTeam or say on selection release. That inline command owner is absent from the source index and Academy order-category routing is unverified.
+- **JK3MP** · partial · `presentation.quick-chat.mp.native`. Player.cpp includes QuickChat.inl, updates once per new frame and draws the local wheel while following. In Q4 9453fe45b idPlayer::UpdateQuickChat sends a selected phrase via sayTeam or say on release. The retained-only adapter lacks the retail six numbered category menus.
 
 ### Implementation presentation-radar
 
@@ -5637,7 +5639,8 @@ Additional variants reviewed against `2909bd671`
 
 [Show nonoverlapping score popups](#scope-presentation-score-plum)
 
-- **JK2MP, JK3MP** · missing. Classic match score updates feed fixed ranking, scoreboard and feed rows. They do not spawn world-positioned score digits or offset overlapping awards.
+- **JK2MP** · partial · `presentation.score-plum.mp.native`. Both MP titles inherit rvScorePlums (66f9ab2a8, present at 9453fe45b). ServerSend sends scoring deltas to the scorer, ClientReceive feeds Add and SingleView calls Draw before the HUD. Stacking uses current risen heights and four nudge passes rather than the retail position history.
+- **JK3MP** · partial · `presentation.score-plum.mp.native`. Both MP titles inherit rvScorePlums (66f9ab2a8, present at 9453fe45b). ServerSend sends scoring deltas to the scorer, ClientReceive feeds Add and SingleView calls Draw before the HUD. Stacking uses current risen heights and four nudge passes rather than the retail position history.
 
 ### Implementation presentation-screen-tint
 
@@ -5766,7 +5769,8 @@ Additional variants reviewed against `2909bd671`
 
 [Initialize moving smoke puffs](#scope-presentation-smoke-puff)
 
-- **JK2MP, JK3MP** · blocked. The authored thermal smoke declaration grows and fades static sprites. The actual MP thermal projectile sets fx_detonate to effects/explosions/surface/medium.fx. Velocity and radius require inspecting that inherited asset before credit.
+- **JK2MP** · partial · `presentation.smoke-puff.mp.native`. MP thermals use medium.fx via PlayDetonateEffect (6610c63fc). The installed q4base pak001.pk4 smoke spawner requests two-second sprites, velocity 0–20 along the local axis and size 120–180. Native puffs exist. Retail CG_SmokePuff callers include other triggers such as blood trails.
+- **JK3MP** · partial · `presentation.smoke-puff.mp.native`. MP thermals use medium.fx via PlayDetonateEffect (6610c63fc). The installed q4base pak001.pk4 smoke spawner requests two-second sprites, velocity 0–20 along the local axis and size 120–180. Native puffs exist. Retail CG_SmokePuff callers include other triggers such as blood trails.
 
 ### Implementation presentation-speaker-origin
 
