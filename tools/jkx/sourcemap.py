@@ -672,7 +672,7 @@ def main():
     blocks.require_bindings(register)
     if args.discover_jkx:
         rows = reverse.inventory(sys.modules[__name__], register, index)
-        reverse.provenance(rows)
+        reverse.provenance(rows, register)
         blocks.write_local("jkx.json", rows)
         publish(blocks.OUT / "jkx.md", reverse.queue(rows), True)
         print(*reverse.summary(sys.modules[__name__], rows), sep="\n")

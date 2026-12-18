@@ -63,4 +63,19 @@ class ReverseTest(unittest.TestCase):
         reverse.add_leads(rows)
         first = rows[self.symbol + "@1"]
         self.assertEqual(first["historyPeers"], [self.symbol + "@2"])
+        reverse.propose_comparisons(rows, self.data)
+        self.assertEqual(first["comparisonLeads"], {"jk2sp": {"player.jump": {
+            "via": [self.symbol + "@2"], "sources": []}}})
         self.assertFalse(first["links"] or first["decisions"])
+
+    def test_mass_changes_and_blame_order(self):
+        self.data["reverseDiscovery"] = []
+        rows = self.rows()
+        for i in range(11):
+            rows[str(i)] = deepcopy(rows[self.symbol + "@1"])
+        for row in rows.values():
+            row["lineCommits"] = {"aaa": 1, "bbb": 4}
+        reverse.add_leads(rows)
+        first = rows[self.symbol + "@1"]
+        self.assertEqual(reverse.primary_commit(first), "bbb")
+        self.assertFalse(first["historyPeers"])
