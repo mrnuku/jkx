@@ -157,6 +157,23 @@ Resolverator `18dd5cc` resolved all 15 formerly unavailable definitions from the
 
 Each row covers the same 17 responsibilities. The new reviews close structure, call tree and behavior for the 17 Academy bindings. Prior outcomes and runtime evidence stay unchanged. Outcast retains its mouse motor loop and missing forced-model callback. Academy MP model refresh reaches its own player definition. Its bot commands do not enter SP trooper flight or Jedi special phases. Compare [model refresh](../jkx-presentation-source-inventory.md#review-presentation-cvar-reactions), [flight](../jkx-npc-source-inventory.md#review-npc-jet-cycle), [ram selection](../jkx-vehicle-source-inventory.md#review-vehicle-strafe-ram), [attack motion](../jkx-saber-source-inventory.md#review-saber-attack-motion) and [special phases](../jkx-jedi-source-inventory.md#review-jedi-special-phase).
 
+#### Remaining owner candidates, 2026-12-18
+
+Starting at JKX `443bf610b`, 23 variant assignments across 21 responsibilities had an indexed owner without a reviewed target block. Two walker decisions apply to both SP titles. The 21 mappings bind 61 target references across 43 distinct JKX functions. Eight branches of [PrepareCampaignRunners](../../../src/tools/q3converter/Q3Convert.cpp "PrepareCampaignRunners") isolate four Outcast import decisions. The other 19 assignments have owners in implementation fragments.
+
+| Variant | Partial | Missing | Blocked | Excluded | Newly bound |
+|---|---:|---:|---:|---:|---:|
+| JK2SP | 8 | 0 | 0 | 13 | 6 |
+| JK2MP | 1 | 1 | 0 | 19 | 0 |
+| JK3SP | 19 | 1 | 0 | 1 | 16 |
+| JK3MP | 1 | 4 | 4 | 12 | 1 |
+
+All 23 newly reviewed outcomes remain partial. Structure is direct in two, split in seven, merged in one and mixed in thirteen. Fourteen call trees adapt the retail path and nine differ. The existing JK2MP model reset and missing origin marker retain their prior assessments. No owner candidates remain. Unmapped outcomes and runtime evidence are unchanged.
+
+- [Origin markers](../jkx-world-source-inventory.md#implementation-world-origin-marker) can become effect directions during import. [Droid conversion](../jkx-npc-source-inventory.md#implementation-npc-droid-profile) handles four of eleven registered spawners in the reviewed branches.
+- [Walker pursuit](../jkx-npc-source-inventory.md#implementation-npc-walker-pursuit) enforces an advance flag ignored by both retail SP implementations. [Vehicle transfer](../jkx-vehicle-source-inventory.md#implementation-vehicle-transfer) lacks the safe-side grace period.
+- [Troop targeting](../jkx-npc-source-inventory.md#implementation-npc-troop-target), [scepter attacks](../jkx-jedi-source-inventory.md#implementation-jedi-scepter-slam) and [MP model reset](../jkx-presentation-source-inventory.md#implementation-presentation-network-model-reset) document where JKX diverges in selection, execution or lifecycle.
+
 For JKX-first proposals retain the complete original `reverseDiscovery` evidence. Record the original ID in `reverseConsolidation` with its sorted decision definitions, four-variant crosswalk reference and canonical responsibility. Use `extension` only for additions with no retail decision to score. Link narrower adaptations to the existing decision they implement. Recheck the target when the definition set changes. A consolidated proposal retains its original name for traceability. The dashboard resolves it before counting pending proposals and registered decisions.
 
 Compare the observable decision with existing outcomes before adding weight. Preserve each original proposal in the register's `consolidation` index with its final target, crosswalk heading and original source definitions. A supporting definition may join an existing decision without changing that decision's reviewed blocks. Every original definition must remain connected to its target. Preserve variant differences and source evidence in the owning crosswalk.
