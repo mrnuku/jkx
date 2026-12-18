@@ -13,6 +13,9 @@ from convert_yavin import PROFILE, RUNTIME, map_dependencies, native_run, scene_
 def check_bindings(maps):
     script = (maps / "yavin1b.script").read_text(encoding="ascii")
     game = maps.parents[1]
+    with (maps / "yavin1b.sightgrid").open("rb") as grid:
+        if grid.read(4) != b"STG1":
+            raise ValueError("Invalid trooper sight grid")
     movies = (game / "def/jk3_opening_movies.def").read_text(encoding="ascii")
     for movie in re.findall(r'sys\.jkxVideoPlay\( "(jk3_\w+)"', script):
         if f"entityDef video_{movie}\n" not in movies or not (game / f"video/jk3/{movie[4:]}.roq").is_file():

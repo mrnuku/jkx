@@ -1720969,7 +1720969,7 @@
             "game/NPC_senses.cpp:NPC_GetVFOVPercentage",
             "game/NPC_utils.cpp:NPC_TargetVisible"
           ],
-          "notes": "NPC_senses.cpp CanSee. Determine line of sight, facing coverage and distance eligibility separately from alert priority. Enemy scanning combines area visibility and sight checks. Full multi-spot, visibility-rating and FOV helper coverage remains unverified.",
+          "notes": "NPC_senses.cpp CanSee. Determine line of sight, facing coverage and distance eligibility separately from alert priority. Enemy scanning combines area visibility and sight checks. Full multi-spot, visibility-rating and FOV helper coverage remains unverified. Yavin1b now imports the BSP directed light grid for detection instead of defaulting to full illumination.",
           "classification": "common",
           "status": {
             "rule": "partial"
