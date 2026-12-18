@@ -3178,6 +3178,12 @@ The original MP CG_DoSaber candidates supply visual context only. Sound ownershi
 
 ### Saber blade
 
+**Draw timing, 2026-12-18.** After Q4 samples the player and bound weapon, [UpdateHeldPresentation](../../src/game/jkx/weapon/WeaponSaber.cpp "jkxWeaponSaber::UpdateHeldPresentation") places the clipped blade in the drawn hilt frame. [UpdateBoundBlade](../../src/game/jkx/weapon/SaberPresentation.cpp "jkxSaberPresentation::UpdateBoundBlade") updates the core, tip, halo, streak and light without replaying contacts or recording trail samples. This is native presentation and leaves combat ownership unchanged.
+
+For a third-person player with an extended blade, enable `g_showPresentationPose 1` and alternate `openq4_testInput 840 right 127` and `openq4_testInput 840 left 127` twice, waiting 840 ms per input. The `bladeFrame` columns are real and simulation milliseconds, right input, hilt and blade-base errors relative to the drawn hand in world units, then actual blade-base, expected blade-base and camera X. Compare moving frames separately from idle.
+
+Yavin1b quicksave, Vulkan 1080p, alternating sidesteps. Blade-base error at the 95th percentile fell from 2.119 units (394 moving frames) to 0.022 (293). Repeating with 1190 ms inputs produced 125–132 units of lateral camera travel per leg and 0.021 units at the 95th percentile across 447 moving frames. This tests the local third-person single blade only. Additional blades and remote players were not qualified here.
+
 **JK2SP, JK3SP** The weapon derives extension and socket orientation before the shared presentation clips against posed models. The render path can disable extras independently. Native gradient geometry, halo and light replace retail drawing. Verify clipping across a second model and partial extension without inferring contact damage.
 
 **JK2MP, JK3MP** Player presentation submits a primary blade and additional configured blades to the same renderer. Check staff extension and secondary lights on remote owners. Prediction and damage authority remain separate.

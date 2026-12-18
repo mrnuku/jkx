@@ -19,6 +19,7 @@ jkxSaberPresentation::~jkxSaberPresentation( ) {
 }
 
 void jkxSaberPresentation::Clear( ) {
+	bound		= false;
 	scorchFrame = -1;
 	ClearTrail( );
 	ClearBladeHalo( );
@@ -66,7 +67,15 @@ void jkxSaberPresentation::Present( idActor &actor, const idVec3 &base, const id
 	}
 	jkx::PresentSaberBlade( bladeHandles, actor.entityNumber, viewID, base, tip, tint, gradient, showTip ? view : NULL,
 							radiusScale );
-	if ( !extras || g_perfTest_weaponNoFX.GetBool( ) ) {
+	bound			 = false;
+	localBase		 = base;
+	localTip		 = tip;
+	bladeTint		 = tint;
+	bladeExtension	 = extension;
+	bladeRadiusScale = radiusScale;
+	freeTip			 = showTip;
+	drawExtras		 = extras && !g_perfTest_weaponNoFX.GetBool( );
+	if ( !drawExtras ) {
 		ClearTrail( );
 		ClearBladeHalo( );
 		ClearBladeStreak( );
@@ -85,6 +94,33 @@ void jkxSaberPresentation::Present( idActor &actor, const idVec3 &base, const id
 		ClearBladeStreak( );
 	}
 	jkx::PresentSaberLight( bladeLightHandle, base, tip, extension, tint, viewID );
+}
+
+// Keep the clipped segment relative to its simulation socket. A render
+// frame can repeat a tick, so never transform the previous draw's endpoints.
+void jkxSaberPresentation::BindBlade( const idVec3 &origin, const idMat3 &axis ) {
+	if ( !IsVisible( ) || bound ) {
+		return;
+	}
+	localBase = ( localBase - origin ) * axis.Transpose( );
+	localTip  = ( localTip - origin ) * axis.Transpose( );
+	bound	  = true;
+}
+
+void jkxSaberPresentation::UpdateBoundBlade( idActor &actor, const renderEntity_t &hilt, const renderView_t &view ) {
+	if ( !bound ) {
+		return;
+	}
+	const idVec3	  base	   = hilt.origin + localBase * hilt.axis;
+	const idVec3	  tip	   = hilt.origin + localTip * hilt.axis;
+	const idMaterial *gradient = declManager->FindMaterial( "jkx/saber/blade_gradient", false );
+	jkx::PresentSaberBlade( bladeHandles, actor.entityNumber, 0, base, tip, bladeTint, gradient, freeTip ? &view : NULL,
+							bladeRadiusScale );
+	if ( drawExtras ) {
+		PresentBladeHalo( base, tip, bladeTint, view, false, actor, 0 );
+		PresentBladeStreak( base, tip, bladeTint, view, false, actor, 0 );
+		jkx::PresentSaberLight( bladeLightHandle, base, tip, bladeExtension, bladeTint );
+	}
 }
 
 void jkxSaberPresentation::ClearTrail( ) {

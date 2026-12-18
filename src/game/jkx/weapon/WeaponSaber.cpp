@@ -2034,6 +2034,11 @@ void jkxWeaponSaber::PresentAdditionalBlades( float extension, int viewID ) {
 			}
 			effect->Present( *owner, base, solid.endpos, SaberTint( *owner, slot, blade ), extension, viewID,
 							 owner->GetRenderView( ), solid.fraction >= 1, actorAttack != 0, true, radius / 3.0f );
+			if ( !viewID ) {
+				const idPhysics *physics = GetWorldModel( )->GetPhysics( );
+				effect->BindBlade( slot == 1 ? physics->GetOrigin( ) : hand,
+								   slot == 1 ? physics->GetAxis( ) : handAxis );
+			}
 		}
 	}
 }
@@ -2139,6 +2144,73 @@ void jkxWeaponSaber::EndRiderAttack( ) {
 	Hide( );
 }
 
+// Q4 has already interpolated the bound world model for this render view.
+// Leave blade sweeps, attack trails and impact events on the simulation tick.
+void jkxWeaponSaber::UpdateHeldPresentation( ) {
+	idAnimatedEntity *hilt = GetWorldModel( );
+	if ( !owner || !pm_thirdPerson.GetBool( ) || flight != FLIGHT_HELD || !handMountReady || !hilt ||
+		 hilt->IsHidden( ) || hilt->GetBindMaster( ) != owner || hilt->GetModelDefHandle( ) < 0 ||
+		 owner->GetModelDefHandle( ) < 0 || !presentation.IsVisible( ) ) {
+		return;
+	}
+	const renderEntity_t *model = gameRenderWorld->GetRenderEntity( hilt->GetModelDefHandle( ) );
+	const renderView_t	 *view	= owner->GetRenderView( );
+	if ( !model || !view ) {
+		return;
+	}
+	presentation.UpdateBoundBlade( *owner, *model, *view );
+	for ( jkxSaberPresentation *blade : additionalBlades[ 0 ] ) {
+		if ( blade ) {
+			blade->UpdateBoundBlade( *owner, *model, *view );
+		}
+	}
+	const renderEntity_t *body = gameRenderWorld->GetRenderEntity( owner->GetModelDefHandle( ) );
+	if ( offhandHandle >= 0 && body && body->joints ) {
+		const jointHandle_t	  left	 = owner->GetAnimator( )->GetJointHandle( "lhang_tag_bone" );
+		const renderEntity_t *second = gameRenderWorld->GetRenderEntity( offhandHandle );
+		if ( second && left >= 0 && left < body->numJoints ) {
+			renderEntity_t offhand = *second;
+			offhand.origin		   = body->origin + body->joints[ left ].ToVec3( ) * body->axis;
+			offhand.axis		   = body->joints[ left ].ToMat3( ) * body->axis;
+			gameRenderWorld->UpdateEntityDef( offhandHandle, &offhand );
+			for ( jkxSaberPresentation *blade : additionalBlades[ 1 ] ) {
+				if ( blade ) {
+					blade->UpdateBoundBlade( *owner, offhand, *view );
+				}
+			}
+		}
+	}
+	// Compare against the drawn hand independently of the bound hilt.
+	if ( !g_showPresentationPose.GetBool( ) ) {
+		return;
+	}
+	const jointHandle_t joint = hilt->GetBindJoint( );
+	if ( !body || !body->joints || joint < 0 || joint >= body->numJoints ) {
+		return;
+	}
+	idVec3 mount;
+	idMat3 mountAxis;
+	if ( !spawnArgs.GetVector( "saber_hand_origin", NULL, mount ) ||
+		 !spawnArgs.GetMatrix( "saber_hand_axis", NULL, mountAxis ) ) {
+		return;
+	}
+	const idJointMat	 &hand		  = body->joints[ joint ];
+	const idMat3		  handAxis	  = hand.ToMat3( ) * body->axis;
+	const idVec3		  drawnOrigin = body->origin + hand.ToVec3( ) * body->axis + mount * handAxis;
+	const idMat3		  drawnAxis	  = mountAxis * handAxis;
+	const renderEntity_t *beam		  = gameRenderWorld->GetRenderEntity( presentation.BladeHandle( 2 ) );
+	idVec3				  socket;
+	idMat3				  axis;
+	if ( beam && ReadBladeSocket( socket, axis ) ) {
+		const idVec3 local =
+			( socket - hilt->GetPhysics( )->GetOrigin( ) ) * hilt->GetPhysics( )->GetAxis( ).Transpose( );
+		const idVec3 expected = drawnOrigin + local * drawnAxis;
+		gameLocal.Printf( "bladeFrame %d %d %d %.4f %.4f %.4f %.4f %.4f\n", Sys_Milliseconds( ), gameLocal.time,
+						  owner->usercmd.rightmove, ( model->origin - drawnOrigin ).Length( ),
+						  ( beam->origin - expected ).Length( ), beam->origin.x, expected.x, view->vieworg.x );
+	}
+}
+
 void jkxWeaponSaber::PresentBlade( ) {
 	idVec3 base;
 	idMat3 socket;
@@ -2240,6 +2312,10 @@ void jkxWeaponSaber::PresentBlade( ) {
 		bladeExtending && saberMoves.Phase( ) != jkxSaberMoveController::PHASE_NONE &&
 			saberMoves.Phase( ) != jkxSaberMoveController::PHASE_START,
 		extras, config ? config->GetFloat( "saberRadius", "3" ) / 3.0f : 1.0f );
+	if ( !firstPerson ) {
+		const idPhysics *physics = GetWorldModel( )->GetPhysics( );
+		presentation.BindBlade( physics->GetOrigin( ), physics->GetAxis( ) );
+	}
 	owner->spawnArgs.SetBool( "saber_rendered", true );
 	if ( cvarSystem->GetCVarBool( "developer" ) && firstSubmission ) {
 		gameLocal.Printf( "JKX_SABER_PRESENTATION active=1 glow=%d core=%d length=%.4f\n",
