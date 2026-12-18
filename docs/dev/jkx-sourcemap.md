@@ -372,10 +372,10 @@ Schema 4 tracks three independent reviews per variant. Counts below are pending 
 
 | Variant | Structure | Call tree | Behavior | Any pending | Of which excluded |
 |---|---:|---:|---:|---:|---:|
-| JK2SP | 957 | 956 | 504 | 958 | 396 |
-| JK2MP | 960 | 958 | 692 | 960 | 601 |
-| JK3SP | 960 | 956 | 369 | 960 | 220 |
-| JK3MP | 961 | 960 | 471 | 962 | 231 |
+| JK2SP | 957 | 956 | 491 | 958 | 396 |
+| JK2MP | 960 | 958 | 689 | 960 | 601 |
+| JK3SP | 960 | 956 | 362 | 960 | 220 |
+| JK3MP | 961 | 960 | 469 | 962 | 231 |
 
 Use `python tools/jkx/sourcemap.py --audit` for the queue keyed by variant and responsibility. Each axis starts as `pending`. Replace only reviewed axes with an object containing `result`, `notes` and an `evidence` report heading (file.md#anchor). For excluded rows confirm the exclusion with result `excluded`. Reopen a review by resetting that axis to `pending`.
 

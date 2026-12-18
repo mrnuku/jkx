@@ -126,6 +126,24 @@ The implementation review against `bfbc90e79` covers the 12 source matches from 
 
 Q4 owns Outcast route reopening. JKX owns the eight remaining partial decisions. Seven new mappings cover shared and variant-specific code. Eight assignments have structure, call tree and behavior evidence. For Academy MP, clangd resolves the model setup call to `Character.inl` but does not expose the validation body as a trackable block. The mapping covers dispatch only. The three axes remain pending for this outcome and the three blocked assignments.
 
+#### Open outcome review, 2026-12-18
+
+The [register](../jkx-sourcemap.md#registered-outcome-weight) at `d4b7b7584` had 606 open outcomes across 263 responsibilities in 15 subsystems. Each outcome now has a source finding. The table counts only this cohort, with one vote per variant and outcome. It excludes previous classifications and has no milestone weighting.
+
+| Variant | Reviewed | Implemented | Partial | Missing | Blocked |
+|---|---:|---:|---:|---:|---:|
+| JK2SP | 144 | 13 | 78 | 31 | 22 |
+| JK2MP | 95 | 3 | 54 | 22 | 16 |
+| JK3SP | 190 | 13 | 100 | 43 | 34 |
+| JK3MP | 177 | 2 | 60 | 50 | 65 |
+| Total | 606 | 31 | 292 | 146 | 137 |
+
+The source comparison used the variant references, JKX history and active callers. For example, [turret destruction](../jkx-world-source-inventory.md#review-world-turret-splash) excludes the attacker on Kejim and the device for the Outcast MP portable sentry. The [weapon toss](../jkx-world-source-inventory.md#review-world-weapon-toss) shares code but Academy lacks the slot declarations needed to create the pickup. Blockers include missing imported entities, unavailable modes and retail paths whose applicability still needs proof.
+
+The [block inventory](../jkx-sourcemap.md#semantic-blocks) adds 175 explicit mappings. Prior descriptors were reused with an unchanged source tree. Fresh clangd queries did not yield trackable bodies for 15 inline owners across 17 variant entries, including five implementation matches. These remain unbound. The [behavior review](../jkx-sourcemap.md#source-reconciliation) adds 25 matched, 248 partial and 138 missing findings. The Academy signal latch already had a behavior review. Structure, call tree, multi-outcome dependencies and runtime evidence retain their independent review requirements.
+
+Across the register, 839 outcomes are implemented, 1,593 partial, 1,068 missing and 494 blocked. All 3,388 previously classified outcomes retain their status. No gameplay or runtime evidence changed. Scope approval and the 60% gates remain pending.
+
 For JKX-first proposals retain the complete original `reverseDiscovery` evidence. Record the original ID in `reverseConsolidation` with its sorted decision definitions, four-variant crosswalk reference and canonical responsibility. Use `extension` only for additions with no retail decision to score. Link narrower adaptations to the existing decision they implement. Recheck the target when the definition set changes. A consolidated proposal retains its original name for traceability. The dashboard resolves it before counting pending proposals and registered decisions.
 
 Compare the observable decision with existing outcomes before adding weight. Preserve each original proposal in the register's `consolidation` index with its final target, crosswalk heading and original source definitions. A supporting definition may join an existing decision without changing that decision's reviewed blocks. Every original definition must remain connected to its target. Preserve variant differences and source evidence in the owning crosswalk.
