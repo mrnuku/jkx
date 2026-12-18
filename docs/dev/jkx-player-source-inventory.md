@@ -1415,8 +1415,8 @@ Source comparison against `3f31f11e2`. Each block names the primary implementati
 
 [Choose ground, flight or hover movement](#scope-player-flight-dispatch)
 
-- **JK2SP** · partial · `player.flight-dispatch.sp.owner1` · `src/game/jkx/ai/ImperialProbe.cpp:jkxImperialProbe::Spawn`. Imperial Probe Spawn selects MOVETYPE_FLY for JK2SP. This covers a flying actor through native movement. G_PilotXWing cheat dispatch and all PM_SetSpecialMoveValues cases are not reproduced here.
-- **JK3SP** · partial · `player.flight-dispatch.sp.owner2` · `src/game/jkx/vehicle/Mount.cpp:jkxMount::ProcessMoveCommandsJK3`. RunPrePhysics dispatches ProcessMoveCommandsJK3. A speeder uses HoverSupport while grounded mounts resume normal movement. This does not cover fighters or all NPC flight modes.
+- **JK2SP** · partial · `player.flight-dispatch.sp.owner2` · `src/game/jkx/ai/ImperialProbe.cpp:jkxImperialProbe::Spawn`. Imperial Probe Spawn selects MOVETYPE_FLY for JK2SP. This covers a flying actor through native movement. G_PilotXWing cheat dispatch and all PM_SetSpecialMoveValues cases are not reproduced here.
+- **JK3SP** · partial · `player.flight-dispatch.sp.owner1` · `src/game/jkx/vehicle/Mount.cpp:jkxMount::ProcessMoveCommandsJK3`. RunPrePhysics dispatches ProcessMoveCommandsJK3. A speeder uses HoverSupport while grounded mounts resume normal movement. This does not cover fighters or all NPC flight modes.
 - **JK3MP** · blocked. BeginMove operates on MP players. Non-player vehicle hover and fighter dispatch depend on unported MP vehicles.
 
 ### Implementation player-hazard-loop
