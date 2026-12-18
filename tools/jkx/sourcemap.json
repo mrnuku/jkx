@@ -1202,6 +1202,189 @@
         "parent": "world.emplacement",
         "reason": "Update the seated actor from chair waypoint and attachment orientation while alive.",
         "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
+      },
+      "game/g_spawn.cpp:G_CallSpawn": {
+        "disposition": "supporting",
+        "reason": "Dispatch items before ordinary entity classes.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "world.spawn"
+      },
+      "game/g_spawn.cpp:G_ParseField": {
+        "disposition": "supporting",
+        "reason": "Interpret typed fields including vector and angle keys.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "systems.entity-parser"
+      },
+      "game/g_spawn.cpp:G_SpawnFloat": {
+        "disposition": "supporting",
+        "reason": "Convert to float and retain the key-presence result.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "systems.entity-parser"
+      },
+      "game/g_spawn.cpp:G_SpawnInt": {
+        "disposition": "supporting",
+        "reason": "Convert to integer and retain the key-presence result.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "systems.entity-parser"
+      },
+      "game/g_spawn.cpp:G_SpawnString": {
+        "disposition": "supporting",
+        "reason": "Separate key presence from fallback text. Outcast SP uses case-sensitive lookup.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "systems.entity-parser"
+      },
+      "game/g_trigger.cpp:multi_trigger": {
+        "disposition": "supporting",
+        "reason": "Apply eligibility gates and dispatch timing for repeated triggers.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "mission.trigger"
+      },
+      "game/g_utils.cpp:G_AddEvent": {
+        "disposition": "supporting",
+        "reason": "Store the player or entity event, payload and dispatch time.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "systems.client-frame"
+      },
+      "game/g_utils.cpp:G_EffectIndex": {
+        "disposition": "supporting",
+        "reason": "Register the effect identifier. SP removes the extension first.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "presentation.effect-player"
+      },
+      "game/g_utils.cpp:G_Find": {
+        "disposition": "supporting",
+        "reason": "Continue field matching after the previous hit for target lookup.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "world.activate"
+      },
+      "game/g_utils.cpp:G_InitGentity": {
+        "disposition": "native",
+        "reason": "Assign the live entity slot and identity. Script and model reset remain separate.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "owner": "src/game/Game_local.cpp:idGameLocal::RegisterEntity"
+      },
+      "game/g_utils.cpp:G_PointInBounds": {
+        "disposition": "supporting",
+        "reason": "Check inclusive point bounds for eye or origin tests.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "mission.trigger"
+      },
+      "game/g_utils.cpp:G_SetMovedir": {
+        "disposition": "native",
+        "reason": "Resolve vertical sentinels and yaw for movers. Full Euler inputs remain distinct.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "owner": "src/game/Mover.cpp:idMover_Binary::GetMovedir"
+      },
+      "game/g_utils.cpp:G_SetOrigin": {
+        "disposition": "native",
+        "reason": "Move the physics origin and refresh visuals. Check trajectory resets separately.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "owner": "src/game/Entity.cpp:idEntity::SetOrigin"
+      },
+      "game/g_utils.cpp:G_Sound": {
+        "disposition": "supporting",
+        "reason": "Emit a general sound at the current origin.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "presentation.effect-sound"
+      },
+      "game/g_utils.cpp:G_SoundIndex": {
+        "disposition": "supporting",
+        "reason": "Register a sound identifier. SP strips the extension first.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "presentation.effect-sound"
+      },
+      "game/g_utils.cpp:G_TempEntity": {
+        "disposition": "supporting",
+        "reason": "Link a transient event carrier and mark it for release after delivery.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "systems.lifetime"
+      },
+      "game/g_utils.cpp:G_SoundOnEnt": {
+        "disposition": "supporting",
+        "reason": "Try the precached sound or a custom fallback. Academy also checks time scale.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "presentation.effect-sound"
+      },
+      "game/g_breakable.cpp:TieFighterThink": {
+        "disposition": "new",
+        "reason": "Bank the moving fighter and evaluate player-directed blaster fire while alive.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "proposal": "world.fighter-flyby"
+      },
+      "game/g_spawn.cpp:SpawnForCurrentDifficultySetting": {
+        "disposition": "native",
+        "reason": "Evaluate converted difficulty exclusions against campaign skill.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "owner": "src/game/Game_local.cpp:idGameLocal::InhibitEntitySpawn"
+      },
+      "game/g_spawn.cpp:G_NewString": {
+        "disposition": "supporting",
+        "reason": "Copy strings and interpret newline escapes. Empty and escaped strings vary by variant.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "systems.entity-parser"
+      },
+      "game/g_utils.cpp:G_BoxInBounds": {
+        "disposition": "excluded",
+        "reason": "No active call in this indexed game tree. Other variants use the helper.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery"
+      },
+      "game/g_utils.cpp:G_KillBox": {
+        "disposition": "new",
+        "reason": "SP client spawn attempts telefrag damage before linking. Native player spawn only invokes KillBox in MP.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "proposal": "world.spawn-telefrag"
+      },
+      "game/g_utils.cpp:G_SetAngles": {
+        "disposition": "native",
+        "reason": "Set the axis and refresh the physical orientation.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "owner": "src/game/Entity.cpp:idEntity::SetAngles"
+      },
+      "game/g_utils.cpp:TryUse": {
+        "disposition": "new",
+        "reason": "Select a reachable use target from the view after actor-specific restrictions.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "proposal": "world.use-trace"
+      },
+      "game/g_utils.cpp:vtos": {
+        "disposition": "excluded",
+        "reason": "Format vector coordinates in rotating diagnostic message buffers.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery"
+      },
+      "game/g_breakable.cpp:CacheChunkEffects": {
+        "disposition": "supporting",
+        "reason": "Precache destruction effects for the authored material.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "world.breakable-brush"
+      },
+      "game/g_breakable.cpp:InitBBrush": {
+        "disposition": "supporting",
+        "reason": "Initialize the brush, death handler, secondary model and authored lighting.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "world.breakable-brush"
+      },
+      "game/g_spawn.cpp:G_SpawnAngleHack": {
+        "disposition": "supporting",
+        "reason": "Expand an effect runner angle into yaw with zero pitch and roll.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "world.effects"
+      },
+      "game/g_utils.cpp:G_DebugLine": {
+        "disposition": "excluded",
+        "reason": "Draw diagnostic geometry for AI debugging.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery"
+      },
+      "game/g_utils.cpp:G_SoundBroadcast": {
+        "disposition": "supporting",
+        "reason": "Broadcast a sound beyond the origin visibility set.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "mission.voice"
+      },
+      "game/g_utils.cpp:vectoyaw": {
+        "disposition": "supporting",
+        "reason": "Convert a steering vector to yaw in degrees.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "npc.avoidance"
       }
     },
     "jk2mp": {
@@ -2442,6 +2625,172 @@
         "proposal": "weapon.portable-shield",
         "reason": "Delegate shield placement to the deployment path. Compare blocked placement and retention on failure.",
         "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
+      },
+      "game/g_spawn.c:G_CallSpawn": {
+        "disposition": "supporting",
+        "reason": "Dispatch items before ordinary entity classes.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "world.spawn"
+      },
+      "game/g_spawn.c:G_ParseField": {
+        "disposition": "supporting",
+        "reason": "Interpret typed fields including vector and angle keys.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "systems.entity-parser"
+      },
+      "game/g_spawn.c:G_SpawnFloat": {
+        "disposition": "supporting",
+        "reason": "Convert to float and retain the key-presence result.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "systems.entity-parser"
+      },
+      "game/g_spawn.c:G_SpawnInt": {
+        "disposition": "supporting",
+        "reason": "Convert to integer and retain the key-presence result.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "systems.entity-parser"
+      },
+      "game/g_spawn.c:G_SpawnString": {
+        "disposition": "supporting",
+        "reason": "Separate key presence from fallback text. Outcast SP uses case-sensitive lookup.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "systems.entity-parser"
+      },
+      "game/g_trigger.c:multi_trigger": {
+        "disposition": "supporting",
+        "reason": "Apply eligibility gates and dispatch timing for repeated triggers.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "mission.trigger"
+      },
+      "game/g_utils.c:G_AddEvent": {
+        "disposition": "supporting",
+        "reason": "Store the player or entity event, payload and dispatch time.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "network.command-events"
+      },
+      "game/g_utils.c:G_EffectIndex": {
+        "disposition": "supporting",
+        "reason": "Register the effect identifier. SP removes the extension first.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "presentation.effect-player"
+      },
+      "game/g_utils.c:G_Find": {
+        "disposition": "supporting",
+        "reason": "Continue field matching after the previous hit for target lookup.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "world.activate"
+      },
+      "game/g_utils.c:G_InitGentity": {
+        "disposition": "native",
+        "reason": "Assign the live entity slot and identity. Script and model reset remain separate.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "owner": "src/game/Game_local.cpp:idGameLocal::RegisterEntity"
+      },
+      "game/g_utils.c:G_PointInBounds": {
+        "disposition": "excluded",
+        "reason": "No active call in this indexed game tree. Other variants use the helper.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery"
+      },
+      "game/g_utils.c:G_SetMovedir": {
+        "disposition": "native",
+        "reason": "Resolve vertical sentinels and yaw for movers. Full Euler inputs remain distinct.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "owner": "src/game/Mover.cpp:idMover_Binary::GetMovedir"
+      },
+      "game/g_utils.c:G_SetOrigin": {
+        "disposition": "native",
+        "reason": "Move the physics origin and refresh visuals. Check trajectory resets separately.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "owner": "src/game/Entity.cpp:idEntity::SetOrigin"
+      },
+      "game/g_utils.c:G_Sound": {
+        "disposition": "new",
+        "reason": "Replace a previous tracked channel and retain its new source.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "proposal": "presentation.sound-tracking"
+      },
+      "game/g_utils.c:G_SoundIndex": {
+        "disposition": "supporting",
+        "reason": "Register a sound identifier. SP strips the extension first.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "presentation.effect-sound"
+      },
+      "game/g_utils.c:G_TempEntity": {
+        "disposition": "supporting",
+        "reason": "Link a transient event carrier and mark it for release after delivery.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "systems.lifetime"
+      },
+      "game/g_utils.c:AddRemap": {
+        "disposition": "new",
+        "reason": "Replace the shader mapping and time offset.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "proposal": "world.shader-remap"
+      },
+      "game/g_utils.c:BuildShaderStateConfig": {
+        "disposition": "new",
+        "reason": "Serialize shader replacement state for clients.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "proposal": "world.shader-remap"
+      },
+      "game/g_utils.c:G_EntitySound": {
+        "disposition": "native",
+        "reason": "Deliver an entity sound with channel information.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "owner": "src/game/Entity.cpp:idEntity::StartSoundShader"
+      },
+      "game/g_utils.c:G_KillG2Queue": {
+        "disposition": "supporting",
+        "reason": "Queue skeletal cleanup when freeing a slot.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "systems.lifetime"
+      },
+      "game/g_utils.c:G_MuteSound": {
+        "disposition": "new",
+        "reason": "Broadcast a channel stop and release the associated tracker.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "proposal": "presentation.sound-tracking"
+      },
+      "game/g_utils.c:G_SendG2KillQueue": {
+        "disposition": "supporting",
+        "reason": "Flush skeletal cleanup IDs to clients. Academy caps each message at 64 entries.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "systems.lifetime"
+      },
+      "game/g_spawn.c:G_NewString": {
+        "disposition": "supporting",
+        "reason": "Copy strings and interpret newline escapes. Empty and escaped strings vary by variant.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "systems.entity-parser"
+      },
+      "game/g_utils.c:G_BoxInBounds": {
+        "disposition": "supporting",
+        "reason": "Test containment of the translated shot box within the shooter bounds.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "weapon.muzzle"
+      },
+      "game/g_utils.c:G_KillBox": {
+        "disposition": "native",
+        "reason": "Resolve MP spawn overlaps with telefrag damage. Eligibility filters differ.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "owner": "src/game/Game_local.cpp:idGameLocal::KillBox"
+      },
+      "game/g_utils.c:G_SetAngles": {
+        "disposition": "native",
+        "reason": "Set the axis and refresh the physical orientation.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "owner": "src/game/Entity.cpp:idEntity::SetAngles"
+      },
+      "game/g_utils.c:TryUse": {
+        "disposition": "new",
+        "reason": "Select a reachable use target from the view after actor-specific restrictions.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "proposal": "world.use-trace"
+      },
+      "game/g_utils.c:vtos": {
+        "disposition": "excluded",
+        "reason": "Format vector coordinates in rotating diagnostic message buffers.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery"
       }
     },
     "jk3sp": {
@@ -3825,6 +4174,195 @@
         "disposition": "excluded",
         "reason": "The Academy SP G_DrivableATSTDie body is empty. The caller and actual walker destruction remain in scope.",
         "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
+      },
+      "game/g_spawn.cpp:G_CallSpawn": {
+        "disposition": "supporting",
+        "reason": "Dispatch items before ordinary entity classes.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "world.spawn"
+      },
+      "game/g_spawn.cpp:G_ParseField": {
+        "disposition": "supporting",
+        "reason": "Interpret typed fields including vector and angle keys.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "systems.entity-parser"
+      },
+      "game/g_spawn.cpp:G_SpawnFloat": {
+        "disposition": "supporting",
+        "reason": "Convert to float and retain the key-presence result.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "systems.entity-parser"
+      },
+      "game/g_spawn.cpp:G_SpawnInt": {
+        "disposition": "supporting",
+        "reason": "Convert to integer and retain the key-presence result.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "systems.entity-parser"
+      },
+      "game/g_spawn.cpp:G_SpawnString": {
+        "disposition": "supporting",
+        "reason": "Separate key presence from fallback text. Outcast SP uses case-sensitive lookup.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "systems.entity-parser"
+      },
+      "game/g_trigger.cpp:multi_trigger": {
+        "disposition": "supporting",
+        "reason": "Apply eligibility gates and dispatch timing for repeated triggers.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "mission.trigger"
+      },
+      "game/g_utils.cpp:G_AddEvent": {
+        "disposition": "supporting",
+        "reason": "Store the player or entity event, payload and dispatch time.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "systems.client-frame"
+      },
+      "game/g_utils.cpp:G_EffectIndex": {
+        "disposition": "supporting",
+        "reason": "Register the effect identifier. SP removes the extension first.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "presentation.effect-player"
+      },
+      "game/g_utils.cpp:G_Find": {
+        "disposition": "supporting",
+        "reason": "Continue field matching after the previous hit for target lookup.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "world.activate"
+      },
+      "game/g_utils.cpp:G_InitGentity": {
+        "disposition": "native",
+        "reason": "Assign the live entity slot and identity. Script and model reset remain separate.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "owner": "src/game/Game_local.cpp:idGameLocal::RegisterEntity"
+      },
+      "game/g_utils.cpp:G_PointInBounds": {
+        "disposition": "supporting",
+        "reason": "Check inclusive point bounds for eye or origin tests.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "mission.trigger"
+      },
+      "game/g_utils.cpp:G_SetMovedir": {
+        "disposition": "native",
+        "reason": "Resolve vertical sentinels and yaw for movers. Full Euler inputs remain distinct.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "owner": "src/game/Mover.cpp:idMover_Binary::GetMovedir"
+      },
+      "game/g_utils.cpp:G_SetOrigin": {
+        "disposition": "new",
+        "reason": "Clear NPC waypoint state and an active path on origin reassignment.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "proposal": "world.npc-relocation"
+      },
+      "game/g_utils.cpp:G_Sound": {
+        "disposition": "supporting",
+        "reason": "Emit a general sound at the current origin.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "presentation.effect-sound"
+      },
+      "game/g_utils.cpp:G_SoundIndex": {
+        "disposition": "supporting",
+        "reason": "Register a sound identifier. SP strips the extension first.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "presentation.effect-sound"
+      },
+      "game/g_utils.cpp:G_TempEntity": {
+        "disposition": "supporting",
+        "reason": "Link a transient event carrier and mark it for release after delivery.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "systems.lifetime"
+      },
+      "game/g_utils.cpp:G_SoundOnEnt": {
+        "disposition": "supporting",
+        "reason": "Try the precached sound or a custom fallback. Academy also checks time scale.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "presentation.effect-sound"
+      },
+      "game/g_breakable.cpp:TieFighterThink": {
+        "disposition": "new",
+        "reason": "Bank the moving fighter and evaluate player-directed blaster fire while alive.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "proposal": "world.fighter-flyby"
+      },
+      "game/g_spawn.cpp:SpawnForCurrentDifficultySetting": {
+        "disposition": "native",
+        "reason": "Evaluate converted difficulty exclusions against campaign skill.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "owner": "src/game/Game_local.cpp:idGameLocal::InhibitEntitySpawn"
+      },
+      "game/g_spawn.cpp:G_NewString": {
+        "disposition": "supporting",
+        "reason": "Copy strings and interpret newline escapes. Empty and escaped strings vary by variant.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "systems.entity-parser"
+      },
+      "game/g_utils.cpp:G_BoxInBounds": {
+        "disposition": "excluded",
+        "reason": "No active call in this indexed game tree. Other variants use the helper.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery"
+      },
+      "game/g_utils.cpp:G_KillBox": {
+        "disposition": "new",
+        "reason": "SP client spawn attempts telefrag damage before linking. Native player spawn only invokes KillBox in MP.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "proposal": "world.spawn-telefrag"
+      },
+      "game/g_utils.cpp:G_SetAngles": {
+        "disposition": "native",
+        "reason": "Set the axis and refresh the physical orientation.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "owner": "src/game/Entity.cpp:idEntity::SetAngles"
+      },
+      "game/g_utils.cpp:TryUse": {
+        "disposition": "new",
+        "reason": "Select a reachable use target from the view after actor-specific restrictions.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "proposal": "world.use-trace"
+      },
+      "game/g_utils.cpp:vtos": {
+        "disposition": "excluded",
+        "reason": "Format vector coordinates in rotating diagnostic message buffers.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery"
+      },
+      "game/g_breakable.cpp:CacheChunkEffects": {
+        "disposition": "supporting",
+        "reason": "Precache destruction effects for the authored material.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "world.breakable-brush"
+      },
+      "game/g_breakable.cpp:InitBBrush": {
+        "disposition": "supporting",
+        "reason": "Initialize the brush, death handler, secondary model and authored lighting.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "world.breakable-brush"
+      },
+      "game/g_spawn.cpp:G_SpawnAngleHack": {
+        "disposition": "supporting",
+        "reason": "Expand an effect runner angle into yaw with zero pitch and roll.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "world.effects"
+      },
+      "game/g_utils.cpp:G_DebugLine": {
+        "disposition": "excluded",
+        "reason": "Draw diagnostic geometry for AI debugging.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery"
+      },
+      "game/g_utils.cpp:G_SoundBroadcast": {
+        "disposition": "supporting",
+        "reason": "Broadcast a sound beyond the origin visibility set.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "mission.voice"
+      },
+      "game/g_utils.cpp:vectoyaw": {
+        "disposition": "supporting",
+        "reason": "Convert a steering vector to yaw in degrees.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "npc.avoidance"
+      },
+      "game/g_utils.cpp:G_SoundIndexOnEnt": {
+        "disposition": "native",
+        "reason": "Play an available precached sound on the positioned entity.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "owner": "src/game/Entity.cpp:idEntity::StartSoundShader"
       }
     },
     "jk3mp": {
@@ -5280,6 +5818,219 @@
         "proposal": "weapon.mp-eweb",
         "reason": "Deployment and retrieval depend on E-Web cooldown, weapon time and Force hand state. Existing map emplacements cannot qualify the holdable.",
         "evidence": "jkx-player-source-inventory.md#native-active-equipment-discovery"
+      },
+      "game/g_spawn.c:G_CallSpawn": {
+        "disposition": "supporting",
+        "reason": "Dispatch items before ordinary entity classes.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "world.spawn"
+      },
+      "game/g_spawn.c:G_ParseField": {
+        "disposition": "supporting",
+        "reason": "Interpret typed fields including vector and angle keys.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "systems.entity-parser"
+      },
+      "game/g_spawn.c:G_SpawnFloat": {
+        "disposition": "supporting",
+        "reason": "Convert to float and retain the key-presence result.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "systems.entity-parser"
+      },
+      "game/g_spawn.c:G_SpawnInt": {
+        "disposition": "supporting",
+        "reason": "Convert to integer and retain the key-presence result.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "systems.entity-parser"
+      },
+      "game/g_spawn.c:G_SpawnString": {
+        "disposition": "supporting",
+        "reason": "Separate key presence from fallback text. Outcast SP uses case-sensitive lookup.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "systems.entity-parser"
+      },
+      "game/g_trigger.c:multi_trigger": {
+        "disposition": "supporting",
+        "reason": "Apply eligibility gates and dispatch timing for repeated triggers.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "mission.trigger"
+      },
+      "game/g_utils.c:G_AddEvent": {
+        "disposition": "supporting",
+        "reason": "Store the player or entity event, payload and dispatch time.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "network.command-events"
+      },
+      "game/g_utils.c:G_EffectIndex": {
+        "disposition": "supporting",
+        "reason": "Register the effect identifier. SP removes the extension first.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "presentation.effect-player"
+      },
+      "game/g_utils.c:G_Find": {
+        "disposition": "supporting",
+        "reason": "Continue field matching after the previous hit for target lookup.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "world.activate"
+      },
+      "game/g_utils.c:G_InitGentity": {
+        "disposition": "native",
+        "reason": "Assign the live entity slot and identity. Script and model reset remain separate.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "owner": "src/game/Game_local.cpp:idGameLocal::RegisterEntity"
+      },
+      "game/g_utils.c:G_PointInBounds": {
+        "disposition": "supporting",
+        "reason": "Check inclusive point bounds for eye or origin tests.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "mission.trigger"
+      },
+      "game/g_utils.c:G_SetMovedir": {
+        "disposition": "native",
+        "reason": "Resolve vertical sentinels and yaw for movers. Full Euler inputs remain distinct.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "owner": "src/game/Mover.cpp:idMover_Binary::GetMovedir"
+      },
+      "game/g_utils.c:G_SetOrigin": {
+        "disposition": "native",
+        "reason": "Move the physics origin and refresh visuals. Check trajectory resets separately.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "owner": "src/game/Entity.cpp:idEntity::SetOrigin"
+      },
+      "game/g_utils.c:G_Sound": {
+        "disposition": "new",
+        "reason": "Replace a previous tracked channel and retain its new source.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "proposal": "presentation.sound-tracking"
+      },
+      "game/g_utils.c:G_SoundIndex": {
+        "disposition": "supporting",
+        "reason": "Register a sound identifier. SP strips the extension first.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "presentation.effect-sound"
+      },
+      "game/g_utils.c:G_TempEntity": {
+        "disposition": "supporting",
+        "reason": "Link a transient event carrier and mark it for release after delivery.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "systems.lifetime"
+      },
+      "game/g_utils.c:G_SoundOnEnt": {
+        "disposition": "native",
+        "reason": "Start channel playback on an entity using an indexed sound.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "owner": "src/game/Entity.cpp:idEntity::StartSoundShader"
+      },
+      "game/g_utils.c:AddRemap": {
+        "disposition": "new",
+        "reason": "Replace the shader mapping and time offset.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "proposal": "world.shader-remap"
+      },
+      "game/g_utils.c:BuildShaderStateConfig": {
+        "disposition": "new",
+        "reason": "Serialize shader replacement state for clients.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "proposal": "world.shader-remap"
+      },
+      "game/g_utils.c:G_EntitySound": {
+        "disposition": "native",
+        "reason": "Deliver an entity sound with channel information.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "owner": "src/game/Entity.cpp:idEntity::StartSoundShader"
+      },
+      "game/g_utils.c:G_KillG2Queue": {
+        "disposition": "supporting",
+        "reason": "Queue skeletal cleanup when freeing a slot.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "systems.lifetime"
+      },
+      "game/g_utils.c:G_MuteSound": {
+        "disposition": "new",
+        "reason": "Broadcast a channel stop and release the associated tracker.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "proposal": "presentation.sound-tracking"
+      },
+      "game/g_utils.c:G_SendG2KillQueue": {
+        "disposition": "supporting",
+        "reason": "Flush skeletal cleanup IDs to clients. Academy caps each message at 64 entries.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "systems.lifetime"
+      },
+      "game/g_trigger.c:G_NameInTriggerClassList": {
+        "disposition": "supporting",
+        "reason": "Compare pipe-separated class names for Siege trigger eligibility.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "mission.trigger"
+      },
+      "game/g_utils.c:G_FreeFakeClient": {
+        "disposition": "excluded",
+        "reason": "The deallocation call is commented out and the function body is empty.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery"
+      },
+      "game/g_utils.c:G_FreeVehicleObject": {
+        "disposition": "supporting",
+        "reason": "Release the matching vehicle pool slot. Rider transfer still needs review.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "network.vehicle-replay"
+      },
+      "game/g_utils.c:G_PlayEffectID": {
+        "disposition": "supporting",
+        "reason": "Emit an effect with a nonzero direction fallback.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "presentation.effect-player"
+      },
+      "game/g_utils.c:G_SetAnim": {
+        "disposition": "new",
+        "reason": "Select the actor animation set, channels and hold overrides for Academy MP actions.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "proposal": "world.actor-animation-request"
+      },
+      "game/g_utils.c:G_SpewEntList": {
+        "disposition": "excluded",
+        "reason": "Report entity pool exhaustion by type.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery"
+      },
+      "game/g_spawn.c:G_NewString": {
+        "disposition": "supporting",
+        "reason": "Copy strings and interpret newline escapes. Empty and escaped strings vary by variant.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "systems.entity-parser"
+      },
+      "game/g_utils.c:G_BoxInBounds": {
+        "disposition": "supporting",
+        "reason": "Test containment of the translated shot box within the shooter bounds.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "weapon.muzzle"
+      },
+      "game/g_utils.c:G_KillBox": {
+        "disposition": "native",
+        "reason": "Resolve MP spawn overlaps with telefrag damage. Eligibility filters differ.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "owner": "src/game/Game_local.cpp:idGameLocal::KillBox"
+      },
+      "game/g_utils.c:G_SetAngles": {
+        "disposition": "native",
+        "reason": "Set the axis and refresh the physical orientation.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "owner": "src/game/Entity.cpp:idEntity::SetAngles"
+      },
+      "game/g_utils.c:TryUse": {
+        "disposition": "new",
+        "reason": "Select a reachable use target from the view after actor-specific restrictions.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "proposal": "world.use-trace"
+      },
+      "game/g_utils.c:vtos": {
+        "disposition": "excluded",
+        "reason": "Format vector coordinates in rotating diagnostic message buffers.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery"
+      },
+      "game/g_utils.c:GlobalUse": {
+        "disposition": "supporting",
+        "reason": "Reject inactive entities or absent callbacks before forwarding use.",
+        "evidence": "jkx-world-source-inventory.md#world-utility-discovery",
+        "parent": "world.activate"
       }
     }
   },
