@@ -2200,3 +2200,449 @@ ScriptRunner deadlines alone do not account for scaling the simulation clock.
 - **JK3MP** · applies · g_ICARUScb.c Q3_SetTimeScale. Set the simulation timescale through script. `game/g_ICARUScb.c:Q3_SetTimeScale`
 
 Discovery evidence in [retail first icarus](jkx-mission-source-inventory.md#retail-first-icarus).
+
+## Retail-first implementation review
+
+Source comparison against `3f31f11e2`. Each block names the primary implementation under review. The linked scope lists the retail functions and variant exclusions. A primary owner does not establish a one-to-one binding for every helper. Runtime tests and unconfirmed axes remain separate.
+
+### Implementation mission-actor-gait
+
+[Apply scripted movement and yaw rates](#scope-mission-actor-gait)
+
+- **JK2SP, JK3SP** · partial · `mission.actor-gait.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor`. FormatActorSet records walk and run speeds for ApplyScriptMoveSpeed but does not translate the authored yaw rate.
+- **JK3MP** · missing. Q3_SetRunSpeed — Event_SetActor rejects multiplayer. No server actor-script path can apply scripted movement and yaw rates.
+
+### Implementation mission-actor-gravity
+
+[Override scripted gravity and friction](#scope-mission-actor-gravity)
+
+- **JK2SP, JK3SP** · missing. Q3Icarus FormatActorSet has no actor gravity or friction setter. World gravity in Q3Map does not change one actor.
+- **JK3MP** · missing. Q3_SetGravity — Event_SetActor rejects multiplayer. No server actor-script path can override scripted gravity and friction.
+
+### Implementation mission-actor-heading
+
+[Override actor heading or facing locks](#scope-mission-actor-heading)
+
+- **JK2SP, JK3SP** · partial · `mission.actor-heading.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor`. SET_DYAW, SET_DPITCH and SET_LOCKYAW reach Event_SetActor. FormatSpatialSet handles literal angles separately. Script operands and unlock behavior remain narrower than Raven.
+- **JK3MP** · missing. Q3_SetAngles — Event_SetActor rejects multiplayer. No server actor-script path can override actor heading or facing locks.
+
+### Implementation mission-actor-name
+
+[Set the displayed actor name](#scope-mission-actor-name)
+
+- **JK2SP** · missing. The actor property whitelist and Event_SetActor lack SET_FULLNAME. Target aliases are not display names.
+- **JK3MP** · missing. Q3_SetFullName — Event_SetActor rejects multiplayer. No server actor-script path can set the displayed actor name.
+
+### Implementation mission-actor-relocation
+
+[Relocate an actor or postpone an occupied teleport](#scope-mission-actor-relocation)
+
+- **JK2SP, JK3SP** · partial · `mission.actor-relocation.sp.owner1` · `src/game/jkx/sp/script/PropertyEvents.inl:idEntity::Event_SetScriptOrigin`. FormatSpatialSet emits Event_SetScriptOrigin with a humanoid waist correction. Copy-origin and postponed teleport while occupied are not general operations here.
+- **JK3MP** · missing. MoveOwner — jkxScriptRunner rejects MP. No alternate server ICARUS dispatch can relocate an actor or postpone an occupied teleport. Siege relay activation is independent.
+
+### Implementation mission-actor-senses
+
+[Change hearing and vision thresholds](#scope-mission-actor-senses)
+
+- **JK2SP, JK3SP** · partial · `mission.actor-senses.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor`. FormatActorSet applies SET_VISRANGE and SET_EARSHOT. Authored horizontal and vertical FOV and vigilance overrides have no equivalent setter here.
+- **JK3MP** · missing. Q3_SetEarshot — Event_SetActor rejects multiplayer. No server actor-script path can change hearing and vision thresholds.
+
+### Implementation mission-actor-vitals
+
+[Write current health and armor](#scope-mission-actor-vitals)
+
+- **JK2SP, JK3SP** · partial · `mission.actor-vitals.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor`. The NPC event accepts positive SET_HEALTH. PlayerEvents accepts SET_ARMOR. The converter rejects zero health and the NPC event lacks the general armor branch.
+- **JK3MP** · missing. Q3_SetArmor — Event_SetActor rejects multiplayer. No server actor-script path can write current health and armor.
+
+### Implementation mission-actor-width
+
+[Resize a scripted actor hull](#scope-mission-actor-width)
+
+- **JK2SP, JK3SP** · partial · `mission.actor-width.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::SetActorWidth`. Event_SetActor delegates SET_WIDTH to a cinematic trace hull. SetActorWidth rejects blocked enlargement instead of scheduling InflateOwner.
+
+### Implementation mission-aim-parameters
+
+[Set aim, range or firing intervals](#scope-mission-aim-parameters)
+
+- **JK2SP, JK3SP** · partial · `mission.aim-parameters.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor`. Event_SetActor converts SET_AIM to shot jitter and writes SET_SHOOTDIST. Scripted shot spacing remains outside the accepted fields.
+- **JK3MP** · missing. Q3_SetAim — Event_SetActor rejects multiplayer. No server actor-script path can set aim, range or firing intervals.
+
+### Implementation mission-allegiance
+
+[Reassign player and enemy teams](#scope-mission-allegiance)
+
+- **JK2SP, JK3SP** · missing. SetNamedEnemy changes the opponent without modifying playerTeam or enemyTeam. FormatActorSet does not emit either team setter.
+
+### Implementation mission-animation-hold
+
+[Extend a scripted animation hold](#scope-mission-animation-hold)
+
+- **JK2SP, JK3SP** · partial · `mission.animation-hold.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor`. FormatTimedBodyAnimation and Event_SetActor hold body poses. Academy adds lower hold timing. The translator restricts independent channel requests.
+
+### Implementation mission-animation-query
+
+[Read active actor animations](#scope-mission-animation-query)
+
+- **JK2SP, JK3SP** · missing. FormatCondition supports selected GET fields but does not query current upper, lower or combined actor animation names.
+- **JK3MP** · missing. Q3_GetAnimBoth — jkxScriptRunner rejects MP. No alternate server ICARUS dispatch can read active actor animations. Siege relay activation is independent.
+
+### Implementation mission-area-portal
+
+[Control area portal adjustment](#scope-mission-area-portal)
+
+- **JK2SP, JK3SP** · missing. FormatBrushSet supplies model and visibility changes without exposing the scripted area-portal adjustment policy.
+
+### Implementation mission-attack-callback
+
+[Fire the attack behavior slot on attack input](#scope-mission-attack-callback)
+
+- **JK2SP, JK3SP** · missing. ActivateBehaviorSlot is called for awake, flee and lost-enemy scripts. Attack and AttackRanged do not invoke an attack behavior slot on fire input.
+- **JK3MP** · missing. NPC_CheckAttackScript — Actor script activation is SP-only. The MP weapon path does not fire an NPC attack-script slot on command input.
+
+### Implementation mission-autosave
+
+[Request a checkpoint on target use](#scope-mission-autosave)
+
+- **JK2SP, JK3SP** · partial · `mission.autosave.sp.owner1` · `src/game/jkx/sp/script/Relay.cpp:jkxRelay::Event_UseGo`. Q3Map marks an authored checkpoint relay and Event_UseGo queues saveGame checkPoint. Q3Convert rejects unsupported flags or delay.
+
+### Implementation mission-camera-ownership
+
+[Transfer view control to a cinematic camera](#scope-mission-camera-ownership)
+
+- **JK2SP, JK3SP** · partial · `mission.camera-ownership.sp.owner1` · `src/game/script/Script_Thread.cpp:idThread::Event_CameraBegin`. CAMERA ENABLE uses the tagged view and a default 90-degree FOV, with Academy also accepting an empty tag. Untagged Outcast activation is restricted.
+
+### Implementation mission-camera-roll
+
+[Apply camera roll](#scope-mission-camera-roll)
+
+- **JK2SP, JK3SP** · missing. FormatCamera exposes move, pan and zoom but lacks a timed independent roll command. A roll angle within a pan is a different decision.
+
+### Implementation mission-camera-smoothing
+
+[Smooth camera movement over a timed interval](#scope-mission-camera-smoothing)
+
+- **JK2SP, JK3SP** · missing. The camera vector interpolation path has no separately timed CGCam_UpdateSmooth filter.
+
+### Implementation mission-camera-zoom
+
+[Zoom the cinematic camera](#scope-mission-camera-zoom)
+
+- **JK2SP, JK3SP** · partial · `mission.camera-zoom.sp.owner1` · `src/game/script/Script_Thread.cpp:idThread::Event_CameraZoom`. FormatCamera emits jkxCameraZoom. Event_CameraZoom validates FOV and duration before calling idCameraView::Zoom. Acceleration-specific commands remain unproven.
+
+### Implementation mission-cleanup-damage
+
+[Remove lingering damaging entities](#scope-mission-cleanup-damage)
+
+- **JK2SP, JK3SP** · missing. RemoveNamedTarget resolves one name. There is no SET_CLEANDAMAGINGENTS traversal over damaging entities in the translator.
+
+### Implementation mission-condition
+
+[Select a conditional ICARUS branch](#scope-mission-condition)
+
+- **JK2SP, JK3SP** · partial · `mission.condition.sp.owner1` · `src/tools/q3converter/Q3Icarus.cpp:FormatCondition`. WriteIcarusBody selects IF and ELSE branches, including numeric tests through Event_TestFloatVar and limited GET operands. Other operand forms reject conversion.
+- **JK3MP** · missing. Q3_Evaluate — jkxScriptRunner rejects MP. No alternate server ICARUS dispatch can select a conditional ICARUS branch. Siege relay activation is independent.
+
+### Implementation mission-damage-guards
+
+[Set actor damage permissions](#scope-mission-damage-guards)
+
+- **JK2SP, JK3SP** · partial · `mission.damage-guards.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor`. Actor SET maps invincibility, undying, impact, knockback and pain controls. Heavy-only damage, shields and vampire policy are not covered by this path.
+- **JK3MP** · missing. Q3_SetIgnorePain — Event_SetActor rejects multiplayer. No server actor-script path can set actor damage permissions.
+
+### Implementation mission-enemy-orders
+
+[Set enemy locks and attention permissions](#scope-mission-enemy-orders)
+
+- **JK2SP, JK3SP** · partial · `mission.enemy-orders.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor`. Named enemy selection and lock, ignore, look-for-enemies and notarget booleans reach the NPC. Alias failures and mixed order precedence remain unverified.
+- **JK3MP** · missing. Q3_SetEnemy — Event_SetActor rejects multiplayer. No server actor-script path can set enemy locks and attention permissions.
+
+### Implementation mission-entity-count
+
+[Change an entity counter](#scope-mission-entity-count)
+
+- **JK2SP, JK3SP** · missing. ScriptRunner counts activations, but the SET dispatcher lacks a runtime entity count setter.
+- **JK3MP** · missing. Q3_SetCount — Siege converts objective and relay targets but has no server SET operation to change an entity counter. Fixed fields during conversion are distinct.
+
+### Implementation mission-entity-delay
+
+[Retune entity waits and delayed scripts](#scope-mission-entity-delay)
+
+- **JK2SP, JK3SP** · missing. ScriptRunner reads wait and delay from spawn arguments. A command that rewrites either field during a sequence is missing.
+- **JK3MP** · missing. Q3_SetWait — Siege converts objective and relay targets but has no server SET operation to retune entity waits and delayed scripts. Fixed fields during conversion are distinct.
+
+### Implementation mission-equip-item
+
+[Give inventory through a script](#scope-mission-equip-item)
+
+- **JK2SP, JK3SP** · missing. PlayerEvents and FormatActorSet support a limited weapon selection but no general inventory SET_ITEM grant.
+
+### Implementation mission-equip-weapon
+
+[Change equipment through a script](#scope-mission-equip-weapon)
+
+- **JK2SP, JK3SP** · partial · `mission.equip-weapon.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor`. SET_WEAPON reaches Disarm or EquipBlaster for none, blaster and the Academy pistol. Other scripted weapon IDs fail conversion.
+- **JK3MP** · missing. Q3_SetWeapon — Event_SetActor rejects multiplayer. No server actor-script path can change equipment through a script.
+
+### Implementation mission-face-expression
+
+[Drive a scripted facial expression](#scope-mission-face-expression)
+
+- **JK2SP, JK3SP** · missing. UpdateFace supplies automatic actor presentation without a Q3_Face expression and duration command.
+
+### Implementation mission-failure
+
+[Fail a mission and choose status text](#scope-mission-failure)
+
+- **JK2SP, JK3SP** · partial · `mission.failure.sp.owner1` · `src/game/jkx/sp/script/Objectives.inl:idPlayer::SetObjective`. FormatObjective maps a mission failure to SetObjective and FailObjective through a localized failure key. Standalone status text assignment is not established.
+
+### Implementation mission-fire-policy
+
+[Override firing permissions and fire mode](#scope-mission-fire-policy)
+
+- **JK2SP, JK3SP** · partial · `mission.fire-policy.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor`. The actor setter stores alternate fire, suppression and forced-fire intent. UpdateCinematicFire consumes direct requests, including Academy no-animation fire (95d93b942). General weapon coverage remains pending.
+- **JK3MP** · missing. Q3_SetAltFire — Event_SetActor rejects multiplayer. No server actor-script path can override firing permissions and fire mode.
+
+### Implementation mission-freeze
+
+[Freeze or resume an ICARUS owner](#scope-mission-freeze)
+
+- **JK2SP, JK3SP** · missing. idThread::Execute honors global stop_icarus after a story death. It cannot freeze and resume one actor on SET_ICARUS_FREEZE.
+- **JK3MP** · missing. Q3_SetICARUSFreeze — jkxScriptRunner rejects MP. No alternate server ICARUS dispatch can freeze or resume an ICARUS owner. Siege relay activation is independent.
+
+### Implementation mission-hand-props
+
+[Attach or remove hand props](#scope-mission-hand-props)
+
+- **JK2SP, JK3SP** · partial · `mission.hand-props.sp.owner1` · `src/game/Actor.cpp:idActor::Event_CinematicHandProp`. FormatCinematicHandProp invokes the actor event for recognized props and hands. Arbitrary authored model paths are not accepted.
+
+### Implementation mission-ibi-decoding
+
+[Decode typed IBI blocks](#scope-mission-ibi-decoding)
+
+- **JK2SP, JK3SP** · implemented · `mission.ibi-decoding.sp.owner1` · `src/tools/q3converter/Q3Icarus.cpp:icarusView_t::DecodeInstruction`. icarusView_t checks the IBI header and decodes typed members for WriteIcarusBody during conversion (48f808091). It does not expose a runtime block editor.
+- **JK3MP** · missing. CBlock::AddMember — jkxScriptRunner rejects MP. No alternate server ICARUS dispatch can decode typed IBI blocks. Siege relay activation is independent.
+
+### Implementation mission-interface
+
+[Toggle scripted interface visibility](#scope-mission-interface)
+
+- **JK2SP, JK3SP** · missing. The actor property whitelist does not emit SET_INTERFACE. A cinematic camera switch alone does not provide an independent HUD toggle.
+
+### Implementation mission-interpreter-lifetime
+
+[Manage interpreter contexts and handles](#scope-mission-interpreter-lifetime)
+
+- **JK2SP, JK3SP** · partial · `mission.interpreter-lifetime.sp.owner1` · `src/game/jkx/sp/script/ScriptRunner.cpp:jkxScriptRunner::Event_Run`. The compiled sequence runs in an idThread rather than CIcarus. Event_Run selects the compiled function and receiver. Sequencer handle lifetime outside that route is unproven.
+- **JK3MP** · missing. ICARUS_Instance::Delete — jkxScriptRunner rejects MP. No alternate server ICARUS dispatch can manage interpreter contexts and handles. Siege relay activation is independent.
+
+### Implementation mission-interrupt
+
+[Recall an interrupted task](#scope-mission-interrupt)
+
+- **JK2SP, JK3SP** · partial · `mission.interrupt.sp.owner1` · `src/game/script/Script_Thread.cpp:idThread::SetActorOwner`. SetActorOwner suspends one inserted receiver callback until return. No general ICARUS task recall is established.
+- **JK3MP** · missing. CSequencer::Interrupt — jkxScriptRunner rejects MP. No alternate server ICARUS dispatch can recall an interrupted task. Siege relay activation is independent.
+
+### Implementation mission-letterbox
+
+[Animate cinematic letterboxing](#scope-mission-letterbox)
+
+- **JK2SP, JK3SP** · partial · `mission.letterbox.sp.owner1` · `src/game/Player.cpp:idPlayer::EnterCinematic`. Both player definitions inherit player_marine through player_humanoid. EnterCinematic switches cinematic.gui bars by widescreen mode (9453fe45b). The GUI toggles visibility without Raven’s timed alpha fade.
+
+### Implementation mission-location-wait
+
+[Wait for an actor to enter a named location](#scope-mission-location-wait)
+
+- **JK2SP, JK3SP** · missing. Event_GetLocation samples location bounds for IF/GET. SET_LOCATION does not suspend the owner until arrival.
+
+### Implementation mission-loop
+
+[Repeat an ICARUS loop body](#scope-mission-loop)
+
+- **JK2SP, JK3SP** · partial · `mission.loop.sp.owner1` · `src/tools/q3converter/Q3Icarus.cpp:WriteIcarusBody`. WriteIcarusBody emits finite, randomized and owner-lifetime loops. Nested constructs still depend on CollectScriptBlocks and supported operands.
+- **JK3MP** · missing. CSequencer::CheckLoop — jkxScriptRunner rejects MP. No alternate server ICARUS dispatch can repeat an ICARUS loop body. Siege relay activation is independent.
+
+### Implementation mission-lower-animation
+
+[Request a legs-only animation](#scope-mission-lower-animation)
+
+- **JK2SP, JK3SP** · missing. FormatAnimation accepts upper or combined clips. A lower hold timer is not an independent legs-only clip request.
+- **JK3MP** · missing. Q3_SetAnimLower — Event_SetActor rejects multiplayer. No server actor-script path can request a legs-only animation.
+
+### Implementation mission-model-playback
+
+[Enable model looping or shader animation](#scope-mission-model-playback)
+
+- **JK2SP, JK3SP** · missing. FormatBrushSet and Event_SetBrushFrame write frame numbers but do not implement general animation enable, disable and looping setters.
+
+### Implementation mission-motion-input
+
+[Force movement input or velocity](#scope-mission-motion-input)
+
+- **JK2SP, JK3SP** · missing. The actor property whitelist lacks direct forwardmove, rightmove and velocity setters. Heading and navigation commands are separate.
+- **JK3MP** · missing. Q3_SetVelocity — jkxScriptRunner rejects MP. No alternate server ICARUS dispatch can force movement input or velocity. Siege relay activation is independent.
+
+### Implementation mission-movement-orders
+
+[Set pursuit and movement permission flags](#scope-mission-movement-orders)
+
+- **JK2SP, JK3SP** · partial · `mission.movement-orders.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor`. Crouch, forced march, chase, running and flee suppression affect actor control. General lean and all combinations with pending orders remain unproven.
+- **JK3MP** · missing. Q3_SetChaseEnemies — Event_SetActor rejects multiplayer. No server actor-script path can set pursuit and movement permission flags.
+
+### Implementation mission-mover-interpolation
+
+[Interpolate and complete mover commands](#scope-mission-mover-interpolation)
+
+- **JK2SP, JK3SP** · partial · `mission.mover-interpolation.sp.owner1` · `src/tools/q3converter/Q3Icarus.cpp:WriteIcarusBody`. ID_ROTATE and ID_MOVE emit native mover operations for supported literal and tag forms. Unsupported operand combinations reject translation before task completion.
+- **JK3MP** · missing. Blocked_Mover — jkxScriptRunner rejects MP. No alternate server ICARUS dispatch can interpolate and complete mover commands. Siege relay activation is independent.
+
+### Implementation mission-named-task
+
+[Group and complete named ICARUS tasks](#scope-mission-named-task)
+
+- **JK2SP, JK3SP** · partial · `mission.named-task.sp.owner1` · `src/tools/q3converter/Q3Icarus.cpp:WriteIcarusBody`. WriteIcarusBody resolves local DO tasks, joining supported WAIT cases for voice, body and navigation. General named task groups and completion order remain limited.
+- **JK3MP** · missing. CSequencer::AddTaskSequence — jkxScriptRunner rejects MP. No alternate server ICARUS dispatch can group and complete named ICARUS tasks. Siege relay activation is independent.
+
+### Implementation mission-named-use
+
+[Invoke a named target as the script owner](#scope-mission-named-use)
+
+- **JK2SP, JK3SP** · partial · `mission.named-use.sp.owner1` · `src/game/jkx/sp/script/TargetEvents.inl:idEntity::Event_UseNamedTarget`. ID_USE calls Event_UseNamedTarget which forwards this actor to ActivateNamedTargets. The special player AT-ST use route is not established.
+- **JK3MP** · missing. Q3_Use — Event_UseNamedTarget rejects MP. Siege target chains activate objectives independently of ICARUS task ownership (4810a7b07).
+
+### Implementation mission-objective-reset
+
+[Clear the objective collection](#scope-mission-objective-reset)
+
+- **JK2SP, JK3SP** · implemented · `mission.objective-reset.sp.owner1` · `src/game/jkx/sp/script/Objectives.inl:idPlayer::SetObjective`. FormatObjective emits the clear-all action. Event_Objective forwards it to SetObjective to clear the active campaign objective set.
+
+### Implementation mission-player-lock
+
+[Gate player input and weapon access](#scope-mission-player-lock)
+
+- **JK2SP, JK3SP** · partial · `mission.player-lock.sp.owner1` · `src/game/jkx/sp/script/PlayerEvents.inl:idPlayer::Event_SetActor`. FormatActorSet and PlayerEvents write script_player_locked and lock_player_weapons separately. Player and saber controls consume them. Complete weapon coverage is unconfirmed.
+
+### Implementation mission-power-limits
+
+[Apply script Force ranks and prohibitions](#scope-mission-power-limits)
+
+- **JK2SP, JK3SP** · partial · `mission.power-limits.sp.owner1` · `src/game/jkx/sp/script/PlayerEvents.inl:idPlayer::Event_SetActor`. SET maps player Force ranks and Academy-only powers. NPC flags restrict Force, mind tricks and acrobatics. Arbitrary NPC rank changes remain unverified.
+- **JK3MP** · missing. Q3_SetForcePowerLevel — Event_SetActor rejects multiplayer. No server actor-script path can apply script Force ranks and prohibitions.
+
+### Implementation mission-prisoner-count
+
+[Update prisoner progress on variable writes](#scope-mission-prisoner-count)
+
+- **JK3SP** · missing. Event_FloatVar stores variable changes without a PrisonerObjCheck side effect on the matching prisoner counter.
+
+### Implementation mission-property-dispatch
+
+[Dispatch SET by property type](#scope-mission-property-dispatch)
+
+- **JK2SP, JK3SP** · partial · `mission.property-dispatch.sp.owner1` · `src/tools/q3converter/Q3Icarus.cpp:WriteIcarusBody`. WriteIcarusBody dispatches SET by field and accepted operand shape to typed formatters. Unrecognized commands stop conversion rather than reaching a generic setter.
+- **JK3MP** · missing. Q3_Set — jkxScriptRunner rejects MP. No alternate server ICARUS dispatch can dispatch SET by property type. Siege relay activation is independent.
+
+### Implementation mission-random
+
+[Draw a random ICARUS operand](#scope-mission-random)
+
+- **JK3SP** · partial · `mission.random.sp.owner1` · `src/game/script/Script_Thread.cpp:idThread::Event_Random`. FormatCondition and random waits use inherited sys.random, which scales gameLocal.random.RandomFloat by the requested range. General random operand coverage is narrower.
+
+### Implementation mission-render-flags
+
+[Set actor visibility and lighting policy](#scope-mission-render-flags)
+
+- **JK2SP, JK3SP** · partial · `mission.render-flags.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor`. Actor SET supports fill light on equipped actors and Academy culling overrides. These gates do not cover every authored render property.
+
+### Implementation mission-retarget
+
+[Rewrite entity targets and aliases](#scope-mission-retarget)
+
+- **JK2SP, JK3SP** · missing. FormatNamedTarget handles view, look, watch and capture targets, not runtime rewriting of targetname, target2, pain or removal aliases.
+- **JK3MP** · missing. Q3_SetRemoveTarget — Siege converts objective and relay targets but has no server SET operation to rewrite entity targets and aliases. Fixed fields during conversion are distinct.
+
+### Implementation mission-roff-event
+
+[Dispatch MP ROFF notetrack cues](#scope-mission-roff-event)
+
+- **JK2MP** · missing. G_ROFF_NotetrackCallback — idMover::Event_StartRoff rejects MP. No server notetrack callback dispatches cues for JK2MP moving entities.
+- **JK3MP** · missing. G_ROFF_NotetrackCallback — idMover::Event_StartRoff rejects MP. No server notetrack callback dispatches cues for JK3MP moving entities.
+
+### Implementation mission-script-association
+
+[Associate script owners with entities](#scope-mission-script-association)
+
+- **JK2SP, JK3SP** · partial · `mission.script-association.sp.owner1` · `src/game/script/Script_Thread.cpp:idThread::SetActorOwner`. AFFECT uses FindAffectReceiver and SetActorOwner to bind callbacks. This covers the active receiver rather than all entity association and removal hooks.
+- **JK3MP** · missing. ICARUS_AssociateEnt — jkxScriptRunner rejects MP. No alternate server ICARUS dispatch can associate script owners with entities. Siege relay activation is independent.
+
+### Implementation mission-script-registry
+
+[Register and precache script dependencies](#scope-mission-script-registry)
+
+- **JK2SP, JK3SP** · partial · `mission.script-registry.sp.owner1` · `src/tools/q3converter/Q3Icarus.cpp:LinkIcarusRun`. LinkIcarusRun resolves compiled dependencies and binds nested script functions before playback. Dynamic registration of arbitrary script names is not established.
+- **JK3MP** · missing. ICARUS_GetIDForString — jkxScriptRunner rejects MP. No alternate server ICARUS dispatch can register and precache script dependencies. Siege relay activation is independent.
+
+### Implementation mission-sequence-dispatch
+
+[Execute nested sequences and restore continuations](#scope-mission-sequence-dispatch)
+
+- **JK2SP, JK3SP** · partial · `mission.sequence-dispatch.sp.owner1` · `src/tools/q3converter/Q3Icarus.cpp:WriteIcarusBody`. WriteIcarusBody emits direct calls for linked RUN destinations, preserving the owner. Nested calls from task bodies are rejected.
+- **JK3MP** · missing. CSequence::AddChild — jkxScriptRunner rejects MP. No alternate server ICARUS dispatch can execute nested sequences and restore continuations. Siege relay activation is independent.
+
+### Implementation mission-sequence-flush
+
+[Flush queued sequences](#scope-mission-sequence-flush)
+
+- **JK2SP, JK3SP** · partial · `mission.sequence-flush.sp.owner1` · `src/game/script/Script_Thread.cpp:idThread::FlushActorCallbacks`. ID_FLUSH emits Event_FlushActor for supported receiver contexts. FlushActorCallbacks ends earlier callbacks, while task-body and branch forms reject conversion.
+- **JK3MP** · missing. CSequencer::CheckFlush — Event_FlushActor rejects MP, leaving no actor queue flush for the server sequencer.
+
+### Implementation mission-server-aggression
+
+[Write MP NPC aggression](#scope-mission-server-aggression)
+
+- **JK3MP** · missing. Q3_SetAggression — Event_SetActor rejects multiplayer. No server actor-script path can write MP NPC aggression.
+
+### Implementation mission-server-variables
+
+[Resolve server script variables](#scope-mission-server-variables)
+
+- **JK3MP** · missing. Q3_GameSideCheckStringCounterIncrement — jkxScriptRunner rejects MP. No alternate server ICARUS dispatch can resolve server script variables. Siege relay activation is independent.
+
+### Implementation mission-speech-policy
+
+[Apply actor speech permissions](#scope-mission-speech-policy)
+
+- **JK2SP, JK3SP** · partial · `mission.speech-policy.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor`. Actor SET supports alert and combat speech suppression and no-response. The general greet-allies setter is outside the translated list.
+- **JK3MP** · missing. Q3_SetAlertTalk — Event_SetActor rejects multiplayer. No server actor-script path can apply actor speech permissions.
+
+### Implementation mission-squad-permission
+
+[Change script permission to join groups](#scope-mission-squad-permission)
+
+- **JK2SP** · partial · `mission.squad-permission.sp.owner1` · `src/game/jkx/ai/NPC.cpp:jkxNPC::Event_SetActor`. FormatActorSet stores no_groups on the NPC. Full propagation into existing squad membership during a live order remains unconfirmed.
+
+### Implementation mission-subtitle-policy
+
+[Override subtitle permission](#scope-mission-subtitle-policy)
+
+- **JK2SP, JK3SP** · missing. Voice playback supplies subtitle cues but FormatActorSet lacks the per-actor SET_USE_SUBTITLES override.
+
+### Implementation mission-task-dispatch
+
+[Schedule and retire individual script commands](#scope-mission-task-dispatch)
+
+- **JK2SP, JK3SP** · partial · `mission.task-dispatch.sp.owner1` · `src/game/script/Script_Thread.cpp:idThread::Execute`. Generated commands run in native script threads with wait and completion logic. Owner interruption and stop_icarus alter dispatch, without a complete CTaskManager equivalent.
+- **JK3MP** · missing. CTask::CTask — jkxScriptRunner rejects MP. No alternate server ICARUS dispatch can schedule and retire individual script commands. Siege relay activation is independent.
+
+### Implementation mission-text-display
+
+[Send scripted text and select colors](#scope-mission-text-display)
+
+- **JK2SP, JK3SP** · missing. ID_PRINT formats sys.println for diagnostics. Center, scroll and independent scripted text colors are not supplied by that route.
+- **JK3MP** · missing. Q3_CenterPrint — jkxScriptRunner rejects MP. No alternate server ICARUS dispatch can send scripted text and select colors. Siege relay activation is independent.
+
+### Implementation mission-time-scale
+
+[Scale scripted time](#scope-mission-time-scale)
+
+- **JK2SP, JK3SP** · missing. FormatActorSet does not alter the simulation time scale. Local Force Speed is a separate mechanic.
+- **JK3MP** · missing. Q3_SetTimeScale — jkxScriptRunner rejects MP. No alternate server ICARUS dispatch can scale scripted time. Siege relay activation is independent.
