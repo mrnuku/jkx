@@ -41,10 +41,38 @@ def check():
     print("Yavin brush UV islands, compiled material families and cast prop dependencies passed")
 
 
+def check_ground_seam(proc):
+    # Brush 11010 has two slopes only 0.079 degrees apart. Intersect the
+    # rendered triangles with three scanlines across their shared diagonal.
+    # Check continuous coverage independently of dmap's triangulation.
+    spans = {y: [] for y in (-1630, -1596, -1562)}
+    for surface in re.findall(r'"textures/jk3/yavin1b_m23/material"([^}]+)', proc):
+        vertices = [tuple(map(float, v.split()[:3])) for v in re.findall(r'\(([^)]+)\)', surface)]
+        indices = list(map(int, surface.rsplit(")", 1)[1].split()))
+        for i in range(0, len(indices), 3):
+            tri = [vertices[j] for j in indices[i:i+3]]
+            if not all(140 < z < 220 for x, y, z in tri):
+                continue
+            for y, intervals in spans.items():
+                hits = [a + (y-b) * (c-a) / (d-b)
+                        for (a, b, _), (c, d, _) in zip(tri, tri[1:] + tri[:1])
+                        if min(b, d) <= y < max(b, d)]
+                if hits:
+                    intervals.append((min(hits), max(hits)))
+    for y, intervals in spans.items():
+        seam = -896 - (y + 1664) * 104 / 136
+        covered = seam - 10
+        for start, end in sorted(intervals):
+            if start <= covered + 1e-6:
+                covered = max(covered, end)
+        assert covered >= seam + 10, f"Brush 11010 ground gap at ({covered:g}, {y})"
+
+
 def check_followup():
     game = Path(__file__).resolve().parents[2] / ".install/jkx"
     scene = (game / "maps/jk3/yavin1b.map").read_text()
     proc = (game / "maps/jk3/yavin1b.proc").read_text()
+    check_ground_seam(proc)
     for data in (scene, proc):
         assert '"textures/jk3/yavin1b_m2/material"' not in data, "rock collision faces rendered twice"
     assert '"model" "models/jk3/map_objects/desert/rock_x1y1z2.lwo"' in scene
