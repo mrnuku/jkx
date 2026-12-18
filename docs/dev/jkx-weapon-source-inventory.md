@@ -1395,7 +1395,7 @@ Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#re
 Ordinary predicted fire does not establish the direct event bypass in server movement.
 
 - **JK2SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
-- **JK2MP** · uncertain · check whether server callers dispatch immediate server fire events under the same conditions.
+- **JK2MP** · excluded · ClientEvents dispatches predictable primary and alternate fire. No vehicle PM_Weapon shortcut invokes G_CheapWeaponFire directly on the server.
 - **JK3SP** · excluded · campaign actions use local actors and inventory outside the multiplayer command contract.
 - **JK3MP** · applies · G_CheapWeaponFire - PM_Weapon forwards a fire event to immediate server weapon execution where the ordinary event path is bypassed. `game/g_active.c:G_CheapWeaponFire`
 
@@ -1434,7 +1434,7 @@ Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#re
 Projectile execution follows NPC launch planning. An ordinary muzzle trace checks only initial clearance.
 
 - **JK2SP** · applies · WP_LobFire - Choose a ballistic launch path and check its clearance before accepting the lob. `game/wp_thermal.cpp:WP_LobFire`
-- **JK2MP** · uncertain · check whether server callers select a clear ballistic arc under the same conditions.
+- **JK2MP** · excluded · Thermal launch uses charge and gravity. It does not iterate candidate velocities and collision sweeps to choose an unobstructed ballistic arc.
 - **JK3SP** · applies · WP_LobFire - Choose a ballistic launch path and check its clearance before accepting the lob. `game/wp_thermal.cpp:WP_LobFire`
 - **JK3MP** · applies · WP_LobFire - Choose a ballistic launch path and check its clearance before accepting the lob. `game/g_weapon.c:WP_LobFire`
 
@@ -1446,8 +1446,8 @@ Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#re
 
 AI lead must distinguish SP weapon speed tables from the Academy MP fixed 500 result.
 
-- **JK2SP** · uncertain · trace Jedi missile leading before assuming the Academy weaponSpeed table.
-- **JK2MP** · uncertain · check whether server callers choose missile speed for target leading under the same conditions.
+- **JK2SP** · excluded · Individual weapon launchers select velocities. The campaign has no WP_SpeedOfMissileForWeapon lookup feeding a common target-leading decision.
+- **JK2MP** · applies · BotWeaponCanLead chooses a per-weapon lead factor consumed by BotAimLeading. This substitutes empirical factors for a projectile-speed lookup. `game/ai_main.c:BotAimLeading`
 - **JK3SP** · applies · AI_Jedi consults WP_SpeedOfMissileForWeapon using the primary or alternate weaponSpeed cell. `game/g_weapon.cpp:WP_SpeedOfMissileForWeapon`
 - **JK3MP** · applies · NPC_AI_Jedi requests WP_SpeedOfMissileForWeapon which returns 500 for every weapon. `game/g_weapon.c:WP_SpeedOfMissileForWeapon`
 
@@ -1537,9 +1537,9 @@ Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#re
 
 A damage callback can terminate a guided missile before arrival. weapon.rocket concerns target acquisition and launch.
 
-- **JK2SP** · uncertain · check whether campaign callers explode an intercepted rocket under the same conditions.
-- **JK2MP** · uncertain · check whether server callers explode an intercepted rocket under the same conditions.
-- **JK3SP** · uncertain · check whether campaign callers explode an intercepted rocket under the same conditions.
+- **JK2SP** · excluded · WP_FireRocket configures direct and splash damage on collision without making the rocket a damageable target with a RocketDie callback.
+- **JK2MP** · excluded · WP_FireRocket configures direct and splash damage on collision without making the rocket a damageable target with a RocketDie callback.
+- **JK3SP** · excluded · WP_FireRocket configures direct and splash damage on collision without making the rocket a damageable target with a RocketDie callback.
 - **JK3MP** · applies · RocketDie - Handle destruction of a damageable rocket before ordinary impact. `game/g_weapon.c:RocketDie`
 
 Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#retail-first-equipment).
@@ -1641,7 +1641,7 @@ Discovery evidence in [retail first equipment](jkx-weapon-source-inventory.md#re
 
 BoltProjectile provides travel. Turret ownership, speed and damage differ from player blaster selection.
 
-- **JK2SP** · uncertain · check whether campaign callers launch turret and turbo laser bolts under the same conditions.
+- **JK2SP** · applies · turret_fire builds a linear WP_BLASTER bolt while panel_turret_shoot calls CreateMissile with the panel speed and sets WP_EMPLACED_GUN. `game/g_turret.cpp:turret_fire`, `game/g_turret.cpp:panel_turret_shoot`
 - **JK2MP** · applies · WP_FireTurretMissile - Emit turret and turbo laser projectiles through their own weapon-specific launch paths. `game/g_weapon.c:WP_FireTurretMissile`
 - **JK3SP** · applies · WP_FireTurboLaserMissile - Emit turret and turbo laser projectiles through their own weapon-specific launch paths. `game/wp_emplaced_gun.cpp:WP_FireTurboLaserMissile`
 - **JK3MP** · applies · WP_FireTurboLaserMissile - Emit turret and turbo laser projectiles through their own weapon-specific launch paths. `game/g_weapon.c:WP_FireTurboLaserMissile`, `game/g_weapon.c:WP_FireTurretMissile`
