@@ -6,7 +6,7 @@ JKX candidate. Reconvert mission scripts for corrected Outcast dialogue timing a
 
 JKX candidate. Yavin Howlers now stagger nearby characters with a visible sonic howl, play their original calls and movement sounds, and fall into ragdoll physics after their death animation. Refresh the Yavin environment, character bindings and followup cast, then start Yavin1b again.
 
-JKX candidate. The Windows development launchers now offer 4K borderless Vulkan shortcuts for the menu, Yavin1 and Yavin1b with cascaded shadows. They require the Vulkan renderer module. Existing OpenGL shortcuts remain available.
+JKX candidate. The 4K borderless Vulkan shortcuts for the menu, Yavin1 and Yavin1b now request sharper sunlight shadows at 2048 pixels per cascade. The larger atlas uses more graphics memory. Local lights keep their own resolution settings. Existing OpenGL shortcuts remain available.
 
 JKX candidate. Reconvert Yavin1b to restore sunlight inferred from the original light grid. With shadow mapping enabled, foliage casts shadows that follow the cutouts in the leaves.
 

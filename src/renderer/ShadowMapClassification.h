@@ -284,10 +284,10 @@ static const int SHADOWMAP_ATLAS_MAX_REQUESTS = 64;
 int R_ShadowMapAtlasMinTileSize( int tileSize );
 // Returns whether the requests fit the atlas once their tile sizes are set.
 bool R_ShadowMapFitAtlasTiles( int atlasSize, shadowMapAtlasRequest_t *requests, int count );
-// The tile edge a back end gives a light: the one assigned for this view
-// (viewLight_t::shadowMapTileSize), else r_shadowMapSize, and never more than
-// maxBlockSize allows. 0 when no tile of 128 fits.
-int R_ShadowMapProjectedTileSize( const viewLight_t *vLight, int atlasDiv, int maxBlockSize );
+// Atlas planning requests the light's configured size before any fitting.
+// Back ends honor the fitted size. Return zero when no tile of 128 fits.
+int R_ShadowMapProjectedTileSize( const viewLight_t *vLight, int atlasDiv, int maxBlockSize,
+								  bool useAssignment = true );
 
 // The static projected cache keeps the depth of a light's static casters; a
 // pass without an entry draws them again every view. It is not bounded by a

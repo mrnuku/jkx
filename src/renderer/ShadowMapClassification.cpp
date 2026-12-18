@@ -622,13 +622,21 @@ bool R_ShadowMapFitAtlasTiles( int atlasSize, shadowMapAtlasRequest_t *requests,
 	return demand <= capacity;
 }
 
-int R_ShadowMapProjectedTileSize( const viewLight_t *vLight, int atlasDiv, int maxBlockSize ) {
+static idCVar r_shadowMapSunSize(
+	"r_shadowMapSunSize", "0", CVAR_RENDERER | CVAR_ARCHIVE | CVAR_INTEGER,
+	"parallel sunlight resolution per cascade, 0 inherits r_shadowMapSize, limited by the shadow atlas", 0, 4096 );
+
+int R_ShadowMapProjectedTileSize( const viewLight_t *vLight, int atlasDiv, int maxBlockSize, bool useAssignment ) {
 	const int maxTileSize = maxBlockSize / Max( 1, atlasDiv );
 	if ( maxTileSize < 128 ) {
 		return 0;
 	}
-	const int wanted = ( vLight != NULL && vLight->shadowMapTileSize > 0 )
-		? vLight->shadowMapTileSize : r_shadowMapSize.GetInteger();
+	int wanted = r_shadowMapSize.GetInteger( );
+	if ( useAssignment && vLight != NULL && vLight->shadowMapTileSize > 0 ) {
+		wanted = vLight->shadowMapTileSize;
+	} else if ( vLight != NULL && vLight->parallel && r_shadowMapSunSize.GetInteger( ) > 0 ) {
+		wanted = r_shadowMapSunSize.GetInteger( );
+	}
 	return idMath::ClampInt( 128, maxTileSize, wanted );
 }
 
