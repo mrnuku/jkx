@@ -13,6 +13,7 @@ public:
 		return chargeSprite != -1 || chargeLightHandle != -1;
 	}
 
+	static bool UseHDRBloom( );
 	int LightId( ) const;
 	void MoveDrawnCharge( const idVec3 &origin, bool firstPerson );
 	void PresentCharge( idActor &actor, jkx::weapon_t weapon, const idDict &definition, const idVec3 &origin,

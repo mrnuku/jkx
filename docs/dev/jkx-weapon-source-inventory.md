@@ -1,5 +1,11 @@
 # Outcast and JKX weapon function and variable crosswalk
 
+## Optional HDR bolt presentation
+
+JKX scales the existing E-11 and Bryar core, line and head in the floating-point scene. Charge overlays and other beams retain their original material inputs. Refresh `jk2-e11-effects` and `jk2-player-bryar` with the native converter. Zero brightness parameter selects the original material stage.
+
+Vulkan comparison on Yavin1b and Pit2 used first-person sabers and side views of both bolts at 1920×1080. Compare `g_weaponBloom 0` and `1` with `r_hdrSceneTarget 1`, `r_hdrToneMap 1`, `r_bloom 1`, threshold 1.05, soft knee 0.18, intensity 0.5, radius 1.55 and four mip levels. The switch leaves global bloom active. Disabling bloom, setting its intensity to zero or bypassing post-processing restores the original weapon inputs.
+
 ## Classic Outcast multiplayer HUD
 
 December 13 qualification. Two-client Pit MP FFA and impaired Duel rendered Classic and Stock, two scoreboard rows and scaled dials. The SP gauge fixture produced eight fresh Pit and Yavin1b captures. See [loopback evidence and open cases](jkx-mp-sourcemap.md#loopback-evidence-december-13-2026).

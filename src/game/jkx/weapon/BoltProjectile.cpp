@@ -1,5 +1,6 @@
 #include "../../Game_local.h"
 #include "Blaster.h"
+#include "WeaponPresentation.h"
 #include "BoltFlight.h"
 #include "HitLocation.h"
 #include "../../ai/AI_Manager.h"
@@ -375,6 +376,7 @@ void jkxBoltProjectile::Present( presentation_t &visual, int entityNumber, const
 	// Raven shortens the tail for 75 ms after launch or a bounce to avoid clipping through the muzzle or wall.
 	const float			scale  = blaster ? 0.05f + 0.95f * idMath::ClampFloat( 0.0f, 1.0f, age / 75.0f )
 										 : idMath::ClampFloat( 0.05f, 1.0f, age / 75.0f );
+	const bool			bloom  = blaster && jkxWeaponPresentation::UseHDRBloom( );
 	for ( int index = 0; index < visual.layerCount; ++index ) {
 		presentation_t::boltLayer_t &layer	= visual.layers[ index ];
 		renderEntity_t entity = { };
@@ -386,6 +388,10 @@ void jkxBoltProjectile::Present( presentation_t &visual, int entityNumber, const
 		entity.noShadow = entity.noSelfShadow = true;
 		for ( int channel = 0; channel < 4; ++channel ) {
 			entity.shaderParms[ channel ] = layer.color[ channel ];
+		}
+		// Keep the authored core, line and head. Extra charge layers already add energy.
+		if ( bloom && index < 3 ) {
+			entity.shaderParms[ SHADERPARM_BRIGHTNESS ] = index == 0 ? 2.5f : 4.0f;
 		}
 		entity.bounds.Zero( );
 		if ( layer.sprite ) {
